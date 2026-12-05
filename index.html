@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code450 Airport Eval</title>
+<style>
+/* VOICE: a dispatcher's briefing sheet. IDEA: the airport page of a flight-planning package.
+   PICTURE: the runways drawn to scale in G500 colors, beside a weight bar chart.
+   COLOUR: navy ink on white, guide orange as accent, green / amber / red for the verdicts. TYPE: system sans, mono for codes.
+   LAYOUT: query bar, verdict + gist, two graphics side by side, findings, data, remarks, steps. */
+:root { --navy: #14324f; --or: #d9822b; --sand: #f6ead3; --sandb: #e2c99a; --g: #1f7a4d; --gbg: #e3f2ea; --gfill: #2f9e64;
+        --amb: #d9822b; --abg: #fdf0e1; --r: #8f4430; --rbg: #f5e9e4; --rfill: #b0614a; --gray: #9aa5b0; --mute: #5b6b7a; --line: #dde3e9; color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; color: #1d2733; background: #fff; font-size: 15px; line-height: 1.45; overflow-x: clip; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 18px 16px 28px; }
+h1 { font-size: 25px; color: var(--navy); margin: 10px 0 2px; letter-spacing: -0.3px; }
+h3 { margin: 0 0 6px; font-size: 16px; color: var(--navy); }
+.sub { color: var(--mute); margin: 0 0 14px; font-size: 14px; }
+.meta { color: var(--mute); font-size: 13px; }
+.mono { font-family: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; color: #8a4f0d; }
+.kst { font-weight: 800; color: var(--navy); text-decoration: underline; text-decoration-color: var(--or); text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+.beta { display: inline-block; vertical-align: middle; background: var(--or); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 1.5px; padding: 3px 8px; border-radius: 5px; margin-left: 6px; position: relative; top: -2px; }
+.betanote { background: #fdf0e1; border: 1px solid #f0d2ad; border-radius: 8px; padding: 7px 11px; font-size: 13px; color: #6b4a1f; margin: 6px 0 12px; }
+.brand { display: inline-block; background: #1e2433; color: #fff; font-weight: 800; letter-spacing: 2px; font-size: 12px; padding: 5px 11px; border-radius: 6px; }
+form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; background: #f4f6f8; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+label { display: block; font-size: 12px; font-weight: 700; color: var(--mute); margin-bottom: 4px; }
+input { width: 100%; font: inherit; font-size: 17px; padding: 9px 10px; border: 1.5px solid #c3cbd3; border-radius: 8px; background: #fff; min-height: 44px; }
+input:focus, button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--or); outline-offset: 1px; }
+input#apt, input#lapt { text-transform: uppercase; font-weight: 800; letter-spacing: 1px; }
+button { font: inherit; font-weight: 800; font-size: 16px; background: var(--navy); color: #fff; border: 0; border-radius: 8px; padding: 11px 20px; cursor: pointer; min-height: 44px; }
+.seg { display: flex; flex-wrap: wrap; background: #eef1f4; border-radius: 10px; padding: 4px; margin: 0 0 10px; gap: 4px; width: fit-content; max-width: 100%; }
+.seg label { margin: 0; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
+.seg span { display: block; min-width: 72px; text-align: center; padding: 9px 16px; border-radius: 7px; font-weight: 800; font-size: 15px; color: var(--mute); }
+.seg input:checked + span { background: var(--navy); color: #fff; }
+.seg input:focus-visible + span { outline: 3px solid var(--or); outline-offset: 1px; }
+.acbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; background: var(--navy); color: #fff; border-radius: 12px; padding: 9px 12px; margin: 0 0 10px; }
+.acl { font-size: 13px; color: #c9d6e3; }
+.acp { background: #fff; color: var(--navy); font-weight: 800; border-radius: 8px; padding: 5px 12px; font-size: 16px; }
+.acs { font-size: 13px; color: #c9d6e3; }
+button.acchg { margin-left: auto; background: none; color: #ffd34d; font-weight: 800; font-size: 14px; padding: 6px 4px; min-height: 36px; }
+.acsheet { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: -4px 0 12px; }
+.acst { font-size: 13px; color: var(--mute); margin-bottom: 8px; }
+.acrow { display: flex; flex-wrap: wrap; gap: 10px; }
+.acrow .acfam { border: 1px solid var(--line); border-radius: 12px; padding: 8px; background: #f7f9fb; }
+.acrow .acft { font-size: 10.5px; font-weight: 800; letter-spacing: 1.5px; color: var(--mute); margin: 0 4px 6px; }
+.acrow .acfb { display: flex; gap: 4px; }
+.acrow label { margin: 0; cursor: pointer; }
+.acrow input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
+.acrow span { display: block; padding: 9px 14px; border-radius: 8px; font-weight: 800; font-size: 15px; color: var(--navy); background: #fff; border: 1px solid var(--line); }
+.acrow input:checked + span { background: var(--navy); color: #fff; border-color: var(--navy); }
+.acrow input:focus-visible + span { outline: 3px solid var(--or); outline-offset: 1px; }
+label.acrem { display: flex; align-items: center; gap: 7px; margin: 10px 0 0; font-size: 13px; font-weight: 600; color: #33404c; cursor: pointer; }
+label.acrem input { width: 16px; height: 16px; min-height: 0; accent-color: var(--navy); }
+.hint { font-size: 12px; color: var(--mute); margin-top: 6px; }
+.err { background: var(--rbg); color: var(--r); border-radius: 10px; padding: 12px 14px; margin-top: 14px; font-weight: 600; }
+@media (max-width: 520px) { .acs { order: 3; flex-basis: 100%; } }
+@media (max-width: 640px) { .btns button { flex: 1; } form { grid-template-columns: 1fr 1fr; } form .a, form button, form .btns { grid-column: 1 / -1; } .btns button { grid-column: auto !important; } }
+</style>
+  <div class="brand" id="brand">GULFSTREAM GVII-G500</div>
+  <h1>Code450 Airport Eval <span class="beta">BETA</span></h1>
+  <div class="betanote"><b>Beta version:</b> still being tested, so results may contain errors. It offers guidance, not authority: the Chart Supplement, NOTAMs, the AOM and the airport have the final word. Check them against the Chart Supplement and AOM, and send corrections and/or suggestions to steven@code7700.com. Not a Gulfstream resource.</div>
+  <p class="sub">Enter an airport, then pick a check. Each one uses this cycle's FAA data, the source of the Chart Supplement.</p>
+  <form id="f" autocomplete="off" class="ckform">
+    <div class="a"><label for="apt">Airport</label><input id="apt" placeholder="KTEX or TEX" maxlength="5" required></div>
+    <div class="hint" id="cyc"></div>
+    <div class="aptnote meta" id="aptnote">Type an airport to see a quick answer on each check. Tap a check to open its details.</div>
+  </form>
+  <div id="checks">
+    <section class="ckcat" data-cat="rw"><h3 class="ckcath">Runway &amp; pavement</h3><div class="wbcard"><div class="wbl"><span class="ckt"><i>✓</i>Weight Bearing</span><span class="cks">Gear and pavement rating vs. your aircraft</span><span class="cka" id="ans-wb"></span></div><div class="wbs"><label for="acSel">Aircraft</label><select id="acSel"><optgroup label="GIV-X"><option value="G450">G450</option></optgroup><optgroup label="GV-SP"><option value="G550">G550</option></optgroup><optgroup label="GVII"><option value="G500">G500</option><option value="G600">G600</option></optgroup><optgroup label="GVI"><option value="G650">G650</option><option value="G650ER">G650ER</option></optgroup><optgroup label="GVIII"><option value="G700">G700</option><option value="G800">G800</option></optgroup></select><span class="acs" id="acSpec"></span></div><button type="button" class="wbgo" data-check="wb" aria-pressed="false" aria-expanded="false"><span class="ckx">Show details ▾</span></button></div><div class="ckpanel" data-panel="rwwb"></div><div class="ckgrid"><button type="button" class="ckb" data-check="grv" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Grooved Runway</span><span class="cks">Grooved or PFC surface, by runway</span><span class="cka" id="ans-grv"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="obs" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Obstacles</span><span class="cks">Controlling obstacle by runway end</span><span class="cka" id="ans-obs"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="rw"></div></section>
+    <section class="ckcat" data-cat="ap"><h3 class="ckcath">Lighting &amp; approach</h3><div class="ckgrid"><button type="button" class="ckb" data-check="app" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Approach &amp; EFVS</span><span class="cks">ILS, approach lights, glide path, RVR</span><span class="cka" id="ans-app"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="apa" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Approaches &amp; Alternate</span><span class="cks">Approach plates and alternate minimums</span><span class="cka" id="ans-apa"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="led" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>LED Lighting</span><span class="cks">LED lights noted, edge and approach lights</span><span class="cka" id="ans-led"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="ap"></div></section>
+    <section class="ckcat" data-cat="op"><h3 class="ckcath">Airport operations</h3><div class="ckgrid"><button type="button" class="ckb" data-check="twr" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Tower Hours</span><span class="cks">Tower hours in local time</span><span class="cka" id="ans-twr"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="arf" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>ARFF &amp; Hours</span><span class="cks">Fire rescue index and attended hours</span><span class="cka" id="ans-arf"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="noi" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Noise &amp; PPR</span><span class="cks">Curfews, quiet hours, permission, noise</span><span class="cka" id="ans-noi"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="cus" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Customs</span><span class="cks">Airport of entry, landing rights, user fee</span><span class="cka" id="ans-cus"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="op"></div></section>
+    <section class="ckcat" data-cat="wx"><h3 class="ckcath">Weather · next 7 days</h3><div class="ckgrid"><button type="button" class="ckb" data-check="low" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Low Temp</span><span class="cks">Forecast overnight lows, next 7 days</span><span class="cka" id="ans-low"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="tsm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Thunderstorms</span><span class="cks">7-day storm and hail outlook</span><span class="cka" id="ans-tsm"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="wx"></div></section>
+  </div>
+
+
+<style>
+.apthead { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.apthead h2 { margin: 0; font-size: 22px; color: var(--navy); }
+.apthead .ids { font-weight: 800; color: var(--or); letter-spacing: 1px; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; }
+.facts span { background: #f4f6f8; border-radius: 6px; padding: 3px 9px; font-size: 13px; }
+.facts b { color: var(--navy); }
+.links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.links a { font-size: 13px; font-weight: 700; color: var(--navy); border: 1.5px solid var(--navy); border-radius: 18px; padding: 5px 12px; text-decoration: none; }
+.verdict { margin-top: 12px; border-radius: 10px; padding: 11px 14px; font-weight: 700; font-size: 16px; }
+.verdict.ok { background: var(--gbg); color: var(--g); } .verdict.no { background: var(--rbg); color: var(--r); } .verdict.mid { background: var(--sand); color: #7a4a10; }
+.gist { background: var(--sand); border: 1px solid var(--sandb); border-radius: 8px; padding: 9px 12px; font-size: 14.5px; margin-top: 10px; }
+.gist > span { font-size: 10.5px; font-weight: 800; letter-spacing: 1.2px; color: #8a4f0d; margin-right: 6px; }
+.gist p { margin: 4px 0; }
+</style>
+  <div id="out"></div>
+
+  <div class="foot" style="margin-top:18px;font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px">
+    <b>Beta version. For training purposes only. This is not a Gulfstream resource: it is not produced, reviewed or endorsed by Gulfstream.</b> Always confirm with the current Chart Supplement, NOTAMs and the airport. <span id="method">Weight limits use the GVII-G500 pilot guide's tables (from the AOM's ACN and ACR data), rounded down to 500 lb, tires at 223 psi unless Class Y. </span>Runway length and performance are not checked. The diagram uses FAA runway-end coordinates, with taxiways and ramps from OpenStreetMap where available. Not for navigation.
+    Data: FAA NASR 28-day subscription, the database the Chart Supplement is printed from. Corrections and/or suggestions: steven@code7700.com
+  </div>
+</div>
+
+<style>
+.gfx { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; margin-top: 14px; }
+.gfx .card { margin-top: 0; }
+.diag svg { width: 100%; height: auto; display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--mute); margin-top: 6px; }
+.legend i { display: inline-block; width: 18px; height: 6px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+.cap { font-size: 12px; color: var(--mute); margin-top: 6px; }
+.bars { margin-top: 6px; }
+.brow { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 8px; margin: 7px 0; }
+.brow b { font-size: 13px; color: var(--navy); white-space: nowrap; }
+.track { position: relative; height: 24px; background: #f1f4f7; border-radius: 5px; }
+.bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.bar.out { color: var(--r); background: none !important; justify-content: flex-start; padding-left: 6px; }
+.mk { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px solid var(--navy); }
+.mk.arr { border-left-style: dashed; } .mk.ref { border-left: 1px dotted #7a8693; }
+.scale { position: relative; height: 30px; margin-left: 72px; font-size: 11px; color: var(--mute); }
+.scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.scale .top { top: 0; font-weight: 800; color: var(--navy); } .scale .bot { bottom: 0; }
+.axis { position: relative; height: 16px; margin-left: 72px; font-size: 11px; color: var(--mute); }
+.axis span { position: absolute; transform: translateX(-50%); }
+@media (max-width: 760px) { .gfx { grid-template-columns: 1fr; } }
+</style>
+
+<style>
+.find { margin: 6px 0 0; padding-left: 18px; }
+.find li { margin: 5px 0; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13.5px; }
+th { text-align: left; font-size: 11.5px; color: #fff; background: var(--navy); padding: 7px 8px; font-weight: 700; }
+td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num { text-align: right; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+.rmk { list-style: none; margin: 8px 0 0; padding: 0; }
+.rmk li { padding: 7px 10px; border-radius: 8px; margin-bottom: 6px; font-size: 13.5px; background: #f4f6f8; }
+.rmk li.flag { background: #fff; border: 1px solid #e8c3be; border-left: 4px solid #c0392b; border-radius: 0 8px 8px 0; }
+.rmk li .tag { font-size: 11px; font-weight: 800; color: #a3271d; display: block; }
+details.rw { border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; }
+details.rw summary { cursor: pointer; padding: 10px 12px; font-weight: 700; color: var(--navy); list-style: none; display: flex; justify-content: space-between; gap: 8px; min-height: 44px; align-items: center; }
+details.rw summary::-webkit-details-marker { display: none; }
+details.rw summary::after { content: "Show steps"; font-size: 12px; color: var(--mute); font-weight: 600; }
+details.rw[open] summary::after { content: "Hide steps"; }
+.steps { margin: 0; padding: 0 12px 10px; list-style: none; counter-reset: s; }
+.steps li { position: relative; padding: 6px 0 6px 32px; border-top: 1px dashed var(--line); font-size: 14px; }
+.steps li::before { counter-increment: s; content: counter(s); position: absolute; left: 0; top: 7px; width: 22px; height: 22px; border-radius: 50%; background: var(--or); color: #fff; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+.steps b.q { color: var(--navy); }
+.pill { font-size: 12px; font-weight: 800; border-radius: 12px; padding: 2px 9px; white-space: nowrap; }
+.pill.ok { background: var(--gbg); color: var(--g); } .pill.lim { background: var(--abg); color: #8a4f0d; } .pill.no { background: var(--rbg); color: var(--r); } .pill.nd { background: #eef1f4; color: var(--mute); }
+@media (max-width: 600px) { .hide-sm { display: none; } td, th { padding: 6px 5px; } }
+@media print { form, .hint, .links, .acsheet, button.acchg { display: none !important; } .card, details { break-inside: avoid; } details.rw > * { display: block; } }
+</style>
+
+
+<style>
+.aom { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.aom:first-of-type { border-top: 0; padding-top: 0; }
+.aom.one { grid-template-columns: 1fr; }
+.aom h4 { margin: 0 0 2px; font-size: 14.5px; color: var(--navy); }
+.aom svg { width: 100%; height: auto; display: block; }
+.aomnote { margin: 10px 0 4px; background: var(--abg); border: 1px solid #f0d2ad; border-left: 4px solid var(--amb); border-radius: 0 8px 8px 0; padding: 9px 12px; font-size: 14px; color: #1d2733; } .aomnote b { color: #8a4f0d; }
+.aomt { font-size: 12.5px; margin-top: 0; }
+.aomt th, .aomt td { padding: 4px 6px; text-align: right; }
+.aomt th:first-child, .aomt td:first-child { text-align: left; }
+.aomt td.hc { font-weight: 800; }
+.aomt td.okc { background: var(--gbg); color: var(--g); } .aomt td.noc { background: var(--rbg); color: var(--r); }
+.aomt td.dim { color: #9aa5b0; }
+@media (max-width: 700px) { .aom { grid-template-columns: 1fr; } }
+</style>
+
+<style>
+.dk { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 8px 0 4px; }
+.dkc { border: 1.5px solid var(--sandb); background: var(--sand); border-radius: 8px; padding: 6px 8px; }
+.dkc.off { background: #f4f6f8; border-color: var(--line); color: #9aa5b0; }
+.dkc.gear { border-style: dashed; border-color: var(--or); }
+.dkc.gear .v { font-size: 14px; } .dkc.gear .n { width: auto; padding: 0 5px; border-radius: 8px; }
+.dkc .v { font-family: "Roboto Mono", ui-monospace, Menlo, monospace; font-weight: 800; font-size: 18px; color: #b5651d; line-height: 1.15; }
+.dkc.off .v { color: #b8c1ca; }
+.dkc .qn { font-size: 12px; font-weight: 800; color: var(--navy); } .dkc.off .qn { color: #9aa5b0; }
+.dkc .m { font-size: 12px; line-height: 1.3; margin-top: 2px; }
+.dkc .n { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: var(--or); color: #fff; font-size: 10px; font-weight: 800; text-align: center; line-height: 16px; margin-right: 4px; vertical-align: 1px; }
+.dkc.off .n { background: #c3cbd3; }
+.fl { margin-top: 10px; }
+.fs { display: grid; grid-template-columns: minmax(0, 0.9fr) 34px minmax(0, 1.25fr); align-items: center; }
+.fb { border: 2px solid var(--or); background: #fff6ea; border-radius: 8px; padding: 8px 10px 8px 34px; position: relative; font-weight: 800; color: var(--navy); font-size: 14px; min-height: 46px; display: flex; flex-direction: column; justify-content: center; }
+.fb small { font-weight: 500; font-size: 12px; }
+.fb .c { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%; background: var(--or); color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+.fb.start { background: var(--navy); border-color: var(--navy); color: #fff; border-radius: 22px; } .fb.start .c { background: #fff; color: var(--navy); }
+.fb.act { background: #eef2f6; border-color: #7a8fa5; } .fb.act .c { background: #7a8fa5; }
+.fb.ok { background: var(--gbg); border-color: var(--g); color: #1f5e42; } .fb.ok .c { background: var(--g); }
+.fb.no { background: var(--rbg); border-color: var(--r); color: #6b3324; } .fb.no .c { background: var(--r); }
+.fa { height: 2px; background: #1f5f99; position: relative; margin: 0 2px; }
+.fa::before { content: ""; position: absolute; left: -2px; top: -5px; border: 6px solid transparent; border-right: 8px solid #1f5f99; border-left: 0; }
+.fs.ok .fa { background: var(--g); } .fs.ok .fa::before { border-right-color: var(--g); }
+.fs.no .fa { background: var(--r); } .fs.no .fa::before { border-right-color: var(--r); }
+.fn { border: 1.6px solid #1f5f99; border-radius: 8px; padding: 7px 10px; font-size: 13px; background: #fff; }
+.fs.ok .fn { border-color: var(--g); background: var(--gbg); } .fs.no .fn { border-color: var(--r); background: var(--rbg); }
+.fn b { display: block; color: var(--navy); font-size: 13px; }
+.fd { display: grid; grid-template-columns: minmax(0, 0.9fr) 34px minmax(0, 1.25fr); height: 26px; }
+.fd span { justify-self: center; width: 2px; background: #44505c; position: relative; }
+.fd span::after { content: ""; position: absolute; bottom: -1px; left: -5px; border: 6px solid transparent; border-top: 7px solid #44505c; border-bottom: 0; }
+.fd em { position: absolute; left: 8px; top: 4px; font-style: normal; font-size: 10px; font-weight: 800; color: #fff; border-radius: 8px; padding: 1px 7px; white-space: nowrap; }
+details.rw .body { padding: 0 12px 12px; }
+.trace { font-size: 12.5px; color: var(--mute); margin-top: 8px; }
+@media (max-width: 640px) {
+  .dk { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fs { grid-template-columns: 1fr; } .fa { display: none; } .fn { margin: 6px 0 0 16px; border-left-width: 4px; }
+  .fd { grid-template-columns: 1fr; } .fd span { justify-self: start; margin-left: 30px; }
+}
+</style>
+
+<style>
+.fc { list-style: none; margin: 10px 0 0; padding: 0; }
+.fcard { position: relative; border: 1.5px solid var(--line); border-left: 6px solid var(--or); border-radius: 10px; padding: 9px 12px 9px 44px; background: #fff; margin-bottom: 22px; }
+.fcard:not(:last-child)::after { content: "↓"; position: absolute; left: 50%; bottom: -21px; transform: translateX(-50%); font-weight: 900; color: #7a8693; font-size: 15px; line-height: 20px; }
+.fcard .c { position: absolute; left: 10px; top: 9px; width: 24px; height: 24px; border-radius: 50%; background: var(--or); color: #fff; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+.fcard .fq { font-weight: 800; color: var(--navy); font-size: 14.5px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.fcard .fq small { font-weight: 500; color: var(--mute); font-size: 12.5px; }
+.fcard .fq em { margin-left: auto; font-style: normal; font-size: 11.5px; font-weight: 800; color: #fff; border-radius: 10px; padding: 2px 10px; }
+.fcard .fq em.yes { background: var(--g); } .fcard .fq em.no { background: var(--r); } .fcard .fq em.neu { background: var(--navy); }
+.fcard .fx { font-size: 13.5px; color: #33404c; margin-top: 3px; }
+.fcard .fx b { color: var(--navy); }
+.fcard.start { border-left-color: var(--navy); } .fcard.start .c { background: var(--navy); }
+.fcard.act { border-left-color: #7a8fa5; } .fcard.act .c { background: #7a8fa5; }
+.fcard.ok { border-left-color: var(--g); background: var(--gbg); } .fcard.ok .c { background: var(--g); } .fcard.ok .fq { color: #1f5e42; }
+.fcard.no { border-left-color: var(--r); background: var(--rbg); } .fcard.no .c { background: var(--r); } .fcard.no .fq { color: #6b3324; }
+.rot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.rot div { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: #fbfcfd; }
+.rot b.big { display: block; font-size: 18px; color: var(--navy); line-height: 1.2; }
+.rot p { margin: 3px 0 0; font-size: 13.5px; color: #33404c; }
+.rot .tag { font-size: 11px; font-weight: 800; color: #8a4f0d; }
+@media (max-width: 640px) { .rot { grid-template-columns: 1fr; } }
+</style>
+
+<style>
+.big { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 16px; margin-top: 14px; align-items: start; }
+form.ckform { display: block; }
+.ckh { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 12px 0 6px; } .ckh > span:first-child { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: var(--mute); }
+.ckgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+button.ckb { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 3px; background: #fff; color: var(--navy); border: 1.5px solid #c3cbd3; border-radius: 10px; padding: 10px 11px; min-height: 64px; }
+button.ckb .ckt { font-size: 15px; font-weight: 800; display: flex; gap: 6px; align-items: center; } button.ckb .ckt i { font-style: normal; display: inline-flex; width: 18px; height: 18px; border-radius: 50%; background: #e3f2ea; color: var(--g); font-size: 11px; align-items: center; justify-content: center; flex: none; }
+button.ckb .cks { font-size: 12px; font-weight: 500; color: var(--mute); line-height: 1.3; }
+button.ckb.pri { background: var(--navy); color: #fff; border-color: var(--navy); } button.ckb.pri .cks { color: #c9d6e3; } button.ckb.pri .ckt i { background: #fff; }
+button.ckb[aria-pressed="true"]:not(.pri) { border-color: var(--navy); box-shadow: inset 0 0 0 1.5px var(--navy); background: #eef3f8; }
+.ckgrid > button.ckb { grid-column: auto !important; }
+.ckgrid button.ckb .cks { font-size: 11.5px; } .ckgrid button.ckb { padding: 9px 9px; }
+@media (max-width: 720px) { .ckgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } button.ckb { min-height: 58px; padding: 9px 10px; } button.ckb .ckt { font-size: 14px; } }
+.sech { margin: 14px 0 0; font-size: 14px; } .sech .meta { font-weight: 500; }
+.wbcard { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) auto; gap: 10px 14px; align-items: center; background: var(--navy); color: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+.wbcard .ckt { font-size: 18px; font-weight: 800; display: flex; gap: 7px; align-items: center; } .wbcard .ckt i { font-style: normal; display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: var(--g); font-size: 12px; align-items: center; justify-content: center; }
+.wbcard .cks { display: block; font-size: 13px; color: #c9d6e3; margin-top: 2px; }
+.wbs label { color: #c9d6e3; margin-bottom: 3px; } .wbs select { width: 100%; font: inherit; font-size: 17px; font-weight: 800; color: var(--navy); background: #fff; border: 0; border-radius: 8px; padding: 9px 10px; min-height: 44px; }
+.wbs .acs { display: block; font-size: 12px; color: #c9d6e3; margin-top: 4px; }
+button.wbgo { background: #fff; color: var(--navy); font-size: 16px; white-space: nowrap; }
+button.wbgo[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--or); }
+@media (max-width: 720px) { .wbcard { grid-template-columns: 1fr; } button.wbgo { width: 100%; } }
+.lowrow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.lowc { border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; background: #fff; }
+.lowc.c1, .coldkey i.c1, .tchip.c1 { background: #eef5fc; } .lowc.c2, .coldkey i.c2, .tchip.c2 { background: #d6e8f8; } .lowc.c3, .coldkey i.c3, .tchip.c3 { background: #a9cdf0; }
+.lowc.c4, .coldkey i.c4, .tchip.c4 { background: #6aa6e0; } .lowc.c5, .coldkey i.c5, .tchip.c5 { background: #2f6fb8; } .lowc.c6, .coldkey i.c6, .tchip.c6 { background: #1c3f7a; }
+.lowc.c4 .lt, .lowc.c4 .ln1, .lowc.c5 *, .lowc.c6 *, .tchip.c4, .tchip.c5, .tchip.c6 { color: #fff !important; }
+.lowc.c2, .lowc.c3 { border-color: #9cc3ea; } .lowc.c4, .lowc.c5, .lowc.c6 { border-color: transparent; } .lowc.c4 .ln2, .lowc.c4 .lc, .lowc.c4 .ls { color: #f2f7fd; }
+.sbn.r { border-color: var(--rfill); background: var(--rbg); } .sbn.r .big { color: #6b3324; }
+.tsc { border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; background: #fff; } .tsc .ln1 { font-size: 12px; font-weight: 800; color: var(--navy); } .tsc .ln2 { font-size: 11px; color: var(--mute); }
+.tsc .tv { font-size: 14px; font-weight: 800; margin-top: 6px; color: var(--navy); } .tsc .tp { font-size: 11.5px; color: #33404c; margin-top: 2px; }
+.tsc.t1, .coldkey i.ts1 { background: #fff6e6; } .tsc.t2, .coldkey i.ts2 { background: #fde3b8; } .tsc.t3, .tsc.t4, .coldkey i.ts3 { background: #f6b766; }
+.tsc.hail { border: 2px solid var(--rfill); } .coldkey i.tsh { background: #fff; border: 2px solid var(--rfill); }
+.tsc .th { display: inline-block; margin-top: 5px; background: var(--rfill); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .5px; border-radius: 5px; padding: 2px 6px; } .tsc .tw2 { font-size: 11px; font-weight: 700; color: var(--r); margin-top: 3px; }
+.tchip { border-radius: 8px; padding: 0 8px; }
+.coldkey { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--mute); margin-top: 8px; } .coldkey i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1px solid #c9d6e3; }
+.lowc .ln1 { font-size: 12px; font-weight: 800; color: var(--navy); } .lowc .ln2 { font-size: 11px; color: var(--mute); }
+.lowc .lt { font-size: 22px; font-weight: 800; color: var(--navy); margin-top: 4px; } .lowc .lc { font-size: 12.5px; font-weight: 700; color: var(--mute); }
+.lowc .ls { font-size: 11px; color: #33404c; margin-top: 4px; line-height: 1.25; }
+@media (max-width: 720px) { .lowrow { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+#checks { margin-top: 6px; }
+.ckcat { margin-top: 14px; } .ckcath { margin: 0 0 6px; font-size: 11.5px; font-weight: 800; letter-spacing: 1.5px; color: var(--mute); text-transform: uppercase; }
+.ckcat .ckgrid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)) !important; }
+button.ckb .cka:empty, .wbcard .cka:empty { display: none; } button.ckb .cka { margin-top: 4px; } .wbcard .cka { display: block; margin-top: 6px; }
+.wbcard .cka .chip { font-size: 13.5px; } button.ckb .cka .chip { font-size: 12.5px; white-space: normal; }
+button.ckb .ckx { margin-top: auto; padding-top: 4px; font-size: 11.5px; font-weight: 800; color: var(--mute); }
+button.ckb[aria-expanded="true"] { border-color: var(--navy); box-shadow: inset 0 0 0 1.5px var(--navy); background: #eef3f8; }
+.ckpanel:empty { display: none; } .ckpanel { margin-top: 8px; } .ckpanel > #out > .card:first-child { margin-top: 0; }
+.aptnote { margin-top: 6px; } .aptnote b { color: var(--navy); }
+.alts .altp { padding-left: 14px; font-weight: 700; } .alts .altn { padding-left: 14px; } .alts .altf { padding-left: 26px; text-indent: -10px; }
+.alts b.na { color: var(--r); } a.plate { font-weight: 800; color: var(--navy); white-space: nowrap; }
+.kick { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: var(--or); margin-bottom: 4px; }
+.sbn { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; border: 2px solid; border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
+.sbn .big { font-size: 22px; font-weight: 800; letter-spacing: .4px; } .sbn .big small { font-size: 15px; font-weight: 700; margin-left: 4px; } .sbn .kl { font-size: 11px; font-weight: 800; letter-spacing: 1.2px; color: var(--mute); } .sbn .sub { font-size: 14px; color: #33404c; }
+.sbn.g { border-color: var(--gfill); background: var(--gbg); } .sbn.g .big { color: #1f5e42; }
+.sbn.i { border-color: #6c9bd2; background: #f1f6fc; } .sbn.i .big { color: #1d4f86; }
+.sbn.a { border-color: var(--amb); background: var(--abg); } .sbn.a .big { color: #8a4f0d; }
+.sbn.n { border-color: #b8c1ca; background: #f3f5f7; } .sbn.n .big { color: #4a5866; }
+.chip { display: inline-block; border-radius: 6px; padding: 2px 8px; font-weight: 800; font-size: 12.5px; margin: 1px 0; white-space: nowrap; }
+.chip.g { background: var(--gbg); color: #1f5e42; } .chip.a { background: var(--abg); color: #8a4f0d; } .chip.i { background: #e4eefa; color: #1d4f86; } .chip.b { background: #eef1f4; color: var(--navy); } .chip.n { background: #f1f3f5; color: var(--mute); font-weight: 700; }
+.kvs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 10px; } .kv { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; } .kl { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--mute); text-transform: uppercase; margin-bottom: 4px; }
+table.ckt { margin-top: 10px; } table.ckt td { vertical-align: middle; } .rkt { font-family: Georgia, "Times New Roman", serif; font-size: 13px; }
+.tw { overflow-x: auto; }
+.csx .rk.dim { font-style: italic; }
+.lhd { margin-top: 12px; } .lhd b { color: var(--navy); font-size: 16px; }
+.led { margin-top: 10px; border: 1px solid var(--line); border-left: 4px solid #7a8fa5; border-radius: 0 8px 8px 0; padding: 8px 12px; font-size: 13.5px; color: #33404c; background: #fff; }
+.led.on { border-left-color: #2b6cb0; background: #f1f6fc; border-color: #cfe0f3; } .led.on b { color: #1d4f86; }
+.led ul { margin: 6px 0 0; padding-left: 18px; } .led li { margin: 2px 0; font-family: Georgia, "Times New Roman", serif; font-size: 13px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-items: start; margin-top: 14px; }
+.rc { border: 2px solid; border-radius: 14px; padding: 12px 14px; }
+.rc.ok { border-color: var(--gfill); background: var(--gbg); } .rc.lim { border-color: var(--amb); background: var(--abg); } .rc.no { border-color: var(--rfill); background: var(--rbg); } .rc.nodata { border-color: var(--gray); background: #f3f5f7; }
+.rch { display: flex; justify-content: space-between; align-items: baseline; } .rch b { color: var(--navy); font-size: 15px; } .rch span { font-size: 12.5px; color: var(--mute); }
+.rcl { font-size: 10.5px; font-weight: 800; letter-spacing: 1.3px; color: var(--mute); margin-top: 8px; }
+.rcb { font-size: 30px; font-weight: 800; line-height: 1.05; margin: 2px 0 8px; } .rcb small { font-size: 14px; display: inline-block; margin-left: 4px; }
+.rc.ok .rcb { color: #1f5e42; } .rc.lim .rcb { color: #8a4f0d; } .rc.no .rcb { color: #6b3324; } .rc.nodata .rcb { color: var(--mute); }
+.ln { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; font-size: 14px; padding: 6px 0; border-top: 1px solid rgba(0,0,0,.08); }
+.ln > span { font-weight: 700; color: #1d2733; } .ln small { display: block; font-size: 12px; font-weight: 500; color: var(--mute); } .ln > b { align-self: center; }
+.ln b.y { color: var(--g); } .ln b.x { color: var(--r); } .ln b.nd { color: var(--mute); }
+.rco { margin-top: 8px; background: #fff; border: 1px solid #bfe0cd; border-left: 4px solid var(--gfill); border-radius: 0 8px 8px 0; padding: 7px 10px; font-size: 13.5px; color: #1d2733; }
+.rco b { color: #1f5e42; }
+.rts { margin-top: 10px; border-top: 1px solid rgba(0,0,0,.08); padding-top: 8px; } .rth { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--mute); text-transform: uppercase; margin-bottom: 4px; }
+.rt2 { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 5px 0; } .rt2 > span:first-child b { font-size: 13.5px; } .rt2 small { display: block; font-size: 12px; color: var(--mute); }
+.rv { font-weight: 800; font-size: 14px; text-align: right; white-space: nowrap; } .rv em { display: block; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: #8a4f0d; }
+.rv.ok { color: var(--g); } .rv.lim { color: #8a4f0d; } .rv.no { color: var(--r); } .rv.nd { color: var(--mute); }
+.rtsay { margin-top: 6px; background: #fff; border-radius: 8px; padding: 7px 10px; font-size: 13.5px; color: #1d2733; }
+.rcw { font-size: 12.5px; color: #33404c; margin-top: 8px; }
+.big { display: block; max-width: 640px; }
+.rl { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.rlh, .rr { display: grid; grid-template-columns: minmax(0, 1fr) auto 38px 38px; gap: 8px; align-items: center; padding: 8px 10px; }
+.rlh { background: var(--navy); color: #fff; font-size: 11.5px; font-weight: 700; }
+.rlh span:nth-child(n+3) { text-align: center; }
+.rr { border-top: 1px solid var(--line); }
+.rr .rrt b { color: var(--navy); font-size: 15px; }
+.rr .why { grid-column: 1 / -1; font-size: 13px; color: #33404c; margin-top: -2px; }
+.ck { justify-self: center; font-weight: 900; border-radius: 6px; width: 30px; text-align: center; padding: 1px 0; }
+.ck.y { color: var(--g); background: var(--gbg); } .ck.n { color: var(--r); background: var(--rbg); } .ck.nd { color: var(--mute); background: #eef1f4; }
+.alert.rk { background: #fff; border: 1px solid #e8c3be; border-left: 4px solid #c0392b; border-radius: 0 8px 8px 0; color: #33404c; }
+.alert.rk b { color: #a3271d; }
+.alert.rk.soft { border-color: #ecd9b0; border-left-color: #d9a441; }
+.alert.rk.soft b { color: #8a5a00; }
+.diag .cap a, #dcap a { color: inherit; }
+.alert { margin-top: 10px; background: var(--rbg); border-left: 4px solid var(--r); border-radius: 8px; padding: 8px 12px; font-size: 14px; color: #6b3324; }
+.morehd { display: flex; justify-content: space-between; align-items: center; margin: 22px 2px 6px; }
+.morehd h3 { margin: 0; }
+button.ghost { background: #fff; color: var(--navy); border: 1.5px solid var(--navy); font-size: 13px; padding: 6px 14px; min-height: 36px; }
+details.more { border: 1px solid var(--line); border-radius: 12px; margin-top: 8px; }
+details.more > summary { cursor: pointer; list-style: none; padding: 12px 16px; min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary > span { display: flex; flex-direction: column; } details.more > summary b { color: var(--navy); font-size: 15.5px; }
+details.more > summary::after { content: "+"; font-size: 22px; font-weight: 700; color: var(--navy); line-height: 1; }
+details.more[open] > summary::after { content: "–"; }
+details.more > .mbody { padding: 0 16px 14px; }
+@media (max-width: 760px) { .big { grid-template-columns: 1fr; } }
+</style>
+
+<style>
+.tut ol.tsteps { margin: 8px 0 0; padding-left: 20px; } .tut ol.tsteps > li { margin: 8px 0; }
+.tut ol.tsteps > li > b { color: var(--navy); }
+.man { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.man label { font-size: 12px; font-weight: 700; color: var(--mute); }
+.man select, .man input { width: 100%; font: inherit; font-size: 16px; padding: 8px; border: 1.5px solid #c3cbd3; border-radius: 8px; background: #fff; min-height: 44px; }
+.refw { overflow-x: auto; }
+table.ref { font-size: 12.5px; margin-top: 6px; }
+table.ref th, table.ref td { padding: 4px 6px; text-align: center; }
+table.ref th:first-child, table.ref td:first-child { text-align: left; font-weight: 800; }
+table.ref td.v { background: #fff6ea; } table.ref td.any { background: var(--gbg); } table.ref td.x { background: var(--rbg); }
+table.ref th.f { background: var(--or); border-right: 3px solid var(--navy); }
+table.ref tbody td:nth-child(5), table.ref thead tr:nth-child(2) th:nth-child(4) { border-right: 3px solid var(--navy); } table.ref th.r { background: #5b6b7a; }
+@media (max-width: 640px) { .man { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+
+<style>
+.csx { margin-top: 12px; border: 1px solid #c9c3b4; background: #fbfaf6; border-radius: 8px; padding: 10px 12px 8px; font-family: "Times New Roman", Georgia, serif; font-size: 14px; color: #111; line-height: 1.45; }
+.csx .l1 { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.csx .l2 { padding-left: 14px; } .csx .l3 { padding-left: 34px; }
+.csx mark { background: #ffe39a; padding: 0 2px; border-radius: 2px; color: #111; }
+.csx .dim { color: #7a7568; font-style: italic; }
+.csx .rk { padding-left: 14px; }
+.csxcap { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--mute); margin-top: 4px; }
+.csxcap a { color: var(--navy); font-weight: 700; }
+</style>
+
+<style>
+.csl { margin: 8px 0 2px; border: 1px solid #c9c3b4; background: #fbfaf6; border-radius: 8px; padding: 8px 12px; font-family: "Times New Roman", Georgia, serif; font-size: 15px; color: #111; line-height: 2.1; }
+.csl .pt { background: #ffe39a; border-radius: 3px; padding: 1px 3px; position: relative; white-space: nowrap; }
+.csl .pt sup { font-family: -apple-system, "Segoe UI", Inter, sans-serif; display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: var(--or); color: #fff; font-size: 9.5px; font-weight: 800; text-align: center; padding: 0 3px; margin-left: 2px; vertical-align: 6px; }
+.csl .pt.off { background: #eceae3; color: #8a857a; } .csl .pt.off sup { background: #b8c1ca; }
+.cslcap { font-size: 12px; color: var(--mute); margin-bottom: 4px; }
+</style>
+<script src="data.js"></script>
+<script>
+{
+"use strict";
+const D = window.G5DATA;
+const ANY = Infinity;
+// ---- aircraft data. G500: identical to the pilot guide (AOM 06-10-30/40). G600: GVII-G600 AOM Rev 24, 06-10-30/40 ----
+const MODELS = {
+  G450: { name: "G450", full: "G450", mtow: 74600, mlw: 66000, light: 49000, ymax: null, psi: 189, sf: 1.23,
+    src: "G450 AOM Rev 44, 06-10-10 (ACN charts at 189 psi, read off the chart images), and the S × 1.23 gear factor from the G450 Performance Handbook Rev 25, 03-10-40 (ESWL). The G450 has no ACR tables and no Class Y data.",
+    ACNW: [35000, 75000],
+    ACN: { F: { D: [10.13, 23.96], C: [8.93, 22.98], B: [8.26, 21.64], A: [7.96, 20.68] }, R: { D: [10.94, 26.21], C: [10.49, 25.63], B: [10.13, 25.12], A: [9.69, 24.43] } },
+    WTS: null, ACR: null, YW: null, ACRY: null },
+  G550: { name: "G550", full: "G550", mtow: 91000, mlw: 75300, light: 54500, ymax: null, psi: 198, sf: null,
+    src: "G550 AOM Rev 47, 06-10-10 (ACN tables at 198 psi) and 06-10-20 (ACR tables). The G550 AOM has no Class Y data.",
+    ACNW: [50000, 55000, 60000, 65000, 70000, 75000, 80000, 85000, 90000, 90900],
+    ACN: { F: { D: [15.24, 16.95, 18.66, 20.37, 22.09, 23.80, 25.51, 27.22, 28.93, 29.24], C: [13.76, 15.50, 17.24, 18.98, 20.73, 22.48, 24.23, 25.99, 27.74, 28.05],
+                B: [12.34, 13.91, 15.54, 17.25, 18.98, 20.77, 22.57, 24.39, 26.21, 26.54], A: [11.67, 13.11, 14.60, 16.08, 17.61, 19.25, 20.79, 22.50, 24.26, 24.57] },
+           R: { D: [16.70, 18.60, 20.60, 22.60, 24.60, 26.60, 28.70, 30.80, 32.90, 33.30], C: [16.30, 18.20, 20.10, 22.10, 24.10, 26.20, 28.20, 30.30, 32.40, 32.80],
+                B: [15.80, 17.70, 19.60, 21.60, 23.60, 25.60, 27.70, 29.80, 31.90, 32.30], A: [15.40, 17.20, 19.10, 21.00, 23.00, 25.00, 27.10, 29.20, 31.30, 31.70] } },
+    WTS: [54500, 55000, 60000, 65000, 70000, 75000, 80000, 85000, 90000, 91400],
+    ACR: { F: { D: [161.6, 163.6, 184.3, 204.9, 225.4, 245.9, 266.2, 286.4, 306.5, 312.1], C: [138.2, 139.8, 155.7, 173.5, 193.1, 213, 233.7, 254.7, 275.7, 281.5],
+                B: [125.6, 127, 141.2, 155.7, 170.5, 185.8, 201.3, 217.2, 234.9, 240.4], A: [115.3, 116.4, 127.9, 139.7, 151.7, 163.9, 176.6, 190, 203.8, 207.7] },
+           R: { D: [171, 172.7, 190.6, 208.6, 226.6, 245, 263.3, 281.8, 300, 305.2], C: [165.9, 167.6, 185.2, 203, 221, 238.8, 257, 275.3, 293.7, 298.9],
+                B: [160.9, 162.6, 180, 197.5, 215.2, 233, 250.6, 268.9, 287.1, 292.2], A: [153.9, 155.6, 172.5, 189.6, 206.9, 224.4, 242, 260, 277.6, 282.5] } },
+    YW: null, ACRY: null },
+
+  G500: { name: "G500", full: "GVII-G500", src: "the GVII-G500 pilot guide's tables (AOM 06-10-30/40, tires 223 psi).", mtow: 79600, mlw: 64350, light: 52100, ymax: 60500, psi: 223, sf: 1.23, anyS: 65, anyD: 80, w0: 52000, w1: 80000, qPCN: 28, qPCR: 275,
+    ACN: { F: { D: [17.0, 25.7], C: [15.7, 24.6], B: [14.3, 23.3], A: [13.3, 21.6] }, R: { D: [18.0, 27.8], C: [17.6, 27.3], B: [17.1, 26.6], A: [16.5, 25.9] } },
+    WTS: [52100, 55000, 60000, 65000, 70000, 75000, 80000],
+    ACR: { F: { D: [170, 181.3, 200.7, 219.8, 238.4, 256.7, 274.5], C: [144.3, 155, 173.4, 192.5, 211.8, 230.7, 249.1],
+                B: [129.8, 137.8, 151.8, 165.8, 180.3, 197.7, 215], A: [118.8, 125.7, 137.7, 149.8, 162, 174.2, 186.4] },
+           R: { D: [174.5, 184.6, 201.9, 219, 236.1, 252.8, 269.5], C: [170.3, 180.3, 197.4, 214.4, 231.3, 247.8, 264.3],
+                B: [166.2, 176.1, 193.1, 209.9, 226.5, 243.2, 259.3], A: [160.3, 170.1, 186.8, 203.4, 219.9, 236.2, 252.3] } },
+    YW: [52100, 55000, 60000, 60500],
+    ACRY: { F: { D: [168.9, 180.2, 199.5, 201.6], C: [142.7, 153.3, 171.5, 173.5], B: [126.3, 134.1, 147.8, 149.3], A: [112.5, 119.1, 130.5, 131.8] },
+            R: { D: [169.9, 179.8, 196.8, 198.7], C: [164.9, 174.6, 191.4, 193.3], B: [159.8, 169.5, 186.0, 187.9], A: [152.5, 161.9, 178.1, 179.9] } } },
+  G600: { name: "G600", full: "GVII-G600", src: "GVII-G600 AOM Rev 24, 06-10-30/40 (tires 216 psi, S × 1.26).", mtow: 94600, mlw: 76800, light: 57440, ymax: 75000, psi: 216, sf: 1.26, anyS: 76, anyD: 95, w0: 55000, w1: 95000, qPCN: 32, qPCR: 311,
+    // ACN charts (Figures 2 and 3) are straight lines; end values read from the AOM chart at 55,000 and 95,000 lb
+    ACN: { F: { D: [16.8, 30.0], C: [15.0, 28.5], B: [13.6, 26.7], A: [13.0, 24.6] }, R: { D: [17.6, 32.0], C: [17.0, 31.2], B: [16.5, 30.4], A: [15.7, 29.4] } },
+    WTS: [57440, 60000, 65000, 70000, 75000, 80000, 85000, 90000, 95000],
+    ACR: { F: { D: [169.9, 179.6, 198.7, 218.1, 237.2, 255.9, 274.1, 292.1, 309.7], C: [148, 155.8, 171, 186.4, 202, 218.8, 236.8, 254.7, 272.3],
+                B: [135.7, 142.1, 154.7, 167.9, 181.8, 195.7, 209.6, 223.6, 237.6], A: [127.2, 132.9, 143.9, 155, 166.1, 177.1, 188.2, 199.2, 210.2] },
+           R: { D: [185.7, 194.4, 211.4, 228.2, 245, 261.6, 278.1, 294.1, 310.1], C: [180.5, 189.1, 205.8, 222.6, 238.8, 255.2, 271.5, 287.7, 303.7],
+                B: [175.5, 183.9, 200.4, 216.8, 233.1, 249.4, 265.2, 281.2, 297], A: [168.4, 176.6, 192.7, 208.7, 224.7, 240.6, 256.3, 272, 287.4] } },
+    YW: [57440, 60000, 65000, 70000, 75000],
+    ACRY: { F: { D: [168.9, 178.6, 197.8, 217.0, 236.0], C: [145.9, 153.6, 168.7, 183.8, 199.2], B: [132.2, 138.5, 150.8, 164.0, 177.6], A: [121.1, 126.5, 137.1, 147.6, 158.2] },
+            R: { D: [181.3, 189.9, 206.7, 223.0, 239.5], C: [175.3, 183.7, 200.1, 216.3, 232.3], B: [169.4, 177.6, 193.7, 209.7, 225.6], A: [160.9, 168.8, 184.4, 200.0, 215.5] } } },
+  G650: { name: "G650", full: "G650", mtow: 99600, mlw: 83500, light: 60500, ymax: 80500, psi: 216, sf: 1.28,
+    src: "G650 AOM Rev 29, 06-00-40/50/60 (ACN and ACR tables, Class Y tables, ESWL reduction factor 1.28).",
+    ACNW: [53000, 55000, 60000, 65000, 70000, 75000, 80000, 85000, 90000, 95000, 100000],
+    ACN: { F: { D: [16.6, 17.2, 18.8, 20.5, 22.1, 23.7, 25.3, 26.9, 28.5, 30.1, 31.7], C: [14.5, 15.2, 16.8, 18.4, 20.0, 21.7, 23.3, 24.9, 26.5, 28.2, 29.8],
+                B: [13.3, 13.9, 15.4, 16.9, 18.4, 19.9, 21.4, 22.9, 24.4, 25.9, 27.4], A: [12.7, 13.2, 14.6, 16.0, 17.3, 18.7, 20.1, 21.4, 22.8, 24.1, 25.5] },
+           R: { D: [17.2, 17.9, 19.6, 21.3, 23.1, 24.8, 26.5, 28.2, 30.0, 31.7, 33.4], C: [16.7, 17.4, 19.1, 20.8, 22.5, 24.1, 25.8, 27.5, 29.2, 30.9, 32.6],
+                B: [16.0, 16.7, 18.3, 20.0, 21.6, 23.3, 24.9, 26.6, 28.2, 29.9, 31.5], A: [15.3, 15.9, 17.5, 19.2, 20.8, 22.4, 24.0, 25.6, 27.2, 28.8, 30.4] } },
+    WTS: [60500, 65000, 70000, 75000, 80000, 85000, 90000, 95000, 100000],
+    ACR: { F: { D: [167.1, 182.7, 200.3, 219.5, 238.5, 257.4, 276.4, 295.2, 313.8], C: [147, 159.2, 174.4, 189.8, 205.8, 222.1, 238.4, 254.9, 271.3],
+                B: [138.3, 149.3, 161.6, 174.1, 186.6, 199.3, 212, 224.9, 239.4], A: [131, 140.8, 151.8, 162.8, 173.8, 184.9, 196, 207.1, 218.3] },
+           R: { D: [189, 204.5, 221.2, 238.2, 255.3, 272.2, 288.8, 305.5, 322.2], C: [183.3, 198.3, 215, 231.7, 248.3, 265, 281.7, 298.4, 315],
+                B: [177.8, 192.6, 209, 225.4, 241.9, 258.2, 274.7, 291.1, 307.5], A: [170.3, 184.6, 200.5, 216.6, 232.6, 248.6, 264.9, 281, 296.7] } },
+    YW: [60500, 65000, 70000, 75000, 80500],
+    ACRY: { F: { D: [165.7, 181.3, 199.2, 218.2, 239.2], C: [144.6, 156.8, 171.9, 187.2, 204.7], B: [134.6, 145.4, 157.4, 169.5, 183.1], A: [124.7, 134.0, 144.4, 154.9, 166.5] },
+            R: { D: [184.3, 199.3, 216.1, 232.6, 251.2], C: [177.8, 192.5, 208.8, 225.3, 243.2], B: [171.4, 185.8, 201.8, 217.8, 235.8], A: [162.4, 176.2, 191.7, 207.2, 224.4] } } },
+  G650ER: { name: "G650ER", full: "G650ER", mtow: 103600, mlw: 83500, light: 60500, ymax: 80500, psi: 216, sf: 1.28,
+    src: "G650ER AOM chapter 06 (ACN and ACR tables, Class Y tables). Gear rating factor 1.28, same main gear as the G650.",
+    ACNW: [53000, 55000, 60000, 65000, 70000, 75000, 80000, 85000, 90000, 95000, 100000, 104000],
+    ACN: { F: { D: [16.6, 17.2, 18.8, 20.5, 22.1, 23.7, 25.3, 26.9, 28.5, 30.1, 31.7, 33.1], C: [14.5, 15.2, 16.8, 18.4, 20.0, 21.7, 23.3, 24.9, 26.5, 28.2, 29.8, 31.3],
+                B: [13.3, 13.9, 15.4, 16.9, 18.4, 19.9, 21.4, 22.9, 24.4, 25.9, 27.4, 28.9], A: [12.7, 13.2, 14.6, 16.0, 17.3, 18.7, 20.1, 21.4, 22.8, 24.1, 25.5, 26.7] },
+           R: { D: [17.2, 17.9, 19.6, 21.3, 23.1, 24.8, 26.5, 28.2, 30.0, 31.7, 33.4, 35.0], C: [16.7, 17.4, 19.1, 20.8, 22.5, 24.1, 25.8, 27.5, 29.2, 30.9, 32.6, 34.1],
+                B: [16.0, 16.7, 18.3, 20.0, 21.6, 23.3, 24.9, 26.6, 28.2, 29.9, 31.5, 33.1], A: [15.3, 15.9, 17.5, 19.2, 20.8, 22.4, 24.0, 25.6, 27.2, 28.8, 30.4, 31.9] } },
+    WTS: [60500, 65000, 70000, 75000, 80000, 85000, 90000, 95000, 100000, 104000],
+    ACR: { F: { D: [167.1, 183, 201, 220.7, 240.3, 259.8, 279.4, 298.9, 318.3, 333.7], C: [147, 159.4, 174.9, 190.8, 207.3, 224.1, 241.1, 258.1, 275.4, 289.7],
+                B: [138.3, 149.5, 162.1, 174.9, 187.8, 200.8, 214, 227.7, 242.9, 255.2], A: [131, 141, 152.2, 163.5, 174.8, 186.3, 197.7, 209.3, 221, 230.4] },
+           R: { D: [189, 204.8, 221.8, 239.3, 256.8, 274.4, 291.5, 308.9, 326.3, 340.2], C: [183.3, 198.6, 215.6, 232.8, 249.8, 267.1, 284.4, 301.7, 318.6, 332.5],
+                B: [177.8, 192.9, 209.6, 226.5, 243.4, 260.3, 277.3, 294.4, 311.5, 325.2], A: [170.3, 184.9, 201.2, 217.6, 234.1, 250.7, 267.4, 283.8, 300.6, 314] } },
+    YW: [60500, 65000, 70000, 75000, 80500],
+    ACRY: { F: { D: [165.7, 181.5, 199.9, 219.5, 241.0], C: [144.6, 157.1, 172.5, 188.2, 206.2], B: [134.6, 145.6, 157.9, 170.3, 184.3], A: [124.7, 134.2, 144.8, 155.6, 167.5] },
+            R: { D: [184.3, 199.6, 216.5, 233.7, 252.7], C: [177.8, 192.8, 209.4, 226.3, 244.8], B: [171.4, 186.1, 202.4, 218.9, 237.3], A: [162.4, 176.5, 192.3, 208.2, 225.8] } } },
+  G700: { name: "G700", full: "GVIII-G700", mtow: 107600, mlw: 83500, light: 62750, ymax: 80000, psi: 216, sf: 1.28,
+    src: "GVIII-G700 AOM Rev 8, 06-10-10/20 (ACN charts read off the chart images; ACR and Class Y tables; S × 1.28).",
+    ACNW: [62750, 108000],
+    ACN: { F: { D: [19.92, 34.82], C: [17.82, 33.02], B: [16.23, 30.72], A: [15.53, 28.32] }, R: { D: [20.68, 36.85], C: [20.09, 35.96], B: [19.28, 34.99], A: [18.48, 33.78] } },
+    WTS: [62750, 65000, 70000, 75000, 80000, 85000, 90000, 95000, 100000, 105000, 108000],
+    ACR: { F: { D: [179.1, 187.2, 205.9, 225.7, 245.5, 265.2, 285, 304.5, 324, 343.2, 354.7], C: [156.3, 163, 178.8, 194.9, 211.7, 228.8, 245.9, 263.1, 280.5, 299.4, 311],
+                B: [146.8, 152.4, 165.2, 178.2, 191.2, 204.5, 217.8, 232.1, 247.5, 262.9, 272.2], A: [138.6, 143.6, 155, 166.4, 177.8, 189.4, 201, 212.7, 224.5, 236.3, 243.4] },
+           R: { D: [200.7, 208.6, 226.1, 243.8, 261.6, 279.2, 296.4, 313.9, 331.4, 348.9, 359.3], C: [194.8, 202.6, 220.1, 237.1, 254.4, 271.9, 289.3, 306.7, 323.8, 341, 351.4],
+                B: [189.2, 196.8, 213.8, 230.8, 247.8, 265, 282.1, 299.3, 316.6, 333.7, 344], A: [181.3, 188.7, 205.2, 221.8, 238.5, 255.2, 272, 288.7, 305.5, 322.5, 332.6] } },
+    YW: [62750, 65000, 70000, 75000, 80000],
+    ACRY: { F: { D: [177.6, 185.7, 204.7, 224.4, 244.1], C: [153.8, 160.6, 176.3, 192.3, 208.8], B: [142.9, 148.4, 160.9, 173.5, 186.3], A: [131.8, 136.7, 147.5, 158.3, 169.3] },
+            R: { D: [195.9, 203.8, 220.7, 238.1, 255.5], C: [189.1, 196.7, 213.6, 230.7, 247.4], B: [182.5, 189.9, 206.5, 223.1, 239.9], A: [173.0, 180.1, 196.2, 212.2, 228.4] } } },
+  G800: { name: "G800", full: "GVIII-G800", mtow: 105600, mlw: 83500, light: 60500, ymax: 80000, psi: 216, sf: 1.28,
+    src: "GVIII-G800 AOM Rev 3, chapter 06 (ACN charts read off the chart images; ACR and Class Y tables; S × 1.28).",
+    ACNW: [60500, 106000],
+    ACN: { F: { D: [18.82, 33.64], C: [16.62, 31.81], B: [15.34, 29.56], A: [14.64, 27.26] }, R: { D: [19.57, 35.66], C: [18.89, 34.75], B: [18.21, 33.72], A: [17.39, 32.57] } },
+    WTS: [60500, 65000, 70000, 75000, 80000, 85000, 90000, 95000, 100000, 105000, 106000],
+    ACR: { F: { D: [167.8, 183.7, 201.7, 221.3, 240.7, 260.2, 279.6, 299, 318.2, 337.2, 341], C: [147.5, 159.9, 175.5, 191.3, 207.7, 224.4, 241.2, 258.2, 275.3, 293.3, 297.1],
+                B: [138.8, 150, 162.5, 175.3, 188.1, 201.1, 214.2, 227.8, 242.9, 258, 261.1], A: [131.4, 141.4, 152.6, 163.8, 175.1, 186.5, 197.9, 209.4, 220.9, 232.5, 234.9] },
+           R: { D: [189.7, 205.4, 222.4, 239.8, 257.3, 274.7, 291.7, 309, 326.2, 343.4, 346.8], C: [183.9, 199.2, 216.2, 233.3, 250.3, 267.4, 284.6, 301.8, 318.7, 335.6, 339],
+                B: [178.5, 193.4, 210.2, 226.9, 243.8, 260.6, 277.5, 294.4, 311.4, 328.3, 331.7], A: [170.9, 185.4, 201.7, 218.1, 234.5, 250.9, 267.6, 283.9, 300.5, 317.2, 320.5] } },
+    YW: [60500, 65000, 70000, 75000, 80000],
+    ACRY: { F: { D: [166.4, 182.2, 200.5, 220.0, 239.4], C: [145.1, 157.6, 173.0, 188.7, 204.8], B: [135.1, 146.0, 158.3, 170.7, 183.2], A: [125.1, 134.6, 145.2, 155.9, 166.6] },
+            R: { D: [185.0, 200.2, 217.1, 234.2, 251.3], C: [178.4, 193.4, 210.0, 226.8, 243.4], B: [172.0, 186.7, 203.0, 219.3, 236.0], A: [163.0, 177.0, 192.8, 208.6, 224.5] } } }
+
+};
+let M, MTOW, MLW, LIGHT, YMAX, ACN, WTS, ACR, YW, ACRY;
+let SFL = "1.23 × S";
+function setModel(k) {
+  M = MODELS[k] || MODELS.G500;
+  if (!M.ACNW) M.ACNW = [M.w0, M.w1];
+  M.w0 = M.ACNW[0]; M.w1 = M.ACNW[M.ACNW.length - 1];
+  ({ mtow: MTOW, mlw: MLW, light: LIGHT, ymax: YMAX, ACN, WTS, ACR, YW, ACRY } = M);
+  const atW = (ws, vs, w) => { for (let i = 0; i < ws.length - 1; i++) if (w <= ws[i + 1]) return vs[i] + (w - ws[i]) / (ws[i + 1] - ws[i]) * (vs[i + 1] - vs[i]); return vs[vs.length - 1]; };
+  const all = (T, ws) => ["F", "R"].flatMap(p => ["A", "B", "C", "D"].map(sg => atW(ws, T[p][sg], MTOW)));
+  if (M.qPCN === undefined) M.qPCN = Math.ceil(Math.max(...all(ACN, M.ACNW)) - 1e-9);
+  if (M.qPCR === undefined) M.qPCR = ACR ? Math.ceil(Math.max(...all(ACR, WTS)) - 1e-9) : null;
+  M.sfNone = !M.sf;
+  if (M.anyD === undefined) M.anyD = Math.ceil(MTOW / 1000);
+  if (M.anyS === undefined) M.anyS = Math.ceil(MTOW / (M.sf || 1) / 1000);
+  SFL = M.sfNone ? "S as published (no AOM factor)" : `${M.sf} × S`;
+}
+setModel("G500");
+const inv = (ws, vs, cap) => { if (cap < vs[0]) return null; if (cap >= vs[vs.length - 1]) return ANY;
+  for (let i = 0; i < vs.length - 1; i++) if (vs[i] <= cap && cap < vs[i + 1]) return ws[i] + (cap - vs[i]) / (vs[i + 1] - vs[i]) * (ws[i + 1] - ws[i]); };
+const floor500 = w => w === null ? null : w === ANY ? ANY : (w = Math.floor(w / 500) * 500) < LIGHT ? null : w;
+const pcnMax = (n, p, s) => floor500(inv(M.ACNW, ACN[p][s], n));
+const pcrRow = n => n >= 120 ? Math.floor(n / 10) * 10 : n;
+const pcrMax = (n, p, s) => ACR ? floor500(inv(WTS, ACR[p][s], pcrRow(n))) : undefined;
+const yMax = (n, p, s) => { if (!ACRY) return undefined; const w = inv(YW, ACRY[p][s], Math.floor(n / 10) * 10); return w === ANY ? YMAX : floor500(w); };
+
+const fmt = n => Math.round(n).toLocaleString("en-US");
+const lb = w => fmt(w) + " lb";
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nn = x => x === null || x === undefined ? "" : String(x);
+
+// runway row: [id, len, width, surface, cls, num, pav, sub, tire, meth, S, D, 2S, 2D, ends]
+function strengthLine(r) {
+  const p = [];
+  if (r[10] !== null) p.push("S-" + nn(r[10])); if (r[11] !== null) p.push("D-" + nn(r[11]));
+  if (r[12] !== null) p.push("2S-" + nn(r[12])); if (r[13] !== null) p.push("2D-" + nn(r[13]));
+  let s = p.join(", ");
+  if (r[4]) s += (s ? ", " : "") + r[4] + " " + nn(r[5]) + " " + [r[6], r[7], r[8], r[9]].map(x => x || "?").join("/");
+  return s || "none published";
+}
+
+function analyze(r) {
+  const [, , , , cls, n, p, s, t] = r, S = r[10], Dw = r[11];
+  const o = { gear: null, gearTxt: "", code: null, codeTxt: "", tireTxt: "", why: "", classY: false, steps: [], max: null, status: "" };
+  const have = [];
+  if (Dw !== null || S !== null) have.push("a gear-type rating");
+  if (cls) have.push("a pavement code (" + cls + ")");
+  o.steps.push(`<b class="q">What am I looking at?</b> ${have.length ? have.join(" and ") : "no strength data at all"}. Published: <span class="mono">${esc(strengthLine(r))}</span>`);
+  if (!have.length) { o.status = "nodata"; o.why = "no strength data is published"; o.steps.push('<b class="q">What now?</b> Nothing to check against. Contact the airport or FBO before planning a G500 here.'); return o; }
+  if (Dw !== null) { o.gear = Dw * 1000; o.gearTxt = `D-${nn(Dw)} → ${lb(o.gear)} (we're dual wheel)`; }
+  else if (S !== null) { o.gear = Math.floor((M.sf || 1) * S * 1000 / 100) * 100; o.gearTxt = `only S-${nn(S)} published → ${SFL} = ${lb(o.gear)}`; }
+  let codeWhy = "";
+  if (cls) {
+    const full = p && s && t && n !== null && ACN[p] && ACN[p][s];
+    if (t === "Z") { o.code = 0; o.codeTxt = "tire letter Z (73 psi max): over our tire pressure at any weight"; o.tireTxt = "Z: below our tire pressure"; codeWhy = `its tire letter is Z (73 psi max); our tires run ${M.psi} psi`; }
+    else if (!full) { o.code = undefined; o.codeTxt = `code incomplete (${esc([p, s, t].join("/"))}): can't use the tables. Ask the airport`; }
+    else if (cls === "PCR" && !ACR) { o.code = undefined; o.noAcr = true; o.tireTxt = t === "Z" ? "Z: below our tire pressure" : t + " tire letter";
+      o.codeTxt = `PCR ${n}: the ${M.full} AOM has no ACR data, so a PCR can't be checked. Ask the airport for the PCN, or contact Gulfstream`; codeWhy = "it publishes only a PCR, and the G500 AOM has no ACR data"; }
+    else if (t === "Y") {
+      o.tireTxt = "Y (181 psi max): our tires run " + M.psi + " psi";
+      if (cls === "PCR" && !ACRY) { o.code = 0; o.codeTxt = `Y: the ${M.full} AOM has no Class Y data, so it's outside the AOM data`; codeWhy = `its tire letter Y (181 psi max) needs a Class Y operation, and the ${M.full} AOM has no Class Y data`; }
+      else if (cls === "PCR") { o.classY = true; const y = yMax(n, p, s); o.code = y === null ? 0 : y;
+        o.codeTxt = y === null ? `Class Y table: PCR ${n} ${p}-${s} is red, below the lightest G500 weight` : `Class Y only: PCR ${n} ${p}-${s} → ${lb(y)} with mains at 181 psi, dry runway`;
+        codeWhy = y === null ? `its PCR ${n} with tire letter Y is rated below the lightest G500, even as a Class Y operation` : `its tire letter Y allows only a Class Y operation (mains at 181 psi), which tops out at ${lb(y)} here`; }
+      else { o.code = 0; o.codeTxt = "a Y on a PCN: Class Y needs a PCR, so it's outside the AOM data"; codeWhy = "it shows tire letter Y on a PCN, and Class Y operations need a PCR"; }
+    } else {
+      o.tireTxt = `${t} (${t === "W" ? "no limit" : "254 psi"}): our ${M.psi} psi tires are fine`;
+      if ((cls === "PCN" && n >= M.qPCN) || (cls === "PCR" && n >= M.qPCR)) { o.code = ANY; o.codeTxt = `${cls} ${n} clears the quick yes (${cls === "PCN" ? M.qPCN : M.qPCR}+): any G500 weight`; }
+      else {
+        const m = cls === "PCN" ? pcnMax(n, p, s) : pcrMax(n, p, s);
+        o.code = m === null ? 0 : m;
+        o.codeTxt = `${cls} table, ${cls === "PCR" ? `row ${pcrRow(n)} (at or below ${n})` : `PCN ${n}`}, column ${p}-${s} → ${m === null ? "red: below " + lb(LIGHT) + ", no G500 weight" : m === ANY ? "green: any weight" : lb(m)}`;
+        codeWhy = m === null ? `its ${cls} ${n} ${p}/${s} is rated below the lightest G500` : `its pavement code (${cls} ${n} ${p}/${s}) limits it to ${lb(m)}`;
+      }
+    }
+  }
+  const quick = [];
+  if (o.gear !== null) quick.push(o.gear >= MTOW ? "gear rating clears MTOW" : "gear rating doesn't clear MTOW");
+  if (cls && o.code === ANY) quick.push("code clears any weight");
+  o.steps.push(`<b class="q">Is there a quick yes?</b> ${quick.length ? quick.join("; ") : "no shortcut applies"}.`);
+  if (cls) o.steps.push(`<b class="q">Any tire limit?</b> Tire letter ${o.tireTxt || "missing"}.`);
+  const lims = [];
+  if (o.gear !== null) lims.push(["Gear rating", o.gear, o.gearTxt]);
+  if (cls) lims.push(["Pavement code", o.code, o.codeTxt]);
+  const li = lims.map(x => x[0] + ": " + x[2]).join("<br>");
+  const vals = lims.map(x => x[1]).filter(v => v !== undefined);
+  if (!vals.length) { o.status = "nodata"; o.why = o.noAcr ? `it publishes only a PCR, and the ${M.full} AOM has no ACR data` : "its pavement code is incomplete"; o.steps.push(`<b class="q">What's the lowest limit?</b><br>${li}`); return o; }
+  o.max = Math.min(...vals);
+  if (o.gear !== null && o.gear < LIGHT && o.max === o.gear) o.max = 0;
+  o.steps.push(`<b class="q">What's the lowest limit?</b> <span class="kst">The lower one wins.</span><br>${li}`);
+  const gearWins = o.gear !== null && o.max === o.gear && (o.code === null || o.code === undefined || o.code === ANY || o.code > o.gear);
+  if (o.max === 0) o.why = o.code === 0 ? codeWhy : `its gear rating (${o.gearTxt.split(" →")[0]}) is below the lightest G500 weight`;
+  else if (gearWins) o.why = o.gear >= MTOW ? "its gear rating and pavement code both clear any G500 weight" : `its gear rating (${o.gearTxt.split(" →")[0]}) limits it to ${lb(o.gear)}` + (cls && o.code !== null && o.code !== undefined ? (o.code === ANY ? "; the pavement code alone would allow any weight" : `; the pavement code alone would allow ${lb(o.code)}`) : "");
+  else o.why = codeWhy + (o.gear !== null ? (o.gear >= MTOW ? "; the gear rating alone would allow any weight" : `; the gear rating alone would allow ${lb(o.gear)}`) : "");
+  if (o.max === ANY && !o.why) o.why = "its pavement code clears any G500 weight";
+  o.status = o.max === 0 ? "no" : (o.max === ANY || o.max >= MTOW) ? "ok" : "lim";
+  if (cls === "PCR" && ACRY && (t === "W" || t === "X") && (o.status === "lim" || o.status === "no") && p && s && n !== null && ACRY[p] && ACRY[p][s]) {
+    const y = yMax(n, p, s), g = o.gear === null ? ANY : o.gear, alt = y === null ? null : Math.min(y, g);
+    if (alt !== null && alt >= LIGHT && alt > (o.max || 0)) o.yAlt = alt;
+  }
+  if (o.noAcr && o.max !== 0) { o.why = `it publishes a PCR, and the ${M.full} AOM has no ACR data to check it against` + (o.gear !== null ? ` (the gear rating alone would allow ${o.gear >= MTOW ? "any weight" : lb(o.gear)})` : ""); o.status = "nodata"; o.max = null; }
+  return o;
+}
+
+const COL = { ok: "var(--gfill)", lim: "var(--amb)", no: "var(--rfill)", nodata: "var(--gray)" };
+const PILL = a => a.status === "nodata" ? `<span class="pill nd">${a.noAcr ? "PCR: no AOM data" : "No data"}</span>` : a.status === "no" ? '<span class="pill no">Above rating</span>'
+  : a.status === "ok" ? '<span class="pill ok">Any G500 weight</span>' : `<span class="pill lim">${lb(a.max)}${a.classY ? " · Class Y" : ""}</span>`;
+const short = a => a.status === "nodata" ? (a.noAcr ? "PCR ?" : "No data") : a.status === "no" ? "None" : a.status === "ok" ? "Any wt" : (a.max / 1000).toFixed(1) + "k" + (a.classY ? " Y" : "");
+
+// ---------- airport diagram (schematic from runway-end coordinates) ----------
+// ---------- taxiway limits parsed from the airport remarks ----------
+function twyLimits(K) {
+  const out = {}, stop = new Set(["AT","TO","IN","ON","OF","IS","BY","OR","AN","AS","BE","NO","FT","LB","DW","SW","DT","ALL","OTR"]);
+  const N = x => parseInt(x.replace(/,/g, ""), 10);
+  const TW = /\bTWYS?\s+([A-Z]{1,2}\d{0,2}\b(?:\s*(?:,|&|AND|\/)\s*(?:TWYS?\s+)?[A-Z]{1,2}\d{0,2}\b)*)/g;
+  (K || []).forEach(t => {
+    // one sentence at a time; a ";" clause with no taxiway inherits the previous one's
+    t.toUpperCase().split(/\.\s+|\.$/).forEach(sen => {
+      const cl = [];
+      sen.split(/;/).forEach(c => { if (/\bTWYS?\s+[A-Z]{1,2}\d{0,2}\b/.test(c) || !cl.length) cl.push(c); else cl[cl.length - 1] += ";" + c; });
+      cl.forEach(c => {
+        if (!/\b(LTD|LMTD|LIMITED|RSTRD|RESTRICTED|CLSD|CLOSED|UNAVBL|MAX|STRENGTH|WGT|WEIGHT|GWT|LOAD)/.test(c)) return;
+        if (/RUN-?UP|ONLY AVBL FOR|\b(A3\d\d|B7\d7|DC-?10|MD-?11|C-?17)\b/.test(c)) return;
+        c = c.replace(/\bEXC(?:EPT|P)?\s+TWYS?\s+[A-Z0-9,&\/ ]+?(?=\s+[A-Z]{3,}|$)/g, " ");
+        const nums = [...c.matchAll(/(\d{1,3}(?:,\d{3})+|\d{4,7})\s*(?:LBS?\b|POUNDS|GWT|#)/g)].map(m => N(m[1])).filter(x => x >= 2000 && x < 1500000);
+        if (!nums.length) return;
+        const d = c.match(/(\d{1,3}(?:,\d{3})+|\d{4,7})\s*(?:LBS?\s*)?(?:DW|DUAL)\b(?!\s*TAND)/) || c.match(/\b(?:DUAL|DW|DBL)\b(?!\s*TAND)\s*(?:WHEEL|WHL)?\s*(?:TYPE\s*)?(?:LNDG\s*GEAR\s*)?(?:ACFT\s*)?(?:MAX\s*|IN EXCESS OF\s*)?:?\s*(\d{1,3}(?:,\d{3})+|\d{4,7})/);
+        const sgl = /\bSINGLE|\bSNGL|\bSW\b/.test(c);
+        const lim = d ? N(d[1]) : Math.min(...nums), kind = d ? "dual wheel" : sgl ? "single wheel" : "";
+        let m; TW.lastIndex = 0;
+        while ((m = TW.exec(c))) m[1].split(/\s*(?:,|&|AND|\/)\s*/).map(x => x.replace(/^TWYS?\s+/, "").trim()).filter(x => x && !stop.has(x)).forEach(r => {
+          if (!out[r] || lim < out[r].lim) out[r] = { lim, kind };
+        });
+      });
+    });
+  });
+  return out;
+}
+
+// ---------- OpenStreetMap ground layer (live; falls back to runways only) ----------
+const OSM_EP = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+const osmCache = {};
+function osmBox(A) {
+  const e = A.r.flatMap(r => (r[14] || []).filter(x => x[1] != null && x[2] != null));
+  if (!e.length) return null;
+  const la = e.map(x => x[1]), lo = e.map(x => x[2]), p = 0.012;
+  return [Math.min(...la) - p, Math.min(...lo) - p, Math.max(...la) + p, Math.max(...lo) + p];
+}
+async function loadOSM(A, key) {
+  if (window.__OSM_MOCK) return window.__OSM_MOCK;
+  if (key in osmCache) return osmCache[key];
+  const b = osmBox(A); if (!b) throw new Error("no box");
+  const q = `[out:json][timeout:25];way["aeroway"~"^(taxiway|taxilane|apron|terminal|hangar)$"](${b.map(v => v.toFixed(4)).join(",")});out geom;`;
+  for (const ep of OSM_EP) {
+    try {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
+      const r = await fetch(ep, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal });
+      clearTimeout(tm);
+      if (!r.ok) continue;
+      const j = await r.json();
+      return (osmCache[key] = (j.elements || []).filter(e => e.geometry && e.geometry.length > 1));
+    } catch (x) {}
+  }
+  throw new Error("OSM unavailable");
+}
+
+// ---------- airport diagram ----------
+function diagram(A, an, osm, wt) {
+  const rw = A.r.map((r, i) => ({ r, a: an[i], e: (r[14] || []).filter(e => e[1] != null && e[2] != null) })).filter(x => x.e.length === 2);
+  if (!rw.length) return '<div class="meta">No runway-end coordinates are published for this airport, so no diagram can be drawn.</div>';
+  const lat0 = rw.reduce((s, x) => s + x.e[0][1] + x.e[1][1], 0) / (rw.length * 2), lon0 = rw.reduce((s, x) => s + x.e[0][2] + x.e[1][2], 0) / (rw.length * 2);
+  const F = 364567, cx = Math.cos(lat0 * Math.PI / 180);
+  const P = e => [(e[2] - lon0) * cx * F, -(e[1] - lat0) * F];
+  const G = g => [(g.lon - lon0) * cx * F, -(g.lat - lat0) * F];
+  rw.forEach(x => { x.p = x.e.map(P); });
+  let xs = rw.flatMap(x => x.p.map(q => q[0])), ys = rw.flatMap(x => x.p.map(q => q[1]));
+  // ground layer: keep features near the runways, then grow the frame to fit them
+  let ground = [];
+  if (osm && osm.length) {
+    const x0 = Math.min(...xs) - 3000, x1 = Math.max(...xs) + 3000, y0 = Math.min(...ys) - 3000, y1 = Math.max(...ys) + 3000;
+    ground = osm.map(e => ({ t: e.tags || {}, p: e.geometry.map(G) })).filter(f => f.p.some(q => q[0] > x0 && q[0] < x1 && q[1] > y0 && q[1] < y1));
+    ground.filter(f => /apron|terminal|hangar/.test(f.t.aeroway)).forEach(f => f.p.forEach(q => { if (q[0] > x0 && q[0] < x1 && q[1] > y0 && q[1] < y1) { xs.push(q[0]); ys.push(q[1]); } }));
+  }
+  const W = 560, M = ground.length ? 40 : 54;
+  const spanX = Math.max(...xs) - Math.min(...xs) || 1, spanY = Math.max(...ys) - Math.min(...ys) || 1;
+  const H = ground.length ? Math.round(Math.max(360, Math.min(620, (W - 2 * M) * spanY / spanX + 2 * M))) : 400;
+  const k = Math.min((W - 2 * M) / spanX, (H - 2 * M) / spanY);
+  const ox = W / 2 - (Math.max(...xs) + Math.min(...xs)) / 2 * k, oy = H / 2 - (Math.max(...ys) + Math.min(...ys)) / 2 * k;
+  const T = q => [q[0] * k + ox, q[1] * k + oy];
+  const pth = (pts, z) => "M" + pts.map(q => T(q).map(v => v.toFixed(1)).join(",")).join(" L") + (z ? " Z" : "");
+  const boxes = [], hit = (b) => boxes.some(c => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]);
+  let gnd = "", g = "", lab = "", chips = "", tl = "";
+  const lims = twyLimits(A.k), over = r => lims[r] && lims[r].lim < wt;
+  if (ground.length) {
+    ground.filter(f => f.t.aeroway === "apron").forEach(f => gnd += `<path d="${pth(f.p, 1)}" fill="#e3e7ec" stroke="#cdd4db" stroke-width=".8"/>`);
+    ground.filter(f => /terminal|hangar/.test(f.t.aeroway)).forEach(f => gnd += `<path d="${pth(f.p, 1)}" fill="${f.t.aeroway === "terminal" ? "#a3adb8" : "#bcc4cc"}" stroke="#97a1ab" stroke-width=".5"/>`);
+    const tw = ground.filter(f => /taxiway|taxilane/.test(f.t.aeroway));
+    tw.forEach(f => { const r = f.t.ref || "", L = lims[r];
+      gnd += `<path d="${pth(f.p)}" fill="none" stroke="${L ? (over(r) ? "#b0614a" : "#d9a441") : "#c6ced6"}" stroke-width="${L ? 5 : f.t.aeroway === "taxiway" ? 3.5 : 2}" stroke-linecap="round" stroke-linejoin="round"/>`; });
+    // candidate label spots per taxiway letter, longest segments first
+    const byRef = {};
+    tw.filter(f => f.t.aeroway === "taxiway" && f.t.ref && f.t.ref.length <= 3).forEach(f => {
+      const q = f.p.map(T), seg = []; let L = 0;
+      for (let i = 0; i < q.length - 1; i++) { const d = Math.hypot(q[i + 1][0] - q[i][0], q[i + 1][1] - q[i][1]); seg.push([L, d, q[i], q[i + 1]]); L += d; }
+      const at = fr => { const s = fr * L, sg = seg.find(z => s <= z[0] + z[1]) || seg[seg.length - 1], u = sg[1] ? (s - sg[0]) / sg[1] : 0; return [sg[2][0] + (sg[3][0] - sg[2][0]) * u, sg[2][1] + (sg[3][1] - sg[2][1]) * u]; };
+      (byRef[f.t.ref] = byRef[f.t.ref] || []).push({ L, at });
+    });
+    rw.forEach(x => { const [a, b] = x.p.map(T); }); // runway areas are reserved below
+    var placeTwy = () => Object.entries(byRef).sort((a, b) => (lims[b[0]] ? 1 : 0) - (lims[a[0]] ? 1 : 0) || Math.max(...b[1].map(z => z.L)) - Math.max(...a[1].map(z => z.L))).forEach(([r, segs]) => {
+      const tot = segs.reduce((s, z) => s + z.L, 0);
+      if (tot < 22 && !lims[r]) return;
+      const w = 10 + r.length * 7, placed = [];
+      const want = tot > 320 ? 2 : 1;
+      segs.sort((a, b) => b.L - a.L);
+      for (const z of segs) for (const fr of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
+        if (placed.length >= want) break;
+        const [x, y] = z.at(fr), bx = [x - w / 2 - 2, y - 11, x + w / 2 + 2, y + 11];
+        if (bx[0] < 2 || bx[2] > W - 2 || bx[1] < 2 || bx[3] > H - 2 || hit(bx)) continue;
+        if (placed.some(p => Math.hypot(p[0] - x, p[1] - y) < 160)) continue;
+        boxes.push(bx); placed.push([x, y]);
+        const c = lims[r] ? (over(r) ? "#b0614a" : "#9a6a12") : "#1d2733";
+        tl += `<g><rect x="${(x - w / 2).toFixed(1)}" y="${(y - 9).toFixed(1)}" width="${w}" height="18" rx="3" fill="${c}"/><text x="${x.toFixed(1)}" y="${(y + 4.5).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#ffd34d">${esc(r)}</text></g>`;
+      }
+    });
+  }
+  const fr = [0.5, 0.3, 0.7, 0.4, 0.6];
+  rw.sort((a, b) => b.r[1] - a.r[1]).forEach((x, i) => {
+    const [a, b] = x.p.map(T), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    const sw = Math.max(7, Math.min(16, x.r[2] * k * 1.4));
+    g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#1d2733" stroke-width="${sw + 3}" stroke-linecap="butt" opacity=".9"/>`;
+    g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${COL[x.a.status]}" stroke-width="${sw}" stroke-linecap="butt"/>`;
+    if (x.a.classY) g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#fff" stroke-width="2" stroke-dasharray="6 6"/>`;
+    // reserve the runway strip so taxiway letters don't sit on it
+    for (let s = 0; s <= L; s += 14) { const px = a[0] + ux * s, py = a[1] + uy * s, h = sw / 2 + 2; boxes.push([px - h, py - h, px + h, py + h]); }
+    [[a, -1, x.e[0][0]], [b, 1, x.e[1][0]]].forEach(([q, sgn, id]) => {
+      const tx = q[0] + sgn * ux * 20, ty = q[1] + sgn * uy * 20, w = id.length * 8 + 6;
+      boxes.push([tx - w / 2, ty - 9, tx + w / 2, ty + 9]);
+      lab += `<text x="${tx.toFixed(1)}" y="${(ty + 4).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="800" fill="#14324f" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(id)}</text>`;
+    });
+    const t = short(x.a), w = t.length * 7 + 14, nx = -uy, ny = ux, off = sw / 2 + 14;
+    // try both sides and several spots along the runway; take the first clear one
+    let best = null;
+    for (const f of [fr[i % fr.length], 0.5, 0.3, 0.7, 0.2, 0.8]) for (const sd of [1, -1]) {
+      if (best) break;
+      const mx = a[0] + dx * f, my = a[1] + dy * f, px = mx + nx * off * sd, py = my + ny * off * sd, bx = [px - w / 2, py - 10, px + w / 2, py + 10];
+      if (bx[0] < 2 || bx[2] > W - 2 || bx[1] < 2 || bx[3] > H - 2) continue;
+      if (!hit(bx)) best = [px, py, bx];
+    }
+    if (!best) { const mx = a[0] + dx * 0.5, my = a[1] + dy * 0.5; best = [mx + nx * off, my + ny * off, null]; }
+    const [px, py, bx] = best; if (bx) boxes.push(bx);
+    chips += `<g><rect x="${(px - w / 2).toFixed(1)}" y="${(py - 10).toFixed(1)}" width="${w}" height="20" rx="10" fill="#fff" stroke="${COL[x.a.status]}" stroke-width="2"/><text x="${px.toFixed(1)}" y="${(py + 4).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#14324f">${esc(t)}</text></g>`;
+  });
+  let bar = [500, 1000, 2000, 5000].find(v => v * k >= 60) || 5000;
+  const bpx = bar * k;
+  // north arrow and scale bar go in the first free corner
+  const nPos = [[W - 30, 34], [30, 34], [W - 30, H - 40]].find(([x, y]) => !hit([x - 16, y - 22, x + 16, y + 26])) || [W - 30, 34];
+  boxes.push([nPos[0] - 16, nPos[1] - 22, nPos[0] + 16, nPos[1] + 26]);
+  const sPos = [[16, H - 18], [W - 16 - bpx, H - 18], [16, 30]].find(([x, y]) => !hit([x - 2, y - 18, x + bpx + 30, y + 8])) || [16, H - 18];
+  boxes.push([sPos[0] - 2, sPos[1] - 18, sPos[0] + bpx + 30, sPos[1] + 8]);
+  if (ground.length) placeTwy();
+  const north = `<g transform="translate(${nPos[0]},${nPos[1]})"><path d="M0,-18 L7,6 L0,1 L-7,6 Z" fill="#14324f"/><text y="20" text-anchor="middle" font-size="11" font-weight="800" fill="#14324f" stroke="#fff" stroke-width="3" paint-order="stroke">N</text></g>`;
+  const scale = `<g transform="translate(${sPos[0].toFixed(1)},${sPos[1]})"><rect width="${bpx.toFixed(1)}" height="5" fill="#14324f"/><text y="-5" font-size="11" fill="#5b6b7a" stroke="#fff" stroke-width="3" paint-order="stroke">${fmt(bar)} ft</text></g>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Diagram of ${esc(A.n)}, runways colored by G500 result"><defs><clipPath id="dclip"><rect width="${W}" height="${H}" rx="10"/></clipPath></defs><rect width="${W}" height="${H}" fill="#f7f9fb" rx="10"/><g clip-path="url(#dclip)">${gnd}</g>${g}${tl}${chips}${lab}${north}${scale}</svg>`;
+}
+
+// taxiway weight-limit callout (from the remarks), shown under the diagram
+function twyNote(A, wt) {
+  const L = twyLimits(A.k), by = {};
+  Object.entries(L).forEach(([r, v]) => { const key = v.lim + "|" + v.kind; (by[key] = by[key] || []).push(r); });
+  return Object.entries(by).map(([key, rs]) => { const [lim, kind] = key.split("|"), n = +lim, o = n < wt;
+    return `<div class="alert rk${o ? "" : " soft"}"><b>Twy ${rs.join(", ")}: ${fmt(n)} lb${kind ? " " + kind : ""}</b> from the airport remarks. ${o ? "This is below MTOW, so " + (rs.length > 1 ? "these taxiways" : "this taxiway") + " may not be usable. Confirm with the airport." : "MTOW appears to be within it."} Read the remark for the exact wording.</div>`; }).join("");
+}
+
+
+// ---- the two ratings side by side, and which one sets the limit ----
+function ratings(r, a) {
+  if (a.status === "nodata" && !a.noAcr) return `<div class="rcw">${esc((a.why || "").charAt(0).toUpperCase() + (a.why || "").slice(1))}.</div>`;
+  const rows = [];
+  const val = v => v === ANY || v >= MTOW ? "Any weight" : v === 0 || v === null ? "No G500 weight" : lb(v);
+  if (a.gear !== null) rows.push({ k: "Gear rating", c: a.gearTxt.split(" →")[0].replace(/^only /, "").replace(/ published$/, ""), v: a.gear < LIGHT ? 0 : a.gear });
+  if (r[4]) rows.push({ k: "Pavement code" + (a.classY ? " (Class Y)" : ""), c: `${r[4]} ${nn(r[5])} ${[r[6], r[7], r[8], r[9]].filter(Boolean).join("/")}`, v: a.code === undefined ? undefined : a.code });
+  const lim = a.max;
+  const body = rows.map(x => { const sets = rows.length > 1 && x.v !== undefined && x.v === lim && a.status !== "ok";
+    return `<div class="rt2"><span><b>${x.k}</b><small>${esc(x.c)}</small></span><span class="rv ${x.v === undefined ? "nd" : x.v === ANY || x.v >= MTOW ? "ok" : x.v === 0 || x.v === null ? "no" : "lim"}">${x.v === undefined ? "Can't check" : val(x.v)}${sets ? `<em>sets the limit</em>` : ""}</span></div>`; }).join("");
+  const say = (w, nm) => { const ok = rows.filter(x => x.v !== undefined && (x.v === ANY || x.v >= w)), over = rows.filter(x => x.v !== undefined && !(x.v === ANY || x.v >= w));
+    if (!over.length) return ""; if (!ok.length) return `${nm} (${fmt(w)} lb) is over ${over.length > 1 ? "both ratings" : "the " + over[0].k.toLowerCase()}.`;
+    const o = over[0]; return `${nm} (${fmt(w)} lb) is within the ${ok.map(x => x.k.toLowerCase()).join(" and ")}, but over the ${o.k.toLowerCase()} ${o.v > 0 ? "by " + fmt(w - o.v) + " lb" : "at any weight"}.`; };
+  const lines = [say(MTOW, "MTOW"), say(MLW, "MLW")].filter(Boolean);
+  return `<div class="rts"><div class="rth">${rows.length > 1 ? "Two ratings. The lower one counts." : "Rating"}</div>${body}${lines.length ? `<div class="rtsay">${lines.join(" ")}</div>` : ""}</div>`;
+}
+
+// ---------- runway result card (max weight, MTOW/MLW check, what works instead) ----------
+function rwCard(r, a) {
+  const st = a.status, mx = a.max;
+  const big = st === "ok" ? 'Any<small>up to MTOW</small>' : st === "no" ? 'None<small>above the rating</small>' : st === "nodata" ? '?<small>can\'t be checked</small>' : `${fmt(mx)}<small> lb${a.classY ? " · Class Y" : ""}</small>`;
+  const ln = (t, w) => { let v;
+    if (st === "nodata") v = '<b class="nd">?</b>';
+    else if (st === "ok" || (mx > 0 && w <= mx)) v = `<b class="y">✓ ${st === "ok" ? "Within" : "Within · " + fmt(mx - w) + " lb to spare"}</b>`;
+    else v = `<b class="x">${mx > 0 ? "Over by " + fmt(w - mx) + " lb" : "Over the rating"}</b>`;
+    return `<div class="ln"><span>${t}<small>${w === MTOW ? "MTOW" : "MLW"} ${fmt(w)}</small></span>${v}</div>`; };
+  const opt = [];
+  if (st === "lim" && mx > 0) opt.push(`<b>At a reduced weight:</b> within the published rating at ${lb(mx)} or less${a.classY ? ", as a Class Y operation (mains at 181 psi, dry runway)" : ""}.`);
+  if (a.yAlt) opt.push(`<b>With lower tire pressure:</b> mains serviced to 181 psi (Class Y) may raise this to about <b>${lb(a.yAlt)}</b>. Dry runway, ${lb(YMAX)} max. Confirm the Class Y procedure in the AOM.`);
+  return `<div class="rc ${st}"><div class="rch"><b>RWY ${esc(r[0])}</b><span>${fmt(r[1])} ft</span></div><div class="rcl">PUBLISHED-DATA MAX</div><div class="rcb">${big}</div>${ln("Takeoff", MTOW)}${ln("Landing", MLW)}${opt.map(x => `<div class="rco">${x}</div>`).join("")}${ratings(r, a)}</div>`;
+}
+
+// ---------- weight bar chart ----------
+function barChart(A, an, dep, arr) {
+  const lo = 40000, hi = M.mtow > 85000 ? 100000 : 90000, X = w => Math.max(0, Math.min(100, (w - lo) / (hi - lo) * 100));
+  const marks = [[dep, "dep", "MTOW"], [arr, "arr", "MLW"]];
+  let top = marks.map(([w, c, t], i) => `<span class="top" style="left:${X(w)}%;${i ? "top:14px" : ""}">${t} ${fmt(w / 1000)}k</span>`).join("");
+  let h = `<div class="scale">${top}</div><div class="bars">`;
+  A.r.forEach((r, i) => {
+    const a = an[i];
+    let bar;
+    if (a.status === "nodata") bar = `<div class="bar out" style="width:100%;color:var(--mute)">No strength data</div>`;
+    else if (a.status === "no") bar = `<div class="bar out" style="width:100%">Above the rating at any weight</div>`;
+    else { const v = a.max === ANY ? hi : Math.min(a.max, hi);
+      bar = `<div class="bar" style="width:${X(v)}%;background:${COL[a.status]}">${a.max === ANY || a.max >= hi ? "Any ›" : (a.max / 1000).toFixed(1) + "k"}${a.classY ? " Y" : ""}</div>`; }
+    const mk = `<i class="mk ref" style="left:${X(MLW)}%"></i><i class="mk ref" style="left:${X(MTOW)}%"></i><i class="mk" style="left:${X(dep)}%"></i><i class="mk arr" style="left:${X(arr)}%"></i>`;
+    h += `<div class="brow"><b>${esc(r[0])}</b><div class="track">${bar}${mk}</div></div>`;
+  });
+  h += `</div><div class="axis">${(hi > 90000 ? [40, 50, 60, 70, 80, 90, 100] : [40, 50, 60, 70, 80, 90]).map(v => `<span style="left:${X(v * 1000)}%">${v}k</span>`).join("")}</div>`;
+  h += `<div class="legend"><span><i style="background:var(--navy);height:2px"></i>MTOW</span><span><i style="border-top:2px dashed var(--navy);height:0;background:none"></i>MLW</span><span><i style="border-top:1px dotted #7a8693;height:0;background:none"></i>MLW ${(MLW / 1000).toFixed(2).replace(/0$/, "")}k · MTOW ${(MTOW / 1000).toFixed(1)}k</span></div>`;
+  return h;
+}
+
+// ---------- plain-language findings ----------
+function findings(A, an, dep, arr) {
+  const ok = an.map((a, i) => ({ a, r: A.r[i] })).filter(x => x.a.status !== "nodata" && x.a.max > 0);
+  const best = ok.length ? Math.max(...ok.map(x => x.a.max)) : 0;
+  const depR = ok.filter(x => dep <= x.a.max).map(x => "RWY " + x.r[0]), arrR = ok.filter(x => arr <= x.a.max).map(x => "RWY " + x.r[0]);
+  const list = a => a.length === 1 ? a[0] : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  const bestR = ok.filter(x => x.a.max === best).map(x => "RWY " + x.r[0]);
+  const bY = ok.filter(x => x.a.max === best).every(x => x.a.classY) ? " as a Class Y operation (mains at 181 psi)" : "";
+  const g = [];
+  if (!ok.length) g.push(an.every(a => a.status === "nodata") ? (an.some(a => a.noAcr) ? `These runways publish only a PCR, and the ${M.full} AOM has no ACR data, so the tool can't give a weight. Ask the airport for the PCN, or contact Gulfstream.` : "No runway here publishes strength data, so there's nothing to check the G500 against. Call the airport or FBO before planning to go here.") : "Every runway here appears to be above its published rating at any G500 weight. The airport may be able to approve an overload operation.");
+  else {
+    g.push(depR.length ? `<b>Takeoff at MTOW (${lb(dep)}):</b> within the published rating on ${list(depR)}.` : `<b>Takeoff at MTOW (${lb(dep)}):</b> above every runway's published rating. The published data points to about <b>${best === ANY || best >= MTOW ? "any weight" : lb(best)}</b> or less on ${list(bestR)}${bY}.`);
+    g.push(arrR.length ? `<b>Landing at MLW (${lb(arr)}):</b> within the published rating on ${list(arrR)}.` : `<b>Landing at MLW (${lb(arr)}):</b> above every runway's published rating. The published data points to about <b>${lb(best)}</b> or less on ${list(bestR)}${bY}.`);
+  }
+  const per = A.r.map((r, i) => `<li><span class="dot" style="background:${COL[an[i].status]}"></span><b>RWY ${esc(r[0])}</b> (${fmt(r[1])} ft): ${an[i].status === "ok" ? "within the rating at any G500 weight, because " : an[i].status === "no" ? "above the rating at any weight, because " : an[i].status === "nodata" ? "can't be checked, because " : `within the rating up to ${lb(an[i].max)}${an[i].classY ? " as Class Y" : ""}, because `}${an[i].why}.</li>`).join("");
+  const notes = [];
+  if (an.some(a => a.classY)) notes.push("<b>Class Y:</b> a runway here appears usable only as a Class Y operation: mains serviced to 181 psi, gross weight " + lb(YMAX) + " or less, runway not contaminated, and within the Class Y table. Expect the cyan Tire Pressure Low CAS.");
+  const lim = Math.max(dep, arr), k = A.k || [];
+  const low = k.filter(t => (t.match(/\b\d{1,3},?\d{3}(?=\s*(LB|LBS|POUNDS)\b)/gi) || []).some(x => parseInt(x.replace(",", ""), 10) < lim));
+  if (k.length) notes.push(`<b>Airport remarks:</b> ${k.length} remark${k.length > 1 ? "s mention" : " mentions"} weight${low.length ? `, and <b>${low.length}</b> give${low.length > 1 ? "" : "s"} a limit below MTOW` : ""}. They can limit ramps, taxiways or whole runways, so read them below. <span class="kst">Check every surface you will use.</span>`);
+  else notes.push("<b>Airport remarks:</b> none mention a weight limit. Ramps and taxiways can still be weaker than the runway, so ask the FBO if you're unsure.");
+  return { gist: g.map(x => `<p>${x}</p>`).join(""), per, notes: notes.map(x => `<p style="margin:6px 0">${x}</p>`).join("") };
+}
+
+
+// ---------- recreations of the AOM charts and tables, plotted for this airport ----------
+const SUBN = { A: "High", B: "Medium", C: "Low", D: "Ultra low" }, PAVN = { F: "flexible (asphalt)", R: "rigid (concrete)" };
+function plot({ lines, hi, cap, capLbl, dep, arr, xmax, xmin, ylab }) {
+  // lines: [{pts:[[w,v]], hl, lab}], hi: index of highlighted, cap: airport number (horizontal), returns svg
+  const W = 520, H = 300, L = 46, R = 14, T = 16, B = 40, x0 = xmin || M.w0, x1 = xmax;
+  const vals = lines.flatMap(l => l.pts.map(p => p[1])).concat(cap);
+  let y0 = Math.floor(Math.min(...vals) * 0.92), y1 = Math.ceil(Math.max(...vals) * 1.05);
+  const X = w => L + (w - x0) / (x1 - x0) * (W - L - R), Y = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+  let g = "";
+  const step = (y1 - y0) > 60 ? 20 : (y1 - y0) > 25 ? 5 : 2;
+  for (let v = Math.ceil(y0 / step) * step; v <= y1; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef1f4"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10.5" fill="#7a8693">${v}</text>`;
+  for (let w = Math.ceil((x0 + 1) / 5000) * 5000; w <= x1; w += 5000) g += `<line y1="${T}" y2="${H - B}" x1="${X(w)}" x2="${X(w)}" stroke="#eef1f4"/><text x="${X(w)}" y="${H - B + 15}" text-anchor="middle" font-size="10.5" fill="#7a8693">${w / 1000}k</text>`;
+  g += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#5b6b7a">Gross weight (lb)</text><text transform="translate(12,${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" font-size="11" fill="#5b6b7a">${ylab}</text>`;
+  [[MLW, "MLW"], [MTOW, "MTOW"]].forEach(([w, t]) => { if (w <= x1) g += `<line y1="${T}" y2="${H - B}" x1="${X(w)}" x2="${X(w)}" stroke="#9aa5b0" stroke-dasharray="2 3"/>`; });
+  lines.forEach((l, i) => { if (i !== hi) g += `<polyline fill="none" stroke="#c3cbd3" stroke-width="1.6" points="${l.pts.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/><text x="${X(l.pts[0][0]) + 4}" y="${Y(l.pts[0][1]) + 12}" font-size="10" fill="#9aa5b0">${l.lab}</text>`; });
+  const h = lines[hi];
+  g += `<polyline fill="none" stroke="var(--or)" stroke-width="3.2" points="${h.pts.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>`;
+  g += `<text x="${X(h.pts[0][0]) + 4}" y="${Y(h.pts[0][1]) - 6}" font-size="11.5" font-weight="800" fill="#8a4f0d">${h.lab}</text>`;
+  g += `<line x1="${L}" x2="${W - R}" y1="${Y(cap)}" y2="${Y(cap)}" stroke="#14324f" stroke-width="2.2"/><text x="${L + 6}" y="${Y(cap) - 6}" font-size="11.5" font-weight="800" fill="#14324f">${capLbl}</text>`;
+  // crossing
+  let cross = null;
+  for (let i = 0; i < h.pts.length - 1; i++) { const [wa, va] = h.pts[i], [wb, vb] = h.pts[i + 1]; if ((va - cap) * (vb - cap) <= 0 && va !== vb) { cross = wa + (cap - va) / (vb - va) * (wb - wa); break; } }
+  if (cross !== null) g += `<line x1="${X(cross)}" x2="${X(cross)}" y1="${Y(cap)}" y2="${H - B}" stroke="#14324f" stroke-dasharray="4 3"/><circle cx="${X(cross)}" cy="${Y(cap)}" r="5.5" fill="#fff" stroke="#14324f" stroke-width="2.5"/>`;
+  [[dep, "Dep", ""], [arr, "Arr", "4 3"]].forEach(([w, t, da], i) => { if (w >= x0 && w <= x1) g += `<line y1="${T}" y2="${H - B}" x1="${X(w)}" x2="${X(w)}" stroke="#1f5f99" stroke-width="1.6" stroke-dasharray="${da}"/><text x="${X(w) + (X(w) > W - 60 ? -3 : 3)}" y="${T + 10 + i * 12}" text-anchor="${X(w) > W - 60 ? "end" : "start"}" font-size="10.5" font-weight="700" fill="#1f5f99">${t}</text>`; });
+  return { svg: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Recreated AOM chart plotted for this runway">${g}</svg>`, cross };
+}
+function aomCharts(A, an, dep, arr) {
+  const seen = {}, blocks = [];
+  A.r.forEach((r, i) => {
+    const [, , , , cls, n, p, s, t] = r;
+    if (!cls || n === null || !ACN[p] || !ACN[p][s] || !t) return;
+    const key = [cls, n, p, s, t].join("|");
+    if (seen[key]) { seen[key].rw.push(r[0]); seen[key].all.push([r, an[i]]); return; }
+    seen[key] = { rw: [r[0]], r, a: an[i], all: [] }; blocks.push(seen[key]);
+  });
+  if (!blocks.length) return "";
+  let h = `<div class="meta">Recreated from the ${M.full} AOM pavement data (ACN charts, ACR tables), with this airport's numbers drawn in. Orange is the line for this runway's pavement and subgrade; navy is the airport's published number; the circle is where they meet.</div>`;
+  blocks.forEach(b => {
+    const [, , , , cls, n, p, s, t] = b.r, rw = "RWY " + b.rw.join(", RWY ");
+    const gearNote = (m) => { const items = [[b.r, b.a]].concat(b.all).filter(([rr, aa]) => aa.gear !== null && (m === ANY || m === null ? aa.gear < MTOW || m === null : aa.gear < m));
+      return items.map(([rr, aa]) => { const g = aa.gear < LIGHT ? 0 : aa.gear, gc = aa.gearTxt.split(" →")[0].replace(/^only /, "").replace(/ published$/, ""), chartOK = m === ANY ? "any G500 weight" : m === null ? "no G500 weight" : "up to " + lb(m);
+        if (m === null) return "";
+        const mt = MTOW > g ? ` MTOW is over the gear rating by ${fmt(MTOW - g)} lb` : "", ml = MLW > g ? `${mt ? "; MLW by " : " MLW is over it by "}${fmt(MLW - g)} lb` : `${mt ? ". MLW" : " MLW"} (${fmt(MLW)} lb) is within it`;
+        return `<div class="aomnote"><b>RWY ${esc(rr[0])}: within this chart, but the gear rating is lower.</b> This chart allows ${chartOK}. The gear rating (${esc(gc)}) allows ${g ? lb(g) : "no G500 weight"}.${mt}${ml}. The lower rating counts, so the limit is <b>${g ? lb(g) : "no G500 weight"}</b>.</div>`; }).join(""); };
+
+    const title = `<h4>${rw}: ${cls} ${n} ${p}/${s}/${t}</h4>`;
+    if (t === "Z") { h += `<div class="aom one"><div>${title}<div class="meta">Tire letter Z (73 psi max): no chart needed, no G500 weight works.</div></div></div>`; return; }
+    if (t === "Y" && cls === "PCN") { h += `<div class="aom one"><div>${title}<div class="meta">Tire letter Y on a PCN: Class Y operations need a PCR, so no chart applies: outside the AOM data.</div></div></div>`; return; }
+    if (cls === "PCN") {
+      const lines = ["A", "B", "C", "D"].map(sg => ({ lab: sg, pts: M.ACNW.map((w, j) => [w, ACN[p][sg][j]]) }));
+      const pl = plot({ lines, hi: "ABCD".indexOf(s), cap: n, capLbl: `PCN ${n}`, dep, arr, xmax: M.w1, xmin: M.w0, ylab: "ACN" });
+      const m = pcnMax(n, p, s);
+      const msg = m === ANY ? `The ${s} line stays below PCN ${n} all the way to ${fmt(M.w1)} lb: <b>any G500 weight</b>.` : m === null ? `The ${s} line is above PCN ${n} even at the lightest weight: <b>above the rating at any weight</b>.` : `The ${s} line crosses PCN ${n} at about ${fmt(pl.cross)} lb. Rounded down to 500 lb: <b>${lb(m)}</b>.`;
+      const at = w => { const ws = M.ACNW, vs = ACN[p][s]; let v = vs[vs.length - 1]; for (let i = 0; i < ws.length - 1; i++) if (w <= ws[i + 1]) { v = vs[i] + (w - ws[i]) / (ws[i + 1] - ws[i]) * (vs[i + 1] - vs[i]); break; } if (w < ws[0]) v = vs[0] + (w - ws[0]) / (ws[1] - ws[0]) * (vs[1] - vs[0]); return v.toFixed(1); };
+      h += `<div class="aom"><div>${title}<div class="meta">AOM ACN chart, ${PAVN[p]} pavement, tires ${M.psi} psi. Subgrade ${s} = ${SUBN[s]}.</div>${pl.svg}</div><div><div class="meta" style="margin-top:22px">How to read it</div><table class="aomt"><thead><tr><th>Weight (lb)</th><th>Our ACN (${p}-${s})</th><th>vs PCN ${n}</th></tr></thead><tbody>${[[arr, "MLW"], [dep, "MTOW"], [M.w0, "Chart left edge"], [M.w1, "Chart right edge"]].map(([w, t]) => `<tr><td>${fmt(w)}<br><span class="meta">${t}</span></td><td>${at(w)}</td><td class="${at(w) <= n ? "okc" : "noc"}">${at(w) <= n ? "✓ Fits" : "Over"}</td></tr>`).join("")}</tbody></table><div class="cap">${msg} Our ACN must be at or below the PCN.</div></div></div>${gearNote(m)}`;
+      return;
+    }
+    // PCR (normal or Class Y)
+    if (!ACR) { h += `<div class="aom one"><div>${title}<div class="meta">The ${M.full} AOM has no ACR data, so a PCR can't be plotted or checked. Ask the airport for the PCN, or contact Gulfstream.</div></div></div>`; return; }
+    if (t === "Y" && !ACRY) { h += `<div class="aom one"><div>${title}<div class="meta">Tire letter Y needs a Class Y operation, and the ${M.full} AOM has no Class Y data, so this runway is outside the AOM data.</div></div></div>`; return; }
+    const Y = t === "Y", ws = Y ? YW : WTS, tab = Y ? ACRY : ACR;
+    const lines = ["A", "B", "C", "D"].map(sg => ({ lab: sg, pts: ws.map((w, j) => [w, tab[p][sg][j]]) }));
+    const row = Y ? Math.floor(n / 10) * 10 : pcrRow(n);
+    const pl = plot({ lines, hi: "ABCD".indexOf(s), cap: n, capLbl: `PCR ${n}`, dep, arr, xmax: Y ? YMAX + 500 : M.w1, xmin: Y ? YW[0] : WTS[0], ylab: Y ? "ACR (Class Y, 181 psi)" : "ACR" });
+    const m = Y ? yMax(n, p, s) : pcrMax(n, p, s);
+    let tb = `<table class="aomt"><thead><tr><th>Weight (lb)</th>${["A", "B", "C", "D"].map(sg => `<th>${p}-${sg}</th>`).join("")}</tr></thead><tbody>`;
+    ws.forEach((w, j) => { tb += `<tr><td>${fmt(w)}</td>${["A", "B", "C", "D"].map(sg => { const v = tab[p][sg][j]; return sg === s ? `<td class="hc ${v <= row ? "okc" : "noc"}">${v}</td>` : `<td class="dim">${v}</td>`; }).join("")}</tr>`; });
+    tb += `</tbody></table>`;
+    const msg = (m === ANY ? `Every ACR in the ${p}-${s} column is at or below ${row}: <b>any G500 weight</b>.` : m === null ? `Even the lightest weight's ACR is above ${row}: <b>above the rating at any weight</b>${Y ? " even as Class Y" : ""}.` : `Reading the ${p}-${s} column at ${row}${row !== n ? ` (the guide uses the row at or below the PCR, ${n})` : ""} gives <b>${lb(m)}</b>${Y ? " as Class Y" : ""}, rounded down to 500 lb.`) + (Y ? ` Class Y tops out at ${fmt(YMAX)} lb.` : "");
+    h += `<div class="aom"><div>${title}<div class="meta">AOM ${Y ? "Class Y " : ""}ACR chart, ${PAVN[p]} pavement${Y ? ", mains at 181 psi" : ", tires " + M.psi + " psi"}. Subgrade ${s} = ${SUBN[s]}.</div>${pl.svg}</div><div><div class="meta" style="margin-top:22px">AOM ${Y ? "Class Y " : ""}ACR table, ${PAVN[p]}. Green: ACR at or below ${row}. Red: above it.</div>${tb}<div class="cap">${msg}</div></div></div>${gearNote(Y ? (m === ANY ? YMAX : m) : m)}`;
+  });
+  return h;
+}
+
+// ---------- decoder key, filled in for one runway ----------
+function csLine(r) {
+  const [id, len, wid, surf, cls, n, p, sg, t, m] = r, dash = x => String(x).replace(/-/g, "–");
+  const pt = (txt, tag, off) => `<span class="pt${off ? " off" : ""}">${esc(txt)}<sup>${tag}</sup></span>`;
+  const g = [];
+  if (r[10] !== null) g.push(pt("S–" + nn(r[10]), "S/D", r[11] !== null));
+  if (r[11] !== null) g.push(pt("D–" + nn(r[11]), "S/D"));
+  if (r[12] !== null) g.push(pt("2S–" + nn(r[12]), "skip", true));
+  if (r[13] !== null) g.push(pt("2D–" + nn(r[13]), "skip", true));
+  let code = "";
+  if (cls) code = `${esc(cls)} ` + [[nn(n), 1], [p || "?", 2], [sg || "?", 3], [t || "?", 4], [m || "?", 5]].map(([x, k]) => pt(x, k)).join("/");
+  const head = id === "your runway" ? "<b>What you found:</b>" : `<b>RWY ${esc(dash(id))}:</b> H${len}X${wid} (${esc(dash(surf))})`;
+  return `<div class="cslcap">As printed in the Chart Supplement. Each tag matches a box of the decoder key below.</div><div class="csl">${head} ${g.join(", ")}${g.length && code ? ", " : ""}${code}${!g.length && !code ? "<i>no strength data published</i>" : ""}</div>`;
+}
+function decoderKey(r) {
+  const [, , , , cls, n, p, s, t, m] = r, S = r[10], Dw = r[11], has = !!cls;
+  const cell = (num, v, q, mean, on, extra = "") => `<div class="dkc ${on ? "" : "off"} ${extra}"><div class="v">${esc(v)}</div><div class="qn"><span class="n">${num}</span>${q}</div><div class="m">${mean}</div></div>`;
+  const tireM = { W: "No tire limit. Ours are fine", X: "254 psi max. Ours (" + M.psi + ") fit", Y: "181 psi max. Class Y only", Z: "73 psi max. Below our tires" };
+  const g = [S !== null ? "S-" + nn(S) : "", Dw !== null ? "D-" + nn(Dw) : ""].filter(Boolean).join(", ");
+  return csLine(r) + `<div class="dk">` +
+    cell(1, has ? nn(n) : "—", "How strong?", has ? `${String(n).length} digit${String(n).length > 1 ? "s" : ""} → <b>${cls}</b> ${cls === "PCN" ? "table / ACN chart" : "table / ACR table"}` : "No PCN or PCR", has) +
+    cell(2, has ? p || "?" : "—", "Made of?", has ? (p === "F" ? "F = flexible (asphalt)" : p === "R" ? "R = rigid (concrete)" : "Missing") : "", has) +
+    cell(3, has ? s || "?" : "—", "Soil under it?", has ? (SUBN[s] ? `${s} = ${SUBN[s]} strength → column ${s}` : "Missing") : "", has) +
+    cell(4, has ? t || "?" : "—", "Max tire psi?", has ? (tireM[t] || "Missing") : "", has) +
+    cell(5, has ? m || "?" : "—", "How rated?", has ? "T or U: skip it" : "", has) +
+    cell("S/D", g || "—", "Weight limit ×1,000", g ? (Dw !== null ? `We're D → ${lb(Dw * 1000)}` : `Only S → ${SFL} = ${lb(Math.floor((M.sf || 1) * S * 1000 / 100) * 100)}`) : "No gear rating", !!g, "gear") +
+    `</div>`;
+}
+
+// ---------- the guide's decision flowchart, traced for one runway ----------
+function flowTrace(r, a, w, arr) {
+  const [id, , , , cls, n, p, s, t, m] = r, S = r[10], Dw = r[11];
+  const st = [];
+  const add = (num, kind, box, sub, ans, title, note) => st.push({ num, kind, box, sub, ans, title, note });
+  add(1, "start", "Start: get the strength data", "for every surface you'll use", null, "Find the runway line", `${id === "your runway" ? "What you found" : "RWY " + esc(id) + " in the Chart Supplement"}: <span class="mono">${esc(strengthLine(r))}</span>`);
+  let out = null;
+  if (S !== null || Dw !== null) {
+    add(2, "q", "Gear rating (S / D) published?", "", "YES", "Spot the gear rating", Dw !== null ? `D-${nn(Dw)} is there. We have two wheels per side, so D is ours.` : `Only S-${nn(S)} is published, so we convert it.`);
+    add(3, "act", "Limit = D × 1,000 lb", `Only S? Limit = ${SFL} × 1,000`, null, "Turn it into pounds", Dw !== null ? `D-${nn(Dw)} means ${lb(a.gear)}. That's the gear limit.` : (M.sfNone ? `No AOM factor, so S-${nn(S)} is used as published: ${lb(a.gear)}. That's the gear limit.` : `${M.sf} × ${nn(S)} = ${lb(a.gear)}. That's the gear limit.`));
+    const okg = w <= a.gear;
+    add(4, "q", "Weight ≤ limit?", "", okg ? "YES" : "NO", "Compare with the weight", `At ${lb(w)}: ${okg ? `That's under ${lb(a.gear)}, so the gear rating isn't the problem.` : `That's over ${lb(a.gear)}, so we stop here.`}`);
+    if (!okg) out = ["no", "Above the rating at this weight", "A lower weight may work", a.gear >= LIGHT ? `The gear rating points to ${lb(a.gear)} or less on this runway.` : "The gear rating is below the lightest G500 weight. Consider another runway, or ask the airport about an overload approval."];
+  } else add(2, "q", "Gear rating (S / D) published?", "", "NO", "Look for a gear rating", "No S or D numbers on this runway.");
+  if (!out) {
+    if (!cls) {
+      add(5, "q", "PCN or PCR code published?", "", "NO", "Any code after it?", (S !== null || Dw !== null) ? "No PCN or PCR, so the gear rating is the whole answer." : "No code either. There's nothing to check against.");
+      out = (S !== null || Dw !== null) ? ["ok", "✓ Within the gear rating", "", `Within the rating ${a.gear >= MTOW ? "at any G500 weight" : "up to " + lb(a.gear)}.`] : ["no", "? No strength data", "Ask the airport", "Call the airport or FBO before planning a G500 here."];
+    } else {
+      add(5, "q", "PCN or PCR code published?", "", "YES", "Spot the pavement code", `${cls} ${nn(n)} ${[p, s, t, m].map(x => x || "?").join("/")}. ${String(n).length > 1 ? String(n).length + " digits" : "A 1-digit number"} means it's a ${cls}.`);
+      const full = p && s && t && ACN[p] && ACN[p][s];
+      if (!full) out = ["no", "? Code incomplete", "Ask the airport", "Some letters are missing, so the tables can't be used."];
+      else {
+        add(6, "q", "Tire letter Z?", "", t === "Z" ? "YES" : "NO", "Check the tire letter", `The fourth letter is ${t}${t === "Z" ? ": its 73 psi limit is below our tire pressure." : ", not Z."}`);
+        if (t === "Z") out = ["no", "Above the tire limit", "", "Z means 73 psi max, well below our tire pressure. Consider another runway, or ask the airport."];
+        else {
+          add(7, "q", "Tire letter Y?", "", t === "Y" ? "YES" : "NO", "Can our tires go there?", t === "Y" ? "Y means 181 psi max, and ours run " + M.psi + " psi. The only way on is Class Y." : (t === "W" ? "W means no tire limit." : "X allows up to 254 psi. Ours run " + M.psi + " psi.") + " No Class Y needed.");
+          if (t === "Y") {
+            const ok = cls === "PCR" && a.code > 0 && w <= YMAX && w <= a.code;
+            const note = cls !== "PCR" ? "The first item is “it's a PCR.” This is a PCN, so there's no Class Y data. That's a fail."
+              : a.code === 0 ? `It's a PCR ✓, but the Class Y table is red for PCR ${n} ${p}-${s}.`
+              : `PCR ✓. Dry runway (you confirm). ${lb(w)} ≤ ${fmt(YMAX)} ${w <= YMAX ? "✓" : "(over)"}. Table max ${lb(a.code)} ${w <= a.code ? "✓" : "(over)"}.`;
+            add(10, "q", "Class Y: ALL true?", `PCR · dry · ≤ ${fmt(YMAX)} · ≤ table max`, ok ? "YES" : "NO", "Run the Class Y checklist", note);
+            out = ok ? ["ok", "✓ Within the rating as Class Y", "", "Mains to 181 psi, dry runway. Expect the cyan Tire Pressure Low CAS."] : ["no", "Above the rating", "A Class Y item fails", a.code > 0 && cls === "PCR" ? `As Class Y, the table points to ${lb(Math.min(a.code, YMAX))} or less.` : "No Class Y option in the AOM data here."];
+          } else {
+            const th = cls === "PCN" ? M.qPCN : M.qPCR, fast = n >= th;
+            add(8, "q", "Clears any weight?", `PCN ≥ ${M.qPCN} · PCR ≥ ${M.qPCR}`, fast ? "YES" : "NO", "Try the quick yes", `A ${cls} of ${th} or more clears any weight. ${n} ${fast ? "does, so we're done." : "does not, so we look it up."}`);
+            if (fast) out = ["ok", "✓ Within the rating at any G500 weight", "", ""];
+            else {
+              const v = a.code, okt = v > 0 && w <= v;
+              add(9, "q", "Weight ≤ table max?", "", okt ? "YES" : "NO", "Look it up in the table", `${cls} table: ${cls === "PCR" ? "row " + pcrRow(n) : "row " + n}, ${p} half, column ${s} ${v > 0 ? `= ${lb(v)}. At ${lb(w)}: ${okt ? "under it." : fmt(w - v) + " lb above it."}` : "is red: below the lightest G500 weight."}`);
+              out = okt ? ["ok", "✓ Within the rating at this weight", "", ""] : ["no", "Above the rating at this weight", "A lower weight may work", v > 0 ? `The table points to ${lb(v)} or less on this runway.` : "Consider another runway, or ask the airport about an overload approval."];
+            }
+          }
+        }
+      }
+    }
+  }
+  let last = out[3];
+  if (out[0] === "ok" && a.max !== null) last = (last ? last + " " : "") + (a.status === "ok" ? "" : `Limit ${lb(a.max)}${a.classY ? " as Class Y" : ""}.`);
+  if (arr !== w && a.max !== null && a.status !== "nodata") { const ao = arr <= a.max && a.max > 0; last += ` At MLW (${lb(arr)}): ${ao ? "✓ fits" : "over the limit"}.`; }
+  add(out[0] === "ok" ? "✓" : out[0] === "no" && out[1].startsWith("?") ? "?" : "!", out[0], out[1], out[2], null, out[0] === "ok" ? "You're good" : "Decide what to do", last.trim() || "—");
+  let h = '<ol class="fc">';
+  st.forEach((x, i) => {
+    const ansCls = x.ans === "YES" ? (st[i + 1] && st[i + 1].kind === "no" ? "no" : "yes") : x.ans === "NO" ? (st[i + 1] && st[i + 1].kind === "no" ? "no" : "neu") : "";
+    h += `<li class="fcard ${x.kind}"><span class="c">${x.num}</span><div class="fq">${esc(x.box)}${x.sub ? ` <small>${esc(x.sub)}</small>` : ""}${x.ans ? `<em class="${ansCls}">${x.ans}</em>` : ""}</div><div class="fx"><b>${x.title}.</b> ${x.note}</div></li>`;
+  });
+  return h + "</ol>";
+}
+
+
+// ---------- not in the database: tutorial, manual calculator, reference tables ----------
+function refTable(kind) {
+  const cols = [["F", "A"], ["F", "B"], ["F", "C"], ["F", "D"], ["R", "A"], ["R", "B"], ["R", "C"], ["R", "D"]];
+  let rows, f, label;
+  if (kind === "PCN") { const lo = Math.floor(Math.min(...["F", "R"].flatMap(p => ["A", "B", "C", "D"].map(sg => ACN[p][sg][0])))); rows = []; for (let n = lo; n < M.qPCN; n++) rows.push(n); f = pcnMax; label = "PCN"; }
+  else if (kind === "PCR") { rows = []; for (let n = 120; n < M.qPCR; n += 10) rows.push(n); f = pcrMax; label = "PCR"; }
+  else { const lo = Math.floor(Math.min(...["F", "R"].flatMap(p => ["A", "B", "C", "D"].map(sg => ACRY[p][sg][0]))) / 10) * 10, hi = Math.ceil(Math.max(...["F", "R"].flatMap(p => ["A", "B", "C", "D"].map(sg => ACRY[p][sg][ACRY[p][sg].length - 1]))) / 10) * 10; rows = []; for (let n = lo; n <= hi; n += 10) rows.push(n); f = yMax; label = "PCR (Y)"; }
+  rows.reverse();
+  let h = `<div class="refw"><table class="ref"><thead><tr><th rowspan="2">${label}</th><th colspan="4" class="f">F · asphalt</th><th colspan="4" class="r">R · concrete</th></tr><tr>${cols.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>`;
+  rows.forEach(n => { h += `<tr><td>${n}</td>${cols.map(([p, sg]) => { const v = f(n, p, sg); return v === null ? '<td class="x"></td>' : v === ANY || (kind === "Y" && v >= YMAX) ? `<td class="any">${kind === "Y" ? (YMAX / 1000).toFixed(1) : ""}</td>` : `<td class="v">${(v / 1000).toFixed(1)}</td>`; }).join("")}</tr>`; });
+  return h + "</tbody></table></div>";
+}
+function tutorial(q) {
+  const sec = (t, sub, body, open) => `<details class="more"${open ? " open" : ""}><summary><span><b>${t}</b><span class="meta">${sub}</span></span></summary><div class="mbody">${body}</div></details>`;
+  const intl = q.length === 4 && !/^[KP]/.test(q);
+  let h = `<div class="card tut"><h2 style="margin:0;color:var(--navy);font-size:21px">${esc(q)} isn't in this cycle's FAA data</h2>
+  <div class="meta">${intl ? "It looks like an airport outside the U.S." : "It may be outside the U.S., have no paved runway of 3,000 ft or more, or the identifier may be mistyped."} You can still work it out in a few minutes. Here's how.</div>
+  <ol class="tsteps">
+  <li><b>Find the runway strength line.</b> ${intl ? "Outside the U.S., look in the country's AIP, section <b>AD 2.12 Runway physical characteristics</b>, or in your Jeppesen or flight-planning airport pages. The pavement code is usually listed per runway." : "In the U.S., it's in the runway entry of the <a href=\"https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dafd/\" target=\"_blank\" rel=\"noopener\">Chart Supplement</a>, right after the runway size and surface."} It looks like <span class="mono">S-60, D-80, PCR 260/F/C/X/T</span> or <span class="mono">PCN 24/F/C/X/T</span>.</li>
+  <li><b>Decode it.</b> Number = how strong (2 digits PCN, 3 digits PCR). Then pavement (F asphalt, R concrete), subgrade (A firm to D very soft), tire letter (W or X fine, Y Class Y only, Z too low for our tires), and T/U (ignore). S and D are weight limits in thousands of lb: we use D, or ${SFL} if only S is given.</li>
+  <li><b>Enter it below</b> to get the same decoder key and flowchart as a full report, or <b>look it up yourself</b> in the ${M.name} tables further down.</li>
+  <li><b>Check every surface.</b> Read the airport remarks and NOTAMs for ramp and taxiway limits, and call the airport or FBO if anything is missing. <span class="kst">The lower limit wins.</span></li>
+  </ol></div>`;
+  const opt = (id, vals, sel) => `<select id="${id}">${vals.map(v => `<option${v[0] === sel ? " selected" : ""} value="${v[0]}">${v[1]}</option>`).join("")}</select>`;
+  const calc = `<div class="meta">Type what the airport publishes. Leave a box empty if it isn't published.</div><div class="man">
+    <div><label for="mS">S (single wheel)</label><input id="mS" inputmode="decimal" placeholder="e.g. 60"></div>
+    <div><label for="mD">D (dual wheel)</label><input id="mD" inputmode="decimal" placeholder="e.g. 80"></div>
+    <div><label for="mK">Code</label>${opt("mK", [["", "None"], ["PCN", "PCN (2 digits)"], ["PCR", "PCR (3 digits)"]], "PCR")}</div>
+    <div><label for="mN">Number</label><input id="mN" inputmode="numeric" placeholder="e.g. 260"></div>
+    <div><label for="mP">Pavement</label>${opt("mP", [["F", "F · asphalt"], ["R", "R · concrete"]], "F")}</div>
+    <div><label for="mSg">Subgrade</label>${opt("mSg", [["A", "A · high"], ["B", "B · medium"], ["C", "C · low"], ["D", "D · ultra low"]], "C")}</div>
+    <div><label for="mT">Tire letter</label>${opt("mT", [["W", "W · unlimited"], ["X", "X · 254 psi"], ["Y", "Y · 181 psi"], ["Z", "Z · 73 psi"]], "X")}</div>
+    <div style="align-self:end"><button type="button" id="mGo" style="width:100%">Work it out</button></div></div><div id="mOut"></div>`;
+  h += sec("Work it out from the code you found", "Same decoder key and flowchart as a full report", calc, true);
+  h += sec(`Max ${M.name} weight by PCN`, "2-digit codes, tires W or X", `<div class="meta">Row = the PCN, column = pavement and subgrade. Cells are the max ${M.name} weight in thousands of lb. Green: any weight (PCN ${M.qPCN}+ is always green). Red: no ${M.name} weight works.</div>` + refTable("PCN"));
+  if (ACR) h += sec(`Max ${M.name} weight by PCR`, "3-digit codes, tires W or X", `<div class="meta">Use the row at or just below the airport's PCR. Green: any weight (PCR ${M.qPCR}+ is always green). Red: no ${M.name} weight works.</div>` + refTable("PCR"));
+  else h += sec(`Max ${M.name} weight by PCR`, "3-digit codes", `<div class="meta">The ${M.full} AOM has no ACR data, so there is no PCR table. For a PCR-only runway, ask the airport for the PCN or contact Gulfstream.</div>`);
+  if (ACRY) h += sec("Class Y (tire letter Y on a PCR)", `Mains at 181 psi, ${lb(YMAX)} max, dry runway`, `<div class="meta">Only for a PCR with tire letter Y. Use the row at or just below the PCR. Green: good to the Class Y maximum, ${lb(YMAX)}. Expect the cyan Tire Pressure Low CAS.</div>` + refTable("Y"));
+  else h += sec("Class Y (tire letter Y)", "No Class Y data", `<div class="meta">The ${M.full} AOM has no Class Y data, so a runway with tire letter Y is outside the AOM data.</div>`);
+  h += sec("Gear-type rating (S / D)", "When the airport publishes weights instead of, or as well as, a code", `<div class="meta">S, D, 2S, 2D… are max gross weights in thousands of lb for each gear type. The ${M.name} is <b>D</b> (two wheels per side): D-75 means 75,000 lb. If only S is published, use <b>${SFL}</b> (S-60 → ${lb(Math.floor((M.sf || 1) * 60000 / 100) * 100)}). D-${M.anyD} or S-${M.anyS} clears our ${lb(MTOW)} MTOW. Ignore 2S, 2D and the rest.</div>`);
+  return h;
+}
+function runManual() {
+  const v = id => document.getElementById(id).value.trim(), num = id => { const x = parseFloat(v(id)); return isNaN(x) ? null : x; };
+  const cls = v("mK"), n = num("mN");
+  const r = ["your runway", 0, 0, "", cls && n !== null ? cls : "", cls && n !== null ? n : null, v("mP"), v("mSg"), v("mT"), "T", num("mS"), num("mD"), null, null, []];
+  const dep = MTOW, arr = MLW;
+  const a = analyze(r);
+  const res0 = a.status === "nodata" ? "Nothing entered to check against." : a.max === 0 ? `Above the published rating at any ${M.name} weight. The airport may be able to approve an overload operation.` : `Published-data max for the ${M.name}: ${a.status === "ok" ? "any weight" : lb(a.max) + (a.classY ? " as Class Y" : "")}. Departure ${lb(dep)} ${dep <= a.max ? "✓" : "(over)"} · Arrival ${lb(arr)} ${arr <= a.max ? "✓" : "(over)"}`;
+  const both = a.max > 0 && dep <= a.max && arr <= a.max, oneOK = a.max > 0 && (dep <= a.max || arr <= a.max);
+  document.getElementById("mOut").innerHTML = `<div class="verdict ${a.status === "nodata" ? "mid" : both ? "ok" : oneOK ? "mid" : "no"}">${esc(res0)}</div>${a.status === "nodata" ? "" : decoderKey(r) + flowTrace(r, a, dep, arr)}`;
+}
+
+// ---------- Chart Supplement style excerpt, rebuilt from the FAA data ----------
+function csExcerpt(A, lid) {
+  const dash = t => String(t).replace(/-/g, "–");
+  const strength = r => {
+    const g = [];
+    if (r[10] !== null) g.push("S–" + nn(r[10])); if (r[11] !== null) g.push("D–" + nn(r[11]));
+    if (r[12] !== null) g.push("2S–" + nn(r[12])); if (r[13] !== null) g.push("2D–" + nn(r[13]));
+    let t = g.join(", ");
+    if (r[4]) t += (t ? ", " : "") + r[4] + " " + nn(r[5]) + " " + [r[6], r[7], r[8], r[9]].map(x => x || "?").join("/");
+    return t;
+  };
+  let h = `<div class="csx"><div class="l1"><span><b>${esc((A.n || "").toUpperCase())}</b>&nbsp;&nbsp;(${esc(lid)})${A.i ? "(" + esc(A.i) + ")" : ""}</span><span>${esc((A.c || "").toUpperCase())}, ${esc(A.s)}</span></div>`;
+  h += `<div class="l2">${A.e !== null && A.e !== undefined ? fmt(A.e) + "&nbsp;&nbsp;&nbsp;" : ""}${A.f ? "FUEL " + esc(A.f.replace(/,/g, ", ")) : ""}${A.tw && A.tw.startsWith("ATCT") ? "" : "&nbsp;&nbsp;&nbsp;NOT TWR"} <span class="dim">… (remainder omitted)</span></div>`;
+  A.r.forEach(r => {
+    const st = strength(r);
+    h += `<div class="l2"><b>RWY ${esc(dash(r[0]))}:</b> H${r[1]}X${r[2]} (${esc(dash(r[3]))})${st ? " <mark>" + esc(st) + "</mark>" : ""}</div>`;
+  });
+  if (A.k && A.k.length) {
+    h += `<div class="l2"><b>AIRPORT REMARKS:</b> <span class="dim">(weight remarks only)</span></div>`;
+    A.k.forEach(t => { h += `<div class="rk">${esc(t)}</div>`; });
+  }
+  h += `</div><div class="csxcap"><span>Recreated from this cycle's FAA data (the Chart Supplement's source), strength data highlighted. Not the published page.</span>${A.cs && D.cs_ed ? `<a href="https://aeronav.faa.gov/afd/${D.cs_ed}/${encodeURIComponent(A.cs)}" target="_blank" rel="noopener">See the real page ›</a>` : ""}</div>`;
+  return h;
+}
+const FUEL = { "A": "Jet A", "A+": "Jet A+", "A1": "Jet A-1", "A1+": "Jet A-1+", "100LL": "100LL", "100": "100", "MOGAS": "Mogas", "UL94": "UL94", "B": "Jet B" };
+function facts(A) {
+  const f = (A.f || "").split(",").map(x => x.trim()).filter(Boolean);
+  const jet = f.filter(x => /^A/.test(x) || x === "B");
+  const out = [];
+  if (A.e !== null && A.e !== undefined) out.push(`Elevation <b>${fmt(A.e)} ft</b>`);
+  out.push(jet.length ? `Fuel <b>${jet.map(x => FUEL[x] || x).join(", ")}</b>` : `<b>No jet fuel listed</b>`);
+  out.push(A.tw && A.tw.startsWith("ATCT") ? "<b>Tower</b>" : "<b>No tower</b>");
+  if (A.cu === "Y") out.push("<b>Customs</b>"); else if (A.lr === "Y") out.push("<b>Landing rights</b> airport");
+  if (A.u === "PR") out.push("<b>Private use</b>");
+  if (A.ph) out.push(`Manager <a href="tel:${esc(A.ph.replace(/[^0-9+]/g, ""))}"><b>${esc(A.ph)}</b></a>`);
+  return out.map(x => `<span>${x}</span>`).join("");
+}
+function links(A) {
+  const l = [];
+  if (A.cs && D.cs_ed) l.push(`<a href="https://aeronav.faa.gov/afd/${D.cs_ed}/${encodeURIComponent(A.cs)}" target="_blank" rel="noopener">Chart Supplement page ›</a>`);
+  if (A.ad && D.tpp) l.push(`<a href="https://aeronav.faa.gov/d-tpp/${D.tpp}/${encodeURIComponent(A.ad)}" target="_blank" rel="noopener">FAA airport diagram ›</a>`);
+  l.push(`<a href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">NOTAM search ›</a>`);
+  const c = typeof aptLL === "function" ? aptLL(A) : null;
+  if (c) l.push(`<a href="https://weathercams.faa.gov/map/${(c[1] - 0.45).toFixed(4)},${(c[0] - 0.3).toFixed(4)},${(c[1] + 0.45).toFixed(4)},${(c[0] + 0.3).toFixed(4)}" target="_blank" rel="noopener" title="FAA WeatherCams map around the airport. Not for regulatory use, such as IFR minimums.">FAA weather cameras ›</a>`);
+  return l.join("");
+}
+
+function runwayTable(A, an) {
+  let h = '<div class="scroll"><table><thead><tr><th>Runway</th><th class="hide-sm">Size (ft)</th><th>Published strength</th><th>G500</th><th class="hide-sm">TORA / LDA (ft)</th><th class="hide-sm">Slope</th></tr></thead><tbody>';
+  A.r.forEach((r, i) => {
+    const e = r[14] || [];
+    const dd = e.map(x => x[4] || x[5] ? `${esc(x[0])}: ${x[4] ? fmt(x[4]) : "–"} / ${x[5] ? fmt(x[5]) : "–"}` : "").filter(Boolean).join("<br>") || "–";
+    const sl = e.map(x => x[7] ? `${esc(x[0])} ${x[7]}% ${x[8] === "UP" ? "up" : x[8] === "DOWN" ? "down" : esc(x[8] || "")}` : "").filter(Boolean).join("<br>") || "–";
+    h += `<tr><td><b>${esc(r[0])}</b></td><td class="hide-sm num">${fmt(r[1])} × ${r[2]}</td><td class="mono">${esc(strengthLine(r))}</td><td>${PILL(an[i])}</td><td class="hide-sm">${dd}</td><td class="hide-sm">${sl}</td></tr>`;
+  });
+  return h + "</tbody></table></div>";
+}
+
+const parseW = (v, d) => { let x = parseFloat(String(v).replace(/[^0-9.]/g, "")); if (!x) return d; if (x < 1000) x *= 1000; return Math.round(x); };
+const idx = {};
+Object.keys(D.apts).forEach(l => { idx[l] = l; const i = D.apts[l].i; if (i) idx[i] = l; });
+
+function run(ev) {
+  if (ev) ev.preventDefault();
+  run.mode = "w"; markCheck("wb");
+  const q = document.getElementById("apt").value.trim().toUpperCase();
+  const dep = MTOW, arr = MLW;
+  const lid = idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null);
+  const out = document.getElementById("out");
+  if (!lid) { if (!q) return; out.innerHTML = tutorial(q); document.getElementById("mGo").addEventListener("click", runManual); out.querySelectorAll(".man input, .man select").forEach(el => el.addEventListener("change", runManual)); return; }
+  try { history.replaceState(null, "", "#" + q + (M.name === "G500" ? "" : "-" + M.name)); } catch (x) {}
+  const A = D.apts[lid], an = A.r.map(analyze), fnd = findings(A, an, dep, arr);
+  const okRw = an.filter(a => a.status !== "nodata" && a.max > 0);
+  const depOK = okRw.some(a => dep <= a.max), arrOK = okRw.some(a => arr <= a.max);
+  const v = an.every(a => a.status === "nodata") ? ["mid", an.some(a => a.noAcr) ? `Can't be checked: these runways publish a PCR, and the ${M.full} AOM has no ACR data. Ask the airport for the PCN.` : "No runway strength data is published here, so the tool can't offer guidance. Check with the airport."]
+        : depOK && arrOK ? ["ok", "MTOW and MLW appear to be within the published rating on at least one runway."]
+        : arrOK ? ["mid", "MLW appears to be within the published rating, but MTOW is above it on every runway. A reduced takeoff weight may work: see the runway cards."]
+        : depOK ? ["mid", "MTOW appears to be within the published rating, but MLW is above it on every runway. A reduced landing weight may work: see the runway cards."]
+        : ["no", "MTOW and MLW appear to be above the published rating. The runway cards show whether a reduced weight or lower tire pressure may help. The airport may also be able to approve an overload operation."];
+  const lim = Math.max(dep, arr), K = A.k || [];
+  const lowK = K.filter(t => (t.match(/\b\d{1,3},?\d{3}(?=\s*(LB|LBS|POUNDS)\b)/gi) || []).some(x => parseInt(x.replace(",", ""), 10) < lim));
+  const cap1 = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const yn = (ok, nd) => nd ? '<span class="ck nd">?</span>' : ok ? '<span class="ck y">✓</span>' : '<span class="ck n">No</span>';
+  // ---- big picture ----
+  let h = `<div class="card"><div class="kick">✓ WEIGHT BEARING CHECK</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + lid : lid)}</span></div>`;
+  h += `<div class="meta">${esc(A.c)}, ${esc(A.s)} · FAA data effective ${D.cycle}</div><div class="facts">${facts(A)}</div><div class="links">${links(A)}</div>`;
+  h += csExcerpt(A, lid);
+  h += `<div class="verdict ${v[0]}">${v[1]}</div><div class="gist"><span>THE GIST</span>${fnd.gist}</div>`;
+  h += `<div class="cards">${A.r.map((r, i) => rwCard(r, an[i])).join("")}</div>`;
+  h += `<div class="big"><div class="diag"><div id="dgm">${diagram(A, an, null, lim)}</div><div class="legend"><span><i style="background:var(--gfill)"></i>Any G500 weight</span><span><i style="background:var(--amb)"></i>Weight-limited</span><span><i style="background:var(--rfill)"></i>Above rating</span><span><i style="background:var(--gray)"></i>No data</span><span id="glg" style="display:none"><i style="background:#c6ced6"></i>Taxiway</span><span id="glg2" style="display:none"><i style="background:#e3e7ec;border:1px solid #cdd4db"></i>Ramp</span><span id="glg3" style="display:none"><i style="background:#b0614a"></i>Taxiway over your weight</span><span id="glg4" style="display:none"><i style="background:#d9a441"></i>Taxiway limit within MTOW</span></div>${twyNote(A, lim)}</div></div>`;
+  const alerts = [];
+  if (lowK.length) alerts.push(`<!--rk--><b>${lowK.length} airport remark${lowK.length > 1 ? "s give" : " gives"} a weight limit below MTOW.</b> Ramps, taxiways or runways may be restricted. See Weight remarks below.`);
+  if (an.some(a => a.classY)) alerts.push(`<b>Class Y only on some runways:</b> mains to 181 psi, ${lb(YMAX)} or less, dry runway.`);
+  if (alerts.length) h += alerts.map(x => `<div class="alert${x.startsWith("<!--rk-->") ? " rk" : ""}">${x}</div>`).join("");
+  h += `<div class="cap" id="dcap">Diagram drawn from FAA runway-end coordinates, true north up. Loading taxiways and ramps…</div></div>`;
+  // ---- more detail ----
+  h += `<div class="morehd"><h3>More detail</h3><button type="button" class="ghost" id="xall">Expand all</button></div>`;
+  const sec = (t, sub, body) => `<details class="more"><summary><span><b>${t}</b><span class="meta">${sub}</span></span></summary><div class="mbody">${body}</div></details>`;
+  h += sec("Max weight by runway", "Bar chart against MTOW and MLW", barChart(A, an, dep, arr) + `<div class="cap">A bar that reaches your line takes that weight. Values in thousands of lb.</div>`);
+  if (K.length) {
+    let rk = `<div class="meta">From the airport remarks, word for word. These aren't in the strength line. <span class="kst">Check every surface you will use.</span></div><ul class="rmk">`;
+    K.forEach(t => { const flag = lowK.includes(t); rk += `<li class="${flag ? "flag" : ""}">${flag ? '<span class="tag">Below MTOW: read carefully</span>' : ""}${esc(t)}</li>`; });
+    h += sec(`Weight remarks (${K.length})`, lowK.length ? `<span style="color:var(--r);font-weight:700">${lowK.length} below MTOW</span>` : "None below MTOW", rk + "</ul>");
+  } else h += sec("Weight remarks (0)", "None mention a weight limit", `<div class="meta">No airport remark mentions a weight limit. Ramps and taxiways can still be weaker than the runway, so ask the FBO if you're unsure.</div>`);
+  let fl = `<div class="meta">Each runway's code decoded, then traced through the guide's decision flowchart at MTOW (${lb(dep)}). Each card is one box of the flowchart. Read top to bottom.</div>`;
+  A.r.forEach((r, i) => { fl += `<details class="rw"${i === 0 ? " open" : ""}><summary><span>RWY ${esc(r[0])} ${PILL(an[i])}</span></summary><div class="body">${decoderKey(r)}${flowTrace(r, an[i], dep, arr)}</div></details>`; });
+  h += sec("Decoder key and flowchart", "Step by step, by runway", fl);
+  const aom = aomCharts(A, an, dep, arr);
+  if (aom) h += sec("AOM charts and tables", "This airport's numbers plotted on the AOM data", aom);
+  h += sec("Runway data", "Strength line, declared distances, slope", runwayTable(A, an) + `<div class="cap">TORA = takeoff run available, LDA = landing distance available, where the FAA publishes them. Length and performance are not checked here.</div>`);
+  out.innerHTML = h.replace(/G500/g, M.name);
+  const tok = (run.tok = (run.tok || 0) + 1), mn = M.name;
+  loadOSM(A, lid).then(osm => {
+    if (tok !== run.tok) return;
+    const el = document.getElementById("dgm"), cp = document.getElementById("dcap");
+    if (!el) return;
+    if (!osm.length) { cp.textContent = "Diagram drawn from FAA runway-end coordinates, true north up. No taxiway or ramp data is mapped here. Not for navigation."; return; }
+    el.innerHTML = diagram(A, an, osm, lim).replace(/G500/g, mn);
+    ["glg", "glg2"].forEach(i => document.getElementById(i).style.display = "");
+    if (Object.entries(twyLimits(A.k)).some(([r, v]) => v.lim < lim && osm.some(e => e.tags && e.tags.ref === r))) document.getElementById("glg3").style.display = "";
+    if (Object.entries(twyLimits(A.k)).some(([r, v]) => v.lim >= lim && osm.some(e => e.tags && e.tags.ref === r))) document.getElementById("glg4").style.display = "";
+    cp.innerHTML = 'Runways and weights from FAA data, true north up. Taxiways, ramps and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, for orientation only. Not for navigation.';
+  }).catch(() => { if (tok !== run.tok) return; const cp = document.getElementById("dcap"); if (cp) cp.textContent = "Diagram drawn from FAA runway-end coordinates, true north up. Runways only (the taxiway and ramp layer couldn't load). Not for navigation."; });
+  const xb = document.getElementById("xall");
+  if (xb) xb.addEventListener("click", () => { const ds = out.querySelectorAll("details.more"), open = [...ds].some(d => !d.open); ds.forEach(d => d.open = open); xb.textContent = open ? "Collapse all" : "Expand all"; });
+}
+
+// ================= quick checks (everything except Weight Bearing) =================
+const CHK = {
+  wb:  ["Weight Bearing", "Gear and pavement rating vs. your aircraft"],
+  twr: ["Tower Hours", "Tower hours in local time"],
+  led: ["LED Lighting", "LED lights noted, edge and approach lights"],
+  grv: ["Grooved Runway", "Grooved or PFC surface, by runway"],
+  cus: ["Customs", "Airport of entry, landing rights, user fee"],
+  noi: ["Noise & PPR", "Curfews, quiet hours, permission, noise"],
+  app: ["Approach & EFVS", "ILS, approach lights, glide path, RVR"],
+  arf: ["ARFF & Hours", "Fire rescue index and attended hours"],
+  obs: ["Obstacles", "Controlling obstacle by runway end"],
+  low: ["Low Temp", "Forecast overnight lows, next 7 days"],
+  tsm: ["Thunderstorms", "7-day storm and hail outlook"],
+  apa: ["Approaches & Alternate", "Approach plates and alternate minimums"]
+};
+const EDGEN = { HIRL: "High intensity (HIRL)", MIRL: "Medium intensity (MIRL)", LIRL: "Low intensity (LIRL)", NSTD: "Nonstandard", PERI: "Perimeter", STRB: "Strobe", FLD: "Flood" };
+const TRN = { GRVD: "Grooved", PFC: "Porous friction course", AFSC: "Aggregate friction seal coat", RFSC: "Rubberized friction seal coat", WC: "Wire comb", NONE: "Not grooved" };
+const OBMK = { M: "marked", L: "lighted", LM: "marked and lighted", ML: "marked and lighted", NONE: "not marked or lighted" };
+let G5X = null;
+function needX() {
+  if (window.G5X) return Promise.resolve((G5X = window.G5X));
+  return new Promise((ok, no) => { const s = document.createElement("script"); s.src = "checks.js"; s.onload = () => ok((G5X = window.G5X)); s.onerror = no; document.head.appendChild(s); });
+}
+const X = lid => (G5X && G5X.apts[lid]) || {};
+const chip = (t, c) => `<span class="chip ${c || "n"}">${t}</span>`;
+const ends = A => A.r.flatMap(r => (r[14] || []).map(e => [r[0], e[0]]));
+// ---- Chart Supplement style excerpt with chosen items highlighted ----
+function csView(A, lid, o) {
+  const x = X(lid), b = x.b || {}, tr = x.tr || {}, lt = {}; (x.lt || []).forEach(([r, e]) => lt[r] = e);
+  const dash = t => String(t).replace(/-/g, "–"), hl = (on, t) => on && t ? `<mark>${t}</mark>` : t;
+  let h = `<div class="csx"><div class="l1"><span><b>${esc((A.n || "").toUpperCase())}</b>&nbsp;&nbsp;(${esc(lid)})${A.i ? "(" + esc(A.i) + ")" : ""}</span><span>${esc((A.c || "").toUpperCase())}, ${esc(A.s)}</span></div>`;
+  const l2 = [];
+  if (A.e !== null && A.e !== undefined) l2.push(fmt(A.e));
+  if (A.f) l2.push("FUEL " + esc(A.f.replace(/,/g, ", ")));
+  if (b.ox) l2.push("OX");
+  const cu = [A.lr === "Y" ? "LRA" : "", A.cu === "Y" ? "AOE" : ""].filter(Boolean).join(" ");
+  if (cu) l2.push(hl(o.cus, cu));
+  if (b.arff) { const [c, i] = b.arff.split(/\s+/); l2.push(hl(o.arf, `Class ${esc(c)}${i ? ", ARFF Index " + esc(i) : ""}`)); }
+  l2.push(hl(o.twr, A.tw && A.tw.startsWith("ATCT") ? "" : "NOT TWR") );
+  h += `<div class="l2">${l2.filter(Boolean).join("&nbsp;&nbsp;&nbsp;")} <span class="dim">… (remainder omitted)</span></div>`;
+  A.r.forEach(r => {
+    const t = tr[r[0]] && tr[r[0]] !== "NONE" ? tr[r[0]] : "", e = lt[r[0]] || "";
+    h += `<div class="l2"><b>RWY ${esc(dash(r[0]))}:</b> H${r[1]}X${r[2]} (${esc(dash(r[3]))}${t ? hl(o.grv, "–" + esc(t)) : ""})${e ? "&nbsp;&nbsp;&nbsp;" + hl(o.edge, esc(e)) : ""}</div>`;
+    if (o.ends) (r[14] || []).forEach(en => {
+      const v = (x.x || {})[en[0]]; if (!v) return;
+      const [ils, als, vg, ga, tch, rvr, reil, cl, tdz, ot, om, oh, od, oo, odir, p77, sl, rht, dth] = v;
+      const p = [];
+      if (als) p.push(hl(o.ends === "app" || o.ends === "led", esc(als) + "."));
+      if (reil === "Y") p.push(hl(o.ends === "app", "REIL."));
+      if (vg) p.push(hl(o.ends === "app", `${/^P/.test(vg) ? "PAPI" : /^V/.test(vg) ? "VASI" : esc(vg)}(${esc(vg)})${ga ? "—GA " + gaf(ga) : ""}${tch ? " TCH " + tch + "’" : ""}.`));
+      if (rvr) p.push(hl(o.ends === "app", "RVR–" + esc(rvr) + "."));
+      if (cl === "Y" || tdz === "Y") p.push(hl(o.ends === "app", [tdz === "Y" ? "TDZL" : "", cl === "Y" ? "CL" : ""].filter(Boolean).join(". ") + "."));
+      if (dth) p.push(hl(o.ends === "obs", `Thld dsplcd ${dth}’.`));
+      if (ot) p.push(hl(o.ends === "obs", esc(ot.charAt(0) + ot.slice(1).toLowerCase()) + "."));
+      if (rht === "Y") p.push("Rgt tfc.");
+      if (p.length) h += `<div class="l3"><b>RWY ${esc(en[0])}:</b> ${p.join(" ")}</div>`;
+    });
+  });
+  if (o.twr2 && x.twr) { const T = x.twr, tn = towerNow(T, x.tz), zt = T.h ? (tn.P.all ? "24 hr" : tn.local && tn.P.ok && tn.std !== null ? tn.local.map(sg => `${hhmm(sg.a - tn.std)}–${hhmm(sg.b - tn.std)}Z‡${sg.days ? " " + dayLbl(sg.days) : ""}`).join(", ") : esc(T.h)) : "";
+    h += `<div class="l2"><b>COMMUNICATIONS:</b> ${(T.atis || []).length ? "ATIS" + (T.atis[0][1] ? " (" + esc(T.atis[0][1] === "24" ? "24 hr" : T.atis[0][1]) + ")" : "") + "&nbsp;&nbsp;" : ""}${T.c ? `${esc(T.c)} TWR ` + hl(true, "(" + zt + ")") : hl(true, "NO TOWER")}${T.ap ? `&nbsp;&nbsp;${esc(T.ap)}${/ARTCC/.test(T.ap) ? "" : " APP/DEP CON"}` : ""}</div>`;
+    (T.rk || []).slice(0, 4).forEach(t => h += `<div class="l3">${esc(t)}</div>`); }
+  if (o.ils) { const L = Object.entries(x.x || {}).filter(([, v]) => v[0]); if (L.length) h += `<div class="l2"><b>ILS / APPROACH AIDS:</b> ${hl(true, L.map(([e, v]) => esc(v[0]) + " Rwy " + esc(e)).join(" · "))}</div>`; }
+  const rem = [];
+  if (o.att && b.att) rem.push(hl(true, "Attended " + b.att.map(a => [a[0] === "ALL" ? "" : esc(a[0]), a[1] === "ALL" ? "" : esc(a[1]), a[2] === "ALL" ? "continuously" : esc(a[2])].filter(Boolean).join(" ")).join(", ") + "."));
+  if (o.cus && b.uf === "Y") rem.push(hl(true, "US CUSTOMS USER FEE ARPT."));
+  (o.rem || []).forEach(t => rem.push(o.re ? esc(t).replace(o.re, m => `<mark>${m}</mark>`) : esc(t)));
+  if (rem.length || o.remNone) { h += `<div class="l2"><b>AIRPORT REMARKS:</b> <span class="dim">(${o.remLbl || "related remarks only"})</span></div>`; h += rem.length ? rem.map(t => `<div class="rk">${t}</div>`).join("") : `<div class="rk dim">none in the FAA data</div>`; }
+  h += `</div><div class="csxcap"><span>Recreated from this cycle's FAA data (the Chart Supplement's source), ${o.what || "related items"} highlighted. Not the published page.</span>${A.cs && D.cs_ed ? `<a href="https://aeronav.faa.gov/afd/${D.cs_ed}/${encodeURIComponent(A.cs)}" target="_blank" rel="noopener">See the real page ›</a>` : ""}</div>`;
+  return h;
+}
+// ---- tower hours: parse the published hours, convert to local, open/closed now ----
+const DOW = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+function daySet(t) {
+  t = (t || "").replace(/THRU|THROUGH|TO/g, "-").replace(/\s+/g, " ").trim();
+  if (!t || /DLY|DAILY/.test(t)) return null;
+  const s = new Set();
+  if (/WKENDS?|WEEKENDS?/.test(t)) { s.add(0); s.add(6); }
+  if (/WKDAYS?|WEEKDAYS?/.test(t)) [1, 2, 3, 4, 5].forEach(d => s.add(d));
+  t.replace(/(SUN|MON|TUE|WED|THU|FRI|SAT)\s*-\s*(SUN|MON|TUE|WED|THU|FRI|SAT)/g, (m, a, b) => { let i = DOW.indexOf(a), j = DOW.indexOf(b); for (let k = 0; k < 8; k++) { s.add((i + k) % 7); if ((i + k) % 7 === j) break; } return ""; })
+   .replace(/SUN|MON|TUE|WED|THU|FRI|SAT/g, m => { s.add(DOW.indexOf(m)); return ""; });
+  return s.size ? s : null;
+}
+const DAYRX = "(?:(?:SUN|MON|TUE|WED|THU|FRI|SAT|WKENDS?|WKDAYS?|DLY|DAILY)(?:\\s*(?:-|&|,|AND|THRU)\\s*(?:SUN|MON|TUE|WED|THU|FRI|SAT))*)";
+function parseHrs(h) {
+  const notes = [];
+  let t = (h || "").toUpperCase().replace(/\s+/g, " ").trim().replace(/\.$/, "").replace(/\bM-F\b/g, "MON-FRI").replace(/\bWKEND\b/g, "WKENDS");
+  t = t.replace(/\b(EXC(?:P|PT|EPT)?|EXCLUDING|CLSD|CLOSED)\s+(ON\s+)?(ALL\s+)?(FED(?:ERAL)?\s+|NATL\s+|GOVT\s+)?(HOL(?:IDAY)?S?)\b/g, () => { notes.push("Closed on holidays"); return " "; })
+       .replace(/\b(AND\/OR\s+)?(O\/T|OT|OTHER TIMES)?\s*BY\s+NOTAM\b/g, () => { notes.push("Other times by NOTAM"); return " "; })
+       .replace(/\bCLSD\s+(SAT|SUN|WKENDS?|SAT ?- ?SUN|SAT (?:&|AND) SUN)\b/g, " ").replace(/[.;,]\s*$/, "").trim();
+  if (/^(24|H24|24 HRS?|CONTINUOUS)$/.test(t)) return { all: true, ok: true, segs: [], notes };
+  const toMin = x => +x.slice(0, 2) * 60 + +x.slice(2), T = "(\\d{4})\\s*-\\s*(\\d{4})\\s*(Z(?:\\+\\+|‡)?)?";
+  const tryRe = (src, dayFirst) => { const re = new RegExp(src, "g"), segs = []; let m, rest = t;
+    while ((m = re.exec(t))) { const o = dayFirst ? { d: m[1], a: m[2], b: m[3], z: m[4] } : { a: m[1], b: m[2], z: m[3], d: m[4] };
+      segs.push({ a: toMin(o.a), b: toMin(o.b) % 1440, z: !!o.z, dst: !!(o.z && o.z.length > 1), days: daySet(o.d) }); rest = rest.replace(m[0], ""); }
+    return { segs, rest }; };
+  let r1 = tryRe(`${T}(?:\\s*(${DAYRX}))?`, false);
+  if (/SUN|MON|TUE|WED|THU|FRI|SAT|WK/.test(r1.rest)) { const r2 = tryRe(`(?:(${DAYRX})\\s+)?${T}`, true); if (!/SUN|MON|TUE|WED|THU|FRI|SAT|WK/.test(r2.rest)) r1 = r2; }
+  const segs = r1.segs, rest = r1.rest;
+  return { notes: [...new Set(notes)], all: false, segs, ok: segs.length > 0 && !/[A-Z0-9]/.test(rest.replace(/\b(AND|OPR|OPS)\b/g, "")) };
+}
+function tzOff(tz, d) { // minutes east of UTC for the zone at date d
+  try { const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(d), g = k => +p.find(x => x.type === k).value;
+    return Math.round((Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - d.getTime()) / 60000); } catch (x) { return null; }
+}
+const ampm = (m, end) => { m = ((m % 1440) + 1440) % 1440; if (m === 0) return end ? "midnight" : "12:00 AM"; if (m === 720) return "noon"; const h = Math.floor(m / 60), mi = m % 60; return `${h % 12 || 12}:${String(mi).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+const ampmText = t => String(t || "").replace(/\b(\d{1,2}):?(\d{2})\s*-\s*(\d{1,2}):?(\d{2})\b/g, (x, a, b, c, d) => `${ampm(+a * 60 + +b)} – ${ampm(+c * 60 + +d, true)}`);
+const hhmm = m => String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, "0") + String(((m % 60) + 60) % 60).padStart(2, "0");
+function dayLbl(s) { if (!s) return "daily"; const a = [...s].sort(); if (a.length === 5 && a.join() === "1,2,3,4,5") return "Mon–Fri"; if (a.length === 2 && a.join() === "0,6") return "Sat & Sun"; return a.map(i => DOW[i].charAt(0) + DOW[i].slice(1).toLowerCase()).join(", "); }
+function towerNow(tw, tz) {
+  const P = parseHrs(tw.h), now = new Date();
+  const std = tz ? Math.min(tzOff(tz, new Date(now.getFullYear(), 0, 15)), tzOff(tz, new Date(now.getFullYear(), 6, 15))) : null, cur = tz ? tzOff(tz, now) : null;
+  const local = P.segs.map(s => { if (!s.z) return { ...s }; if (cur === null) return null; const o = s.dst ? std : cur; return { ...s, a: s.a + o, b: s.b + o }; });
+  const conv = !local.includes(null);
+  let st = null, lt = null, nextOpen = null;
+  if (tz && cur !== null) {
+    const ln = new Date(now.getTime() + cur * 60000), d = ln.getUTCDay(), mn = ln.getUTCHours() * 60 + ln.getUTCMinutes();
+    lt = { d, mn, abbr: (new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "short" }).formatToParts(now).find(x => x.type === "timeZoneName") || {}).value || "" };
+    if (P.all) st = true;
+    else if (P.ok && conv) {
+      const on = (s, dd) => !s.days || s.days.has(((dd % 7) + 7) % 7);
+      st = local.some(s => { const a = ((s.a % 1440) + 1440) % 1440, b = ((s.b % 1440) + 1440) % 1440 || 1440; return a < b ? on(s, d) && mn >= a && mn < b : (on(s, d) && mn >= a) || (on(s, d - 1) && mn < b); });
+      if (!st) for (let k = 0; k < 8 && !nextOpen; k++) { const dd = (d + k) % 7, c = local.filter(s => on(s, dd)).map(s => ((s.a % 1440) + 1440) % 1440).filter(a => k > 0 || a > mn).sort((x, y) => x - y); if (c.length) nextOpen = (k === 0 ? "today" : k === 1 ? "tomorrow" : DOW[dd].charAt(0) + DOW[dd].slice(1).toLowerCase()) + " at " + hhmm(c[0]); }
+    }
+  }
+  return { P, local: conv ? local : null, std, st, lt, nextOpen };
+}
+
+
+// ---- low temperature: NWS point forecast, overnight lows (live; needs the website version) ----
+function aptLL(A) { const e = A.r.flatMap(r => (r[14] || []).filter(x => x[1] != null && x[2] != null)); if (!e.length) return null; return [e.reduce((s, x) => s + x[1], 0) / e.length, e.reduce((s, x) => s + x[2], 0) / e.length]; }
+const fToC = f => Math.round((f - 32) * 5 / 9);
+const COLD = [[-20, "c6", "−20°F and below"], [-1, "c5", "−19 to −1°F"], [14, "c4", "0 to 14°F"], [24, "c3", "15 to 24°F"], [32, "c2", "25 to 32°F"], [39, "c1", "33 to 39°F"]];
+const coldCls = f => { for (const [t, c] of COLD) if (f <= t) return c; return ""; };
+const NWSC = {};
+const nwsGet = u => NWSC[u] || (NWSC[u] = (async () => { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000); try { const r = await fetch(u, { headers: { Accept: "application/geo+json" }, signal: ctl.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } })().catch(e => { delete NWSC[u]; throw e; }));
+async function loadLow(A, sum) {
+  const box = () => document.getElementById("lowbox"), c = aptLL(A);
+  const fail = msg => { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", msg); };
+  if (!c) return fail("No position is listed for this airport. Use the NWS link below.");
+  const get = nwsGet;
+  try {
+    const pt = await get(`https://api.weather.gov/points/${c[0].toFixed(4)},${c[1].toFixed(4)}`);
+    const fc = await get(pt.properties.forecast), P = (fc.properties.periods || []).filter(x => !x.isDaytime).slice(0, 7);
+    if (!P.length) return fail("The forecast came back empty. Use the NWS link below.");
+    const toF = x => x.temperatureUnit === "C" ? Math.round(x.temperature * 9 / 5 + 32) : x.temperature;
+    const lo = P.reduce((m, x) => toF(x) < toF(m) ? x : m, P[0]), lf = toF(lo), frz = P.filter(x => toF(x) <= 32).length;
+    if (sum) return { t: `Coldest ${lf}°F · ${lo.name.replace(/ Night$/, "").replace(/^Tonight$/, "tonight")}`, c: lf <= 32 ? "i" : "g" };
+    const day = x => new Date(x.startTime).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: pt.properties.timeZone || undefined });
+    const cards = P.map(x => { const f = toF(x), cls = coldCls(f);
+      return `<div class="lowc ${cls}"><div class="ln1">${esc(x.name.replace(/ Night$/, " night"))}</div><div class="ln2">${esc(day(x))}</div><div class="lt">${f}°F</div><div class="lc">${fToC(f)}°C</div><div class="ls">${esc(x.shortForecast || "")}</div></div>`; }).join("");
+    const city = (pt.properties.relativeLocation || {}).properties || {};
+    if (box()) box().innerHTML = `<div class="sbn ${lf <= 32 ? "i" : "g"}"><span class="kl">COLDEST NIGHT · NEXT ${P.length} NIGHTS</span><span class="big"><span class="tchip ${coldCls(lf)}">${lf}°F</span> <small>${fToC(lf)}°C · ${esc(lo.name.replace(/ Night$/, " night"))}, ${esc(day(lo))}</small></span><span class="sub">${frz ? `${frz} of ${P.length} nights at or below freezing.` : "No freezing nights forecast."} NWS forecast${city.city ? " near " + esc(city.city) + ", " + esc(city.state || "") : ""}, issued ${esc(new Date(fc.properties.generatedAt || fc.properties.updateTime).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: pt.properties.timeZone || undefined }))}.</span></div><div class="lowrow">${cards}</div><div class="coldkey"><span><i></i>40°F and above</span>${COLD.slice().reverse().map(([, c, t]) => `<span><i class="${c}"></i>${t}</span>`).join("")}</div>`;
+  } catch (e) { return fail("The live NWS forecast loads on the website version of this tool, and couldn't load here. Use the NWS link below."); }
+}
+
+
+// ---- hangar and services (FAA data) for the weather checks ----
+const OSV = { AFRT: "Air freight", AGRI: "Crop dusting", AMB: "Air ambulance", AVNCS: "Avionics", BCNS: "Beaching gear", CARGO: "Cargo", CHTR: "Charter", GLD: "Glider service", INSTR: "Flight instruction", PAJA: "Parachute jumping", RNTL: "Aircraft rental", SALES: "Aircraft sales", SURV: "Survey", TOW: "Glider towing" };
+function hangarBox(A, lid) {
+  const x = X(lid), b = x.b || {}, H = x.hgr || [];
+  const icao = A.i || (lid.length === 3 && /^[A-Z]{3}$/.test(lid) ? "K" + lid : lid);
+  return `<h3 class="sech">Hangar <span class="meta">from the FAA data</span></h3>` + KV([["Transient hangar", b.hg === "Y" ? chip("✓ Available", "g") : b.hg === "N" ? chip("None listed", "n") : chip("Not listed", "n")]])
+    + (H.length ? `<div class="led" style="margin-top:8px"><b>Remarks about hangars, FBOs and parking:</b><ul>${H.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "")
+    + `<div class="links" style="margin-top:8px"><a href="https://www.airnav.com/airport/${encodeURIComponent(icao)}" target="_blank" rel="noopener">FBOs and hangar contacts on AirNav ›</a></div><div class="cap">The FAA data says whether transient hangar space exists, not whether it's free that night. Call ahead to reserve it.</div>`;
+}
+// ---- thunderstorms and hail: NWS gridded forecast + text forecast, 7 days (live) ----
+const COVR = { slight_chance: 1, isolated: 1, chance: 2, scattered: 2, likely: 3, numerous: 3, occasional: 3, periods: 3, definite: 4, frequent: 4 };
+const COVL = ["None", "Slight chance", "Chance", "Likely", "Expected"];
+function durH(d) { const m = /P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/.exec(d || ""); return m ? (+(m[1] || 0)) * 24 + (+(m[2] || 0)) : 1; }
+async function loadTs(A, sum) {
+  const box = () => document.getElementById("tsbox"), c = aptLL(A);
+  const fail = msg => { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", msg); };
+  if (!c) return fail("No position is listed for this airport. Use the links below.");
+  const get = nwsGet;
+  try {
+    const pt = await get(`https://api.weather.gov/points/${c[0].toFixed(4)},${c[1].toFixed(4)}`), tz = pt.properties.timeZone;
+    const [gd, fc] = await Promise.all([get(pt.properties.forecastGridData), get(pt.properties.forecast).catch(() => null)]);
+    const key = d => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    const days = []; for (let i = 0; i < 7; i++) { const d = new Date(Date.now() + i * 864e5); days.push({ k: key(d), d, rank: 0, hail: false, lhail: false, wind: false, pt: null, txt: [] }); }
+    const byK = Object.fromEntries(days.map(x => [x.k, x]));
+    const each = (vt, fn) => { const [st, du] = vt.split("/"), t0 = new Date(st).getTime(), h = durH(du); for (let i = 0; i < h; i++) { const dd = byK[key(new Date(t0 + i * 36e5))]; if (dd) fn(dd); } };
+    ((gd.properties.weather || {}).values || []).forEach(v => (v.value || []).forEach(w => { if (w.weather !== "thunderstorms") return; const r = COVR[w.coverage] || 1, at = w.attributes || [];
+      each(v.validTime, dd => { dd.rank = Math.max(dd.rank, r); if (at.includes("large_hail")) dd.lhail = dd.hail = true; if (at.includes("small_hail")) dd.hail = true; if (at.includes("damaging_wind")) dd.wind = true; }); }));
+    ((gd.properties.probabilityOfThunder || {}).values || []).forEach(v => each(v.validTime, dd => { dd.pt = Math.max(dd.pt || 0, v.value || 0); }));
+    ((fc && fc.properties.periods) || []).forEach(p => { const dd = byK[key(new Date(p.startTime))]; if (!dd) return; const t = (p.detailedForecast || "") + " " + (p.shortForecast || "");
+      if (/hail/i.test(t)) { dd.hail = true; if (/large hail/i.test(t)) dd.lhail = true; dd.txt.push(p.name + ": " + p.detailedForecast); }
+      else if (/thunder|t-storm/i.test(t)) { dd.rank = Math.max(dd.rank, 1); if (/severe/i.test(t)) dd.txt.push(p.name + ": " + p.detailedForecast); } });
+    days.forEach(x => { if (x.pt != null) x.rank = Math.max(x.rank, x.pt >= 75 ? 4 : x.pt >= 55 ? 3 : x.pt >= 25 ? 2 : x.pt >= 15 ? 1 : 0); });
+    const dl = x => x.d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: tz });
+    const hailD = days.filter(x => x.hail), tsD = days.filter(x => x.rank > 0);
+    if (sum) { const d3 = a => a.slice(0, 3).map(x => dl(x).split(",")[0]).join(", ") + (a.length > 3 ? "…" : ""); return hailD.length ? { t: `Hail: ${d3(hailD)}`, c: "r" } : tsD.length ? { t: `Storms: ${d3(tsD)}`, c: "a" } : { t: "None forecast", c: "g" }; }
+    const st = hailD.length ? `<div class="sbn r"><span class="kl">NEXT 7 DAYS · NWS FORECAST</span><span class="big">HAIL IN THE FORECAST</span><span class="sub">${hailD.map(x => `${esc(dl(x))}${x.lhail ? " (large hail)" : ""}`).join(" · ")}</span></div>`
+      : tsD.length ? `<div class="sbn a"><span class="kl">NEXT 7 DAYS · NWS FORECAST</span><span class="big">THUNDERSTORMS POSSIBLE</span><span class="sub">${tsD.map(x => `${esc(dl(x))}: ${COVL[x.rank].toLowerCase()}`).join(" · ")}. No hail mentioned.</span></div>`
+      : SB("g", "NO THUNDERSTORMS FORECAST", "Next 7 days, NWS forecast. No hail mentioned.");
+    const cards = days.map(x => `<div class="tsc t${x.rank}${x.hail ? " hail" : ""}"><div class="ln1">${esc(dl(x).split(",")[0])}</div><div class="ln2">${esc(dl(x).split(",").slice(1).join(","))}</div><div class="tv">${COVL[x.rank]}</div>${x.pt ? `<div class="tp">${x.pt}% thunder</div>` : ""}${x.hail ? `<div class="th">${x.lhail ? "LARGE HAIL" : "HAIL"}</div>` : ""}${x.wind ? `<div class="tw2">Damaging wind</div>` : ""}</div>`).join("");
+    const txt = days.flatMap(x => x.txt);
+    if (box()) box().innerHTML = st + `<div class="lowrow">${cards}</div><div class="coldkey"><span><i class="ts0"></i>None</span><span><i class="ts1"></i>Slight chance</span><span><i class="ts2"></i>Chance</span><span><i class="ts3"></i>Likely or more</span><span><i class="tsh"></i>Hail mentioned</span></div>` + (txt.length ? `<div class="led on" style="margin-top:8px"><b>From the NWS text forecast:</b><ul>${txt.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "") + `<div class="cap">NWS forecast near ${esc(((pt.properties.relativeLocation || {}).properties || {}).city || "the airport")}, updated ${esc(new Date(gd.properties.updateTime).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: tz }))}.</div>`;
+  } catch (e) { return fail("The live NWS forecast loads on the website version of this tool, and couldn't load here. Use the links below."); }
+}
+
+// ---- shared frame for a check report ----
+function frame(k, A, lid, status, body, cs) {
+  return `<div class="card"><div class="kick">✓ ${esc(CHK[k][0].toUpperCase())} CHECK</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + lid : lid)}</span></div><div class="meta">${esc(A.c)}, ${esc(A.s)} · FAA data effective ${D.cycle}</div>${status}${body}${cs}<div class="links" style="margin-top:10px">${links(A)}</div></div>`;
+}
+const SB = (c, big, sub) => `<div class="sbn ${c}"><span class="big">${big}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</div>`;
+const KV = items => `<div class="kvs">${items.map(([l, v]) => `<div class="kv"><div class="kl">${l}</div><div class="kvv">${v}</div></div>`).join("")}</div>`;
+const tbl = (head, rows) => `<table class="ckt"><thead><tr>${head.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+const ac = a => a === "ALL" ? "" : esc(a);
+const gaf = g => { const n = Number(g); return (n === Math.round(n) ? n.toFixed(1) : String(n)) + "°"; };
+// ---- the checks ----
+const CHECKS = {
+  apa(A, lid) {
+    const x = X(lid), I = x.iap || [], L = x.alt || [], tp = D.tpp;
+    const plate = p => tp ? `https://aeronav.faa.gov/d-tpp/${tp}/${encodeURIComponent(p)}` : "#";
+    const nz = t => t.toUpperCase().replace(/[¹²³⁴⁵⁶⁷⁸⁹]/g, "").replace(/\s+/g, " ").trim();
+    const altNames = new Set(L.filter(l => !/^[¹²³⁴⁵⁶⁷⁸⁹]/.test(l) && /RWY|-[A-Z]\b|^(RADAR|VOR|NDB|LDA|GPS|RNAV|TACAN|LOC|ILS|SDF|GLS|COPTER)/i.test(l) && !/\d-\d/.test(l)).map(nz));
+    const allNA = L.some(l => /^NA\b/.test(l) && !/when|except/i.test(l));
+    const st = !I.length ? SB("r", "NO INSTRUMENT APPROACH", "Under §91.169(c), filing this airport as an alternate needs forecast weather that allows a descent from the MEA, approach and landing under basic VFR.")
+      : L.length ? `<div class="sbn a"><span class="kl">IFR ALTERNATE MINIMUMS</span><span class="big">${allNA ? "ALTERNATE NOT AUTHORIZED" : "NONSTANDARD OR NA"}</span><span class="sub">The FAA lists this airport in its Alternate Minimums pages. Read the entry below: some approaches may have higher minimums or be "NA" under certain conditions.</span></div>`
+      : `<div class="sbn g"><span class="kl">IFR ALTERNATE MINIMUMS</span><span class="big">STANDARD</span><span class="sub">Not listed in the FAA's Alternate Minimums pages. Under §91.169(c): precision approach <b>600-2</b>, non-precision approach <b>800-2</b>.</span></div>`;
+    const fmtL = l => { let t = esc(l).replace(/\bNA\b/g, '<b class="na">NA</b>').replace(/(\d{3,4}-\d[¼½¾]?)/g, "<b>$1</b>"); return /^[¹²³⁴⁵⁶⁷⁸⁹]/.test(l) ? `<div class="altf">${t}</div>` : /RWY|-[A-Z]\b|^(RADAR|VOR|NDB|LDA|GPS|RNAV|TACAN|LOC|ILS|SDF|GLS|COPTER)/i.test(l) && !/\d-\d|\bNA\b/.test(l) ? `<div class="altp">${t}</div>` : `<div class="altn">${t}</div>`; };
+    const altBox = L.length ? `<h3 class="sech">Alternate minimums <span class="meta">FAA entry, word for word</span></h3><div class="csx alts"><div class="l1"><span><b>${esc((A.n || "").toUpperCase())}</b> (${esc(lid)})</span><span>${esc((A.c || "").toUpperCase())}, ${esc(A.s)}</span></div>${L.map(fmtL).join("")}</div><div class="csxcap"><span>Read from the FAA's ${esc(x.altp || "")} Alternate Minimums pages, this cycle. Superscripts tie each approach to its note.</span>${x.altp && tp ? `<a href="${plate(x.altp)}" target="_blank" rel="noopener">See the FAA page ›</a>` : ""}</div>` : "";
+    const kind = n => /^(ILS|GLS|PAR)\b/i.test(n) ? ["Precision", "g"] : /^RNAV \(RNP\)/i.test(n) ? ["RNP AR", "b"] : /^RNAV \(GPS\)|^GPS/i.test(n) ? ["RNAV (GPS)", "b"] : /^COPTER/i.test(n) ? ["Helicopter", "n"] : ["Non-precision", "n"];
+    const rows = I.map(([n, p]) => { const k = kind(n), inAlt = [...altNames].some(a => nz(n) === a || nz(n).replace(/ OR /g, " OR ") === a);
+      return `<tr><td><b>${esc(n)}</b></td><td>${chip(k[0], k[1])}${inAlt ? " " + chip("Listed for alternate", "a") : ""}</td><td><a class="plate" href="${plate(p)}" target="_blank" rel="noopener">Plate ›</a></td></tr>`; });
+    const apps = I.length ? `<h3 class="sech">Approach procedures <span class="meta">${I.length} this cycle</span></h3><div class="tw">${tbl(["Procedure", "Type", ""], rows)}</div><div class="cap">The FAA doesn't publish approach minimums as data, so open the plates for DA/MDA and visibility. Precision approaches (ILS, GLS) usually have the lowest; an RNAV (GPS) plate may have LPV minimums close to them.</div>` : "";
+    return frame("apa", A, lid, st, altBox + apps + `<div class="cap" style="margin-top:10px">Alternate minimums here follow §91.169 and the FAA's published list. Part 135 and other operators use their operations specifications, which may differ.</div>`, "");
+  },
+  tsm(A, lid) {
+    const c = aptLL(A), nws = c ? `https://forecast.weather.gov/MapClick.php?lat=${c[0].toFixed(4)}&lon=${c[1].toFixed(4)}` : "https://www.weather.gov/";
+    return frame("tsm", A, lid, `<div id="tsbox">${SB("n", "LOADING FORECAST…", "From the National Weather Service.")}</div>`,
+      `<div class="links" style="margin-top:8px"><a href="${nws}" target="_blank" rel="noopener">NWS forecast for this spot ›</a><a href="https://www.spc.noaa.gov/products/outlook/" target="_blank" rel="noopener">SPC convective outlooks ›</a></div><div class="cap">Hail shows when the NWS gridded forecast flags it or the text forecast mentions it. The Storm Prediction Center's outlooks give hail probabilities for days 1–3 and severe risk for days 4–8. Forecasts change, so check again closer to the trip.</div>` + hangarBox(A, lid), "");
+  },
+  low(A, lid) {
+    const c = aptLL(A);
+    const nws = c ? `https://forecast.weather.gov/MapClick.php?lat=${c[0].toFixed(4)}&lon=${c[1].toFixed(4)}` : "https://www.weather.gov/";
+    return frame("low", A, lid, `<div id="lowbox">${SB("n", "LOADING FORECAST…", "From the National Weather Service.")}</div>`,
+      `<div class="links" style="margin-top:8px"><a href="${nws}" target="_blank" rel="noopener">NWS forecast for this spot ›</a></div><div class="cap">National Weather Service point forecast at the airport (field elevation ${A.e != null ? fmt(A.e) + " ft" : "not listed"}). The colder the night, the darker the blue. Forecasts change, so check again closer to the trip.</div>` + hangarBox(A, lid), "");
+  },
+  twr(A, lid) {
+    const x = X(lid), T = x.twr || {}, tz = x.tz, has = !!T.c || /^ATCT/.test(T.ft || "");
+    if (!has) return frame("twr", A, lid, SB("n", "NO TOWER", `Non-towered airport.${T.ap ? " Approach/departure: " + esc(T.ap) + "." : ""}`), KV([["Approach / departure", T.ap ? chip(esc(T.ap), "b") : chip("Not listed")]]), csView(A, lid, { twr2: true, what: "tower items" }));
+    const n = towerNow(T, tz), notes = (n.P.notes || []).map(t => chip(t, "a")).join(" "), utc = n.P.segs.some(sg => sg.z);
+    const lines = n.P.all ? ["24 HOURS"] : n.local && n.P.ok ? n.local.map(sg => `${ampm(sg.a)} – ${ampm(sg.b, true)} <small>${dayLbl(sg.days)}</small>`) : null;
+    const st = lines ? `<div class="sbn g"><span class="kl">${esc(T.c || "")} TOWER · LOCAL TIME</span>${lines.map(l => `<span class="big">${l}</span>`).join("")}${notes || utc ? `<span class="sub">${notes}${utc ? `${notes ? " " : ""}Published in UTC, converted to local.` : ""}</span>` : ""}</div>`
+      : `<div class="sbn i"><span class="kl">${esc(T.c || "")} TOWER · AS PUBLISHED</span><span class="big">PART-TIME TOWER</span><span class="sub rkt">${esc(T.h || "Hours not listed")}</span><span class="sub">These hours have conditions the tool can't convert. Read them as published.</span></div>`;
+    const atis = (T.atis || []).map(a => chip(`ATIS ${a[1] === "24" ? "24 hr" : esc(a[1] || "")}${a[2] ? " · " + esc(a[2]) : ""}`, "b")).join(" ");
+    return frame("twr", A, lid, st, KV((lines ? [["Published as", `<span class="rkt">${esc(T.h || "—")}</span>`]] : []).concat([["Approach / departure", T.ap ? chip(esc(T.ap) + (/ARTCC/.test(T.ap) ? "" : " Approach"), "b") : chip("Not listed")]]).concat(atis ? [["ATIS", atis]] : [])) + `<div class="cap">When the tower is closed, the Chart Supplement lists the CTAF and any airspace change. Hours can change by NOTAM.</div>`,
+      csView(A, lid, { twr2: true, twr: true, what: "tower hours" }));
+  },
+  led(A, lid) {
+    const x = X(lid), L = x.led || [], lt = x.lt || [];
+    const st = L.length ? SB("i", "LED NOTED", `${L.length} remark${L.length > 1 ? "s" : ""}. LEDs give off little heat and may not show on the EVS camera.`) : SB("n", "NONE NOTED", "The FAA doesn't record LEDs consistently. NOTAMs or the airport can confirm.");
+    const rows = A.r.map(r => { const l = lt.find(z => z[0] === r[0]) || [r[0], "", {}], als = Object.entries(l[2] || {}), led = L.some(t => t.includes(r[0]) || r[0].split("/").some(e => new RegExp("RWY\\s*0?" + e.replace(/^0/, "") + "\\b").test(t)));
+      return `<tr><td><b>${esc(r[0])}</b></td><td>${l[1] ? chip(esc(l[1]), "b") : chip("None listed")}</td><td>${als.length ? als.map(([e, v]) => chip(esc(e) + " " + esc(v), "b")).join(" ") : chip("None")}</td><td>${led ? chip("LED noted", "i") : "—"}</td></tr>`; });
+    return frame("led", A, lid, st, tbl(["Runway", "Edge lights", "Approach lights", "LED"], rows),
+      csView(A, lid, { edge: true, ends: "led", rem: L, re: /\bLEDS?\b/g, remNone: true, remLbl: "LED remarks only", what: "lighting" }));
+  },
+  grv(A, lid) {
+    const x = X(lid), tr = x.tr || {}, G = x.gr || [], any = A.r.some(r => ["GRVD", "PFC"].includes(tr[r[0]]));
+    const st = any ? SB("g", "GROOVED / PFC", G.length ? "Remarks add detail, such as partial grooving. Read them below." : "May qualify for the AFM's wet grooved/PFC performance.") : SB("n", "NONE RECORDED", "No grooved or PFC runway in the FAA data.");
+    const rows = A.r.map(r => { const c = tr[r[0]] || "NONE", g = c === "GRVD" || c === "PFC";
+      return `<tr><td><b>${esc(r[0])}</b><div class="meta">${fmt(r[1])} × ${fmt(r[2])} ft · ${esc(r[3])}</div></td><td>${chip((g ? "✓ " : "") + esc(TRN[c] || c), g ? "g" : "n")}</td><td>${G.some(t => r[0].split("/").some(e => t.includes("RWY " + e) || t.includes(r[0]))) ? chip("See remark", "a") : "—"}</td></tr>`; });
+    return frame("grv", A, lid, st, tbl(["Runway", "Surface", "Remarks"], rows),
+      csView(A, lid, { grv: true, rem: G, re: /GROOVED|GROOV\w*|\bGRVD\b|\bPFC\b|POROUS FRICTION( SFC| SURFACE)?/g, remNone: true, remLbl: "grooving remarks only", what: "surface treatment" }));
+  },
+  cus(A, lid) {
+    const x = X(lid), b = x.b || {}, C = x.cr || [], g = x.gc, aoe = A.cu === "Y", lra = A.lr === "Y", uf = b.uf === "Y";
+    const hrs = g && g.sh ? ampmText(g.sh) : "";
+    const st = aoe ? SB("g", "AIRPORT OF ENTRY", hrs ? `CBP service ${esc(hrs)}` : "CBP normally needs advance notice.") : lra ? SB("g", "LANDING RIGHTS", hrs ? `CBP service ${esc(hrs)}. Permission from CBP is needed to land.` : "Permission from CBP is needed to land.") : uf ? SB("g", "USER FEE AIRPORT", hrs ? `CBP service ${esc(hrs)}` : "CBP service for a fee, with advance notice.") : g ? SB("g", "CBP SERVICE LISTED", hrs ? `CBP service ${esc(hrs)} (ga-customs.com)` : "Listed on ga-customs.com.") : C.length ? SB("a", "SEE REMARKS", "No customs designation, but remarks mention customs.") : SB("n", "NO CUSTOMS LISTED", "Not in the FAA data or on ga-customs.com.");
+    const yn = v => v ? chip("✓ Yes", "g") : chip("No", "n");
+    let gcb = "";
+    if (g) gcb = `<h3 class="sech">CBP details <span class="meta">from ga-customs.com</span></h3>` + KV([["CBP service hours", g.sh ? esc(ampmText(g.sh)) : chip("Not listed")], ["CBP office hours", g.oh ? esc(ampmText(g.oh)) : chip("Not listed")], ["Schedule", g.st ? chip(esc(g.st), /24-Hour/.test(g.st) ? "g" : "b") : "—"], ["User fee", g.uf ? chip(esc(g.uf), g.uf === "Yes" ? "a" : "n") : "—"], ["Parking", g.pk ? esc(g.pk) : "—"]])
+      + (g.nt ? `<div class="led on" style="margin-top:8px"><b>CBP notice:</b> ${esc(g.nt)}</div>` : "")
+      + `<div class="links" style="margin-top:8px"><a href="${esc(g.u)}" target="_blank" rel="noopener">View on ga-customs.com ›</a>${g.cbp ? `<a href="${esc(g.cbp)}" target="_blank" rel="noopener">CBP port directory ›</a>` : ""}</div><div class="cap">From ga-customs.com${g.up ? ", updated " + esc(g.up) : ""}, a directory built from CBP fact sheets. Not CBP itself: published hours aren't arrival approval, so confirm with CBP.</div>`;
+    else gcb = `<div class="cap">Not listed on <a href="https://ga-customs.com/airports" target="_blank" rel="noopener">ga-customs.com</a>.</div>`;
+    return frame("cus", A, lid, st, `<h3 class="sech">FAA designation</h3>` + KV([["Airport of entry", yn(aoe)], ["Landing rights", yn(lra)], ["User fee airport", yn(uf)]]) + gcb,
+      csView(A, lid, { cus: true, rem: C, re: /CUSTOMS|\bCBP\b|USER FEE|\bAOE\b|LANDING RIGHTS|\bE?APIS\b/g, remNone: true, remLbl: "customs remarks only", what: "customs items" }));
+  },
+  noi(A, lid) {
+    const N = X(lid).nz || [], tags = [["Curfew", /CURFEW|QUIET/], ["PPR", /\bPPR\b|PRIOR PERMISSION/], ["Noise", /NOISE|ABATEMENT/], ["Stage limit", /STAGE\s*[1-4]/], ["Training/TGL", /TOUCH AND GO|\bTGL\b|TRNG|TRAINING/], ["Night/jet ops", /NIGHT OPS|OVERNIGHT|\bNO JET|TURBOJET|JET ACFT|AFTER HRS/]];
+    const tg = t => tags.filter(([, re]) => re.test(t)).map(([n]) => n), all = [...new Set(N.flatMap(tg))];
+    const st = N.length ? SB("a", `${N.length} REMARK${N.length > 1 ? "S" : ""}`, all.map(t => chip(t, "a")).join(" ")) : SB("n", "NONE NOTED", "No noise, curfew or PPR remarks in the FAA data.");
+    const rows = N.map(t => `<tr><td>${tg(t).map(x => chip(x, "a")).join(" ") || chip("Other")}</td><td class="rkt">${esc(t)}</td></tr>`);
+    return frame("noi", A, lid, st, N.length ? tbl(["Type", "Remark"], rows) : "",
+      csView(A, lid, { rem: N, re: /NOISE( ABATEMENT| SENSITIVE)?|CURFEW|QUIET (HRS|HOURS)?|\bPPR\b|PRIOR PERMISSION|STAGE\s*[1-4]/g, remNone: true, remLbl: "noise and PPR remarks only", what: "noise and PPR items" }));
+  },
+  app(A, lid) {
+    const x = X(lid), XE = x.x || {}, E = ends(A), L = x.led || [];
+    const ils = E.filter(([, e]) => (XE[e] || [])[0]), steep = E.filter(([, e]) => (XE[e] || [])[3] >= 3.5);
+    let sub = []; if (steep.length) sub.push(chip("Steep glide path: " + steep.map(([, e]) => `${esc(e)} ${gaf(XE[e][3])}`).join(", "), "a")); if (L.length) sub.push(chip("LED noted", "i"));
+    const st = ils.length ? SB("g", `ILS / LDA AT ${ils.length} END${ils.length > 1 ? "S" : ""}`, sub.join(" ")) : SB("n", "NO ILS LISTED", sub.join(" ") || "Check the procedures for RNAV approaches.");
+    const rows = E.map(([r, e]) => { const v = XE[e] || [], [il, als, vg, ga, tch, rvr, reil, cl, tdz] = v;
+      return `<tr><td><b>${esc(e)}</b></td><td>${il ? chip(esc(il), "g") : "—"}</td><td>${als ? chip(esc(als), "b") : "—"}</td><td>${vg ? chip(`${esc(vg)}${ga ? " " + gaf(ga) : ""}`, ga >= 3.5 ? "a" : "b") + (tch ? `<div class="meta">TCH ${tch} ft</div>` : "") : "—"}</td><td>${rvr ? chip(esc(rvr), "b") : "—"}</td><td>${[reil === "Y" ? "REIL" : "", tdz === "Y" ? "TDZ" : "", cl === "Y" ? "CL" : ""].filter(Boolean).map(t => chip(t, "b")).join(" ") || "—"}</td></tr>`; });
+    return frame("app", A, lid, st, `<div class="tw">${tbl(["End", "ILS", "Approach lights", "Glide path", "RVR", "Lights"], rows)}</div><div class="cap">The FAA data doesn't list RNAV procedures or minimums. Glide paths of 3.5° or more are shaded amber.</div>`,
+      csView(A, lid, { ends: "app", ils: true, rem: L, re: /\bLEDS?\b/g, remLbl: "LED remarks only", what: "approach items" }));
+  },
+  arf(A, lid) {
+    const x = X(lid), b = x.b || {}, F = x.af || [], [cl, ix] = (b.arff || "").split(/\s+/), at = b.att || [];
+    const allH = at.some(a => a[0] === "ALL" && a[1] === "ALL" && a[2] === "ALL");
+    const st = b.arff ? SB("g", `ARFF INDEX ${esc(ix || "?")}`, `Part 139 Class ${esc(cl)} airport.${F.length ? " Remarks below add detail." : ""}`) : SB("n", "NO PART 139 ARFF LISTED", F.length ? "Remarks mention fire rescue or attendance." : "Fire rescue may still be available. The airport can confirm.");
+    const hrs = at.length ? (allH ? chip("✓ Attended 24 hours", "g") : at.map(a => chip([ac(a[0]), ac(a[1]), a[2] === "ALL" ? "all hours" : esc(a[2])].filter(Boolean).join(" "), "b")).join(" ") + `<div class="meta">Local time, as listed by the FAA.</div>`) : chip("Not listed", "n");
+    return frame("arf", A, lid, st, KV([["ARFF", b.arff ? chip(`Index ${esc(ix || "?")} · Class ${esc(cl)}`, "g") : chip("None listed", "n")], ["Attended", hrs], ["Tower", A.tw && A.tw.startsWith("ATCT") ? chip("✓ Tower", "g") : chip("No tower", "n")]]),
+      csView(A, lid, { arf: true, twr: true, att: true, rem: F, re: /\bARFF\b|CRASH|FIRE RESCUE|\bATNDD\b|\bATTENDED\b|UNATNDD|UNATTENDED|AFTER (HOURS|HRS)/g, remNone: true, remLbl: "ARFF and attendance remarks only", what: "ARFF and attendance" }));
+  },
+  obs(A, lid) {
+    const x = X(lid), XE = x.x || {}, E = ends(A), O = x.ob || [];
+    const has = E.filter(([, e]) => (XE[e] || [])[9]), low = E.filter(([, e]) => { const s = (XE[e] || [])[16]; return s && s < 20; });
+    const st = has.length ? SB(low.length ? "a" : "i", `OBSTACLES AT ${has.length} END${has.length > 1 ? "S" : ""}`, low.length ? chip("Clearance slope below 20:1: " + low.map(([, e]) => `${esc(e)} ${XE[e][16]}:1`).join(", "), "a") : "Details by runway end below.") : SB("n", "NONE LISTED", "No controlling obstacles in the FAA runway-end data.");
+    const rows = E.map(([r, e]) => { const v = XE[e] || [], [, , , , , , , , , ot, om, oh, od, oo, odir, p77, sl, , dth] = v;
+      return `<tr><td><b>${esc(e)}</b></td><td>${ot ? chip(esc(ot.charAt(0) + ot.slice(1).toLowerCase()), "a") + (om ? `<div class="meta">${esc(OBMK[om] || om)}</div>` : "") : "—"}</td><td>${oh != null ? oh + " ft" : "—"}</td><td>${od != null ? fmt(od) + " ft" : "—"}${oo != null ? `<div class="meta">${oo} ft ${odir === "L" ? "left" : odir === "R" ? "right" : ""}${oo === 0 ? " (on centerline)" : ""}</div>` : ""}</td><td>${sl ? chip(sl + ":1", sl < 20 ? "a" : "n") : "—"}</td><td>${dth ? fmt(dth) + " ft" : "—"}</td></tr>`; });
+    return frame("obs", A, lid, st, `<div class="tw">${tbl(["End", "Obstacle", "Height", "From threshold", "Clear slope", "Displaced thld"], rows)}</div><div class="cap">Height above the runway end, distance from the threshold and offset from the extended centerline, from the FAA data. Clearance slopes below 20:1 are shaded amber.</div>`,
+      csView(A, lid, { ends: "obs", rem: O, remLbl: "runway obstacle remarks only", what: "obstacle items" }));
+  }
+};
+function runCheck(k) {
+  const q = document.getElementById("apt").value.trim().toUpperCase(), o = document.getElementById("out");
+  if (!q) { document.getElementById("apt").reportValidity(); return; }
+  run.mode = k; markCheck(k);
+  const lid = idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null);
+  if (!lid) { o.innerHTML = `<div class="card"><div class="kick">✓ ${esc(CHK[k][0].toUpperCase())} CHECK</div><p>${esc(q)} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more). The Chart Supplement, NOTAMs or the airport can answer this one.</p></div>`; return; }
+  o.innerHTML = `<div class="card"><div class="kick">✓ ${esc(CHK[k][0].toUpperCase())} CHECK</div><p class="meta">Loading…</p></div>`;
+  needX().then(() => { if (run.mode === k) { o.innerHTML = CHECKS[k](D.apts[lid], lid); if (k === "low") loadLow(D.apts[lid]); if (k === "tsm") loadTs(D.apts[lid]); } })
+    .catch(() => { o.innerHTML = `<div class="card"><p>The check data didn't load. Try again in a moment.</p></div>`; });
+}
+function markCheck(k) { document.querySelectorAll("[data-check]").forEach(b => b.setAttribute("aria-pressed", b.dataset.check === k ? "true" : "false")); }
+// ---- cover: quick answers on each check, tap to expand ----
+const CATOF = { wb: "rwwb", grv: "rw", obs: "rw", app: "ap", apa: "ap", led: "ap", twr: "op", arf: "op", noi: "op", cus: "op", low: "wx", tsm: "wx" };
+let openK = null, ansTok = 0;
+const outEl = document.getElementById("out"); outEl.hidden = true;
+const lidOf = q => { q = (q || "").trim().toUpperCase(); return idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null); };
+function setAns(k, a) { const el = document.getElementById("ans-" + k); if (el) el.innerHTML = a ? `<span class="chip ${a.c || "n"}">${a.t}</span>` : ""; }
+function closePanel() { openK = null; outEl.hidden = true; document.querySelectorAll("[data-check]").forEach(b => { b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-pressed", "false"); const x = b.querySelector(".ckx"); if (x) x.textContent = b.dataset.check === "wb" ? "Show details ▾" : "Show ▾"; }); }
+function toggleCheck(k) {
+  const inp = document.getElementById("apt");
+  if (!inp.value.trim()) { inp.reportValidity(); inp.focus(); return; }
+  if (openK === k) { closePanel(); return; }
+  closePanel(); openK = k;
+  document.querySelector(`[data-panel="${CATOF[k]}"]`).appendChild(outEl); outEl.hidden = false;
+  const b = document.querySelector(`[data-check="${k}"]`); b.setAttribute("aria-expanded", "true"); const x = b.querySelector(".ckx"); if (x) x.textContent = k === "wb" ? "Hide details ▴" : "Hide ▴";
+  if (k === "wb") run(); else runCheck(k);
+  markCheck(k); b.setAttribute("aria-expanded", "true");
+  setTimeout(() => { try { b.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }, 60);
+}
+document.querySelectorAll("[data-check]").forEach(b => b.addEventListener("click", () => toggleCheck(b.dataset.check)));
+function wbAnswer(A) {
+  const an = A.r.map(analyze), ok = an.filter(a => a.status !== "nodata" && a.max > 0);
+  if (!ok.length) return an.every(a => a.status === "nodata") ? { t: an.some(a => a.noAcr) ? "PCR: no AOM data" : "No strength data", c: "n" } : { t: "Above the rating", c: "r" };
+  const fit = ok.filter(a => a.max === ANY || a.max >= MTOW).length, best = Math.max(...ok.map(a => a.max === ANY ? Infinity : a.max));
+  return fit ? { t: `✓ MTOW within rating · ${fit} rwy${fit > 1 ? "s" : ""}`, c: "g" } : { t: `Up to ${fmt(best)} lb${best >= MLW ? " · MLW within" : ""}`, c: "a" };
+}
+function quickAnswers(A, lid) {
+  const x = X(lid), b = x.b || {}, T = x.twr || {}, Q = {};
+  if (T.c || /^ATCT/.test(T.ft || "")) { const n = towerNow(T, x.tz); Q.twr = n.P.all ? { t: "24 hours", c: "g" } : n.local && n.P.ok ? { t: n.local.slice(0, 1).map(sg => `${ampm(sg.a)} – ${ampm(sg.b, true)}`).join("") + (n.local.length > 1 ? " +" + (n.local.length - 1) + " more" : ""), c: "g" } : { t: "Part-time · see hours", c: "i" }; }
+  else Q.twr = { t: "No tower", c: "n" };
+  Q.led = (x.led || []).length ? { t: "LED noted", c: "i" } : { t: "None noted", c: "n" };
+  const tr = x.tr || {}, g = A.r.filter(r => ["GRVD", "PFC"].includes(tr[r[0]])).length;
+  Q.grv = g ? { t: `Grooved: ${g} of ${A.r.length} rwy${A.r.length > 1 ? "s" : ""}${(x.gr || []).length ? " · see remark" : ""}`, c: "g" } : { t: "None recorded", c: "n" };
+  Q.cus = A.cu === "Y" ? { t: "Airport of entry", c: "g" } : A.lr === "Y" ? { t: "Landing rights", c: "g" } : b.uf === "Y" ? { t: "User fee airport", c: "g" } : x.gc ? { t: "CBP service listed", c: "g" } : (x.cr || []).length ? { t: "See remarks", c: "a" } : { t: "None listed", c: "n" };
+  const N = x.nz || []; Q.noi = N.length ? { t: `${N.length} remark${N.length > 1 ? "s" : ""}${N.some(t => /CURFEW|QUIET/.test(t)) ? " · curfew" : ""}${N.some(t => /\bPPR\b|PRIOR PERMISSION/.test(t)) ? " · PPR" : ""}`, c: "a" } : { t: "None noted", c: "n" };
+  const XE = x.x || {}, E = ends(A), il = E.filter(([, e]) => (XE[e] || [])[0]).length, st = E.some(([, e]) => (XE[e] || [])[3] >= 3.5);
+  Q.app = { t: (il ? `ILS/LDA: ${il} end${il > 1 ? "s" : ""}` : "No ILS listed") + (st ? " · steep GP" : ""), c: il ? (st ? "a" : "g") : (st ? "a" : "n") };
+  Q.arf = b.arff ? { t: `ARFF Index ${esc((b.arff.split(/\s+/)[1]) || "?")}`, c: "g" } : { t: "No ARFF listed", c: "n" };
+  const ob = E.filter(([, e]) => (XE[e] || [])[9]).length, low = E.some(([, e]) => { const v = (XE[e] || [])[16]; return v && v < 20; });
+  Q.obs = ob ? { t: `${ob} end${ob > 1 ? "s" : ""} listed${low ? " · slope < 20:1" : ""}`, c: low ? "a" : "i" } : { t: "None listed", c: "n" };
+  const I = x.iap || [], L = x.alt || [];
+  Q.apa = !I.length ? { t: "No approach", c: "r" } : L.length ? { t: `${I.length} approach${I.length > 1 ? "es" : ""} · nonstandard alt`, c: "a" } : { t: `${I.length} approach${I.length > 1 ? "es" : ""} · standard alt`, c: "g" };
+  return Q;
+}
+function updateAnswers() {
+  const q = document.getElementById("apt").value.trim().toUpperCase(), lid = lidOf(q), tok = ++ansTok, note = document.getElementById("aptnote");
+  closePanel();
+  Object.keys(CATOF).forEach(k => setAns(k, null));
+  if (!lid) { note.textContent = q.length >= 3 ? `${q} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more). Tap a check for how to find the answer yourself.` : "Type an airport to see a quick answer on each check. Tap a check to open its details."; return; }
+  const A = D.apts[lid]; note.innerHTML = `<b>${esc(A.n)}</b> · ${esc(A.c)}, ${esc(A.s)}. Tap a check to open its details.`;
+  setAns("wb", wbAnswer(A));
+  ["low", "tsm", "twr", "led", "grv", "cus", "noi", "app", "apa", "arf", "obs"].forEach(k => setAns(k, { t: "…", c: "n" }));
+  needX().then(() => { if (tok !== ansTok) return; const Q = quickAnswers(A, lid); Object.entries(Q).forEach(([k, v]) => setAns(k, v)); }).catch(() => {});
+  [["low", loadLow], ["tsm", loadTs]].forEach(([k, f]) => f(A, true).then(v => { if (tok === ansTok) setAns(k, v || { t: "Tap for NWS links", c: "n" }); }).catch(() => { if (tok === ansTok) setAns(k, { t: "Tap for NWS links", c: "n" }); }));
+}
+let ansT = null;
+document.getElementById("apt").addEventListener("input", () => { clearTimeout(ansT); ansT = setTimeout(updateAnswers, 350); });
+document.getElementById("f").addEventListener("submit", e => { e.preventDefault(); clearTimeout(ansT); updateAnswers(); document.getElementById("apt").blur(); });
+
+document.getElementById("cyc").textContent = `FAA data effective ${D.cycle}${D.next ? " · next update " + D.next : ""} · ${fmt(Object.keys(D.apts).length)} U.S. airports with a paved runway of 3,000 ft or more`;
+function applyModel(k, keepWeights) {
+  const old = M; setModel(k);
+  document.getElementById("brand").textContent = "GULFSTREAM " + M.full;
+  document.getElementById("method").textContent = "Weight limits use " + M.src + " Rounded down to 500 lb. ";
+  document.getElementById("acSel").value = M.name;
+  document.getElementById("acSpec").textContent = `MTOW ${fmt(M.mtow)} · MLW ${fmt(M.mlw)} lb · tires ${M.psi} psi`;
+  try { localStorage.setItem("g5model", M.name); } catch (x) {}
+}
+document.getElementById("acSel").addEventListener("change", e => { applyModel(e.target.value, true); const l = lidOf(document.getElementById("apt").value); if (l) setAns("wb", wbAnswer(D.apts[l])); if (openK === "wb") run(); });
+const tellHeight = () => { try { window.parent.postMessage({ g5h: document.documentElement.scrollHeight }, "*"); } catch (x) {} };
+window.addEventListener("beforeprint", () => document.querySelectorAll("details").forEach(d => d.open = true));
+const ro = new ResizeObserver(tellHeight); ro.observe(document.body); window.addEventListener("load", tellHeight);
+let hsh = (location.hash || "").replace("#", "").toUpperCase(), start = "G500", saved = null;
+try { saved = localStorage.getItem("g5model"); if (saved && MODELS[saved]) start = saved; else saved = null; } catch (x) {}
+const hm = hsh.match(/^([A-Z0-9]{3,4})(?:-(G450|G550|G500|G600|G650ER|G650|G700|G800))?$/);
+if (hm && hm[2]) start = hm[2];
+applyModel(start, false);
+if (hm) { document.getElementById("apt").value = hm[1]; updateAnswers(); if (lidOf(hm[1])) toggleCheck("wb"); }
+}
+</script>
+</body>
+</html>
