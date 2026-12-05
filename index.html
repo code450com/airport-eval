@@ -629,7 +629,7 @@ function twyLimits(K) {
 }
 
 // ---------- OpenStreetMap ground layer (live; falls back to runways only) ----------
-const OSM_EP = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+const OSM_EP = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
 const osmCache = {};
 function osmBox(A) {
   const e = A.r.flatMap(r => (r[14] || []).filter(x => x[1] != null && x[2] != null));
@@ -637,20 +637,44 @@ function osmBox(A) {
   const la = e.map(x => x[1]), lo = e.map(x => x[2]), p = 0.012;
   return [Math.min(...la) - p, Math.min(...lo) - p, Math.max(...la) + p, Math.max(...lo) + p];
 }
+// keep a compact copy on the device for 30 days (taxiways rarely change), newest 12 airports
+const OSM_LS = "g5osm:";
+function osmSave(key, els) {
+  try {
+    const d = els.map(e => [e.tags.aeroway || "", e.tags.ref || "", e.geometry.map(g => [Math.round(g.lat * 1e5) / 1e5, Math.round(g.lon * 1e5) / 1e5])]);
+    localStorage.setItem(OSM_LS + key, JSON.stringify({ t: Date.now(), d }));
+    const keys = Object.keys(localStorage).filter(k => k.startsWith(OSM_LS)).map(k => [k, (JSON.parse(localStorage.getItem(k)) || {}).t || 0]).sort((x, y) => y[1] - x[1]);
+    keys.slice(12).forEach(([k]) => localStorage.removeItem(k));
+  } catch (x) {}
+}
+function osmLoadLocal(key) {
+  try { const o = JSON.parse(localStorage.getItem(OSM_LS + key) || "null"); if (!o || Date.now() - o.t > 30 * 864e5) return null;
+    return o.d.map(([a, r, g]) => ({ tags: r ? { aeroway: a, ref: r } : { aeroway: a }, geometry: g.map(([lat, lon]) => ({ lat, lon })) })); } catch (x) { return null; }
+}
+async function osmFetch(ep, q) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
+  try {
+    const r = await fetch(ep, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal });
+    if (!r.ok) throw new Error(ep + " " + r.status);
+    const j = await r.json();  // an Overpass error page is HTML, so this throws
+    if (!Array.isArray(j.elements) || (!j.elements.length && /error/i.test(j.remark || ""))) throw new Error(ep + " " + (j.remark || "bad reply"));
+    return j.elements;
+  } finally { clearTimeout(tm); }
+}
 async function loadOSM(A, key) {
   if (window.__OSM_MOCK) return window.__OSM_MOCK;
   if (key in osmCache) return osmCache[key];
+  const local = osmLoadLocal(key); if (local) return (osmCache[key] = local);
   const b = osmBox(A); if (!b) throw new Error("no box");
-  const q = `[out:json][timeout:25];way["aeroway"~"^(taxiway|taxilane|apron|terminal|hangar)$"](${b.map(v => v.toFixed(4)).join(",")});out geom;`;
-  for (const ep of OSM_EP) {
+  const q = `[out:json][timeout:25];way["aeroway"~"^(taxiway|taxilane|apron|terminal|hangar)$"](${b.map(v => v.toFixed(4)).join(",")});out tags geom;`;
+  // ask all servers at once and take the first good answer; one retry if they all fail
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
-      const r = await fetch(ep, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal });
-      clearTimeout(tm);
-      if (!r.ok) continue;
-      const j = await r.json();
-      return (osmCache[key] = (j.elements || []).filter(e => e.geometry && e.geometry.length > 1));
-    } catch (x) {}
+      const els = await Promise.any(OSM_EP.map(ep => osmFetch(ep, q)));
+      const out = els.filter(e => e.geometry && e.geometry.length > 1 && e.tags);
+      osmSave(key, out);
+      return (osmCache[key] = out);
+    } catch (x) { if (attempt === 0) await new Promise(r => setTimeout(r, 2500)); }
   }
   throw new Error("OSM unavailable");
 }
@@ -1180,7 +1204,7 @@ function run(ev) {
     if (Object.entries(twyLimits(A.k)).some(([r, v]) => v.lim < lim && osm.some(e => e.tags && e.tags.ref === r))) document.getElementById("glg3").style.display = "";
     if (Object.entries(twyLimits(A.k)).some(([r, v]) => v.lim >= lim && osm.some(e => e.tags && e.tags.ref === r))) document.getElementById("glg4").style.display = "";
     cp.innerHTML = 'Runways and weights from FAA data, true north up. Taxiways, ramps and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, for orientation only. Not for navigation.';
-  }).catch(() => { if (tok !== run.tok) return; const cp = document.getElementById("dcap"); if (cp) cp.textContent = "Diagram drawn from FAA runway-end coordinates, true north up. Runways only (the taxiway and ramp layer couldn't load). Not for navigation."; });
+  }).catch(() => { if (tok !== run.tok) return; const cp = document.getElementById("dcap"); if (cp) { cp.innerHTML = 'Diagram drawn from FAA runway-end coordinates, true north up. Runways only: the OpenStreetMap taxiway and ramp servers didn\'t answer. <a href="#" id="osmRetry">Try again</a>. Not for navigation.'; const rb = document.getElementById("osmRetry"); if (rb) rb.addEventListener("click", ev => { ev.preventDefault(); run(); }); } });
   const xb = document.getElementById("xall");
   if (xb) xb.addEventListener("click", () => { const ds = out.querySelectorAll("details.more"), open = [...ds].some(d => !d.open); ds.forEach(d => d.open = open); xb.textContent = open ? "Collapse all" : "Expand all"; });
 }
