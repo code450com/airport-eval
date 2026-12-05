@@ -12,10 +12,10 @@ For training purposes only. Not a Gulfstream resource. Corrections and/or sugges
 ## One-time setup (about 10 minutes)
 
 1. Create a free account at github.com if you don't have one.
-2. New repository: name it `g500-pavement`, set it to **Public**, and create it.
+2. New repository: name it `airport-eval`, set it to **Public**, and create it.
 3. Click **uploading an existing file** and drag in everything from this folder, including the hidden `.github` folder. (On a Mac, press Cmd+Shift+. in Finder to show it.) Commit.
 4. **Settings → Pages**: Source = *Deploy from a branch*, Branch = `main`, folder `/ (root)`. Save. After a minute the tool is live at
-   `https://YOUR-USERNAME.github.io/g500-pavement/`
+   `https://YOUR-USERNAME.github.io/airport-eval/`
 5. **Settings → Actions → General → Workflow permissions**: choose *Read and write permissions*. Save.
 6. **Actions** tab → *Update FAA runway data* → **Run workflow** once to confirm it works. From then on it runs by itself every day and updates the data on each 28-day FAA cycle.
 
@@ -27,10 +27,10 @@ Add a **Code** block and paste the contents of `squarespace-embed.html`, replaci
 
 **Option B: a button or link** (works on every plan)
 
-Add a **Button** block that links to `https://YOUR-USERNAME.github.io/g500-pavement/`.
+Add a **Button** block that links to `https://YOUR-USERNAME.github.io/airport-eval/`.
 
 **Linking straight to an airport:** add the identifier after `#`, for example
-`https://YOUR-USERNAME.github.io/g500-pavement/#KTEX` (G500), or add the aircraft: `#KTEX-G650ER`, `#KTEX-G700`.
+`https://YOUR-USERNAME.github.io/airport-eval/#KTEX` (G500), or add the aircraft: `#KTEX-G650ER`, `#KTEX-G700`.
 
 ## What the tool checks, and what it doesn't
 
@@ -77,3 +77,7 @@ Checks are grouped into Runway & pavement, Lighting & approach, Airport operatio
 ### Approaches & Alternate
 
 Lists every instrument approach at the airport from the FAA's d-TPP metafile, each linked to its current plate, with precision approaches (ILS, GLS, PAR) flagged. Alternate minimums come from the FAA's regional "IFR Alternate Minimums" pages for the cycle: `build_data.py` downloads them and reads each airport's entry word for word with `pdfplumber` (the GitHub Action installs it). Airports not on those pages show standard §91.169(c) minimums (600-2 precision, 800-2 non-precision); airports with no approach are flagged. Approach minimums themselves aren't published as data, so the check links to the plates rather than quoting DA/MDA.
+
+### Airports outside the U.S.
+
+`world.js` lists about 5,900 airports outside the U.S. with a 4-letter ICAO code and a paved runway of 3,000 ft or more, from OurAirports (public domain): position, runways (length, width, surface, lighting, end coordinates) and frequencies. `build_data.py` rebuilds it on each run and the GitHub Action commits it. For these airports, the four weather checks use Open-Meteo.com forecasts (free for non-commercial use, CC BY 4.0, credited on the page), and Weight Bearing shows the runways, frequencies and diagram plus the manual calculator for the PCN/PCR from the AIP. The FAA-based checks show "U.S. airports only."

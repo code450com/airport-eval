@@ -228,6 +228,40 @@ def add_altmins(apts, tppcyc):
             print("alternate minimums", p, "skipped:", e)
     print("alternate minimums entries:", n)
 
+# ---- outside the U.S.: OurAirports (public domain) for positions, runways and frequencies; written to world.js ----
+OA = "https://davidmegginson.github.io/ourairports-data/"
+rnd = lambda v: None if v is None else round(v, 5)
+PAVED = re.compile(r"ASP|CON|PEM|BIT|TAR|PAV|MAC|BRI|COP", re.I)
+def build_world(fetch=None):
+    fetch = fetch or (lambda n: get(OA + n))
+    rd = lambda n: csv.DictReader(io.StringIO(fetch(n).decode("utf-8", "ignore")))
+    keep = {}
+    for r in rd("airports.csv"):
+        if r["iso_country"] == "US" or r["type"] not in ("large_airport", "medium_airport", "small_airport"): continue
+        icao = (r["icao_code"] or r["gps_code"] or "").strip()
+        if not re.fullmatch(r"[A-Z]{4}", icao): continue
+        keep[r["ident"]] = {"k": icao, "n": r["name"], "c": r["municipality"], "s": r["iso_country"], "e": num(r["elevation_ft"]),
+                            "i": r["iata_code"].strip(), "la": rnd(num(r["latitude_deg"])), "lo": rnd(num(r["longitude_deg"])), "r": [], "f": []}
+    for r in rd("runways.csv"):
+        a = keep.get(r["airport_ident"])
+        if a is None or r["closed"] == "1": continue
+        L = num(r["length_ft"])
+        if not L: continue
+        pt = lambda p: [r[p + "_ident"].strip(), rnd(num(r[p + "_latitude_deg"])), rnd(num(r[p + "_longitude_deg"]))]
+        a["r"].append([f'{r["le_ident"].strip()}/{r["he_ident"].strip()}'.strip("/"), int(L), int(num(r["width_ft"]) or 0), r["surface"].strip().upper()[:12], 1 if r["lighted"] == "1" else 0, pt("le"), pt("he")])
+    for r in rd("airport-frequencies.csv"):
+        a = keep.get(r["airport_ident"])
+        if a is not None and r["type"].strip().upper() in ("TWR", "GND", "ATIS", "APP", "DEP", "CTAF", "UNIC", "AFIS", "TOWER", "CLD", "DEL", "A/D", "RDO"):
+            a["f"].append([r["type"].strip().upper(), r["frequency_mhz"].strip(), r["description"].strip()[:30]])
+    out = {}
+    for a in keep.values():
+        if not any(x[1] >= 3000 and PAVED.search(x[3] or "") for x in a["r"]): continue
+        out[a.pop("k")] = a
+    iata = {a["i"]: k for k, a in out.items() if a["i"]}
+    with open(os.path.join(HERE, "world.js"), "w") as f:
+        f.write("window.G5W=" + json.dumps({"apts": out, "iata": iata}, separators=(",", ":")) + ";\n")
+    print("world airports:", len(out))
+
 def add_checks(z, apts):
     """Extra data for the quick checks: per runway end approach/obstacle data, airport ARFF/customs/attendance, and keyword remarks."""
     keep = {(lid, x[0]) for lid, a in apts.items() for x in a["r"]}
@@ -394,6 +428,8 @@ if __name__ == "__main__":
         if x: X[lid] = x
     with open(os.path.join(HERE, "checks.js"), "w") as f:
         f.write("window.G5X=" + json.dumps({"cycle": data["cycle"], "apts": X}, separators=(",", ":")) + ";\n")
+    try: build_world()
+    except Exception as e: print("world.js not rebuilt:", e)
     out = os.path.join(HERE, "data.js")
     with open(out, "w") as f:
         f.write("window.G5DATA=" + json.dumps(data, separators=(",", ":")) + ";\n")

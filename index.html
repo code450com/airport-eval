@@ -68,7 +68,7 @@ label.acrem input { width: 16px; height: 16px; min-height: 0; accent-color: var(
   <div class="brand" id="brand">GULFSTREAM GVII-G500</div>
   <h1>Code450 Airport Eval <span class="beta">BETA</span></h1>
   <div class="betanote"><b>Beta version:</b> still being tested, so results may contain errors. It offers guidance, not authority: the Chart Supplement, NOTAMs, the AOM and the airport have the final word. Check them against the Chart Supplement and AOM, and send corrections and/or suggestions to steven@code7700.com. Not a Gulfstream resource.</div>
-  <p class="sub">Enter an airport, then pick a check. Each one uses this cycle's FAA data, the source of the Chart Supplement.</p>
+  <p class="sub">Enter an airport, then pick a check. U.S. airports use this cycle's FAA data, the source of the Chart Supplement. Airports elsewhere get the weather checks and runway information.</p>
   <form id="f" autocomplete="off" class="ckform">
     <div class="a"><label for="apt">Airport</label><input id="apt" placeholder="KTEX or TEX" maxlength="5" required></div>
     <div class="hint" id="cyc"></div>
@@ -78,7 +78,7 @@ label.acrem input { width: 16px; height: 16px; min-height: 0; accent-color: var(
     <section class="ckcat" data-cat="rw"><h3 class="ckcath">Runway &amp; pavement</h3><div class="wbcard"><div class="wbl"><span class="ckt"><i>✓</i>Weight Bearing</span><span class="cks">Gear and pavement rating vs. your aircraft</span><span class="cka" id="ans-wb"></span></div><div class="wbs"><label for="acSel">Aircraft</label><select id="acSel"><optgroup label="GIV-X"><option value="G450">G450</option></optgroup><optgroup label="GV-SP"><option value="G550">G550</option></optgroup><optgroup label="GVII"><option value="G500">G500</option><option value="G600">G600</option></optgroup><optgroup label="GVI"><option value="G650">G650</option><option value="G650ER">G650ER</option></optgroup><optgroup label="GVIII"><option value="G700">G700</option><option value="G800">G800</option></optgroup></select><span class="acs" id="acSpec"></span></div><button type="button" class="wbgo" data-check="wb" aria-pressed="false" aria-expanded="false"><span class="ckx">Show details ▾</span></button></div><div class="ckpanel" data-panel="rwwb"></div><div class="ckgrid"><button type="button" class="ckb" data-check="grv" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Grooved Runway</span><span class="cks">Grooved or PFC surface, by runway</span><span class="cka" id="ans-grv"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="obs" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Obstacles</span><span class="cks">Controlling obstacle by runway end</span><span class="cka" id="ans-obs"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="rw"></div></section>
     <section class="ckcat" data-cat="ap"><h3 class="ckcath">Lighting &amp; approach</h3><div class="ckgrid"><button type="button" class="ckb" data-check="app" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Approach &amp; EFVS</span><span class="cks">ILS, approach lights, glide path, RVR</span><span class="cka" id="ans-app"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="apa" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Approaches &amp; Alternate</span><span class="cks">Approach plates and alternate minimums</span><span class="cka" id="ans-apa"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="led" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>LED Lighting</span><span class="cks">LED lights noted, edge and approach lights</span><span class="cka" id="ans-led"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="ap"></div></section>
     <section class="ckcat" data-cat="op"><h3 class="ckcath">Airport operations</h3><div class="ckgrid"><button type="button" class="ckb" data-check="twr" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Tower Hours</span><span class="cks">Tower hours in local time</span><span class="cka" id="ans-twr"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="arf" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>ARFF &amp; Hours</span><span class="cks">Fire rescue index and attended hours</span><span class="cka" id="ans-arf"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="noi" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Noise &amp; PPR</span><span class="cks">Curfews, quiet hours, permission, noise</span><span class="cka" id="ans-noi"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="cus" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Customs</span><span class="cks">Airport of entry, landing rights, user fee</span><span class="cka" id="ans-cus"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="op"></div></section>
-    <section class="ckcat" data-cat="wx"><h3 class="ckcath">Weather · next 7 days</h3><div class="ckgrid"><button type="button" class="ckb" data-check="low" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Low Temp</span><span class="cks">Forecast overnight lows, next 7 days</span><span class="cka" id="ans-low"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="tsm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Thunderstorms</span><span class="cks">7-day storm and hail outlook</span><span class="cka" id="ans-tsm"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="snw" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Snow &amp; Ice</span><span class="cks">7-day snowfall and freezing rain</span><span class="cka" id="ans-snw"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="wx"></div></section>
+    <section class="ckcat" data-cat="wx"><h3 class="ckcath">Weather · next 7 days</h3><div class="ckgrid"><button type="button" class="ckb" data-check="low" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Low Temp</span><span class="cks">Forecast overnight lows, next 7 days</span><span class="cka" id="ans-low"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="snw" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Snow &amp; Ice</span><span class="cks">7-day snowfall and freezing rain</span><span class="cka" id="ans-snw"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="frs" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Frost</span><span class="cks">Overnight frost risk, next 7 nights</span><span class="cka" id="ans-frs"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="tsm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i>✓</i>Thunderstorms</span><span class="cks">7-day storm and hail outlook</span><span class="cka" id="ans-tsm"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="wx"></div></section>
   </div>
 
 
@@ -101,7 +101,7 @@ label.acrem input { width: 16px; height: 16px; min-height: 0; accent-color: var(
 
   <div class="foot" style="margin-top:18px;font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px">
     <b>Beta version. For training purposes only. This is not a Gulfstream resource: it is not produced, reviewed or endorsed by Gulfstream.</b> Always confirm with the current Chart Supplement, NOTAMs and the airport. <span id="method">Weight limits use the GVII-G500 pilot guide's tables (from the AOM's ACN and ACR data), rounded down to 500 lb, tires at 223 psi unless Class Y. </span>Runway length and performance are not checked. The diagram uses FAA runway-end coordinates, with taxiways and ramps from OpenStreetMap where available. Not for navigation.
-    <span class="ver">Version 2026-12-05b.</span> Data: FAA NASR 28-day subscription, the database the Chart Supplement is printed from. Corrections and/or suggestions: steven@code7700.com
+    <span class="ver">Version 2026-12-05e.</span> Outside the U.S.: runways and frequencies from OurAirports (public domain), forecasts from Open-Meteo.com (CC BY 4.0). Data: FAA NASR 28-day subscription, the database the Chart Supplement is printed from. Corrections and/or suggestions: steven@code7700.com
   </div>
 </div>
 
@@ -274,6 +274,13 @@ button.wbgo[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--or); }
 .snc { border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; background: #fff; } .snc .ln1 { font-size: 12px; font-weight: 800; color: var(--navy); } .snc .ln2 { font-size: 11px; color: var(--mute); }
 .snc .sv { font-size: 15px; font-weight: 800; margin-top: 6px; color: var(--navy); } .snc .tp { font-size: 11px; color: #33404c; } .snc .th { display: inline-block; margin-top: 5px; background: var(--rfill); color: #fff; font-size: 10.5px; font-weight: 800; border-radius: 5px; padding: 2px 5px; }
 .snc.s1, .coldkey i.s1 { background: #f1eefb; } .snc.s2, .coldkey i.s2 { background: #ddd5f5; } .snc.s3, .coldkey i.s3 { background: #b9a9ea; } .snc.s4, .coldkey i.s4 { background: #7b62cf; } .snc.s4 * { color: #fff !important; } .snc.frz { border: 2px solid var(--rfill); }
+.lowc.purge { border: 2px solid #c0392b !important; } .lowc .pg { margin-top: 6px; background: #fff; color: #a3271d !important; border: 1.5px solid #c0392b; border-radius: 6px; font-size: 10.5px; font-weight: 800; line-height: 1.2; padding: 3px 4px; }
+b.pgt { color: #a3271d; } .chip.r { background: var(--rbg); color: #6b3324; }
+.snc.hgr, .frc.hgr, .tsc.hgr { border: 2px solid #c0392b !important; } .snc .pg, .frc .pg, .tsc .pg { margin-top: 6px; background: #fff; color: #a3271d !important; border: 1.5px solid #c0392b; border-radius: 6px; font-size: 10.5px; font-weight: 800; line-height: 1.2; padding: 3px 4px; }
+.hgline { margin-top: 8px; border: 1.5px solid #c0392b; border-left-width: 4px; border-radius: 0 8px 8px 0; background: #fff; padding: 7px 11px; font-size: 14px; color: #33404c; } .hgline b { color: #a3271d; }
+.frc { border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; background: #fff; } .frc .ln1 { font-size: 12px; font-weight: 800; color: var(--navy); } .frc .ln2 { font-size: 11px; color: var(--mute); }
+.frc .sv { font-size: 14px; font-weight: 800; margin-top: 6px; color: var(--navy); } .frc .tp { font-size: 11px; color: #33404c; }
+.frc.f1, .coldkey i.f1 { background: #eef5fc; } .frc.f2, .coldkey i.f2 { background: #cfe3f7; } .frc.f3, .coldkey i.f3 { background: #9cc3ea; } .frc.f3 { border: 2px solid #2f6fb8; }
 .tchip { border-radius: 8px; padding: 0 8px; }
 .coldkey { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--mute); margin-top: 8px; } .coldkey i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1px solid #c9d6e3; }
 .lowc .ln1 { font-size: 12px; font-weight: 800; color: var(--navy); } .lowc .ln2 { font-size: 11px; color: var(--mute); }
@@ -599,7 +606,7 @@ function analyze(r) {
 const COL = { ok: "var(--gfill)", lim: "var(--amb)", no: "var(--rfill)", nodata: "var(--gray)" };
 const PILL = a => a.status === "nodata" ? `<span class="pill nd">${a.noAcr ? "PCR: no AOM data" : "No data"}</span>` : a.status === "no" ? '<span class="pill no">Above rating</span>'
   : a.status === "ok" ? '<span class="pill ok">Any G500 weight</span>' : `<span class="pill lim">${lb(a.max)}${a.classY ? " · Class Y" : ""}</span>`;
-const short = a => a.status === "nodata" ? (a.noAcr ? "PCR ?" : "No data") : a.status === "no" ? "None" : a.status === "ok" ? "Any wt" : (a.max / 1000).toFixed(1) + "k" + (a.classY ? " Y" : "");
+const short = a => a.status === "nodata" ? (a.aip ? "Code: see AIP" : a.noAcr ? "PCR ?" : "No data") : a.status === "no" ? "None" : a.status === "ok" ? "Any wt" : (a.max / 1000).toFixed(1) + "k" + (a.classY ? " Y" : "");
 
 // ---------- airport diagram (schematic from runway-end coordinates) ----------
 // ---------- taxiway limits parsed from the airport remarks ----------
@@ -1154,6 +1161,7 @@ function run(ev) {
   const dep = MTOW, arr = MLW;
   const lid = idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null);
   const out = document.getElementById("out");
+  if (!lid && q) { const t0 = q; needW().then(() => { const w = wOf(t0); if (w && run.mode === "w" && document.getElementById("apt").value.trim().toUpperCase() === t0) worldWB(t0, w); }).catch(() => {}); }
   if (!lid) { if (!q) return; out.innerHTML = tutorial(q); document.getElementById("mGo").addEventListener("click", runManual); out.querySelectorAll(".man input, .man select").forEach(el => el.addEventListener("change", runManual)); return; }
   try { history.replaceState(null, "", "#" + q + (M.name === "G500" ? "" : "-" + M.name)); } catch (x) {}
   const A = D.apts[lid], an = A.r.map(analyze), fnd = findings(A, an, dep, arr);
@@ -1226,7 +1234,8 @@ const CHK = {
   low: ["Low Temp", "Forecast overnight lows, next 7 days"],
   tsm: ["Thunderstorms", "7-day storm and hail outlook"],
   apa: ["Approaches & Alternate", "Approach plates and alternate minimums"],
-  snw: ["Snow & Ice", "7-day snowfall and freezing rain"]
+  snw: ["Snow & Ice", "7-day snowfall and freezing rain"],
+  frs: ["Frost", "Overnight frost risk, next 7 nights"]
 };
 const EDGEN = { HIRL: "High intensity (HIRL)", MIRL: "Medium intensity (MIRL)", LIRL: "Low intensity (LIRL)", NSTD: "Nonstandard", PERI: "Perimeter", STRB: "Strobe", FLD: "Flood" };
 const TRN = { GRVD: "Grooved", PFC: "Porous friction course", AFSC: "Aggregate friction seal coat", RFSC: "Rubberized friction seal coat", WC: "Wire comb", NONE: "Not grooved" };
@@ -1359,6 +1368,7 @@ const nwsGet = u => NWSC[u] || (NWSC[u] = (async () => {
   throw last;
 })().catch(e => { delete NWSC[u]; throw e; }));
 async function loadLow(A, sum) {
+  if (A.world) return omRender("low", A, sum);
   const box = () => document.getElementById("lowbox"), c = aptLL(A);
   const fail = msg => { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", msg); };
   if (!c) return fail("No position is listed for this airport. Use the NWS link below.");
@@ -1369,12 +1379,12 @@ async function loadLow(A, sum) {
     if (!P.length) return fail("The forecast came back empty. Use the NWS link below.");
     const toF = x => x.temperatureUnit === "C" ? Math.round(x.temperature * 9 / 5 + 32) : x.temperature;
     const lo = P.reduce((m, x) => toF(x) < toF(m) ? x : m, P[0]), lf = toF(lo), frz = P.filter(x => toF(x) <= 32).length;
-    if (sum) return { t: `Coldest ${lf}°F · ${lo.name.replace(/ Night$/, "").replace(/^Tonight$/, "tonight")}`, c: lf <= 32 ? "i" : "g" };
+    if (sum) return { t: `Coldest ${lf}°F · ${lo.name.replace(/ Night$/, "").replace(/^Tonight$/, "tonight")}${lf < 34 ? " · water purge" : ""}`, c: lf < 34 ? "r" : lf <= 36 ? "i" : "g" };
     const day = x => new Date(x.startTime).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: pt.properties.timeZone || undefined });
-    const cards = P.map(x => { const f = toF(x), cls = coldCls(f);
-      return `<div class="lowc ${cls}"><div class="ln1">${esc(x.name.replace(/ Night$/, " night"))}</div><div class="ln2">${esc(day(x))}</div><div class="lt">${f}°F</div><div class="lc">${fToC(f)}°C</div><div class="ls">${esc(x.shortForecast || "")}</div></div>`; }).join("");
+    const cards = P.map(x => { const f = toF(x), cls = coldCls(f) + (f < 34 ? " purge" : "");
+      return `<div class="lowc ${cls}"><div class="ln1">${esc(x.name.replace(/ Night$/, " night"))}</div><div class="ln2">${esc(day(x))}</div><div class="lt">${f}°F</div><div class="lc">${fToC(f)}°C</div><div class="ls">${esc(x.shortForecast || "")}</div>${f < 34 ? `<div class="pg">Consider water system purge</div>` : ""}</div>`; }).join("");
     const city = (pt.properties.relativeLocation || {}).properties || {};
-    if (box()) box().innerHTML = `<div class="sbn ${lf <= 32 ? "i" : "g"}"><span class="kl">COLDEST NIGHT · NEXT ${P.length} NIGHTS</span><span class="big"><span class="tchip ${coldCls(lf)}">${lf}°F</span> <small>${fToC(lf)}°C · ${esc(lo.name.replace(/ Night$/, " night"))}, ${esc(day(lo))}</small></span><span class="sub">${frz ? `${frz} of ${P.length} nights at or below freezing.` : "No freezing nights forecast."} NWS forecast${city.city ? " near " + esc(city.city) + ", " + esc(city.state || "") : ""}, issued ${esc(new Date(fc.properties.generatedAt || fc.properties.updateTime).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: pt.properties.timeZone || undefined }))}.</span></div><div class="lowrow">${cards}</div><div class="coldkey"><span><i></i>40°F and above</span>${COLD.slice().reverse().map(([, c, t]) => `<span><i class="${c}"></i>${t}</span>`).join("")}</div>`;
+    if (box()) box().innerHTML = `<div class="sbn ${lf <= 32 ? "i" : "g"}"><span class="kl">COLDEST NIGHT · NEXT ${P.length} NIGHTS</span><span class="big"><span class="tchip ${coldCls(lf)}">${lf}°F</span> <small>${fToC(lf)}°C · ${esc(lo.name.replace(/ Night$/, " night"))}, ${esc(day(lo))}</small></span><span class="sub">${frz ? `${frz} of ${P.length} nights at or below freezing.` : "No freezing nights forecast."}${P.some(x => toF(x) < 34) ? ` <b class="pgt">${P.filter(x => toF(x) < 34).length} night${P.filter(x => toF(x) < 34).length > 1 ? "s" : ""} below 34°F: consider a water system purge.</b>` : ""} NWS forecast${city.city ? " near " + esc(city.city) + ", " + esc(city.state || "") : ""}, issued ${esc(new Date(fc.properties.generatedAt || fc.properties.updateTime).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: pt.properties.timeZone || undefined }))}.</span></div><div class="lowrow">${cards}</div><div class="coldkey"><span><i></i>40°F and above</span>${COLD.slice().reverse().map(([, c, t]) => `<span><i class="${c}"></i>${t}</span>`).join("")}</div>`;
   } catch (e) { return fail("The live NWS forecast loads on the website version of this tool, and couldn't load here. Use the NWS link below."); }
 }
 
@@ -1382,6 +1392,7 @@ async function loadLow(A, sum) {
 // ---- hangar and services (FAA data) for the weather checks ----
 const OSV = { AFRT: "Air freight", AGRI: "Crop dusting", AMB: "Air ambulance", AVNCS: "Avionics", BCNS: "Beaching gear", CARGO: "Cargo", CHTR: "Charter", GLD: "Glider service", INSTR: "Flight instruction", PAJA: "Parachute jumping", RNTL: "Aircraft rental", SALES: "Aircraft sales", SURV: "Survey", TOW: "Glider towing" };
 function hangarBox(A, lid) {
+  if (A.world) return "";
   const x = X(lid), b = x.b || {}, H = x.hgr || [];
   const icao = A.i || (lid.length === 3 && /^[A-Z]{3}$/.test(lid) ? "K" + lid : lid);
   return `<h3 class="sech">Hangar <span class="meta">from the FAA data</span></h3>` + KV([["Transient hangar", b.hg === "Y" ? chip("✓ Available", "g") : b.hg === "N" ? chip("None listed", "n") : chip("Not listed", "n")]])
@@ -1393,6 +1404,7 @@ const COVR = { slight_chance: 1, isolated: 1, chance: 2, scattered: 2, likely: 3
 const COVL = ["None", "Slight chance", "Chance", "Likely", "Expected"];
 function durH(d) { const m = /P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/.exec(d || ""); return m ? (+(m[1] || 0)) * 24 + (+(m[2] || 0)) : 1; }
 async function loadTs(A, sum) {
+  if (A.world) return omRender("tsm", A, sum);
   const box = () => document.getElementById("tsbox"), c = aptLL(A);
   const fail = msg => { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", msg); };
   if (!c) return fail("No position is listed for this airport. Use the links below.");
@@ -1413,19 +1425,22 @@ async function loadTs(A, sum) {
     days.forEach(x => { if (x.pt != null) x.rank = Math.max(x.rank, x.pt >= 75 ? 4 : x.pt >= 55 ? 3 : x.pt >= 25 ? 2 : x.pt >= 15 ? 1 : 0); });
     const dl = x => x.d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: tz });
     const hailD = days.filter(x => x.hail), tsD = days.filter(x => x.rank > 0);
-    if (sum) { const d3 = a => a.slice(0, 3).map(x => dl(x).split(",")[0]).join(", ") + (a.length > 3 ? "…" : ""); return hailD.length ? { t: `Hail: ${d3(hailD)}`, c: "r" } : tsD.length ? { t: `Storms: ${d3(tsD)}`, c: "a" } : { t: "None forecast", c: "g" }; }
+    const hgT = days.filter(x => x.hail || x.rank >= 2);
+    if (sum) { const d3 = a => a.slice(0, 3).map(x => dl(x).split(",")[0]).join(", ") + (a.length > 3 ? "…" : ""); const r = hailD.length ? { t: `Hail: ${d3(hailD)}`, c: "r" } : tsD.length ? { t: `Storms: ${d3(tsD)}`, c: "a" } : { t: "None forecast", c: "g" }; if (hgT.length) r.t += " · hangar"; return r; }
     const st = hailD.length ? `<div class="sbn r"><span class="kl">NEXT 7 DAYS · NWS FORECAST</span><span class="big">HAIL IN THE FORECAST</span><span class="sub">${hailD.map(x => `${esc(dl(x))}${x.lhail ? " (large hail)" : ""}`).join(" · ")}</span></div>`
       : tsD.length ? `<div class="sbn a"><span class="kl">NEXT 7 DAYS · NWS FORECAST</span><span class="big">THUNDERSTORMS POSSIBLE</span><span class="sub">${tsD.map(x => `${esc(dl(x))}: ${COVL[x.rank].toLowerCase()}`).join(" · ")}. No hail mentioned.</span></div>`
       : SB("g", "NO THUNDERSTORMS FORECAST", "Next 7 days, NWS forecast. No hail mentioned.");
-    const cards = days.map(x => `<div class="tsc t${x.rank}${x.hail ? " hail" : ""}"><div class="ln1">${esc(dl(x).split(",")[0])}</div><div class="ln2">${esc(dl(x).split(",").slice(1).join(","))}</div><div class="tv">${COVL[x.rank]}</div>${x.pt ? `<div class="tp">${x.pt}% thunder</div>` : ""}${x.hail ? `<div class="th">${x.lhail ? "LARGE HAIL" : "HAIL"}</div>` : ""}${x.wind ? `<div class="tw2">Damaging wind</div>` : ""}</div>`).join("");
+    const cards = days.map(x => `<div class="tsc t${x.rank}${x.hail ? " hail" : ""}${hgT.includes(x) ? " hgr" : ""}"><div class="ln1">${esc(dl(x).split(",")[0])}</div><div class="ln2">${esc(dl(x).split(",").slice(1).join(","))}</div><div class="tv">${COVL[x.rank]}</div>${x.pt ? `<div class="tp">${x.pt}% thunder</div>` : ""}${x.hail ? `<div class="th">${x.lhail ? "LARGE HAIL" : "HAIL"}</div>` : ""}${x.wind ? `<div class="tw2">Damaging wind</div>` : ""}${hgT.includes(x) ? `<div class="pg">Consider a hangar</div>` : ""}</div>`).join("");
     const txt = days.flatMap(x => x.txt);
-    if (box()) box().innerHTML = st + `<div class="lowrow">${cards}</div><div class="coldkey"><span><i class="ts0"></i>None</span><span><i class="ts1"></i>Slight chance</span><span><i class="ts2"></i>Chance</span><span><i class="ts3"></i>Likely or more</span><span><i class="tsh"></i>Hail mentioned</span></div>` + (txt.length ? `<div class="led on" style="margin-top:8px"><b>From the NWS text forecast:</b><ul>${txt.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "") + `<div class="cap">NWS forecast near ${esc(((pt.properties.relativeLocation || {}).properties || {}).city || "the airport")}, updated ${esc(new Date(gd.properties.updateTime).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: tz }))}.</div>`;
+    if (box()) box().innerHTML = st + hgLine(hgT.map(x => dl(x).split(",")[0])) + `<div class="lowrow">${cards}</div><div class="coldkey"><span><i class="ts0"></i>None</span><span><i class="ts1"></i>Slight chance</span><span><i class="ts2"></i>Chance</span><span><i class="ts3"></i>Likely or more</span><span><i class="tsh"></i>Hail mentioned</span></div>` + (txt.length ? `<div class="led on" style="margin-top:8px"><b>From the NWS text forecast:</b><ul>${txt.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "") + `<div class="cap">NWS forecast near ${esc(((pt.properties.relativeLocation || {}).properties || {}).city || "the airport")}, updated ${esc(new Date(gd.properties.updateTime).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: tz }))}.</div>`;
   } catch (e) { return fail("The live NWS forecast loads on the website version of this tool, and couldn't load here. Use the links below."); }
 }
 
 
 // ---- snow and ice: NWS gridded snowfall/ice amounts + weather types, 7 days (live) ----
+const hgLine = d => d.length ? `<div class="hgline"><b>Consider a hangar:</b> ${d.map(esc).join(", ")}.</div>` : "";
 async function loadSnow(A, sum) {
+  if (A.world) return omRender("snw", A, sum);
   const box = () => document.getElementById("snbox"), c = aptLL(A);
   const fail = msg => { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", msg); };
   if (!c) return fail("No position is listed for this airport. Use the links below.");
@@ -1454,16 +1469,149 @@ async function loadSnow(A, sum) {
     const dl = x => x.d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: tz });
     const tot = days.reduce((s, x) => s + x.sn, 0), iceD = days.filter(x => x.frz || x.ice >= 0.01), snD = days.filter(x => x.sn >= 0.1 || x.srank > 0);
     const r1 = v => v >= 10 ? Math.round(v) : Math.round(v * 10) / 10, wd = x => dl(x).split(",")[0];
-    if (sum) return iceD.length ? { t: `Freezing rain: ${iceD.slice(0, 3).map(wd).join(", ")}`, c: "r" } : tot >= 0.1 ? { t: `Snow ${r1(tot)} in · ${snD.filter(x => x.sn >= 0.1).slice(0, 3).map(wd).join(", ")}`, c: "i" } : snD.length ? { t: `Snow possible: ${snD.slice(0, 3).map(wd).join(", ")}`, c: "i" } : { t: "None forecast", c: "g" };
+    const hgD = days.filter(x => x.frz || x.ice >= 0.01 || x.sn >= 0.1 || x.srank >= 2);
+    if (sum) { const r = iceD.length ? { t: `Freezing rain: ${iceD.slice(0, 3).map(wd).join(", ")}`, c: "r" } : tot >= 0.1 ? { t: `Snow ${r1(tot)} in · ${snD.filter(x => x.sn >= 0.1).slice(0, 3).map(wd).join(", ")}`, c: "i" } : snD.length ? { t: `Snow possible: ${snD.slice(0, 3).map(wd).join(", ")}`, c: "i" } : { t: "None forecast", c: "g" }; if (hgD.length) r.t += " · hangar"; return r; }
     const st = iceD.length ? `<div class="sbn r"><span class="kl">NEXT 7 DAYS · NWS FORECAST</span><span class="big">FREEZING RAIN IN THE FORECAST</span><span class="sub">${iceD.map(x => esc(dl(x)) + (x.ice >= 0.01 ? ` (about ${r1(x.ice)} in of ice)` : "")).join(" · ")}${tot >= 0.1 ? ` · Snow totals about ${r1(tot)} in.` : ""}</span></div>`
       : tot >= 0.1 ? `<div class="sbn i"><span class="kl">NEXT 7 DAYS · NWS FORECAST</span><span class="big">SNOW: ABOUT ${r1(tot)} IN</span><span class="sub">${days.filter(x => x.sn >= 0.1).map(x => `${esc(dl(x))}: ${r1(x.sn)} in`).join(" · ")}. No freezing rain forecast.</span></div>`
       : snD.length ? `<div class="sbn i"><span class="kl">NEXT 7 DAYS · NWS FORECAST</span><span class="big">SNOW POSSIBLE</span><span class="sub">${snD.map(x => `${esc(dl(x))}: ${COVL[Math.max(1, x.srank)].toLowerCase()}`).join(" · ")}. No measurable amount forecast yet.</span></div>`
       : SB("g", "NO SNOW OR ICE FORECAST", "Next 7 days, NWS forecast.");
     const scls = v => v >= 6 ? "s4" : v >= 2 ? "s3" : v >= 0.5 ? "s2" : v >= 0.1 ? "s1" : "";
-    const cards = days.map(x => `<div class="snc ${scls(x.sn)}${x.frz ? " frz" : ""}"><div class="ln1">${esc(wd(x))}</div><div class="ln2">${esc(dl(x).split(",").slice(1).join(","))}</div><div class="sv">${x.sn >= 0.1 ? r1(x.sn) + " in" : x.srank ? COVL[x.srank] : "None"}</div>${x.sn >= 0.1 && x.srank ? `<div class="tp">${COVL[x.srank].toLowerCase()}</div>` : ""}${x.frz ? `<div class="th">FREEZING RAIN</div>` : ""}</div>`).join("");
+    const cards = days.map(x => `<div class="snc ${scls(x.sn)}${x.frz ? " frz" : ""}${hgD.includes(x) ? " hgr" : ""}"><div class="ln1">${esc(wd(x))}</div><div class="ln2">${esc(dl(x).split(",").slice(1).join(","))}</div><div class="sv">${x.sn >= 0.1 ? r1(x.sn) + " in" : x.srank ? COVL[x.srank] : "None"}</div>${x.sn >= 0.1 && x.srank ? `<div class="tp">${COVL[x.srank].toLowerCase()}</div>` : ""}${x.frz ? `<div class="th">FREEZING RAIN</div>` : ""}${hgD.includes(x) ? `<div class="pg">Consider a hangar</div>` : ""}</div>`).join("");
     const txt = days.flatMap(x => x.txt);
-    if (box()) box().innerHTML = st + `<div class="lowrow">${cards}</div><div class="coldkey"><span><i></i>None</span><span><i class="s1"></i>0.1–0.4 in</span><span><i class="s2"></i>0.5–1.9 in</span><span><i class="s3"></i>2–5.9 in</span><span><i class="s4"></i>6 in or more</span><span><i class="tsh"></i>Freezing rain</span></div>` + (txt.length ? `<div class="led on" style="margin-top:8px"><b>From the NWS text forecast:</b><ul>${txt.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "") + `<div class="cap">NWS forecast near ${esc(((pt.properties.relativeLocation || {}).properties || {}).city || "the airport")}, updated ${esc(new Date((gd || fc).properties.updateTime || (fc || {}).properties.generatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: tz }))}. ${gd ? "Snowfall amounts usually cover the first 2–3 days; later days show the chance of snow." : "The detailed NWS grid didn't load, so amounts come from the text forecast (upper end of each range)."}</div>`;
+    if (box()) box().innerHTML = st + hgLine(hgD.map(wd)) + `<div class="lowrow">${cards}</div><div class="coldkey"><span><i></i>None</span><span><i class="s1"></i>0.1–0.4 in</span><span><i class="s2"></i>0.5–1.9 in</span><span><i class="s3"></i>2–5.9 in</span><span><i class="s4"></i>6 in or more</span><span><i class="tsh"></i>Freezing rain</span></div>` + (txt.length ? `<div class="led on" style="margin-top:8px"><b>From the NWS text forecast:</b><ul>${txt.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "") + `<div class="cap">NWS forecast near ${esc(((pt.properties.relativeLocation || {}).properties || {}).city || "the airport")}, updated ${esc(new Date((gd || fc).properties.updateTime || (fc || {}).properties.generatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: tz }))}. ${gd ? "Snowfall amounts usually cover the first 2–3 days; later days show the chance of snow." : "The detailed NWS grid didn't load, so amounts come from the text forecast (upper end of each range)."}</div>`;
   } catch (e) { return fail("The live NWS forecast loads on the website version of this tool, and couldn't load here. Use the links below."); }
+}
+
+
+// ---- frost: NWS frost mentions + an estimate from the NWS hourly grid (temp, dew point, sky, wind), by night (live) ----
+function hourly(ser, conv) { const m = {}; ((ser || {}).values || []).forEach(v => { if (v.value == null) return; const [st, du] = v.validTime.split("/"), t0 = new Date(st).getTime(), h = durH(du) || 1; for (let i = 0; i < h; i++) m[t0 + i * 36e5] = conv(v.value); }); return m; }
+async function loadFrost(A, sum) {
+  if (A.world) return omRender("frs", A, sum);
+  const box = () => document.getElementById("frbox"), c = aptLL(A);
+  const fail = msg => { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", msg); };
+  if (!c) return fail("No position is listed for this airport. Use the links below.");
+  try {
+    const pt = await nwsGet(`https://api.weather.gov/points/${c[0].toFixed(4)},${c[1].toFixed(4)}`), tz = pt.properties.timeZone;
+    const [gd, fc] = await Promise.all([nwsGet(pt.properties.forecastGridData).catch(() => null), nwsGet(pt.properties.forecast)]);
+    const G = gd ? gd.properties : {}, cF = v => v * 9 / 5 + 32;
+    const T = hourly(G.temperature, cF), Td = hourly(G.dewpoint, cF), SK = hourly(G.skyCover, v => v), W = hourly(G.windSpeed, v => v / 1.609);
+    const frostWx = {}; ((G.weather || {}).values || []).forEach(v => (v.value || []).forEach(w => { if (w.weather === "frost") { const [st, du] = v.validTime.split("/"), t0 = new Date(st).getTime(), h = durH(du); for (let i = 0; i < h; i++) frostWx[t0 + i * 36e5] = true; } }));
+    const N = (fc.properties.periods || []).filter(x => !x.isDaytime).slice(0, 7).map(p => {
+      const a = new Date(p.startTime).getTime(), b = new Date(p.endTime).getTime(), hrs = [];
+      for (let t = Math.ceil(a / 36e5) * 36e5; t < b; t += 36e5) if (T[t] != null) hrs.push({ t: T[t], sp: Td[t] != null ? T[t] - Td[t] : 99, sk: SK[t] != null ? SK[t] : 100, w: W[t] != null ? W[t] : 99, fx: !!frostWx[t] });
+      const low = hrs.length ? Math.min(...hrs.map(h => h.t)) : (p.temperatureUnit === "C" ? cF(p.temperature) : p.temperature);
+      const nws = hrs.some(h => h.fx) || /frost/i.test((p.detailedForecast || "") + " " + (p.shortForecast || ""));
+      const all = hrs.filter(h => h.t <= 36 && h.sp <= 4 && h.sk <= 50 && h.w <= 7).length;
+      const some = hrs.some(h => h.t <= 36 && h.sp <= 6 && (h.sk <= 60 || h.w <= 8));
+      const lvl = nws ? 3 : all >= 2 ? 2 : some ? 1 : 0;
+      const at = hrs.reduce((m, h) => h.t < m.t ? h : m, hrs[0] || { t: low, sp: null, sk: null, w: null });
+      return { p, low: Math.round(low), lvl, nws, at, snow: /snow/i.test(p.shortForecast || "") };
+    });
+    const LV = ["Unlikely", "Possible", "Likely", "NWS: frost"], day = x => new Date(x.p.startTime).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: tz });
+    const hit = N.filter(x => x.lvl >= 2), may = N.filter(x => x.lvl === 1), wd = x => day(x).split(",")[0];
+    if (sum) return hit.length ? { t: `Frost: ${hit.slice(0, 3).map(wd).join(", ")}${hit.length > 3 ? "…" : ""} · hangar`, c: "a" } : may.length ? { t: `Frost possible: ${may.slice(0, 3).map(wd).join(", ")}`, c: "i" } : { t: "Frost unlikely", c: "g" };
+    const st = hit.length ? `<div class="sbn a"><span class="kl">NEXT ${N.length} NIGHTS</span><span class="big">FROST LIKELY</span><span class="sub">${hit.map(x => `${esc(day(x))}${x.nws ? " (NWS forecast)" : ""}`).join(" · ")}</span></div>`
+      : may.length ? `<div class="sbn i"><span class="kl">NEXT ${N.length} NIGHTS</span><span class="big">FROST POSSIBLE</span><span class="sub">${may.map(x => esc(day(x))).join(" · ")}</span></div>`
+      : SB("g", "FROST UNLIKELY", `Next ${N.length} nights.`);
+    const cards = N.map(x => `<div class="frc f${x.lvl}${x.lvl >= 2 ? " hgr" : ""}"><div class="ln1">${esc(x.p.name.replace(/ Night$/, " night"))}</div><div class="ln2">${esc(day(x).split(",").slice(1).join(","))}</div><div class="sv">${LV[x.lvl]}</div><div class="tp">Low ${x.low}°F</div>${x.at && x.at.sp != null && x.at.sp < 90 ? `<div class="tp">Dew pt spread ${Math.round(x.at.sp)}°</div>` : ""}${x.at && x.at.sk != null && x.at.sk <= 100 ? `<div class="tp">Sky ${Math.round(x.at.sk)}% · wind ${x.at.w < 90 ? Math.round(x.at.w) + " mph" : "?"}</div>` : ""}${x.snow ? `<div class="tp">Snow in forecast</div>` : ""}${x.lvl >= 2 ? `<div class="pg">Consider a hangar</div>` : ""}</div>`).join("");
+    if (box()) box().innerHTML = st + hgLine(hit.map(wd)) + `<div class="lowrow">${cards}</div><div class="coldkey"><span><i class="f0"></i>Unlikely</span><span><i class="f1"></i>Possible</span><span><i class="f2"></i>Likely</span><span><i class="f3"></i>NWS forecasts frost</span></div><div class="cap">"NWS forecasts frost" means the NWS forecast itself mentions frost. "Likely" and "Possible" are this tool's estimate from the NWS hourly forecast: likely when, for at least two hours, it's 36°F or colder with the dew point within 4°, sky cover 50% or less and wind 7 mph or less. Values shown are at the night's coldest hour. Frost on the aircraft has to be removed before flight, so hangar space or deicing may be worth arranging.</div>`;
+  } catch (e) { return fail("The live NWS forecast loads on the website version of this tool, and couldn't load here. Use the links below."); }
+}
+
+// ================= outside the U.S.: OurAirports positions/runways + Open-Meteo forecasts =================
+let G5W = null;
+function needW() {
+  if (window.G5W) return Promise.resolve((G5W = window.G5W));
+  return new Promise((ok, no) => { const s = document.createElement("script"); s.src = "world.js"; s.onload = () => ok((G5W = window.G5W)); s.onerror = no; document.head.appendChild(s); });
+}
+const wOf = q => { if (!G5W) return null; q = (q || "").trim().toUpperCase(); if (G5W.apts[q]) return q; if (q.length === 3 && G5W.iata[q]) return G5W.iata[q]; return null; };
+const WAC = {};
+function worldA(icao) {
+  if (WAC[icao]) return WAC[icao];
+  const w = G5W.apts[icao];
+  return (WAC[icao] = { world: true, n: w.n, c: w.c || "", s: w.s, i: w.i || "", e: w.e, f: w.f || [],
+    r: w.r.map(x => { const r = [x[0], x[1], x[2], x[3], null, null, null, null, null, null, null, null, null, null, [x[5], x[6]].filter(e => e[1] != null && e[2] != null)]; r.lit = x[4]; return r; }) });
+}
+const WX_KEYS = ["low", "snw", "frs", "tsm"];
+// ---- Open-Meteo: one request per airport, cached ----
+const OMC = {};
+function omGet(A) {
+  const c = aptLL(A) || [null, null]; if (c[0] == null) return Promise.reject(new Error("no position"));
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${c[0].toFixed(4)}&longitude=${c[1].toFixed(4)}&hourly=temperature_2m,dew_point_2m,cloud_cover,wind_speed_10m,weather_code,snowfall,precipitation_probability&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=8`;
+  return OMC[u] || (OMC[u] = (async () => {
+    let last; for (let k = 0; k < 3; k++) { try { const r = await fetch(u); if (r.ok) return await r.json(); last = new Error(r.status); } catch (e) { last = e; } await new Promise(res => setTimeout(res, 1200 * (k + 1))); }
+    throw last; })().catch(e => { delete OMC[u]; throw e; }));
+}
+const OM_CAP = `Forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), built from national weather service models. Days and times are local to the airport.`;
+function omShape(j) {
+  const H = j.hourly, hrs = H.time.map((t, i) => ({ d: t.slice(0, 10), h: +t.slice(11, 13), t: H.temperature_2m[i], td: H.dew_point_2m[i], cc: H.cloud_cover[i], w: H.wind_speed_10m[i], wc: H.weather_code[i], sn: H.snowfall[i] || 0, pp: H.precipitation_probability[i] }));
+  const dates = [...new Set(hrs.map(h => h.d))];
+  const lbl = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  const night = i => hrs.filter(h => (h.d === dates[i] && h.h >= 18) || (h.d === dates[i + 1] && h.h <= 9));
+  return { hrs, dates, lbl, night, tz: j.timezone_abbreviation || j.timezone };
+}
+const rk = p => p == null ? 2 : p >= 55 ? 3 : p >= 25 ? 2 : 1;
+async function omRender(kind, A, sum) {
+  const ids = { low: "lowbox", snw: "snbox", frs: "frbox", tsm: "tsbox" }, box = () => document.getElementById(ids[kind]);
+  let S; try { S = omShape(await omGet(A)); } catch (e) { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", "The live forecast loads on the website version of this tool, and couldn't load here."); return; }
+  const { hrs, dates, lbl, night } = S, wd = s => s.split(",")[0];
+  if (kind === "low") {
+    const N = dates.slice(0, 7).map((d, i) => { const h = night(i); return { d, name: (i === 0 ? "Tonight" : wd(lbl(d)) + " night"), low: h.length ? Math.round(Math.min(...h.map(x => x.t))) : null }; }).filter(x => x.low != null);
+    if (!N.length) return sum ? null : (box().innerHTML = SB("n", "NO FORECAST", ""));
+    const lo = N.reduce((m, x) => x.low < m.low ? x : m, N[0]), lf = lo.low, frz = N.filter(x => x.low <= 32).length, pg = N.filter(x => x.low < 34);
+    if (sum) return { t: `Coldest ${lf}°F · ${lo.name.replace(/ night$/, "")}${lf < 34 ? " · water purge" : ""}`, c: lf < 34 ? "r" : lf <= 36 ? "i" : "g" };
+    const cards = N.map(x => `<div class="lowc ${coldCls(x.low)}${x.low < 34 ? " purge" : ""}"><div class="ln1">${esc(x.name)}</div><div class="ln2">${esc(lbl(x.d).split(",").slice(1).join(","))}</div><div class="lt">${x.low}°F</div><div class="lc">${fToC(x.low)}°C</div>${x.low < 34 ? `<div class="pg">Consider water system purge</div>` : ""}</div>`).join("");
+    box().innerHTML = `<div class="sbn ${lf <= 32 ? "i" : "g"}"><span class="kl">COLDEST NIGHT · NEXT ${N.length} NIGHTS</span><span class="big"><span class="tchip ${coldCls(lf)}">${lf}°F</span> <small>${fToC(lf)}°C · ${esc(lo.name)}, ${esc(lbl(lo.d).split(",").slice(1).join(","))}</small></span><span class="sub">${frz ? `${frz} of ${N.length} nights at or below freezing.` : "No freezing nights forecast."}${pg.length ? ` <b class="pgt">${pg.length} night${pg.length > 1 ? "s" : ""} below 34°F: consider a water system purge.</b>` : ""}</span></div><div class="lowrow">${cards}</div><div class="coldkey"><span><i></i>40°F and above</span>${COLD.slice().reverse().map(([, c, t]) => `<span><i class="${c}"></i>${t}</span>`).join("")}</div><div class="cap">Lows are the coldest hour from 6 PM to 9 AM. ${OM_CAP}</div>`;
+    return;
+  }
+  const days = dates.slice(0, 7).map(d => { const h = hrs.filter(x => x.d === d), sw = h.filter(x => [71, 73, 75, 77, 85, 86].includes(x.wc)), st = h.filter(x => x.wc >= 95), hl = h.filter(x => x.wc === 96 || x.wc === 99);
+    return { d, sn: h.reduce((s, x) => s + x.sn, 0), srank: sw.length ? rk(Math.max(...sw.map(x => x.pp ?? 50))) : 0, frz: h.some(x => [56, 57, 66, 67].includes(x.wc)), rank: st.length ? rk(Math.max(...st.map(x => x.pp ?? 50))) : 0, hail: hl.length > 0 }; });
+  if (kind === "snw") {
+    const tot = days.reduce((s, x) => s + x.sn, 0), iceD = days.filter(x => x.frz), snD = days.filter(x => x.sn >= 0.1 || x.srank > 0), hgD = days.filter(x => x.frz || x.sn >= 0.1 || x.srank >= 2), r1 = v => v >= 10 ? Math.round(v) : Math.round(v * 10) / 10, dw = x => wd(lbl(x.d));
+    if (sum) { const r = iceD.length ? { t: `Freezing rain: ${iceD.slice(0, 3).map(dw).join(", ")}`, c: "r" } : tot >= 0.1 ? { t: `Snow ${r1(tot)} in · ${days.filter(x => x.sn >= 0.1).slice(0, 3).map(dw).join(", ")}`, c: "i" } : snD.length ? { t: `Snow possible: ${snD.slice(0, 3).map(dw).join(", ")}`, c: "i" } : { t: "None forecast", c: "g" }; if (hgD.length) r.t += " · hangar"; return r; }
+    const st = iceD.length ? `<div class="sbn r"><span class="kl">NEXT 7 DAYS</span><span class="big">FREEZING RAIN IN THE FORECAST</span><span class="sub">${iceD.map(x => esc(lbl(x.d))).join(" · ")}${tot >= 0.1 ? ` · Snow totals about ${r1(tot)} in.` : ""}</span></div>` : tot >= 0.1 ? `<div class="sbn i"><span class="kl">NEXT 7 DAYS</span><span class="big">SNOW: ABOUT ${r1(tot)} IN</span><span class="sub">${days.filter(x => x.sn >= 0.1).map(x => `${esc(lbl(x.d))}: ${r1(x.sn)} in`).join(" · ")}. No freezing rain forecast.</span></div>` : snD.length ? `<div class="sbn i"><span class="kl">NEXT 7 DAYS</span><span class="big">SNOW POSSIBLE</span><span class="sub">${snD.map(x => `${esc(lbl(x.d))}: ${COVL[Math.max(1, x.srank)].toLowerCase()}`).join(" · ")}.</span></div>` : SB("g", "NO SNOW OR ICE FORECAST", "Next 7 days.");
+    const scls = v => v >= 6 ? "s4" : v >= 2 ? "s3" : v >= 0.5 ? "s2" : v >= 0.1 ? "s1" : "";
+    const cards = days.map(x => `<div class="snc ${scls(x.sn)}${x.frz ? " frz" : ""}${hgD.includes(x) ? " hgr" : ""}"><div class="ln1">${esc(dw(x))}</div><div class="ln2">${esc(lbl(x.d).split(",").slice(1).join(","))}</div><div class="sv">${x.sn >= 0.1 ? r1(x.sn) + " in" : x.srank ? COVL[x.srank] : "None"}</div>${x.sn >= 0.1 && x.srank ? `<div class="tp">${COVL[x.srank].toLowerCase()}</div>` : ""}${x.frz ? `<div class="th">FREEZING RAIN</div>` : ""}${hgD.includes(x) ? `<div class="pg">Consider a hangar</div>` : ""}</div>`).join("");
+    box().innerHTML = st + hgLine(hgD.map(dw)) + `<div class="lowrow">${cards}</div><div class="coldkey"><span><i></i>None</span><span><i class="s1"></i>0.1–0.4 in</span><span><i class="s2"></i>0.5–1.9 in</span><span><i class="s3"></i>2–5.9 in</span><span><i class="s4"></i>6 in or more</span><span><i class="tsh"></i>Freezing rain</span></div><div class="cap">${OM_CAP}</div>`;
+    return;
+  }
+  if (kind === "tsm") {
+    const hailD = days.filter(x => x.hail), tsD = days.filter(x => x.rank > 0), hgT = days.filter(x => x.hail || x.rank >= 2), dw = x => wd(lbl(x.d)), d3 = a => a.slice(0, 3).map(dw).join(", ") + (a.length > 3 ? "…" : "");
+    if (sum) { const r = hailD.length ? { t: `Hail: ${d3(hailD)}`, c: "r" } : tsD.length ? { t: `Storms: ${d3(tsD)}`, c: "a" } : { t: "None forecast", c: "g" }; if (hgT.length) r.t += " · hangar"; return r; }
+    const st = hailD.length ? `<div class="sbn r"><span class="kl">NEXT 7 DAYS</span><span class="big">HAIL IN THE FORECAST</span><span class="sub">${hailD.map(x => esc(lbl(x.d))).join(" · ")}</span></div>` : tsD.length ? `<div class="sbn a"><span class="kl">NEXT 7 DAYS</span><span class="big">THUNDERSTORMS POSSIBLE</span><span class="sub">${tsD.map(x => `${esc(lbl(x.d))}: ${COVL[x.rank].toLowerCase()}`).join(" · ")}. No hail forecast.</span></div>` : SB("g", "NO THUNDERSTORMS FORECAST", "Next 7 days. No hail forecast.");
+    const cards = days.map(x => `<div class="tsc t${x.rank}${x.hail ? " hail" : ""}${hgT.includes(x) ? " hgr" : ""}"><div class="ln1">${esc(dw(x))}</div><div class="ln2">${esc(lbl(x.d).split(",").slice(1).join(","))}</div><div class="tv">${COVL[x.rank]}</div>${x.hail ? `<div class="th">HAIL</div>` : ""}${hgT.includes(x) ? `<div class="pg">Consider a hangar</div>` : ""}</div>`).join("");
+    box().innerHTML = st + hgLine(hgT.map(dw)) + `<div class="lowrow">${cards}</div><div class="coldkey"><span><i class="ts0"></i>None</span><span><i class="ts1"></i>Slight chance</span><span><i class="ts2"></i>Chance</span><span><i class="ts3"></i>Likely or more</span><span><i class="tsh"></i>Hail</span></div><div class="cap">Thunderstorm and hail come from the model's weather codes and chance of precipitation. ${OM_CAP}</div>`;
+    return;
+  }
+  if (kind === "frs") {
+    const N = dates.slice(0, 7).map((d, i) => { const h = night(i).filter(x => x.t != null); if (!h.length) return null;
+      const all = h.filter(x => x.t <= 36 && x.t - x.td <= 4 && x.cc <= 50 && x.w <= 7).length, some = h.some(x => x.t <= 36 && x.t - x.td <= 6 && (x.cc <= 60 || x.w <= 8));
+      const at = h.reduce((m, x) => x.t < m.t ? x : m, h[0]); return { d, name: i === 0 ? "Tonight" : wd(lbl(d)) + " night", lvl: all >= 2 ? 2 : some ? 1 : 0, at, snow: h.some(x => [71, 73, 75, 77, 85, 86].includes(x.wc)) }; }).filter(Boolean);
+    const LV = ["Unlikely", "Possible", "Likely"], hit = N.filter(x => x.lvl >= 2), may = N.filter(x => x.lvl === 1), dw = x => x.name.replace(/ night$/, "");
+    if (sum) return hit.length ? { t: `Frost: ${hit.slice(0, 3).map(dw).join(", ")} · hangar`, c: "a" } : may.length ? { t: `Frost possible: ${may.slice(0, 3).map(dw).join(", ")}`, c: "i" } : { t: "Frost unlikely", c: "g" };
+    const st = hit.length ? `<div class="sbn a"><span class="kl">NEXT ${N.length} NIGHTS</span><span class="big">FROST LIKELY</span><span class="sub">${hit.map(x => esc(x.name)).join(" · ")}</span></div>` : may.length ? `<div class="sbn i"><span class="kl">NEXT ${N.length} NIGHTS</span><span class="big">FROST POSSIBLE</span><span class="sub">${may.map(x => esc(x.name)).join(" · ")}</span></div>` : SB("g", "FROST UNLIKELY", `Next ${N.length} nights.`);
+    const cards = N.map(x => `<div class="frc f${x.lvl}${x.lvl >= 2 ? " hgr" : ""}"><div class="ln1">${esc(x.name)}</div><div class="ln2">${esc(lbl(x.d).split(",").slice(1).join(","))}</div><div class="sv">${LV[x.lvl]}</div><div class="tp">Low ${Math.round(x.at.t)}°F</div><div class="tp">Dew pt spread ${Math.round(x.at.t - x.at.td)}°</div><div class="tp">Sky ${Math.round(x.at.cc)}% · wind ${Math.round(x.at.w)} mph</div>${x.snow ? `<div class="tp">Snow in forecast</div>` : ""}${x.lvl >= 2 ? `<div class="pg">Consider a hangar</div>` : ""}</div>`).join("");
+    box().innerHTML = st + hgLine(hit.map(dw)) + `<div class="lowrow">${cards}</div><div class="coldkey"><span><i class="f0"></i>Unlikely</span><span><i class="f1"></i>Possible</span><span><i class="f2"></i>Likely</span></div><div class="cap">This tool's estimate from the hourly forecast: likely when, for at least two hours, it's 36°F or colder with the dew point within 4°, cloud cover 50% or less and wind 7 mph or less. Values shown are at the night's coldest hour. ${OM_CAP}</div>`;
+  }
+}
+// ---- Weight Bearing outside the U.S.: runways, diagram, frequencies, then the manual calculator ----
+function worldWB(q, icao) {
+  const A = worldA(icao), out = document.getElementById("out");
+  const an = A.r.map(() => ({ status: "nodata", aip: true }));
+  const rows = A.r.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${fmt(r[1])} × ${fmt(r[2])} ft</td><td>${esc(r[3] || "—")}</td><td>${r.lit ? chip("Lighted", "b") : chip("Not listed", "n")}</td></tr>`);
+  const fq = A.f.length ? A.f.map(f => chip(`${esc(f[0])} ${esc(f[1])}`, "b")).join(" ") : chip("None listed", "n");
+  out.innerHTML = `<div class="card"><div class="kick">✓ WEIGHT BEARING CHECK</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + icao : icao)}</span></div><div class="meta">${esc(A.c)}${A.c ? ", " : ""}${esc(A.s)} · outside the U.S.</div>
+    ${SB("i", "STRENGTH CODE NEEDED", "Pavement strength isn't in any free worldwide data. Find each runway's PCN or PCR in the country's AIP (AD 2.12) and enter it in the calculator below.")}
+    <h3 class="sech">Runways <span class="meta">from OurAirports</span></h3><div class="tw">${tbl(["Runway", "Size", "Surface", "Lights"], rows)}</div>
+    <h3 class="sech">Frequencies</h3><div style="margin-top:6px">${fq}</div>
+    <div class="diag" style="margin-top:12px"><div id="dgm">${diagram(A, an, null, MTOW).replace(/G500/g, M.name)}</div><div class="cap" id="dcap">Runways from OurAirports. Loading taxiways and ramps…</div></div>
+    <div class="cap">Runway and frequency data from <a href="https://ourairports.com/" target="_blank" rel="noopener">OurAirports</a> (public domain, community-maintained). Check the AIP and NOTAMs; not for navigation.</div></div>` + tutorial(q);
+  document.getElementById("mGo").addEventListener("click", runManual); out.querySelectorAll(".man input, .man select").forEach(el => el.addEventListener("change", runManual));
+  const tok = (run.tok = (run.tok || 0) + 1);
+  loadOSM(A, icao).then(osm => { if (tok !== run.tok) return; const el = document.getElementById("dgm"), cp = document.getElementById("dcap"); if (!el) return;
+    if (osm.length) el.innerHTML = diagram(A, an, osm, MTOW).replace(/G500/g, M.name);
+    cp.innerHTML = `Runways from OurAirports${osm.length ? '; taxiways, ramps and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' : ""}. For orientation only. Not for navigation.`;
+  }).catch(() => { const cp = document.getElementById("dcap"); if (cp) cp.textContent = "Runways from OurAirports (the taxiway layer couldn't load). Not for navigation."; });
 }
 
 // ---- shared frame for a check report ----
@@ -1477,6 +1625,11 @@ const ac = a => a === "ALL" ? "" : esc(a);
 const gaf = g => { const n = Number(g); return (n === Math.round(n) ? n.toFixed(1) : String(n)) + "°"; };
 // ---- the checks ----
 const CHECKS = {
+  frs(A, lid) {
+    const c = aptLL(A), nws = c ? `https://forecast.weather.gov/MapClick.php?lat=${c[0].toFixed(4)}&lon=${c[1].toFixed(4)}` : "https://www.weather.gov/";
+    return frame("frs", A, lid, `<div id="frbox">${SB("n", "LOADING FORECAST…", "From the National Weather Service.")}</div>`,
+      `<div class="links" style="margin-top:8px"><a href="${nws}" target="_blank" rel="noopener">NWS forecast for this spot ›</a></div><div class="cap">Forecasts change, so check again closer to the trip.</div>` + hangarBox(A, lid), "");
+  },
   snw(A, lid) {
     const c = aptLL(A), nws = c ? `https://forecast.weather.gov/MapClick.php?lat=${c[0].toFixed(4)}&lon=${c[1].toFixed(4)}` : "https://www.weather.gov/";
     return frame("snw", A, lid, `<div id="snbox">${SB("n", "LOADING FORECAST…", "From the National Weather Service.")}</div>`,
@@ -1591,14 +1744,20 @@ function runCheck(k) {
   if (!q) { document.getElementById("apt").reportValidity(); return; }
   run.mode = k; markCheck(k);
   const lid = idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null);
-  if (!lid) { o.innerHTML = `<div class="card"><div class="kick">✓ ${esc(CHK[k][0].toUpperCase())} CHECK</div><p>${esc(q)} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more). The Chart Supplement, NOTAMs or the airport can answer this one.</p></div>`; return; }
+  if (!lid) { o.innerHTML = `<div class="card"><div class="kick">✓ ${esc(CHK[k][0].toUpperCase())} CHECK</div><p class="meta">Loading…</p></div>`;
+    needW().then(() => { if (run.mode !== k) return; const w = wOf(q);
+      if (w && WX_KEYS.includes(k)) { const A = worldA(w); o.innerHTML = CHECKS[k](A, w); o.querySelectorAll("a").forEach(x => { if (/weather\.gov|wpc\.ncep|spc\.noaa/.test(x.href)) x.remove(); }); ({ low: loadLow, snw: loadSnow, frs: loadFrost, tsm: loadTs })[k](A); return; }
+      if (w) { const A = worldA(w); o.innerHTML = `<div class="card"><div class="kick">✓ ${esc(CHK[k][0].toUpperCase())} CHECK</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + w : w)}</span></div><div class="meta">${esc(A.c)}${A.c ? ", " : ""}${esc(A.s)} · outside the U.S.</div>${SB("n", "U.S. AIRPORTS ONLY", "This check uses FAA data, which covers U.S. airports. For this airport, check the country's AIP and NOTAMs.")}</div>`; return; }
+      o.innerHTML = `<div class="card"><div class="kick">✓ ${esc(CHK[k][0].toUpperCase())} CHECK</div><p>${esc(q)} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more, or airports elsewhere with a 3,000 ft paved runway and a 4-letter ICAO code). The airport's AIP or the Chart Supplement can answer this one.</p></div>`; }).catch(() => { o.innerHTML = `<div class="card"><p>The airport list didn't load. Try again in a moment.</p></div>`; });
+    return; }
+  if (false) { o.innerHTML = `<div class="card"><div class="kick">✓ ${esc(CHK[k][0].toUpperCase())} CHECK</div><p>${esc(q)} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more). The Chart Supplement, NOTAMs or the airport can answer this one.</p></div>`; return; }
   o.innerHTML = `<div class="card"><div class="kick">✓ ${esc(CHK[k][0].toUpperCase())} CHECK</div><p class="meta">Loading…</p></div>`;
-  needX().then(() => { if (run.mode === k) { o.innerHTML = CHECKS[k](D.apts[lid], lid); if (k === "low") loadLow(D.apts[lid]); if (k === "tsm") loadTs(D.apts[lid]); if (k === "snw") loadSnow(D.apts[lid]); } })
+  needX().then(() => { if (run.mode === k) { o.innerHTML = CHECKS[k](D.apts[lid], lid); if (k === "low") loadLow(D.apts[lid]); if (k === "tsm") loadTs(D.apts[lid]); if (k === "snw") loadSnow(D.apts[lid]); if (k === "frs") loadFrost(D.apts[lid]); } })
     .catch(() => { o.innerHTML = `<div class="card"><p>The check data didn't load. Try again in a moment.</p></div>`; });
 }
 function markCheck(k) { document.querySelectorAll("[data-check]").forEach(b => b.setAttribute("aria-pressed", b.dataset.check === k ? "true" : "false")); }
 // ---- cover: quick answers on each check, tap to expand ----
-const CATOF = { wb: "rwwb", grv: "rw", obs: "rw", app: "ap", apa: "ap", led: "ap", twr: "op", arf: "op", noi: "op", cus: "op", low: "wx", tsm: "wx", snw: "wx" };
+const CATOF = { wb: "rwwb", grv: "rw", obs: "rw", app: "ap", apa: "ap", led: "ap", twr: "op", arf: "op", noi: "op", cus: "op", low: "wx", tsm: "wx", snw: "wx", frs: "wx" };
 let openK = null, ansTok = 0;
 const outEl = document.getElementById("out"); outEl.hidden = true;
 const lidOf = q => { q = (q || "").trim().toUpperCase(); return idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null); };
@@ -1644,12 +1803,21 @@ function updateAnswers() {
   const q = document.getElementById("apt").value.trim().toUpperCase(), lid = lidOf(q), tok = ++ansTok, note = document.getElementById("aptnote");
   closePanel();
   Object.keys(CATOF).forEach(k => setAns(k, null));
+  if (!lid && q.length >= 3) { note.textContent = "Looking it up…";
+    needW().then(() => { if (tok !== ansTok) return; const w = wOf(q);
+      if (!w) { note.textContent = `${q} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more, or airports elsewhere with a 3,000 ft paved runway and a 4-letter ICAO code). Tap a check for how to find the answer yourself.`; return; }
+      const A = worldA(w); note.innerHTML = `<b>${esc(A.n)}</b> · ${esc(A.c)}${A.c ? ", " : ""}${esc(A.s)} · outside the U.S.: weather checks and runways work; the FAA-based checks don't. Tap a check to open its details.`;
+      setAns("wb", { t: `${A.r.length} runway${A.r.length > 1 ? "s" : ""} · enter code from AIP`, c: "n" });
+      ["twr", "led", "grv", "cus", "noi", "app", "apa", "arf", "obs"].forEach(k => setAns(k, { t: "U.S. only", c: "n" }));
+      [["low", loadLow], ["tsm", loadTs], ["snw", loadSnow], ["frs", loadFrost]].forEach(([k, f]) => { setAns(k, { t: "…", c: "n" }); f(A, true).then(v => { if (tok === ansTok) setAns(k, v || { t: "Tap for details", c: "n" }); }).catch(() => { if (tok === ansTok) setAns(k, { t: "Tap for details", c: "n" }); }); });
+    }).catch(() => { note.textContent = "The airport list didn't load. Try again in a moment."; });
+    return; }
   if (!lid) { note.textContent = q.length >= 3 ? `${q} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more). Tap a check for how to find the answer yourself.` : "Type an airport to see a quick answer on each check. Tap a check to open its details."; return; }
   const A = D.apts[lid]; note.innerHTML = `<b>${esc(A.n)}</b> · ${esc(A.c)}, ${esc(A.s)}. Tap a check to open its details.`;
   setAns("wb", wbAnswer(A));
-  ["low", "tsm", "snw", "twr", "led", "grv", "cus", "noi", "app", "apa", "arf", "obs"].forEach(k => setAns(k, { t: "…", c: "n" }));
+  ["low", "tsm", "snw", "frs", "twr", "led", "grv", "cus", "noi", "app", "apa", "arf", "obs"].forEach(k => setAns(k, { t: "…", c: "n" }));
   needX().then(() => { if (tok !== ansTok) return; const Q = quickAnswers(A, lid); Object.entries(Q).forEach(([k, v]) => setAns(k, v)); }).catch(() => {});
-  [["low", loadLow], ["tsm", loadTs], ["snw", loadSnow]].forEach(([k, f]) => f(A, true).then(v => { if (tok === ansTok) setAns(k, v || { t: "Tap for NWS links", c: "n" }); }).catch(() => { if (tok === ansTok) setAns(k, { t: "Tap for NWS links", c: "n" }); }));
+  [["low", loadLow], ["tsm", loadTs], ["snw", loadSnow], ["frs", loadFrost]].forEach(([k, f]) => f(A, true).then(v => { if (tok === ansTok) setAns(k, v || { t: "Tap for NWS links", c: "n" }); }).catch(() => { if (tok === ansTok) setAns(k, { t: "Tap for NWS links", c: "n" }); }));
 }
 let ansT = null;
 document.getElementById("apt").addEventListener("input", () => { clearTimeout(ansT); ansT = setTimeout(updateAnswers, 350); });
