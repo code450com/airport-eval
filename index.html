@@ -35,6 +35,12 @@ h3 { margin: 0 0 6px; font-size: 16px; color: var(--navy); }
 .kvv small { display: block; font-size: 12px; font-weight: 500; color: var(--mute); margin-top: 1px; } .kvv b { font-size: 18px; color: var(--navy); }
 .xpr { margin-top: 4px; font-size: 12.5px; } .xpr div { display: grid; grid-template-columns: 58px 18px 1fr; align-items: center; padding: 1px 0; color: var(--navy); font-weight: 700; } .xpr span { color: var(--mute); font-weight: 600; } .xar { width: 14px; height: 14px; }
 .xtwo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; } @media (max-width: 700px) { .xtwo { grid-template-columns: minmax(0, 1fr); } }
+.hzc { border: 1px solid var(--line); border-left: 5px solid #6b4fa0; border-radius: 0 10px 10px 0; padding: 9px 12px; margin-top: 8px; } .hzc.w { border-left-color: #c0392b; } .hzc.a { border-left-color: #d9822b; } .hzc.h { border-left-color: #b8860b; }
+.hzc .h1 { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: baseline; } .hzc b { color: var(--navy); } .hzc .m { font-size: 13.5px; color: #33404c; margin-top: 3px; } .hzc .k { font-size: 12.5px; color: var(--mute); margin-top: 3px; }
+.hzc details { margin-top: 4px; font-size: 13px; } .hzc summary { cursor: pointer; font-weight: 700; color: var(--navy); } .hzc pre { white-space: pre-wrap; font-family: inherit; margin: 4px 0 0; color: #33404c; } .hza { font-weight: 700; color: var(--navy); font-size: 13px; }
+.hzl { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .8px; padding: 1px 7px; border-radius: 5px; color: #fff; background: #6b4fa0; } .hzl.w { background: #c0392b; } .hzl.a { background: #d9822b; } .hzl.h { background: #b8860b; }
+.hzlst { margin: 2px 0 0; padding: 0; list-style: none; font-size: 12.5px; } .hzlst li { padding: 2px 0; border-top: 1px dashed #e3e8ed; color: var(--navy); font-weight: 700; line-height: 1.3; } .hzlst li:first-child { border-top: 0; } .hzlst small { display: block; color: var(--mute); font-weight: 500; }
+.xmm { width: 100%; height: 92px; display: block; margin-top: 4px; } code.hzraw { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; color: #8a4f0d; overflow-wrap: anywhere; }
 .xq { display: block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: #f6f8fa; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; margin-top: 6px; white-space: normal; }
 table.ckt td.n, table.ckt th.n { text-align: right; white-space: nowrap; } table.ckt td.up { color: #1f5e42; font-weight: 700; } table.ckt td.dn { color: #8a4f0d; font-weight: 700; } table.ckt td.vh { color: #a3271d; font-weight: 800; } table.ckt td.lo { color: #1d4f86; } .mute { color: var(--mute); font-size: 12px; }
 .fbar { display: flex; height: 14px; border-radius: 4px; overflow: hidden; margin-top: 12px; } .fbar i { flex: 1; } .fbar.p { height: 6px; margin-top: 2px; border-radius: 2px; }
@@ -102,7 +108,7 @@ label.acrem input { width: 16px; height: 16px; min-height: 0; accent-color: var(
   </form>
   <section class="master" id="master" hidden></section>
   <div id="checks">
-    <section class="ckcat" data-cat="now"><h3 class="ckcath">Current conditions</h3><div class="ckgrid"><button type="button" class="ckb" data-check="met" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>METAR &amp; ATIS</span><span class="cks">Weather now and how to get the ATIS</span><span class="cka" id="ans-met"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="taf" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>TAF</span><span class="cks">Forecast, next 24–30 hours</span><span class="cka" id="ans-taf"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="alm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Altimeter</span><span class="cks">Setting now and next 48 hours</span><span class="cka" id="ans-alm"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="dna" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Density Altitude</span><span class="cks">Now and next 48 hours</span><span class="cka" id="ans-dna"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="wsh" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Wind Shear</span><span class="cks">Surface to 2,000 ft, next 48 hours</span><span class="cka" id="ans-wsh"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="ntm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>NOTAMs</span><span class="cks">What to check before the flight</span><span class="cka" id="ans-ntm"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="trf" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Live Traffic Map</span><span class="cks">ADS-B traffic around the airport</span><span class="cka" id="ans-trf"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="now"></div></section>
+    <section class="ckcat" data-cat="now"><h3 class="ckcath">Current conditions</h3><div class="ckgrid"><button type="button" class="ckb" data-check="met" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>METAR &amp; ATIS</span><span class="cks">Weather now and how to get the ATIS</span><span class="cka" id="ans-met"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="taf" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>TAF</span><span class="cks">Forecast, next 24–30 hours</span><span class="cka" id="ans-taf"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="wal" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Weather Alerts</span><span class="cks">NWS warnings and advisories, SIGMETs</span><span class="cka" id="ans-wal"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="alm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Altimeter</span><span class="cks">Setting now and next 48 hours</span><span class="cka" id="ans-alm"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="dna" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Density Altitude</span><span class="cks">Now and next 48 hours</span><span class="cka" id="ans-dna"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="wsh" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Wind Shear</span><span class="cks">Surface to 2,000 ft, next 48 hours</span><span class="cka" id="ans-wsh"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="pir" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>PIREPs</span><span class="cks">Pilot reports within 50 nm, last 3 hours</span><span class="cka" id="ans-pir"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="tfr" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>TFRs</span><span class="cks">Temporary flight restrictions within 50 nm</span><span class="cka" id="ans-tfr"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="ntm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>NOTAMs</span><span class="cks">What to check before the flight</span><span class="cka" id="ans-ntm"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="trf" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Live Traffic Map</span><span class="cks">ADS-B traffic around the airport</span><span class="cka" id="ans-trf"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="now"></div></section>
     <section class="ckcat" data-cat="rw"><h3 class="ckcath">Runway &amp; pavement</h3><div class="ckgrid"><div class="ckb wbt" data-check="wb" role="button" tabindex="0" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Weight Bearing</span><span class="cks">Pavement rating vs. <label class="acl" for="acSel">aircraft</label><select id="acSel"><option value="none">None</option><optgroup label="GIV-X"><option value="G450">G450</option></optgroup><optgroup label="GV-SP"><option value="G550">G550</option></optgroup><optgroup label="GVII"><option value="G500">G500</option><option value="G600">G600</option></optgroup><optgroup label="GVI"><option value="G650">G650</option><option value="G650ER">G650ER</option></optgroup><optgroup label="GVIII"><option value="G700">G700</option><option value="G800">G800</option></optgroup></select></span><span class="cka" id="ans-wb"></span><span class="acs" id="acSpec" hidden></span><span class="ckx">Show ▾</span></div><button type="button" class="ckb" data-check="grv" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Grooved Runway</span><span class="cks">Grooved or PFC surface, by runway</span><span class="cka" id="ans-grv"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="obs" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Obstacles</span><span class="cks">Controlling obstacle by runway end</span><span class="cka" id="ans-obs"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="rw"></div></section>
     <section class="ckcat" data-cat="ap"><h3 class="ckcath">Lighting &amp; approach</h3><div class="ckgrid"><button type="button" class="ckb" data-check="apa" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Approaches</span><span class="cks">Approaches, minimums and runway diagram</span><span class="cka" id="ans-apa"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="app" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Approach Lights, LED &amp; EFVS</span><span class="cks">ILS, approach and edge lights, LED notes, glide path, RVR</span><span class="cka" id="ans-app"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="msa" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>MSA</span><span class="cks">Minimum safe altitudes, by approach</span><span class="cka" id="ans-msa"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="alt" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Alternate Minimums</span><span class="cks">To file as an alternate: standard, nonstandard or NA</span><span class="cka" id="ans-alt"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="ap"></div></section>
     <section class="ckcat" data-cat="op"><h3 class="ckcath">Airport operations</h3><div class="ckgrid"><button type="button" class="ckb" data-check="twr" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Tower Hours</span><span class="cks">Tower hours in local time</span><span class="cka" id="ans-twr"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="sr" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Sunrise</span><span class="cks">Morning twilight, night logging, glare</span><span class="cka" id="ans-sr"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="ss" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Sunset</span><span class="cks">Evening twilight, night logging, glare</span><span class="cka" id="ans-ss"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="arf" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>ARFF &amp; Hours</span><span class="cks">Fire rescue index and attended hours</span><span class="cka" id="ans-arf"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="cus" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Customs</span><span class="cks">Airport of entry, landing rights, user fee</span><span class="cka" id="ans-cus"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="noi" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Noise &amp; PPR</span><span class="cks">Curfews, quiet hours, permission, noise</span><span class="cka" id="ans-noi"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="op"></div></section>
@@ -1384,7 +1390,10 @@ const CHK = {
   alm: ["Altimeter", "Setting now and next 48 hours"],
   dna: ["Density Altitude", "Now and next 48 hours"],
   dei: ["Deice", "Icing on the ground, next 48 hours"],
-  wsh: ["Wind Shear", "Surface to 2,000 ft, next 48 hours"]
+  wsh: ["Wind Shear", "Surface to 2,000 ft, next 48 hours"],
+  wal: ["Weather Alerts", "NWS warnings and advisories, SIGMETs"],
+  tfr: ["TFRs", "Temporary flight restrictions within 50 nm"],
+  pir: ["PIREPs", "Pilot reports within 50 nm, last 3 hours"]
 };
 const EDGEN = { HIRL: "High intensity (HIRL)", MIRL: "Medium intensity (MIRL)", LIRL: "Low intensity (LIRL)", NSTD: "Nonstandard", PERI: "Perimeter", STRB: "Strobe", FLD: "Flood" };
 const TRN = { GRVD: "Grooved", PFC: "Porous friction course", AFSC: "Aggregate friction seal coat", RFSC: "Rubberized friction seal coat", WC: "Wire comb", NONE: "Not grooved" };
@@ -2570,6 +2579,150 @@ async function loadShear(A, sum) {
     svg.setAttribute("viewBox", `0 0 ${Wd} ${Ht}`); svg.innerHTML = g; });
 }
 
+// ================= Hazards near the airport: NWS alerts + SIGMETs, TFRs, PIREPs =================
+// Sources that the page can't call directly go through a helper (a small proxy or a file a scheduled job saves).
+// Fill these in once the helper exists. {icao}, {lat}, {lon} are replaced. Leave "" for "not connected yet".
+//   pirep: expects the aviationweather.gov /api/data/pirep JSON (array of reports with rawOb, obsTime, lat, lon, fltLvl, acType, tbInt1, icgInt1)
+//   tfrList / tfrShapes: tried directly first (tfr.faa.gov); these are the fallbacks, same formats as tfr.faa.gov
+// Cloudflare Worker that fetches PIREPs (and TFRs if tfr.faa.gov blocks the page). Paste its address here, e.g. "https://code450-wx.yourname.workers.dev"
+const HELPER_URL = "https://airport-eval-wx.steven-f5b.workers.dev";
+const HZ_SRC = HELPER_URL ? { pirep: HELPER_URL + "/pirep?id={icao}", tfrList: HELPER_URL + "/tfr/list", tfrShapes: HELPER_URL + "/tfr/shapes" } : { pirep: "", tfrList: "", tfrShapes: "" };
+const TFR_DIRECT = { list: "https://tfr.faa.gov/tfrapi/exportTfrList", shapes: "https://tfr.faa.gov/geoserver/TFR/ows?service=WFS&version=1.1.0&request=GetFeature&typeName=TFR:V_TFR_LOC&maxFeatures=1000&outputFormat=application/json&srsname=EPSG:4326" };
+const hzFill = (u, A) => { const c = aptLL(A) || [0, 0]; return u.replace(/\{icao\}/g, encodeURIComponent(icaoOfA(A))).replace(/\{lat\}/g, c[0].toFixed(4)).replace(/\{lon\}/g, c[1].toFixed(4)); };
+const HZC = {};
+const hzJson = (u, ms = 15000) => HZC[u] || (HZC[u] = (async () => { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms); try { const r = await fetch(u, { signal: ctl.signal, cache: "no-store" }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } })().catch(e => { delete HZC[u]; throw e; }));
+// local flat projection around the airport, in nm (x east, y north)
+const hzXY = (c, lat, lon) => [(lon - c[1]) * 60 * Math.cos(c[0] * Math.PI / 180), (lat - c[0]) * 60];
+const hzRings = g => { const t = g && g.type, k = g && g.coordinates; if (!k) return []; return t === "Polygon" ? [k[0]] : t === "MultiPolygon" ? k.map(p => p[0]) : t === "Point" ? [[k]] : []; };
+function hzDist(c, rings) { // nm from the airport to the nearest edge, 0 if inside
+  let best = 1e9, inside = false;
+  rings.forEach(r => { const P = r.map(([lo, la]) => hzXY(c, la, lo)); let ins = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j];
+      if ((yi > 0) !== (yj > 0) && 0 < (xj - xi) * (0 - yi) / (yj - yi) + xi) ins = !ins;
+      const dx = xj - xi, dy = yj - yi, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, -(xi * dx + yi * dy) / L)) : 0; best = Math.min(best, Math.hypot(xi + t * dx, yi + t * dy)); }
+    if (ins && P.length > 2) inside = true; });
+  return inside ? 0 : best;
+}
+const hzDir = (c, rings) => { const P = rings.flat(); if (!P.length) return ""; const [x, y] = hzXY(c, P.reduce((s, p) => s + p[1], 0) / P.length, P.reduce((s, p) => s + p[0], 0) / P.length); return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((Math.atan2(x, y) * 180 / Math.PI) + 360) % 360 / 45) % 8]; };
+// map: shapes [{rings, col, dash, label}], points [{lat, lon, svg(x,y), label}], R nm half-height
+function hzMap(c, shapes, points, R, ident) { return (svg, W, H) => {
+  const cx = W / 2, cy = H / 2, k = (Math.min(W, H) / 2 - 12) / R, P = (la, lo) => { const [x, y] = hzXY(c, la, lo); return [cx + x * k, cy - y * k]; }; let g = `<defs><clipPath id="hzc${ident}"><rect width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#hzc${ident})">`;
+  shapes.forEach(s => s.rings.forEach(r => g += `<polygon points="${r.map(([lo, la]) => P(la, lo).map(v => v.toFixed(1)).join(",")).join(" ")}" fill="${s.col}" fill-opacity=".13" stroke="${s.col}" stroke-width="1.5"${s.dash ? ' stroke-dasharray="5 4"' : ""}/>`));
+  [25, 50].filter(r => r <= R).forEach(r => g += `<circle cx="${cx}" cy="${cy}" r="${r * k}" fill="none" stroke="#9aa5b0" stroke-dasharray="3 4"/>${W > 300 ? `<text x="${cx + r * k * .72 + 4}" y="${cy + r * k * .72}" font-size="11" fill="#5b6b7a">${r} nm</text>` : ""}`);
+  if (W > 300) shapes.forEach(s => { if (!s.label || !s.rings[0]) return; const pts = s.rings[0].map(([lo, la]) => P(la, lo)), x = Math.min(Math.max(...pts.map(p => p[0])), W - 10), y = Math.max(Math.min(...pts.map(p => p[1])), 0); g += `<text x="${Math.max(6, Math.min(x, W - 6))}" y="${Math.max(14, y + 14)}" text-anchor="end" font-size="11.5" font-weight="800" fill="${s.col}">${esc(s.label)}</text>`; });
+  points.forEach(p => { const [x, y] = P(p.lat, p.lon); g += p.svg(x, y, W > 300 ? 7 : 4) + (W > 300 && p.label ? `<text x="${x + 10}" y="${y + 4}" font-size="11" font-weight="700" fill="#14324f">${esc(p.label)}</text>` : ""); });
+  g += `</g><path d="M${cx - 6} ${cy} h12 M${cx} ${cy - 6} v12" stroke="#14324f" stroke-width="2.5"/>${W > 300 ? `<text x="${cx + 9}" y="${cy + 16}" font-size="12" font-weight="800" fill="#14324f">${esc(ident)}</text><path d="M${W - 24} 30 l6 -16 l6 16 l-6 -5 z" fill="#14324f"/><text x="${W - 18}" y="44" text-anchor="middle" font-size="11" font-weight="800" fill="#14324f">N</text>` : ""}`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g; }; }
+const hzNotConnected = (box, what, link) => { if (box) box.innerHTML = SB("n", `${what.toUpperCase()} NOT CONNECTED YET`, `This tile needs a small helper to fetch ${what} for the page, because the source doesn't allow other websites to call it directly. Until then, use the link below.`) + `<div class="links" style="margin-top:8px">${link}</div>`; };
+
+// ---------------- Weather Alerts: NWS watches, warnings, advisories for the point + SIGMETs within 50 nm ----------------
+const walLv = e => /Warning/i.test(e) ? "w" : /Watch/i.test(e) ? "a" : /Advisory/i.test(e) ? "h" : "s";
+const WAL_RANK = { w: 3, a: 2, h: 1, s: 0 }, WAL_NAME = { w: "WARNING", a: "WATCH", h: "ADVISORY", s: "STATEMENT" };
+async function loadAlerts(A, sum) {
+  const box = () => document.getElementById("walbox"), c = aptLL(A);
+  if (A.world) { if (sum) return { t: "U.S. only", c: "n" }; if (box()) box().innerHTML = SB("n", "U.S. AIRPORTS ONLY", "NWS alerts cover the U.S. Check the country's weather service for warnings."); return; }
+  if (!c) return sum ? null : (box() && (box().innerHTML = SB("n", "NO POSITION", "No position is listed for this airport.")));
+  let F; try { F = await nwsGet(`https://api.weather.gov/alerts/active?point=${c[0].toFixed(4)},${c[1].toFixed(4)}`); }
+  catch (e) { if (sum) return null; if (box()) box().innerHTML = SB("n", "ALERTS NOT AVAILABLE HERE", "Live NWS alerts load on the website version of this tool, and couldn't load here.") + `<div class="links" style="margin-top:8px"><a href="https://alerts.weather.gov/" target="_blank" rel="noopener">NWS alerts ›</a></div>`; return; }
+  const tz = await tzOfA(A), now = Date.now();
+  const AL = (F.features || []).map(f => f.properties).filter(p => p && p.event && (!p.ends || new Date(p.ends) > now) && (!p.expires || new Date(p.expires) > now - 36e5) && p.messageType !== "Cancel")
+    .map(p => { const on = new Date(p.onset || p.effective || p.sent).getTime(), en = p.ends || p.expires ? new Date(p.ends || p.expires).getTime() : null, lv = walLv(p.event);
+      const hd = ((p.parameters || {}).NWSheadline || [])[0] || (p.description || "").split(/\n\n/)[0].replace(/^\* WHAT\.\.\./, "").replace(/\s+/g, " ").slice(0, 160);
+      return { e: p.event, lv, on, en, now: on <= now, hd: hd.replace(/^\.\.\.|\.\.\.$/g, "").trim(), tx: (p.description || "") + (p.instruction ? "\n\n" + p.instruction : ""), sev: p.severity }; })
+    .filter((x, i, a) => a.findIndex(y => y.e === x.e && y.on === x.on) === i)
+    .sort((a, b) => WAL_RANK[b.lv] - WAL_RANK[a.lv] || b.now - a.now || a.on - b.on);
+  const when = x => `${x.now ? "now" : pxLab(tz, x.on)}${x.en ? " – " + pxLab(tz, x.en) : ""}`;
+  const hdC = s => { if (s !== s.toUpperCase()) return s; s = s.toLowerCase().replace(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december)\b/g, w => w[0].toUpperCase() + w.slice(1)).replace(/\b(\d{1,2}(?::\d\d)?) (am|pm)\b/g, (m, t, x) => t + " " + x.toUpperCase()).replace(/\b(nws|faa|mph)\b/g, w => w === "mph" ? w : w.toUpperCase()); return s.charAt(0).toUpperCase() + s.slice(1); };
+  if (sum) { if (!AL.length) return { t: "No alerts for the field", c: "g" }; const a = AL[0], cc = a.lv === "w" ? "a" : "i";
+    return { t: a.e, c: cc, h: `<div class="sunb"><span class="chip ${a.lv === "w" ? "r" : a.lv === "a" ? "a" : "i"}">${esc(a.e)}</span>${a.hd ? `<div class="sbl" style="color:var(--navy);font-weight:600">${esc(hdC(a.hd))}</div>` : ""}<div class="sbl">${esc(when(a))}${AL.length > 1 ? ` · ${AL.length - 1} more` : ""}</div></div>` }; }
+  // SIGMETs within 50 nm (same NWS service)
+  let SG = [], sgErr = false;
+  try { const J = await nwsGet("https://api.weather.gov/aviation/sigmets");
+    SG = (J.features || []).map(f => { const p = f.properties || {}, rings = hzRings(f.geometry), en = p.end ? new Date(p.end).getTime() : null; return { p, rings, en, d: rings.length ? hzDist(c, rings) : 1e9, dir: hzDir(c, rings) }; })
+      .filter(x => x.rings.length && x.d <= 50 && (!x.en || x.en > now)).sort((a, b) => a.d - b.d); } catch (e) { sgErr = true; }
+  const b = box(); if (!b) return;
+  const ab = tzAbbr(tz), a0 = AL[0];
+  const top = a0 ? [a0.lv === "w" ? "a" : "i", `${a0.e}${a0.now ? " IN EFFECT" : " FROM " + pxLab(tz, a0.on)}`.toUpperCase(), `${a0.hd ? hdC(a0.hd) + ". " : ""}${AL.length > 1 ? "Also: " + AL.slice(1).map(x => x.e).join(", ") + ". " : ""}${SG.length ? SG.length + " SIGMET" + (SG.length > 1 ? "s" : "") + " within 50 nm." : ""}`]
+    : SG.length ? ["i", `NO NWS ALERTS · ${SG.length} SIGMET${SG.length > 1 ? "S" : ""} WITHIN 50 NM`, "Nothing from the NWS for the airport's position."] : ["g", "NO ALERTS FOR THE FIELD", `No NWS watches, warnings or advisories for the airport's position${sgErr ? "" : ", and no SIGMETs within 50 nm"}.`];
+  const sgName = p => `${p.hazard ? hdC(String(p.hazard)) + " " : ""}SIGMET${p.sequence ? " " + p.sequence : ""}`.replace(/^Convective SIGMET/i, "Convective SIGMET");
+  b.innerHTML = `<div class="sbn ${top[0]}"><span class="kl">ACTIVE FOR THE AIRPORT · TIMES IN ${esc(ab)} (AIRPORT LOCAL)</span><span class="big">${esc(top[1])}</span><span class="sub">${esc(top[2])}</span></div>
+    <div class="obaw"><b>Awareness only.</b> Not a weather briefing. NWS warnings are written for people on the ground; get an official briefing before flight.</div>
+    <div class="wxsec">NWS WATCHES, WARNINGS AND ADVISORIES</div>${AL.length ? AL.map(a => `<div class="hzc ${a.lv}"><div class="h1"><b>${esc(a.e)}</b><span class="hzl ${a.lv}">${WAL_NAME[a.lv]}${a.now ? " · IN EFFECT" : ""}</span></div><div class="m"><b>${esc(when(a))}</b>${a.hd ? " · " + esc(hdC(a.hd)) : ""}</div>${a.tx ? `<details><summary>Full text from the NWS</summary><pre>${esc(a.tx)}</pre></details>` : ""}</div>`).join("") : `<div class="cap">None for the airport's position.</div>`}
+    <div class="wxsec">SIGMETS WITHIN 50 NM</div>${sgErr ? `<div class="cap">SIGMETs didn't load here.</div>` : SG.length ? `<div class="xfig" style="height:320px"><svg id="walmap" role="img" aria-label="Map of SIGMETs near the airport"></svg></div>` + SG.map(x => `<div class="hzc s"><div class="h1"><b>${esc(sgName(x.p))}</b><span class="chip ${x.d === 0 ? "a" : "b"}">${x.d === 0 ? "over the field" : Math.round(x.d) + " nm " + x.dir}</span></div><div class="k">${x.p.start ? esc(pxLab(tz, new Date(x.p.start).getTime())) : ""}${x.en ? " – " + esc(pxLab(tz, x.en)) : ""}${x.p.atsu ? " · " + esc(x.p.atsu) : ""}</div></div>`).join("") : `<div class="cap">None within 50 nm.</div>`}
+    <div class="links" style="margin-top:8px"><a href="https://forecast.weather.gov/MapClick.php?lat=${c[0].toFixed(4)}&lon=${c[1].toFixed(4)}" target="_blank" rel="noopener">NWS alerts for this spot ›</a><a href="https://aviationweather.gov/gfa/" target="_blank" rel="noopener">SIGMETs and G-AIRMETs on aviationweather.gov ›</a></div>
+    <details class="obcv"><summary>How this is worked out</summary><ul><li>NWS alerts are the ones whose area includes the airport's position. A warning for the next county can still matter on the approach.</li><li>SIGMETs come from the same NWS service, kept when their area comes within 50 nm. Check the full text for altitudes. AIRMETs and G-AIRMETs aren't included.</li></ul></details>`;
+  if (SG.length) pxDraw(document.getElementById("walmap"), hzMap(c, SG.map(x => ({ rings: x.rings, col: /conv/i.test(x.p.hazard || "") ? "#c0392b" : "#6b4fa0", label: sgName(x.p) })), [], 60, icaoOfA(A)));
+}
+
+// ---------------- TFRs within 50 nm ----------------
+const TFRCOL = t => /VIP|SECURITY/i.test(t) ? "#c0392b" : /HAZARD|FIRE/i.test(t) ? "#d9822b" : /SPACE/i.test(t) ? "#6b4fa0" : "#2f6fb8";
+const tfrId = o => { if (!o) return ""; for (const k of Object.keys(o)) if (/notam/i.test(k) && o[k]) return String(o[k]).replace(/^FDC\s*/i, "").trim(); return ""; };
+async function tfrFetch() {
+  const tryPair = async (l, s) => { const [L, G] = await Promise.all([hzJson(l), hzJson(s)]); return { L: Array.isArray(L) ? L : (L.data || L.tfrs || []), G: G.features || [] }; };
+  try { return await tryPair(TFR_DIRECT.list, TFR_DIRECT.shapes); } catch (e) {}
+  if (HZ_SRC.tfrList && HZ_SRC.tfrShapes) return tryPair(HZ_SRC.tfrList, HZ_SRC.tfrShapes);
+  throw new Error("not connected");
+}
+async function loadTfr(A, sum) {
+  const box = () => document.getElementById("tfrbox"), c = aptLL(A), ic = icaoOfA(A);
+  const link = `<a href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">FAA TFR list ›</a><a href="https://tfr.faa.gov/tfr3/?page=map" target="_blank" rel="noopener">FAA TFR map ›</a><a href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">NOTAM search ›</a>`;
+  if (A.world) { if (sum) return { t: "U.S. only", c: "n" }; if (box()) box().innerHTML = SB("n", "U.S. AIRPORTS ONLY", "FAA TFRs cover U.S. airspace. Check the country's NOTAMs."); return; }
+  if (!c) return null;
+  let D0; try { D0 = await tfrFetch(); } catch (e) { if (sum) return { t: "Not connected yet · tap for FAA list", c: "n" }; return hzNotConnected(box(), "TFRs", link); }
+  const info = {}; D0.L.forEach(x => { const id = tfrId(x); if (id) info[id] = x; });
+  const by = {}; D0.G.forEach(f => { const id = tfrId(f.properties) || f.id || ""; (by[id] = by[id] || []).push(...hzRings(f.geometry)); });
+  const T = Object.entries(by).map(([id, rings]) => { const x = info[id] || {}, ty = x.type || x.TYPE || (f => f)("") || ""; return { id, rings, d: hzDist(c, rings), dir: hzDir(c, rings), ty: String(ty || "TFR"), desc: x.description || x.DESCRIPTION || "", st: x.state || "", fac: x.facility || "", mod: x.mod_date || x.modDate || "" }; })
+    .filter(t => t.rings.length && t.d <= 50).sort((a, b) => a.d - b.d);
+  const tyN = t => { const s = t.ty.toUpperCase(); return /VIP/.test(s) ? "VIP" : /SECUR/.test(s) ? "Security" : /HAZ|FIRE/.test(s) ? "Hazard" : /SPACE/.test(s) ? "Space ops" : /SPECIAL/.test(s) ? "Special" : t.ty.charAt(0) + t.ty.slice(1).toLowerCase(); };
+  const where = t => t.d === 0 ? "over the field" : `${Math.round(t.d)} nm ${t.dir}`;
+  const shapes = T.map(t => ({ rings: t.rings, col: TFRCOL(t.ty), label: `${tyN(t)} ${t.id}` }));
+  if (sum) { const t0 = T[0], ch = t0 ? `<span class="chip ${t0.d === 0 ? "r" : t0.d <= 30 ? "a" : "i"}">${esc(tyN(t0))} TFR ${esc(where(t0))}</span>` : `<span class="chip g">No TFRs within 50 nm</span>`;
+    const id = "tfm" + Math.random().toString(36).slice(2, 7);
+    setTimeout(() => { const s = document.getElementById(id); if (s) pxDraw(s, hzMap(c, shapes, [], 55, "")); }, 0);
+    return { t: t0 ? `${tyN(t0)} TFR ${where(t0)}` : "No TFRs within 50 nm", c: t0 ? (t0.d <= 30 ? "a" : "i") : "g", h: `<div class="sunb">${ch}<svg class="xmm" id="${id}" aria-hidden="true"></svg><div class="sbl">${T.length ? T.length + " within 50 nm" : "Checked against the FAA TFR list"}</div></div>` }; }
+  const b = box(); if (!b) return;
+  const t0 = T[0];
+  b.innerHTML = (t0 ? `<div class="sbn ${t0.d <= 30 ? "a" : "i"}"><span class="kl">ACTIVE AND UPCOMING · WITHIN 50 NM</span><span class="big">${esc(`${tyN(t0)} TFR ${where(t0)}`.toUpperCase())}</span><span class="sub">${esc(t0.desc || "Read the NOTAM for times, altitudes and what's allowed.")}${T.length > 1 ? ` ${T.length - 1} more within 50 nm.` : ""}</span></div>` : SB("g", "NO TFRS WITHIN 50 NM", "Checked against the FAA TFR list."))
+    + `<div class="obaw"><b>Awareness only.</b> The NOTAM is the legal source. Read it in full and check again close to departure; VIP and fire TFRs are often issued at short notice.</div>`
+    + `<div class="wxsec">MAP · 25 AND 50 NM RINGS</div><div class="xfig" style="height:360px"><svg id="tfrmap" role="img" aria-label="Map of TFRs near the airport"></svg></div>`
+    + (T.length ? `<div class="wxsec">TFRS, NEAREST FIRST</div>` + T.map(t => `<div class="hzc" style="border-left-color:${TFRCOL(t.ty)}"><div class="h1"><b>${esc(tyN(t))} · NOTAM ${esc(t.id)}</b><span class="chip ${t.d === 0 ? "r" : "b"}">${esc(where(t))}</span></div>${t.desc ? `<div class="m">${esc(t.desc)}</div>` : ""}<div class="k">${[t.fac, t.st].filter(Boolean).map(esc).join(" · ")}</div><div style="margin-top:4px"><a class="hza" href="https://tfr.faa.gov/tfr3/?page=detail_${encodeURIComponent(t.id.replace("/", "_"))}" target="_blank" rel="noopener">NOTAM ${esc(t.id)} details ›</a></div></div>`).join("") : "")
+    + `<div class="links" style="margin-top:8px">${link}</div><details class="obcv"><summary>How this is worked out</summary><ul><li>From the FAA's TFR list and TFR shapes (tfr.faa.gov), kept when the shape comes within 50 nm of the airport. Distance is to the nearest edge.</li><li>Times and altitudes are in the NOTAM; read it for the details.</li><li>Stadium TFRs and permanent areas (like the DC SFRA) are standing NOTAMs or charted airspace and may not show here.</li></ul></details>`;
+  pxDraw(document.getElementById("tfrmap"), hzMap(c, shapes, [], 60, ic));
+}
+
+// ---------------- PIREPs within 50 nm, last 3 hours ----------------
+const PINT = v => { v = String(v || "").toUpperCase(); return /SEV|EXTRM/.test(v) ? 3 : /MOD/.test(v) ? 2 : /LGT|LIGHT/.test(v) ? 1 : /NEG|SMTH/.test(v) ? 0 : null; };
+const PIN_N = ["none", "light", "moderate", "severe"];
+function pirOf(r) {
+  const raw = r.rawOb || r.raw || "", tb = PINT(r.tbInt1 || (/\/TB\s+([A-Z-]+)/.exec(raw) || [])[1]), icg = PINT(r.icgInt1 || (/\/IC\s+([A-Z-]+)/.exec(raw) || [])[1]), ws = /LLWS|WS\b|WIND ?SHEAR|[+-]\/?-?\d+\s?KT/.test(raw) && /LLWS|WIND ?SHEAR|WS/.test(raw);
+  const fl = r.fltLvl != null && r.fltLvl !== "" ? (/^\d+$/.test(String(r.fltLvl)) ? +r.fltLvl * 100 : null) : null;
+  const k = ws ? { t: "Wind shear", s: 3, sym: "w" } : tb != null && (icg == null || tb >= icg) ? { t: (tb === 0 ? "No turbulence (smooth)" : PIN_N[tb][0].toUpperCase() + PIN_N[tb].slice(1) + " turbulence"), s: tb, sym: "t", i: tb } : icg != null ? { t: (icg === 0 ? "No icing" : PIN_N[icg][0].toUpperCase() + PIN_N[icg].slice(1) + " icing"), s: icg, sym: "i", i: icg } : { t: "Report", s: 0, sym: "o" };
+  return { raw, at: (typeof r.obsTime === "number" ? r.obsTime * 1000 : new Date(r.obsTime || r.receiptTime).getTime()), lat: +r.lat, lon: +r.lon, fl, ac: r.acType || "", urgent: /^UUA|\bUUA\b/.test(raw) || r.pirepType === "Urgent PIREP", ...k };
+}
+const pirSym = p => (x, y, r) => p.sym === "t" ? `<path d="M${x - r} ${y + r * .7} L${x} ${y - r} L${x + r} ${y + r * .7} Z" fill="${p.i >= 3 ? "#c0392b" : p.i === 2 ? "#d9822b" : p.i === 1 ? "#f0c27f" : "#9aa5b0"}" stroke="#fff"/>` : p.sym === "i" ? `<circle cx="${x}" cy="${y}" r="${r}" fill="${p.i >= 2 ? "#2f6fb8" : "#a9c8ec"}" stroke="#fff"/>` : p.sym === "w" ? `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" fill="#7a1f6c" stroke="#fff"/>` : `<circle cx="${x}" cy="${y}" r="${r * .6}" fill="#9aa5b0"/>`;
+const flTxt = f => f == null ? "alt ?" : f >= 18000 ? "FL" + Math.round(f / 100) : fmt(f) + " ft";
+async function loadPirep(A, sum) {
+  const box = () => document.getElementById("pirbox"), c = aptLL(A), ic = icaoOfA(A);
+  const link = `<a href="https://aviationweather.gov/gfa/" target="_blank" rel="noopener">PIREPs on aviationweather.gov ›</a>`;
+  if (!HZ_SRC.pirep) { if (sum) return { t: "Not connected yet · tap for AWC map", c: "n" }; return hzNotConnected(box(), "PIREPs", link); }
+  if (!c) return null;
+  let R; try { const j = await hzJson(hzFill(HZ_SRC.pirep, A)); R = (Array.isArray(j) ? j : j.data || j.features && j.features.map(f => f.properties) || []).map(pirOf).filter(p => isFinite(p.lat) && isFinite(p.lon)); }
+  catch (e) { if (sum) return null; if (box()) box().innerHTML = SB("n", "PIREPS DIDN'T LOAD", "Try again in a moment, or use the link below.") + `<div class="links" style="margin-top:8px">${link}</div>`; return; }
+  const tz = await tzOfA(A), now = Date.now();
+  const P = R.map(p => { const [x, y] = hzXY(c, p.lat, p.lon); return { ...p, d: Math.hypot(x, y), dir: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((Math.atan2(x, y) * 180 / Math.PI) + 360) % 360 / 45) % 8], ago: Math.round((now - p.at) / 6e4) }; })
+    .filter(p => p.d <= 50 && p.ago <= 180).sort((a, b) => b.s - a.s || a.ago - b.ago);
+  const ago = m => m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} hr ${m % 60} min ago`;
+  const worst = P[0], lvl = worst && (worst.s >= 3 || worst.urgent) ? "a" : worst && worst.s === 2 ? "i" : "g";
+  if (sum) return { t: worst ? `${worst.t} ${Math.round(worst.d)} nm` : "No PIREPs within 50 nm, 3 hr", c: lvl, h: `<div class="sunb">${P.length ? `<ul class="hzlst">${P.slice(0, 3).map(p => `<li>${esc(p.t)}<small>${Math.round(p.d)} nm ${p.dir} · ${esc(flTxt(p.fl))} · ${esc(p.ac)} · ${ago(p.ago)}</small></li>`).join("")}</ul>` : `<span class="chip g">No PIREPs within 50 nm, 3 hr</span>`}</div>` };
+  const b = box(); if (!b) return;
+  b.innerHTML = (worst ? `<div class="sbn ${lvl}"><span class="kl">WITHIN 50 NM · LAST 3 HOURS · TIMES IN ${esc(tzAbbr(tz))}</span><span class="big">${esc(`${worst.t} ${Math.round(worst.d)} nm ${worst.dir}, ${flTxt(worst.fl)}`.toUpperCase())}</span><span class="sub">${esc(worst.ac)} ${ago(worst.ago)}. ${P.length} report${P.length > 1 ? "s" : ""} in all.</span></div>` : SB("g", "NO PIREPS WITHIN 50 NM, LAST 3 HOURS", "No reports isn't the same as no hazard: PIREPs are sparse at night and away from busy airports."))
+    + `<div class="obaw"><b>Awareness only.</b> Not a weather briefing. PIREPs are single reports from one aircraft type at one time.</div>`
+    + `<div class="wxsec">MAP · 25 AND 50 NM RINGS</div><div class="xfig" style="height:360px"><svg id="pirmap" role="img" aria-label="Map of pilot reports near the airport"></svg></div><div class="cap">Triangle turbulence (red severe, orange moderate, yellow light) · dot icing · square wind shear.</div>`
+    + (P.length ? `<div class="wxsec">PILOT REPORTS, MOST SERIOUS FIRST</div><div class="tw"><table class="ckt"><thead><tr><th>When</th><th>Where</th><th>Altitude</th><th>Report</th><th>Aircraft</th><th>Raw</th></tr></thead><tbody>${P.map(p => `<tr><td><b>${ago(p.ago)}</b></td><td>${Math.round(p.d)} nm ${p.dir}</td><td>${esc(flTxt(p.fl))}</td><td><b${p.s >= 3 ? ' style="color:#a3271d"' : ""}>${esc(p.t)}</b>${p.urgent ? ` <span class="chip r">UUA</span>` : ""}</td><td>${esc(p.ac)}</td><td><code class="hzraw">${esc(p.raw)}</code></td></tr>`).join("")}</tbody></table></div>` : "")
+    + `<div class="links" style="margin-top:8px">${link}</div>`;
+  pxDraw(document.getElementById("pirmap"), hzMap(c, [], P.map(p => ({ lat: p.lat, lon: p.lon, svg: pirSym(p), label: `${p.fl != null ? (p.fl >= 18000 ? "FL" + Math.round(p.fl / 100) : Math.round(p.fl / 100)) : ""} ${p.ac}` })), 60, ic));
+}
+
 // ---------------- NWS forecast in TAF form: change lines from the NWS hourly grid ----------------
 const NWX = { rain: "RA", rain_showers: "SHRA", snow: "SN", snow_showers: "SHSN", thunderstorms: "TS", drizzle: "DZ", fog: "FG", freezing_fog: "FZFG", ice_fog: "FG", freezing_rain: "FZRA", freezing_drizzle: "FZDZ", sleet: "PL", hail: "GR", blowing_snow: "BLSN", blowing_dust: "BLDU", blowing_sand: "BLSA", haze: "HZ", smoke: "FU", ice_crystals: "IC", dust: "DU", volcanic_ash: "VA" };
 const NWSURE = /^(definite|likely|numerous|widespread|areas|occasional|frequent|periods)$/;
@@ -2631,7 +2784,7 @@ function nwsTafCover(T, tz, issued) {
   return `<div class="sunb"><ul class="tnx">${li}${p && T.L.length < 3 ? `<li><span class="t">PROB${p.p}</span><span class="v">${esc(p.wx)}<small>${esc(pxRange(tz, p.a, p.b))}</small></span></li>` : ""}</ul><div class="sbl">${more > 0 ? `${more} more change${more > 1 ? "s" : ""} · ` : ""}${p ? `PROB${p.p} ${esc(p.wx)} · ` : ""}NWS ${esc(issued)} · not a TAF</div></div>`;
 }
 
-const WXL = [["met", loadMet], ["taf", loadTaf], ["ntm", loadNtm], ["trf", loadTrf], ["low", loadLow], ["tsm", loadTs], ["snw", loadSnow], ["frs", loadFrost], ["wnd", loadWind], ["fog", loadFog], ["spr", loadSpr], ["fc", loadFc], ["alm", loadAltm], ["dna", loadDensAlt], ["dei", loadDeice], ["wsh", loadShear]];
+const WXL = [["met", loadMet], ["taf", loadTaf], ["ntm", loadNtm], ["trf", loadTrf], ["low", loadLow], ["tsm", loadTs], ["snw", loadSnow], ["frs", loadFrost], ["wnd", loadWind], ["fog", loadFog], ["spr", loadSpr], ["fc", loadFc], ["alm", loadAltm], ["dna", loadDensAlt], ["dei", loadDeice], ["wsh", loadShear], ["wal", loadAlerts], ["tfr", loadTfr], ["pir", loadPirep]];
 
 // ================= airport search by name =================
 function hideSugg() { const b = document.getElementById("sugg"); if (b) { b.hidden = true; b.innerHTML = ""; } }
@@ -2663,7 +2816,7 @@ function worldA(icao) {
   return (WAC[icao] = { world: true, icao, n: w.n, c: w.c || "", s: w.s, i: w.i || "", e: w.e, f: w.f || [],
     r: w.r.map(x => { const r = [x[0], x[1], x[2], x[3], null, null, null, null, null, null, null, null, null, null, [x[5], x[6]].filter(e => e[1] != null && e[2] != null)]; r.lit = x[4]; return r; }) });
 }
-const WX_KEYS = ["met", "taf", "ntm", "trf", "low", "snw", "frs", "tsm", "wnd", "fog", "spr", "fc", "sr", "ss", "alm", "dna", "dei", "wsh"];
+const WX_KEYS = ["met", "taf", "ntm", "trf", "low", "snw", "frs", "tsm", "wnd", "fog", "spr", "fc", "sr", "ss", "alm", "dna", "dei", "wsh", "wal", "tfr", "pir"];
 // ---- Open-Meteo: one request per airport, cached ----
 const OMC = {};
 function omGet(A) {
@@ -3080,6 +3233,15 @@ const CHECKS = {
     return frame("dna", A, lid, `<div id="dnabox">${SB("n", "LOADING FORECAST…", "Temperature and pressure at the field, next 48 hours.")}</div>`,
       `<div class="links" style="margin-top:8px"><a href="https://aviationweather.gov/data/metar/?ids=${encodeURIComponent(ic)}&hours=12" target="_blank" rel="noopener">METARs on aviationweather.gov ›</a></div><div class="cap">Forecasts change, so check again closer to the trip.</div>`, "");
   },
+  wal(A, lid) {
+    return frame("wal", A, lid, `<div id="walbox">${SB("n", "LOADING…", "NWS alerts for the airport and SIGMETs nearby.")}</div>`, "", "");
+  },
+  tfr(A, lid) {
+    return frame("tfr", A, lid, `<div id="tfrbox">${SB("n", "LOADING…", "FAA TFR list.")}</div>`, "", "");
+  },
+  pir(A, lid) {
+    return frame("pir", A, lid, `<div id="pirbox">${SB("n", "LOADING…", "Pilot reports within 50 nm.")}</div>`, "", "");
+  },
   wsh(A, lid) {
     return frame("wsh", A, lid, `<div id="wsbox">${SB("n", "LOADING FORECAST…", "Wind from the surface to 2,000 ft above the field, and the TAF.")}</div>`, `<div class="cap">Forecasts change, so check again closer to the trip.</div>`, "");
   },
@@ -3237,18 +3399,18 @@ function runCheck(k) {
   const lid = idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null);
   if (!lid) { o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p class="meta">Loading…</p></div>`;
     needW().then(() => { if (run.mode !== k) return; const w = wOf(q);
-      if (w && WX_KEYS.includes(k)) { const A = worldA(w); o.innerHTML = CHECKS[k](A, w); o.querySelectorAll("a").forEach(x => { if (/\/\/(\w+\.)?weather\.gov|wpc\.ncep|spc\.noaa/.test(x.href)) x.remove(); }); ({ low: loadLow, snw: loadSnow, frs: loadFrost, tsm: loadTs, wnd: loadWind, fog: loadFog, spr: loadSpr, fc: loadFc, alm: loadAltm, dna: loadDensAlt, dei: loadDeice, wsh: loadShear, met: loadMet, taf: loadTaf, ntm: loadNtm, trf: loadTrf, sr: () => {}, ss: () => {} })[k](A); return; }
+      if (w && WX_KEYS.includes(k)) { const A = worldA(w); o.innerHTML = CHECKS[k](A, w); o.querySelectorAll("a").forEach(x => { if (/\/\/(\w+\.)?weather\.gov|wpc\.ncep|spc\.noaa/.test(x.href)) x.remove(); }); ({ low: loadLow, snw: loadSnow, frs: loadFrost, tsm: loadTs, wnd: loadWind, fog: loadFog, spr: loadSpr, fc: loadFc, alm: loadAltm, dna: loadDensAlt, dei: loadDeice, wsh: loadShear, wal: loadAlerts, tfr: loadTfr, pir: loadPirep, met: loadMet, taf: loadTaf, ntm: loadNtm, trf: loadTrf, sr: () => {}, ss: () => {} })[k](A); return; }
       if (w) { const A = worldA(w); o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + w : w)}</span></div><div class="meta">${esc(A.c)}${A.c ? ", " : ""}${esc(A.s)} · outside the U.S.</div>${SB("n", "U.S. AIRPORTS ONLY", "This check uses FAA data, which covers U.S. airports. For this airport, check the country's AIP and NOTAMs.")}</div>`; return; }
       o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p>${esc(q)} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more, or airports elsewhere with a 3,000 ft paved runway and a 4-letter ICAO code). The airport's AIP or the Chart Supplement can answer this one.</p></div>`; }).catch(() => { o.innerHTML = `<div class="card"><p>The airport list didn't load. Try again in a moment.</p></div>`; });
     return; }
   if (false) { o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p>${esc(q)} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more). The Chart Supplement, NOTAMs or the airport can answer this one.</p></div>`; return; }
   o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p class="meta">Loading…</p></div>`;
-  needX().then(() => { if (run.mode === k) { o.innerHTML = CHECKS[k](D.apts[lid], lid); if (k === "low") loadLow(D.apts[lid]); if (k === "tsm") loadTs(D.apts[lid]); if (k === "snw") loadSnow(D.apts[lid]); if (k === "frs") loadFrost(D.apts[lid]); if (k === "wnd") loadWind(D.apts[lid]); if (k === "spr") loadSpr(D.apts[lid]); if (k === "fog") loadFog(D.apts[lid]); if (k === "fc") loadFc(D.apts[lid]); if (k === "alm") loadAltm(D.apts[lid]); if (k === "dna") loadDensAlt(D.apts[lid]); if (k === "dei") loadDeice(D.apts[lid]); if (k === "wsh") loadShear(D.apts[lid]); if (k === "met") loadMet(D.apts[lid]); if (k === "taf") loadTaf(D.apts[lid]); if (k === "ntm") loadNtm(D.apts[lid]); if (k === "trf") loadTrf(D.apts[lid]); } })
+  needX().then(() => { if (run.mode === k) { o.innerHTML = CHECKS[k](D.apts[lid], lid); if (k === "low") loadLow(D.apts[lid]); if (k === "tsm") loadTs(D.apts[lid]); if (k === "snw") loadSnow(D.apts[lid]); if (k === "frs") loadFrost(D.apts[lid]); if (k === "wnd") loadWind(D.apts[lid]); if (k === "spr") loadSpr(D.apts[lid]); if (k === "fog") loadFog(D.apts[lid]); if (k === "fc") loadFc(D.apts[lid]); if (k === "alm") loadAltm(D.apts[lid]); if (k === "dna") loadDensAlt(D.apts[lid]); if (k === "dei") loadDeice(D.apts[lid]); if (k === "wsh") loadShear(D.apts[lid]); if (k === "wal") loadAlerts(D.apts[lid]); if (k === "tfr") loadTfr(D.apts[lid]); if (k === "pir") loadPirep(D.apts[lid]); if (k === "met") loadMet(D.apts[lid]); if (k === "taf") loadTaf(D.apts[lid]); if (k === "ntm") loadNtm(D.apts[lid]); if (k === "trf") loadTrf(D.apts[lid]); } })
     .catch(() => { o.innerHTML = `<div class="card"><p>The check data didn't load. Try again in a moment.</p></div>`; });
 }
 function markCheck(k) { document.querySelectorAll("[data-check]").forEach(b => b.setAttribute("aria-pressed", b.dataset.check === k ? "true" : "false")); }
 // ---- cover: quick answers on each check, tap to expand ----
-const CATOF = { met: "now", taf: "now", ntm: "now", trf: "now", wb: "rw", grv: "rw", obs: "rw", app: "ap", apa: "ap", alt: "ap", msa: "ap", sr: "op", ss: "op", spr: "wx", led: "ap", twr: "op", arf: "op", noi: "op", cus: "op", low: "wx", tsm: "wx", snw: "wx", frs: "wx", wnd: "wx", fog: "wx", fc: "wx", alm: "now", dna: "now", dei: "wx", wsh: "now" };
+const CATOF = { met: "now", taf: "now", ntm: "now", trf: "now", wb: "rw", grv: "rw", obs: "rw", app: "ap", apa: "ap", alt: "ap", msa: "ap", sr: "op", ss: "op", spr: "wx", led: "ap", twr: "op", arf: "op", noi: "op", cus: "op", low: "wx", tsm: "wx", snw: "wx", frs: "wx", wnd: "wx", fog: "wx", fc: "wx", alm: "now", dna: "now", dei: "wx", wsh: "now", wal: "now", tfr: "now", pir: "now" };
 let openK = null, ansTok = 0;
 const outEl = document.getElementById("out"); outEl.hidden = true;
 const insEl = document.createElement("div"); insEl.className = "ckpanel ckins"; insEl.hidden = true;
@@ -3324,7 +3486,7 @@ function updateAnswers() {
   if (!lid) { note.textContent = q.length >= 3 ? `${q} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more). Tap a check for how to find the answer yourself.` : "Type an airport to see a quick answer on each check. Tap a check to open its details."; return; }
   const A = D.apts[lid]; note.innerHTML = `<b>${esc(A.n)}</b> · ${esc(A.c)}, ${esc(A.s)}. Tap a check to open its details.`;
   setAns("wb", wbAnswer(A)); masterShow(A, lid, tok); sunAnswers(A, lid, tok);
-  ["met", "taf", "alm", "dna", "wsh", "ntm", "trf", "fc", "dei", "low", "tsm", "snw", "frs", "wnd", "fog", "spr", "twr", "led", "grv", "cus", "noi", "app", "apa", "alt", "msa", "arf", "obs"].forEach(k => setAns(k, { t: "…", c: "n" }));
+  ["met", "taf", "wal", "alm", "dna", "wsh", "pir", "tfr", "ntm", "trf", "fc", "dei", "low", "tsm", "snw", "frs", "wnd", "fog", "spr", "twr", "led", "grv", "cus", "noi", "app", "apa", "alt", "msa", "arf", "obs"].forEach(k => setAns(k, { t: "…", c: "n" }));
   needX().then(() => { if (tok !== ansTok) return; const Q = quickAnswers(A, lid); Object.entries(Q).forEach(([k, v]) => setAns(k, v));
     needS().then(() => { if (tok === ansTok) setAns("msa", msaAnswer(lid)); }).catch(() => setAns("msa", { t: "Tap for details", c: "n" }));
     if ((X(lid).iap || []).length) needM().then(() => { if (tok !== ansTok) return; const bm = minsLowest(lid, X(lid).iap); if (bm) setAns("apa", { t: `Lowest Cat C ${bm.h.hat} (${bm.h.ceil}-${bm.h.vis}) · ${apShort(bm.n)} ${(bm.n.match(/RWY\s+(\S+)/i) || [])[1] || ""} · ${X(lid).iap.length} appr`, c: bm.h.hat <= 250 ? "g" : "i" }); }).catch(() => {}); }).catch(() => {});
