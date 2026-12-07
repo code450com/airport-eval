@@ -106,7 +106,7 @@ label.acrem input { width: 16px; height: 16px; min-height: 0; accent-color: var(
 
   <div class="foot" style="margin-top:18px;font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px">
     <b>Beta version. Meant as a trip planning aid. This is not a Gulfstream resource: it is not produced, reviewed or endorsed by Gulfstream.</b> Always confirm with the current Chart Supplement, NOTAMs and the airport. <span id="method">Weight limits use the GVII-G500 pilot guide's tables (from the AOM's ACN and ACR data), rounded down to 500 lb, tires at 223 psi unless Class Y. </span>Runway length and performance are not checked. The diagram uses FAA runway-end coordinates, with taxiways and ramps from OpenStreetMap where available. Not for navigation.
-    <span class="ver">Version 2026-12-06w.</span> Outside the U.S.: runways and frequencies from OurAirports (public domain), forecasts from Open-Meteo.com (CC BY 4.0). Data: FAA NASR 28-day subscription, the database the Chart Supplement is printed from. Corrections and/or suggestions: steven@code7700.com
+    <span class="ver">Version 2026-12-06z.</span> Outside the U.S.: runways and frequencies from OurAirports (public domain), forecasts from Open-Meteo.com (CC BY 4.0). Data: FAA NASR 28-day subscription, the database the Chart Supplement is printed from. Corrections and/or suggestions: steven@code7700.com
   </div>
 </div>
 
@@ -313,6 +313,12 @@ tr.today td { background: #f1f6fc; font-weight: 700; }
 .ckb.wbt { cursor: pointer; text-align: left; }
 .trmap { position: relative; height: 460px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); margin-top: 10px; background: #eef1f4; } .trmap iframe { width: 100%; height: 100%; border: 0; display: block; }
 @media (max-width: 560px) { .trmap { height: 380px; } }
+.mtkv { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; font-size: 13px; margin-top: 6px; line-height: 1.35; } .mtkv b { font-weight: 600; color: var(--mute); font-size: 12px; } .mtkv span { color: var(--navy); font-weight: 700; }
+.mtat { display: flex; gap: 7px; align-items: flex-start; font-size: 12.5px; margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--line); line-height: 1.35; } .mtat b { color: var(--navy); } .mtat span span { color: var(--mute); } .mtat .ico { filter: grayscale(1); opacity: .7; margin-right: 2px; flex: none; } .mtat span span { font-weight: 500; } .mtat .nw { white-space: nowrap; }
+.clbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--navy); color: #fff; border-radius: 10px; padding: 6px 6px 6px 12px; margin-top: 10px; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+.clbar .clt { font-size: 13px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; } .clbar .clb { background: #fff; color: var(--navy); border: 0; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 800; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+.clbot { display: block; width: 100%; margin-top: 10px; background: #f1f3f5; color: var(--navy); border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 15px; font-weight: 800; padding: 12px; min-height: 48px; cursor: pointer; }
+.clbar[hidden], .clbot[hidden] { display: none; }
 .msag { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; } .msac { border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; } .msac table { width: 100%; } .msah { font-weight: 800; color: var(--navy); font-size: 14px; letter-spacing: .5px; }
 
 .apc { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin-top: 8px; } .aph { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
@@ -1825,7 +1831,16 @@ function atisInfo(A) {
   if (vhf(c.cd).length) R.push(["Clearance", fq(c.cd)]); if (vhf(c.gnd).length) R.push(["Ground", fq(c.gnd)]); if (vhf(c.twr).length) R.push(["Tower", fq(c.twr)]);
   if (vhf(c.ctaf).length) R.push(["CTAF", fq(c.ctaf)]); if (vhf(c.apch).length) R.push(["Approach", fq(c.apch)]);
   const line = af.length ? `ATIS ${af.map(z => z[0]).join(" / ")}${ph ? " · " + ph : ""}` : dat ? `D-ATIS${ph ? " · " + ph : ""}` : wx.length ? `${wx[0][0]} ${wx[0][1]}${ph ? " · " + ph : ""}` : ph ? `Weather phone ${ph}` : "";
-  return { line, rows: R, dat };
+  let now = null;
+  const st = (() => { try { return T.h ? towerNow(T, x.tz) : null; } catch (e) { return null; } })(), open = st ? st.st : null;
+  const afTxt = af.map(z => z[0] + (z[1] && /ARR|DEP/i.test(z[1]) ? " " + z[1].toLowerCase().replace(/.*\b(arr|dep)\w*.*/, "$1") : "")), wxT = wx.length ? `${wx[0][0]} ${wx[0][1]}` : "";
+  const shared = wx.some(w => af.some(z => z[0] === w[1]));
+  if ((af.length || dat) && (open !== false || (/^24/.test(hrs) && !shared))) now = { a: `${dat ? "D-ATIS" : "ATIS"} ${afTxt[0] || "by datalink"}`, b: [afTxt.slice(1).join(" · "), hrs].filter(Boolean).join(" · ") };
+  else if ((af.length || dat) && open === false) now = wx.length ? { a: wxT, b: `Tower closed; ATIS ${st.nextOpen ? "from " + st.nextOpen.replace(/at (\d{2})(\d{2})/, (m, h, mm) => "at " + ampm(+h * 60 + +mm)) : "when the tower opens"}` } : { a: "ATIS off the air", b: `Tower closed${st.nextOpen ? "; opens " + st.nextOpen : ""}` };
+  else if (wx.length) now = { a: wxT, b: ph ? "Phone " + ph : "" };
+  else if (ph) now = { a: "Weather phone", b: ph };
+  if (now && ph && !/Phone/.test(now.b) && now.a !== "Weather phone") now.ph = ph;
+  return { line, rows: R, dat, now };
 }
 // ---- live traffic map (ADS-B Exchange, shown in the page) ----
 async function loadTrf(A, sum) {
@@ -1873,7 +1888,9 @@ async function loadMet(A, sum) {
     const o = M0.now, g = o.g, k = catOf(g), r0 = M0.obs[0], fT = d => d.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }), old = Date.now() - o.at > 90 * 6e4;
     const where = M0.st !== ic ? `at ${esc(M0.st)}, ${Math.round(M0.dist)} nm away` : "";
     if (sum) { const chipT = [VCN[k], g.vis != null ? dVis(g) : "", skyCode(g)].filter(Boolean).join(" · ");
-      return { t: chipT, c: old ? "a" : CATCH[k] === "lf" ? "r" : CATCH[k], h: `<div class="sunb"><span class="chip ${CATCH[k]}">${esc(chipT)}</span><div class="sbl">${esc(dWind(g))}${g.t != null ? ` · ${g.t}°/${g.td}°C` : ""}${dWx(g) ? ` · ${esc(dWx(g))}` : ""}<br>${old ? '<b class="sbg">' : ""}Observed ${esc(fT(o.at))} (${esc(ago(o.at))})${old ? "</b>" : ""}${where ? `<br>${where}` : ""}${atL}</div></div>` }; }
+      const mk = [["Wind", dWind(g)], ["Visibility", dVis(g)], ["Sky", (t => t.charAt(0).toUpperCase() + t.slice(1))(dSky(g))], dWx(g) ? ["Weather", dWx(g)] : null, ["Temp / dew", g.t != null ? `${g.t}° / ${g.td != null ? g.td + "°" : "—"}C` : "—"], ["Altimeter", g.alt ? g.alt.toFixed(2) : "—"]].filter(Boolean);
+      const N = AT.now ? `<div class="mtat"><span class="ico">🎧</span><span><b>Now: ${esc(AT.now.a)}</b>${AT.now.b ? `<br><span>${esc(AT.now.b)}</span>` : ""}${AT.now.ph ? `<br><span class="nw">Phone ${esc(AT.now.ph)}</span>` : ""}</span></div>` : "";
+      return { t: chipT, c: old ? "a" : CATCH[k] === "lf" ? "r" : CATCH[k], h: `<div class="sunb"><span class="chip ${CATCH[k]}">${esc(VCN[k])}</span><div class="mtkv">${mk.map(([l, v]) => `<b>${l}</b><span>${esc(v)}</span>`).join("")}</div><div class="sbl">${old ? '<b class="sbg">' : ""}Observed ${esc(fT(o.at))} (${esc(ago(o.at))})${old ? "</b>" : ""}${where ? ` · ${where}` : ""}</div>${N}</div>` }; }
     const e = A.e, sp = g.t != null && g.td != null ? g.t - g.td : null;
     const pa = g.alt && e != null ? Math.round(e + (29.92 - g.alt) * 1000) : null, da = pa != null && g.t != null ? Math.round((pa + 120 * (g.t - (15 - 2 * e / 1000))) / 100) * 100 : null;
     const st = `<div class="sbn ${CATCH[k] === "lf" ? "r" : CATCH[k] === "i" ? "i" : CATCH[k]}"><span class="kl">${where ? "NEAREST REPORT " + where.toUpperCase() : esc(ic)} · OBSERVED ${esc(fT(o.at).toUpperCase())} (${esc(ago(o.at).toUpperCase())})</span><span class="big">${VCN[k]}${dWx(g) ? ": " + esc(dWx(g).toUpperCase()) : ""}</span><span class="sub">${esc(dWind(g))} · ${esc(dVis(g))} · ${esc(dSky(g))}</span></div>`;
@@ -2244,7 +2261,7 @@ function frame(k, A, lid, status, body, cs) {
 
 // ---- approach diagram: which runway ends have straight-in approaches, with the lowest Cat C minimums ----
 const apShort = n => { const t = n.replace(/\s*RWY.*$/i, "").replace(/\s*\(.*?\)\s*$/, "").trim().toUpperCase(), z = (n.match(/\b([WXYZ])\s+RWY/i) || [])[1];
-  const b = /^ILS|^ILS OR LOC/.test(t) ? "ILS" : /^GLS/.test(t) ? "GLS" : /RNAV \(RNP\)|^RNP/.test(n.toUpperCase()) ? "RNP" : /^RNAV|^GPS/.test(t) ? "RNAV" : /^LOC/.test(t) ? "LOC" : /^LDA/.test(t) ? "LDA" : /^SDF/.test(t) ? "SDF" : /^VOR/.test(t) ? "VOR" : /^NDB/.test(t) ? "NDB" : /^TACAN/.test(t) ? "TACAN" : t.split(" ")[0];
+  const b = /^ILS|^ILS OR LOC/.test(t) ? "ILS" : /^GLS/.test(t) ? "GLS" : /RNAV \(RNP\)|^RNP/.test(n.toUpperCase()) ? "RNP AR" : /^RNAV|^GPS/.test(t) ? "RNAV" : /^LOC/.test(t) ? "LOC" : /^LDA/.test(t) ? "LDA" : /^SDF/.test(t) ? "SDF" : /^VOR/.test(t) ? "VOR" : /^NDB/.test(t) ? "NDB" : /^TACAN/.test(t) ? "TACAN" : t.split(" ")[0];
   return z && !/ILS|LOC/.test(b) ? `${b} ${z.toUpperCase()}` : b; };
 const lineType = l => { l = l.replace(/\s+(DA|MDA)$/, ""); const m = l.match(/^S-([A-Z]+)/); return m ? m[1] : l.replace(/\s+\d{1,2}[LRC]?$/, ""); };
 function apEnds(lid, I) {
@@ -2254,7 +2271,7 @@ function apEnds(lid, I) {
     const e = m[1].replace(/^0(\d)/, "$1"), E = (byEnd[e] = byEnd[e] || { types: [], best: null, any: false });
     const sh = apShort(n); if (!E.types.includes(sh)) E.types.push(sh);
     (M[p] || []).forEach(r => { if (/CIRCLING/.test(r.l)) return; const v = r.v.find(v => catIn(v[0], "C")); if (!v || !v[3] || v[2] === "NA") return; const h = hatOf(v[2]); if (!h) return;
-      const sc = h.hat * 10 + h.v, lt = lineType(r.l), z = (n.match(/\b([WXYZ])\s+RWY/i) || [])[1], src = { s: z && !/ILS|LOC|LDA/.test(lt) ? `${lt} ${z.toUpperCase()}` : lt, n, l: r.l };
+      const sc = h.hat * 10 + h.v, lt = lineType(r.l), z = (n.match(/\b([WXYZ])\s+RWY/i) || [])[1], ar = /^RNAV \(RNP\)/i.test(n), lt2 = ar ? "RNP AR" + ((lt.match(/\d?\.\d+/) || [])[0] ? " " + lt.match(/\d?\.\d+/)[0] : "") : lt, src = { s: z && !/ILS|LOC|LDA/.test(lt2) ? `${lt2} ${z.toUpperCase()}` : lt2, n, l: r.l, ar };
       if (!E.best || sc < E.best.sc) { E.best = { ...h, sc }; E.src = [src]; }
       else if (sc === E.best.sc && !E.src.some(q => q.s === src.s)) E.src.push(src); }); });
   const idn = id => String(id).replace(/^0(\d)/, "$1");
@@ -2273,7 +2290,7 @@ function apDiagram(lid, I) {
     return `<tr><td><b>${esc(/^\d([LRC])?$/.test(e) ? "0" + e : e)}</b></td><td>${esc(E.types.join(", "))}</td><td><span class="dotk" style="background:${ok ? "var(--gfill)" : "#4a86c8"}"></span>${E.best ? `<b>${E.best.hat}</b> (${E.best.ceil}-${esc(E.best.vis)})<div class="meta">${E.src.map(q => `${esc(q.n)} · ${esc(q.l)}`).join("<br>")}</div>` : "See plate"}</td></tr>`; }).join("");
   el.innerHTML = diagram(A, an, null, 0) + (rowsE ? `<div class="tw" style="margin-top:8px">${tbl(["Runway", "Straight-in approaches", "Lowest Cat C · HAT (ceiling-vis) and source"], [rowsE])}</div>` : "");
   const capT = osm => `Each runway end shows which approach line gives the lowest verified Category C minimums (for example ILS or LPV) and its ceiling and visibility, then the approach lights (with REIL, TDZ or CL) and the glide path indicator with its angle; the table lists every straight-in approach, the HAT and the plate it comes from. ${circ.length ? `Circling only: ${esc(circ.join(", "))}. ` : ""}Drawn from FAA runway-end coordinates, true north up${osm ? '; taxiways and ramps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' : ""}. Verify on the plates. Not for navigation.`;
-  if (cap) cap.innerHTML = capT(false);
+  if (cap) cap.innerHTML = capT(false) + (Object.values(byEnd).some(E => (E.src || []).some(q => q.ar) || E.types.some(t => /RNP AR/.test(t))) ? " <b>RNP AR</b> marks an RNAV (RNP) approach: it needs RNP AR authorization (OpSpec/MSpec/LOA C384), so those minimums may not apply to you." : "");
 }
 // ---- MSA (msa.js, from the FAA CIFP) ----
 let G5S = null;
@@ -2557,14 +2574,16 @@ const CHECKS = {
       : `<div class="sbn g"><span class="kl">IFR ALTERNATE MINIMUMS</span><span class="big">STANDARD</span><span class="sub">Not listed in the FAA's Alternate Minimums pages. Under §91.169(c): precision approach <b>600-2</b>, non-precision approach <b>800-2</b>.</span></div>`;
     const fmtL = l => { let t = esc(l).replace(/\bNA\b/g, '<b class="na">NA</b>').replace(/(\d{3,4}-\d[¼½¾]?)/g, "<b>$1</b>"); return /^[¹²³⁴⁵⁶⁷⁸⁹]/.test(l) ? `<div class="altf">${t}</div>` : /RWY|-[A-Z]\b|^(RADAR|VOR|NDB|LDA|GPS|RNAV|TACAN|LOC|ILS|SDF|GLS|COPTER)/i.test(l) && !/\d-\d|\bNA\b/.test(l) ? `<div class="altp">${t}</div>` : `<div class="altn">${t}</div>`; };
     const altBox = L.length ? `<h3 class="sech">Alternate minimums <span class="meta">FAA entry, word for word</span></h3><div class="csx alts"><div class="l1"><span><b>${esc((A.n || "").toUpperCase())}</b> (${esc(lid)})</span><span>${esc((A.c || "").toUpperCase())}, ${esc(A.s)}</span></div>${L.map(fmtL).join("")}</div><div class="csxcap"><span>Read from the FAA's ${esc(x.altp || "")} Alternate Minimums pages, this cycle. Superscripts tie each approach to its note.</span>${x.altp && tp ? `<a href="${plate(x.altp)}" target="_blank" rel="noopener">See the FAA page ›</a>` : ""}</div>` : "";
-    const kind = n => /^(ILS|GLS|PAR)\b/i.test(n) ? ["Precision", "g"] : /^RNAV \(RNP\)/i.test(n) ? ["RNP AR", "b"] : /^RNAV \(GPS\)|^GPS/i.test(n) ? ["RNAV (GPS)", "b"] : /^COPTER/i.test(n) ? ["Helicopter", "n"] : ["Non-precision", "n"];
+    const kind = n => /^(ILS|GLS|PAR)\b/i.test(n) ? ["Precision", "g"] : /^RNAV \(RNP\)/i.test(n) ? ["RNP AR · authorization required", "a"] : /^RNAV \(GPS\)|^GPS/i.test(n) ? ["RNAV (GPS)", "b"] : /^COPTER/i.test(n) ? ["Helicopter", "n"] : ["Non-precision", "n"];
     const rows = I.map(([n, p]) => { const k = kind(n), inAlt = [...altNames].some(a => nz(n) === a || nz(n).replace(/ OR /g, " OR ") === a);
       return `<tr><td><b>${esc(n)}</b></td><td>${chip(k[0], k[1])}${inAlt ? " " + chip("Listed for alternate", "a") : ""}</td><td><a class="plate" href="${plate(p)}" target="_blank" rel="noopener">Plate ›</a></td></tr>`; });
     const cards = I.map(([n, p]) => { const k = kind(n), inAlt = [...altNames].some(a => nz(n) === a);
       return `<div class="apc"><div class="aph"><div><b>${esc(n)}</b> ${chip(k[0], k[1])}${inAlt ? " " + chip("Listed for alternate", "a") : ""}</div><a class="plate" href="${plate(p)}" target="_blank" rel="noopener">Plate ›</a></div><div class="mins" data-pdf="${esc(p)}"><span class="meta">Loading minimums…</span></div></div>`; }).join("");
     const apps = I.length ? `<h3 class="sech">Approaches and minimums <span class="meta">${I.length} this cycle · read from the FAA plates</span></h3><div id="minsum"></div><div class="diag" style="margin-top:10px;max-width:640px"><div id="apdgm"><span class="meta">Drawing the runways…</span></div><div class="coldkey" style="margin-top:6px"><span><i style="background:var(--gfill);border-color:var(--gfill)"></i>Lowest Cat C at or below 250 ft</span><span><i style="background:#4a86c8;border-color:#4a86c8"></i>Straight-in approach, higher minimums</span><span><i style="background:var(--gray);border-color:var(--gray)"></i>No straight-in approach</span></div><div class="cap" id="apcap"></div></div>${cards}<div class="cap"><b>Verify every value on the plate before use.</b> Minimums are read automatically from this cycle's FAA plates. A value shows only when it passes cross-checks: DA/MDA minus HAT must equal a published elevation for the airport, the ceiling must round from the HAT, and the two visibilities must agree. Anything that doesn't pass, and plates the reader can't follow (CAT II/III, special authorization and military plates, for example), say "See plate." Values are as charted, before any NOTAM, inoperative-component or operator adjustments.</div>` : "";
     setTimeout(() => fillMins(lid, I), 0);
-    const ast = !I.length ? SB("n", "NO INSTRUMENT APPROACH", "No instrument approach procedure is published for this airport this cycle.") : "";
+    const ar = I.filter(([n]) => /^RNAV \(RNP\)/i.test(n));
+    const ast = !I.length ? SB("n", "NO INSTRUMENT APPROACH", "No instrument approach procedure is published for this airport this cycle.")
+      : ar.length ? `<div class="sbn a"><span class="kl">RNP AR</span><span class="big">${ar.length} OF ${I.length} APPROACH${I.length > 1 ? "ES" : ""} NEED${ar.length > 1 ? "" : "S"} RNP AR AUTHORIZATION</span><span class="sub">${esc(ar.map(a => a[0]).join(", "))}. RNAV (RNP) approaches are RNP Authorization Required (AR): the operator needs FAA authorization (OpSpec, MSpec or LOA C384), and the aircraft and crew must be qualified. Check the plate notes for the RNP values and limits.</span></div>` : "";
     return frame("apa", A, lid, ast, apps + `<div class="cap" style="margin-top:10px">Alternate filing minimums are in the Alternate Minimums check.</div>`, "");
   },
   alt(A, lid) {
@@ -2696,17 +2715,21 @@ function markCheck(k) { document.querySelectorAll("[data-check]").forEach(b => b
 const CATOF = { met: "now", taf: "now", ntm: "now", trf: "now", wb: "rw", grv: "rw", obs: "rw", app: "ap", apa: "ap", alt: "ap", msa: "ap", sr: "op", ss: "op", spr: "wx", led: "ap", twr: "op", arf: "op", noi: "op", cus: "op", low: "wx", tsm: "wx", snw: "wx", frs: "wx", wnd: "wx", fog: "wx", fc: "wx" };
 let openK = null, ansTok = 0;
 const outEl = document.getElementById("out"); outEl.hidden = true;
+const clTop = document.createElement("div"); clTop.className = "clbar"; clTop.hidden = true; clTop.innerHTML = '<span class="clt"></span><button type="button" class="clb">Close ✕</button>';
+const clBot = document.createElement("button"); clBot.type = "button"; clBot.className = "clbot"; clBot.hidden = true; clBot.textContent = "Close and back to the tiles ▴";
+const closeBack = () => { const k = openK, b = k && document.querySelector(`[data-check="${k}"]`); closePanel(); if (b) try { b.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} };
+clTop.querySelector("button").addEventListener("click", closeBack); clBot.addEventListener("click", closeBack);
 const lidOf = q => { q = (q || "").trim().toUpperCase(); return idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null); };
 function setAns(k, a) { const el = document.getElementById("ans-" + k); if (el) el.innerHTML = a ? (a.h || `<span class="chip ${a.c || "n"}">${a.t}</span>`) : "";
   const b = document.querySelector(`[data-check="${k}"]`), d = (b && b.querySelector(".dot"));
   if (d) d.className = "dot" + (a && a.t !== "…" ? " " + (a.c || "n") : ""); }
-function closePanel() { openK = null; outEl.hidden = true; document.querySelectorAll("[data-check]").forEach(b => { b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-pressed", "false"); const x = b.querySelector(".ckx"); if (x) x.textContent = "Show ▾"; }); }
+function closePanel() { openK = null; outEl.hidden = true; clTop.hidden = true; clBot.hidden = true; document.querySelectorAll("[data-check]").forEach(b => { b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-pressed", "false"); const x = b.querySelector(".ckx"); if (x) x.textContent = "Show ▾"; }); }
 function toggleCheck(k) {
   const inp = document.getElementById("apt");
   if (!inp.value.trim()) { inp.reportValidity(); inp.focus(); return; }
   if (openK === k) { closePanel(); return; }
   closePanel(); openK = k;
-  document.querySelector(`[data-panel="${CATOF[k]}"]`).appendChild(outEl); outEl.hidden = false;
+  { const pn = document.querySelector(`[data-panel="${CATOF[k]}"]`); pn.appendChild(clTop); pn.appendChild(outEl); pn.appendChild(clBot); } outEl.hidden = false; clTop.hidden = false; clBot.hidden = false; clTop.querySelector(".clt").textContent = CHK[k][0];
   const b = document.querySelector(`[data-check="${k}"]`); b.setAttribute("aria-expanded", "true"); const x = b.querySelector(".ckx"); if (x) x.textContent = "Hide ▴";
   if (k === "wb") run(); else runCheck(k);
   markCheck(k); b.setAttribute("aria-expanded", "true");
@@ -2737,7 +2760,7 @@ function quickAnswers(A, lid) {
   const ob = E.filter(([, e]) => (XE[e] || [])[9]).length, low = E.some(([, e]) => { const v = (XE[e] || [])[16]; return v && v < 20; });
   Q.obs = ob ? { t: `${ob} end${ob > 1 ? "s" : ""} listed${low ? " · slope < 20:1" : ""}`, c: low ? "a" : "i" } : { t: "None listed", c: "n" };
   const I = x.iap || [], L = x.alt || [];
-  Q.apa = !I.length ? { t: "No approach", c: "r" } : { t: `${I.length} approach${I.length > 1 ? "es" : ""}`, c: "g" };
+  { const nar = I.filter(([n]) => /^RNAV \(RNP\)/i.test(n)).length; Q.apa = !I.length ? { t: "No approach", c: "r" } : { t: `${I.length} approach${I.length > 1 ? "es" : ""}${nar ? ` · ${nar} RNP AR` : ""}`, c: nar === I.length ? "a" : "g" }; }
   { const AL = altParse(x), tc = AL.cond.some(c => /tower closed/i.test(c.t)), nwx = AL.cond.some(c => /weather not available/i.test(c.t));
     Q.alt = !I.length ? { t: "No approach · VFR rule", c: "r" } : AL.allNA ? { t: "Alternate NA", c: "r" } : !L.length ? { t: "Standard 600-2 / 800-2", c: "g" }
       : { t: `Nonstandard${AL.catC ? " · Cat C " + AL.catC : ""}${tc ? " · NA tower closed" : ""}${nwx && !tc ? " · NA w/o local wx" : ""}`, c: "a" }; }
@@ -2786,7 +2809,7 @@ document.getElementById("acSel").addEventListener("change", e => { applyModel(e.
 const tellHeight = () => { try { window.parent.postMessage({ g5h: document.documentElement.scrollHeight }, "*"); } catch (x) {} };
 window.addEventListener("beforeprint", () => document.querySelectorAll("details").forEach(d => d.open = true));
 const ro = new ResizeObserver(tellHeight); ro.observe(document.body); window.addEventListener("load", tellHeight);
-let hsh = (location.hash || "").replace("#", "").toUpperCase(), start = "G500", saved = null;
+let hsh = (location.hash || "").replace("#", "").toUpperCase(), start = "none", saved = null;
 try { saved = localStorage.getItem("g5model"); if (saved && (MODELS[saved] || saved === "none")) start = saved; else saved = null; } catch (x) {}
 const hm = hsh.match(/^([A-Z0-9]{3,4})(?:-(G450|G550|G500|G600|G650ER|G650|G700|G800|NONE))?$/);
 if (hm && hm[2]) start = hm[2] === "NONE" ? "none" : hm[2];
