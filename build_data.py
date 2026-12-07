@@ -6,7 +6,7 @@ Usage:  python3 build_data.py            # finds the current cycle on faa.gov an
 Writes data.js  (window.G5DATA = {...}) next to this script.
 NASR is the FAA database the Chart Supplement is printed from; same fields, same cycle.
 """
-import csv, io, json, re, sys, os, zipfile, datetime, urllib.request, html, tempfile
+import csv, io, json, re, sys, os, zipfile, datetime, urllib.request, html, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SUB = "https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/"
@@ -62,6 +62,11 @@ def faa_links(nasr_date):
             m = re.search(r"<chart_code>APD</chart_code>.*?<pdf_name>([^<]+)</pdf_name>", blk.group(2), re.S)
             if m: out.setdefault(blk.group(1), [None, None])[1] = m.group(1)
             iap = re.findall(r"<chart_code>IAP</chart_code>\s*<chart_name>([^<]+)</chart_name>.*?<pdf_name>([^<]+)</pdf_name>", blk.group(2), re.S)
+            for rec in re.finditer(r"<record>(.*?)</record>", blk.group(2), re.S):
+                rr = rec.group(1)
+                if "<chart_code>IAP</chart_code>" not in rr: continue
+                g = lambda t: (re.search(f"<{t}>([^<]*)</{t}>", rr) or [None, ""])[1]
+                info.setdefault("iapk", {})[g("pdf_name")] = (f"{g('amdtnum')}|{g('amdtdate')}", g("useraction"))
             if iap: info.setdefault("iap", {})[blk.group(1)] = [[html.unescape(n), p] for n, p in iap]
             alt = re.search(r"<chart_name>ALTERNATE MINIMUMS</chart_name>.*?<pdf_name>([^<]+)</pdf_name>", blk.group(2), re.S)
             if alt: info.setdefault("altp", {})[blk.group(1)] = alt.group(1)
@@ -340,6 +345,113 @@ def add_lighting(z, apts):
     for a in apts.values():
         if "lt" in a: a["lt"] = [[k, v[0], v[1]] for k, v in a["lt"].items()]
 
+# ---- approach minimums read from the plates (see plate_mins.py); cached by plate + amendment so only changed plates are re-read ----
+MINS_PV = "4"
+def elev_map(z):
+    """airport id -> elevations a plate's DA/MDA minus HAT can match: field, runway ends, displaced thresholds, touchdown zones"""
+    E = {}
+    for r in rows(z, "APT_BASE.csv"):
+        v = num(r["ELEV"])
+        if v is not None: E.setdefault(r["ARPT_ID"], set()).add(round(v))
+    for r in rows(z, "APT_RWY_END.csv"):
+        for k in ("RWY_END_ELEV", "DISPLACED_THR_ELEV", "TDZ_ELEV"):
+            v = num(r.get(k, ""))
+            if v is not None: E.setdefault(r["ARPT_ID"], set()).add(round(v))
+    return E
+
+def add_mins(apts, tppcyc, keys, elevs, pdfdir=None):
+    import concurrent.futures
+    from plate_mins import parse
+    cpath = os.path.join(HERE, "mins_cache.json")
+    try: cache = json.load(open(cpath))
+    except Exception: cache = {}
+    todo, out, new = [], {}, {}
+    for lid, a in apts.items():
+        for name, pdf in a.get("iap", []):
+            k, ua = keys.get(pdf, ("", ""))
+            key = f"{MINS_PV}|{k}|{','.join(map(str, sorted(elevs.get(lid, ()))))}"
+            c = cache.get(pdf)
+            if c and c.get("k") == key and not (ua in ("A", "C") and c.get("cy") != tppcyc):
+                new[pdf] = c
+            else:
+                todo.append((lid, pdf, key))
+    print(f"approach minimums: {len(todo)} plates to read, {len(new)} from cache")
+    tmp = tempfile.mkdtemp()
+    def work(t):
+        lid, pdf, key = t
+        p = os.path.join(pdfdir, pdf) if pdfdir and os.path.exists(os.path.join(pdfdir, pdf)) else None
+        if not p:
+            p = os.path.join(tmp, pdf)
+            for k in range(3):
+                try:
+                    with open(p, "wb") as f: f.write(get(f"https://aeronav.faa.gov/d-tpp/{tppcyc}/{pdf}"))
+                    break
+                except Exception: time.sleep(2 * (k + 1))
+            else:
+                return pdf, None
+        try: r = parse(p, elevs.get(lid, ()))
+        except Exception: r = None
+        alts, ctr = [], ""
+        try:
+            import pymupdf
+            with pymupdf.open(p) as d: tx = " ".join(pg.get_text() for pg in d)
+            alts = sorted({int(n) for n in re.findall(r"\b(\d{2,3}00)\b", tx) if 1000 <= int(n) <= 25000})
+            cm = re.search(r"MSA([A-Z0-9]{2,5}?)\d{2}NM", re.sub(r"\s+", "", tx))
+            ctr = cm.group(1) if cm else ""
+        except Exception: pass
+        if not pdfdir:
+            try: os.remove(p)
+            except Exception: pass
+        rows_ = [{"l": x["l"], "v": [[v["c"], v["m"], v["h"], 1 if v["ok"] else 0] for v in x["v"]]} for x in (r or [])]
+        return pdf, {"k": key, "cy": tppcyc, "r": rows_, "a": alts, "z": ctr}
+    with concurrent.futures.ThreadPoolExecutor(8) as ex:
+        for i, (pdf, res) in enumerate(ex.map(work, todo)):
+            if res: new[pdf] = res
+            if i % 1000 == 0: print("  ", i, "of", len(todo))
+    json.dump(new, open(cpath, "w"), separators=(",", ":"), ensure_ascii=False)
+    for lid, a in apts.items():
+        m = {pdf: new[pdf]["r"] for _, pdf in a.get("iap", []) if pdf in new}
+        if m: out[lid] = m
+    with open(os.path.join(HERE, "mins.js"), "w") as f:
+        f.write("window.G5M=" + json.dumps({"tpp": tppcyc, "apts": out}, separators=(",", ":"), ensure_ascii=False) + ";\n")
+    print(f"approach minimums: {sum(len(v) for v in out.values())} plates in mins.js")
+
+# ---- minimum safe altitudes from the FAA CIFP (ARINC 424 airport MSA records), matched to the plates that show them ----
+def add_msa(apts, cyc):
+    yymmdd = cyc[2:4] + cyc[5:7] + cyc[8:10]
+    zb = get(f"https://aeronav.faa.gov/Upload_313-d/cifp/CIFP_{yymmdd}.zip")
+    zf = zipfile.ZipFile(io.BytesIO(zb))
+    name = next(n for n in zf.namelist() if os.path.basename(n).startswith("FAACIFP"))
+    icao = {(a.get("i") or ("K" + lid)): lid for lid, a in apts.items()}
+    M = {}
+    for ln in io.TextIOWrapper(zf.open(name), encoding="latin-1"):
+        if len(ln) < 60 or ln[0] != "S" or ln[4] != "P" or ln[12] != "S" or ln[38] not in "01": continue
+        lid = icao.get(ln[6:10].strip())
+        if not lid: continue
+        sec = []
+        for i in range(7):
+            g = ln[42 + i * 11: 53 + i * 11]
+            if not g.strip() or not g[:9].strip().isdigit(): break
+            sec.append([int(g[0:3]), int(g[3:6]), int(g[6:9]) * 100, int(g[9:11] or 25)])
+        if not sec: continue
+        M.setdefault(lid, []).append({"c": ln[13:18].strip(), "m": ln[22].strip(), "r": sec[0][3], "t": "T" if ln[119:120] == "T" else "M", "s": [x[:3] for x in sec], "p": []})
+    try: cache = json.load(open(os.path.join(HERE, "mins_cache.json")))
+    except Exception: cache = {}
+    for lid, L in M.items():
+        for _, pdf in apts[lid].get("iap", []):
+            c = cache.get(pdf) or {}
+            nums, z = set(c.get("a") or ()), c.get("z") or ""
+            best = None
+            for j, m in enumerate(L):
+                al = {x[2] for x in m["s"]}
+                if not al <= nums: continue
+                sc = len(m["s"]) + (3 if z and z == m["c"] else 0)
+                if best is None or sc > best[0]: best = (sc, j)
+            if best: L[best[1]]["p"].append(pdf)
+    with open(os.path.join(HERE, "msa.js"), "w") as f:
+        f.write("window.G5S=" + json.dumps({"cifp": yymmdd, "apts": M}, separators=(",", ":")) + ";\n")
+    print(f"MSA: {sum(len(v) for v in M.values())} MSAs at {len(M)} airports")
+
 def build(zbytes, cyc, nxt):
     z = zipfile.ZipFile(io.BytesIO(zbytes))
     base = {}
@@ -402,6 +514,12 @@ def build(zbytes, cyc, nxt):
         if lid in info.get("iap", {}): a["iap"] = info["iap"][lid]
         if lid in info.get("altp", {}): a["altp"] = info["altp"][lid]
     if info.get("tpp"): add_altmins(apts, info["tpp"])
+    if info.get("tpp"):
+        try: add_mins(apts, info["tpp"], info.get("iapk", {}), elev_map(z))
+        except Exception as e: print("approach minimums not rebuilt:", e)
+    if cyc != "unknown":
+        try: add_msa(apts, cyc)
+        except Exception as e: print("MSA not rebuilt:", e)
     for lid, a in apts.items():
         if lid in links:
             if links[lid][0]: a["cs"] = links[lid][0]
