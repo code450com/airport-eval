@@ -15,6 +15,7 @@ UA = {"User-Agent": "Mozilla/5.0 (G500 pavement tool data builder)"}
 def get(url):
     return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180).read()
 
+EXTRA = {}
 def current_cycle():
     html = get(SUB).decode("utf-8", "ignore")
     dates = sorted(set(re.findall(r"NASR_Subscription/(\d{4}-\d{2}-\d{2})", html)))
@@ -27,6 +28,8 @@ def current_cycle():
     if not m: raise SystemExit("APT CSV link not found for " + cyc)
     nxt = [d for d in dates if d > cyc]
     t = re.search(r'https?://[^"]+_ATC_CSV\.zip', page)
+    for k in ("FRQ", "AWOS"):
+        e = re.search(r'https?://[^"]+_' + k + r'_CSV\.zip', page); EXTRA[k] = e.group(0) if e else None
     return cyc, (nxt[0] if nxt else None), m.group(0), (t.group(0) if t else None)
 
 def tpp_cycle(nasr_date):
@@ -97,7 +100,7 @@ RMK_SETS = {
     "hgr": re.compile(r"\bHANGARS?\b|\bHGRS?\b|\bFBO\b|\bFBOS\b|TRANSIENT PARKING|TRAN PRKG|PRKG"),
     "ob": re.compile(r"(?=.*\bRWY)(?=.*\b(OBSTN|OBSTNS|OBST|OBSTRUCTIONS?|TREES?|TOWERS?|POLES?|HILLS?|TERRAIN|ANTENNAS?|BLDGS?|BUILDINGS?|STACKS?|CRANES?|POWERLINES?|PWR LINES?)\b)"),
 }
-CHECK_KEYS = ("x", "b", "nz", "cr", "af", "hgr", "ob", "lt", "led", "tr", "gr", "twr", "tz", "gc", "iap", "altp", "alt")
+CHECK_KEYS = ("cm", "x", "b", "nz", "cr", "af", "hgr", "ob", "lt", "led", "tr", "gr", "twr", "tz", "gc", "iap", "altp", "alt")
 # ---- time zone from state and position (no extra packages; split states use approximate boundaries) ----
 TZ_STATE = {"AL": "America/Chicago", "AR": "America/Chicago", "AZ": "America/Phoenix", "CA": "America/Los_Angeles", "CO": "America/Denver",
     "CT": "America/New_York", "DC": "America/New_York", "DE": "America/New_York", "GA": "America/New_York", "HI": "Pacific/Honolulu",
@@ -141,6 +144,25 @@ def add_tower(zbytes, apts):
     for r in rows(z, "ATC_RMK.csv"):
         a = apts.get(r["FACILITY_ID"])
         if a is not None and "twr" in a and r["REMARK"].strip(): a["twr"].setdefault("rk", []).append(r["REMARK"].strip())
+
+def add_comms(frq_bytes, awos_bytes, apts):
+    """ATIS, ASOS/AWOS, tower, ground, clearance and CTAF frequencies (NASR FRQ file) and weather phone numbers (NASR AWOS file)."""
+    z = zipfile.ZipFile(io.BytesIO(frq_bytes))
+    for r in rows(z, "FRQ.csv"):
+        a = apts.get(r["SERVICED_FACILITY"])
+        if a is None: continue
+        f, use, ft, sec = r["FREQ"].strip(), r["FREQ_USE"].strip().upper(), r["FACILITY_TYPE"].strip(), r["SECTORIZATION"].strip()
+        if not f: continue
+        c = a.setdefault("cm", {})
+        if ft == "ASOS_AWOS": c.setdefault("wx", []).append([r["SERVICED_SITE_TYPE"].strip(), f]); continue
+        k = "atis" if "ATIS" in use else "ctaf" if use == "CTAF" else "twr" if use.startswith("LCL") else "gnd" if use.startswith("GND") else "cd" if use.startswith("CD") else "apch" if use.startswith("APCH") else None
+        if k and [f, sec] not in c.setdefault(k, []): c[k].append([f, sec])
+    if awos_bytes:
+        z = zipfile.ZipFile(io.BytesIO(awos_bytes))
+        for r in rows(z, "AWOS.csv"):
+            a = apts.get(r["ASOS_AWOS_ID"])
+            if a is not None and r["SITE_TYPE_CODE"].strip() == "A" and r["PHONE_NO"].strip():
+                a.setdefault("cm", {})["wph"] = [r["ASOS_AWOS_TYPE"].strip(), r["PHONE_NO"].strip()]
 
 def add_tz(z, apts):
     for r in rows(z, "APT_BASE.csv"):
@@ -538,6 +560,9 @@ if __name__ == "__main__":
         print("cycle", cyc, "next", nxt, url, atc)
         data = build(get(url), cyc, nxt)
         if atc: add_tower(get(atc), data["apts"])
+        try:
+            if EXTRA.get("FRQ"): add_comms(get(EXTRA["FRQ"]), get(EXTRA["AWOS"]) if EXTRA.get("AWOS") else None, data["apts"])
+        except Exception as e: print("frequencies not added:", e)
         add_gacustoms(data["apts"])
     # the quick checks' extra data goes in checks.js, loaded only when a check other than Weight Bearing runs
     X = {}
