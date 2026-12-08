@@ -1359,7 +1359,7 @@ function run(ev) {
   if (!lid && q) { const t0 = q; needW().then(() => { const w = wOf(t0); if (w && run.mode === "w" && document.getElementById("apt").value.trim().toUpperCase() === t0) worldWB(t0, w); }).catch(() => {}); }
   if (NOAC) { if (!lid) { if (!q) return; out.innerHTML = `<div class="card"><div class="kick">WEIGHT BEARING</div>${SB("n", "NO AIRCRAFT SELECTED", "Pick an aircraft above to check a pavement code against it.")}</div>`; return; } return wbNone(D.apts[lid], lid); }
   if (!lid) { if (!q) return; out.innerHTML = tutorial(q); document.getElementById("mGo").addEventListener("click", runManual); out.querySelectorAll(".man input, .man select").forEach(el => el.addEventListener("change", runManual)); return; }
-  try { history.replaceState(null, "", "#" + q + (M.name === "G500" ? "" : "-" + M.name)); } catch (x) {}
+  try { history.replaceState(null, "", "#" + ((window.tripHashFor && window.tripHashFor()) || q + (M.name === "G500" ? "" : "-" + M.name))); } catch (x) {}
   const A = D.apts[lid], an = A.r.map(analyze), fnd = findings(A, an, dep, arr);
   const okRw = an.filter(a => a.status !== "nodata" && a.max > 0);
   const depOK = okRw.some(a => dep <= a.max), arrOK = okRw.some(a => arr <= a.max);
@@ -4008,7 +4008,7 @@ function runCheck(k) {
   const lid = idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null);
   if (!lid) { o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p class="meta">Loading…</p></div>`;
     needW().then(() => { if (run.mode !== k) return; const w = wOf(q);
-      if (w && WX_KEYS.includes(k)) { const A = worldA(w); o.innerHTML = CHECKS[k](A, w); o.querySelectorAll("a").forEach(x => { if (/\/\/(\w+\.)?weather\.gov|wpc\.ncep|spc\.noaa/.test(x.href)) x.remove(); }); ({ low: loadLow, snw: loadSnow, frs: loadFrost, tsm: loadTs, wnd: loadWind, fog: loadFog, spr: loadSpr, fc: loadFc, alm: loadAltm, dna: loadDensAlt, dei: loadDeice, wsh: loadShear, wal: loadAlerts, tfr: loadTfr, pir: loadPirep, calc: loadCalc, tim: loadTime, met: loadMet, taf: loadTaf, ntm: loadNtm, trf: loadTrf, sr: () => {}, ss: () => {} })[k](A); return; }
+      if (w && WX_KEYS.includes(k)) { const A = worldA(w); o.innerHTML = CHECKS[k](A, w); o.querySelectorAll("a").forEach(x => { if (/\/\/(\w+\.)?weather\.gov|wpc\.ncep|spc\.noaa/.test(x.href)) x.remove(); }); (({ low: loadLow, snw: loadSnow, frs: loadFrost, tsm: loadTs, wnd: loadWind, fog: loadFog, spr: loadSpr, fc: loadFc, alm: loadAltm, dna: loadDensAlt, dei: loadDeice, wsh: loadShear, wal: loadAlerts, tfr: loadTfr, pir: loadPirep, calc: loadCalc, tim: loadTime, met: loadMet, taf: loadTaf, ntm: loadNtm, trf: loadTrf, sr: () => {}, ss: () => {} })[k] || (() => {}))(A); return; }
       if (w) { const A = worldA(w); o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + w : w)}</span></div><div class="meta">${esc(A.c)}${A.c ? ", " : ""}${esc(A.s)} · outside the U.S.</div>${SB("n", "U.S. AIRPORTS ONLY", "This check uses FAA data, which covers U.S. airports. For this airport, check the country's AIP and NOTAMs.")}</div>`; return; }
       o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p>${esc(q)} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more, or airports elsewhere with a 3,000 ft paved runway and a 4-letter ICAO code). The airport's AIP or the Chart Supplement can answer this one.</p></div>`; }).catch(() => { o.innerHTML = `<div class="card"><p>The airport list didn't load. Try again in a moment.</p></div>`; });
     return; }
@@ -4221,6 +4221,762 @@ const hm = hsh.match(/^([A-Z0-9]{3,4})(?:-(G450|G550|G500|G600|G650ER|G650|G700|
 if (hm && hm[2]) start = hm[2] === "NONE" ? "none" : hm[2];
 applyModel(start, false);
 if (hm) { document.getElementById("apt").value = hm[1]; updateAnswers(); if (lidOf(hm[1])) toggleCheck("wb"); }
+// ==== trip, route, maps, alternates, radar and tankering (Dec 2026) ====
+// ============================================================================================
+// Code450 Airport Eval: trip (departure, destination, alternates), Route section, master map,
+// Radar, Find an Alternate, Takeoff Alternate and fuel tankering. Added Dec 2026.
+// Loaded after the main script in index.html and uses its helpers (D, X, aptLL, nmTo, metGet,
+// tafGet, tafParse, altParse, minsLowest, analyze, hzJson, nwsGet, HELPER_URL, PREF ...).
+// Awareness only: every result says where it comes from and what it leaves out.
+// ============================================================================================
+(function () {
+"use strict";
+const $ = s => document.querySelector(s);
+const R2D = 180 / Math.PI, D2R = Math.PI / 180, RNM = 3440.065;
+
+// ---------- settings (stored with the other settings in PREF) ----------
+const TP_DEF = { tas: null, burn: null, oei: null, tkCap: null, tkPen: null, toRule: "135", altR: 150, minRw: 6000, divW: 50, divRw: 5000, base: "light", fl: 410 };
+Object.keys(TP_DEF).forEach(k => { if (!(k in PREF_DEF)) PREF_DEF[k] = TP_DEF[k]; if (PREF[k] === undefined) PREF[k] = TP_DEF[k]; });
+// typical values to start from, by aircraft; Customize › Trip and planning overrides them. Fuel capacity is the published maximum fuel.
+const PERF = { G450: { tas: 459, burn: 2800, oei: 350, cap: 29500 }, G550: { tas: 459, burn: 2900, oei: 360, cap: 41300 }, G500: { tas: 488, burn: 2600, oei: 380, cap: 34200 },
+  G600: { tas: 488, burn: 3000, oei: 380, cap: 44200 }, G650: { tas: 488, burn: 3300, oei: 390, cap: 44200 }, G650ER: { tas: 488, burn: 3300, oei: 390, cap: 48200 },
+  G700: { tas: 488, burn: 3600, oei: 390, cap: 49400 }, G800: { tas: 488, burn: 3500, oei: 390, cap: 49400 } };
+const acKey = () => (!NOAC && M && M.name) ? M.name : null;
+function perf() { const d = PERF[acKey()] || PERF.G650, n = v => (v != null && v !== "" && isFinite(+v) && +v > 0) ? +v : null;
+  return { tas: n(PREF.tas) || d.tas, burn: n(PREF.burn) || d.burn, oei: n(PREF.oei) || d.oei, cap: n(PREF.tkCap) || d.cap, pen: n(PREF.tkPen) || 3.5,
+    own: { tas: !!n(PREF.tas), burn: !!n(PREF.burn), oei: !!n(PREF.oei), cap: !!n(PREF.tkCap), pen: !!n(PREF.tkPen) }, ac: acKey() || "G650" }; }
+
+// ---------- geometry (lat, lon in degrees; distances in NM) ----------
+const brgOf = (a, b) => { const y = Math.sin((b[1] - a[1]) * D2R) * Math.cos(b[0] * D2R), x = Math.cos(a[0] * D2R) * Math.sin(b[0] * D2R) - Math.sin(a[0] * D2R) * Math.cos(b[0] * D2R) * Math.cos((b[1] - a[1]) * D2R); return (Math.atan2(y, x) * R2D + 360) % 360; };
+function gcAt(a, b, f) { const [p1, l1] = [a[0] * D2R, a[1] * D2R], [p2, l2] = [b[0] * D2R, b[1] * D2R];
+  const d = 2 * Math.asin(Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin((l2 - l1) / 2) ** 2)); if (d < 1e-9) return a.slice();
+  const A = Math.sin((1 - f) * d) / Math.sin(d), B = Math.sin(f * d) / Math.sin(d), x = A * Math.cos(p1) * Math.cos(l1) + B * Math.cos(p2) * Math.cos(l2), y = A * Math.cos(p1) * Math.sin(l1) + B * Math.cos(p2) * Math.sin(l2), z = A * Math.sin(p1) + B * Math.sin(p2);
+  return [Math.atan2(z, Math.hypot(x, y)) * R2D, Math.atan2(y, x) * R2D]; }
+const gcLine = (a, b, n) => [...Array(n + 1).keys()].map(i => gcAt(a, b, i / n));
+// distance off the a→b track and distance along it
+function xtOf(p, a, b, len) { const d13 = nmTo(a, p) / RNM, t13 = brgOf(a, p) * D2R, t12 = brgOf(a, b) * D2R;
+  if (Math.cos(t13 - t12) < 0) return { off: nmTo(a, p), along: 0 };
+  const xt = Math.asin(Math.sin(d13) * Math.sin(t13 - t12)), at = Math.acos(Math.max(-1, Math.min(1, Math.cos(d13) / Math.cos(xt)))) * RNM;
+  if (at > len) return { off: nmTo(b, p), along: len }; return { off: Math.abs(xt) * RNM, along: at, side: xt < 0 ? "L" : "R" }; }
+// shortest distance from a polygon (rings of [lon, lat]) to the route, and where along the route
+function polyToRoute(rings, pts, step) { let best = { d: 1e9, at: 0 }; pts.forEach((p, i) => { const d = hzDist(p, rings); if (d < best.d) best = { d, at: i * step }; }); return best; }
+
+// ---------- time ----------
+const hhmm = d => tmZ(d);
+const durTxt = h => { if (h == null || !isFinite(h)) return "—"; const m = Math.round(h * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
+function parseEtd(s) { s = String(s || "").trim().toUpperCase().replace(/[:\s]/g, ""); const m = /^(\d{1,2})(\d{2})Z?$/.exec(s); if (!m) return null;
+  const now = new Date(), d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), +m[1], +m[2])); if (d < now - 3 * 36e5) d.setUTCDate(d.getUTCDate() + 1); return d; }
+
+// ---------- styles for everything added here ----------
+const css = document.createElement("style"); css.textContent = `
+.tpbar{display:grid;grid-template-columns:1fr 18px 1fr 1fr auto;gap:8px;align-items:end;margin:2px 0 4px}
+.tpbar label{font-size:11px;font-weight:800;color:var(--mute);letter-spacing:.5px;display:flex;flex-direction:column;gap:3px;position:relative}
+.tpbar input{font:inherit;font-size:16px;font-weight:800;color:var(--navy);border:1.5px solid #c3cbd3;border-radius:9px;padding:8px 10px;width:100%;box-sizing:border-box;text-transform:uppercase;background:#fff}
+.tpbar input::placeholder{text-transform:none;font-weight:500;color:#9aa5b0;font-size:13px}
+.tpbar .arr{font-size:18px;color:var(--mute);text-align:center;padding-bottom:10px}.tpbar .tpadd{font:inherit;font-size:12px;font-weight:800;border:1.5px dashed #9fb0c0;color:var(--mute);background:#fff;border-radius:9px;padding:9px 10px;cursor:pointer;white-space:nowrap}
+.tpopt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12.5px;color:var(--mute);margin:2px 0 6px}.tpopt input,.tpopt select{font:inherit;font-size:13px;border:1.5px solid #c3cbd3;border-radius:7px;padding:3px 6px;width:84px;background:#fff}
+.tpopt button{font:inherit;font-size:12px;font-weight:700;border:1.5px solid #c3cbd3;border-radius:14px;padding:2px 9px;background:#fff;color:var(--mute);cursor:pointer}
+.tpsg{position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:1px solid #c3cbd3;border-radius:9px;box-shadow:0 6px 18px rgba(20,50,79,.15);margin-top:2px;overflow:hidden;text-transform:none;letter-spacing:0}
+.tpsg button{display:block;width:100%;text-align:left;font:inherit;font-size:13px;font-weight:600;color:#1d2733;border:0;background:#fff;padding:7px 10px;cursor:pointer}.tpsg button:hover,.tpsg button:focus{background:#eef3f8}.tpsg b{color:var(--navy)}
+.tptabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}.tptabs button{font:inherit;font-size:13.5px;font-weight:800;border:1.5px solid var(--navy);color:var(--navy);background:#fff;border-radius:18px;padding:5px 12px;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.tptabs button.on{background:var(--navy);color:#fff}.tptabs i{width:9px;height:9px;border-radius:50%;display:inline-block;background:#b8c1ca}.tptabs .tg{font-size:10px;font-weight:800;opacity:.75}
+.tptabs i.VFR{background:#2f9e64}.tptabs i.MVFR{background:#4a86c8}.tptabs i.IFR{background:#c0392b}.tptabs i.LIFR{background:#a03fa0}
+.rtnote{font-size:12px;color:var(--mute);margin:-4px 0 8px}
+.tpk{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:8px 0}.tpk div{background:#f4f7fa;border-radius:8px;padding:6px 9px;font-size:11.5px;color:var(--mute);font-weight:700}.tpk b{display:block;font-size:17px;color:var(--navy)}
+.tpt{border-collapse:collapse;width:100%;font-size:13px}.tpt th,.tpt td{border-bottom:1px solid var(--line);padding:6px 7px;text-align:left;vertical-align:top}.tpt th{font-size:11px;color:var(--mute);letter-spacing:.4px}.tpt td.n{text-align:right;font-variant-numeric:tabular-nums}.tpt tr.sel td{background:#f0f5fb}.tpt tr[data-go]{cursor:pointer}
+.tpwb{display:flex;height:30px;border-radius:6px;overflow:hidden;margin:6px 0 2px}.tpwb i{flex:1;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:10.5px;font-weight:800;color:#fff}
+.tpmini svg{display:block;width:100%;height:auto;border-radius:7px;margin:3px 0}
+.rdc{position:relative;height:118px;border-radius:7px;overflow:hidden;background:#e9eef3;margin:4px 0}.rdc .rdm{position:absolute;left:0;top:0;transform-origin:0 0}.rdc img{position:absolute;width:256px;height:256px;max-width:none}.rdc .fr{position:absolute;left:0;top:0;opacity:0}.rdc .fr.on{opacity:1}
+.rdc svg{position:absolute;inset:0;width:100%;height:100%}.rdc .rt{position:absolute;left:6px;bottom:4px;font-size:10.5px;font-weight:800;color:var(--navy);background:rgba(255,255,255,.85);border-radius:4px;padding:0 4px}
+.mm{border:1.5px solid #c3cbd3;border-radius:12px;overflow:hidden;background:#fff}.mm .mmtop{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 9px;border-bottom:1px solid var(--line)}
+.mm .mmtop .lb{font-size:11.5px;font-weight:800;color:var(--mute);margin-right:2px}.mm .pill{font:inherit;font-size:12px;font-weight:800;border:1.5px solid #c3cbd3;border-radius:14px;padding:2px 9px;background:#fff;color:var(--mute);cursor:pointer}.mm .pill.on{border-color:var(--navy);background:var(--navy);color:#fff}
+.mm .mmb{display:grid;grid-template-columns:250px 1fr}.mm .mmside{border-right:1px solid var(--line);padding:8px;max-height:620px;overflow-y:auto;background:#f8fafb}
+.mm .mmside h5{margin:8px 0 3px;font-size:10.5px;letter-spacing:.6px;color:var(--mute)}.mm .mmside h5:first-child{margin-top:0}
+.mm .ly{display:grid;grid-template-columns:16px 12px 1fr auto;gap:6px;align-items:center;font-size:12.5px;padding:2px 0;cursor:pointer}.mm .ly input{margin:0;accent-color:#14324f}.mm .ly .sw{width:12px;height:9px;border-radius:2px}
+.mm .ly .st{font-size:10px;font-weight:800;border-radius:4px;padding:0 4px}.mm .ly.x{opacity:.55;cursor:default}.mm .ly small{grid-column:3/5;font-size:10.5px;color:var(--mute);margin-top:-2px}
+.s-d{background:#e3f2ea;color:#1f7a4d}.s-w{background:#e7f0fa;color:#24578f}.s-k{background:#fbe9e7;color:#b3261e}.s-l{background:#eef1f4;color:#5b6b7a}.s-x{background:#eef1f4;color:#8b98a5}
+.mm .mmap{height:620px;position:relative;background:#eef3f8}.mm .mmst{position:absolute;left:10px;top:10px;z-index:500;background:rgba(20,50,79,.88);color:#fff;border-radius:7px;padding:3px 8px;font-size:12px;font-weight:700;pointer-events:none}
+.mm .mmbot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 9px;border-top:1px solid var(--line);font-size:12px}.mm .mmbot input[type=range]{flex:1;min-width:140px;accent-color:#14324f}
+.mm .mmmsg{font-size:11.5px;color:var(--mute);padding:6px 9px;border-top:1px solid var(--line)}
+.mm.fs{position:fixed;inset:0;z-index:2000;border-radius:0;border:0;display:flex;flex-direction:column}.mm.fs .mmb{flex:1;min-height:0}.mm.fs .mmap,.mm.fs .mmside{height:auto;max-height:none}
+.tpbar-x{display:none}.tpbar[hidden],.tpopt[hidden],.tptabs[hidden]{display:none}
+.wbarb{font-size:10px;font-weight:800;color:#14324f;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}.wbarb svg{display:block;margin:0 auto}
+.lfl-lbl{background:none;border:0;box-shadow:none;font-weight:800;font-size:11px;color:#14324f;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}.lfl-lbl:before{display:none}
+.tank{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;margin:0 0 10px}.tank h4{margin:0 0 8px;color:var(--navy);font-size:15px;display:flex;justify-content:space-between}
+.tank .tkg{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:12px}.tank .tkres{border-radius:10px;padding:10px 12px;margin-bottom:8px}.tank .tkres.g{background:var(--gbg,#e3f2ea)}.tank .tkres.r{background:#fbe9e7}.tank .tkres.a{background:#fdf0e1}
+.tank .tkres .k{display:block;font-size:11px;font-weight:800;letter-spacing:.5px;color:var(--mute)}.tank .tkres .b{display:block;font-size:26px;font-weight:800;line-height:1.15}.tank .tkres.g .b{color:#1f7a4d}.tank .tkres.r .b{color:#b3261e}.tank .tkres.a .b{color:#8a4f0d}
+.tank .tks{font-size:12.5px;color:#33414e}.tank input[type=range]{width:100%;accent-color:#14324f}.tank tr.lim td{color:#b3261e;font-weight:800}
+@media (max-width:820px){.tpbar{grid-template-columns:1fr 1fr}.tpbar .arr{display:none}.mm .mmb{grid-template-columns:1fr}.mm .mmside{max-height:220px;border-right:0;border-bottom:1px solid var(--line)}.mm .mmap{height:460px}.tank .tkg{grid-template-columns:1fr}}
+`; document.head.appendChild(css);
+
+// ============================== trip state ==============================
+const TR = { dep: "", dest: "", alt: "", alt2: "", etd: "", fl: +PREF.fl || 410, tab: "dep" };
+try { const s = JSON.parse(localStorage.getItem("trip") || "null"); if (s && typeof s === "object") ["dep", "dest", "alt", "alt2", "etd", "fl"].forEach(k => { if (s[k] != null) TR[k] = s[k]; }); } catch (e) {}
+const tripSave = () => { try { localStorage.setItem("trip", JSON.stringify({ dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, etd: TR.etd, fl: TR.fl })); } catch (e) {} };
+const hasTrip = () => !!(TR.dep && TR.dest);
+const ROLES = [["dep", "DEP", "Departure"], ["dest", "DEST", "Destination"], ["alt", "ALT", "Alternate"], ["alt2", "ALT 2", "2nd alternate"]];
+window.tripHashFor = q => { if (!hasTrip()) return null; const L = [TR.dep, TR.dest, TR.alt, TR.alt2].filter(Boolean); const e = parseEtd(TR.etd);
+  return L.join("-") + (e ? "-" + hhmm(e) : "") + (TR.fl ? "-FL" + TR.fl : "") + (M && !NOAC && M.name !== "G500" ? "-" + M.name : NOAC ? "-NONE" : ""); };
+const hashSet = () => { const h = window.tripHashFor(); if (h) try { history.replaceState(null, "", "#" + h); } catch (e) {} };
+
+// resolve a typed airport: U.S. (FAA data) or elsewhere (world list)
+const RES = {};
+async function resolve(q) { q = String(q || "").trim().toUpperCase(); if (!q) return null; if (RES[q]) return RES[q];
+  const lid = lidOf(q); if (lid) { const A = D.apts[lid], c = aptLL(A); return (RES[q] = c ? { q, lid, A, c, id: icaoOfA(A), us: true } : null); }
+  try { await needW(); const w = wOf(q); if (w) { const A = worldA(w), c = aptLL(A); if (c) return (RES[q] = { q, lid: w, A, c, id: w, us: false }); } } catch (e) {}
+  return null; }
+
+// ============================== trip bar ==============================
+const form = $("#f"), aBox = form.querySelector(".a"), apt = $("#apt");
+aBox.style.display = "none";
+aBox.insertAdjacentHTML("beforebegin", `<div id="tpw">
+<div class="tpbar"><label>AIRPORT / DEPARTURE<input id="tp-dep" autocomplete="off" spellcheck="false" placeholder="KTEB, TEB or a name"></label><div class="arr">→</div>
+<label>DESTINATION<input id="tp-dest" autocomplete="off" spellcheck="false" placeholder="optional"></label><label>ALTERNATE<input id="tp-alt" autocomplete="off" spellcheck="false" placeholder="optional"></label>
+<button type="button" class="tpadd" id="tp-add">+ 2nd alternate</button></div>
+<div class="tpbar" id="tp-a2row" hidden style="grid-template-columns:1fr 18px 1fr 1fr auto"><span></span><span></span><span></span><label>2ND ALTERNATE<input id="tp-alt2" autocomplete="off" spellcheck="false"></label><span></span></div>
+<div class="tpopt" id="tp-opt" hidden><span>Departure time <input id="tp-etd" placeholder="now" title="UTC, like 2000Z. Blank means now."></span><span>Cruise <select id="tp-fl">${[...Array(34).keys()].map(i => 180 + i * 10).map(f => `<option value="${f}"${f === +TR.fl ? " selected" : ""}>FL${f}</option>`).join("")}</select></span>
+<button type="button" id="tp-link">🔗 Copy trip link</button><button type="button" id="tp-clr">Clear trip</button></div>
+<div class="tptabs" id="tp-tabs" hidden></div></div>`);
+const inp = k => document.getElementById("tp-" + k);
+const fields = ["dep", "dest", "alt", "alt2"];
+fields.forEach(k => { inp(k).value = TR[k] || ""; });
+inp("etd").value = TR.etd || "";
+if (TR.alt2) inp("a2row").hidden = false;
+inp("add").addEventListener("click", () => { inp("a2row").hidden = false; inp("alt2").focus(); });
+
+// name search under each box (codes work directly)
+let sgEl = null;
+const sgHide = () => { if (sgEl) { sgEl.remove(); sgEl = null; } };
+function sgShow(k) { sgHide(); const q = inp(k).value.trim().toUpperCase(); if (q.length < 3 || lidOf(q)) return;
+  const hits = []; for (const [l, a] of Object.entries(D.apts)) { const t = `${a.n} ${a.c}`.toUpperCase(); if (t.includes(q)) { hits.push([l, a]); if (hits.length >= 7) break; } }
+  if (!hits.length) return; sgEl = document.createElement("div"); sgEl.className = "tpsg";
+  sgEl.innerHTML = hits.map(([l, a]) => `<button type="button" data-id="${esc(a.i || l)}"><b>${esc(a.i || l)}</b> · ${esc(a.n)} · ${esc(a.c)}, ${esc(a.s)}</button>`).join("");
+  inp(k).parentElement.appendChild(sgEl);
+  sgEl.addEventListener("mousedown", e => { const b = e.target.closest("button"); if (!b) return; e.preventDefault(); inp(k).value = b.dataset.id; sgHide(); commit(k); }); }
+let sgT = null;
+fields.forEach(k => { const el = inp(k);
+  el.addEventListener("input", () => { clearTimeout(sgT); sgT = setTimeout(() => sgShow(k), 250); });
+  el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); sgHide(); commit(k); el.blur(); } if (e.key === "Escape") sgHide(); });
+  el.addEventListener("blur", () => setTimeout(() => { sgHide(); if (el.value.trim().toUpperCase() !== (TR[k] || "")) commit(k); }, 150)); });
+inp("etd").addEventListener("change", () => { TR.etd = inp("etd").value.trim().toUpperCase(); inp("etd").value = TR.etd; tripSave(); hashSet(); routeRefresh(); });
+inp("fl").addEventListener("change", () => { TR.fl = +inp("fl").value; PREF.fl = TR.fl; try { prefSave(); } catch (e) {} tripSave(); hashSet(); routeRefresh(); });
+inp("link").addEventListener("click", () => { hashSet(); const u = location.href; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { inp("link").textContent = "✓ Link copied"; setTimeout(() => inp("link").textContent = "🔗 Copy trip link", 1800); }).catch(() => prompt("Trip link", u)); });
+inp("clr").addEventListener("click", () => { ["dest", "alt", "alt2"].forEach(k => { TR[k] = ""; inp(k).value = ""; }); TR.etd = ""; inp("etd").value = ""; inp("a2row").hidden = true; tripSave(); tabsDraw(); show("dep"); routeRefresh(); });
+
+function commit(k) { const v = inp(k).value.trim().toUpperCase(); inp(k).value = v; if (TR[k] === v) return; TR[k] = v; tripSave();
+  if (!TR.dep && k !== "dep") { /* nothing to show yet */ }
+  tabsDraw(); hashSet();
+  if (k === TR.tab || (k === "dep" && !hasTrip()) || !apt.value.trim()) show(v ? k : "dep"); else if (!v && TR.tab === k) show("dep");
+  routeRefresh(); }
+
+const FC = {};
+async function fcatOf(q) { const r = await resolve(q); if (!r) return null; if (FC[q] && Date.now() - FC[q].at < 6e5) return FC[q].v;
+  let v = null; try { if (hasHelper()) { const o = await metarsFor([r.id]); if (o[r.id] && o[r.id].c != null) v = ["VFR", "MVFR", "IFR", "LIFR"][o[r.id].c]; } } catch (e) {}
+  if (!v) try { const m = await metGet(r.A); const g = m && m.now && m.now.g; if (g) { const c = catOf(g); v = ["VFR", "MVFR", "IFR", "LIFR"][c]; } } catch (e) {}
+  FC[q] = { at: Date.now(), v }; return v; }
+function tabsDraw() { const T = inp("tabs"), on = hasTrip(); T.hidden = !on; inp("opt").hidden = !on; document.body.classList.toggle("has-trip", on);
+  if (!on) { T.innerHTML = ""; return; }
+  T.innerHTML = ROLES.filter(([k]) => TR[k]).map(([k, s, n]) => `<button type="button" data-t="${k}" class="${TR.tab === k ? "on" : ""}" title="${n}: show the tiles for ${esc(TR[k])}"><i data-fc="${k}"></i><span class="tg">${s}</span>${esc(TR[k])}</button>`).join("")
+    + `<button type="button" data-t="route" title="Jump to the Route section">Route ▾</button>`;
+  ROLES.forEach(([k]) => { if (TR[k]) fcatOf(TR[k]).then(c => { const i = T.querySelector(`[data-fc="${k}"]`); if (i && c) { i.className = c; i.title = c + " now"; } }); }); }
+inp("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.t === "route") { const s = $('[data-cat="rt"]'); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); return; } show(b.dataset.t); });
+function show(k) { TR.tab = k; const v = TR[k] || ""; const ko = openK && !RKEYS.includes(openK) ? openK : null;
+  inp("tabs").querySelectorAll("button[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === k));
+  if (apt.value.trim().toUpperCase() === v) return; apt.value = v; clearTimeout(ansT); updateAnswers(); if (ko && v) setTimeout(() => toggleCheck(ko), 0); }
+
+// ============================== tiles ==============================
+const RKEYS = ["rmap", "rhz", "rwd", "rtf", "ral", "rdv", "rcmp", "rtw", "rsn"];
+const NEWT = {
+  rmap: ["Route Map", "Route, radar, hazards, winds and airspace", "rt"], rhz: ["Route Hazards", "SIGMETs, G-AIRMETs, PIREPs and TFRs near the route", "rt"],
+  rwd: ["Winds at Cruise", "Wind and temperature along the route", "rt"], rtf: ["Distance, Time & Fuel", "Great circle, time and burn, with the alternate", "rt"],
+  ral: ["Alternate Check", "Is an alternate required, and is yours legal?", "rt"], rdv: ["Diversion Airports", "En route, by runway and weight bearing", "rt"],
+  rcmp: ["Compare Airports", "Departure, destination and alternates side by side", "rt"], rtw: ["Weather at Your Times", "Each TAF read for when you're there", "rt"],
+  rsn: ["Day & Night", "Your times against sunset and twilight", "rt"],
+  rad: ["Radar", "Loop, last hour", "now"], fal: ["Find an Alternate", "Nearby airports you can file, with weather", "ap"], tal: ["Takeoff Alternate", "If you couldn't land back here", "ap"] };
+Object.entries(NEWT).forEach(([k, [n, s, c]]) => { CHK[k] = [n, s]; CATOF[k] = c; });
+const tileHtml = k => `<button type="button" class="ckb" data-check="${k}" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(NEWT[k][0])}</span><span class="cks">${esc(NEWT[k][1])}</span><span class="cka" id="ans-${k}"></span><span class="ckx">Show ▾</span></button>`;
+const checksEl = $("#checks"), firstSec = checksEl.querySelector("section.ckcat");
+firstSec.insertAdjacentHTML("beforebegin", `<section class="ckcat" data-cat="rt" id="rtsec" hidden><h3 class="ckcath">Route</h3><div class="rtnote" id="rtnote"></div><div class="ckgrid">${RKEYS.map(tileHtml).join("")}</div><div class="ckpanel" data-panel="rt"></div></section>`);
+{ const tim = $('[data-check="tim"]'); if (tim) tim.insertAdjacentHTML("beforebegin", tileHtml("rad")); else $('[data-cat="now"] .ckgrid').insertAdjacentHTML("beforeend", tileHtml("rad"));
+  const alt = $('[data-check="alt"]'); if (alt) alt.insertAdjacentHTML("afterend", tileHtml("fal") + tileHtml("tal")); else $('[data-cat="ap"] .ckgrid').insertAdjacentHTML("beforeend", tileHtml("fal") + tileHtml("tal")); }
+Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventListener("click", e => { if (e.target.closest("select, input")) return; toggleCheck(k); }); });
+// keep the Route section above the Briefing columns
+{ const la = layoutApply; layoutApply = function () { la(); const rt = $('[data-cat="rt"]'); if (rt && checksEl.firstElementChild !== rt) checksEl.prepend(rt); }; layoutApply(); }
+WX_KEYS.push("rad", ...RKEYS);
+const card = (kick, body) => `<div class="card"><div class="kick">${esc(kick)}</div>${body}</div>`;
+const tripTitle = () => [TR.dep, TR.dest].filter(Boolean).join(" → ") + (TR.alt ? ` · alternate ${TR.alt}` : "") + (TR.alt2 ? `, ${TR.alt2}` : "");
+RKEYS.forEach(k => { CHECKS[k] = () => { setTimeout(() => routeOpen(k), 0); return card(`ROUTE · ${tripTitle()}`, `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(NEWT[k][0])}</h2><div id="rtbox"><p class="meta">Loading…</p></div>`); }; });
+
+// ============================== shared weather helpers ==============================
+const hasHelper = () => typeof HELPER_URL === "string" && !!HELPER_URL;
+const helper = (path, ms) => hzJson(HELPER_URL + path, ms || 15000);
+// METAR text → the tool's own decoder (wxGroup), so categories match the rest of the page
+function metOfRaw(raw) { const t = String(raw || "").replace(/^(METAR|SPECI)\s+/, "").trim().split(/\s+/); return t.length > 2 ? wxGroup(t.slice(2)) : null; }
+const catName = c => ["VFR", "MVFR", "IFR", "LIFR"][c] || "—";
+const catChip = c => c == null ? `<span class="chip n">no report</span>` : `<span class="chip ${["g", "i", "r", "r"][c]}">${catName(c)}</span>`;
+// bulk METARs and TAFs through the helper (one request for many airports), else nothing
+async function metarsFor(ids) { const out = {}; if (!ids.length || !hasHelper()) return out;
+  for (let i = 0; i < ids.length; i += 60) { try { const j = await helper(`/metar?ids=${ids.slice(i, i + 60).join(",")}`); (Array.isArray(j) ? j : []).forEach(m => { const id = m.icaoId || m.stationId; if (id && !out[id]) out[id] = { raw: m.rawOb || m.raw_text || "", at: m.obsTime ? new Date(typeof m.obsTime === "number" ? m.obsTime * 1000 : m.obsTime) : null }; }); } catch (e) {} }
+  Object.values(out).forEach(m => { m.g = metOfRaw(m.raw); m.c = m.g ? catOf(m.g) : null; }); return out; }
+function tafIss(raw) { const m = /\b(\d{2})(\d{2})(\d{2})Z\b/.exec(raw || ""), n = new Date(); if (!m) return n; let d = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), +m[1], +m[2], +m[3])); if (d - n > 5 * 864e5) d.setUTCMonth(d.getUTCMonth() - 1); return d; }
+async function tafsFor(ids) { const out = {}; if (!ids.length || !hasHelper()) return out;
+  for (let i = 0; i < ids.length; i += 60) { try { const j = await helper(`/taf?ids=${ids.slice(i, i + 60).join(",")}`); (Array.isArray(j) ? j : []).forEach(t => { const id = t.icaoId || t.stationId, raw = String(t.rawTAF || t.raw_text || "").replace(/^TAF\s+(AMD\s+|COR\s+)?/, "").trim();
+    if (id && raw && !out[id]) { const iss = t.issueTime ? new Date(t.issueTime) : tafIss(raw); const P = tafParse(raw, isNaN(iss) ? tafIss(raw) : iss); if (P) out[id] = { raw, P }; } }); } catch (e) {} }
+  return out; }
+// one airport's TAF: the helper first, then the page's own NWS route (tafGet)
+async function tafOne(r) { if (!r) return null; if (hasHelper()) { const o = await tafsFor([r.id]); if (o[r.id]) return o[r.id]; }
+  if (r.A.world) return null; try { const t = await tafGet(r.A); if (t && t.txt) { const P = tafParse(t.txt, t.at); if (P) return { raw: t.txt, P, near: t.near }; } } catch (e) {} return null; }
+// the forecast at a time: prevailing state, and the worst of it and any TEMPO/PROB group then
+const mergeG = (b, n) => { const r = { ...b }; if (n.ws != null) { r.wd = n.wd; r.ws = n.ws; r.wg = n.wg; } if (n.vis != null) r.vis = n.vis; if (n.wx && n.wx.length) r.wx = n.wx; if (n.cl && n.cl.length) { r.cl = n.cl; r.clr = false; } else if (n.clr) { r.cl = []; r.clr = true; } return r; };
+function tafAt(T, t) { if (!T || !T.P) return null; const P = T.P, ms = +t; if (ms < +P.V[0] - 36e5 || ms >= +P.V[1]) return { out: true };
+  const h = P.H.find(x => +x.t <= ms && ms < +x.t + 36e5) || P.H[0]; const st = h.st; let wc = ceilOf(st), wv = st.vis, tk = null;
+  P.G.filter(g => g.b && g.k !== "BECMG" && +g.a <= ms && ms < +g.b).forEach(g => { const m = mergeG(st, g.g), c = ceilOf(m); if (c != null && (wc == null || c < wc)) { wc = c; tk = g.k; } if (m.vis != null && (wv == null || m.vis < wv)) { wv = m.vis; tk = g.k; } });
+  return { st, ceil: ceilOf(st), vis: st.vis, wceil: wc, wvis: wv, tk, c: catOf(st), wc: catOf({ cl: wc != null ? [{ c: "BKN", h: wc }] : [], vis: wv }) }; }
+const visTxt = v => v == null ? "—" : v >= 6 ? "6+ SM" : (v % 1 ? (Math.floor(v) ? Math.floor(v) + " " : "") + ({ .25: "¼", .5: "½", .75: "¾" }[Math.round(v % 1 * 4) / 4] || (v % 1).toFixed(2)) : v) + " SM";
+const ceilTxt = c => c == null ? "no ceiling" : fmt(c) + " ft";
+const wxLine = s => s ? `${s.wd != null && s.ws != null ? (s.wd === "VRB" ? "VRB" : String(s.wd).padStart(3, "0") + "°") + " " + s.ws + (s.wg ? "G" + s.wg : "") + " kt · " : ""}${visTxt(s.vis)} · ${ceilTxt(ceilOf(s))}${s.wx && s.wx.length ? " · " + s.wx.map(w => w.t || w).join(" ") : ""}` : "—";
+
+// alternate filing minimums for the set approach category, best of all approaches (from the FAA entry)
+function altMins(lid) { const x = X(lid), I = x.iap || []; if (!I.length) return { none: true, txt: "No instrument approach", cond: [] };
+  const AL = altParse(x); if (AL.allNA) return { na: true, txt: "Alternate NA", cond: AL.cond };
+  let best = null, std = true, listed = false;
+  I.forEach(([n]) => { const f = AL.forApp(n); if (f.listed) listed = true; if (!f.std) std = false;
+    [...String(f.c).matchAll(/(\d{3,4})-(\d*\s*[¼½¾⅛⅜⅝⅞]?)/g)].forEach(m => { const c = +m[1], v = visN(m[2]); if (!best || c < best.ceil || (c === best.ceil && v < best.vis)) best = { ceil: c, vis: v, txt: `${m[1]}-${m[2].replace(/\s/g, "")}`, app: n }; }); });
+  if (!best) return { na: true, txt: "NA for Cat " + PCAT(), cond: AL.cond };
+  return { ...best, std: std && !listed ? true : std, listed, cond: AL.cond, kind: std ? "Standard" : "Nonstandard" }; }
+const meets = (w, m, worst) => { if (!w || w.out || !m || m.na || m.none) return null; const c = worst ? w.wceil : w.ceil, v = worst ? w.wvis : w.vis; return (c == null || c >= m.ceil) && (v == null || v >= m.vis); };
+// lowest landing minimums (needs mins.js)
+function landMins(lid) { const I = X(lid).iap || []; if (!I.length || !window.G5M) return null; const b = minsLowest(lid, I); return b ? { ceil: b.h.ceil, vis: b.h.v, txt: `${b.h.ceil}-${b.h.vis}`, hat: b.h.hat, app: b.n } : null; }
+
+// airports around a point (or a route) that suit the aircraft: paved runway length, approach, weight bearing at MLW
+function suits(A, minRw) { const L = Math.max(0, ...(A.r || []).map(r => r[1] || 0)); if (L < minRw) return null;
+  if (NOAC) return { len: L, wb: null }; let ok = false; try { ok = A.r.map(analyze).some(a => a.status !== "nodata" && (a.max === ANY || a.max >= MLW)); } catch (e) {} return ok ? { len: L, wb: true } : null; }
+function around(c, R, minRw, skip) { const out = []; for (const [lid, A] of Object.entries(D.apts)) { if (skip && skip.includes(lid)) continue; const p = aptLL(A); if (!p) continue;
+  if (Math.abs(p[0] - c[0]) > R / 60 + .5) continue; const d = nmTo(c, p); if (d > R) continue; const x = X(lid); if (!(x.iap || []).length) continue; const s = suits(A, minRw); if (!s) continue;
+  out.push({ lid, A, c: p, d, id: icaoOfA(A), len: s.len }); } return out.sort((a, b) => a.d - b.d); }
+
+// ============================== route model ==============================
+let RT = null, rtTok = 0;
+const RC = {}; // cover answers for the route tiles (updateAnswers clears every tile, so they are put back)
+function rtAns(k, v) { RC[k] = v; setAns(k, v); }
+async function routeRefresh() { const sec = $("#rtsec"), tok = ++rtTok; Object.keys(RC).forEach(k => delete RC[k]);
+  if (!hasTrip()) { sec.hidden = true; RT = null; RKEYS.forEach(k => setAns(k, null)); if (RKEYS.includes(openK)) closePanel(); return; }
+  sec.hidden = false; RKEYS.forEach(k => rtAns(k, { t: "…", c: "n" }));
+  const [dep, dest, alt, alt2] = await Promise.all([TR.dep, TR.dest, TR.alt, TR.alt2].map(resolve)); if (tok !== rtTok) return;
+  const bad = [[TR.dep, dep], [TR.dest, dest], [TR.alt, alt], [TR.alt2, alt2]].filter(([q, r]) => q && !r).map(([q]) => q);
+  if (!dep || !dest) { $("#rtnote").textContent = `Can't find ${bad.join(", ")}. Check the code.`; RKEYS.forEach(k => rtAns(k, { t: "Check the airports", c: "n" })); RT = null; return; }
+  try { await needX(); } catch (e) {}
+  const p = perf(), dist = nmTo(dep.c, dest.c), n = Math.max(8, Math.min(120, Math.round(dist / 25))), pts = gcLine(dep.c, dest.c, n), step = dist / n;
+  const etd = parseEtd(TR.etd) || new Date(), altR = [alt, alt2].filter(Boolean).map(a => ({ ...a, leg: nmTo(dest.c, a.c) }));
+  RT = { tok, dep, dest, alts: altR, dist, pts, step, p, etd, fl: +TR.fl || 410, comp: 0, bad };
+  timing(RT);
+  $("#rtnote").innerHTML = `${esc(dep.id)} → ${esc(dest.id)} · ${fmt(dist)} NM great circle · ${esc(p.ac)} at ${p.tas} KTAS${p.own.tas ? "" : " (typical; set yours in Customize)"} · FL${RT.fl} · departs ${hhmm(etd)}${parseEtd(TR.etd) ? "" : " (now)"}${bad.length ? ` · can't find ${esc(bad.join(", "))}` : ""}`;
+  covers(RT); }
+function timing(R) { const gs = Math.max(150, R.p.tas + (R.comp || 0)); R.gs = gs; R.ete = R.dist / gs; R.eta = new Date(+R.etd + R.ete * 36e5);
+  R.alts.forEach(a => { a.ete = a.leg / R.p.tas; a.eta = new Date(+R.eta + a.ete * 36e5); }); R.at = along => new Date(+R.etd + along / gs * 36e5); }
+const live = R => R && R.tok === rtTok;
+
+// winds and temperatures at the cruise level along the route (Open-Meteo, pressure levels)
+const LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100];
+const flP = fl => { const h = fl * 100; return h <= 36089 ? 1013.25 * Math.pow(1 - 6.8756e-6 * h, 5.2559) : 226.32 * Math.exp(-(h - 36089) / 20806); };
+const isaT = fl => Math.max(-56.5, 15 - 1.98 * fl / 10);
+function bracket(p) { for (let i = 0; i < LEVELS.length - 1; i++) if (p <= LEVELS[i] && p >= LEVELS[i + 1]) return [LEVELS[i], LEVELS[i + 1]]; return p > 1000 ? [1000, 925] : [150, 100]; }
+const OMW = {};
+async function windsAt(points, fl) { // points: [{c:[lat,lon], t:Date}]
+  const [p1, p2] = bracket(flP(fl)), vars = [p1, p2].flatMap(p => [`wind_speed_${p}hPa`, `wind_direction_${p}hPa`, `temperature_${p}hPa`]).join(",");
+  const key = points.map(p => p.c.map(v => v.toFixed(1)).join(",")).join(";") + "|" + fl; if (OMW[key] && Date.now() - OMW[key].at < 30 * 6e4) return OMW[key].v;
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${points.map(p => p.c[0].toFixed(2)).join(",")}&longitude=${points.map(p => p.c[1].toFixed(2)).join(",")}&hourly=${vars}&wind_speed_unit=kn&forecast_days=3&timezone=UTC`;
+  const r = await fetch(u); if (!r.ok) throw new Error("open-meteo " + r.status); let j = await r.json(); if (!Array.isArray(j)) j = [j];
+  const w = Math.log(flP(fl) / p1) / Math.log(p2 / p1);
+  const v = points.map((p, i) => { const H = j[i] && j[i].hourly; if (!H) return null; const ts = H.time.map(s => Date.parse(s + "Z")); let k = ts.findIndex(t => t > +p.t) - 1; if (k < 0) k = 0;
+    const g = (n, lv) => (H[`${n}_${lv}hPa`] || [])[k]; const uv = lv => { const s = g("wind_speed", lv), d = g("wind_direction", lv); return s == null || d == null ? null : [-s * Math.sin(d * D2R), -s * Math.cos(d * D2R)]; };
+    const a = uv(p1), b = uv(p2); if (!a || !b) return null; const U = a[0] + (b[0] - a[0]) * w, V = a[1] + (b[1] - a[1]) * w, T = g("temperature", p1) + (g("temperature", p2) - g("temperature", p1)) * w;
+    return { u: U, v: V, spd: Math.hypot(U, V), dir: (Math.atan2(-U, -V) * R2D + 360) % 360, t: T, at: ts[k] }; });
+  OMW[key] = { at: Date.now(), v }; return v; }
+async function routeWinds(R) { if (R.W) return R.W; const k = 12, P = [...Array(k).keys()].map(i => { const f = (i + .5) / k, c = gcAt(R.dep.c, R.dest.c, f), nx = gcAt(R.dep.c, R.dest.c, Math.min(1, f + .02)); return { c, f, crs: brgOf(c, nx), along: f * R.dist, t: R.at(f * R.dist) }; });
+  const W = await windsAt(P, R.fl); const rows = P.map((p, i) => { const w = W[i]; if (!w) return { ...p }; const comp = w.u * Math.sin(p.crs * D2R) + w.v * Math.cos(p.crs * D2R); return { ...p, w, comp, isa: w.t - isaT(R.fl) }; });
+  const ok = rows.filter(r => r.w); if (!ok.length) throw new Error("no winds");
+  R.W = { rows, avg: ok.reduce((s, r) => s + r.comp, 0) / ok.length, worst: ok.reduce((m, r) => r.comp < m.comp ? r : m, ok[0]), isa: ok.reduce((s, r) => s + r.isa, 0) / ok.length };
+  R.comp = R.W.avg; timing(R); return R.W; }
+
+// hazards near the route
+async function routeHazards(R) { if (R.HZ) return R.HZ; const H = [], errs = [], pts = gcLine(R.dep.c, R.dest.c, Math.max(8, Math.round(R.dist / 20))), step = R.dist / (pts.length - 1), lim = 50;
+  try { const J = await nwsGet("https://api.weather.gov/aviation/sigmets"); (J.features || []).forEach(f => { const p = f.properties || {}, rings = hzRings(f.geometry); if (!rings.length) return; if (p.end && new Date(p.end) < Date.now()) return;
+      const q = polyToRoute(rings, pts, step); if (q.d > lim) return; const conv = /conv/i.test(p.hazard || "") || /CONVECTIVE/i.test(p.rawAirSigmet || "");
+      H.push({ k: "sig", lv: conv ? "r" : "a", t: `${conv ? "Convective SIGMET" : "SIGMET"}${p.sequence ? " " + p.sequence : ""}`, d: q.d, at: q.at, sub: [p.hazard, p.altitudeLow1 != null || p.altitudeHi1 != null ? `${p.altitudeLow1 != null ? flTxt(p.altitudeLow1) : "SFC"}–${p.altitudeHi1 != null ? flTxt(p.altitudeHi1) : "?"}` : "", p.end ? "until " + hhmm(new Date(p.end)) : ""].filter(Boolean).join(" · "), rings, txt: p.rawAirSigmet || "" }); }); } catch (e) { errs.push("SIGMETs"); }
+  if (hasHelper()) {
+    try { const J = await helper("/gairmet"); const L = Array.isArray(J) ? J : (J.features || []).map(f => ({ ...f.properties, geometry: f.geometry }));
+      const best = {}; L.forEach(g => { const rings = g.coords ? [g.coords.map(c => [+c.lon, +c.lat])] : g.geometry ? hzRings(g.geometry) : []; if (!rings.length || /LINE/i.test(g.geometryType || g.geom || "")) return;
+        const vt = g.validTime ? Date.parse(g.validTime) : null, q = polyToRoute(rings, pts, step); if (q.d > lim) return; const tAt = +R.at(q.at); if (vt != null && Math.abs(vt - tAt) > 2.5 * 36e5) return;
+        const key = `${g.product}|${g.hazard}|${g.tag || ""}`; if (!best[key] || Math.abs(vt - tAt) < Math.abs(best[key].vt - tAt)) best[key] = { g, rings, q, vt }; });
+      Object.values(best).forEach(({ g, rings, q, vt }) => H.push({ k: "gair", lv: "a", t: `G-AIRMET ${String(g.product || "").charAt(0) + String(g.product || "").slice(1).toLowerCase()} · ${String(g.hazard || "").replace(/_/g, " ")}`, d: q.d, at: q.at, sub: [g.base != null || g.top != null ? `${isFinite(+g.base) && g.base !== "" ? flTxt(+g.base) : String(g.base || "SFC")}–${isFinite(+g.top) && g.top !== "" ? flTxt(+g.top) : String(g.top || "?")}` : "", g.due_to || "", vt ? "valid " + hhmm(new Date(vt)) : ""].filter(Boolean).join(" · "), rings })); } catch (e) { errs.push("G-AIRMETs"); }
+    try { const la = R.pts.map(p => p[0]), lo = R.pts.map(p => p[1]), b = [Math.min(...la) - 1, Math.min(...lo) - 1.3, Math.max(...la) + 1, Math.max(...lo) + 1.3];
+      if (b[2] - b[0] <= 40 && b[3] - b[1] <= 40) { const J = await helper(`/pireps?bbox=${b.map(v => v.toFixed(1)).join(",")}`); (Array.isArray(J) ? J : []).map(pirOf).forEach(p => { if (!isFinite(p.lat) || p.s == null || p.s < 2) return;
+        const x = xtOf([p.lat, p.lon], R.dep.c, R.dest.c, R.dist); if (x.off > lim) return; H.push({ k: "pir", lv: p.s >= 3 ? "r" : "a", t: `PIREP · ${p.t}`, d: x.off, at: x.along, sub: `${flTxt(p.fl)} · ${p.ac || "type ?"} · ${hhmm(new Date(p.at))}`, pt: [p.lat, p.lon], txt: p.raw }); }); } } catch (e) { errs.push("PIREPs"); }
+  } else errs.push("G-AIRMETs and PIREPs (helper not set)");
+  try { const T = await tfrFetch(); const by = {}; T.G.forEach(f => { const id = tfrId(f.properties) || f.id || ""; (by[id] = by[id] || []).push(...hzRings(f.geometry)); });
+    Object.entries(by).forEach(([id, rings]) => { const q = polyToRoute(rings, pts, step); if (q.d <= 25) H.push({ k: "tfr", lv: "n", t: `TFR ${id}`, d: q.d, at: q.at, sub: "read the NOTAM for altitudes and times", rings }); }); } catch (e) { errs.push("TFRs"); }
+  H.sort((a, b) => a.at - b.at); R.HZ = { H, errs }; return R.HZ; }
+
+// diversion airports along the route
+function routeDiv(R) { if (R.DV) return R.DV; const lim = +PREF.divW || 50, out = [], skip = [R.dep.lid, R.dest.lid];
+  const la = R.pts.map(p => p[0]), lo = R.pts.map(p => p[1]), B = [Math.min(...la) - 1.2, Math.min(...lo) - 1.6, Math.max(...la) + 1.2, Math.max(...lo) + 1.6];
+  for (const [lid, A] of Object.entries(D.apts)) { if (skip.includes(lid)) continue; const p = aptLL(A); if (!p || p[0] < B[0] || p[0] > B[2] || p[1] < B[1] || p[1] > B[3]) continue;
+    const x = xtOf(p, R.dep.c, R.dest.c, R.dist); if (x.off > lim || x.along < 30 || x.along > R.dist - 30) continue; const s = suits(A, +PREF.divRw || 5000); if (!s || !(X(lid).iap || []).length) continue;
+    out.push({ lid, A, c: p, id: icaoOfA(A), len: s.len, off: x.off, along: x.along, side: x.side }); }
+  out.sort((a, b) => a.along - b.along);
+  // keep the best every ~60 NM so the list stays readable: longest runway in each stretch
+  const keep = []; out.forEach(a => { const last = keep[keep.length - 1]; if (last && a.along - last.along < 60) { if (a.len > last.len) keep[keep.length - 1] = a; } else keep.push(a); });
+  R.DV = keep; return keep; }
+
+// ============================== route covers ==============================
+function miniMap(R, shapes, dots) { // small schematic: route, alternates, shapes near it
+  const all = [...R.pts, ...R.alts.map(a => a.c)], la = all.map(p => p[0]), lo = all.map(p => p[1]), pad = .6, b = [Math.min(...la) - pad, Math.min(...lo) - pad, Math.max(...la) + pad, Math.max(...lo) + pad];
+  const W = 240, H = 74, kx = Math.cos((b[0] + b[2]) / 2 * D2R), sx = W / ((b[3] - b[1]) * kx), sy = H / (b[2] - b[0]), s = Math.min(sx, sy), ox = (W - (b[3] - b[1]) * kx * s) / 2, oy = (H - (b[2] - b[0]) * s) / 2;
+  const P = p => `${(ox + (p[1] - b[1]) * kx * s).toFixed(1)},${(oy + (b[2] - p[0]) * s).toFixed(1)}`;
+  let g = `<svg viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#eef3f8"/>`;
+  (shapes || []).forEach(z => z.rings.forEach(r => { g += `<polygon points="${r.map(q => P([q[1], q[0]])).join(" ")}" fill="${z.f}" stroke="${z.s}" stroke-width="1"/>`; }));
+  g += `<polyline points="${R.pts.map(P).join(" ")}" fill="none" stroke="#14324f" stroke-width="2"/>`;
+  R.alts.forEach(a => g += `<polyline points="${P(R.dest.c)} ${P(a.c)}" fill="none" stroke="#5b2a9a" stroke-width="1.5" stroke-dasharray="3 3"/>`);
+  (dots || []).forEach(d => g += `<circle cx="${P(d.c).split(",")[0]}" cy="${P(d.c).split(",")[1]}" r="2.6" fill="${d.f}"/>`);
+  [[R.dep.c, "#24578f"], [R.dest.c, "#14324f"]].forEach(([c, f]) => { const [x, y] = P(c).split(","); g += `<circle cx="${x}" cy="${y}" r="4" fill="${f}" stroke="#fff" stroke-width="1.5"/>`; });
+  return `<div class="tpmini">${g}</svg></div>`; }
+const sunb = (chips, l1, l2) => `<div class="sunb">${chips || ""}${l1 ? `<div class="sbl" style="color:var(--navy);font-weight:700">${l1}</div>` : ""}${l2 ? `<div class="sbl">${l2}</div>` : ""}</div>`;
+async function covers(R) {
+  // distance, time and fuel (still air first, winds update it)
+  const dtf = () => { const p = R.p, f = R.ete * p.burn, af = R.alts.length ? Math.max(...R.alts.map(a => a.ete)) * p.burn : 0, rs = .75 * p.burn;
+    rtAns("rtf", { t: "", c: "i", h: sunb(`<span class="chip i">${fmt(R.dist)} NM · ${durTxt(R.ete)}</span>`, `${fmt(Math.round(f / 100) * 100)} lb trip fuel`, `${R.alts.length ? `+${fmt(Math.max(...R.alts.map(a => a.leg)))} NM to the alternate · ` : ""}about ${fmt(Math.round((f + af + rs) / 100) * 100)} lb with alternate and 45 min`) }); };
+  dtf();
+  rtAns("rmap", { t: "", c: "i", h: sunb("", "", "") + miniMap(R, [], []) + `<div class="sbl">Tap for the map with radar, hazards, winds and airspace</div>` });
+  // winds
+  routeWinds(R).then(W => { if (!live(R)) return; const a = Math.round(W.avg); rtAns("rwd", { t: "", c: a < -60 ? "a" : "i", h: sunb(`<span class="chip ${a < -60 ? "a" : a >= 0 ? "g" : "i"}">${a >= 0 ? "+" + a + " kt tailwind" : -a + " kt headwind"}</span>`, `FL${R.fl} average · ISA ${W.isa >= 0 ? "+" : "−"}${Math.abs(Math.round(W.isa))}°C`, `worst ${Math.round(Math.abs(W.worst.comp))} kt ${W.worst.comp < 0 ? "head" : "tail"} near ${fmt(W.worst.along)} NM`) }); R.AC = null; dtf(); sunCover(R); times(R); alt(R); })
+    .catch(() => { if (live(R)) rtAns("rwd", { t: "Winds didn't load · tap for details", c: "n" }); times(R); alt(R); });
+  // hazards
+  routeHazards(R).then(Z => { if (!live(R)) return; const H = Z.H, nC = H.filter(h => h.k === "sig" && h.lv === "r").length, nS = H.filter(h => h.k === "sig").length - nC, nG = H.filter(h => h.k === "gair").length, nP = H.filter(h => h.k === "pir").length, nT = H.filter(h => h.k === "tfr").length;
+    const ch = [nC && `<span class="chip r">${nC} conv SIGMET</span>`, nS && `<span class="chip a">${nS} SIGMET</span>`, nG && `<span class="chip a">${nG} G-AIRMET</span>`, nP && `<span class="chip a">${nP} PIREP</span>`, nT && `<span class="chip n">${nT} TFR</span>`].filter(Boolean).join(" ");
+    rtAns("rhz", { t: "", c: nC ? "r" : H.length ? "a" : "g", h: sunb(ch || `<span class="chip g">Nothing within 50 NM</span>`, H[0] ? `${esc(H[0].t)} at ${fmt(H[0].at)} NM` : "", Z.errs.length ? `Not checked: ${esc(Z.errs.join(", "))}` : "SIGMETs, G-AIRMETs, PIREPs and TFRs") });
+    const shapes = H.filter(h => h.rings).map(h => ({ rings: h.rings, f: h.lv === "r" ? "rgba(192,57,43,.25)" : h.k === "tfr" ? "rgba(217,130,43,.25)" : "rgba(74,134,200,.18)", s: h.lv === "r" ? "#c0392b" : h.k === "tfr" ? "#d9822b" : "#4a86c8" }));
+    const top = H.find(h => h.lv === "r") || H[0];
+    rtAns("rmap", { t: "", c: nC ? "r" : H.length ? "a" : "i", h: miniMap(R, shapes, H.filter(h => h.pt).map(h => ({ c: h.pt, f: "#d9822b" }))) + `<div class="sbl">${top ? `<b style="color:${top.lv === "r" ? "#b3261e" : "#8a4f0d"}">${esc(top.t)}</b> at ${fmt(top.at)} NM` : "Nothing near the route"} · tap for the full map</div>` }); })
+    .catch(() => { if (live(R)) rtAns("rhz", { t: "Didn't load · tap for details", c: "n" }); });
+  // diversions
+  try { const L = routeDiv(R); rtAns("rdv", { t: "", c: L.length >= 3 ? "g" : L.length ? "a" : "r", h: sunb(`<span class="chip ${L.length >= 3 ? "g" : "a"}">${L.length} within ${+PREF.divW || 50} NM</span>`, L.slice(0, 6).map(a => esc(a.id)).join(" · "), `runway ${fmt(+PREF.divRw || 5000)}+ ft${NOAC ? "" : ", weight bearing OK at MLW"}`) }); } catch (e) { rtAns("rdv", { t: "Tap for details", c: "n" }); }
+  // compare (flight category now)
+  const all = [["DEP", R.dep], ["DEST", R.dest], ...R.alts.map((a, i) => [i ? "ALT 2" : "ALT", a])];
+  Promise.all(all.map(([, r]) => fcatOf(r.q).catch(() => null))).then(C => { if (!live(R)) return; rtAns("rcmp", { t: "", c: C.some(c => c === "IFR" || c === "LIFR") ? "a" : "i", h: sunb(all.map(([s, r], i) => `<span class="chip ${({ VFR: "g", MVFR: "i", IFR: "r", LIFR: "r" })[C[i]] || "n"}" title="${s}">${esc(r.id)} ${C[i] || "?"}</span>`).join(" "), "", "Flight category now; tap for every check side by side") }); });
+  // sun
+  sunCover(R);
+  // Find an Alternate / Takeoff Alternate use the trip's times: redo them for the airport shown
+  { const l = curLid(); if (l && (l === R.dep.lid || l === R.dest.lid)) [["fal", loadFal], ["tal", loadTal]].filter(([k]) => !tileOff(k)).forEach(([k, f]) => f(D.apts[l], true).then(v => { if (live(R) && curLid() === l) setAns(k, v); }).catch(() => {})); }
+}
+function sunAtTxt(r, t) { const s = sunTimes(t, r.c[0], r.c[1]), day = s.rise && s.set && t >= s.rise && t <= s.set, civ = s.cd && s.ce && t >= s.cd && t <= s.ce; return { s, k: day ? "day" : civ ? "twilight" : "night" }; }
+function sunCover(R) { const a = sunAtTxt(R.dest, R.eta), d = sunAtTxt(R.dep, R.etd);
+  rtAns("rsn", { t: "", c: a.k === "day" && d.k === "day" ? "g" : "i", h: sunb(`<span class="chip ${a.k === "day" ? "g" : a.k === "twilight" ? "a" : "i"}">Arrive ${esc(R.dest.id)} ${hhmm(R.eta)} · ${a.k}</span>`, `Depart ${esc(R.dep.id)} ${hhmm(R.etd)} · ${d.k}`, a.s.set ? `sunset at ${esc(R.dest.id)} ${hhmm(a.s.set)}` : "") }); }
+async function times(R) { const L = [["DEP", R.dep, R.etd], ["DEST", R.dest, R.eta], ...R.alts.map((a, i) => [i ? "ALT 2" : "ALT", a, a.eta])];
+  const T = await Promise.all(L.map(([, r]) => tafOne(r).catch(() => null))); if (!live(R)) return; R.TAF = {}; L.forEach(([s, r], i) => { R.TAF[r.q] = T[i]; });
+  const W = L.map(([s, r, t], i) => ({ s, r, t, w: tafAt(T[i], t) }));
+  const worst = W.reduce((m, x) => x.w && !x.w.out && x.w.wc > (m ? m.w.wc : -1) ? x : m, null);
+  rtAns("rtw", { t: "", c: worst && worst.w.wc >= 2 ? "a" : "i", h: sunb(W.map(x => `<span class="chip ${!x.w || x.w.out ? "n" : ["g", "i", "r", "r"][x.w.wc]}">${esc(x.r.id)} ${hhmm(x.t)} ${!x.w ? "no TAF" : x.w.out ? "past TAF" : catName(x.w.wc)}</span>`).join(" "), "", "TAF at each of your times, including TEMPO") }); }
+async function alt(R) { const A = await altCheck(R).catch(() => null); if (!live(R) || !A) return;
+  const ch = A.req == null ? `<span class="chip n">Destination TAF ?</span>` : A.req ? `<span class="chip a">Alternate required</span>` : `<span class="chip g">Alternate not required</span>`;
+  const a0 = A.alts[0]; const l = a0 ? `${esc(a0.r.id)}: ${a0.ok === true ? "meets" : a0.ok === false ? "below" : "?"} ${esc(a0.m.txt || "")}` : (A.req ? "No alternate entered" : "");
+  rtAns("ral", { t: "", c: A.req && (!a0 || a0.ok === false) ? "r" : A.req && a0 && a0.ok == null ? "a" : a0 && a0.cond ? "a" : "g", h: sunb(ch, l, a0 && a0.ok === false && A.sug ? `try ${esc(A.sug.id)} (${fmt(A.sug.d)} NM)` : "§91.169 1-2-3 rule and filing minimums") }); }
+
+// is an alternate required (§91.169(b)) and are the alternates legal (§91.169(c))
+async function altCheck(R) { if (R.AC) return R.AC; const T = (R.TAF && R.TAF[R.dest.q]) !== undefined ? R.TAF[R.dest.q] : await tafOne(R.dest);
+  let req = null, why = "", win = [];
+  if (T) { for (let t = +R.eta - 36e5; t <= +R.eta + 36e5; t += 36e5 / 2) { const w = tafAt(T, new Date(t)); if (w && !w.out) win.push(w); }
+    if (win.length) { const lc = Math.min(...win.map(w => w.wceil == null ? 1e5 : w.wceil)), lv = Math.min(...win.map(w => w.wvis == null ? 99 : w.wvis)); req = lc < 2000 || lv < 3;
+      why = `Lowest from ${hhmm(new Date(+R.eta - 36e5))} to ${hhmm(new Date(+R.eta + 36e5))}: ${lc >= 1e5 ? "no ceiling" : fmt(lc) + " ft ceiling"}, ${visTxt(lv >= 99 ? null : lv)} (TEMPO included).`; }
+    else why = "The TAF doesn't cover your arrival time."; }
+  else why = R.dest.us ? "No TAF found for the destination or nearby." : "No TAF found.";
+  if (req == null && !T) req = true;
+  const alts = []; for (const a of R.alts) { if (!a.us) { const Ta = (R.TAF && R.TAF[a.q]) !== undefined ? R.TAF[a.q] : await tafOne(a).catch(() => null); alts.push({ r: a, m: { txt: "See the AIP", world: true }, w: tafAt(Ta, a.eta), T: Ta, ok: null }); continue; }
+    const m = altMins(a.lid), Ta = (R.TAF && R.TAF[a.q]) !== undefined ? R.TAF[a.q] : await tafOne(a), w = tafAt(Ta, a.eta);
+    const ok = m.na || m.none ? false : !Ta || !w || w.out ? null : meets(w, m, false), wok = meets(w, m, true);
+    alts.push({ r: a, m, w, T: Ta, ok, wok, cond: (m.cond || []).length ? m.cond : null }); }
+  let sug = null; if (alts.length && alts.every(a => a.ok === false) || (req && !alts.length)) sug = await suggest(R, alts.map(a => a.r.lid)).catch(() => null);
+  R.AC = { req, why, alts, sug, T }; return R.AC; }
+async function suggest(R, skip) { const C = around(R.dest.c, +PREF.altR || 150, +PREF.minRw || 6000, [R.dest.lid, ...skip]).slice(0, 30); if (!C.length) return null;
+  const T = await tafsFor(C.map(c => c.id)); const t = new Date(+R.eta + 30 * 6e4);
+  for (const c of C) { const m = altMins(c.lid); if (m.na || m.none) continue; const w = tafAt(T[c.id], t); if (meets(w, m, true)) return { ...c, m, w }; } return null; }
+
+// ============================== route: opened views ==============================
+const box = () => document.getElementById("rtbox");
+const capNote = t => `<details class="obcv"><summary>How this is worked out</summary><ul>${t.map(x => `<li>${x}</li>`).join("")}</ul></details>`;
+const aw = `<div class="obaw"><b>Awareness only.</b> Rough planning from public data. Not a flight plan, dispatch release or weather briefing.</div>`;
+async function routeOpen(k) { const R = RT, b = box(); if (!b) return;
+  if (!R) { b.innerHTML = SB("n", "ENTER A DESTINATION", "Type a departure and a destination above to see the route checks."); return; }
+  try { await ({ rmap: openMap, rhz: openHz, rwd: openWind, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun })[k](R, b); }
+  catch (e) { if (box()) box().innerHTML = SB("n", "DIDN'T LOAD", "Part of the data for this check didn't load. Try again in a moment.") ; console.warn(e); } }
+
+async function openHz(R, b) { b.innerHTML = `<p class="meta">Checking SIGMETs, G-AIRMETs, PIREPs and TFRs along the route…</p>`; const Z = await routeHazards(R); if (box() !== b) return;
+  const H = Z.H, top = H.find(h => h.lv === "r") || H[0];
+  b.innerHTML = (top ? SB(top.lv === "r" ? "r" : "a", `${H.length} NEAR THE ROUTE · FIRST: ${esc(top.t.toUpperCase())}`, `${esc(top.t)} at ${fmt(top.at)} NM from ${esc(R.dep.id)}, about ${hhmm(R.at(top.at))}. ${esc(top.sub || "")}`) : SB("g", "NOTHING WITHIN 50 NM OF THE ROUTE", "No SIGMETs, G-AIRMETs (at your time), moderate or worse PIREPs, or TFRs found near the great-circle line."))
+    + aw + (Z.errs.length ? `<div class="cap" style="color:#8a4f0d">Not checked: ${esc(Z.errs.join(", "))}.</div>` : "")
+    + (H.length ? `<table class="tpt" style="margin-top:8px"><thead><tr><th>Along route</th><th>What</th><th>Off route</th><th>Your time there</th></tr></thead><tbody>${H.map(h => `<tr><td class="n">${fmt(h.at)} NM</td><td><span class="chip ${h.lv}">${esc(h.t)}</span><div class="meta">${esc(h.sub || "")}</div>${h.txt ? `<details><summary class="meta">Text</summary><pre style="white-space:pre-wrap;font-size:11.5px">${esc(h.txt)}</pre></details>` : ""}</td><td>${h.d < 1 ? "on the route" : fmt(h.d) + " NM"}</td><td>${hhmm(R.at(h.at))}</td></tr>`).join("")}</tbody></table>` : "")
+    + `<div class="links" style="margin-top:8px"><button type="button" class="pill" data-open="rmap" style="font:inherit;font-weight:800;border:1.5px solid var(--navy);border-radius:14px;padding:3px 10px;background:#fff;color:var(--navy);cursor:pointer">Show on the Route Map ›</button><a href="https://aviationweather.gov/gfa/" target="_blank" rel="noopener">AWC Graphical Forecasts ›</a></div>`
+    + capNote(["The route is the great circle from departure to destination. Your actual route will differ, so check a band wider than this.", "SIGMETs: NWS (api.weather.gov), kept when the area comes within 50 NM of the line. G-AIRMETs: the snapshot closest to when you pass that point. PIREPs: moderate or worse in the last 3 hours, within 50 NM. TFRs: within 25 NM; most are far below cruise, so read the NOTAM.", "Times assume a constant ground speed from the winds at cruise."]);
+  b.querySelector("[data-open]").addEventListener("click", () => toggleCheck("rmap")); }
+
+async function openWind(R, b) { b.innerHTML = `<p class="meta">Loading winds aloft along the route…</p>`; const W = await routeWinds(R); if (box() !== b) return;
+  const col = c => c == null ? "#b8c1ca" : c <= -80 ? "#b3261e" : c <= -50 ? "#d9534f" : c < -20 ? "#e8857c" : c < 0 ? "#f0b4ad" : c < 30 ? "#7cc49a" : "#2f9e64";
+  b.innerHTML = SB(W.avg < -60 ? "a" : "i", `${W.avg >= 0 ? Math.round(W.avg) + " KT TAILWIND" : Math.round(-W.avg) + " KT HEADWIND"} ON AVERAGE AT FL${R.fl}`, `Temperature ISA ${W.isa >= 0 ? "+" : "−"}${Math.abs(W.isa).toFixed(0)}°C on average. Worst: ${Math.round(Math.abs(W.worst.comp))} kt ${W.worst.comp < 0 ? "headwind" : "tailwind"} near ${fmt(W.worst.along)} NM. Ground speed about ${fmt(R.gs)} kt at ${R.p.tas} KTAS.`)
+    + `<div class="tpwb">${W.rows.map(r => `<i style="background:${col(r.comp)}" title="${fmt(r.along)} NM">${r.comp == null ? "?" : (r.comp > 0 ? "+" : "") + Math.round(r.comp)}</i>`).join("")}</div><div class="meta" style="display:flex;justify-content:space-between"><span>${esc(R.dep.id)}</span><span>wind component along the route, kt (+ tailwind)</span><span>${esc(R.dest.id)}</span></div>`
+    + `<table class="tpt" style="margin-top:8px"><thead><tr><th>Along</th><th>Time</th><th>Wind</th><th>Component</th><th>Temp</th><th>ISA</th></tr></thead><tbody>${W.rows.map(r => r.w ? `<tr><td class="n">${fmt(r.along)} NM</td><td>${hhmm(r.t)}</td><td>${String(Math.round(r.w.dir / 10) * 10).padStart(3, "0")}° ${Math.round(r.w.spd)} kt</td><td class="n">${r.comp > 0 ? "+" : ""}${Math.round(r.comp)}</td><td class="n">${Math.round(r.w.t)}°C</td><td class="n">${r.isa >= 0 ? "+" : ""}${Math.round(r.isa)}</td></tr>` : `<tr><td class="n">${fmt(r.along)} NM</td><td colspan="5" class="meta">no data</td></tr>`).join("")}</tbody></table>`
+    + `<div class="meta" style="margin-top:6px">Change the cruise level in the trip bar (now FL${R.fl}).</div>`
+    + capNote(["Model winds and temperatures (Open-Meteo, from NOAA GFS and other models) at 12 points on the great circle, for the hour you'd pass each point, at the pressure level for your flight level (interpolated between standard levels).", "Component is the wind along the route's direction there: negative is a headwind.", "Not the official winds aloft forecast (FB). Your flight planning service's winds are better for fuel."]); }
+
+function openDtf(R, b) { const p = R.p, f = R.ete * p.burn, L = R.alts.map(a => ({ a, f: a.ete * p.burn })), af = L.length ? Math.max(...L.map(x => x.f)) : 0, rs = .75 * p.burn, tot = f + af + rs;
+  b.innerHTML = SB("i", `${fmt(R.dist)} NM · ${durTxt(R.ete)} · ABOUT ${fmt(Math.round(f / 100) * 100)} LB`, `At ${p.tas} KTAS${R.W ? ` with a ${Math.round(R.comp) >= 0 ? Math.round(R.comp) + " kt tailwind" : -Math.round(R.comp) + " kt headwind"} on average` : " in still air (winds didn't load)"} and ${fmt(p.burn)} lb/h. Departs ${hhmm(R.etd)}, arrives ${hhmm(R.eta)}.`)
+    + `<div class="tpk"><div><b>${fmt(R.dist)} NM</b>great circle</div><div><b>${durTxt(R.ete)}</b>en route</div><div><b>${fmt(R.gs)} kt</b>ground speed</div><div><b>${fmt(Math.round(f / 100) * 100)} lb</b>trip fuel</div>${L.map(x => `<div><b>+${fmt(x.a.leg)} NM</b>to ${esc(x.a.id)} · ${durTxt(x.a.ete)} · ${fmt(Math.round(x.f / 100) * 100)} lb</div>`).join("")}<div><b>${fmt(Math.round(rs / 100) * 100)} lb</b>45 min reserve</div><div><b>${fmt(Math.round(tot / 100) * 100)} lb</b>trip + alternate + 45 min</div></div>`
+    + `<div class="meta">${esc(p.ac)} numbers: ${p.tas} KTAS${p.own.tas ? "" : " (typical)"}, ${fmt(p.burn)} lb/h${p.own.burn ? "" : " (typical)"}. Set your own in Customize › Trip and planning.</div>` + aw
+    + capNote(["Distance is the great circle; airways and SIDs/STARs add distance.", "Time uses one average ground speed: true airspeed plus the average wind component at cruise. No climb, descent, taxi or holding allowance.", "Fuel is time × one burn rate. The 45-minute reserve is the §91.167 IFR reserve at normal cruise. Use your flight planning service or AFM for real numbers."]); }
+
+async function openAlt(R, b) { b.innerHTML = `<p class="meta">Reading the TAFs…</p>`; R.AC = null; const A = await altCheck(R); if (box() !== b) return;
+  const req = A.req == null ? SB("n", "DESTINATION FORECAST NOT FOUND", esc(A.why)) : A.req ? SB("a", `ALTERNATE REQUIRED AT ${esc(R.dest.id)}`, `${esc(A.why)} §91.169: needed unless, from 1 hour before to 1 hour after arrival, the ceiling is at least 2,000 ft and visibility at least 3 SM.`) : SB("g", `ALTERNATE NOT REQUIRED AT ${esc(R.dest.id)}`, `${esc(A.why)} That meets 2,000 ft and 3 SM (the 1-2-3 rule). You can still file one.`);
+  const rows = A.alts.map(a => `<tr><td><b>${esc(a.r.id)}</b><div class="meta">${fmt(a.r.leg)} NM from ${esc(R.dest.id)} · ETA ${hhmm(a.r.eta)}</div></td><td>${a.m.none ? `<span class="chip a">No approach</span><div class="meta">needs basic VFR from the MEA (§91.169(c)(2))</div>` : a.m.na ? `<span class="chip r">NA</span>` : `<span class="chip ${a.m.std ? "g" : "a"}">${esc(a.m.kind || "")} ${esc(a.m.txt || "")}</span>${a.m.world ? `<div class="meta">outside the U.S.</div>` : `<div class="meta">${esc(a.m.app ? apShort(a.m.app) + " " + ((a.m.app.match(/RWY\s+(\S+)/i) || [])[1] || "") : "")} · Cat ${PCAT()}</div>`}`}${a.cond ? `<div class="meta" style="color:#8a4f0d">${a.cond.map(c => esc(c.t)).join("<br>")}</div>` : ""}</td>
+    <td>${!a.w ? `<span class="chip n">no TAF</span>` : a.w.out ? `<span class="chip n">past the TAF</span>` : a.ok == null ? `${catChip(a.w.c)}<div class="meta">${esc(wxLine(a.w.st))}</div>` : `<span class="chip ${a.ok ? (a.wok ? "g" : "a") : "r"}">${a.ok ? (a.wok ? "Meets" : "Meets, TEMPO below") : "Below"}</span><div class="meta">${esc(wxLine(a.w.st))}</div>`}</td></tr>`).join("");
+  b.innerHTML = req + aw + (A.alts.length ? `<table class="tpt" style="margin-top:8px"><thead><tr><th>Alternate</th><th>Filing minimums</th><th>Forecast at ETA</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="meta">No alternate entered. Add one in the trip bar.</p>`)
+    + (A.sug ? `<div class="sbn g" style="margin-top:10px"><span class="kl">MEETS ITS FILING MINIMUMS AT YOUR TIME</span><span class="big">${esc(A.sug.id)} · ${fmt(A.sug.d)} NM FROM ${esc(R.dest.id)}</span><span class="sub">${esc(A.sug.A.n)}. Files at ${esc(A.sug.m.txt)} (${esc(A.sug.m.kind)}); forecast ${esc(wxLine(A.sug.w.st))}. <a href="#" data-useal="${esc(A.sug.id)}">Use as alternate</a></span></div>` : "")
+    + (A.T ? `<details style="margin-top:8px"><summary class="meta">${esc(R.dest.id)} TAF</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(A.T.raw)}</pre></details>` : "")
+    + capNote([`Category ${PCAT()} from Customize. Filing minimums come from the FAA Alternate Minimums pages (same reading as the Alternate Minimums tile): the lowest that applies over the airport's approaches.`, "Meets means the TAF's prevailing ceiling and visibility at your ETA are at or above those minimums; TEMPO and PROB groups are shown separately.", "Part 91 rules. Part 135 and 91K operators use their OpSpecs, which can differ. The Find an Alternate tile shows every airport nearby."]);
+  const u = b.querySelector("[data-useal]"); if (u) u.addEventListener("click", e => { e.preventDefault(); useAlt(u.dataset.useal); }); }
+function useAlt(id) { const k = !TR.alt ? "alt" : !TR.alt2 ? "alt2" : "alt"; inp(k).value = id; if (k === "alt2") inp("a2row").hidden = false; commit(k); }
+
+function openDiv(R, b) { const L = routeDiv(R);
+  b.innerHTML = SB(L.length >= 3 ? "g" : "a", `${L.length} DIVERSION AIRPORT${L.length === 1 ? "" : "S"} WITHIN ${+PREF.divW || 50} NM OF THE ROUTE`, `Paved runway ${fmt(+PREF.divRw || 5000)} ft or longer, an instrument approach${NOAC ? "" : `, and weight bearing that takes the ${esc(M.name)} at MLW`}. The best one in each 60 NM stretch.`) + aw
+    + `<table class="tpt" style="margin-top:8px"><thead><tr><th>Airport</th><th>Along / off route</th><th>Longest runway</th><th>Now</th></tr></thead><tbody>${L.map(a => `<tr data-go="${esc(a.id)}"><td><b>${esc(a.id)}</b><div class="meta">${esc(a.A.n)}, ${esc(a.A.s)}</div></td><td>${fmt(a.along)} NM · ${fmt(a.off)} NM ${a.side === "L" ? "left" : "right"}</td><td>${fmt(a.len)} ft</td><td data-wx="${esc(a.id)}"><span class="meta">…</span></td></tr>`).join("")}</tbody></table>`
+    + `<div class="meta" style="margin-top:6px">Tap a row to open that airport's checks in a new tab.</div>`
+    + capNote(["From the tool's FAA data: every U.S. airport within the distance of the great circle, at least 30 NM from each end.", "Weight bearing uses the same pavement check as the Weight Bearing tile, at max landing weight.", "Weather is the latest METAR (through the helper)."]);
+  b.querySelectorAll("[data-go]").forEach(r => r.addEventListener("click", () => window.open(location.pathname + "#" + r.dataset.go + (M && !NOAC ? "-" + M.name : ""), "_blank")));
+  const Mx = await_(metarsFor(L.map(a => a.id))); Mx.then(W => L.forEach(a => { const c = b.querySelector(`[data-wx="${a.id}"]`); if (!c) return; const m = W[a.id]; c.innerHTML = m ? `${catChip(m.c)} <span class="meta">${esc(wxLine(m.g))}</span>` : `<span class="meta">${hasHelper() ? "no report" : "helper not set"}</span>`; })); }
+const await_ = p => p.catch(() => ({}));
+
+async function openCmp(R, b) { const L = [["DEP", R.dep, R.etd], ["DEST", R.dest, R.eta], ...R.alts.map((a, i) => [i ? "ALT 2" : "ALT", a, a.eta])];
+  b.innerHTML = `<p class="meta">Loading each airport…</p>`; const tmo = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]); try { await tmo(needM(), 8000); } catch (e) {}
+  const D0 = await Promise.all(L.map(async ([s, r, t]) => { const o = { s, r, t }; try { const H = hasHelper() ? await metarsFor([r.id]) : {}; if (H[r.id] && H[r.id].g) o.g = H[r.id].g; else { o.m = await tmo(metGet(r.A), 8000); o.g = o.m && o.m.now && o.m.now.g; } } catch (e) {} o.w = tafAt(await tmo(tafOne(r), 9000).catch(() => null), t);
+    if (r.us) { const x = X(r.lid); o.lm = landMins(r.lid); o.am = altMins(r.lid); o.wb = wbAnswer(r.A); o.tw = towerText(x); try { o.q = quickAnswers(r.A, r.lid); } catch (e) {} } return o; })); if (box() !== b) return;
+  const cell = f => D0.map(o => `<td>${f(o)}</td>`).join("");
+  const row = (n, f) => `<tr><td><b>${n}</b></td>${cell(f)}</tr>`;
+  b.innerHTML = `<div style="overflow-x:auto"><table class="tpt"><thead><tr><th></th>${D0.map(o => `<th>${o.s} <b style="color:#fff;font-size:13px">${esc(o.r.id)}</b><div style="font-weight:600">${hhmm(o.t)}</div></th>`).join("")}</tr></thead><tbody>`
+    + row("Now", o => o.g ? `${catChip(catOf(o.g))}<div class="meta">${esc(wxLine(o.g))}</div>` : `<span class="meta">no METAR</span>`)
+    + row("Best runway now", o => { const w = o.g && rwyWindBest(o.r.A, o.g); return w ? `RWY ${esc(w.nm)}<div class="meta">${w.html}</div>` : `<span class="meta">calm or no wind</span>`; })
+    + row("TAF at your time", o => !o.w ? `<span class="meta">no TAF</span>` : o.w.out ? `<span class="meta">past the TAF</span>` : `${catChip(o.w.c)}${o.w.wc > o.w.c ? ` <span class="chip a">${esc(o.w.tk || "TEMPO")} ${catName(o.w.wc)}</span>` : ""}<div class="meta">${esc(wxLine(o.w.st))}</div>`)
+    + row("Lowest approach", o => o.lm ? `${esc(apShort(o.lm.app))} ${esc((o.lm.app.match(/RWY\s+(\S+)/i) || [])[1] || "")}<div class="meta">${o.lm.hat} ft HAT (${esc(o.lm.txt)}) · Cat ${PCAT()}</div>` : `<span class="meta">${o.r.us ? "none" : "U.S. only"}</span>`)
+    + row("File as alternate", o => o.am ? (o.am.none ? `<span class="chip a">no approach</span>` : o.am.na ? `<span class="chip r">NA</span>` : `<span class="chip ${o.am.std ? "g" : "a"}">${esc(o.am.txt)}</span>${(o.am.cond || []).length ? `<div class="meta" style="color:#8a4f0d">${esc(o.am.cond[0].t)}</div>` : ""}`) : `<span class="meta">U.S. only</span>`)
+    + row("Pavement", o => o.wb ? `<span class="chip ${o.wb.c}">${o.wb.t}</span>` : `<span class="meta">U.S. only</span>`)
+    + row("Longest runway", o => fmt(Math.max(...(o.r.A.r || []).map(r => r[1] || 0))) + " ft")
+    + row("Tower", o => o.tw ? esc(o.tw) : `<span class="meta">${o.r.us ? "no tower" : "—"}</span>`)
+    + row("Customs", o => o.q && o.q.cus ? `<span class="chip ${o.q.cus.c}">${o.q.cus.t}</span>` : `<span class="meta">—</span>`)
+    + `</tbody></table></div>` + `<div class="meta" style="margin-top:6px">Tap a tab above (DEP, DEST, ALT) to open every check for that airport.</div>` + aw; }
+
+async function openTimes(R, b) { b.innerHTML = `<p class="meta">Reading the TAFs…</p>`; const L = [["DEP", R.dep, R.etd, "departure"], ["DEST", R.dest, R.eta, "arrival"], ...R.alts.map((a, i) => [i ? "ALT 2" : "ALT", a, a.eta, "arrival if you go on to the alternate"])];
+  const T = await Promise.all(L.map(([, r]) => tafOne(r).catch(() => null))); if (box() !== b) return;
+  b.innerHTML = `<table class="tpt"><thead><tr><th>Airport</th><th>Your time</th><th>Prevailing</th><th>TEMPO / PROB</th></tr></thead><tbody>${L.map(([s, r, t, n], i) => { const w = tafAt(T[i], t);
+      return `<tr><td>${s} <b>${esc(r.id)}</b></td><td>${hhmm(t)}<div class="meta">${n}</div></td><td>${!w ? `<span class="meta">no TAF${r.us ? "" : " (U.S. TAFs need the helper elsewhere)"}</span>` : w.out ? `<span class="meta">outside the TAF period</span>` : `${catChip(w.c)}<div class="meta">${esc(wxLine(w.st))}</div>`}</td><td>${w && !w.out && w.tk ? `<span class="chip a">${esc(w.tk)} ${catName(w.wc)}</span><div class="meta">${visTxt(w.wvis)} · ${ceilTxt(w.wceil)}</div>` : `<span class="meta">none</span>`}</td></tr>`; }).join("")}</tbody></table>`
+    + `<div class="meta" style="margin-top:6px">Times from the trip bar's departure time${parseEtd(TR.etd) ? "" : " (now)"} and the estimated time en route.</div>`
+    + L.map(([s, r], i) => T[i] ? `<details><summary class="meta">${esc(r.id)} TAF${T[i].near ? " (from " + esc(T[i].near.id) + ")" : ""}</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(T[i].raw)}</pre></details>` : "").join("") + aw; }
+
+function openSun(R, b) { const L = [["Depart", R.dep, R.etd], ["Arrive", R.dest, R.eta], ...R.alts.map(a => ["Alternate", a, a.eta])];
+  b.innerHTML = `<table class="tpt"><thead><tr><th></th><th>Time</th><th>Light</th><th>Sunrise / sunset</th><th>Civil twilight</th></tr></thead><tbody>${L.map(([n, r, t]) => { const a = sunAtTxt(r, t);
+      return `<tr><td>${n} <b>${esc(r.id)}</b></td><td>${hhmm(t)}</td><td><span class="chip ${a.k === "day" ? "g" : a.k === "twilight" ? "a" : "i"}">${a.k}</span></td><td>${a.s.rise ? hhmm(a.s.rise) : "—"} / ${a.s.set ? hhmm(a.s.set) : "—"}</td><td>${a.s.cd ? hhmm(a.s.cd) : "—"} / ${a.s.ce ? hhmm(a.s.ce) : "—"}</td></tr>`; }).join("")}</tbody></table>`
+    + `<div class="meta" style="margin-top:6px">Times in Zulu. Night for logging and currency (14 CFR 1.1) is from the end of evening civil twilight to the start of morning civil twilight. The Time tile shows local times.</div>`; }
+
+// ============================== master map (Leaflet, loaded on first use) ==============================
+const loadOnce = {}; function needJs(src, css) { if (loadOnce[src]) return loadOnce[src];
+  return (loadOnce[src] = new Promise((ok, no) => { if (css) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = css; document.head.appendChild(l); }
+    const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => { delete loadOnce[src]; no(new Error(src)); }; document.head.appendChild(s); })); }
+const needL = () => window.L ? Promise.resolve() : needJs("leaflet/leaflet.js", "leaflet/leaflet.css");
+const needAS = () => window.G5AIRSPACE ? Promise.resolve() : needJs("airspace.js");
+const FAAT = s => `https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/${s}/MapServer/tile/{z}/{y}/{x}`;
+const BASES = { light: ["Streets", "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap contributors © CARTO" }],
+  dark: ["Dark", "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap contributors © CARTO" }],
+  topo: ["Terrain", "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { subdomains: "abc", maxZoom: 17, attribution: "© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)" }],
+  sat: ["Satellite photo", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, attribution: "Imagery © Esri, Maxar, Earthstar Geographics" }],
+  vfr: ["VFR Sectional", FAAT("VFR_Sectional"), { maxZoom: 14, maxNativeZoom: 12, attribution: "FAA Aeronautical Information Services" }],
+  ifrh: ["IFR High", FAAT("IFR_High"), { minZoom: 4, maxZoom: 11, minNativeZoom: 5, maxNativeZoom: 9, attribution: "FAA Aeronautical Information Services" }] };
+const RDR_FR = ["-m55m", "-m50m", "-m45m", "-m40m", "-m35m", "-m30m", "-m25m", "-m20m", "-m15m", "-m10m", "-m05m", ""];
+const rdrUrl = f => `https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${f}/{z}/{x}/{y}.png`;
+const rdrTime = i => { const t = new Date(Math.floor((Date.now() - 4 * 6e4) / 3e5) * 3e5 - (RDR_FR.length - 1 - i) * 3e5); return t; };
+const GAC = { IFR: "#a03fa0", MT_OBSC: "#a0522d", "TURB-HI": "#d9822b", "TURB-LO": "#e0a050", ICE: "#2a7ab8", FZLVL: "#2a7ab8", M_FZLVL: "#2a7ab8", LLWS: "#8a4f0d", SFC_WND: "#8a4f0d" };
+const ST = { d: ["s-d", "live"], w: ["s-w", "helper"], k: ["s-k", "needs key"], l: ["s-l", "coming"], x: ["s-x", "paid feed"] };
+const toLL = r => r.map(([lo, la]) => [la, lo]);
+const barb = (dir, spd) => `<svg width="26" height="26" viewBox="-13 -13 26 26"><g transform="rotate(${dir + 180})"><line x1="0" y1="9" x2="0" y2="-9" stroke="#14324f" stroke-width="2"/><path d="M-4 -4 L0 -10 L4 -4" fill="none" stroke="#14324f" stroke-width="2"/></g></svg>${Math.round(spd)}`;
+
+// Layer list. make(ctx) returns a Leaflet layer (or a promise of one). st: live / helper / key / coming / paid.
+function layerDefs(ctx) { const R = ctx.R, D0 = [];
+  const add = (key, grp, label, st, sw, make, note) => D0.push({ key, grp, label, st, sw, make, note });
+  add("radar", "Weather", "Radar (U.S. NEXRAD)", "d", "#2f9e64", c => radarLayer(c), "Iowa Environmental Mesonet, 5-minute mosaic, last hour");
+  add("sat", "Weather", "Satellite infrared (GOES East)", "d", "#8b98a5", () => L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/nrt/GOES-East_ABI_Band13_Clean_Infrared_v0_NRT_ZENJPEG/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.jpg`, { maxNativeZoom: 7, opacity: .55, attribution: "NASA GIBS" }), "NASA GIBS, about 10 minutes old. Experimental");
+  add("sig", "Weather", "SIGMETs", "d", "#c0392b", () => sigLayer(), "NWS (api.weather.gov), current");
+  add("gair", "Weather", "G-AIRMETs", "w", "#a03fa0", c => gairLayer(c), "AWC through your helper. Pick the time below");
+  add("pir", "Weather", "PIREPs (last 3 hours)", "w", "#d9822b", c => pirLayer(c), "AWC through your helper, in the map view");
+  add("met", "Weather", "METARs (flight category)", "w", "#4a86c8", c => metLayer(c), "AWC through your helper, in the map view");
+  add("spc", "Weather", "Convective outlook (SPC Day 1)", "w", "#e0a050", () => spcLayer(), "Storm Prediction Center through your helper");
+  if (R) add("wind", "Weather", `Winds at FL${R.fl}`, "d", "#14324f", () => windLayer(R), "Open-Meteo model winds along the route");
+  add("tfr", "Airspace", "TFRs", "d", "#d9822b", () => tfrLayer(), "FAA TFR list (directly, else your helper)");
+  add("artcc", "Airspace", "ARTCC / FIR boundaries", "d", "#5b2a9a", c => artccLayer(c), "Approximate outlines from VATSIM (CC BY-SA 4.0). Not for navigation");
+  if (R) { add("route", "Trip", "Route and alternates", "d", "#14324f", () => routeLayer(R)); add("div", "Trip", "Diversion airports", "d", "#2f9e64", () => divLayer(R)); }
+  (ctx.extra || []).forEach(x => D0.push(x));
+  add("ice", "Coming later", "Icing (CIP/FIP)", "l", "#2a7ab8", null, "AWC grids; needs image tiles the helper can't make yet. See aviationweather.gov/icing");
+  add("turb", "Coming later", "Turbulence (GTG)", "l", "#d9822b", null, "AWC grids. See aviationweather.gov/turbulence");
+  add("gfa", "Coming later", "GFA clouds and weather", "l", "#4a86c8", null, "See aviationweather.gov/gfa");
+  add("prog", "Coming later", "Prog charts", "l", "#5b6b7a", null, "See aviationweather.gov/progchart");
+  add("ltg", "Coming later", "Lightning", "x", "#e0a050", null, "No free live feed; needs a paid source");
+  return D0; }
+
+function radarLayer(c) { const G = L.layerGroup(), F = RDR_FR.map((f, i) => L.tileLayer(rdrUrl(f), { opacity: i === RDR_FR.length - 1 ? .7 : 0, maxNativeZoom: 8, attribution: "NEXRAD: Iowa Environmental Mesonet" }));
+  F.forEach(l => G.addLayer(l)); G.frames = F; G.ix = F.length - 1; G.setFrame = i => { F.forEach((l, j) => l.setOpacity(j === i ? .7 : 0)); G.ix = i; if (c.onFrame) c.onFrame(i); }; return G; }
+async function sigLayer() { const J = await nwsGet("https://api.weather.gov/aviation/sigmets"), G = L.layerGroup();
+  (J.features || []).forEach(f => { const p = f.properties || {}; if (p.end && new Date(p.end) < Date.now()) return; const conv = /conv/i.test(p.hazard || "") || /CONVECTIVE/i.test(p.rawAirSigmet || "");
+    hzRings(f.geometry).forEach(r => { if (r.length < 3) return; L.polygon(toLL(r), { color: conv ? "#c0392b" : "#d9534f", weight: 2, fillOpacity: .12, dashArray: conv ? null : "5 4" }).bindPopup(`<b>${conv ? "Convective SIGMET" : "SIGMET"} ${esc(p.sequence || "")}</b><br>${esc(p.hazard || "")}${p.end ? " · until " + hhmm(new Date(p.end)) : ""}<pre style="white-space:pre-wrap;font-size:11px;max-width:320px">${esc(p.rawAirSigmet || "")}</pre>`).addTo(G); }); });
+  return G; }
+async function gairLayer(c) { const J = await helper("/gairmet"), L0 = Array.isArray(J) ? J : (J.features || []).map(f => ({ ...f.properties, geometry: f.geometry }));
+  const times = [...new Set(L0.map(g => g.validTime).filter(Boolean))].sort(), want = +(c.gaT || c.when || new Date()); let pick = times[0];
+  times.forEach(t => { if (Math.abs(Date.parse(t) - want) < Math.abs(Date.parse(pick) - want)) pick = t; });
+  const G = L.layerGroup(); G.times = times; G.pick = pick;
+  L0.filter(g => !pick || g.validTime === pick).forEach(g => { const rings = g.coords ? [g.coords.map(q => [+q.lon, +q.lat])] : g.geometry ? hzRings(g.geometry) : []; const col = GAC[g.hazard] || "#5b6b7a";
+    const pop = `<b>G-AIRMET ${esc(String(g.product || ""))} · ${esc(String(g.hazard || "").replace(/_/g, " "))}</b><br>${g.base != null || g.top != null ? `${esc(String(g.base ?? "SFC"))}–${esc(String(g.top ?? "?"))} · ` : ""}${esc(g.due_to || "")}<br>valid ${pick ? hhmm(new Date(pick)) : ""}`;
+    rings.forEach(r => { if (r.length < 2) return; (/LINE/i.test(g.geometryType || "") ? L.polyline(toLL(r), { color: col, weight: 2, dashArray: "4 4" }) : L.polygon(toLL(r), { color: col, weight: 1.5, fillOpacity: .12 })).bindPopup(pop).addTo(G); }); });
+  return G; }
+const viewBox = m => { const b = m.getBounds(); let s = Math.max(-89, b.getSouth()), w = Math.max(-180, b.getWest()), n = Math.min(89, b.getNorth()), e = Math.min(180, b.getEast());
+  const cy = (s + n) / 2, cx = (w + e) / 2; if (n - s > 38) { s = cy - 19; n = cy + 19; } if (e - w > 38) { w = cx - 19; e = cx + 19; } return [s, w, n, e].map(v => v.toFixed(1)).join(","); };
+async function pirLayer(c) { const J = await helper(`/pireps?bbox=${viewBox(c.map)}`), G = L.layerGroup();
+  (Array.isArray(J) ? J : []).map(pirOf).forEach(p => { if (!isFinite(p.lat) || !isFinite(p.lon)) return; const col = p.sym === "w" ? "#7a1f6c" : p.sym === "i" ? (p.i >= 2 ? "#2f6fb8" : "#a9c8ec") : p.sym === "t" ? (p.i >= 3 ? "#c0392b" : p.i === 2 ? "#d9822b" : p.i === 1 ? "#f0c27f" : "#9aa5b0") : "#9aa5b0";
+    L.circleMarker([p.lat, p.lon], { radius: p.s >= 2 ? 6 : 4, color: "#fff", weight: 1, fillColor: col, fillOpacity: .95 }).bindPopup(`<b>${esc(p.t)}</b> · ${flTxt(p.fl)} · ${esc(p.ac || "")} · ${hhmm(new Date(p.at))}<pre style="white-space:pre-wrap;font-size:11px;max-width:300px">${esc(p.raw)}</pre>`).addTo(G); });
+  return G; }
+async function metLayer(c) { const J = await helper(`/metars?bbox=${viewBox(c.map)}`), G = L.layerGroup(), CC = ["#2f9e64", "#4a86c8", "#c0392b", "#a03fa0"];
+  (Array.isArray(J) ? J : []).forEach(m => { if (!isFinite(+m.lat)) return; const g = metOfRaw(m.rawOb), k = g ? catOf(g) : null;
+    L.circleMarker([+m.lat, +m.lon], { radius: 5, color: "#fff", weight: 1, fillColor: k == null ? "#9aa5b0" : CC[k], fillOpacity: .95 }).bindPopup(`<b>${esc(m.icaoId || "")}</b> ${catName(k)}<br><span style="font-family:ui-monospace,monospace;font-size:11px">${esc(m.rawOb || "")}</span>`).addTo(G); });
+  return G; }
+async function spcLayer() { const J = await helper("/spc"); return L.geoJSON(J, { style: f => ({ color: f.properties.stroke || "#e0a050", fillColor: f.properties.fill || "#e0a050", weight: 1, fillOpacity: .25 }), onEachFeature: (f, l) => l.bindPopup(`<b>SPC Day 1: ${esc(f.properties.LABEL2 || f.properties.LABEL || "")}</b><br>valid ${esc(String(f.properties.VALID || ""))} to ${esc(String(f.properties.EXPIRE || ""))}`) }); }
+async function windLayer(R) { const W = await routeWinds(R), G = L.layerGroup();
+  W.rows.forEach(r => { if (!r.w) return; L.marker(r.c, { icon: L.divIcon({ className: "wbarb", html: barb(r.w.dir, r.w.spd), iconSize: [30, 38], iconAnchor: [15, 13] }) }).bindPopup(`${String(Math.round(r.w.dir / 10) * 10).padStart(3, "0")}° ${Math.round(r.w.spd)} kt · ${Math.round(r.w.t)}°C (ISA ${r.isa >= 0 ? "+" : ""}${Math.round(r.isa)}) · ${hhmm(r.t)}`).addTo(G); });
+  return G; }
+async function tfrLayer() { const T = await tfrFetch(), G = L.layerGroup(); T.G.forEach(f => { const id = tfrId(f.properties) || ""; hzRings(f.geometry).forEach(r => { if (r.length > 2) L.polygon(toLL(r), { color: "#d9822b", weight: 1.5, fillOpacity: .18 }).bindPopup(`<b>TFR ${esc(id)}</b><br><a href="https://tfr.faa.gov/" target="_blank" rel="noopener">Read the NOTAM</a>`).addTo(G); }); }); return G; }
+async function artccLayer(c) { await needAS(); const G = L.layerGroup();
+  window.G5AIRSPACE.forEach(([id, oc, la, lo, rings]) => { const us = /^KZ|^PAZA|^PHZH/.test(id); rings.forEach(r => L.polygon(toLL(r), { color: us ? "#5b2a9a" : "#8b6fb0", weight: us ? 1.4 : .9, fill: false, dashArray: oc ? "4 4" : null, interactive: false }).addTo(G));
+    L.marker([la, lo], { icon: L.divIcon({ className: "lfl-lbl", html: esc(us ? id.replace(/^K/, "") : id), iconSize: [44, 14], iconAnchor: [22, 7] }), interactive: false }).addTo(G); });
+  return G; }
+function apMark(r, col, lab) { return L.circleMarker(r.c, { radius: 7, color: "#fff", weight: 2, fillColor: col, fillOpacity: 1 }).bindTooltip(`${lab} ${r.id}`, { permanent: true, direction: "right", className: "lfl-lbl" }); }
+function routeLayer(R) { const G = L.layerGroup(); L.polyline(gcLine(R.dep.c, R.dest.c, 64), { color: "#14324f", weight: 3 }).addTo(G);
+  R.alts.forEach((a, i) => { L.polyline(gcLine(R.dest.c, a.c, 16), { color: "#5b2a9a", weight: 2, dashArray: "6 5" }).addTo(G); apMark(a, "#5b2a9a", i ? "ALT 2" : "ALT").addTo(G); });
+  apMark(R.dep, "#24578f", "DEP").addTo(G); apMark(R.dest, "#14324f", "DEST").addTo(G); return G; }
+function divLayer(R) { const G = L.layerGroup(); routeDiv(R).forEach(a => L.circleMarker(a.c, { radius: 5, color: "#fff", weight: 1.5, fillColor: "#2f9e64", fillOpacity: 1 }).bindPopup(`<b>${esc(a.id)}</b> ${esc(a.A.n)}<br>${fmt(a.len)} ft · ${fmt(a.off)} NM off route`).addTo(G)); return G; }
+
+// the map panel: side list of layers, map, bottom bar (radar loop and G-AIRMET time)
+async function mapUI(b, ctx) {
+  b.innerHTML = `<div class="mm"><div class="mmtop"><span class="lb">BASE MAP</span>${Object.entries(BASES).map(([k, [n]]) => `<button type="button" class="pill" data-base="${k}">${n}</button>`).join("")}<span style="flex:1"></span><button type="button" class="pill" data-fs>⤢ Full screen</button></div>
+    <div class="mmb"><div class="mmside"></div><div class="mmap"><div class="mmst" hidden></div></div></div><div class="mmbot"></div><div class="mmmsg"></div></div>`;
+  const W = b.querySelector(".mm"), side = W.querySelector(".mmside"), mapEl = W.querySelector(".mmap"), bot = W.querySelector(".mmbot"), msg = W.querySelector(".mmmsg"), stx = W.querySelector(".mmst");
+  try { await needL(); } catch (e) { mapEl.innerHTML = SB("n", "THE MAP DIDN'T LOAD", "The map library (leaflet/) is missing from the site. Check that the leaflet folder was uploaded."); return null; }
+  const map = L.map(mapEl, { zoomControl: true, worldCopyJump: true, preferCanvas: true }); ctx.map = map;
+  if (ctx.bounds) map.fitBounds(ctx.bounds, { padding: [30, 30] }); else map.setView(ctx.center, ctx.zoom || 7);
+  let base = null; const setBase = k => { if (!BASES[k]) k = "light"; if (base) map.removeLayer(base); const [, u, o] = BASES[k]; base = L.tileLayer(u, o).addTo(map); base.bringToBack(); PREF.base = k; try { prefSave(); } catch (e) {} W.querySelectorAll("[data-base]").forEach(x => x.classList.toggle("on", x.dataset.base === k)); };
+  setBase(PREF.base); W.querySelectorAll("[data-base]").forEach(x => x.addEventListener("click", () => setBase(x.dataset.base)));
+  W.querySelector("[data-fs]").addEventListener("click", () => { W.classList.toggle("fs"); setTimeout(() => map.invalidateSize(), 50); });
+  const D0 = layerDefs(ctx), skey = "mapL-" + ctx.mode; let on; try { on = JSON.parse(localStorage.getItem(skey)); } catch (e) {} if (!Array.isArray(on)) on = ctx.on;
+  const LY = {}, errs = {};
+  const status = () => { const e = Object.entries(errs).map(([k, v]) => `${D0.find(d => d.key === k).label}: ${v}`); msg.innerHTML = (e.length ? `<b style="color:#8a4f0d">${esc(e.join(" · "))}.</b> ` : "") + "Awareness only, not for navigation. Times in Zulu. Map data: see the credits in the corner."; };
+  const turn = async (k, yes) => { const d = D0.find(x => x.key === k); if (!d || !d.make) return; delete errs[k];
+    if (!yes) { if (LY[k]) { map.removeLayer(LY[k]); if (k === "radar") loopStop(); } }
+    else { if (!LY[k] || ctx.fresh && ctx.fresh.includes(k)) { if (d.st === "w" && !hasHelper()) { errs[k] = "needs your helper (Worker)"; status(); return; }
+        try { const l = await d.make(ctx); if (LY[k]) map.removeLayer(LY[k]); LY[k] = l; } catch (e) { errs[k] = "didn't load"; status(); const i = side.querySelector(`[data-ly="${k}"]`); if (i) i.checked = false; return; } }
+      if (side.querySelector(`[data-ly="${k}"]`)?.checked) LY[k].addTo(map); if (k === "radar" && ctx.autoplay) loopPlay(); }
+    status(); bar(); };
+  let grp = ""; side.innerHTML = D0.map(d => { const h = d.grp !== grp ? `<h5>${esc(d.grp.toUpperCase())}</h5>` : ""; grp = d.grp; const [cl, tx] = ST[d.st];
+    return h + `<label class="ly${d.make ? "" : " x"}" title="${esc(d.note || "")}"><input type="checkbox" data-ly="${d.key}"${d.make ? (on.includes(d.key) ? " checked" : "") : " disabled"}><i class="sw" style="background:${d.sw}"></i><span>${esc(d.label)}</span><span class="st ${cl}">${tx}</span>${d.note ? `<small>${esc(d.note)}</small>` : ""}</label>`; }).join("")
+    + `<h5 style="margin-top:10px">KEY</h5><div class="meta" style="font-size:11px"><span class="st s-d">live</span> works now · <span class="st s-w">helper</span> through your Cloudflare Worker${hasHelper() ? "" : " (not set)"} · <span class="st s-l">coming</span> not built yet</div>`;
+  side.querySelectorAll("[data-ly]").forEach(i => i.addEventListener("change", () => { const cur = [...side.querySelectorAll("[data-ly]:checked")].map(x => x.dataset.ly); try { localStorage.setItem(skey, JSON.stringify(cur)); } catch (e) {} turn(i.dataset.ly, i.checked); }));
+  // radar loop
+  let tm = null; const loopStop = () => { clearInterval(tm); tm = null; bar(); }; ctx.onFrame = i => { stx.hidden = false; stx.textContent = `Radar ${hhmm(rdrTime(i))}${i === RDR_FR.length - 1 ? " · latest" : ""}`; const s = bot.querySelector("[data-fr]"); if (s) s.value = i; };
+  const loopPlay = () => { const R0 = LY.radar; if (!R0 || tm) return; let i = 0; tm = setInterval(() => { if (!document.body.contains(mapEl)) return clearInterval(tm); i = (i + 1) % (RDR_FR.length + 2); R0.setFrame(Math.min(i, RDR_FR.length - 1)); }, 550); bar(); };
+  const bar = () => { const r = LY.radar && map.hasLayer(LY.radar), g = LY.gair && map.hasLayer(LY.gair);
+    bot.innerHTML = (r ? `<button type="button" class="pill${tm ? " on" : ""}" data-play>${tm ? "❚❚ Pause" : "▶ Loop last hour"}</button><input type="range" min="0" max="${RDR_FR.length - 1}" value="${LY.radar.ix}" data-fr aria-label="Radar frame">` : "")
+      + (g && LY.gair.times && LY.gair.times.length ? `<span class="lb" style="font-weight:800;color:var(--mute)">G-AIRMET</span><select data-ga style="font:inherit;font-size:12px">${LY.gair.times.map(t => `<option value="${t}"${t === LY.gair.pick ? " selected" : ""}>${hhmm(new Date(t))}</option>`).join("")}</select>` : "")
+      + (!r && !g ? `<span class="meta">Turn on Radar for the loop.</span>` : "");
+    const p = bot.querySelector("[data-play]"); if (p) p.addEventListener("click", () => tm ? loopStop() : loopPlay());
+    const f = bot.querySelector("[data-fr]"); if (f) f.addEventListener("input", () => { if (tm) loopStop(); LY.radar.setFrame(+f.value); });
+    const s = bot.querySelector("[data-ga]"); if (s) s.addEventListener("change", async () => { ctx.gaT = new Date(s.value); map.removeLayer(LY.gair); delete LY.gair; await turn("gair", true); }); };
+  status(); bar();
+  for (const d of D0) if (d.make && on.includes(d.key)) turn(d.key, true);
+  setTimeout(() => map.invalidateSize(), 60); return { map, LY, turn }; }
+
+function openMap(R, b) { const all = [...R.pts, ...R.alts.map(a => a.c)];
+  return mapUI(b, { mode: "route", R, when: R.at(R.dist / 2), bounds: L_bounds(all), on: ["radar", "sig", "gair", "tfr", "artcc", "route", "wind"] })
+    .then(() => { b.insertAdjacentHTML("beforeend", capNote(["Radar is the U.S. NEXRAD mosaic (Iowa Environmental Mesonet), every 5 minutes; the loop shows the last hour. Outside the U.S. there's no free radar the tool can use.", "SIGMETs and TFRs load directly. G-AIRMETs, PIREPs, METARs and the SPC outlook come through your Cloudflare Worker helper.", "ARTCC and FIR outlines are simplified VATSIM boundaries: close, not exact.", "FAA chart base maps (VFR Sectional, IFR High) are the FAA's own tiles. There is no IFR Low enroute tile service yet."])); }); }
+const L_bounds = pts => { const la = pts.map(p => p[0]), lo = pts.map(p => p[1]); return [[Math.min(...la), Math.min(...lo)], [Math.max(...la), Math.max(...lo)]]; };
+
+// ============================== Radar tile (cover: last-hour loop; opened: map) ==============================
+const inUS = c => c && c[0] > 17 && c[0] < 72 && c[1] > -172 && c[1] < -64;
+function rdrCover(c) { const z = 7, n = 2 ** z, x = (c[1] + 180) / 360 * n * 256, s = Math.sin(c[0] * D2R), y = (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n * 256;
+  const tx = Math.floor(x / 256), ty = Math.floor(y / 256), T = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) T.push([tx + i, ty + j]);
+  const img = u => T.map(([a, b]) => `<img alt="" loading="lazy" src="${u.replace("{z}", z).replace("{x}", a).replace("{y}", b)}" style="left:${(a - tx) * 256}px;top:${(b - ty) * 256}px">`).join("");
+  const ox = x - tx * 256, oy = y - ty * 256, mpp = 156543.03 * Math.cos(c[0] * D2R) / n, r25 = 25 * 1852 / mpp;
+  return `<div class="rdc" data-rdc><div class="rdm" style="left:calc(50% - ${ox.toFixed(0)}px);top:${(59 - oy).toFixed(0)}px">${img("https://a.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}.png")}${RDR_FR.map((f, i) => `<div class="fr${i === RDR_FR.length - 1 ? " on" : ""}">${img(rdrUrl(f).replace(/\.png$/, ".png"))}</div>`).join("")}</div>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="pointer-events:none"></svg><div style="position:absolute;left:calc(50% - ${r25.toFixed(0)}px);top:${(59 - r25).toFixed(0)}px;width:${(2 * r25).toFixed(0)}px;height:${(2 * r25).toFixed(0)}px;border:1.5px dashed rgba(20,50,79,.55);border-radius:50%;pointer-events:none"></div><div style="position:absolute;left:calc(50% - 4px);top:55px;width:8px;height:8px;border-radius:50%;background:#14324f;border:1.5px solid #fff"></div><span class="rt">${hhmm(rdrTime(RDR_FR.length - 1))}</span></div>`; }
+let rdT = null; function rdLoop() { if (rdT) return; let i = RDR_FR.length - 1, hold = 0;
+  rdT = setInterval(() => { const C = document.querySelectorAll("[data-rdc]"); if (!C.length) { clearInterval(rdT); rdT = null; return; } if (document.hidden) return;
+    if (i === RDR_FR.length - 1 && hold++ < 3) return; hold = 0; i = (i + 1) % RDR_FR.length;
+    C.forEach(el => { el.querySelectorAll(".fr").forEach((f, j) => f.classList.toggle("on", j === i)); const t = el.querySelector(".rt"); if (t) t.textContent = hhmm(rdrTime(i)) + (i === RDR_FR.length - 1 ? " now" : ""); }); }, 500); }
+async function loadRad(A, sum) { const c = aptLL(A); if (!sum) return;
+  if (!inUS(c)) return { t: "U.S. radar only · tap for satellite", c: "n" };
+  setTimeout(rdLoop, 50);
+  return { t: "", c: "i", h: rdrCover(c) + `<div class="sbl">Last hour, 25 NM ring · tap for the radar map</div>` }; }
+WXL.push(["rad", loadRad]);
+CHECKS.rad = (A, lid) => { setTimeout(() => { const b = document.getElementById("rdbox"); if (!b) return; const c = aptLL(A);
+    mapUI(b, { mode: "apt", center: c, zoom: inUS(c) ? 7 : 6, on: inUS(c) ? ["radar", "sig", "met", "artcc", "here"] : ["sat", "sig", "artcc", "here"], autoplay: true, extra: [{ key: "here", grp: "Trip", label: "This airport and 25/50 NM rings", st: "d", sw: "#14324f", make: () => L.layerGroup([L.circle(c, { radius: 25 * 1852, color: "#14324f", weight: 1, fill: false, dashArray: "4 4" }), L.circle(c, { radius: 50 * 1852, color: "#14324f", weight: 1, fill: false, dashArray: "4 4" }), L.circleMarker(c, { radius: 6, color: "#fff", weight: 2, fillColor: "#14324f", fillOpacity: 1 })]) }] }); }, 0);
+  return card("RADAR", `<div class="apthead"><h2>${esc(A.n)}</h2></div>${inUS(c0(A)) ? "" : SB("n", "NO RADAR HERE", "The free radar mosaic covers the U.S. only. Satellite infrared is shown instead.")}<div id="rdbox"><p class="meta">Loading the map…</p></div>`
+    + capNote(["NEXRAD base reflectivity mosaic from the Iowa Environmental Mesonet, updated every 5 minutes. Frames are the last hour.", "Radar shows precipitation, not clouds or turbulence, and can't see low near the edges of coverage. Ground clutter and birds can show as light echoes.", "Times are the mosaic's, rounded to 5 minutes."])); };
+const c0 = A => aptLL(A);
+
+// ============================== Find an Alternate (cover: top three; opened: map + table) ==============================
+const curLid = () => lidOf(apt.value);
+// when you'd be there: the trip's arrival if this is the trip destination, the departure time if it's the departure, else now
+const whenAt = lid => RT && RT.dest.lid === lid ? RT.eta : RT && RT.dep.lid === lid ? RT.etd : lidOf(TR.dep) === lid ? (parseEtd(TR.etd) || new Date()) : new Date();
+const FALC = {};
+async function falData(lid) { const A = D.apts[lid], c = aptLL(A), t0 = whenAt(lid), key = lid + "|" + Math.round(+t0 / 9e5) + "|" + PREF.altR + "|" + PREF.minRw + "|" + PCAT() + "|" + (M && M.name);
+  if (FALC[key]) return FALC[key];
+  return (FALC[key] = (async () => { await needX(); const tas = perf().tas, C = around(c, +PREF.altR || 150, +PREF.minRw || 6000, [lid]).slice(0, 40);
+    let T = {}; if (hasHelper()) T = await tafsFor(C.map(a => a.id)); else { const n = C.slice(0, 8); const r = await Promise.all(n.map(a => tafOne({ id: a.id, A: a.A }).catch(() => null))); n.forEach((a, i) => { if (r[i]) T[a.id] = r[i]; }); }
+    const L0 = C.map(a => { const m = altMins(a.lid), eta = new Date(+t0 + a.d / tas * 36e5), w = tafAt(T[a.id], eta); return { ...a, m, eta, w, taf: T[a.id], ok: meets(w, m), wok: meets(w, m, true) }; });
+    const rank = a => (a.ok ? 0 : a.ok == null ? 2 : 3) + (a.ok && !a.wok ? .5 : 0) + (a.cond && a.cond.length ? .2 : 0);
+    L0.sort((a, b) => rank(a) - rank(b) || a.d - b.d); return { A, c, t0, L: L0, helper: hasHelper(), tafN: Object.keys(T).length }; })().catch(e => { delete FALC[key]; throw e; })); }
+const fChip = a => a.m.none ? `<span class="chip a">no approach</span>` : a.m.na ? `<span class="chip r">NA</span>` : !a.w ? `<span class="chip n">no TAF</span>` : a.w.out ? `<span class="chip n">past the TAF</span>` : `<span class="chip ${a.ok ? (a.wok ? "g" : "a") : "r"}">${a.ok ? (a.wok ? "Meets" : "Meets, TEMPO below") : "Below"}</span>`;
+async function loadFal(A, sum) { if (!sum) return; const lid = curLid(); if (!lid || D.apts[lid] !== A) return { t: "U.S. only", c: "n" };
+  const F = await falData(lid), top = F.L.filter(a => a.ok).slice(0, 3);
+  if (!F.L.length) return { t: `None within ${+PREF.altR || 150} NM that fit`, c: "a" };
+  return { t: "", c: top.length ? "g" : "a", h: `<div class="sunb">${top.length ? top.map(a => `<div class="sbl" style="color:var(--navy)"><b>${esc(a.id)}</b> · ${fmt(a.d)} NM · files ${esc(a.m.txt)}${a.wok ? "" : " · TEMPO"}</div>`).join("") : `<span class="chip a">None meets at ${hhmm(F.t0)}</span>`}<div class="sbl">${F.L.length} airports within ${+PREF.altR || 150} NM · forecast at ${hhmm(F.t0)}${F.helper ? "" : " · 8 nearest TAFs only"}</div></div>` }; }
+WXL.push(["fal", loadFal]);
+CHECKS.fal = (A, lid) => { setTimeout(() => falOpen(A, lid), 0); return card("FIND AN ALTERNATE", `<div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(icaoOfA(A))}</span></div><div id="falbox"><p class="meta">Reading the forecasts…</p></div>`); };
+async function falOpen(A, lid) { const b = document.getElementById("falbox"); if (!b) return; let F; try { F = await falData(lid); } catch (e) { b.innerHTML = SB("n", "DIDN'T LOAD", "Try again in a moment."); return; } if (document.getElementById("falbox") !== b) return;
+  const ok = F.L.filter(a => a.ok), col = a => a.ok ? (a.wok ? "#2f9e64" : "#d9a32b") : a.ok === false ? "#c0392b" : "#9aa5b0";
+  b.innerHTML = SB(ok.length ? "g" : "a", ok.length ? `${ok.length} MEET THEIR FILING MINIMUMS AT YOUR TIME` : "NONE MEETS ITS FILING MINIMUMS AT YOUR TIME", `Within ${+PREF.altR || 150} NM of ${esc(icaoOfA(A))}: runway ${fmt(+PREF.minRw || 6000)} ft or longer, an instrument approach${NOAC ? "" : `, pavement OK for the ${esc(M.name)} at MLW`}. Forecast for ${hhmm(F.t0)}${RT && RT.dest.lid === lid ? " (your arrival)" : " (now)"} plus the time to fly there.`)
+    + `<div id="falmap" style="margin-top:8px"></div>`
+    + `<div style="overflow-x:auto;margin-top:8px"><table class="tpt"><thead><tr><th>Airport</th><th>Distance</th><th>Files as alternate</th><th>Forecast at ETA</th><th>Lowest approach</th></tr></thead><tbody>${F.L.map(a => { const lm = window.G5M ? landMins(a.lid) : null;
+      return `<tr data-fa="${esc(a.id)}"><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${col(a)}"></i> <b>${esc(a.id)}</b><div class="meta">${esc(a.A.n)} · ${fmt(a.len)} ft</div></td><td class="n">${fmt(a.d)} NM<div class="meta">ETA ${hhmm(a.eta)}</div></td><td>${a.m.none ? "No approach" : a.m.na ? "NA" : `${esc(a.m.txt)} <span class="meta">${esc(a.m.kind || "")}</span>`}${a.m.cond && a.m.cond.length ? `<div class="meta" style="color:#8a4f0d">${a.m.cond.map(x => esc(x.t)).join("<br>")}</div>` : ""}</td><td>${fChip(a)}${a.w && !a.w.out ? `<div class="meta">${esc(wxLine(a.w.st))}</div>` : ""}</td><td>${lm ? `${lm.hat} ft · ${esc(apShort(lm.app))}` : `<span class="meta">—</span>`}</td></tr>`; }).join("")}</tbody></table></div>`
+    + `<div class="links" style="margin-top:8px">${hasTrip() ? `<span class="meta">Tap a row to use it as the trip's alternate.</span>` : `<span class="meta">Enter a trip to use a row as your alternate.</span>`}</div>` + aw
+    + capNote([`Filing minimums: the lowest that applies for Cat ${PCAT()} from the FAA Alternate Minimums pages (standard 600-2 / 800-2 where none are published). NA and conditional notes are shown.`, "Forecast: each airport's TAF at your time plus the flying time at your cruise speed. Meets means the prevailing conditions are at or above the filing minimums; TEMPO and PROB groups below them show amber.", F.helper ? "TAFs come through your Cloudflare Worker helper in one request." : "Without the helper only the 8 nearest airports' TAFs are read.", "Part 91 (§91.169). Check your OpSpecs if you fly under Part 135 or 91K. Distance is direct."]);
+  b.querySelectorAll("[data-fa]").forEach(r => r.addEventListener("click", () => { if (!hasTrip()) return; useAlt(r.dataset.fa); r.classList.add("sel"); }));
+  mapUI(b.querySelector("#falmap"), { mode: "fal", center: F.c, bounds: [[F.c[0] - (+PREF.altR || 150) / 60, F.c[1] - (+PREF.altR || 150) / 60 / Math.cos(F.c[0] * D2R)], [F.c[0] + (+PREF.altR || 150) / 60, F.c[1] + (+PREF.altR || 150) / 60 / Math.cos(F.c[0] * D2R)]], on: ["cand", "radar"],
+    extra: [{ key: "cand", grp: "Alternates", label: "Candidate airports", st: "d", sw: "#2f9e64", make: () => { const G = L.layerGroup(); L.circle(F.c, { radius: (+PREF.altR || 150) * 1852, color: "#14324f", weight: 1, fill: false, dashArray: "5 5" }).addTo(G);
+      L.circleMarker(F.c, { radius: 7, color: "#fff", weight: 2, fillColor: "#14324f", fillOpacity: 1 }).bindTooltip(icaoOfA(A), { permanent: true, direction: "right", className: "lfl-lbl" }).addTo(G);
+      F.L.forEach(a => L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 1.5, fillColor: col(a), fillOpacity: 1 }).bindTooltip(a.id, { direction: "right", className: "lfl-lbl", permanent: !!a.ok }).bindPopup(`<b>${esc(a.id)}</b> ${esc(a.A.n)}<br>${fmt(a.d)} NM · files ${esc(a.m.txt || "")}<br>${a.w && !a.w.out ? esc(wxLine(a.w.st)) : "no forecast"}`).addTo(G)); return G; } }] }); }
+
+// ============================== Takeoff Alternate (cover: needed / nearest; opened: check + map) ==============================
+const TALC = {};
+async function talData(lid) { const A = D.apts[lid], c = aptLL(A), t0 = whenAt(lid), p = perf(), rule = PREF.toRule || "135", spd = rule === "121" ? p.oei : p.tas, R0 = Math.round(spd);
+  const key = [lid, Math.round(+t0 / 9e5), rule, spd, PREF.minRw, PCAT(), M && M.name].join("|"); if (TALC[key]) return TALC[key];
+  return (TALC[key] = (async () => { await needX(); try { await needM(); } catch (e) {}
+    const lm = landMins(lid), Td = await tafOne({ id: icaoOfA(A), A }).catch(() => null), wd = tafAt(Td, t0); let g = null; try { const m = await metGet(A); g = m && m.now && m.now.g; } catch (e) {}
+    const use = wd && !wd.out ? { ceil: wd.ceil, vis: wd.vis, wceil: wd.wceil, wvis: wd.wvis, src: "TAF at " + hhmm(t0), st: wd.st } : g ? { ceil: ceilOf(g), vis: g.vis, src: "METAR now", st: g } : null;
+    const below = (c0, v0) => lm && ((c0 != null && c0 < lm.ceil) || (v0 != null && v0 < lm.vis));
+    const need = !lm ? null : !use ? null : below(use.ceil, use.vis) ? "yes" : below(use.wceil, use.wvis) ? "tempo" : "no";
+    const C = around(c, R0, +PREF.minRw || 6000, [lid]).slice(0, 30); let T = {}; if (hasHelper()) T = await tafsFor(C.map(a => a.id)); else { const n = C.slice(0, 8); const r = await Promise.all(n.map(a => tafOne({ id: a.id, A: a.A }).catch(() => null))); n.forEach((a, i) => { if (r[i]) T[a.id] = r[i]; }); }
+    const L0 = C.map(a => { const m = altMins(a.lid), eta = new Date(+t0 + a.d / spd * 36e5), w = tafAt(T[a.id], eta); return { ...a, m, eta, w, ok: meets(w, m), wok: meets(w, m, true) }; });
+    return { A, c, t0, rule, spd, R0, lm, use, need, L: L0, first: L0.find(a => a.ok) }; })().catch(e => { delete TALC[key]; throw e; })); }
+const ruleTxt = r => r === "121" ? "Part 121 (§121.617): within 1 hour at one-engine-inoperative cruise speed in still air" : r === "91" ? "Part 91: no takeoff alternate rule; shown at 1 hour normal cruise for reference" : "Part 135 (§135.217): within 1 hour at normal cruise speed in still air";
+async function loadTal(A, sum) { if (!sum) return; const lid = curLid(); if (!lid || D.apts[lid] !== A) return { t: "U.S. only", c: "n" };
+  const T = await talData(lid), f = T.first;
+  const chip = T.need === "yes" ? `<span class="chip r">Needed: below landing minimums</span>` : T.need === "tempo" ? `<span class="chip a">TEMPO below landing minimums</span>` : T.need === "no" ? `<span class="chip g">Not needed at ${hhmm(T.t0)}</span>` : `<span class="chip n">${T.lm ? "No forecast" : "No approach here"}</span>`;
+  return { t: "", c: T.need === "yes" ? (f ? "a" : "r") : T.need === "tempo" ? "a" : T.need === "no" ? "g" : "n", h: `<div class="sunb">${chip}<div class="sbl" style="color:var(--navy);font-weight:700">${f ? `Nearest that meets: ${esc(f.id)} ${fmt(f.d)} NM` : `None meets within ${T.R0} NM`}</div><div class="sbl">${T.R0} NM = 1 hr at ${T.rule === "121" ? "OEI " : ""}${fmt(T.spd)} kt${T.lm ? ` · lowest here ${esc(T.lm.txt)}` : ""}</div></div>` }; }
+WXL.push(["tal", loadTal]);
+CHECKS.tal = (A, lid) => { setTimeout(() => talOpen(A, lid), 0); return card("TAKEOFF ALTERNATE", `<div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(icaoOfA(A))}</span></div><div id="talbox"><p class="meta">Checking…</p></div>`); };
+async function talOpen(A, lid) { const b = document.getElementById("talbox"); if (!b) return; let T; try { T = await talData(lid); } catch (e) { b.innerHTML = SB("n", "DIDN'T LOAD", "Try again in a moment."); return; } if (document.getElementById("talbox") !== b) return;
+  const u = T.use, col = a => a.ok ? (a.wok ? "#2f9e64" : "#d9a32b") : a.ok === false ? "#c0392b" : "#9aa5b0";
+  const head = !T.lm ? SB("n", "NO INSTRUMENT APPROACH HERE", "Without landing minimums the tool can't tell whether a takeoff alternate is needed. The airports in range are below.") : !u ? SB("n", "NO FORECAST OR REPORT", "The tool couldn't read a TAF or METAR here, so it can't compare the weather with landing minimums.")
+    : T.need === "yes" ? SB("r", "TAKEOFF ALTERNATE NEEDED", `${esc(u.src)}: ${esc(wxLine(u.st))}. That's below the lowest landing minimums here, ${esc(T.lm.txt)} (${esc(apShort(T.lm.app))}, Cat ${PCAT()}).`)
+    : T.need === "tempo" ? SB("a", "TEMPO BELOW LANDING MINIMUMS", `${esc(u.src)}: prevailing ${esc(wxLine(u.st))} is above ${esc(T.lm.txt)}, but a TEMPO or PROB group goes below. Many operators treat that as needing a takeoff alternate.`)
+    : SB("g", "TAKEOFF ALTERNATE NOT NEEDED", `${esc(u.src)}: ${esc(wxLine(u.st))}, at or above the lowest landing minimums here, ${esc(T.lm.txt)} (${esc(apShort(T.lm.app))}, Cat ${PCAT()}).`);
+  b.innerHTML = head + `<div class="meta" style="margin:6px 0">${esc(ruleTxt(T.rule))}: <b>${T.R0} NM</b> at ${fmt(T.spd)} kt. Change the rule in Customize › Trip and planning.</div>`
+    + (T.first ? SB("g", `NEAREST THAT MEETS: ${esc(T.first.id)} · ${fmt(T.first.d)} NM`, `${esc(T.first.A.n)}. Files at ${esc(T.first.m.txt)}; forecast at ${hhmm(T.first.eta)}: ${esc(wxLine(T.first.w.st))}.`) : SB("a", `NONE MEETS WITHIN ${T.R0} NM`, "No airport in range has a forecast at or above its filing minimums at your time."))
+    + `<div id="talmap" style="margin-top:8px"></div><div style="overflow-x:auto;margin-top:8px"><table class="tpt"><thead><tr><th>Airport</th><th>Distance</th><th>Files as alternate</th><th>Forecast</th></tr></thead><tbody>${T.L.map(a => `<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${col(a)}"></i> <b>${esc(a.id)}</b><div class="meta">${esc(a.A.n)} · ${fmt(a.len)} ft</div></td><td class="n">${fmt(a.d)} NM<div class="meta">${Math.round(a.d / T.spd * 60)} min</div></td><td>${a.m.none ? "No approach" : a.m.na ? "NA" : esc(a.m.txt)}</td><td>${fChip(a)}${a.w && !a.w.out ? `<div class="meta">${esc(wxLine(a.w.st))}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>` + aw
+    + capNote(["Needed when the departure weather (TAF at your departure time, else the latest METAR) is below the lowest landing minimums at this airport for your category. Your OpSpecs may set different minimums, including for the takeoff alternate itself.", "Candidates: runway and pavement like Find an Alternate, within the distance for your rule. Meets uses the airport's alternate filing minimums and its TAF at the time you'd arrive.", "Speeds come from Customize › Trip and planning (typical values until you set yours)."]);
+  const rr = T.R0 * 1852; mapUI(b.querySelector("#talmap"), { mode: "tal", center: T.c, bounds: [[T.c[0] - T.R0 / 60, T.c[1] - T.R0 / 60 / Math.cos(T.c[0] * D2R)], [T.c[0] + T.R0 / 60, T.c[1] + T.R0 / 60 / Math.cos(T.c[0] * D2R)]], on: ["cand", "radar"],
+    extra: [{ key: "cand", grp: "Takeoff alternate", label: `1-hour ring and airports`, st: "d", sw: "#2f9e64", make: () => { const G = L.layerGroup(); L.circle(T.c, { radius: rr, color: "#14324f", weight: 1.5, fillOpacity: .04, dashArray: "6 5" }).addTo(G);
+      L.circleMarker(T.c, { radius: 7, color: "#fff", weight: 2, fillColor: "#14324f", fillOpacity: 1 }).bindTooltip(icaoOfA(A), { permanent: true, direction: "right", className: "lfl-lbl" }).addTo(G);
+      T.L.forEach(a => L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 1.5, fillColor: col(a), fillOpacity: 1 }).bindTooltip(a.id, { direction: "right", className: "lfl-lbl", permanent: a === T.first }).bindPopup(`<b>${esc(a.id)}</b> ${esc(a.A.n)}<br>${fmt(a.d)} NM · files ${esc(a.m.txt || "")}<br>${a.w && !a.w.out ? esc(wxLine(a.w.st)) : "no forecast"}`).addTo(G)); return G; } }] }); }
+
+// ============================== Fuel tankering (top of the Calculator's opened view) ==============================
+const TK_KEY = "tank";
+function tankHtml() { let S = {}; try { S = JSON.parse(localStorage.getItem(TK_KEY) || "{}") || {}; } catch (e) {}
+  const p = perf(), trip = RT ? Math.round(RT.ete * p.burn / 100) * 100 : Math.round(2 * p.burn / 100) * 100, t = RT ? +RT.ete.toFixed(1) : 2;
+  const mtow = (!NOAC && MTOW) || "", mlw = (!NOAC && MLW) || "", zfw = S.zfw || (mtow ? Math.round(mtow * .6 / 100) * 100 : "");
+  const f = (k, lab, v, note, step) => `<label class="cfr" style="display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12.5px;margin:3px 0"><span>${lab}${note ? `<small style="display:block;color:var(--mute);font-size:10.5px">${note}</small>` : ""}</span><input data-tk="${k}" type="number" step="${step || "any"}" value="${v ?? ""}" style="width:92px;font:inherit;font-size:13px;border:1.5px solid #c3cbd3;border-radius:7px;padding:3px 6px"></label>`;
+  return `<div class="tank" id="tank"><h4><span>Fuel tankering${RT ? ` <small style="color:var(--mute);font-weight:700">${esc(RT.dep.id)} → ${esc(RT.dest.id)} · ${esc(p.ac)}</small>` : ""}</span><small style="color:var(--mute);font-weight:700">awareness math</small></h4><div class="tkg">
+    <div>${f("pd", "Price here", S.pd ?? 6.25, "$/gal, all in", ".01")}${f("pa", "Price at destination", S.pa ?? 8.4, "$/gal", ".01")}${f("t", "Flight time", t, "hours" + (RT ? ", from the trip" : ""), ".1")}${f("p", "Burn penalty", p.pen, "% of the extra per hour" + (p.own.pen ? "" : " (typical)"), ".1")}${f("dn", "Fuel density", jetLbGal(15).toFixed(2), "lb/gal", ".01")}
+      <div style="font-size:11px;font-weight:800;color:var(--mute);margin-top:8px">DESTINATION FEES</div>${f("fee", "Fee waived with fuel", S.fee ?? 0, "$, 0 if none")}${f("fm", "Minimum purchase", S.fm ?? 0, "gal to waive it")}${f("need", "Fuel you'd buy there", S.need ?? 0, "gal, without tankering")}</div>
+    <div>${f("zfw", "Zero fuel weight", zfw, "lb, yours")}${f("taxi", "Taxi fuel", S.taxi ?? 400, "lb")}${f("trip", "Trip fuel", trip, "lb" + (RT ? ", from the trip" : ""))}${f("res", "Fuel on landing", S.res ?? Math.round(p.burn * 1.4 / 100) * 100, "lb, reserve + alternate")}${f("cap", "Max fuel", p.cap, "lb" + (p.own.cap ? "" : " (typical; check your AFM)"))}${f("mtow", "Max takeoff weight", mtow, "lb")}${f("mlw", "Max landing weight", mlw, "lb")}${f("perf", "Runway or climb limit", S.perf ?? "", "lb, optional")}
+      <div style="font-size:11px;font-weight:800;color:var(--mute);margin-top:8px">EXTRA FUEL TO CARRY</div><input type="range" data-tk="x" min="0" max="20000" step="100" value="${S.x ?? 6000}"><div class="tks" data-tko="xl"></div></div>
+    <div><div class="tkres" data-tko="r"></div><div class="tpk" data-tko="kv" style="grid-template-columns:1fr 1fr"></div><div data-tko="ch"></div><table class="tpt" data-tko="lim" style="font-size:12px"></table></div></div>
+    <div class="meta" style="margin-top:6px">The burn penalty depends on aircraft, altitude and trip length; your flight planning service's tankering figure is better than a flat rate. Not counted: brake and tire wear, a slower climb, and landing heavier on a short or wet runway.</div></div>`; }
+function tankWire(el) { const v = k => { const i = el.querySelector(`[data-tk="${k}"]`); return i ? parseFloat(i.value) : NaN; }, n0 = k => v(k) || 0, o = k => el.querySelector(`[data-tko="${k}"]`);
+  const usd = x => (x < 0 ? "−$" : "$") + fmt(Math.abs(Math.round(x)));
+  const calc = () => { const pd = n0("pd"), pa = n0("pa"), t = n0("t"), p = n0("p") / 100, dn = n0("dn") || 6.7, zfw = n0("zfw"), taxi = n0("taxi"), trip = n0("trip"), res = n0("res"), cap = n0("cap"), mtow = n0("mtow"), mlw = n0("mlw"), pf = v("perf"), fee = n0("fee"), fm = n0("fm"), need = n0("need");
+    const keep = Math.pow(1 - Math.min(.9, Math.max(0, p)), t), burnF = 1 - keep;
+    const Lm = [["Tank space", cap - (taxi + trip + res)], ["Max takeoff weight", mtow - (zfw + trip + res)], ["Max landing weight", (mlw - (zfw + res)) / keep]]; if (!isNaN(pf)) Lm.push(["Runway or climb limit", pf - (zfw + trip + res)]);
+    const maxX = Math.max(0, Math.min(...Lm.map(l => l[1]))), limBy = Lm.reduce((a, b) => b[1] < a[1] ? b : a);
+    const net = X => { const arrG = X * keep / dn, saved = arrG * pa - X / dn * pd, buyDest = Math.max(0, need - arrG), lost = need >= fm && fm > 0 && buyDest < fm ? fee : 0; return { net: saved - lost, lost, buyDest }; };
+    const sl = el.querySelector('[data-tk="x"]'); sl.max = Math.max(100, Math.ceil(maxX / 100) * 100); const X = Math.min(+sl.value, maxX);
+    let best = 0, bv = 0; for (let x = 0; x <= maxX; x += 100) { const q = net(x).net; if (q > bv) { bv = q; best = x; } }
+    const r = net(X), be = pd / keep, ok = zfw && mtow && mlw && cap;
+    o("xl").innerHTML = ok ? `<b style="color:var(--navy);font-size:15px">${fmt(X)} lb</b> (${fmt(X / dn)} gal) of ${fmt(maxX)} lb allowed · <a href="#" data-best>use best: ${fmt(best)} lb</a>` : `<b style="color:#8a4f0d">Enter zero fuel weight, max fuel and the weight limits.</b>`;
+    const bl = o("xl").querySelector("[data-best]"); if (bl) bl.addEventListener("click", e => { e.preventDefault(); sl.value = best; calc(); });
+    const cls = r.net > 50 ? "g" : r.net < -50 ? "r" : "a";
+    o("r").className = "tkres " + cls; o("r").innerHTML = `<span class="k">NET SAVING AT ${fmt(X)} LB</span><span class="b">${usd(r.net)}</span><span class="tks">${pa > be ? `Worth it: the destination price is above the break-even of <b>$${be.toFixed(2)}</b>/gal.` : `Not worth it: the destination price needs to be above <b>$${be.toFixed(2)}</b>/gal.`}${r.lost ? ` Includes losing the ${usd(fee)} fee waiver.` : ""}</span>`;
+    o("kv").innerHTML = `<div><b>${fmt(best)} lb</b>best amount</div><div><b>${usd(bv)}</b>saving at best</div><div><b>$${be.toFixed(2)}</b>break-even price</div><div><b>${(burnF * 100).toFixed(1)}%</b>of the extra burned</div><div><b>${fmt(X * burnF)} lb</b>extra burn</div><div><b>${fmt(r.buyDest)} gal</b>still to buy there</div>`;
+    o("lim").innerHTML = `<tr><th>Limit</th><th style="text-align:right">Extra allowed, lb</th></tr>` + Lm.map(l => `<tr class="${l === limBy ? "lim" : ""}"><td>${l[0]}${l === limBy ? " · limits you" : ""}</td><td class="n">${fmt(Math.max(0, l[1]))}</td></tr>`).join("") + `<tr><td>Landing weight</td><td class="n">${fmt(zfw + res + X * keep)} / ${fmt(mlw)}</td></tr><tr><td>Takeoff weight</td><td class="n">${fmt(zfw + trip + res + X)} / ${fmt(mtow)}</td></tr>`;
+    const W = 300, H = 90, pad = 4, P = []; let mn = 0, mx = 1; const stp = Math.max(100, Math.round(maxX / 50 / 100) * 100); for (let x = 0; x <= maxX; x += stp) { const q = net(x).net; P.push([x, q]); mn = Math.min(mn, q); mx = Math.max(mx, q); } if (maxX > 0) P.push([maxX, net(maxX).net]);
+    const sx = x => pad + x / Math.max(1, maxX) * (W - 2 * pad), sy = y => 6 + (mx - y) / Math.max(1, mx - mn) * (H - 18);
+    o("ch").innerHTML = maxX > 0 ? `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin:4px 0"><line x1="${pad}" x2="${W - pad}" y1="${sy(0)}" y2="${sy(0)}" stroke="#9fb0c0"/><polyline points="${P.map(q => `${sx(q[0]).toFixed(1)},${sy(q[1]).toFixed(1)}`).join(" ")}" fill="none" stroke="#1f7a4d" stroke-width="2.5"/><line x1="${sx(X)}" x2="${sx(X)}" y1="4" y2="${H - 12}" stroke="#14324f" stroke-dasharray="3 3"/><circle cx="${sx(best)}" cy="${sy(bv)}" r="4" fill="#1f7a4d"/><text x="${pad}" y="${H - 1}" font-size="9" fill="#5b6b7a">0 lb</text><text x="${W - pad}" y="${H - 1}" font-size="9" fill="#5b6b7a" text-anchor="end">${fmt(maxX)} lb</text></svg>` : "";
+    const S = {}; ["pd", "pa", "fee", "fm", "need", "zfw", "taxi", "res", "perf", "x"].forEach(k => { const i = el.querySelector(`[data-tk="${k}"]`); if (i && i.value !== "") S[k] = +i.value; }); try { localStorage.setItem(TK_KEY, JSON.stringify(S)); } catch (e) {} };
+  el.querySelectorAll("[data-tk]").forEach(i => i.addEventListener("input", calc)); calc(); }
+{ const lc = loadCalc; loadCalc = async function (A, sum) { const r = await lc.apply(this, arguments); if (!sum) { const box = document.getElementById("calcbox"); const g = box && box.querySelector(".cgrid"); if (g && !box.querySelector("#tank")) { g.insertAdjacentHTML("beforebegin", tankHtml()); tankWire(box.querySelector("#tank")); } } return r; }; }
+
+// ============================== Customize › Trip and planning ==============================
+CFG_SECTIONS.push({ id: "trip", title: "Trip and planning",
+  html: () => { const p = perf(), num = (k, v, ph, u, st) => `<span class="cfgnum"><input type="number" min="0" step="${st || 1}" data-tp="${k}" value="${v ?? ""}" placeholder="${ph}"> ${u}</span>`;
+    return `<div class="meta">Your own numbers for the route checks, alternates and tankering. Blank uses the typical value shown for the ${esc(p.ac)}.</div>`
+      + cfgRow("Cruise true airspeed", num("tas", PREF.tas, PERF[p.ac].tas, "kt"))
+      + cfgRow("Fuel burn at cruise", num("burn", PREF.burn, PERF[p.ac].burn, "lb/h", 50))
+      + cfgRow("One-engine-out cruise speed", num("oei", PREF.oei, PERF[p.ac].oei, "kt"), "For the Part 121 takeoff alternate distance")
+      + cfgRow("Max fuel", num("tkCap", PREF.tkCap, PERF[p.ac].cap, "lb", 100), "For tankering")
+      + cfgRow("Tankering burn penalty", num("tkPen", PREF.tkPen, 3.5, "%/h", .1))
+      + cfgRow("Takeoff alternate rule", cfgSeg("toRule", [["91", "Part 91"], ["135", "Part 135"], ["121", "Part 121"]]))
+      + cfgRow("Alternate search distance", num("altR", PREF.altR, 150, "NM", 10))
+      + cfgRow("Shortest runway for alternates", num("minRw", PREF.minRw, 6000, "ft", 100))
+      + cfgRow("Diversion airports within", num("divW", PREF.divW, 50, "NM", 5), "of the route")
+      + cfgRow("Shortest runway for diversions", num("divRw", PREF.divRw, 5000, "ft", 100)); },
+  wire: P => { cfgWireSeg(P, () => tpChanged()); P.querySelectorAll("[data-tp]").forEach(i => i.addEventListener("input", () => { const k = i.dataset.tp, v = i.value.trim() === "" ? null : +i.value;
+    PREF[k] = v == null || isNaN(v) || v <= 0 ? (TP_DEF[k] ?? null) : v; prefSave(); tpChanged(); })); } });
+let tpT = null; const tpChanged = () => { clearTimeout(tpT); tpT = setTimeout(() => { Object.keys(FALC).forEach(k => delete FALC[k]); Object.keys(TALC).forEach(k => delete TALC[k]); routeRefresh(); }, 500); };
+
+// ============================== glue ==============================
+// updateAnswers clears every tile; put the route covers back (they depend on the trip, not the airport shown)
+{ const ua = updateAnswers; updateAnswers = function () { const r = ua.apply(this, arguments); Object.entries(RC).forEach(([k, v]) => setAns(k, v)); return r; }; }
+// aircraft change: new speeds, burn, weights
+document.getElementById("acSel")?.addEventListener("change", () => { setTimeout(() => { Object.keys(FALC).forEach(k => delete FALC[k]); Object.keys(TALC).forEach(k => delete TALC[k]); routeRefresh(); hashSet(); }, 0); });
+// open a route tile from another view
+window.tripOpen = k => toggleCheck(k);
+
+// ============================== start ==============================
+{ const h = (location.hash || "").replace("#", "").toUpperCase().split("-").filter(Boolean), codes = [], MOD = ["G450", "G550", "G500", "G600", "G650ER", "G650", "G700", "G800", "NONE"];
+  let etd = null, fl = null, mod = null;
+  h.forEach(t => { if (/^\d{3,4}Z$/.test(t)) etd = t; else if (/^FL\d{3}$/.test(t)) fl = +t.slice(2); else if (MOD.includes(t)) mod = t; else if (/^[A-Z0-9]{3,4}$/.test(t)) codes.push(t); });
+  if (codes.length >= 2) { // a trip link
+    [TR.dep, TR.dest, TR.alt, TR.alt2] = [codes[0], codes[1], codes[2] || "", codes[3] || ""]; TR.etd = etd || ""; if (fl) TR.fl = fl; tripSave();
+    if (mod) applyModel(mod === "NONE" ? "none" : mod, false); }
+  else if (codes.length === 1 && codes[0] !== TR.dep) { TR.dep = codes[0]; TR.dest = TR.alt = TR.alt2 = ""; TR.etd = ""; tripSave(); }
+  fields.forEach(k => { inp(k).value = TR[k] || ""; }); inp("etd").value = TR.etd || ""; inp("fl").value = String(TR.fl); inp("a2row").hidden = !TR.alt2;
+  TR.tab = "dep"; tabsDraw();
+  if (TR.dep && apt.value.trim().toUpperCase() !== TR.dep) { apt.value = TR.dep; updateAnswers(); }
+  else if (apt.value.trim()) { // the page already filled its tiles before these were added: fill the new ones
+    const q = apt.value.trim().toUpperCase(), l = lidOf(q), go = A => [["rad", loadRad], ["fal", loadFal], ["tal", loadTal]].filter(([k]) => !tileOff(k)).forEach(([k, f]) => { setAns(k, { t: "…", c: "n" }); f(A, true).then(v => setAns(k, v || { t: "Tap for details", c: "n" })).catch(() => setAns(k, { t: "Tap for details", c: "n" })); });
+    if (l) go(D.apts[l]); else needW().then(() => { const w = wOf(q); if (w) go(worldA(w)); }).catch(() => {}); }
+  if (hasTrip()) { hashSet(); routeRefresh(); } }
+})();
+
 }
 </script>
 </body>
