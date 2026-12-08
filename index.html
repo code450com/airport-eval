@@ -3229,9 +3229,9 @@ function patData(A, lid) {
     e.forEach((a, i) => { const b = e[1 - i], n = /^\d([LRC])?$/.test(a[0]) ? "0" + a[0] : a[0], v = XE[n] || XE[a[0]] || [];
       const dl = (b[2] - a[2]) * rad, y = Math.sin(dl) * Math.cos(b[1] * rad), xx = Math.cos(a[1] * rad) * Math.sin(b[1] * rad) - Math.sin(a[1] * rad) * Math.cos(b[1] * rad) * Math.cos(dl);
       ends.push({ n, rt: v[17] === "Y", a, b, h: (Math.atan2(y, xx) / rad + 360) % 360 }); }); });
-  const rm = [...new Set([...(x.tp || []), ...(x.nz || []), ...(x.ob || [])].filter(t => /\bTPA\b|TRAFFIC PATTERN|\bTFC PAT|\bRGT TFC|\bRIGHT TFC|\bRIGHT TRAFFIC|\bLEFT TFC/i.test(t)))];
+  const rm = [...new Set([...(x.tp || []), ...(x.nz || []), ...(x.ob || [])].filter(t => /\bTPA\b|TRAFFIC PATTERN|\bTFC PAT|\bRGT TFC|\bRIGHT TFC|\bRIGHT TRAFFIC|\bLEFT TFC/i.test(t)))], RR = rwyRemarks(A);
   const el = A.e != null ? Math.round(A.e) : null;
-  return { ends, rm, el, pis: el != null ? el + 1000 : null, tur: el != null ? el + 1500 : null, x };
+  return { ends, rm, el, pis: el != null ? el + 1000 : null, tur: el != null ? el + 1500 : null, x, calm: RR.calm, pref: RR.pref };
 }
 function patGroups(P) { const G = []; P.ends.forEach(e => { const g = G.find(g => Math.abs(((g[0].h - e.h + 540) % 360) - 180) < 20); g ? g.push(e) : G.push([e]); }); return G; }
 function patSvg(P, show, o) {
@@ -3254,17 +3254,18 @@ function patSvg(P, show, o) {
     g += `<circle cx="${wx}" cy="${wy}" r="${r}" fill="#fff" stroke="#c9d3dd" stroke-width="1.5"/><line x1="${(wx + dx).toFixed(1)}" y1="${(wy + dy).toFixed(1)}" x2="${(wx - dx * .55).toFixed(1)}" y2="${(wy - dy * .55).toFixed(1)}" stroke="#e07b24" stroke-width="4" stroke-linecap="round"/><path d="M0,0 L-7,-12 L7,-12 Z" fill="#e07b24" transform="translate(${(wx - dx * .8).toFixed(1)},${(wy - dy * .8).toFixed(1)}) rotate(${o.wd + 180})"/>`; }
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Traffic patterns">${g}</svg>`;
 }
-const patAltLine = P => P.rm.length ? `Published: ${esc(P.rm[0].replace(/^RWY [^:]*: /, ""))}` : P.tur != null ? `Pattern ${fmt(P.tur)} MSL turbine (1,500 AGL) · none published, AC 90-66C` : "";
+const patTpa = P => P.rm.find(t => /\bTPA\b|PATTERN|TFC PAT/i.test(t));
+const patAltLine = P => patTpa(P) ? `Published: ${esc(patTpa(P).replace(/^RWY [^:]*: /, ""))}` : P.tur != null ? `Pattern ${fmt(P.tur)} MSL turbine (1,500 AGL) · none published, AC 90-66C` : "";
 async function loadPattern(A, sum) {
   if (A.world) return { t: "U.S. only", c: "n" };
   await needX().catch(() => {}); const lid = lidOfA(A), P = patData(A, lid);
   if (!P.ends.length) return { t: "No runway coordinates published", c: "n" };
   let g = null; try { const M0 = await metGet(A); g = M0 && M0.now ? M0.now.g : null; } catch (e) {}
-  const best = rwyWindBest(A, g), grp = best ? (patGroups(P).find(G => G.some(e => e.n === best.nm)) || []) : [], rt = P.ends.filter(e => e.rt).map(e => e.n);
+  const cw = P.calm && lightWind(g) && P.ends.some(e => e.n === P.calm.rw) ? P.calm.rw : null, best = cw ? null : rwyWindBest(A, g), key = cw || (best && best.nm), grp = cw ? P.ends.filter(e => e.n === cw) : key ? (patGroups(P).find(G => G.some(e => e.n === key)) || []) : [], rt = P.ends.filter(e => e.rt).map(e => e.n);
   const wd = g && g.ws && g.wd !== "VRB" ? g.wd : null, wTxt = !g || g.ws == null ? "No wind report nearby" : g.ws === 0 ? "Wind calm" : g.wd === "VRB" ? `Wind variable ${g.ws} kt` : `Wind ${String(g.wd).padStart(3, "0")}° ${g.ws}${g.wg ? "G" + g.wg : ""}`;
-  const l1 = grp.length ? `${wTxt} · RWY ${grp.map(e => `${esc(e.n)} ${e.rt ? "right" : "left"}`).join(", ")}` : `${wTxt} · ${rt.length ? `right traffic ${esc(rt.join(", "))}, left on the rest` : "left traffic on all runways"}`;
+  const l1 = cw ? `${wTxt} · calm-wind RWY ${esc(cw)} ${grp[0].rt ? "right" : "left"} (Chart Supplement)` : grp.length ? `${wTxt} · RWY ${grp.map(e => `${esc(e.n)} ${e.rt ? "right" : "left"}`).join(", ")}` : `${wTxt} · ${rt.length ? `right traffic ${esc(rt.join(", "))}, left on the rest` : "left traffic on all runways"}`;
   const svg = patSvg(P, grp.map(e => e.n), { W: 220, H: 190, fs: 10, sw: 2, rw: 4, nfs: 9, wd }).replace(/<svg /, '<svg aria-hidden="true" ');
-  return { t: "Pattern", c: "i", h: `<div class="patc"><div class="pth">${svg}</div><div class="sbl dgmw">${l1}</div><div class="sbl">${patAltLine(P)}</div></div>` };
+  return { t: "Pattern", c: "i", h: `<div class="patc"><div class="pth">${svg}</div><div class="sbl dgmw">${l1}</div><div class="sbl">${patAltLine(P)}</div>${P.pref.length ? `<div class="sbl dat-x">Preferential runway program: tap for the remark</div>` : ""}</div>` };
 }
 function patOpen(A, lid) {
   const box = document.getElementById("patbox"); if (!box) return; const P = patData(A, lid); if (!P.ends.length) return;
@@ -3272,29 +3273,46 @@ function patOpen(A, lid) {
   const draw = (sel, wd) => { const show = sel < 0 ? P.ends.map(e => e.n) : G[sel].map(e => e.n); box.querySelector(".patd").innerHTML = patSvg(P, show, { W: 520, H: 440, fs: 13, wd });
     box.querySelectorAll("[data-pg]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.pg === sel))); };
   const tp = P.pis != null ? `<div class="pta"><div><b>${fmt(P.pis)}</b><span>Piston · 1,000 AGL</span></div><div><b>${fmt(P.tur)}</b><span>Turbine · 1,500 AGL</span></div></div>` : "";
-  const pub = P.rm.length ? `<div class="sbl" style="margin-bottom:8px"><b style="color:var(--navy)">Published pattern remarks:</b><br>${P.rm.map(esc).join("<br>")}</div>` : `<div class="sbl" style="margin-bottom:8px">No pattern altitude is published in the FAA remarks for this airport, so these are the AC 90-66C recommendations: 1,000 ft above the field, and 1,500 ft for turbine and large aircraft.</div>`;
+  const crm = [P.calm ? P.calm.t : null, ...P.pref].filter((t, i, a) => t && a.indexOf(t) === i), rmo = P.rm.filter(t => !crm.includes(t));
+  const cpr = crm.length ? `<div class="dawarn" style="font-weight:600"><b>Calm-wind and preferential runways (Chart Supplement):</b><br>${crm.map(esc).join("<br>")}</div>` : "";
+  const pub = rmo.length ? `<div class="sbl" style="margin-bottom:8px"><b style="color:var(--navy)">Published pattern remarks:</b><br>${rmo.map(esc).join("<br>")}</div>` : `<div class="sbl" style="margin-bottom:8px">No pattern altitude is published in the FAA remarks for this airport, so these are the AC 90-66C recommendations: 1,000 ft above the field, and 1,500 ft for turbine and large aircraft.</div>`;
   box.innerHTML = `<div class="mlay" style="margin:6px 0">${G.map((g, i) => `<button type="button" data-pg="${i}" aria-pressed="false">${esc(lab(g))}</button>`).join("")}<button type="button" data-pg="-1" aria-pressed="false">All</button></div>
     <div class="patcols"><div><div class="pth patd"></div><div class="legend"><span><i style="background:#245b9e"></i>Left traffic</span><span><i style="background:#7b4fc2"></i>Right traffic</span><span>Orange arrow: METAR wind</span></div></div>
-    <div>${P.rm.length ? "" : tp}${pub}<div class="tw"><table><thead><tr><th>End</th><th>Traffic</th><th></th></tr></thead><tbody>${P.ends.map(e => `<tr data-pe="${esc(e.n)}"><td><b>${esc(e.n)}</b></td><td style="font-weight:800;color:${e.rt ? "#7b4fc2" : "#245b9e"}">${e.rt ? "Right" : "Left"}</td><td class="meta"></td></tr>`).join("")}</tbody></table></div>
+    <div>${cpr}${rmo.length ? "" : tp}${pub}<div class="tw"><table><thead><tr><th>End</th><th>Traffic</th><th></th></tr></thead><tbody>${P.ends.map(e => `<tr data-pe="${esc(e.n)}"><td><b>${esc(e.n)}</b></td><td style="font-weight:800;color:${e.rt ? "#7b4fc2" : "#245b9e"}">${e.rt ? "Right" : "Left"}</td><td class="meta"></td></tr>`).join("")}</tbody></table></div>
     <div class="cap">When the tower is open, ATC may assign the other direction or a straight-in; see the Tower Hours tile. Recommended entry (AC 90-66C): 45° to the middle of the downwind at pattern altitude, or as ATC directs.</div>
     <div class="cap">Patterns are drawn to show the side only: about 1 NM out, not to scale, and not a procedure. Awareness only; check the Chart Supplement and the ATIS.</div></div></div>`;
   let wd = null, sel = 0; box.querySelectorAll("[data-pg]").forEach(b => b.addEventListener("click", () => { sel = +b.dataset.pg; draw(sel, wd); })); draw(sel, wd);
-  metGet(A).then(M0 => { const g = M0 && M0.now ? M0.now.g : null, best = rwyWindBest(A, g); if (!document.body.contains(box)) return; wd = g && g.ws && g.wd !== "VRB" ? g.wd : null;
-    if (best) { const i = G.findIndex(G0 => G0.some(e => e.n === best.nm)); if (i >= 0) { sel = i; G[i].forEach(e => { const r = box.querySelector(`[data-pe="${e.n}"] td.meta`); if (r) r.textContent = "Likely in use (wind)"; }); } } draw(sel, wd); }).catch(() => {});
+  if (P.calm) { const r = box.querySelector(`[data-pe="${P.calm.rw}"] td.meta`); if (r) r.textContent = "Calm-wind runway"; }
+  metGet(A).then(M0 => { const g = M0 && M0.now ? M0.now.g : null, cw = P.calm && lightWind(g) ? P.calm.rw : null, best = cw ? null : rwyWindBest(A, g), key = cw || (best && best.nm); if (!document.body.contains(box)) return; wd = g && g.ws && g.wd !== "VRB" ? g.wd : null;
+    if (key) { const i = G.findIndex(G0 => G0.some(e => e.n === key)); if (i >= 0) { sel = i; G[i].forEach(e => { if (cw && e.n !== cw) return; const r = box.querySelector(`[data-pe="${e.n}"] td.meta`); if (r) r.textContent = cw ? "Calm-wind runway · light wind now" : "Likely in use (wind)"; }); } } draw(sel, wd); }).catch(() => {});
 }
 // ---- Airport Diagram tile cover: the full drawing, smaller, with the METAR wind ----
 function dgmWind(A, w) {
   if (w === undefined) return { svg: "", l1: "Wind loading…", l2: "" };
   if (!w || !w.g || w.g.ws == null) return { svg: "", l1: "No wind report nearby", l2: "" };
   const g = w.g, src = w.st && w.st !== icaoOfA(A) ? ` (${esc(w.st)}, ${Math.round(w.dist)} nm)` : "";
-  if (g.ws === 0 && g.wd !== "VRB") return { svg: "", l1: `Wind calm${src}`, l2: "" };
+  const RR = rwyRemarks(A), cw = RR.calm && lightWind(g) ? RR.calm.rw : null, cwL = cw ? `Calm-wind RWY ${esc(cw)} (Chart Supplement)` : "";
+  if (g.ws === 0 && g.wd !== "VRB") return { svg: "", l1: `Wind calm${src}${cw ? ` · calm-wind RWY ${esc(cw)}` : ""}`, l2: cw ? "From the Chart Supplement remarks" : "" };
   const wTxt = `${g.wd === "VRB" ? "VRB" : String(g.wd).padStart(3, "0") + "°"} ${g.ws}${g.wg ? "G" + g.wg : ""}`;
-  if (g.wd === "VRB") return { svg: "", l1: `Wind variable ${g.ws}${g.wg ? "G" + g.wg : ""} kt${src}`, l2: "" };
+  if (g.wd === "VRB") return { svg: "", l1: `Wind variable ${g.ws}${g.wg ? "G" + g.wg : ""} kt${src}`, l2: cwL };
+  if (cw) return { wTxt, wd: g.wd, l1: `Wind ${wTxt} kt${src} · calm-wind RWY ${esc(cw)}`, l2: "Light wind: calm-wind runway from the Chart Supplement remarks" };
   const best = rwyWindBest(A, g);
   let l1 = `Wind ${wTxt} kt${src}`, l2 = "";
   if (best) { l1 += ` · best RWY ${esc(best.nm)}`; l2 = best.txt; }
   return { wTxt, wd: g.wd, l1, l2 };
 }
+// calm-wind and preferential runways from the Chart Supplement airport remarks (NASR); used when the wind is under 5 kt
+function rwyRemarks(A) {
+  const x = (!A || A.world || typeof G5X === "undefined" || !G5X) ? {} : X(lidOfA(A)), all = [];
+  ["tp", "nz", "ob", "af", "hgr", "cr"].forEach(k => (x[k] || []).forEach(t => { if (typeof t === "string" && !all.includes(t)) all.push(t); }));
+  const pad = n => /^\d([LRC])?$/.test(n) ? "0" + n : n;
+  let calm = null;
+  for (const t of all) { const u = t.toUpperCase(), m = /CALM WI?ND (?:RWY|RUNWAY)S?(?: IS| =)?\s*(\d{1,2}[LRC]?)/.exec(u) || /(?:RWY|RUNWAY)\s*(\d{1,2}[LRC]?)\s*(?:IS\s+)?(?:THE\s+|DESIGNATED\s+(?:AS\s+)?(?:THE\s+)?)?CALM WI?ND/.exec(u.replace(/^RWY [^:]*:\s*/, ""));
+    if (m) { calm = { rw: pad(m[1]), t }; break; } }
+  const pref = all.filter(t => /PREFERENTIAL|\bPREF RWY|RWY USE PROGRAM/i.test(t));
+  return { calm, pref };
+}
+const lightWind = g => !!g && g.ws != null && (g.ws < 5 || g.wd === "VRB");
 // best-aligned runway end for a METAR wind (true direction vs true runway heading from the FAA end coordinates)
 function rwyWindBest(A, g) {
   if (!g || g.ws == null || g.wd === "VRB" || !g.ws) return null;
@@ -3314,7 +3332,7 @@ function metWindArrow(d, s) { return `<svg class="mwa" width="${s}" height="${s}
 function metCoverB2(A, g, k) {
   const calm = g.ws === 0 && g.wd !== "VRB", wd = g.wd === "VRB" ? "VRB" : String(g.wd).padStart(3, "0") + "°";
   const big = g.ws == null ? "Wind —" : calm ? "Calm" : `${wd} ${g.ws}${g.wg ? "G" + g.wg : ""}`;
-  const best = rwyWindBest(A, g), sub = best ? `Best RWY ${esc(best.nm)} · ${best.txt.replace(" kt", "").replace(/ · headwind.*| · tailwind.*/, "")}` : g.wd === "VRB" && g.ws ? "Variable direction" : "";
+  const RR = rwyRemarks(A), cw = RR.calm && lightWind(g) ? RR.calm.rw : null, best = rwyWindBest(A, g), sub = cw ? `${calm ? "Calm" : "Light wind"} · calm-wind RWY ${esc(cw)}` : best ? `Best RWY ${esc(best.nm)} · ${best.txt.replace(" kt", "").replace(/ · headwind.*| · tailwind.*/, "")}` : g.wd === "VRB" && g.ws ? "Variable direction" : "";
   const c = ceilOf(g), v = g.vis, kc = c == null ? 0 : c < 500 ? 3 : c < 1000 ? 2 : c <= 3000 ? 1 : 0, kv = v == null ? 0 : v < 1 ? 3 : v < 3 ? 2 : v <= 5 ? 1 : 0;
   const lim = k === 0 ? "" : [kc === k && c != null ? `ceiling ${fmt(c)} ft` : "", kv === k && v != null ? `visibility ${dVis(g)}` : ""].filter(Boolean).join(" and ");
   const catL = `<div class="mlim">${esc(VCN[k])}${lim ? `, limited by <b>${esc(lim)}</b>` : ""}</div>`;
