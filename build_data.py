@@ -494,6 +494,8 @@ def build(zbytes, cyc, nxt):
                                             "u": b["FACILITY_USE_CODE"], "e": num(b["ELEV"]), "f": b["FUEL_TYPES"].strip(),
                                             "cu": b["CUST_FLAG"].strip(), "lr": b["LNDG_RIGHTS_FLAG"].strip(),
                                             "tw": b["TWR_TYPE_CODE"].strip(), "r": [], "k": []})
+        if "mv" not in a:                                             # magnetic variation, east +, west -
+            mvv = num(b.get("MAG_VARN", "")); a["mv"] = None if mvv is None else (-mvv if b.get("MAG_HEMIS", "").strip() == "W" else mvv)
         g = lambda k: (lambda x: (int(x) if x is not None and x == int(x) else x))(num(r[k]))
         a["r"].append([rid, ln, int(num(r["RWY_WIDTH"]) or 0), surf,
                        r["PAVEMENT_CLASSIFICATION"].strip(), g("PCN_PCR_NUMBER"),

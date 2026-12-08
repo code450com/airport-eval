@@ -333,10 +333,16 @@ div.ckb { cursor: pointer; } .xpb { font-size: 10px; font-weight: 800; letter-sp
 .txsum { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; } .txtwo { display: grid; grid-template-columns: 1.6fr 1fr; gap: 12px; align-items: start; } .txmap { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .txkey { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--mute); margin-top: 6px; } .txkey i { display: inline-block; width: 22px; height: 5px; border-radius: 3px; vertical-align: middle; margin-right: 5px; }
 .txl { display: flex; flex-direction: column; gap: 6px; } .txi { border: 1px solid var(--line); border-left: 4px solid #c0392b; border-radius: 8px; padding: 6px 9px; background: #fff; font-size: 13.5px; cursor: pointer; } .txi.a { border-left-color: var(--amb); } .txi.n { border-left-color: #9aa6b2; } .txi.sel { box-shadow: 0 0 0 2px var(--navy); }
+.txi.cb { position: relative; padding-left: 34px; } .txcb { position: absolute; left: 8px; top: 7px; } .txcb input { width: 18px; height: 18px; margin: 0; accent-color: #14324f; cursor: pointer; }
+.txi .txhid { display: none; font-size: 10.5px; font-weight: 900; color: #8a4f0d; letter-spacing: .4px; margin-left: 6px; } .txi.off { background: #f3f4f6; border-left-color: #b8c1ca; } .txi.off .txhid { display: inline; } .txi.off b, .txi.off .txr { color: #8b95a1; text-decoration: line-through; }
+.txban { display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #fbf0de; border: 1px solid #f0d199; color: #6b4200; border-radius: 8px; padding: 5px 9px; font-size: 13px; margin-bottom: 6px; } .txban.all { background: #eaf6ef; border-color: #b9dfc4; color: #1d5a30; } .txban[hidden] { display: none; }
 .txi b { color: var(--navy); display: block; } .txs { font-size: 11px; font-weight: 800; color: var(--mute); letter-spacing: .5px; } .txr { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; color: var(--mute); word-break: break-word; }
 .calcq { cursor: default; width: 100%; } .cqf { display: grid; grid-template-columns: 1fr 64px; gap: 5px; margin-top: 4px; } .cqf input, .cqf select { font: inherit; font-size: 14px; padding: 4px 6px; border: 1.5px solid #c3cbd3; border-radius: 7px; background: #fff; width: 100%; min-width: 0; }
 .cqo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 4px; } .cqo div { border: 1px solid var(--line); border-radius: 6px; padding: 2px 5px; font-size: 11px; color: var(--mute); } .cqo b { display: block; font-size: 15px; color: var(--navy); }
-.cgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .calc { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fff; } .calc h4 { margin: 0 0 8px; color: var(--navy); font-size: 15px; display: flex; justify-content: space-between; gap: 8px; } .calc h4 small { font-weight: 600; color: var(--mute); font-size: 11.5px; }
+.cgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .calc.wide { grid-column: 1 / -1; }
+.btg { display: grid; grid-template-columns: 96px repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; margin: 8px 0 4px; } .btg .bth { text-align: center; font-size: 12px; font-weight: 800; color: var(--navy); } .btg .bth small { display: block; font-weight: 600; color: var(--mute); font-size: 10.5px; }
+.btg .btl { font-size: 12px; font-weight: 800; color: var(--mute); } .btg .btc { display: flex; gap: 3px; justify-content: center; } .btg input { font: inherit; font-size: 15px; width: 100%; min-width: 0; max-width: 110px; border: 1.5px solid #c3cbd3; border-radius: 7px; padding: 5px 6px; text-align: center; font-variant-numeric: tabular-nums; } .btg .tmb { padding: 2px 6px; }
+@media (max-width: 640px) { .btg { grid-template-columns: 62px repeat(4, minmax(0, 1fr)); } .btg .btc { flex-direction: column; align-items: stretch; } .btg .bth small { display: none; } } .calc { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fff; } .calc h4 { margin: 0 0 8px; color: var(--navy); font-size: 15px; display: flex; justify-content: space-between; gap: 8px; } .calc h4 small { font-weight: 600; color: var(--mute); font-size: 11.5px; }
 .cf { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; } .cf label { font-size: 11.5px; font-weight: 800; color: var(--mute); display: flex; flex-direction: column; gap: 3px; } .cf input, .cf select { font: inherit; font-size: 14px; padding: 5px 7px; border: 1.5px solid #c3cbd3; border-radius: 8px; background: #fff; width: 100%; } .cf input.pf { background: #f2f7fd; border-color: #a9c4e3; }
 .cr { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin-top: 10px; } .cr div { background: #f4f7fa; border-radius: 8px; padding: 6px 9px; font-size: 11.5px; color: var(--mute); font-weight: 700; } .cr b { display: block; font-size: 19px; color: var(--navy); } .cr .w { background: var(--sand); } .cr .w b { color: #8a4f0d; } .cr .dim { opacity: .5; }
 .pfk { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #f2f7fd; border: 1.5px solid #a9c4e3; vertical-align: -1px; }
@@ -3032,6 +3038,7 @@ async function txData(A) {
   TXC[key] = { at: Date.now(), v }; return v;
 }
 function txSvg(A, v, small, sel) {
+  const shown = i => sel == null || (sel instanceof Set ? sel.has(i) : sel === i);
   if (!v.P || !v.R || !v.R.length) return "";
   const pts = v.R.flatMap(r => r.p), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)), pad = Math.max(350, span * (small ? 0.08 : 0.12));
   let x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad; if ((x1 - x0) / (y1 - y0) < 1.2) { const c = (x0 + x1) / 2, w = (y1 - y0) * 1.2; x0 = c - w / 2; x1 = c + w / 2; }
@@ -3039,12 +3046,12 @@ function txSvg(A, v, small, sel) {
   let g = `<svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Taxiway closures map" style="display:block;width:100%;height:auto;background:#f6f8fa">`;
   (v.osm || []).filter(e => e.tags.aeroway === "apron").forEach(e => { g += `<polygon points="${e.geometry.map(q => v.P(q.lat, q.lon).map(n => n.toFixed(0)).join(",")).join(" ")}" fill="#e4e8ec"/>`; });
   Object.entries(v.CH || {}).forEach(([r, L]) => L.forEach(c => { g += pl(c, `stroke="#8fa1b3" stroke-width="${tw.toFixed(0)}" stroke-linecap="round" stroke-linejoin="round"`); }));
-  const rwC = new Set(v.C.filter(c => c.k === "rw" && (sel == null || v.C[sel] === c)).map(c => c.t));
+  const rwC = new Set(v.C.filter((c, i) => c.k === "rw" && shown(i)).map(c => c.t));
   v.R.forEach(r => { g += pl(r.p, `stroke="#3b4a58" stroke-width="${Math.max(r.w, tw * 2.2).toFixed(0)}"`);
     if (rwC.has(r.n)) [0.2, 0.4, 0.6, 0.8].forEach(f => { const x = r.p[0][0] + f * (r.p[1][0] - r.p[0][0]), y = r.p[0][1] + f * (r.p[1][1] - r.p[0][1]); g += `<text x="${x.toFixed(0)}" y="${(y + fs * 0.4).toFixed(0)}" text-anchor="middle" font-size="${(fs * 1.4).toFixed(0)}" font-weight="900" fill="#ffd400">✕</text>`; });
     if (!small) r.ends.forEach((n, i) => { const p = r.p[i], q = r.p[1 - i], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, x = p[0] - (q[0] - p[0]) / d * fs * 1.3, y = p[1] - (q[1] - p[1]) / d * fs * 1.3;
       g += `<text x="${x.toFixed(0)}" y="${(y + fs * 0.35).toFixed(0)}" text-anchor="middle" font-size="${fs.toFixed(0)}" font-weight="800" fill="#3b4a58">${esc(n)}</text>`; }); });
-  v.C.forEach((c, i) => { if (c.k !== "tw" || !c.segs || (sel != null && sel !== i)) return;
+  v.C.forEach((c, i) => { if (c.k !== "tw" || !c.segs || !shown(i)) return;
     c.segs.forEach(s => { g += c.st === "r" ? pl(s, `stroke="#c0392b" stroke-width="${(tw * 1.35).toFixed(0)}" stroke-linecap="round" stroke-linejoin="round"`) : pl(s, `stroke="#d9822b" stroke-width="${(tw * 1.2).toFixed(0)}" stroke-dasharray="${(tw * 1.6).toFixed(0)} ${(tw).toFixed(0)}" stroke-linecap="round"`); });
     if (c.ends) c.ends.forEach(p => { g += `<circle cx="${p[0].toFixed(0)}" cy="${p[1].toFixed(0)}" r="${(tw * 1.1).toFixed(0)}" fill="#fff" stroke="#c0392b" stroke-width="${(tw * 0.45).toFixed(0)}"/>`; }); });
   if (!small) { const seen = new Set(); Object.entries(v.CH || {}).forEach(([r, L]) => { if (!r) return; L.forEach(c => { const cs = txCum(c), len = cs[cs.length - 1]; if (len < W / 25) return;
@@ -3058,8 +3065,13 @@ function txItem(c, i) {
   const hd = c.k === "rw" ? `Runway ${esc(c.t.replace("/", "-"))} closed` : c.st === "n" ? `TWY ${esc(c.t)}: not on the map` : c.st === "nomap" ? `TWY ${esc(c.t)} closed${c.mode === "b" ? `, ${esc(c.x[1])} to ${esc(c.y[1])}` : c.mode === "a" ? ", part" : ""}`
     : c.st === "a" ? `TWY ${esc(c.t)}: part closed, see text` : `TWY ${esc(c.t)} closed${c.mode === "b" ? `, ${esc(c.x[1])} to ${esc(c.y[1])}` : ""}`;
   const sub = c.st === "n" ? `OpenStreetMap has no taxiway ${esc(c.t)} here.` : c.st === "a" && c.why ? esc(c.why.charAt(0).toUpperCase() + c.why.slice(1)) + "." : "";
-  return `<div class="txi${cls}" data-i="${i}" role="button" tabindex="0"><span class="txs">${esc(c.src.toUpperCase())}</span><b>${hd}</b>${sub ? `<div class="meta">${sub}</div>` : ""}<div class="txr">${esc(c.raw)}</div></div>`;
+  const cb = txMappable(c) ? `<label class="txcb" title="Show on the diagram"><input type="checkbox" data-txcb="${i}" checked aria-label="Show on the diagram"></label>` : "";
+  return `<div class="txi${cls}${cb ? " cb" : ""}" data-i="${i}" role="button" tabindex="0">${cb}<span class="txs">${esc(c.src.toUpperCase())}</span><span class="txhid">NOT SHOWN ON DIAGRAM</span><b>${hd}</b>${sub ? `<div class="meta">${sub}</div>` : ""}<div class="txr">${esc(c.raw)}</div></div>`;
 }
+const txMappable = c => c.k === "rw" || !!(c.segs && c.segs.length);
+// closures the person hid, per airport, kept while the page is open (by NOTAM text, so a refresh keeps them)
+const TXH = {};
+const txHidSet = (A, v) => { const h = TXH[icaoOfA(A)]; if (!h || !h.size) return null; const S = new Set(); v.C.forEach((c, i) => { if (!h.has(c.raw)) S.add(i); }); return S; };
 const txCounts = C => ({ r: C.filter(c => c.k === "tw" && (c.st === "r" || c.st === "nomap")).length, a: C.filter(c => c.k === "tw" && c.st === "a").length, n: C.filter(c => c.k === "tw" && c.st === "n").length, rw: C.filter(c => c.k === "rw") });
 // full-screen taxiway map: drag to pan, wheel or pinch to zoom, + / − / reset buttons
 function txFull(A, v, sel, key) {
@@ -3093,16 +3105,26 @@ async function loadTxc(A, sum) {
     if (box()) box().innerHTML = SB("n", "NO D-ATIS OR NOTAM FEED", `This airport has no D-ATIS, and the NOTAM feed isn't connected or didn't load. Check the ATIS and <a href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">FAA NOTAM search ›</a>.`); return; }
   const K = txCounts(v.C), any = v.C.length, c = K.r || K.rw.length ? "r" : K.a || K.n ? "a" : "g";
   const line = any ? [K.r ? `<b class="limr">${K.r} closed</b>` : "", K.a ? `${K.a} part` : "", K.n ? `${K.n} not on map` : "", K.rw.length ? `RWY ${K.rw.map(r => esc(r.t.replace("/", "-"))).join(", ")} closed` : ""].filter(Boolean).join(" · ") : "";
-  if (sum) { const map = txSvg(A, v, true);
-    return { t: any ? `${K.r + K.a + K.n} taxiway closure${K.r + K.a + K.n === 1 ? "" : "s"}` : "No taxiway closures", c, h: `<div class="sunb">${any ? (map ? `<div class="txth">${map}</div>` : "") + `<div class="sbl">${line}</div>` : `<span class="chip g">No taxiway closures</span>`}<div class="sbl">${esc(v.srcs.join(" + "))}${v.osm ? "" : " · map didn't load"}</div></div>` }; }
+  if (sum) { const HS = txHidSet(A, v), mp = v.C.filter(txMappable).length, hidN = HS ? v.C.filter((c, i) => txMappable(c) && !HS.has(i)).length : 0, map = txSvg(A, v, true, HS);
+    return { t: any ? `${K.r + K.a + K.n} taxiway closure${K.r + K.a + K.n === 1 ? "" : "s"}` : "No taxiway closures", c, h: `<div class="sunb">${any ? (map ? `<div class="txth">${map}</div>` : "") + `<div class="sbl">${line}${hidN ? ` · <b style="color:#8a4f0d">${mp - hidN} of ${mp} shown on the map</b>` : ""}</div>` : `<span class="chip g">No taxiway closures</span>`}<div class="sbl">${esc(v.srcs.join(" + "))}${v.osm ? "" : " · map didn't load"}</div></div>` }; }
   if (!box()) return;
   const sumL = `<div class="txsum">${K.r ? `<span class="chip r">${K.r} closed</span>` : ""}${K.a ? `<span class="chip a">${K.a} part closed</span>` : ""}${K.n ? `<span class="chip n">${K.n} not on map</span>` : ""}${K.rw.map(r => `<span class="chip r">RWY ${esc(r.t.replace("/", "-"))} closed</span>`).join("")}${any ? "" : `<span class="chip g">No taxiway closures</span>`}</div>`;
   const key = `<div class="txkey"><span><i style="background:#c0392b"></i>Closed</span><span><i style="background:repeating-linear-gradient(90deg,#d9822b 0 6px,transparent 6px 10px)"></i>Part closed, exact stretch not found</span><span><i style="background:#8fa1b3"></i>Open taxiway</span><span><i style="background:#3b4a58"></i>Runway</span></div>`;
-  let sel = null; const draw = () => { const m = box().querySelector(".txmap"); if (m) m.innerHTML = txSvg(A, v, false, sel) || `<p class="meta">No runway coordinates published, so no map.</p>`; box().querySelectorAll(".txi").forEach(e => e.classList.toggle("sel", +e.dataset.i === sel)); };
-  box().innerHTML = `<div class="txexp"><b>Experimental.</b> Closures are read automatically from the D-ATIS and NOTAM text and placed on OpenStreetMap taxiways by name. Wording the page doesn't recognize, renamed or missing taxiways, and partial closures can be wrong or left off. Always read the full D-ATIS and NOTAMs.</div>` + SB(c === "g" ? "g" : c, any ? `${K.r + K.a + K.n} TAXIWAY CLOSURE${K.r + K.a + K.n === 1 ? "" : "S"}${K.rw.length ? " · RUNWAY CLOSED" : ""}` : "NO TAXIWAY CLOSURES", `Read from ${esc(v.srcs.join(" and "))}. Tap a closure to show only that one on the map.`) + sumL
-    + `<div class="txtwo"><div><div class="txmap"></div><div class="txbar"><button type="button" class="tmb" data-txfs>⛶ Full screen</button></div>${key}<div class="meta" style="margin-top:4px">Taxiways from OpenStreetMap, which can be missing or out of date${v.osm ? "" : " (it didn't load just now, so only runways show)"}. Awareness only, not for navigation.</div></div><div class="txl">${any ? v.C.map(txItem).join("") : `<p class="meta">No taxiway or runway closures in the D-ATIS or NOTAMs right now.</p>`}</div></div>`;
+  const hk = icaoOfA(A), H = TXH[hk] || (TXH[hk] = new Set()), MI = v.C.map((c, i) => txMappable(c) ? i : -1).filter(i => i >= 0);
+  let sel = null; const draw = () => { sel = txHidSet(A, v); const m = box().querySelector(".txmap"); if (m) m.innerHTML = txSvg(A, v, false, sel) || `<p class="meta">No runway coordinates published, so no map.</p>`;
+    const nOn = MI.filter(i => !H.has(v.C[i].raw)).length, bn = box().querySelector(".txban");
+    if (bn) { bn.hidden = !MI.length; bn.className = "txban" + (nOn === MI.length ? " all" : "");
+      bn.innerHTML = nOn === MI.length ? `Showing all ${MI.length} closure${MI.length === 1 ? "" : "s"} on the diagram` : `<span><b>Showing ${nOn} of ${MI.length} closures.</b> ${MI.length - nOn} hidden from the diagram${nOn ? "" : ", so it shows no closures right now"}.</span><button type="button" class="tmb" data-txall>Show all</button>`;
+      const sa = bn.querySelector("[data-txall]"); if (sa) sa.addEventListener("click", () => { H.clear(); draw(); }); }
+    box().querySelectorAll(".txi").forEach(e => { const c = v.C[+e.dataset.i], off = txMappable(c) && H.has(c.raw); e.classList.toggle("off", off); const k = e.querySelector("[data-txcb]"); if (k) k.checked = !off; }); };
+  box().innerHTML = `<div class="txexp"><b>Experimental.</b> Closures are read automatically from the D-ATIS and NOTAM text and placed on OpenStreetMap taxiways by name. Wording the page doesn't recognize, renamed or missing taxiways, and partial closures can be wrong or left off. Always read the full D-ATIS and NOTAMs.</div>` + SB(c === "g" ? "g" : c, any ? `${K.r + K.a + K.n} TAXIWAY CLOSURE${K.r + K.a + K.n === 1 ? "" : "S"}${K.rw.length ? " · RUNWAY CLOSED" : ""}` : "NO TAXIWAY CLOSURES", `Read from ${esc(v.srcs.join(" and "))}. Untick a closure to hide it from the diagram; tap its text to show only that one.`) + sumL
+    + `<div class="txtwo"><div><div class="txban" hidden></div><div class="txmap"></div><div class="txbar"><button type="button" class="tmb" data-txfs>⛶ Full screen</button></div>${key}<div class="meta" style="margin-top:4px">Taxiways from OpenStreetMap, which can be missing or out of date${v.osm ? "" : " (it didn't load just now, so only runways show)"}. Awareness only, not for navigation.</div></div><div class="txl">${any ? v.C.map(txItem).join("") : `<p class="meta">No taxiway or runway closures in the D-ATIS or NOTAMs right now.</p>`}</div></div>`;
   box().querySelector("[data-txfs]").addEventListener("click", () => txFull(A, v, sel, key));
-  box().querySelectorAll(".txi").forEach(e => { const f = () => { const i = +e.dataset.i; sel = sel === i ? null : i; draw(); }; e.addEventListener("click", f); e.addEventListener("keydown", k => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); f(); } }); });
+  // tap the text: show only this one (tap again: show all); the checkbox shows or hides just this one
+  box().querySelectorAll(".txi").forEach(e => { const i = +e.dataset.i, c = v.C[i];
+    const solo = () => { if (!txMappable(c)) return; const only = !H.has(c.raw) && MI.every(j => j === i || H.has(v.C[j].raw)); H.clear(); if (!only) MI.forEach(j => { if (j !== i) H.add(v.C[j].raw); }); draw(); };
+    e.addEventListener("click", ev => { const k = ev.target.closest("[data-txcb]"); if (k) { if (k.checked) H.delete(c.raw); else H.add(c.raw); draw(); return; } if (ev.target.closest(".txcb")) return; solo(); });
+    e.addEventListener("keydown", k => { if (k.target.matches("input")) return; if (k.key === "Enter" || k.key === " ") { k.preventDefault(); solo(); } }); });
   draw();
 }
 
@@ -3118,6 +3140,9 @@ document.addEventListener("input", e => { const r = e.target.closest && e.target
 document.addEventListener("change", e => { const r = e.target.closest && e.target.closest(".calcq"); if (r) cqRun(r); });
 async function calcCtx(A) { let g = null; try { const M0 = await metGet(A); g = M0 && M0.now ? M0.now.g : null; } catch (e) {}
   return { g, t: g && g.t != null ? g.t : 15, e: A.e != null ? Math.round(A.e) : 0, alt: g && g.alt ? g.alt : 29.92, best: g ? rwyWindBest(A, g) : null }; }
+const hhmmMin = s => { s = String(s || "").trim().toUpperCase().replace(/Z$/, ""); const m = /^(\d{1,2}):?(\d{2})$/.exec(s); if (!m) return null; const h = +m[1], mi = +m[2]; return h < 24 && mi < 60 ? h * 60 + mi : null; };
+const hmMin = s => { s = String(s || "").trim(); let m = /^(\d+):(\d{1,2})$/.exec(s); if (m) return +m[1] * 60 + +m[2]; m = /^(\d+(?:\.\d+)?)$/.exec(s); return m ? Math.round(+m[1] * 60) : null; };
+const durHM = m => m == null || !isFinite(m) ? "—" : `${Math.floor(Math.round(m) / 60)}:${String(Math.round(m) % 60).padStart(2, "0")}`;
 async function loadCalc(A, sum) {
   const X0 = await calcCtx(A);
   if (sum) { let q = { v: 12000, u: "lb" }; try { q = { ...q, ...(JSON.parse(localStorage.getItem(CQ_KEY) || "{}") || {}) }; } catch (e) {}
@@ -3125,7 +3150,25 @@ async function loadCalc(A, sum) {
     return { t: "Calculator", c: "i", h: `<div class="calcq" data-t="${X0.t}"><div class="cqf"><input type="number" inputmode="decimal" aria-label="Fuel amount" data-cq="v" value="${esc(String(q.v))}"><select data-cq="u" aria-label="Unit">${["lb", "gal", "L", "kg"].map(u => `<option${u === q.u ? " selected" : ""}>${u}</option>`).join("")}</select></div><div class="cqo">${["lb", "gal", "L", "kg"].filter(k => k !== q.u).map(k => `<div><b>${fmt(r[k])}</b>${k}</div>`).join("")}</div><div class="sbl">Jet A at ${X0.t}°C: ${jetLbGal(X0.t).toFixed(2)} lb/gal${X0.g ? "" : " (15°C, no METAR)"}</div></div>` }; }
   const box = document.getElementById("calcbox"); if (!box) return;
   const g = X0.g, b = X0.best, pf = 'class="pf"';
+  let tzL = null; try { if (!A.world) { await needX(); tzL = X(lidOfA(A)).tz || null; } } catch (e) {}
+  let BK = {}; try { BK = JSON.parse(localStorage.getItem("blkc") || "{}") || {}; } catch (e) {}
+  { let fp = null; try { fp = JSON.parse(localStorage.getItem("fpLast") || "null"); } catch (e) {} if (fp && BK.pf == null && BK.pt == null) { BK.pf = fp.fuel != null ? Math.round(fp.fuel) : ""; BK.pt = fp.ete != null ? durHM(fp.ete * 60) : ""; } }
+  const bv = k => esc(BK[k] != null ? String(BK[k]) : ""), BT = ["Out", "Off", "On", "In"], BS = ["blocks off", "wheels up", "touchdown", "blocks on"];
   const C = [
+    ["blk", `<h4>Block and flight times <small>type HHMM, or tap ⏱ for now</small></h4><div class="cf"><label>Times are<select data-k="bz"><option value="z"${BK.bz === "l" ? "" : " selected"}>Zulu</option><option value="l"${BK.bz === "l" ? " selected" : ""}${tzL ? "" : " disabled"}>Airport local</option></select></label><label>Fuel unit<select data-k="bu">${["lb", "gal", "kg"].map(u => `<option${u === BK.bu ? " selected" : ""}>${u}</option>`).join("")}</select></label></div>
+      <div class="btg"><span></span>${BT.map((t, i) => `<span class="bth">${t}<small>${BS[i]}</small></span>`).join("")}<span class="btl">Time</span>${BT.map((t, i) => `<span class="btc"><input data-k="t${i}" inputmode="numeric" placeholder="HHMM" aria-label="${t} time" value="${bv("t" + i)}"><button type="button" class="tmb" data-now="t${i}" title="${t}: now">⏱</button></span>`).join("")}<span class="btl">Fuel on board</span>${BT.map((t, i) => `<span class="btc"><input data-k="f${i}" type="number" inputmode="decimal" aria-label="${t} fuel" value="${bv("f" + i)}"></span>`).join("")}</div>
+      <div class="cr" data-o></div><div class="cf" style="margin-top:6px"><label>Planned fuel, out to in<input data-k="pf" type="number" value="${bv("pf")}"></label><label>Planned block h:mm<input data-k="pt" placeholder="h:mm" value="${bv("pt")}"></label></div><div class="meta" data-n></div><div class="links" style="margin-top:4px"><button type="button" class="tmb" data-bclr>Clear</button></div>`,
+      Q => { const all = {}; ["bz", "bu", "t0", "t1", "t2", "t3", "f0", "f1", "f2", "f3", "pf", "pt"].forEach(k => all[k] = Q(k)); try { localStorage.setItem("blkc", JSON.stringify(all)); } catch (e) {}
+        const T = [0, 1, 2, 3].map(i => hhmmMin(Q("t" + i))), F = [0, 1, 2, 3].map(i => Q("f" + i) === "" ? null : +Q("f" + i)), u = Q("bu"), df = (a, c) => a == null || c == null ? null : (c - a + 1440) % 1440, fd = (a, c) => F[a] != null && F[c] != null ? F[a] - F[c] : null;
+        const blk = df(T[0], T[3]), fl = df(T[1], T[2]), to = df(T[0], T[1]), ti = df(T[2], T[3]), fb = fd(0, 3), ff = fd(1, 2), bad = [0, 1, 2, 3].filter(i => Q("t" + i).trim() && T[i] == null).map(i => BT[i]);
+        const o = [["Block time", durHM(blk), "Out to In"], ["Flight time", durHM(fl), "Off to On"], ["Taxi out / in", `${durHM(to)} / ${durHM(ti)}`, ""], ["Fuel used, block", fb == null ? "—" : fmt(fb) + " " + u, "Out to In"], ["Fuel used, flight", ff == null ? "—" : fmt(ff) + " " + u, "Off to On"], ["Average burn", ff != null && fl ? fmt(ff / fl * 60) + " " + u + "/h" : "—", "in flight"]]
+          .map(([a, v, n]) => `<div><b>${v}</b>${a}${n ? ` <span style="opacity:.7">· ${n}</span>` : ""}</div>`).join("");
+        const pfv = +Q("pf"), ptv = hmMin(Q("pt")), c = [];
+        if (bad.length) c.push(`<b style="color:#b3261e">Can't read the ${bad.join(", ")} time.</b> Use HHMM, like 1352.`);
+        if (fb != null && pfv) c.push(`Fuel: used ${fmt(fb)} ${u}, planned ${fmt(pfv)}: <b>${fb > pfv ? fmt(fb - pfv) + " more" : fmt(pfv - fb) + " less"}</b>.`);
+        if (blk != null && ptv != null) c.push(`Time: ${durHM(blk)}, planned ${durHM(ptv)}: <b>${blk > ptv ? durHM(blk - ptv) + " longer" : durHM(ptv - blk) + " shorter"}</b>.`);
+        if (T.some((t, i) => i && t != null && T[i - 1] != null && t < T[i - 1])) c.push("Crosses midnight; counted as the next day.");
+        return [o, c.join(" ") || "Leave any box blank to skip it. Entries are kept on this device."]; }],
     ["fuel", `<h4>Fuel weight and volume <small>Jet A</small></h4><div class="cf"><label>Amount<input data-k="fv" type="number" value="12000"></label><label>Unit<select data-k="fu"><option>lb</option><option>gal</option><option>L</option><option>kg</option></select></label><label>Fuel temp °C<input data-k="ft" ${pf} type="number" value="${X0.t}"></label><label>Density lb/gal<input data-k="fd" type="number" step="0.01" placeholder="from slip"></label></div><div class="cr" data-o></div><div class="meta" data-n></div>`,
       Q => { const v = +Q("fv") || 0, u = Q("fu"), t = +Q("ft"), dd = +Q("fd"), r = fuelConv(v, u, dd ? dd / 3.785411784 / 2.20462 : jetRho(t));
         return [["lb", "gal", "L", "kg"].map(k => `<div${k === u ? ' class="dim"' : ""}><b>${fmt(r[k])}</b>${k}</div>`).join(""), `Using ${dd ? dd.toFixed(2) + " lb/gal from the fuel slip" : jetLbGal(t).toFixed(2) + " lb/gal (typical Jet A at " + t + "°C)"}. At 15°C it would be ${jetLbGal(15).toFixed(2)}.`]; }],
@@ -3153,6 +3196,10 @@ async function loadCalc(A, sum) {
   C.forEach(([k, , run]) => { const el = box.querySelector(`[data-c="${k}"]`), Q = n => { const i = el.querySelector(`[data-k="${n}"]`); return i ? i.value : ""; };
     const go = () => { const [o, n] = run(Q); el.querySelector("[data-o]").innerHTML = o; const nn = el.querySelector("[data-n]"); if (nn) nn.innerHTML = n || ""; };
     el.querySelectorAll("input,select").forEach(i => i.addEventListener("input", go)); go(); });
+  { const el = box.querySelector('[data-c="blk"]'); if (el) { el.classList.add("wide");
+    el.querySelectorAll("[data-now]").forEach(bt => bt.addEventListener("click", () => { const i = el.querySelector(`[data-k="${bt.dataset.now}"]`), z = el.querySelector('[data-k="bz"]').value !== "l";
+      i.value = new Date().toLocaleString("en-US", { timeZone: z || !tzL ? "UTC" : tzL, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).replace(":", ""); i.dispatchEvent(new Event("input")); }));
+    el.querySelector("[data-bclr]").addEventListener("click", () => { el.querySelectorAll('[data-k^="t"],[data-k^="f"]').forEach(i => i.value = ""); el.querySelector('[data-k="pf"]').dispatchEvent(new Event("input")); }); } }
 }
 
 // ---- Time tile (key tim): Zulu, airport local, home base, sun and night times, timers, block time, tower hours, weather schedule ----
@@ -4385,8 +4432,9 @@ function show(k) { TR.tab = k; const v = TR[k] || ""; const ko = openK && !RKEYS
   if (apt.value.trim().toUpperCase() === v) return; apt.value = v; clearTimeout(ansT); updateAnswers(); if (ko && v) setTimeout(() => toggleCheck(ko), 0); }
 
 // ============================== tiles ==============================
-const RKEYS = ["rmap", "rhz", "rwd", "rtf", "ral", "rdv", "rcmp", "rtw", "rsn"];
+const RKEYS = ["rfp", "rmap", "rhz", "rwd", "rtf", "ral", "rdv", "rcmp", "rtw", "rsn"];
 const NEWT = {
+  rfp: ["Flight Planner", "Aircraft, times, altitude, routing, fuel and weight", "rt"],
   rmap: ["Route Map", "Route, radar, hazards, winds and airspace", "rt"], rhz: ["Route Hazards", "SIGMETs, G-AIRMETs, PIREPs and TFRs near the route", "rt"],
   rwd: ["Winds at Cruise", "Wind and temperature along the route", "rt"], rtf: ["Distance, Time & Fuel", "Great circle, time and burn, with the alternate", "rt"],
   ral: ["Alternate Check", "Is an alternate required, and is yours legal?", "rt"], rdv: ["Diversion Airports", "En route, by runway and weight bearing", "rt"],
@@ -4406,6 +4454,159 @@ WX_KEYS.push("rad", ...RKEYS);
 const card = (kick, body) => `<div class="card"><div class="kick">${esc(kick)}</div>${body}</div>`;
 const tripTitle = () => [TR.dep, TR.dest].filter(Boolean).join(" → ") + (TR.alt ? ` · alternate ${TR.alt}` : "") + (TR.alt2 ? `, ${TR.alt2}` : "");
 RKEYS.forEach(k => { CHECKS[k] = () => { setTimeout(() => routeOpen(k), 0); return card(`ROUTE · ${tripTitle()}`, `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(NEWT[k][0])}</h2><div id="rtbox"><p class="meta">Loading…</p></div>`); }; });
+
+
+// ============================== Flight Planner (route tile rfp; Steven picked layout P1, Dec 2026) ==============================
+// Aircraft finder and profile, times in Zulu or local, altitude for direction of flight, routing options, fuel and weights.
+// Built-in list: the tool's Gulfstream types (typical speeds/burns from PERF, weights from MODELS). More aircraft come from
+// the person's own entries ("My aircraft") or a list they import from their device; imported lists stay in this browser only.
+const FPF = [["tlr", "Long-range TAS", "kt"], ["flr", "Long-range burn", "lb/h"], ["alr", "Long-range altitude", "FL"], ["ths", "High-speed TAS", "kt"], ["fhs", "High-speed burn", "lb/h"], ["ahs", "High-speed altitude", "FL"],
+  ["ceil", "Service ceiling at MTOW", "ft"], ["mtow", "Max takeoff weight", "lb"], ["mlw", "Max landing weight", "lb"], ["bow", "Basic operating weight", "lb"], ["mf", "Max fuel", "lb"], ["tofl", "Takeoff field length, SL ISA", "ft"], ["ldg", "Landing distance", "ft"], ["rng", "Range", "NM"]];
+const fpLS = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
+const fpSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+function fpBuiltIn() { return Object.keys(PERF).map(k => { const P = PERF[k], Mo = MODELS[k] || MODELS[k.replace("ER", "")] || {};
+  return { id: "b:" + k, name: k, mk: "Gulfstream", cls: "Large jet", src: "Built in (typical)", v: { tlr: P.tas, flr: P.burn, mf: P.cap, mtow: Mo.mtow || null, mlw: Mo.mlw || null } }; }); }
+const fpLib = () => [...fpBuiltIn(), ...fpLS("fpLib", []).map((r, i) => ({ ...r, id: "i:" + i, src: r.src || "Imported" })), ...fpLS("fpMy", []).map((r, i) => ({ ...r, id: "m:" + i, src: "My aircraft" }))];
+function fpAc() { const a = fpLS("fpAc", null); if (a && a.v) return a; const k = acKey() || "G650", b = fpBuiltIn().find(r => r.name === k) || fpBuiltIn()[0]; return { ...b, base: { ...b.v }, own: {} }; }
+const fpIn = () => ({ pax: 6, paxw: 230, xpl: 600, rp: "45", rpm: 60, tx: 400, ct: 5, ex: 0, fu: "lb", wc: "", spd: "lr", rs: 0, cd: "", tm: "z", var: "", ...fpLS("fpIn", {}) });
+let FPQ = { q: "", cls: "All", sk: "mtow", sd: -1 }; const FPC = new Set(); // aircraft ticked to compare (up to 4)
+const fpLevels = east => { const L = []; for (let a = 10; a <= 410; a += 10) if (((a / 10) % 2 === 1) === east) L.push(a); return L.concat(east ? [450, 490] : [430, 470, 510]); };
+const fpAlt = v => v == null ? "—" : v >= 180 ? "FL" + v : fmt(v * 100) + " ft";
+// magnetic variation (east +): NASR value when data.js has it, else estimated from the runway numbers and their true bearings
+function fpVar(r) { if (!r || !r.us) return null; const A = r.A; if (A.mv != null && isFinite(A.mv)) return { v: +A.mv, src: "FAA" };
+  const est = []; (A.r || []).forEach(w => { const E = w[14]; if (!E || E.length < 2 || !E[0][1] || !E[1][1]) return; const n = parseInt(E[0][0], 10); if (!n) return;
+    const tb = brgOf([E[0][1], E[0][2]], [E[1][1], E[1][2]]); let d = tb - n * 10; d = ((d + 540) % 360) - 180; if (Math.abs(d) < 30) est.push(d); });
+  return est.length ? { v: est.reduce((s, x) => s + x, 0) / est.length, src: "estimated from the runways" } : null; }
+const fpTz = r => { try { return r && r.us ? (X(r.lid).tz || null) : null; } catch (e) { return null; } };
+const fpT = (d, tz) => tz ? d.toLocaleString("en-US", { timeZone: tz, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).replace(":", "") : "—";
+const fpDay = (d, tz) => tz ? d.toLocaleString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" }) : "";
+// local HHMM at an airport → the next matching moment (within the coming day), as a Date
+function fpFromLocal(min, tz) { const now = Date.now(); for (let k = -1; k <= 2; k++) { const base = new Date(now + k * 864e5), p = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(base).forEach(x => p[x.type] = x.value);
+    let g = Date.UTC(+p.year, +p.month - 1, +p.day, Math.floor(min / 60), min % 60); const off = t => { const q = {}; new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(t)).forEach(x => q[x.type] = x.value); return Date.UTC(+q.year, +q.month - 1, +q.day, +q.hour, +q.minute) - Math.floor(t / 6e4) * 6e4; };
+    const u = g - off(g - off(g, tz)); if (u > now - 3 * 36e5) return new Date(u); } return null; }
+const fpCss = document.createElement("style"); fpCss.textContent = `
+.fpg{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;margin-top:8px}@media(max-width:860px){.fpg{grid-template-columns:1fr}}
+.fpc{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;margin-bottom:12px}.fpc h4{margin:0 0 8px;color:var(--navy);font-size:15px}
+.fpc .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.fpc label.f{display:flex;flex-direction:column;font-size:11.5px;font-weight:700;color:var(--mute);gap:2px}
+.fpc input,.fpc select{font:inherit;font-size:14px;border:1.5px solid #c3cbd3;border-radius:7px;padding:4px 7px;background:#fff;min-width:0}.fpc input[type=number]{width:96px;text-align:right}
+.fpchips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.fpchips button{font:inherit;font-size:12px;font-weight:800;border:1.5px solid #c3cbd3;border-radius:14px;padding:2px 9px;background:#fff;color:var(--mute);cursor:pointer}.fpchips button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.fpsc{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px}.fpsc table{border-collapse:collapse;width:100%;font-size:13px}.fpsc th,.fpsc td{padding:5px 7px;border-bottom:1px solid #edf0f4;text-align:right;white-space:nowrap}.fpsc th:first-child,.fpsc td:first-child{text-align:left}
+.fpsc thead th{position:sticky;top:0;background:#fff;font-size:11px;color:var(--mute);cursor:pointer}.fpsc thead th.s{color:var(--navy)}.fpsc tbody tr{cursor:pointer}.fpsc tbody tr:hover{background:#f3f7fc}.fpsc tbody tr.sel{background:#e3edf9}
+.fppf{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 14px;margin-top:8px}.fppf .own{font-size:10px;font-weight:800;color:#8a4f0d;background:#fbf0de;border-radius:4px;padding:0 4px;margin-left:4px}
+.fpfl{display:inline-block;min-width:52px;text-align:center;padding:2px 5px;margin:2px;border-radius:6px;border:1px solid var(--line);font-family:ui-monospace,Menlo,monospace;font-size:12.5px}.fpfl.ok{border-color:#9fd0ad;background:#eef8f1}.fpfl.best{background:#1f7a4d;color:#fff;border-color:#1f7a4d}.fpfl.no{color:#aab4bf;text-decoration:line-through}
+.fpopt{border:1.5px solid var(--line);border-radius:8px;padding:7px 9px;margin:5px 0;cursor:pointer}.fpopt.on{border-color:var(--navy);box-shadow:0 0 0 2px #d5e2f0}
+.fpt{border-collapse:collapse;width:100%;font-size:13px}.fpt td,.fpt th{padding:4px 6px;border-bottom:1px solid #edf0f4;text-align:right;font-variant-numeric:tabular-nums}.fpt td:first-child,.fpt th:first-child{text-align:left}.fpt th{font-size:11px;color:var(--mute)}.fpt tr.tot td{font-weight:800;border-top:2px solid var(--navy)}.fpt tr.me td{background:#eef4fb}
+.fpok{color:#1f7a4d;font-weight:800}.fpbad{color:#b3261e;font-weight:800}.fpamb{color:#8a4f0d;font-weight:800}`;
+document.head.appendChild(fpCss);
+
+function fpCover(R) { const a = fpAc(), I = fpIn(), F = fpCalc(R, a, I); if (!F) return;
+  rtAns("rfp", { t: "", c: F.over ? "a" : "i", h: `<div class="sunb"><span class="chip ${F.over ? "a" : "i"}">${esc(a.name)} · ${fpAlt(F.best)}</span><div class="sbl">${durTxt(F.eh)} · ramp fuel ${fmt(F.tot)} lb${F.over ? " · over a limit" : ""}</div></div>` }); }
+function fpCalc(R, a, I) { if (!R) return null; const v = a.v, hs = I.spd === "hs", tas = (hs ? v.ths : v.tlr) || v.tlr || v.ths || R.p.tas, ff = (hs ? v.fhs : v.flr) || v.flr || v.fhs || R.p.burn;
+  const wc = I.wc !== "" && I.wc != null && isFinite(+I.wc) ? +I.wc : (R.W ? R.W.avg : 0), gs = Math.max(60, tas + wc);
+  const RTS = [["Direct (great circle)", R.dist, "Shortest. Needs RNAV and ATC approval."], ["Airways (estimate)", R.dist * 1.05, "About 5% longer than direct, a common allowance. Your filed route will differ."], ["Your route distance", +I.cd || Math.round(R.dist * 1.03), "Type the distance from your flight plan or FMS."]];
+  const rs = Math.min(RTS.length - 1, +I.rs || 0), dist = RTS[rs][1], eh = dist / gs + 1 / 6, tf = ff * eh * 1.05;
+  const mv = I.var !== "" && I.var != null && isFinite(+I.var) ? { v: +I.var, src: "typed" } : fpVar(R.dep), tc = brgOf(R.dep.c, R.dest.c), mc = mv ? (tc - mv.v + 720) % 360 : null, east = (mc == null ? tc : mc) < 180;
+  const ceil = v.ceil ? Math.round(v.ceil / 100) : null, cap = Math.min(510, Math.round(R.dist * 2 / 3 / 7) * 10), want = (hs ? v.ahs : v.alr) || +TR.fl || null, L = fpLevels(east);
+  const ok = L.filter(x => (!ceil || x <= ceil) && x <= Math.max(cap, 30)), best = ok.length ? ok.reduce((p, x) => Math.abs(x - (want || 999)) < Math.abs(p - (want || 999)) ? x : p, ok[0]) : null;
+  const alt = R.alts[0], fl1 = v.flr || ff, tl = v.tlr || tas, af = alt ? (alt.leg / tl + 1 / 6) * fl1 : 0;
+  const res = I.rp === "nbaa" ? 200 / tl * fl1 + .5 * fl1 : (I.rp === "c" ? +I.rpm || 0 : +I.rp) / 60 * fl1, ct = tf * (+I.ct || 0) / 100, tx = +I.tx || 0, ex = +I.ex || 0, tot = tx + tf + ct + af + res + ex;
+  const pl = (+I.pax || 0) * (+I.paxw || 0) + (+I.xpl || 0), zfw = v.bow ? v.bow + pl : null, tow = zfw != null ? zfw + tot - tx : null, lw = tow != null ? tow - tf : null;
+  const over = (v.mf && tot > v.mf) || (v.mtow && tow && tow > v.mtow) || (v.mlw && lw && lw > v.mlw);
+  return { tas, ff, wc, gs, RTS, rs, dist, eh, tf, mv, tc, mc, east, ceil, cap, want, L, ok, best, alt, af, res, ct, tx, ex, tot, pl, zfw, tow, lw, over, hs }; }
+
+async function openPlan(R, b) { try { await needX(); } catch (e) {}
+  let a = fpAc(); const I = fpIn(), save = () => fpSet("fpIn", I);
+  const libRows = () => { const q = FPQ.q.toLowerCase().replace(/[\s-]/g, ""); let L = fpLib(); if (FPQ.cls !== "All") L = L.filter(r => FPQ.cls === "My aircraft" ? r.src === "My aircraft" : r.cls === FPQ.cls);
+    if (q) L = L.filter(r => (r.mk + r.name + (r.typ || "")).toLowerCase().replace(/[\s-]/g, "").includes(q));
+    const k = FPQ.sk; return L.sort((x, y) => k === "name" ? FPQ.sd * x.name.localeCompare(y.name) : FPQ.sd * ((x.v[k] ?? -1e9) - (y.v[k] ?? -1e9))); };
+  const classes = () => ["All", ...new Set(fpLib().map(r => r.cls).filter(Boolean)), "My aircraft"].filter((c, i, A) => A.indexOf(c) === i);
+  const cols = [["name", "Aircraft"], ["mtow", "MTOW lb"], ["tlr", "LR TAS"], ["flr", "LR burn"], ["rng", "Range NM"], ["tofl", "TOFL ft"], ["ceil", "Ceiling"]];
+  const tzD = fpTz(R.dep), tzA = fpTz(R.dest);
+  b.innerHTML = aw + `<div class="fpg"><div>
+   <div class="fpc"><h4>Aircraft</h4><div class="row"><input id="fpq" placeholder="Search maker, model or type" style="flex:1;min-width:200px" value="${esc(FPQ.q)}"><button type="button" class="tmb" id="fpgen">+ Custom aircraft</button><button type="button" class="tmb" id="fpimp">Import list…</button><input type="file" id="fpfile" accept=".json,application/json" hidden></div>
+    <div class="fpchips" id="fpcls"></div><div class="fpsc"><table><thead><tr><th title="Tick up to 4 to compare">Compare</th>${cols.map(([k, n]) => `<th data-k="${k}">${n}</th>`).join("")}</tr></thead><tbody id="fptb"></tbody></table></div><div class="meta" id="fpcnt"></div><div id="fpcmp"></div>
+    <div id="fpprof" style="margin-top:10px"></div></div>
+   <div class="fpc"><h4>Trip and time</h4><div class="meta" style="margin-bottom:6px">${esc(R.dep.id)} → ${esc(R.dest.id)}${R.alts.length ? ` · alternate ${esc(R.alts.map(x => x.id).join(", "))}` : ""}. Change airports in the boxes at the top.</div>
+    <div class="row"><label class="f">Departure time<input id="fptt" placeholder="HHMM" style="width:80px;text-align:center" value="${esc(I.tm === "z" ? tmZ(R.etd).replace("Z", "") : fpT(R.etd, I.tm === "dep" ? tzD : tzA))}"></label>
+     <label class="f">Typed in<select id="fptm"><option value="z"${I.tm === "z" ? " selected" : ""}>Zulu</option><option value="dep"${I.tm === "dep" ? " selected" : ""}${tzD ? "" : " disabled"}>${esc(R.dep.id)} local</option><option value="dst"${I.tm === "dst" ? " selected" : ""}${tzA ? "" : " disabled"}>${esc(R.dest.id)} local</option></select></label>
+     <button type="button" class="tmb" id="fpnow">Now</button>
+     <label class="f">Passengers<input type="number" data-i="pax" value="${esc(String(I.pax))}" style="width:64px"></label><label class="f">lb each, with bags<input type="number" data-i="paxw" value="${esc(String(I.paxw))}" style="width:74px"></label><label class="f">Crew and other lb<input type="number" data-i="xpl" value="${esc(String(I.xpl))}" style="width:80px"></label></div>
+    <div id="fptimes" style="margin-top:8px"></div></div>
+  </div><div>
+   <div class="fpc"><h4>Altitude for direction of flight</h4><div id="fpalt"></div></div>
+   <div class="fpc"><h4>Routing options</h4><div id="fprt"></div><div class="row" style="margin-top:6px"><label class="f">Wind kt (+ tail, − head; blank uses Winds at Cruise)<input type="number" data-i="wc" placeholder="${R.W ? Math.round(R.W.avg) : "0"}" value="${esc(String(I.wc))}"></label><label class="f">Cruise<select data-i="spd"><option value="lr"${I.spd === "lr" ? " selected" : ""}>Long range</option><option value="hs"${I.spd === "hs" ? " selected" : ""}>High speed</option></select></label></div></div>
+   <div class="fpc"><h4>Fuel and weight</h4><div class="row"><label class="f">Reserve<select data-i="rp">${[["45", "45 min (Part 91 IFR)"], ["30", "30 min"], ["nbaa", "NBAA-style (200 NM + 30 min)"], ["c", "Custom minutes"]].map(([k, n]) => `<option value="${k}"${I.rp === k ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+     <label class="f">Custom min<input type="number" data-i="rpm" value="${esc(String(I.rpm))}" style="width:64px"></label><label class="f">Taxi lb<input type="number" data-i="tx" value="${esc(String(I.tx))}" style="width:74px"></label><label class="f">Contingency %<input type="number" data-i="ct" value="${esc(String(I.ct))}" style="width:60px"></label><label class="f">Extra lb<input type="number" data-i="ex" value="${esc(String(I.ex))}" style="width:80px"></label>
+     <label class="f">Show fuel in<select data-i="fu">${["lb", "gal", "kg"].map(u => `<option${I.fu === u ? " selected" : ""}>${u}</option>`).join("")}</select></label></div><div id="fpfuel" style="margin-top:8px"></div></div>
+  </div></div>` + capNote(["Speeds, burns and weights are the aircraft profile's numbers: typical values for the built-in Gulfstream types, or what you typed or imported. Use your AFM, FMS and approved flight planning for the real numbers.", "Time adds 10 minutes for climb and descent; trip fuel adds 5% for the climb. Wind is the average from the Winds at Cruise tile when it has loaded, or what you type.", "Altitude: 14 CFR 91.179 by magnetic course (odd thousands 000–179°, even 180–359°; RVSM uses every 1,000 ft from FL290 to FL410; above FL410, east FL450, 490 and west FL430, 470, 510). VFR adds 500 ft (91.159). ATC's assigned altitude wins, and other countries can differ.", "\"Highest sensible\" allows about 7 NM per 1,000 ft for climb plus descent, so at least a third of the trip is in cruise.", "Magnetic variation is the FAA's value when the data has it, otherwise estimated from the runway numbers (within a few degrees). Type your own in the altitude box if a course is near 000° or 180°."]);
+  const $b = s => b.querySelector(s);
+  const drawList = () => { $b("#fpcls").innerHTML = classes().map(c => `<button type="button" data-c="${esc(c)}" class="${c === FPQ.cls ? "on" : ""}">${esc(c)}</button>`).join("");
+    const L = libRows(); b.querySelectorAll(".fpsc th").forEach(th => th.classList.toggle("s", th.dataset.k === FPQ.sk));
+    $b("#fptb").innerHTML = L.map(r => `<tr data-id="${esc(r.id)}" class="${r.id === a.id ? "sel" : ""}"><td style="text-align:center"><input type="checkbox" data-cmp="${esc(r.id)}" aria-label="Compare ${esc(r.name)}"${FPC.has(r.id) ? " checked" : ""}${!FPC.has(r.id) && FPC.size >= 4 ? " disabled" : ""}></td><td style="text-align:left"><b>${esc(r.name)}</b> <span class="meta">${esc(r.mk || "")}</span></td>${["mtow", "tlr", "flr", "rng", "tofl"].map(k => `<td>${r.v[k] == null ? "—" : fmt(r.v[k])}</td>`).join("")}<td>${r.v.ceil ? (r.v.ceil >= 24000 ? "FL" + Math.round(r.v.ceil / 100) : fmt(r.v.ceil) + " ft") : "—"}</td></tr>`).join("") || `<tr><td colspan="8" class="meta">No match.</td></tr>`; drawCmp();
+    $b("#fpcnt").textContent = `${L.length} aircraft. Tap a column to sort, a row to see and use its profile.${fpLS("fpLib", []).length ? "" : " Add more with Import list or + Custom aircraft."}`; };
+  const drawCmp = () => { const el = $b("#fpcmp"); if (!el) return; const lib = fpLib(), L = [...FPC].map(id => lib.find(r => r.id === id)).filter(Boolean);
+    if (!L.length) { el.innerHTML = `<div class="meta" style="margin-top:4px">Tick Compare on up to 4 aircraft to see them side by side for this trip.</div>`; return; }
+    const R2 = RT || R, F = L.map(r => fpCalc(R2, { ...r, v: { ...r.v } }, I)), nv = x => x == null || !isFinite(x) ? "—" : fmt(x);
+    const best = (vals, lo) => { const ok = vals.filter(x => x != null && isFinite(x)); if (ok.length < 2 || Math.min(...ok) === Math.max(...ok)) return -1; const m = lo ? Math.min(...ok) : Math.max(...ok); return vals.indexOf(m); };
+    const row = (n, vals, show, lo) => { const bi = lo == null ? -1 : best(vals, lo); return `<tr><td>${n}</td>${vals.map((x, i) => `<td${i === bi ? ' class="fpok"' : ""}>${show ? show(x, i) : nv(x)}</td>`).join("")}</tr>`; };
+    el.innerHTML = `<div style="margin-top:10px;overflow-x:auto"><table class="fpt"><thead><tr><th>Compare, ${esc(R2.dep.id)} → ${esc(R2.dest.id)}</th>${L.map(r => `<th>${esc(r.name)} <button type="button" class="tmb" data-uncmp="${esc(r.id)}" title="Remove" style="padding:0 6px">✕</button></th>`).join("")}</tr></thead><tbody>
+      ${row("Time en route", F.map(f => f ? f.eh : null), x => durTxt(x), true)}${row("Trip fuel, lb", F.map(f => f && f.tf), null, true)}${row("Ramp fuel, lb", F.map(f => f && f.tot), null, true)}
+      ${row("Suggested altitude", F.map(f => f && f.best), x => fpAlt(x))}${row("Long-range TAS, kt", L.map(r => r.v.tlr), null, false)}${row("Long-range burn, lb/h", L.map(r => r.v.flr), null, true)}
+      ${row("High-speed TAS, kt", L.map(r => r.v.ths), null, false)}${row("Range, NM", L.map(r => r.v.rng), null, false)}${row("Max fuel, lb", L.map(r => r.v.mf), null, false)}
+      ${row("Takeoff field length, ft", L.map(r => r.v.tofl), null, true)}${row("Landing distance, ft", L.map(r => r.v.ldg), null, true)}${row("Service ceiling, ft", L.map(r => r.v.ceil), null, false)}
+      ${row("Max takeoff weight, lb", L.map(r => r.v.mtow))}${row("Fits this trip?", F.map((f, i) => f ? (f.over ? "over" : L[i].v.mf ? "yes" : null) : null), x => x === "over" ? `<span class="fpbad">Over a limit</span>` : x === "yes" ? `<span class="fpok">Within limits</span>` : "—")}
+      <tr><td></td>${L.map(r => `<td><button type="button" class="tmb" data-usecmp="${esc(r.id)}">Use this one</button></td>`).join("")}</tr></tbody></table></div><div class="meta">Same trip, payload, wind and fuel policy for each. Green is the best in the row.</div>`;
+    el.querySelectorAll("[data-uncmp]").forEach(x => x.addEventListener("click", () => { FPC.delete(x.dataset.uncmp); drawList(); }));
+    el.querySelectorAll("[data-usecmp]").forEach(x => x.addEventListener("click", () => { const r = fpLib().find(z => z.id === x.dataset.usecmp); if (r) pick(r); })); };
+  const pick = r => { a = { ...r, v: { ...r.v }, base: { ...r.v }, own: {} }; fpSet("fpAc", a); drawList(); drawProf(); calc(); };
+  const drawProf = () => { const gen = a.id === "g";
+    $b("#fpprof").innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><div><b style="font-size:18px;color:var(--navy)">${gen ? `<input id="fpname" value="${esc(a.name)}" style="font-size:16px;font-weight:800;width:170px">` : esc((a.mk ? a.mk + " " : "") + a.name)}</b> <span class="chip i">${esc(a.src)}</span></div><span><button type="button" class="tmb" id="fpsave">Save to My aircraft</button> <button type="button" class="tmb" id="fpuse" title="Speed, burn and max fuel for every Route tile">Use for all Route tiles</button></span></div>
+     <div class="fppf">${FPF.map(([k, n, u]) => `<label class="f">${n} (${u})<span><input type="number" data-pf="${k}" value="${a.v[k] ?? ""}">${a.own && a.own[k] && !gen ? `<span class="own">yours</span>` : ""}</span></label>`).join("")}</div>`;
+    b.querySelectorAll("[data-pf]").forEach(x => x.addEventListener("change", () => { const k = x.dataset.pf, n = x.value === "" ? null : +x.value; a.v[k] = n; a.own = a.own || {}; a.own[k] = n !== (a.base || {})[k]; fpSet("fpAc", a); drawProf(); calc(); }));
+    const nm = $b("#fpname"); if (nm) nm.addEventListener("change", () => { a.name = nm.value.trim() || "My aircraft"; fpSet("fpAc", a); });
+    $b("#fpsave").addEventListener("click", () => { const my = fpLS("fpMy", []), row = { name: a.name, mk: a.mk || "", cls: a.cls || "My aircraft", v: { ...a.v } }, j = my.findIndex(m => m.name === row.name); if (j >= 0) my[j] = row; else my.push(row); fpSet("fpMy", my); $b("#fpsave").textContent = "✓ Saved"; drawList(); });
+    $b("#fpuse").addEventListener("click", async () => { const v = a.v; PREF.tas = v.tlr || null; PREF.burn = v.flr || null; PREF.tkCap = v.mf || null; try { prefSave(); } catch (e) {} $b("#fpuse").textContent = "✓ Route tiles updated"; await routeRefresh(); }); };
+  const calc = () => { const R2 = RT || R, F = fpCalc(R2, a, I); if (!F) return; save(); const u = I.fu, cv = x => u === "gal" ? x / 6.7 : u === "kg" ? x * .4536 : x;
+    fpSet("fpLast", { fuel: F.tf + F.tx, ete: F.eh + (F.tx ? 0 : 0) });
+    const eta = new Date(+R2.etd + F.eh * 36e5), Z = [["Zulu", "UTC", "z"], [`${R2.dep.id} local`, tzD, "dep"], [`${R2.dest.id} local`, tzA, "dst"]];
+    $b("#fptimes").innerHTML = `<table class="fpt"><thead><tr><th></th><th>Departs</th><th>Arrives (${durTxt(F.eh)} en route)</th></tr></thead><tbody>${Z.map(([n, tz, k]) => `<tr class="${I.tm === k ? "me" : ""}"><td>${esc(n)}${tz && tz !== "UTC" ? ` <span class="meta">${esc(tmAbbr(tz, R2.etd))}</span>` : ""}</td><td><b>${fpT(R2.etd, tz)}</b> <span class="meta">${fpDay(R2.etd, tz)}</span></td><td><b>${fpT(eta, tz)}</b> <span class="meta">${fpDay(eta, tz)}</span></td></tr>`).join("")}</tbody></table><div class="meta">Shaded row is the clock you typed in.${tzD && tzA ? "" : " Local time isn't known for airports outside the U.S."}</div>`;
+    const shown = F.L.filter(x => x >= (F.ceil && F.ceil < 200 ? 20 : 150) && x <= Math.max((F.ceil || 510) + 20, 180));
+    $b("#fpalt").innerHTML = `<div class="row" style="gap:18px"><div><div style="font-size:22px;font-weight:800;color:var(--navy)">${F.mc == null ? Math.round(F.tc) + "° T" : String(Math.round(F.mc)).padStart(3, "0") + "° M"}</div><div class="meta">${F.mc == null ? "variation unknown; true course shown" : `true ${Math.round(F.tc)}°, variation ${Math.abs(F.mv.v).toFixed(0)}°${F.mv.v < 0 ? "W" : "E"} (${esc(F.mv.src)})`}</div></div>
+      <div><div style="font-size:22px;font-weight:800;color:var(--navy)">${F.east ? "Eastbound: odd" : "Westbound: even"}</div><div class="meta">initial course from ${esc(R2.dep.id)}</div></div>
+      <label class="f">Variation ° (E +, W −)<input type="number" data-i="var" placeholder="auto" value="${esc(String(I.var))}" style="width:80px"></label></div>
+      <div style="margin:8px 0">${shown.map(x => `<span class="fpfl ${x === F.best ? "best" : F.ok.includes(x) ? "ok" : "no"}" title="${F.ceil && x > F.ceil ? "Above the service ceiling at MTOW" : x > F.cap ? "Too high for this distance" : ""}">${fpAlt(x)}</span>`).join("")}</div>
+      <table class="fpt"><tbody><tr><td>Suggested</td><td><b>${fpAlt(F.best)}</b></td></tr><tr><td>Profile's ${F.hs ? "high-speed" : "long-range"} altitude</td><td>${F.want ? fpAlt(F.want) : "—"}</td></tr><tr><td>Service ceiling at MTOW (higher when lighter)</td><td>${a.v.ceil ? fmt(a.v.ceil) + " ft" : "—"}</td></tr><tr><td>Highest sensible for ${fmt(R2.dist)} NM</td><td>${fpAlt(F.cap)}</td></tr></tbody></table>
+      <div class="meta" style="margin-top:6px">If the route turns, check each leg: a leg that crosses 000° or 180° flips the rule. ${Math.min(Math.abs((F.mc ?? F.tc) - 180), (F.mc ?? F.tc), 360 - (F.mc ?? F.tc)) < 6 ? "<b class=\"fpamb\">The course is within 6° of the changeover, so confirm the variation.</b>" : ""}</div>`;
+    const vv = $b('[data-i="var"]'); vv.addEventListener("change", () => { I.var = vv.value; calc(); });
+    $b("#fprt").innerHTML = `<div class="meta">Ground speed ${fmt(F.gs)} kt: ${fmt(F.tas)} TAS ${F.wc >= 0 ? "+" : "−"} ${Math.abs(Math.round(F.wc))} kt wind.</div>` + F.RTS.map((r, i) => `<div class="fpopt${i === F.rs ? " on" : ""}" data-r="${i}"><div class="row" style="justify-content:space-between"><b>${esc(r[0])}</b><span><b>${fmt(r[1])} NM</b> · ${durTxt(r[1] / F.gs + 1 / 6)} · ${fmt(F.ff * (r[1] / F.gs + 1 / 6) * 1.05)} lb</span></div><div class="meta">${esc(r[2])}${i === 2 ? ` <input type="number" id="fpcd" value="${Math.round(r[1])}" style="width:84px"> NM` : ""}</div></div>`).join("")
+      + `<div class="links" style="margin-top:4px"><a href="https://www.fly.faa.gov/rmt/nfdc_preferred_routes_database.jsp" target="_blank" rel="noopener">FAA preferred routes ›</a><a href="https://flightaware.com/statistics/ifr-route/?origin=${esc(R2.dep.id)}&destination=${esc(R2.dest.id)}" target="_blank" rel="noopener">Recent filed routes (FlightAware) ›</a></div>`;
+    b.querySelectorAll(".fpopt").forEach(o => o.addEventListener("click", e => { if (e.target.id === "fpcd") return; I.rs = +o.dataset.r; calc(); }));
+    const cd = $b("#fpcd"); if (cd) cd.addEventListener("change", () => { I.cd = cd.value; I.rs = 2; calc(); });
+    const ck = (x, lim, n) => lim && x != null ? `<tr><td>${n}</td><td>${fmt(x)}</td><td>${fmt(lim)}</td><td class="${x > lim ? "fpbad" : x > lim * .97 ? "fpamb" : "fpok"}">${x > lim ? "Over " + fmt(x - lim) : "✓ " + fmt(lim - x)}</td></tr>` : "";
+    $b("#fpfuel").innerHTML = `<table class="fpt"><tbody>${[["Taxi", F.tx], [`Trip (${F.RTS[F.rs][0].split(" (")[0].toLowerCase()}, +5% climb)`, F.tf], ["Contingency", F.ct], [F.alt ? `Alternate (${F.alt.id}, ${fmt(F.alt.leg)} NM)` : "Alternate (none entered)", F.af], ["Reserve", F.res], ["Extra or tankering", F.ex]].map(([n, x]) => `<tr><td>${esc(n)}</td><td>${fmt(cv(x))} ${u}</td></tr>`).join("")}<tr class="tot"><td>Ramp fuel</td><td>${fmt(cv(F.tot))} ${u}</td></tr></tbody></table>
+      <table class="fpt" style="margin-top:8px"><thead><tr><th>Weights, lb</th><th>Planned</th><th>Limit</th><th>Margin</th></tr></thead><tbody>${ck(F.tot, a.v.mf, "Fuel vs max fuel")}${F.zfw != null ? `<tr><td>Zero fuel (BOW + ${fmt(F.pl)} payload)</td><td>${fmt(F.zfw)}</td><td></td><td></td></tr>` : `<tr><td colspan="4" class="meta">Enter the basic operating weight in the profile to check takeoff and landing weights.</td></tr>`}${ck(F.tow, a.v.mtow, "Takeoff")}${ck(F.lw, a.v.mlw, "Landing")}</tbody></table>
+      <div class="meta">Gallons use 6.7 lb/gal. Trip fuel and time also fill in the Calculator's block and fuel check.</div>`;
+    try { fpCover(R2); } catch (e) {} if (FPC.size) drawCmp(); };
+  // events
+  $b("#fpq").addEventListener("input", e => { FPQ.q = e.target.value; drawList(); });
+  $b("#fpcls").addEventListener("click", e => { const c = e.target.closest("button"); if (!c) return; FPQ.cls = c.dataset.c; drawList(); });
+  b.querySelector(".fpsc thead").addEventListener("click", e => { const k = e.target.closest("th") && e.target.closest("th").dataset.k; if (!k) return; FPQ.sd = FPQ.sk === k ? -FPQ.sd : (k === "name" ? 1 : -1); FPQ.sk = k; drawList(); });
+  $b("#fptb").addEventListener("click", e => { const cb = e.target.closest("[data-cmp]"); if (cb) { if (cb.checked) FPC.add(cb.dataset.cmp); else FPC.delete(cb.dataset.cmp); drawList(); return; } const tr = e.target.closest("tr[data-id]"); if (!tr) return; const r = fpLib().find(x => x.id === tr.dataset.id); if (r) pick(r); });
+  $b("#fpgen").addEventListener("click", () => { a = { id: "g", name: "My aircraft", mk: "", cls: a.cls || "", src: "Custom", v: { ...a.v }, base: {}, own: {} }; fpSet("fpAc", a); drawList(); drawProf(); calc(); });
+  $b("#fpimp").addEventListener("click", () => $b("#fpfile").click());
+  $b("#fpfile").addEventListener("change", async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()), L = (Array.isArray(j) ? j : j.aircraft || []).filter(r => r && r.name && r.v);
+      if (!L.length) throw 0; fpSet("fpLib", L.map(r => ({ name: String(r.name), mk: String(r.mk || ""), cls: String(r.cls || ""), typ: String(r.typ || ""), src: String(r.src || "Imported"), v: Object.fromEntries(FPF.map(([k]) => [k, r.v[k] == null || r.v[k] === "" ? null : +r.v[k]])) })));
+      $b("#fpcnt").textContent = `Imported ${L.length} aircraft. They're kept in this browser only.`; setTimeout(drawList, 1500); } catch (x) { $b("#fpcnt").textContent = "That file isn't an aircraft list this page can read."; } });
+  b.querySelectorAll("[data-i]").forEach(x => x.addEventListener("change", () => { I[x.dataset.i] = x.value; calc(); }));
+  const setEtd = async () => { const t = hhmmMin($b("#fptt").value), tm = $b("#fptm").value; I.tm = tm; save(); if (t == null) { $b("#fptimes").innerHTML = `<div class="fpbad">Use HHMM, like 1400.</div>`; return; }
+    let d; if (tm === "z") d = parseEtd(String(Math.floor(t / 60)).padStart(2, "0") + String(t % 60).padStart(2, "0")); else d = fpFromLocal(t, tm === "dep" ? tzD : tzA); if (!d) return;
+    if (tm === "dst") d = new Date(+d - (fpCalc(RT || R, a, I) || { eh: 0 }).eh * 36e5); // arrival typed: work back to departure
+    TR.etd = tmZ(d); inp("etd").value = TR.etd; tripSave(); hashSet(); await routeRefresh(); calc(); };
+  $b("#fptt").addEventListener("change", setEtd); $b("#fptm").addEventListener("change", () => { const tm = $b("#fptm").value; I.tm = tm; const R2 = RT || R; $b("#fptt").value = tm === "z" ? tmZ(R2.etd).replace("Z", "") : fpT(tm === "dep" ? R2.etd : new Date(+R2.etd + (fpCalc(R2, a, I) || { eh: 0 }).eh * 36e5), tm === "dep" ? tzD : tzA); save(); calc(); });
+  $b("#fpnow").addEventListener("click", async () => { TR.etd = ""; inp("etd").value = ""; tripSave(); hashSet(); await routeRefresh(); const tm = $b("#fptm").value, R2 = RT || R; $b("#fptt").value = tm === "z" ? tmZ(R2.etd).replace("Z", "") : fpT(R2.etd, tm === "dep" ? tzD : tzA); calc(); });
+  drawList(); drawProf(); calc();
+  if (!R.W) routeWinds(R).then(() => { if (box() === b) calc(); }).catch(() => {}); }
 
 // ============================== shared weather helpers ==============================
 const hasHelper = () => typeof HELPER_URL === "string" && !!HELPER_URL;
@@ -4471,7 +4672,7 @@ async function routeRefresh() { const sec = $("#rtsec"), tok = ++rtTok; Object.k
   RT = { tok, dep, dest, alts: altR, dist, pts, step, p, etd, fl: +TR.fl || 410, comp: 0, bad };
   timing(RT);
   $("#rtnote").innerHTML = `${esc(dep.id)} → ${esc(dest.id)} · ${fmt(dist)} NM great circle · ${esc(p.ac)} at ${p.tas} KTAS${p.own.tas ? "" : " (typical; set yours in Customize)"} · FL${RT.fl} · departs ${hhmm(etd)}${parseEtd(TR.etd) ? "" : " (now)"}${bad.length ? ` · can't find ${esc(bad.join(", "))}` : ""}`;
-  covers(RT); }
+  covers(RT); try { fpCover(RT); } catch (e) {} }
 function timing(R) { const gs = Math.max(150, R.p.tas + (R.comp || 0)); R.gs = gs; R.ete = R.dist / gs; R.eta = new Date(+R.etd + R.ete * 36e5);
   R.alts.forEach(a => { a.ete = a.leg / R.p.tas; a.eta = new Date(+R.eta + a.ete * 36e5); }); R.at = along => new Date(+R.etd + along / gs * 36e5); }
 const live = R => R && R.tok === rtTok;
@@ -4607,7 +4808,7 @@ const capNote = t => `<details class="obcv"><summary>How this is worked out</sum
 const aw = `<div class="obaw"><b>Awareness only.</b> Rough planning from public data. Not a flight plan, dispatch release or weather briefing.</div>`;
 async function routeOpen(k) { const R = RT, b = box(); if (!b) return;
   if (!R) { b.innerHTML = SB("n", "ENTER A DESTINATION", "Type a departure and a destination above to see the route checks."); return; }
-  try { await ({ rmap: openMap, rhz: openHz, rwd: openWind, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun })[k](R, b); }
+  try { await ({ rfp: openPlan, rmap: openMap, rhz: openHz, rwd: openWind, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun })[k](R, b); }
   catch (e) { if (box()) box().innerHTML = SB("n", "DIDN'T LOAD", "Part of the data for this check didn't load. Try again in a moment.") ; console.warn(e); } }
 
 async function openHz(R, b) { b.innerHTML = `<p class="meta">Checking SIGMETs, G-AIRMETs, PIREPs and TFRs along the route…</p>`; const Z = await routeHazards(R); if (box() !== b) return;
