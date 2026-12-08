@@ -4328,6 +4328,13 @@ const css = document.createElement("style"); css.textContent = `
 .tptabs button.on{background:var(--navy);color:#fff}.tptabs i{width:9px;height:9px;border-radius:50%;display:inline-block;background:#b8c1ca}.tptabs .tg{font-size:10px;font-weight:800;opacity:.75}
 .tpseg{display:inline-flex;border:1.5px solid var(--navy);border-radius:10px;overflow:hidden;margin-right:6px}.tptabs .tpseg button{border:0;border-radius:0;padding:6px 15px;font-size:14px;gap:5px}.tptabs .tpseg button small{font-weight:600;opacity:.75}
 .tptabs .tpseg button.on{background:var(--navy);color:#fff}.tptabs .tpseg .rdot{width:8px;height:8px;border-radius:50%;background:#c0392b;display:inline-block}.tptabs .tpseg .rdot[hidden]{display:none}.tpopt .tpez{margin:0 0 0 4px;border-radius:8px}.tpopt .tpez button{border:0;border-radius:0;padding:3px 9px;font-size:12.5px;font-weight:800;color:var(--navy);background:#fff}.tpopt .tpez button.on{background:var(--navy);color:#fff}.tpopt .tpez button:disabled{opacity:.45;cursor:default}.tpx{font-size:12px;color:var(--mute);font-weight:700}
+.tpac{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}@media(max-width:700px){.tpac{grid-template-columns:1fr}}.tpac[hidden]{display:none}
+.acc{border:1.5px solid #d3dbe3;border-radius:11px;padding:7px 10px;background:#fbfcfd}.ack{font-size:10.5px;font-weight:800;letter-spacing:.5px;color:var(--mute)}.acs{font-size:12.5px;margin-top:3px}.acs b{color:var(--navy);font-size:14px}
+.acrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;align-items:center}.acp{font:inherit;font-size:12px;font-weight:800;border:1.5px solid var(--navy);color:var(--navy);background:#fff;border-radius:12px;padding:2px 9px;cursor:pointer}
+.acm{font:inherit;font-size:12px;font-weight:700;border:0;background:none;color:var(--navy);text-decoration:underline;cursor:pointer;padding:2px}
+[data-check="fal"],[data-check="tal"]{display:none!important}
+#tp-ac .acs{color:#33414f}#tp-ac button.acp{font:inherit;font-size:12.5px;font-weight:800;line-height:1.3;min-height:0;height:auto;width:auto;margin:0;border:1.5px solid var(--navy);color:var(--navy);background:#fff;border-radius:12px;padding:3px 10px;box-shadow:none;flex:none}
+#tp-ac button.acm{font:inherit;font-size:12.5px;font-weight:700;min-height:0;height:auto;width:auto;margin:0;border:0;background:none;color:var(--navy);text-decoration:underline;padding:3px 2px;box-shadow:none;flex:none}#tp-ac .acc{align-self:start}
 .tprt{align-self:center;font-size:13px;font-weight:800;color:var(--mute)}
 body.has-trip:not(.rtview) #rtsec{display:none}body.rtview #checks>:not(#rtsec):not(.ckins){display:none}
 .tptabs i.VFR{background:#2f9e64}.tptabs i.MVFR{background:#4a86c8}.tptabs i.IFR{background:#c0392b}.tptabs i.LIFR{background:#a03fa0}
@@ -4360,9 +4367,9 @@ body.has-trip:not(.rtview) #rtsec{display:none}body.rtview #checks>:not(#rtsec):
 `; document.head.appendChild(css);
 
 // ============================== trip state ==============================
-const TR = { dep: "", dest: "", alt: "", alt2: "", etd: "", fl: +PREF.fl || 410, tab: "dep" };
-try { const s = JSON.parse(localStorage.getItem("trip") || "null"); if (s && typeof s === "object") ["dep", "dest", "alt", "alt2", "etd", "fl"].forEach(k => { if (s[k] != null) TR[k] = s[k]; }); } catch (e) {}
-const tripSave = () => { try { localStorage.setItem("trip", JSON.stringify({ dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, etd: TR.etd, fl: TR.fl })); } catch (e) {} };
+const TR = { dep: "", dest: "", alt: "", alt2: "", tal: "", etd: "", fl: +PREF.fl || 410, tab: "dep" };
+try { const s = JSON.parse(localStorage.getItem("trip") || "null"); if (s && typeof s === "object") ["dep", "dest", "alt", "alt2", "tal", "etd", "fl"].forEach(k => { if (s[k] != null) TR[k] = s[k]; }); } catch (e) {}
+const tripSave = () => { try { localStorage.setItem("trip", JSON.stringify({ dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, fl: TR.fl })); } catch (e) {} };
 const hasTrip = () => !!(TR.dep && TR.dest);
 const ROLES = [["dep", "DEP", "Departure"], ["dest", "DEST", "Destination"], ["alt", "ALT", "Alternate"], ["alt2", "ALT 2", "2nd alternate"]];
 window.tripHashFor = q => { if (!hasTrip()) return null; const L = [TR.dep, TR.dest, TR.alt, TR.alt2].filter(Boolean); const e = parseEtd(TR.etd);
@@ -4386,7 +4393,7 @@ aBox.insertAdjacentHTML("beforebegin", `<div id="tpw">
 <div class="tpbar" id="tp-a2row" hidden style="grid-template-columns:1fr 18px 1fr 1fr auto"><span></span><span></span><span></span><label>2ND ALTERNATE<input id="tp-alt2" autocomplete="off" spellcheck="false"></label><span></span></div>
 <div class="tpopt" id="tp-opt" hidden><span>Departure time <input id="tp-etd" placeholder="now" title="HHMM in the clock picked next to it. Blank means now."> <span class="tpseg tpez"><button type="button" data-ez="l">Local</button><button type="button" data-ez="z">Z</button></span> <span id="tp-etdx" class="tpx"></span></span><span>Cruise <select id="tp-fl">${[...Array(34).keys()].map(i => 180 + i * 10).map(f => `<option value="${f}"${f === +TR.fl ? " selected" : ""}>FL${f}</option>`).join("")}</select></span>
 <button type="button" id="tp-link">🔗 Copy trip link</button><button type="button" id="tp-clr">Clear trip</button></div>
-<div class="tptabs" id="tp-tabs" hidden></div></div>`);
+<div class="tpac" id="tp-ac" hidden></div><div class="tptabs" id="tp-tabs" hidden></div></div>`);
 const inp = k => document.getElementById("tp-" + k);
 const fields = ["dep", "dest", "alt", "alt2"];
 fields.forEach(k => { inp(k).value = TR[k] || ""; });
@@ -4421,10 +4428,38 @@ inp("etd").addEventListener("change", async () => { const v = inp("etd").value.t
   if (!v) TR.etd = ""; else { const m = hhmmMin(v); if (m == null) { inp("etdx").innerHTML = `<b style="color:#b3261e">Use HHMM, like 1400.</b>`; return; }
     if (mode === "z") TR.etd = String(Math.floor(m / 60)).padStart(2, "0") + String(m % 60).padStart(2, "0") + "Z"; else { const d = fpFromLocal(m, tz); if (!d) return; TR.etd = tmZ(d); } }
   tripSave(); hashSet(); await routeRefresh(); etdDraw(); });
+// ---- alternate cards under the trip bar (Steven picked A2, Dec 2026): takeoff and destination alternate, always available ----
+let acTok = 0;
+const acOpen = (role, k) => { if (VIEW !== "apt") viewSet("apt"); show(role); setTimeout(() => { if (openK !== k) toggleCheck(k); }, 400); };
+const acBtn = (role, a) => `<button type="button" class="acp" data-acset="${role}:${esc(a.id)}">${esc(a.id)} · ${fmt(a.d)} NM${a.wok === false && a.ok ? " · TEMPO" : ""}</button>`;
+async function altCards() { const el = inp("ac"), tok = ++acTok; if (!el) return; const dl = lidOf(TR.dep), al = TR.dest ? lidOf(TR.dest) : null;
+  if (!TR.dep) { el.hidden = true; el.innerHTML = ""; return; } el.hidden = false;
+  const box = (k, head, body) => `<div class="acc" data-acc="${k}"><div class="ack">${head}</div>${body}</div>`;
+  const draw = (t, d) => { if (tok === acTok) el.innerHTML = t + (TR.dest ? d : box("d", "DESTINATION ALTERNATE", `<div class="acs">Enter a destination to check it.</div>`)); };
+  const wait = `<div class="acs">Checking…</div>`; draw(box("t", "TAKEOFF ALTERNATE", wait), box("d", "DESTINATION ALTERNATE", wait));
+  let tH, dH;
+  try { if (!dl) throw 0; const T = await talData(dl), sel = TR.tal ? T.L.find(a => a.id === TR.tal) : null;
+    const st = T.need === "yes" ? `<span class="chip r">Needed</span> ${esc(TR.dep)} is below landing minimums (${esc(T.lm.txt)}) at ${hhmm(T.t0)}.` : T.need === "tempo" ? `<span class="chip a">TEMPO below landing minimums</span> at ${hhmm(T.t0)}.` : T.need === "no" ? `<span class="chip n">Not needed now</span> ${esc(TR.dep)} is above landing minimums at ${hhmm(T.t0)}.` : `<span class="chip n">${T.lm ? "No forecast" : "No approach here"}</span>`;
+    const mine = TR.tal ? `<div class="acs"><b>${esc(TR.tal)}</b> ${sel ? `${fmt(sel.d)} NM · ${sel.ok ? `<span class="chip ${sel.wok ? "g" : "a"}">${sel.wok ? "files" : "files, TEMPO below"} ${esc(sel.m.txt)}</span>` : sel.ok === false ? `<span class="chip r">below alternate minimums</span>` : `<span class="chip n">no TAF</span>`}` : `<span class="chip a">not within ${T.R0} NM (1 hr) or doesn't suit</span>`} <button type="button" class="acp" data-acclr="tal">Change</button></div>` : "";
+    tH = box("t", "TAKEOFF ALTERNATE", `<div class="acs">${st}</div>${mine || `<div class="acrow">${T.L.filter(a => a.ok).slice(0, 3).map(a => acBtn("tal", a)).join("") || `<span class="acs">None meets within ${T.R0} NM.</span>`}<button type="button" class="acm" data-acmore="tal">More ›</button></div>`}`); }
+  catch (e) { tH = box("t", "TAKEOFF ALTERNATE", `<div class="acs">${dl ? "Didn't load. Try again in a moment." : "U.S. airports only."}</div>`); }
+  draw(tH, box("d", "DESTINATION ALTERNATE", wait));
+  if (TR.dest) { try { if (!al) throw 0; const F = await falData(al); let req = null, why = "", mineOk = null;
+      if (RT && RT.dest && RT.dest.lid === al) { try { const AC = await altCheck(RT); req = AC.req; why = AC.why; const a0 = AC.alts.find(x => x.r.q === TR.alt); if (a0) mineOk = a0; } catch (x) {} }
+      const sel = TR.alt ? F.L.find(a => a.id === TR.alt) : null;
+      const st = req === true ? `<span class="chip a">Required</span> ${esc(why)}` : req === false ? `<span class="chip n">Not required</span> ${esc(TR.dest)} meets 1-2-3. Pick one anyway if you like.` : `<span class="chip n">Not checked yet</span>`;
+      const mine = TR.alt ? `<div class="acs"><b>${esc(TR.alt)}</b> ${sel ? `${fmt(sel.d)} NM · ` : ""}${mineOk ? (mineOk.ok ? `<span class="chip ${mineOk.wok ? "g" : "a"}">meets ${esc(mineOk.m.txt)} at ETA</span>` : mineOk.ok === false ? `<span class="chip r">below alternate minimums at ETA</span>` : `<span class="chip n">no TAF for ETA</span>`) : sel ? `<span class="chip ${sel.ok ? "g" : sel.ok === false ? "r" : "n"}">${sel.ok ? "meets" : sel.ok === false ? "below" : "no TAF"}</span>` : ""} <button type="button" class="acp" data-acclr="alt">Change</button></div>` : "";
+      dH = box("d", "DESTINATION ALTERNATE", `<div class="acs">${st}</div>${mine || `<div class="acrow">${F.L.filter(a => a.ok).slice(0, 3).map(a => acBtn("alt", a)).join("") || `<span class="acs">None meets within ${+PREF.altR || 150} NM.</span>`}<button type="button" class="acm" data-acmore="fal">More ›</button></div>`}`); }
+    catch (e) { dH = box("d", "DESTINATION ALTERNATE", `<div class="acs">${al ? "Didn't load. Try again in a moment." : "U.S. airports only."}</div>`); } }
+  draw(tH, dH || ""); }
+inp("ac").addEventListener("click", e => { const s = e.target.closest("[data-acset]"), c = e.target.closest("[data-acclr]"), m = e.target.closest("[data-acmore]");
+  if (s) { const [k, id] = s.dataset.acset.split(":"); if (k === "tal") { TR.tal = id; tripSave(); altCards(); } else { inp("alt").value = id; commit("alt"); } }
+  else if (c) { if (c.dataset.acclr === "tal") { TR.tal = ""; tripSave(); altCards(); } else { inp("alt").value = ""; commit("alt"); } }
+  else if (m) { m.dataset.acmore === "tal" ? acOpen("dep", "tal") : acOpen("dest", "fal"); } });
 document.querySelector(".tpez").addEventListener("click", e => { const b = e.target.closest("[data-ez]"); if (!b || b.disabled) return; EZ = b.dataset.ez; try { localStorage.setItem("etdMode", EZ); } catch (x) {} etdDraw(); });
 inp("fl").addEventListener("change", () => { TR.fl = +inp("fl").value; PREF.fl = TR.fl; try { prefSave(); } catch (e) {} tripSave(); hashSet(); routeRefresh(); });
 inp("link").addEventListener("click", () => { hashSet(); const u = location.href; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { inp("link").textContent = "✓ Link copied"; setTimeout(() => inp("link").textContent = "🔗 Copy trip link", 1800); }).catch(() => prompt("Trip link", u)); });
-inp("clr").addEventListener("click", () => { ["dest", "alt", "alt2"].forEach(k => { TR[k] = ""; inp(k).value = ""; }); TR.etd = ""; inp("etd").value = ""; inp("a2row").hidden = true; tripSave(); tabsDraw(); show("dep"); routeRefresh(); });
+inp("clr").addEventListener("click", () => { ["dest", "alt", "alt2"].forEach(k => { TR[k] = ""; inp(k).value = ""; }); TR.tal = ""; TR.etd = ""; inp("etd").value = ""; inp("a2row").hidden = true; tripSave(); tabsDraw(); show("dep"); routeRefresh(); });
 
 function commit(k) { const v = inp(k).value.trim().toUpperCase(); inp(k).value = v; if (TR[k] === v) return; TR[k] = v; tripSave();
   if (!TR.dep && k !== "dep") { /* nothing to show yet */ }
@@ -4608,7 +4643,7 @@ let RT = null, rtTok = 0;
 const RC = {}; // cover answers for the route tiles (updateAnswers clears every tile, so they are put back)
 function rtAns(k, v) { RC[k] = v; setAns(k, v); rdotUpd(); }
 async function routeRefresh() { const sec = $("#rtsec"), tok = ++rtTok; Object.keys(RC).forEach(k => delete RC[k]);
-  if (!hasTrip()) { sec.hidden = true; RT = null; RKEYS.forEach(k => setAns(k, null)); if (RKEYS.includes(openK)) closePanel(); return; }
+  if (!hasTrip()) { altCards(); sec.hidden = true; RT = null; RKEYS.forEach(k => setAns(k, null)); if (RKEYS.includes(openK)) closePanel(); return; }
   sec.hidden = false; RKEYS.forEach(k => rtAns(k, { t: "…", c: "n" }));
   const [dep, dest, alt, alt2] = await Promise.all([TR.dep, TR.dest, TR.alt, TR.alt2].map(resolve)); if (tok !== rtTok) return;
   const bad = [[TR.dep, dep], [TR.dest, dest], [TR.alt, alt], [TR.alt2, alt2]].filter(([q, r]) => q && !r).map(([q]) => q);
@@ -4619,7 +4654,7 @@ async function routeRefresh() { const sec = $("#rtsec"), tok = ++rtTok; Object.k
   RT = { tok, dep, dest, alts: altR, dist, pts, step, p, etd, fl: +TR.fl || 410, comp: 0, bad };
   timing(RT);
   $("#rtnote").innerHTML = `${esc(dep.id)} → ${esc(dest.id)} · ${fmt(dist)} NM great circle · ${esc(p.ac)} at ${p.tas} KTAS${p.own.tas ? "" : " (typical; set yours in Customize)"} · FL${RT.fl} · departs ${hhmm(etd)}${parseEtd(TR.etd) ? "" : " (now)"}${bad.length ? ` · can't find ${esc(bad.join(", "))}` : ""}`;
-  covers(RT); try { fpCover(RT); } catch (e) {} try { etdDraw(); } catch (e) {} }
+  covers(RT); try { fpCover(RT); } catch (e) {} try { etdDraw(); } catch (e) {} altCards(); }
 function timing(R) { const gs = Math.max(150, R.p.tas + (R.comp || 0)); R.gs = gs; R.ete = R.dist / gs; R.eta = new Date(+R.etd + R.ete * 36e5);
   R.alts.forEach(a => { a.ete = a.leg / R.p.tas; a.eta = new Date(+R.eta + a.ete * 36e5); }); R.at = along => new Date(+R.etd + along / gs * 36e5); }
 const live = R => R && R.tok === rtTok;
