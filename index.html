@@ -3756,7 +3756,7 @@ function patSvg(P, show, o) {
   const done = new Set(); E.forEach(e => { const key = [e.n, ...E.filter(f => f.a === e.b).map(f => f.n)].sort().join("/"); if (done.has(key)) return; done.add(key); const a = T(Pj(e.a)), b = T(Pj(e.b)); g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#1d2733" stroke-width="${o.rw || 6}"/>`; });
   E.forEach(e => { const a = T(Pj(e.a)).map(Number), b = T(Pj(e.b)).map(Number), L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; g += `<text x="${(a[0] + (a[0] - b[0]) / L * 11).toFixed(1)}" y="${(a[1] + (a[1] - b[1]) / L * 11 + 4).toFixed(1)}" text-anchor="middle" font-size="${o.nfs || 11}" font-weight="800" fill="#14324f" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(e.n)}</text>`; });
   if (o.wd != null) { const r = o.wr || 22, wx = W - r - 8, wy = r + 8, a = o.wd * Math.PI / 180, dx = Math.sin(a) * r * .8, dy = -Math.cos(a) * r * .8;
-    g += `<circle cx="${wx}" cy="${wy}" r="${r}" fill="#fff" stroke="#c9d3dd" stroke-width="1.5"/><line x1="${(wx + dx).toFixed(1)}" y1="${(wy + dy).toFixed(1)}" x2="${(wx - dx * .55).toFixed(1)}" y2="${(wy - dy * .55).toFixed(1)}" stroke="#e07b24" stroke-width="4" stroke-linecap="round"/><path d="M0,0 L-7,-12 L7,-12 Z" fill="#e07b24" transform="translate(${(wx - dx * .8).toFixed(1)},${(wy - dy * .8).toFixed(1)}) rotate(${o.wd + 180})"/>`; }
+    g += `<circle cx="${wx}" cy="${wy}" r="${r}" fill="#fff" stroke="#c9d3dd" stroke-width="1.5"/><line x1="${(wx + dx).toFixed(1)}" y1="${(wy + dy).toFixed(1)}" x2="${(wx - dx * .55).toFixed(1)}" y2="${(wy - dy * .55).toFixed(1)}" stroke="#e07b24" stroke-width="4" stroke-linecap="round"/><path d="M0,0 L-7,-12 L7,-12 Z" fill="#e07b24" transform="translate(${(wx - dx * .8).toFixed(1)},${(wy - dy * .8).toFixed(1)}) rotate(${o.wd})"/>`; }
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Traffic patterns">${g}</svg>`;
 }
 const patTpa = P => P.rm.find(t => /\bTPA\b|PATTERN|TFC PAT/i.test(t));
@@ -3800,11 +3800,11 @@ function dgmWind(A, w) {
   if (g.ws === 0 && g.wd !== "VRB") return { svg: "", l1: `Wind calm${src}${cw ? ` · calm-wind RWY ${esc(cw)}` : ""}`, l2: cw ? "From the Chart Supplement remarks" : "" };
   const wTxt = `${g.wd === "VRB" ? "VRB" : String(g.wd).padStart(3, "0") + "°"} ${g.ws}${g.wg ? "G" + g.wg : ""}`;
   if (g.wd === "VRB") return { svg: "", l1: `Wind variable ${g.ws}${g.wg ? "G" + g.wg : ""} kt${src}`, l2: cwL };
-  if (cw) return { wTxt, wd: g.wd, l1: `Wind ${wTxt} kt${src} · calm-wind RWY ${esc(cw)}`, l2: "Light wind: calm-wind runway from the Chart Supplement remarks" };
+  if (cw) return { wTxt, wd: g.wd, ws: g.ws, l1: `Wind ${wTxt} kt${src} · calm-wind RWY ${esc(cw)}`, l2: "Light wind: calm-wind runway from the Chart Supplement remarks" };
   const best = rwyWindBest(A, g);
   let l1 = `Wind ${wTxt} kt${src}`, l2 = "";
   if (best) { l1 += ` · best RWY ${esc(best.nm)}`; l2 = best.html + (best.lv ? `<div class="lim${best.lv}">${esc(best.limTxt)}</div>` : ""); }
-  return { wTxt, wd: g.wd, l1, l2 };
+  return { wTxt, wd: g.wd, ws: g.ws, l1, l2 };
 }
 // calm-wind and preferential runways from the Chart Supplement airport remarks (NASR); used when the wind is under 5 kt
 function rwyRemarks(A) {
@@ -3853,11 +3853,23 @@ function metCoverB2(A, g, k) {
   const rest = [kv === k && k ? "" : `Vis ${dVis(g)}`, dWx(g) ? dWx(g).charAt(0).toLowerCase() + dWx(g).slice(1) : "", kc === k && k ? "" : (g.clr ? "sky clear" : skyCode(g) ? dSky(g).charAt(0).toLowerCase() + dSky(g).slice(1) : ""), g.t != null ? `${g.t}/${g.td != null ? g.td : "—"}°C` : "", g.alt ? altP(g.alt) : ""].filter(Boolean).join(" · ");
   return `<div class="mwb">${g.ws && !calm && g.wd !== "VRB" ? metWindArrow(g.wd, 30) : ""}<div><b>${big}</b>${sub ? `<small>${sub}</small>` : ""}</div></div>${best && best.lv && !cw ? `<div class="mlim lim${best.lv}">${esc(best.limTxt)}</div>` : ""}${catL}<div class="sbl">${rest.charAt(0).toUpperCase() + rest.slice(1)}</div>`;
 }
+// wind barb: staff points to where the wind comes from; pennant 50 kt, long feather 10, short 5 (rounded to 5); feathers on the right of the staff looking outward
+function windBarb(cx0, cy0, wd, ws, L) {
+  const r = Math.PI / 180, b = wd * r, ux = Math.sin(b), uy = -Math.cos(b), cx = cx0 - ux * L * 0.42 - Math.sin((wd + 62) * r) * L * 0.12, cy = cy0 - uy * L * 0.42 + Math.cos((wd + 62) * r) * L * 0.12, fb = (wd + 62) * r, fx = Math.sin(fb), fy = -Math.cos(fb), F = L * 0.46, step = L * 0.17;
+  const P = t => [cx + ux * L * t, cy + uy * L * t], f = n => n.toFixed(1);
+  let g = `<circle cx="${cx}" cy="${cy}" r="${L * 0.09}" fill="#14324f"/><line x1="${cx}" y1="${cy}" x2="${f(cx + ux * L)}" y2="${f(cy + uy * L)}" stroke="#14324f" stroke-width="${f(L * 0.1)}" stroke-linecap="round"/>`;
+  let k = Math.round((ws || 0) / 5) * 5, d = 0; const sw = f(L * 0.1);
+  while (k >= 50) { const [x0, y0] = [cx + ux * (L - d), cy + uy * (L - d)], [x1, y1] = [cx + ux * (L - d - step * 1.3), cy + uy * (L - d - step * 1.3)];
+    g += `<path d="M${f(x0)},${f(y0)} L${f(x0 + fx * F)},${f(y0 + fy * F)} L${f(x1)},${f(y1)} Z" fill="#14324f"/>`; k -= 50; d += step * 1.6; }
+  while (k >= 10) { const x0 = cx + ux * (L - d), y0 = cy + uy * (L - d); g += `<line x1="${f(x0)}" y1="${f(y0)}" x2="${f(x0 + fx * F)}" y2="${f(y0 + fy * F)}" stroke="#14324f" stroke-width="${sw}" stroke-linecap="round"/>`; k -= 10; d += step; }
+  if (k >= 5) { if (d === 0) d = step; const x0 = cx + ux * (L - d), y0 = cy + uy * (L - d); g += `<line x1="${f(x0)}" y1="${f(y0)}" x2="${f(x0 + fx * F / 2)}" y2="${f(y0 + fy * F / 2)}" stroke="#14324f" stroke-width="${sw}" stroke-linecap="round"/>`; }
+  return g;
+}
 function dgmCover(A, svg, on, ap) {
   const w = dgmWind(A, mState && mState.wind), m = /viewBox="0 0 (\d+) (\d+)"/.exec(svg);
   if (m && w.wd != null && svg.lastIndexOf("</svg>") > 0) {
-    const W = +m[1], H = +m[2], r = 44, cx = W - r - 18, cy = H - r - 40, a = w.wd * Math.PI / 180, dx = Math.sin(a) * r * 0.85, dy = -Math.cos(a) * r * 0.85;
-    const ov = `<g><circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" fill-opacity=".92" stroke="#c9d3dd" stroke-width="2"/><line x1="${(cx + dx).toFixed(1)}" y1="${(cy + dy).toFixed(1)}" x2="${(cx - dx).toFixed(1)}" y2="${(cy - dy).toFixed(1)}" stroke="#e07b24" stroke-width="7" stroke-linecap="round"/><path d="M0,0 L-11,-20 L11,-20 Z" fill="#e07b24" transform="translate(${(cx - dx).toFixed(1)},${(cy - dy).toFixed(1)}) rotate(${w.wd + 180})"/><text x="${cx}" y="${cy + r + 22}" text-anchor="middle" font-size="19" font-weight="800" fill="#14324f" stroke="#fff" stroke-width="4" paint-order="stroke">${w.wTxt}</text></g>`;
+    const W = +m[1], H = +m[2], r = 60, cx = W - r - 18, cy = H - r - 40, a = w.wd * Math.PI / 180, dx = Math.sin(a) * r * 0.85, dy = -Math.cos(a) * r * 0.85;
+    const ov = `<g><circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" fill-opacity=".92" stroke="#c9d3dd" stroke-width="2"/>${windBarb(cx, cy, w.wd, w.ws, r * 1.05)}<text x="${cx}" y="${cy + r + 22}" text-anchor="middle" font-size="19" font-weight="800" fill="#14324f" stroke="#fff" stroke-width="4" paint-order="stroke">${w.wTxt}</text></g>`;
     const i = svg.lastIndexOf("</svg>"); svg = svg.slice(0, i) + ov + svg.slice(i); }
   svg = svg.replace(/<svg /, '<svg aria-hidden="true" ').replace(/id="dclip"/g, 'id="dclipc"').replace(/url\(#dclip\)/g, "url(#dclipc)");
   const lg = [];
@@ -4442,6 +4454,8 @@ function parseEtd(s) { s = String(s || "").trim().toUpperCase().replace(/[:\s]/g
 
 // ---------- styles for everything added here ----------
 const css = document.createElement("style"); css.textContent = `
+.audc{display:flex;align-items:center;gap:9px;margin:4px 0 3px}.audp{display:inline-flex;align-items:center;font:inherit;font-size:13px;font-weight:800;border:0;border-radius:18px;background:var(--navy);color:#fff;padding:6px 13px;cursor:pointer;white-space:nowrap}.audm{font-size:12px;color:var(--mute);line-height:1.25}.audm b{display:block;color:var(--navy);font-size:14px}
+.audbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0}.audbar select{font:inherit;font-size:13px;margin-left:4px}.audtx{background:#f5f7f9;border-radius:9px;padding:10px 12px;font-size:14.5px;line-height:1.6}.audtx span.on{background:#fdf0e1;border-radius:4px;box-shadow:0 0 0 2px #fdf0e1}
 .tpbar{display:grid;grid-template-columns:1fr 18px 1fr 1fr auto;gap:8px;align-items:end;margin:2px 0 4px}
 .tpbar label{font-size:11px;font-weight:800;color:var(--mute);letter-spacing:.5px;display:flex;flex-direction:column;gap:3px;position:relative}
 .tpbar input{font:inherit;font-size:16px;font-weight:800;color:var(--navy);border:1.5px solid #c3cbd3;border-radius:9px;padding:8px 10px;width:100%;box-sizing:border-box;text-transform:uppercase;background:#fff}
@@ -4646,17 +4660,18 @@ const NEWT = {
   ral: ["Alternate Check", "Is an alternate required, and is yours legal?", "rt"], rdv: ["Diversion Airports", "En route, by runway and weight bearing", "rt"],
   rcmp: ["Compare Airports", "Departure, destination and alternates side by side", "rt"], rtw: ["Weather at Your Times", "Each TAF read for when you're there", "rt"],
   rsn: ["Day & Night", "Your times against sunset and twilight", "rt"],
-  rad: ["Radar", "Loop, last hour", "now"], fal: ["Find an Alternate", "Nearby airports you can file, with weather", "ap"], tal: ["Takeoff Alternate", "If you couldn't land back here", "ap"] };
+  rad: ["Radar", "Loop, last hour", "now"], aud: ["Audio Briefing", "The weather story, read aloud", "wx"], fal: ["Find an Alternate", "Nearby airports you can file, with weather", "ap"], tal: ["Takeoff Alternate", "If you couldn't land back here", "ap"] };
 Object.entries(NEWT).forEach(([k, [n, s, c]]) => { CHK[k] = [n, s]; CATOF[k] = c; });
 const tileHtml = k => `<button type="button" class="ckb" data-check="${k}" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(NEWT[k][0])}</span><span class="cks">${esc(NEWT[k][1])}</span><span class="cka" id="ans-${k}"></span><span class="ckx">Show ▾</span></button>`;
 const checksEl = $("#checks"), firstSec = checksEl.querySelector("section.ckcat");
 firstSec.insertAdjacentHTML("beforebegin", `<section class="ckcat" data-cat="rt" id="rtsec" hidden><h3 class="ckcath">Route</h3><div class="rtnote" id="rtnote"></div><div class="ckgrid">${RKEYS.map(tileHtml).join("")}</div><div class="ckpanel" data-panel="rt"></div></section>`);
+$('[data-cat="wx"] .ckgrid').insertAdjacentHTML("beforeend", tileHtml("aud"));
 { const tim = $('[data-check="tim"]'); if (tim) tim.insertAdjacentHTML("beforebegin", tileHtml("rad")); else $('[data-cat="now"] .ckgrid').insertAdjacentHTML("beforeend", tileHtml("rad"));
   const alt = $('[data-check="alt"]'); if (alt) alt.insertAdjacentHTML("afterend", tileHtml("fal") + tileHtml("tal")); else $('[data-cat="ap"] .ckgrid').insertAdjacentHTML("beforeend", tileHtml("fal") + tileHtml("tal")); }
-Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventListener("click", e => { if (e.target.closest("select, input")) return; toggleCheck(k); }); });
+Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventListener("click", e => { if (e.target.closest("select, input")) return; if (e.target.closest(".audp")) { e.stopPropagation(); audToggle(); return; } toggleCheck(k); }); });
 // keep the Route section above the Briefing columns
 { const la = layoutApply; layoutApply = function () { la(); const rt = $('[data-cat="rt"]'); if (rt && checksEl.firstElementChild !== rt) checksEl.prepend(rt); }; layoutApply(); }
-WX_KEYS.push("rad", ...RKEYS);
+WX_KEYS.push("rad", "aud", ...RKEYS);
 const card = (kick, body) => `<div class="card"><div class="kick">${esc(kick)}</div>${body}</div>`;
 const tripTitle = () => [TR.dep, TR.dest].filter(Boolean).join(" → ") + (TR.alt ? ` · alternate ${TR.alt}` : "") + (TR.alt2 ? `, ${TR.alt2}` : "");
 RKEYS.forEach(k => { CHECKS[k] = () => { setTimeout(() => routeOpen(k), 0); return card(`ROUTE · ${tripTitle()}`, `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(NEWT[k][0])}</h2><div id="rtbox"><p class="meta">Loading…</p></div>`); }; });
@@ -5311,6 +5326,102 @@ let tpT = null; const tpChanged = () => { clearTimeout(tpT); tpT = setTimeout(()
 document.getElementById("acSel")?.addEventListener("change", () => { setTimeout(() => { Object.keys(FALC).forEach(k => delete FALC[k]); Object.keys(TALC).forEach(k => delete TALC[k]); routeRefresh(); hashSet(); }, 0); });
 // open a route tile from another view
 window.tripOpen = k => toggleCheck(k);
+// ---- Audio Briefing tile (aud): the meteorologist's weather story, written from the page's own data (templates) and read by Kokoro ----
+// Kokoro-82M (Apache 2.0) runs in the browser via kokoro-js; the model (~80 MB, q8) comes from Hugging Face once and is cached by the browser.
+// If Kokoro can't load (offline, blocked, old device), the device's built-in voice reads it instead.
+const AUD_VOICES = [["am_michael", "Michael"], ["am_adam", "Adam"], ["am_onyx", "Onyx"], ["am_fenrir", "Fenrir"], ["bm_george", "George (British)"], ["bm_lewis", "Lewis (British)"], ["device", "This device's voice"]];
+const AUD = { v: localStorage.getItem("audVoice") || "am_michael", lid: null, sents: [], i: -1, on: false, st: "", tok: 0, el: null, kk: null };
+const COMP = ["north", "north-northeast", "northeast", "east-northeast", "east", "east-southeast", "southeast", "south-southeast", "south", "south-southwest", "southwest", "west-southwest", "west", "west-northwest", "northwest", "north-northwest"];
+const audN = n => Number(n).toLocaleString("en-US");
+const audCat = c => ["V F R", "marginal V F R", "I F R", "low I F R"][c] || "";
+function audWind(g) { if (!g || g.ws == null) return ""; if (g.ws < 3) return "the wind is calm"; const d = g.wd === "VRB" ? "variable" : "from the " + COMP[Math.round(g.wd / 22.5) % 16];
+  return `the wind is ${d} at ${g.ws} knots${g.wg ? `, gusting to ${g.wg}` : ""}`; }
+function audSky(g) { if (!g) return ""; if (g.clr) return "skies are clear"; const c = (g.cl || []).slice().sort((a, b) => a.h - b.h), ce = c.find(x => /BKN|OVC|VV/.test(x.c));
+  if (ce) return ce.c === "VV" ? `the sky is obscured, vertical visibility ${audN(ce.h)} feet` : `there's a${ce.c === "OVC" ? "n overcast" : " broken"} ceiling at ${audN(ce.h)} feet`;
+  return c.length ? `${CLN[c[0].c]} clouds at ${audN(c[0].h)} feet` : ""; }
+function audVis(g) { if (!g || g.vis == null) return ""; if (g.vis >= 6) return "visibility is unrestricted"; const v = g.vis < 1 ? (g.vis <= .25 ? "a quarter of a mile" : g.vis <= .5 ? "half a mile" : "three quarters of a mile") : `${g.vis % 1 ? g.vis : g.vis} mile${g.vis === 1 ? "" : "s"}`; return `visibility is ${v}${g.wx && g.wx.length ? " in " + dWx(g).toLowerCase() : ""}`; }
+const audJoin = L => { L = L.filter(Boolean); return L.length < 2 ? (L[0] || "") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1]; };
+const audCap = t => t.charAt(0).toUpperCase() + t.slice(1);
+function audSay(t) { return String(t || "").replace(/<[^>]+>/g, " ").replace(/(^|[\s(])[-−](\d)/g, "$1minus $2").replace(/&nbsp;|&amp;/g, " ").replace(/\b(\d+)G(\d+)\b/g, "$1 gusting $2").replace(/\bkts?\b/g, "knots").replace(/\bft\b/g, "feet").replace(/\bnm\b|\bNM\b/g, "nautical miles").replace(/\bmi\b|\bSM\b/g, "miles")
+  .replace(/\bLIFR\b/g, "low I F R").replace(/\bMVFR\b/g, "marginal V F R").replace(/\bIFR\b/g, "I F R").replace(/\bVFR\b/g, "V F R").replace(/\bTAF\b/g, "TAF").replace(/\bhr\b/g, "hours").replace(/°F/g, " degrees Fahrenheit").replace(/°C/g, " Celsius").replace(/°/g, " degrees").replace(/·/g, ",").replace(/\s+/g, " ").trim(); }
+async function audStory(A) {
+  const tz = await tzOfA(A), nm = (A.n || "").toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace(/\b(Intl|Rgnl|Muni|Fld|Arpt)\b/g, m => ({ Intl: "International", Rgnl: "Regional", Muni: "Municipal", Fld: "Field", Arpt: "Airport" })[m]);
+  const hr = d => d.toLocaleString("en-US", { timeZone: tz, hour: "numeric" }).replace(":00", "").replace(" ", " ").replace("AM", "A M").replace("PM", "P M");
+  const zz = d => String(d.getUTCHours()).padStart(2, "0") + String(d.getUTCMinutes()).padStart(2, "0");
+  const S = [], now = new Date();
+  S.push(`Here's the weather story for ${nm}, as of ${hr(now)} local, ${zz(now).split("").join(" ")} Zulu.`);
+  const tw = (p, ms) => Promise.race([p.catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
+  const [M, F] = await Promise.all([tw(metGet(A), 9000), tw(tafGet(A), 9000)]);
+  const g = M && M.now && M.now.g;
+  if (g) { const c = catOf(g); S.push(audCap(`right now it's ${audCat(c)}: ${audJoin([audWind(g), audVis(g), audSky(g)])}.`) + (M.st && M.st !== icaoOfA(A) ? ` That's from ${M.st.split("").join(" ")}, ${Math.round(M.dist)} miles away.` : ""));
+    if (g.t != null) S.push(`The temperature is ${g.t} Celsius${g.td != null ? `, dew point ${g.td}` : ""}${g.alt ? `, and the altimeter is ${String(g.alt.toFixed(2)).replace(".", " point ")}` : ""}.` + (g.td != null && g.t - g.td <= 2 ? " With the spread that close, watch for fog or low cloud to form." : "")); }
+  else S.push("There's no current observation for the field, so I'll go straight to the forecast.");
+  let P = null; try { P = F ? tafParse(F.txt, F.at) : null; } catch (e) {}
+  if (P && P.H.length) { const H = P.H.filter(h => +h.t + 36e5 > +now).slice(0, 24); const sp = []; H.forEach(h => { const l = sp[sp.length - 1]; if (l && l.c === h.c) l.b = h; else sp.push({ c: h.c, a: h, b: h }); });
+    if (F.near) S.push(`There's no TAF for the field; the nearest is ${F.near.id.split("").join(" ")}, ${Math.round(F.near.d)} miles away.`);
+    if (sp.length === 1) S.push(`The forecast keeps it ${audCat(sp[0].c)} through ${hr(new Date(+sp[0].b.t + 36e5))}.`);
+    else { S.push(`Through about ${hr(sp[1].a.t)}, the forecast holds ${audCat(sp[0].c)}.`);
+      sp.slice(1, 4).forEach((x, i) => { const st = x.a.st, w = audJoin([audSky(st), st.vis != null && st.vis < 6 ? audVis(st) : ""]), better = x.c < sp[i].c;
+        S.push(audCap(`${i ? "then " : "after that, "}${better ? "conditions improve to" : "it drops to"} ${audCat(x.c)}${w ? ": " + w : ""}${i === sp.length - 2 ? "" : `, until about ${hr(new Date(+x.b.t + 36e5))}`}.`)); }); }
+    const tp = P.G.filter(x => x.b && x.k !== "BECMG" && +x.b > +now && +x.a < +now + 24 * 36e5).map(x => ({ x, c: catOf(x.g) })).sort((a, b) => b.c - a.c)[0];
+    if (tp && tp.c > 0) S.push(`${/PROB/.test(tp.x.k) ? "There's a chance of" : "At times, expect"} ${audCat(tp.c)} between ${hr(tp.x.a)} and ${hr(tp.x.b)}${tp.x.g.wx.length ? ", with " + dWx(tp.x.g).toLowerCase() : ""}.`);
+    const ws = H.map(h => h.st).filter(s => s.ws != null), gmax = Math.max(0, ...ws.map(s => s.wg || 0), ...P.G.filter(x => x.b).map(x => x.g.wg || 0)), d0 = ws[0], d1 = ws[ws.length - 1];
+    if (d0 && d1 && d0.wd !== "VRB" && d1.wd !== "VRB" && d0.ws >= 3 && d1.ws >= 3 && Math.abs(((d1.wd - d0.wd + 540) % 360) - 180) >= 60) S.push(`The wind swings from the ${COMP[Math.round(d0.wd / 22.5) % 16]} around to the ${COMP[Math.round(d1.wd / 22.5) % 16]}${gmax >= 20 ? `, with gusts to ${gmax} knots` : ""}.`);
+    else if (gmax >= 20) S.push(`Expect gusts up to ${gmax} knots.`);
+  } else S.push("There's no TAF for the field or within 60 miles, so check the N W S forecast tile for the trend.");
+  // the hazard tiles, only when they have something to say
+  const HZ = [["Weather alerts", loadAlerts], ["Thunderstorms", loadTs], ["Wind shear", loadShear], ["Density altitude", loadDensAlt], ["Deicing", loadDeice], ["Low temperatures", loadLow]];
+  const tm = p => Promise.race([p, new Promise(r => setTimeout(() => r(null), 6000))]);
+  const R = await Promise.all(HZ.map(([n, f]) => tm(f(A, true).catch(() => null))));
+  const hz = R.map((r, i) => r && /^[ar]$/.test(r.c) && r.t && !/U\.S\. only/.test(r.t) ? `${HZ[i][0]}: ${audSay(r.t)}.` : "").filter(Boolean);
+  if (hz.length) { S.push("A few things to keep an eye on."); hz.forEach(h => S.push(h)); } else S.push("Nothing stands out in the alerts, thunderstorm, wind shear, density altitude, deice or cold-temperature checks.");
+  S.push("That's the weather picture. Verify with official weather sources before flight.");
+  return S.map(audSay);
+}
+function audUI() { const v = AUD_VOICES.find(x => x[0] === AUD.v) || AUD_VOICES[0];
+  document.querySelectorAll(".audp").forEach(b => b.textContent = AUD.on ? "■ Stop" : "▶ Play");
+  const st = document.getElementById("audst"); if (st) st.textContent = AUD.st || (AUD.on ? "Playing" : "");
+  document.querySelectorAll("#audtx [data-s]").forEach(e => e.classList.toggle("on", +e.dataset.s === AUD.i));
+  const c = document.getElementById("audcv"); if (c) c.textContent = v[1]; }
+function audStop() { AUD.on = false; AUD.tok++; AUD.i = -1; AUD.st = ""; try { speechSynthesis.cancel(); } catch (e) {} if (AUD.el) { AUD.el.pause(); AUD.el = null; } audUI(); }
+async function audKokoro(onp) {
+  if (!AUD.kk) AUD.kk = (async () => { const m = await import("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js");
+    return m.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "wasm", progress_callback: p => { if (p && p.status === "progress" && /onnx/.test(p.file || "")) onp(Math.round(p.progress || 0)); } }); })();
+  try { return await AUD.kk; } catch (e) { AUD.kk = null; throw e; } }
+function audDevice(S, tok) { return new Promise(res => { if (!window.speechSynthesis) return res();
+  const V = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)), v = V.find(v => /enhanced|premium|natural|neural/i.test(v.name)) || V.find(v => /en-US/.test(v.lang)) || V[0];
+  let i = 0; const next = () => { if (tok !== AUD.tok || i >= S.length) return res(); AUD.i = i; audUI(); const u = new SpeechSynthesisUtterance(S[i++]); if (v) u.voice = v; u.rate = 1; u.onend = next; u.onerror = next; speechSynthesis.speak(u); }; next(); }); }
+async function audToggle() {
+  if (AUD.on) { audStop(); return; }
+  const A = D.apts[lidOf(apt.value.trim().toUpperCase())]; if (!A || A.world) return;
+  const tok = ++AUD.tok; AUD.on = true; AUD.st = "Writing the briefing…"; audUI();
+  if (AUD.lid !== lidOfA(A) || !AUD.sents.length) { AUD.sents = await audStory(A); AUD.lid = lidOfA(A); audTx(); }
+  if (tok !== AUD.tok) return; const S = AUD.sents;
+  if (AUD.v === "device") { AUD.st = "Playing (device voice)"; audUI(); await audDevice(S, tok); if (tok === AUD.tok) audStop(); return; }
+  let tts = null; AUD.st = "Loading the Kokoro voice…"; audUI();
+  try { tts = await audKokoro(p => { if (tok === AUD.tok) { AUD.st = `Downloading the Kokoro voice, once: ${p}%`; audUI(); } }); }
+  catch (e) { if (tok !== AUD.tok) return; AUD.st = "Kokoro didn't load here, so your device's voice is reading it"; audUI(); await audDevice(S, tok); if (tok === AUD.tok) { audStop(); AUD.st = "Kokoro didn't load here; played with your device's voice"; audUI(); } return; }
+  if (tok !== AUD.tok) return; AUD.st = "Playing"; audUI();
+  const gen = i => i < S.length ? tts.generate(S[i], { voice: AUD.v }).then(a => URL.createObjectURL(a.toBlob())) : Promise.resolve(null);
+  let nxt = gen(0);
+  for (let i = 0; i < S.length; i++) { const url = await nxt.catch(() => null); if (tok !== AUD.tok) return; nxt = gen(i + 1); if (!url) continue;
+    AUD.i = i; audUI(); await new Promise(r => { const el = new Audio(url); AUD.el = el; el.onended = el.onerror = () => { URL.revokeObjectURL(url); r(); }; el.play().catch(r); }); if (tok !== AUD.tok) return; }
+  audStop(); }
+function audTx() { const b = document.getElementById("audtx"); if (b) b.innerHTML = AUD.sents.map((t, i) => `<span data-s="${i}">${esc(t)}</span> `).join(""); audUI(); }
+async function loadAud(A, sum) {
+  if (A.world) return { t: "U.S. only", c: "n" };
+  if (AUD.lid !== lidOfA(A)) { audStop(); AUD.sents = []; AUD.lid = null; }
+  let S = AUD.sents; try { if (!S.length) { S = await audStory(A); AUD.sents = S; AUD.lid = lidOfA(A); } } catch (e) { S = []; }
+  const sec = Math.max(30, Math.round(S.join(" ").split(/\s+/).length / 2.6 / 10) * 10), v = AUD_VOICES.find(x => x[0] === AUD.v) || AUD_VOICES[0];
+  return { t: "Weather story", c: "i", h: `<div class="audc"><span class="audp" role="button" tabindex="0">${AUD.on ? "■ Stop" : "▶ Play"}</span><span class="audm"><b>Weather story</b>about ${sec >= 60 ? Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0") : sec + " sec"} · <span id="audcv">${esc(v[1])}</span></span></div>${S[1] ? `<div class="sbl">${esc(S[1].length > 110 ? S[1].slice(0, 108) + "…" : S[1])}</div>` : ""}` };
+}
+WXL.push(["aud", loadAud]);
+CHECKS.aud = (A, lid) => { setTimeout(() => { audTx(); const sel = document.getElementById("audv"); if (sel) sel.addEventListener("change", () => { AUD.v = sel.value; try { localStorage.setItem("audVoice", AUD.v); } catch (e) {} audStop(); }); const pb = document.getElementById("audpb"); if (pb) pb.addEventListener("click", audToggle);
+  if (!AUD.sents.length || AUD.lid !== lid) audStory(A).then(S => { AUD.sents = S; AUD.lid = lid; audTx(); }); }, 0);
+  return card("AUDIO BRIEFING · WEATHER STORY", `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(A.n)}</h2><div class="audbar"><button type="button" class="audp" id="audpb">${AUD.on ? "■ Stop" : "▶ Play"}</button><label class="meta">Voice <select id="audv">${AUD_VOICES.map(([k, n]) => `<option value="${k}"${k === AUD.v ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><span class="meta" id="audst"></span></div>
+  <div class="audtx" id="audtx"><span class="meta">Writing the briefing…</span></div>
+  <div class="cap">Written from this page's own METAR, TAF and hazard tiles (alerts, thunderstorms, wind shear, density altitude, deice, low temps), so it says nothing the tiles don't. Voice: Kokoro, an open-source voice that runs in your browser; the first play downloads it (about 80 MB) and later plays start quickly. If it can't load, your device's voice reads instead. Not an official briefing.</div>`); };
+
 
 // ============================== start ==============================
 { const h = (location.hash || "").replace("#", "").toUpperCase().split("-").filter(Boolean), codes = [], MOD = ["G450", "G550", "G500", "G600", "G650ER", "G650", "G700", "G800", "NONE"];
@@ -5324,7 +5435,7 @@ window.tripOpen = k => toggleCheck(k);
   TR.tab = "dep"; tabsDraw();
   if (TR.dep && apt.value.trim().toUpperCase() !== TR.dep) { apt.value = TR.dep; updateAnswers(); }
   else if (apt.value.trim()) { // the page already filled its tiles before these were added: fill the new ones
-    const q = apt.value.trim().toUpperCase(), l = lidOf(q), go = A => [["rad", loadRad], ["fal", loadFal], ["tal", loadTal]].filter(([k]) => !tileOff(k)).forEach(([k, f]) => { setAns(k, { t: "…", c: "n" }); f(A, true).then(v => setAns(k, v || { t: "Tap for details", c: "n" })).catch(() => setAns(k, { t: "Tap for details", c: "n" })); });
+    const q = apt.value.trim().toUpperCase(), l = lidOf(q), go = A => [["aud", loadAud], ["rad", loadRad], ["fal", loadFal], ["tal", loadTal]].filter(([k]) => !tileOff(k)).forEach(([k, f]) => { setAns(k, { t: "…", c: "n" }); f(A, true).then(v => setAns(k, v || { t: "Tap for details", c: "n" })).catch(() => setAns(k, { t: "Tap for details", c: "n" })); });
     if (l) go(D.apts[l]); else needW().then(() => { const w = wOf(q); if (w) go(worldA(w)); }).catch(() => {}); }
   if (hasTrip()) { hashSet(); routeRefresh(); } }
 })();
