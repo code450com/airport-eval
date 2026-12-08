@@ -73,6 +73,8 @@ def faa_links(nasr_date):
             if iap: info.setdefault("iap", {})[blk.group(1)] = [[html.unescape(n), p] for n, p in iap]
             alt = re.search(r"<chart_name>ALTERNATE MINIMUMS</chart_name>.*?<pdf_name>([^<]+)</pdf_name>", blk.group(2), re.S)
             if alt: info.setdefault("altp", {})[blk.group(1)] = alt.group(1)
+            tom = re.search(r"<chart_name>TAKEOFF MINIMUMS</chart_name>.*?<pdf_name>([^<]+)</pdf_name>", blk.group(2), re.S)
+            if tom: info.setdefault("top", {})[blk.group(1)] = tom.group(1)
         info["tpp"] = cyc
     except Exception as e:
         print("Airport diagram index unavailable:", e)
@@ -99,9 +101,10 @@ RMK_SETS = {
     "af": re.compile(r"\bARFF\b|CRASH|FIRE RESCUE|\bATNDD\b|\bATTENDED\b|UNATNDD|UNATTENDED|AFTER HOURS|AFTER HRS|CALLOUT|CALL OUT"),
     "hgr": re.compile(r"\bHANGARS?\b|\bHGRS?\b|\bFBO\b|\bFBOS\b|TRANSIENT PARKING|TRAN PRKG|PRKG"),
     "tp": re.compile(r"\bTPA\b|TRAFFIC PATTERN|\bTFC PAT|\bRGT TFC|\bRIGHT TFC|\bRIGHT TRAFFIC|\bLEFT TFC|CALM WI?ND|PREFERENTIAL|\bPREF RWY|RWY USE PROGRAM"),
+    "rsl": re.compile(r"\bRWSL\b|RUNWAY STATUS LIGHT|RWY STATUS LGT|RUNWAY ENTRANCE LIGHT|RWY ENTRANCE LGT|TAKEOFF HOLD LIGHT|TKOF HOLD LGT"),
     "ob": re.compile(r"(?=.*\bRWY)(?=.*\b(OBSTN|OBSTNS|OBST|OBSTRUCTIONS?|TREES?|TOWERS?|POLES?|HILLS?|TERRAIN|ANTENNAS?|BLDGS?|BUILDINGS?|STACKS?|CRANES?|POWERLINES?|PWR LINES?)\b)"),
 }
-CHECK_KEYS = ("cm", "x", "b", "nz", "cr", "af", "hgr", "ob", "tp", "lt", "led", "tr", "gr", "twr", "tz", "gc", "iap", "altp", "alt")
+CHECK_KEYS = ("cm", "x", "b", "nz", "cr", "af", "hgr", "ob", "tp", "lt", "led", "tr", "gr", "twr", "tz", "gc", "iap", "altp", "alt", "rsl", "to", "hs")
 # ---- time zone from state and position (no extra packages; split states use approximate boundaries) ----
 TZ_STATE = {"AL": "America/Chicago", "AR": "America/Chicago", "AZ": "America/Phoenix", "CA": "America/Los_Angeles", "CO": "America/Denver",
     "CT": "America/New_York", "DC": "America/New_York", "DE": "America/New_York", "GA": "America/New_York", "HI": "Pacific/Honolulu",
@@ -255,6 +258,113 @@ def add_altmins(apts, tppcyc):
         except Exception as e:
             print("alternate minimums", p, "skipped:", e)
     print("alternate minimums entries:", n)
+
+# ---- takeoff minimums and (obstacle) departure procedures, and hot spots: text from the d-TPP volume pages ----
+def _pdf_lines(pg, x0=None, x1=None, tol=1.8):
+    ws = [w for w in pg.extract_words(extra_attrs=["size", "upright"], x_tolerance=1.5) if w["upright"] and w["size"] > 3.5
+          and (x0 is None or w["x0"] >= x0) and (x1 is None or w["x0"] < x1)]
+    lines = []
+    for w in sorted(ws, key=lambda w: (w["top"], w["x0"])):
+        l = next((l for l in lines if abs(l["top"] - w["top"]) < tol), None)
+        if l is None: l = {"top": w["top"], "w": [], "size": 0}; lines.append(l)
+        l["w"].append(w); l["size"] = max(l["size"], w["size"])
+    lines.sort(key=lambda l: l["top"])
+    for l in lines: l["t"] = re.sub(r"\s+", " ", " ".join(w["text"] for w in sorted(l["w"], key=lambda w: w["x0"]))).strip()
+    return [l for l in lines if l["t"]]
+
+FOOT = re.compile(r"^(\d{1,2} [A-Z]{3} \d{4} to \d{1,2} [A-Z]{3} \d{4}\s*)+$|^\(?\d{5}\)?(\s+\(?\d{5}\)?)*$|^[A-Z]{2}-\d+$|^TAKEOFF MINIMUMS AND \(OBSTACLE\)|^TAKEOFF MINS$|^[A-Z]\d{0,2}$")
+def _join(L): return re.sub(r"(\w)- (\w)", r"\1-\2", re.sub(r"(?<=[a-z])- (?=[a-z])", "", re.sub(r"\s+", " ", " ".join(L)))).strip()
+
+def parse_tomins(path):
+    """Takeoff minimums pages: two columns; entry = 'AIRPORT NAME (ID)' then 'ORIG'/'AMDT ...', then the sections."""
+    import pdfplumber
+    out, cur = {}, None
+    with pdfplumber.open(path) as pdf:
+        for pg in pdf.pages:
+            mid = pg.width / 2
+            for col in ((None, mid), (mid, None)):
+                L = _pdf_lines(pg, *col)
+                for i, l in enumerate(L):
+                    t = l["t"]
+                    if FOOT.match(t): continue
+                    nxt = L[i + 1]["t"] if i + 1 < len(L) else ""
+                    m = re.search(r"\(([A-Z0-9]{3,4})\)\s*$", t)
+                    if m and re.match(r"^(ORIG|AMDT)\b", nxt):
+                        cur = out[m.group(1)] = []; continue
+                    if cur is None or re.match(r"^(ORIG|AMDT)\b", t) and not cur: continue
+                    if l["size"] > 7.6 and re.fullmatch(r"[A-Z .'/\-]+, ?[A-Z]{2}", t): cur = None; continue
+                    if re.fullmatch(r"[A-Z0-9 .'/\-&]+", t) and re.search(r"\(([A-Z0-9]{3,4})\)", nxt) and nxt.endswith(")"): continue
+                    cur.append(t)
+    res = {}
+    for lid, L in out.items():
+        txt = _join(L)
+        txt = re.sub(r"\s*\((?:\d{2}[A-Z]{3}\d{2}|\d{5})\)\s*$", "", txt)
+        if re.search(r"TAKEOFF MIN|DEPARTURE PROCEDURE|OBSTACLE NOTES|NOTE:", txt): res[lid] = txt[:6000]
+    return res
+
+def add_tomins(apts, tppcyc, top):
+    try:
+        import pdfplumber  # noqa: F401
+    except ImportError:
+        print("pdfplumber not installed; takeoff minimums skipped"); return
+    n = 0
+    for p in sorted(set(top.values())):
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
+                f.write(get(f"https://aeronav.faa.gov/d-tpp/{tppcyc}/{p}")); f.flush()
+                for lid, v in parse_tomins(f.name).items():
+                    if lid in apts: apts[lid]["to"] = v; n += 1
+        except Exception as e:
+            print("takeoff minimums", p, "skipped:", e)
+    print("takeoff minimums entries:", n)
+
+HS_VOLS = [f"{r}{i}" for r, k in (("NE", 4), ("SE", 4), ("SC", 5), ("NC", 3), ("EC", 3), ("SW", 4), ("NW", 2), ("AK", 4), ("PC", 1)) for i in range(1, k + 1)]
+def parse_hotspots(path):
+    """Hot spot pages: 'CITY, ST' / 'AIRPORT NAME (ID)' at the left, 'HS n description' beside or below it."""
+    import pdfplumber
+    out, cur, hs, mode, pend = {}, None, None, None, []
+    with pdfplumber.open(path) as pdf:
+        for pg in pdf.pages:
+            ws = [w for w in pg.extract_words(x_tolerance=1.5) if w.get("upright", True)]
+            bad = [l["top"] for l in _pdf_lines(pg) if FOOT.match(l["t"])]
+            hx = [w["x0"] for i, w in enumerate(ws[:-1]) if w["text"] == "HS" and re.fullmatch(r"\d{1,2}", ws[i + 1]["text"])]
+            split = min(hx) - 2 if hx else None
+            two = bool(split and split > 60)
+            left = _pdf_lines(pg, None, split) if two else []
+            right = _pdf_lines(pg, split, None) if two else _pdf_lines(pg)
+            rows = sorted([(l["top"], 0, l["t"]) for l in left] + [(l["top"], 1, l["t"]) for l in right])
+            for top, side, t in rows:
+                if any(abs(top - b) < 1.8 for b in bad) or FOOT.match(t): continue
+                if re.fullmatch(r"[A-Z][A-Z .'/\-]+, ?[A-Z]{2}", t): mode, pend, hs, cur = "name", [], None, None; continue
+                h = re.match(r"^HS ?(\d{1,2})\b[\s.:-]*(.*)$", t)
+                if mode == "name":
+                    m = None if h else re.search(r"\(([A-Z0-9]{3,4})\)", t)
+                    if m:
+                        cur = out.setdefault(m.group(1), []); cur.extend(pend); pend = []; mode = None; t = t[m.end():].strip()
+                        if not t: continue
+                        h = re.match(r"^HS ?(\d{1,2})\b[\s.:-]*(.*)$", t)
+                    elif h: hs = [int(h.group(1)), [h.group(2)]]; pend.append(hs); continue
+                    elif side == 0 or not two:
+                        if not hs: continue
+                if h: hs = [int(h.group(1)), [h.group(2)]]; (cur if cur is not None else pend).append(hs); continue
+                if hs and (side == 1 or not two): hs[1].append(t)
+    return {k: [[n, _join(L)] for n, L in v if _join(L)] for k, v in out.items() if v}
+
+def add_hotspots(apts, tppcyc):
+    try:
+        import pdfplumber  # noqa: F401
+    except ImportError:
+        print("pdfplumber not installed; hot spots skipped"); return
+    n = 0
+    for v in HS_VOLS:
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
+                f.write(get(f"https://aeronav.faa.gov/d-tpp/{tppcyc}/{v}HOTSPOT.PDF")); f.flush()
+                for lid, L in parse_hotspots(f.name).items():
+                    if lid in apts: apts[lid]["hs"] = L; n += 1
+        except Exception as e:
+            print("hot spots", v, "skipped:", e)
+    print("airports with hot spots:", n)
 
 # ---- outside the U.S.: OurAirports (public domain) for positions, runways and frequencies; written to world.js ----
 OA = "https://davidmegginson.github.io/ourairports-data/"
@@ -539,6 +649,11 @@ def build(zbytes, cyc, nxt):
         if lid in info.get("iap", {}): a["iap"] = info["iap"][lid]
         if lid in info.get("altp", {}): a["altp"] = info["altp"][lid]
     if info.get("tpp"): add_altmins(apts, info["tpp"])
+    if info.get("tpp"):
+        try: add_tomins(apts, info["tpp"], info.get("top", {}))
+        except Exception as e: print("takeoff minimums not rebuilt:", e)
+        try: add_hotspots(apts, info["tpp"])
+        except Exception as e: print("hot spots not rebuilt:", e)
     if info.get("tpp"):
         try: add_mins(apts, info["tpp"], info.get("iapk", {}), elev_map(z))
         except Exception as e: print("approach minimums not rebuilt:", e)
