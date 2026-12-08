@@ -4687,7 +4687,11 @@ function openSun(R, b) { const L = [["Depart", R.dep, R.etd], ["Arrive", R.dest,
 const loadOnce = {}; function needJs(src, css) { if (loadOnce[src]) return loadOnce[src];
   return (loadOnce[src] = new Promise((ok, no) => { if (css) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = css; document.head.appendChild(l); }
     const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => { delete loadOnce[src]; no(new Error(src)); }; document.head.appendChild(s); })); }
-const needL = () => window.L ? Promise.resolve() : needJs("leaflet/leaflet.js", "leaflet/leaflet.css");
+// the map library: the site's leaflet/ folder, else a copy at the top of the site, else the official CDN copy (unpkg, pinned to 1.9.4)
+const LCDN = "https://unpkg.com/leaflet@1.9.4/dist/";
+const needL = () => window.L ? Promise.resolve() : needJs("leaflet/leaflet.js", "leaflet/leaflet.css")
+  .catch(() => needJs("leaflet.js", "leaflet.css"))
+  .catch(() => needJs(LCDN + "leaflet.js", LCDN + "leaflet.css"));
 const needAS = () => window.G5AIRSPACE ? Promise.resolve() : needJs("airspace.js");
 const FAAT = s => `https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/${s}/MapServer/tile/{z}/{y}/{x}`;
 const BASES = { light: ["Streets", "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap contributors © CARTO" }],
