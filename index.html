@@ -4332,8 +4332,12 @@ const css = document.createElement("style"); css.textContent = `
 .acc{border:1.5px solid #d3dbe3;border-radius:11px;padding:7px 10px;background:#fbfcfd}.ack{font-size:10.5px;font-weight:800;letter-spacing:.5px;color:var(--mute)}.acs{font-size:12.5px;margin-top:3px}.acs b{color:var(--navy);font-size:14px}
 .acrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;align-items:center}.acp{font:inherit;font-size:12px;font-weight:800;border:1.5px solid var(--navy);color:var(--navy);background:#fff;border-radius:12px;padding:2px 9px;cursor:pointer}
 .acm{font:inherit;font-size:12px;font-weight:700;border:0;background:none;color:var(--navy);text-decoration:underline;cursor:pointer;padding:2px}
-[data-check="fal"],[data-check="tal"]{display:none!important}
-#tp-ac .acs{color:#33414f}#tp-ac button.acp{font:inherit;font-size:12.5px;font-weight:800;line-height:1.3;min-height:0;height:auto;width:auto;margin:0;border:1.5px solid var(--navy);color:var(--navy);background:#fff;border-radius:12px;padding:3px 10px;box-shadow:none;flex:none}
+[data-check="fal"],[data-check="tal"],[data-check="alt"]{display:none!important}
+.tpbar .msab{position:absolute;right:6px;bottom:6px;display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:12.5px;font-weight:800;color:var(--navy);background:#fff;border:1.5px solid #c3cbd3;border-radius:16px;padding:1px 8px 1px 1px;cursor:pointer;letter-spacing:0;text-transform:none;min-height:0;height:auto;width:auto;margin:0;box-shadow:none}
+.tpbar .msab[hidden]{display:none}.tpbar .msab svg{display:block}.tpbar .msab.on{border-color:var(--navy);background:#eef3f8}.tpbar label.hasmsa input{padding-right:96px}
+.tpacx{border:1.5px solid var(--navy);border-radius:12px;background:#fff;margin:0 0 8px;overflow:hidden}.tpacx[hidden]{display:none}.acxh{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#eef3f8;border-bottom:1px solid var(--line)}.acxh b{color:var(--navy)}.acxb{padding:4px 8px 8px;max-height:75vh;overflow:auto}.acxb .card{box-shadow:none;border:0;margin:0}
+#tp-ac button.acm.on{text-decoration:none;background:#eef3f8;border-radius:8px}
+#tp-ac .acs{color:#33414f}#tp-acx button.acp,#tp-ac button.acp{font:inherit;font-size:12.5px;font-weight:800;line-height:1.3;min-height:0;height:auto;width:auto;margin:0;border:1.5px solid var(--navy);color:var(--navy);background:#fff;border-radius:12px;padding:3px 10px;box-shadow:none;flex:none}
 #tp-ac button.acm{font:inherit;font-size:12.5px;font-weight:700;min-height:0;height:auto;width:auto;margin:0;border:0;background:none;color:var(--navy);text-decoration:underline;padding:3px 2px;box-shadow:none;flex:none}#tp-ac .acc{align-self:start}
 .tprt{align-self:center;font-size:13px;font-weight:800;color:var(--mute)}
 body.has-trip:not(.rtview) #rtsec{display:none}body.rtview #checks>:not(#rtsec):not(.ckins){display:none}
@@ -4387,13 +4391,13 @@ async function resolve(q) { q = String(q || "").trim().toUpperCase(); if (!q) re
 const form = $("#f"), aBox = form.querySelector(".a"), apt = $("#apt");
 aBox.style.display = "none";
 aBox.insertAdjacentHTML("beforebegin", `<div id="tpw">
-<div class="tpbar"><label>AIRPORT / DEPARTURE<input id="tp-dep" autocomplete="off" spellcheck="false" placeholder="KTEB, TEB or a name"></label><div class="arr">→</div>
-<label>DESTINATION<input id="tp-dest" autocomplete="off" spellcheck="false" placeholder="optional"></label><label>ALTERNATE<input id="tp-alt" autocomplete="off" spellcheck="false" placeholder="optional"></label>
+<div class="tpbar"><label>AIRPORT / DEPARTURE<input id="tp-dep" autocomplete="off" spellcheck="false" placeholder="KTEB, TEB or a name"><button type="button" class="msab" data-msa="dep" hidden></button></label><div class="arr">→</div>
+<label>DESTINATION<input id="tp-dest" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="dest" hidden></button></label><label>ALTERNATE<input id="tp-alt" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="alt" hidden></button></label>
 <button type="button" class="tpadd" id="tp-add">+ 2nd alternate</button></div>
-<div class="tpbar" id="tp-a2row" hidden style="grid-template-columns:1fr 18px 1fr 1fr auto"><span></span><span></span><span></span><label>2ND ALTERNATE<input id="tp-alt2" autocomplete="off" spellcheck="false"></label><span></span></div>
+<div class="tpbar" id="tp-a2row" hidden style="grid-template-columns:1fr 18px 1fr 1fr auto"><span></span><span></span><span></span><label>2ND ALTERNATE<input id="tp-alt2" autocomplete="off" spellcheck="false"><button type="button" class="msab" data-msa="alt2" hidden></button></label><span></span></div>
 <div class="tpopt" id="tp-opt" hidden><span>Departure time <input id="tp-etd" placeholder="now" title="HHMM in the clock picked next to it. Blank means now."> <span class="tpseg tpez"><button type="button" data-ez="l">Local</button><button type="button" data-ez="z">Z</button></span> <span id="tp-etdx" class="tpx"></span></span><span>Cruise <select id="tp-fl">${[...Array(34).keys()].map(i => 180 + i * 10).map(f => `<option value="${f}"${f === +TR.fl ? " selected" : ""}>FL${f}</option>`).join("")}</select></span>
 <button type="button" id="tp-link">🔗 Copy trip link</button><button type="button" id="tp-clr">Clear trip</button></div>
-<div class="tpac" id="tp-ac" hidden></div><div class="tptabs" id="tp-tabs" hidden></div></div>`);
+<div class="tpac" id="tp-ac" hidden></div><div class="tpacx" id="tp-acx" hidden></div><div class="tptabs" id="tp-tabs" hidden></div></div>`);
 const inp = k => document.getElementById("tp-" + k);
 const fields = ["dep", "dest", "alt", "alt2"];
 fields.forEach(k => { inp(k).value = TR[k] || ""; });
@@ -4430,18 +4434,37 @@ inp("etd").addEventListener("change", async () => { const v = inp("etd").value.t
   tripSave(); hashSet(); await routeRefresh(); etdDraw(); });
 // ---- alternate cards under the trip bar (Steven picked A2, Dec 2026): takeoff and destination alternate, always available ----
 let acTok = 0;
-const acOpen = (role, k) => { if (VIEW !== "apt") viewSet("apt"); show(role); setTimeout(() => { if (openK !== k) toggleCheck(k); }, 400); };
+// details open right here under the cards (Steven, Dec 2026), not further down the page
+let ACX = null; // "tal:LID", "fal:LID" or "altm:LID"
+async function acxDraw() { const el = inp("acx"); if (!el) return; if (!ACX) { el.hidden = true; el.innerHTML = ""; acxMark(); return; }
+  const [k, lid] = ACX.split(":"), A = D.apts[lid]; if (!A) { ACX = null; return acxDraw(); }
+  try { await needX(); } catch (e) {}
+  if (k === "msa") { try { await needS(); } catch (e) {} }
+  const title = { tal: "Takeoff alternates", fal: "Alternates near " + icaoOfA(A), altm: "Alternate minimums · " + icaoOfA(A), msa: "MSA · " + icaoOfA(A) }[k];
+  el.hidden = false; el.innerHTML = `<div class="acxh"><b>${esc(title)}</b><button type="button" class="acp" data-acxclose>Close ✕</button></div><div class="acxb">${k === "tal" ? CHECKS.tal(A, lid) : k === "fal" ? CHECKS.fal(A, lid) : k === "msa" ? CHECKS.msa(A, lid) : CHECKS.alt(A, lid)}</div>`;
+  el.querySelector("[data-acxclose]").addEventListener("click", () => { ACX = null; acxDraw(); msaBadges(); }); acxMark(); }
+// MSA badge in each airport box (Steven picked M2 with "MSA" in the circle, Dec 2026): highest MSA sector; tap to open the MSA view here
+async function msaBadges() { try { await needS(); } catch (e) { return; }
+  document.querySelectorAll(".msab").forEach(b => { const l = lidOf(TR[b.dataset.msa] || ""), L = l ? msaAll(l) : [];
+    const mx = L.length ? Math.max(...L.flatMap(m => m.s.map(x => x[2]))) : null; b.hidden = !mx; b.parentElement.classList.toggle("hasmsa", !!mx); if (!mx) return;
+    b.dataset.lid = l; b.title = `MSA ${TR[b.dataset.msa]}: highest sector ${mx.toLocaleString()} ft${L.length > 1 ? ` (${L.length} MSAs)` : ""}. Tap for the sectors.`;
+    b.innerHTML = `<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#eef3f8" stroke="#14324f" stroke-width="1.4"/><text x="13" y="16.2" text-anchor="middle" font-size="8.2" font-weight="900" fill="#14324f" font-family="system-ui,sans-serif">MSA</text></svg><b>${mx.toLocaleString()}</b>`;
+    b.classList.toggle("on", ACX === "msa:" + l); }); }
+document.querySelectorAll(".msab").forEach(b => b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); if (b.dataset.lid) { acxToggle("msa:" + b.dataset.lid); msaBadges(); } }));
+const acxMark = () => document.querySelectorAll("#tp-ac [data-acx]").forEach(b => { const on = b.dataset.acx === ACX; b.classList.toggle("on", on); b.textContent = b.textContent.replace(/[▾▴]$/, on ? "▴" : "▾"); });
+const acxToggle = v => { ACX = ACX === v ? null : v; acxDraw(); if (ACX) setTimeout(() => { try { inp("acx").scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {} }, 80); };
+const amBtn = id => { const l = id ? lidOf(id) : null; if (!l) return ""; let t = ""; try { const m = altMins(l); t = m.none ? "no approach" : m.na ? "NA" : `${m.kind === "Standard" ? "standard" : "nonstandard"} ${m.txt}`; } catch (e) {} return `<button type="button" class="acm" data-acx="altm:${l}">Alternate minimums${id ? " " + esc(id) : ""}${t ? ": " + esc(t) : ""} ▾</button>`; };
 const acBtn = (role, a) => `<button type="button" class="acp" data-acset="${role}:${esc(a.id)}">${esc(a.id)} · ${fmt(a.d)} NM${a.wok === false && a.ok ? " · TEMPO" : ""}</button>`;
 async function altCards() { const el = inp("ac"), tok = ++acTok; if (!el) return; const dl = lidOf(TR.dep), al = TR.dest ? lidOf(TR.dest) : null;
-  if (!TR.dep) { el.hidden = true; el.innerHTML = ""; return; } el.hidden = false;
+  msaBadges(); if (!TR.dep) { el.hidden = true; el.innerHTML = ""; return; } el.hidden = false;
   const box = (k, head, body) => `<div class="acc" data-acc="${k}"><div class="ack">${head}</div>${body}</div>`;
-  const draw = (t, d) => { if (tok === acTok) el.innerHTML = t + (TR.dest ? d : box("d", "DESTINATION ALTERNATE", `<div class="acs">Enter a destination to check it.</div>`)); };
+  const draw = (t, d) => { if (tok === acTok) el.innerHTML = t + (TR.dest ? d : box("d", "DESTINATION ALTERNATE", `<div class="acs">Enter a destination to check it.</div>${dl ? `<div class="acrow">${amBtn(TR.dep)}</div>` : ""}`)); };
   const wait = `<div class="acs">Checking…</div>`; draw(box("t", "TAKEOFF ALTERNATE", wait), box("d", "DESTINATION ALTERNATE", wait));
   let tH, dH;
   try { if (!dl) throw 0; const T = await talData(dl), sel = TR.tal ? T.L.find(a => a.id === TR.tal) : null;
     const st = T.need === "yes" ? `<span class="chip r">Needed</span> ${esc(TR.dep)} is below landing minimums (${esc(T.lm.txt)}) at ${hhmm(T.t0)}.` : T.need === "tempo" ? `<span class="chip a">TEMPO below landing minimums</span> at ${hhmm(T.t0)}.` : T.need === "no" ? `<span class="chip n">Not needed now</span> ${esc(TR.dep)} is above landing minimums at ${hhmm(T.t0)}.` : `<span class="chip n">${T.lm ? "No forecast" : "No approach here"}</span>`;
     const mine = TR.tal ? `<div class="acs"><b>${esc(TR.tal)}</b> ${sel ? `${fmt(sel.d)} NM · ${sel.ok ? `<span class="chip ${sel.wok ? "g" : "a"}">${sel.wok ? "files" : "files, TEMPO below"} ${esc(sel.m.txt)}</span>` : sel.ok === false ? `<span class="chip r">below alternate minimums</span>` : `<span class="chip n">no TAF</span>`}` : `<span class="chip a">not within ${T.R0} NM (1 hr) or doesn't suit</span>`} <button type="button" class="acp" data-acclr="tal">Change</button></div>` : "";
-    tH = box("t", "TAKEOFF ALTERNATE", `<div class="acs">${st}</div>${mine || `<div class="acrow">${T.L.filter(a => a.ok).slice(0, 3).map(a => acBtn("tal", a)).join("") || `<span class="acs">None meets within ${T.R0} NM.</span>`}<button type="button" class="acm" data-acmore="tal">More ›</button></div>`}`); }
+    tH = box("t", "TAKEOFF ALTERNATE", `<div class="acs">${st}</div>${mine || `<div class="acrow">${T.L.filter(a => a.ok).slice(0, 3).map(a => acBtn("tal", a)).join("") || `<span class="acs">None meets within ${T.R0} NM.</span>`}<button type="button" class="acm" data-acx="tal:${dl}">All options ▾</button></div>`}${TR.tal ? `<div class="acrow">${amBtn(TR.tal)}<button type="button" class="acm" data-acx="tal:${dl}">All options ▾</button></div>` : ""}`); }
   catch (e) { tH = box("t", "TAKEOFF ALTERNATE", `<div class="acs">${dl ? "Didn't load. Try again in a moment." : "U.S. airports only."}</div>`); }
   draw(tH, box("d", "DESTINATION ALTERNATE", wait));
   if (TR.dest) { try { if (!al) throw 0; const F = await falData(al); let req = null, why = "", mineOk = null;
@@ -4449,13 +4472,14 @@ async function altCards() { const el = inp("ac"), tok = ++acTok; if (!el) return
       const sel = TR.alt ? F.L.find(a => a.id === TR.alt) : null;
       const st = req === true ? `<span class="chip a">Required</span> ${esc(why)}` : req === false ? `<span class="chip n">Not required</span> ${esc(TR.dest)} meets 1-2-3. Pick one anyway if you like.` : `<span class="chip n">Not checked yet</span>`;
       const mine = TR.alt ? `<div class="acs"><b>${esc(TR.alt)}</b> ${sel ? `${fmt(sel.d)} NM · ` : ""}${mineOk ? (mineOk.ok ? `<span class="chip ${mineOk.wok ? "g" : "a"}">meets ${esc(mineOk.m.txt)} at ETA</span>` : mineOk.ok === false ? `<span class="chip r">below alternate minimums at ETA</span>` : `<span class="chip n">no TAF for ETA</span>`) : sel ? `<span class="chip ${sel.ok ? "g" : sel.ok === false ? "r" : "n"}">${sel.ok ? "meets" : sel.ok === false ? "below" : "no TAF"}</span>` : ""} <button type="button" class="acp" data-acclr="alt">Change</button></div>` : "";
-      dH = box("d", "DESTINATION ALTERNATE", `<div class="acs">${st}</div>${mine || `<div class="acrow">${F.L.filter(a => a.ok).slice(0, 3).map(a => acBtn("alt", a)).join("") || `<span class="acs">None meets within ${+PREF.altR || 150} NM.</span>`}<button type="button" class="acm" data-acmore="fal">More ›</button></div>`}`); }
+      dH = box("d", "DESTINATION ALTERNATE", `<div class="acs">${st}</div>${mine || `<div class="acrow">${F.L.filter(a => a.ok).slice(0, 3).map(a => acBtn("alt", a)).join("") || `<span class="acs">None meets within ${+PREF.altR || 150} NM.</span>`}<button type="button" class="acm" data-acx="fal:${al}">All options ▾</button></div>`}${TR.alt ? `<div class="acrow">${amBtn(TR.alt)}<button type="button" class="acm" data-acx="fal:${al}">All options ▾</button></div>` : ""}`); }
     catch (e) { dH = box("d", "DESTINATION ALTERNATE", `<div class="acs">${al ? "Didn't load. Try again in a moment." : "U.S. airports only."}</div>`); } }
-  draw(tH, dH || ""); }
-inp("ac").addEventListener("click", e => { const s = e.target.closest("[data-acset]"), c = e.target.closest("[data-acclr]"), m = e.target.closest("[data-acmore]");
+  draw(tH, dH || ""); acxMark();
+  if (ACX) { const l = ACX.split(":")[1], ok = [dl, al, lidOf(TR.alt || ""), lidOf(TR.alt2 || ""), lidOf(TR.tal || "")].includes(l); if (!ok) { ACX = null; acxDraw(); } } msaBadges(); }
+inp("ac").addEventListener("click", e => { const s = e.target.closest("[data-acset]"), c = e.target.closest("[data-acclr]");
   if (s) { const [k, id] = s.dataset.acset.split(":"); if (k === "tal") { TR.tal = id; tripSave(); altCards(); } else { inp("alt").value = id; commit("alt"); } }
   else if (c) { if (c.dataset.acclr === "tal") { TR.tal = ""; tripSave(); altCards(); } else { inp("alt").value = ""; commit("alt"); } }
-  else if (m) { m.dataset.acmore === "tal" ? acOpen("dep", "tal") : acOpen("dest", "fal"); } });
+  else { const x = e.target.closest("[data-acx]"); if (x) acxToggle(x.dataset.acx); } });
 document.querySelector(".tpez").addEventListener("click", e => { const b = e.target.closest("[data-ez]"); if (!b || b.disabled) return; EZ = b.dataset.ez; try { localStorage.setItem("etdMode", EZ); } catch (x) {} etdDraw(); });
 inp("fl").addEventListener("change", () => { TR.fl = +inp("fl").value; PREF.fl = TR.fl; try { prefSave(); } catch (e) {} tripSave(); hashSet(); routeRefresh(); });
 inp("link").addEventListener("click", () => { hashSet(); const u = location.href; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { inp("link").textContent = "✓ Link copied"; setTimeout(() => inp("link").textContent = "🔗 Copy trip link", 1800); }).catch(() => prompt("Trip link", u)); });
@@ -4829,11 +4853,25 @@ function useAlt(id) { const k = !TR.alt ? "alt" : !TR.alt2 ? "alt2" : "alt"; inp
 
 function openDiv(R, b) { const L = routeDiv(R);
   b.innerHTML = SB(L.length >= 3 ? "g" : "a", `${L.length} DIVERSION AIRPORT${L.length === 1 ? "" : "S"} WITHIN ${+PREF.divW || 50} NM OF THE ROUTE`, `Paved runway ${fmt(+PREF.divRw || 5000)} ft or longer, an instrument approach${NOAC ? "" : `, and weight bearing that takes the ${esc(M.name)} at MLW`}. The best one in each 60 NM stretch.`) + aw
+    + `<div id="divmap" style="margin-top:8px"></div>`
     + `<table class="tpt" style="margin-top:8px"><thead><tr><th>Airport</th><th>Along / off route</th><th>Longest runway</th><th>Now</th></tr></thead><tbody>${L.map(a => `<tr data-go="${esc(a.id)}"><td><b>${esc(a.id)}</b><div class="meta">${esc(a.A.n)}, ${esc(a.A.s)}</div></td><td>${fmt(a.along)} NM · ${fmt(a.off)} NM ${a.side === "L" ? "left" : "right"}</td><td>${fmt(a.len)} ft</td><td data-wx="${esc(a.id)}"><span class="meta">…</span></td></tr>`).join("")}</tbody></table>`
     + `<div class="meta" style="margin-top:6px">Tap a row to open that airport's checks in a new tab.</div>`
     + capNote(["From the tool's FAA data: every U.S. airport within the distance of the great circle, at least 30 NM from each end.", "Weight bearing uses the same pavement check as the Weight Bearing tile, at max landing weight.", "Weather is the latest METAR (through the helper)."]);
   b.querySelectorAll("[data-go]").forEach(r => r.addEventListener("click", () => window.open(location.pathname + "#" + r.dataset.go + (M && !NOAC ? "-" + M.name : ""), "_blank")));
-  const Mx = await_(metarsFor(L.map(a => a.id))); Mx.then(W => L.forEach(a => { const c = b.querySelector(`[data-wx="${a.id}"]`); if (!c) return; const m = W[a.id]; c.innerHTML = m ? `${catChip(m.c)} <span class="meta">${esc(wxLine(m.g))}</span>` : `<span class="meta">${hasHelper() ? "no report" : "helper not set"}</span>`; })); }
+  // map of the diversion airports with 25 NM rings (Steven, Dec 2026)
+  const DM = {}, catCol = c => c == null ? "#5b6b7a" : ["#2f9e64", "#4a86c8", "#c0392b", "#a03fa0"][c] || "#5b6b7a";
+  const lats = R.pts.map(p => p[0]), lons = R.pts.map(p => p[1]), pad = (+PREF.divW || 50) / 60 + .3;
+  const dvB = [[Math.min(...lats) - pad, Math.min(...lons) - pad], [Math.max(...lats) + pad, Math.max(...lons) + pad]], dvX = { mode: "div", bounds: dvB, on: ["div", "radar"],
+    extra: [{ key: "div", grp: "Diversion airports", label: "Airports and 25 NM rings", st: "d", sw: "#14324f", make: () => { const G = window.L.layerGroup();
+      window.L.polyline(R.pts, { color: "#14324f", weight: 3, opacity: .85 }).addTo(G);
+      [[R.dep, "DEP"], [R.dest, "DEST"]].forEach(([r, t]) => window.L.circleMarker(r.c, { radius: 7, color: "#fff", weight: 2, fillColor: "#14324f", fillOpacity: 1 }).bindTooltip(`${r.id}`, { permanent: true, direction: "bottom", offset: [0, 6], className: "lfl-lbl" }).addTo(G));
+      L.forEach(a => { const ring = window.L.circle(a.c, { radius: 25 * 1852, color: "#14324f", weight: 1.5, fillColor: "#14324f", fillOpacity: .12 }).addTo(G);
+        const mk = window.L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 1.5, fillColor: "#5b6b7a", fillOpacity: 1 }).bindTooltip(a.id, { permanent: L.length <= 8, direction: "top", offset: [0, -6], className: "lfl-lbl" })
+          .bindPopup(`<b>${esc(a.id)}</b> ${esc(a.A.n)}<br>${fmt(a.along)} NM along · ${fmt(a.off)} NM off · ${fmt(a.len)} ft runway<br><span data-pop="${esc(a.id)}">25 NM ring</span>`).addTo(G); DM[a.id] = { ring, mk }; });
+      if (DMW) paint(DMW); return G; } }] };
+  mapUI(b.querySelector("#divmap"), dvX).then(() => setTimeout(() => { if (dvX.map) { dvX.map.options.zoomSnap = .25; dvX.map.invalidateSize(); dvX.map.fitBounds(dvB, { padding: [10, 10] }); } }, 350));
+  let DMW = null; const paint = W => L.forEach(a => { const m = W[a.id], d = DM[a.id]; if (!d) return; const c = catCol(m ? m.c : null); d.mk.setStyle({ fillColor: c }); d.ring.setStyle({ color: c, fillColor: c }); });
+  const Mx = await_(metarsFor(L.map(a => a.id))); Mx.then(W => { DMW = W; paint(W); L.forEach(a => { const c = b.querySelector(`[data-wx="${a.id}"]`); if (!c) return; const m = W[a.id]; c.innerHTML = m ? `${catChip(m.c)} <span class="meta">${esc(wxLine(m.g))}</span>` : `<span class="meta">${hasHelper() ? "no report" : "helper not set"}</span>`; }); }); }
 const await_ = p => p.catch(() => ({}));
 
 async function openCmp(R, b) { const L = [["DEP", R.dep, R.etd], ["DEST", R.dest, R.eta], ...R.alts.map((a, i) => [i ? "ALT 2" : "ALT", a, a.eta])];
