@@ -1,0 +1,23 @@
+name: NOTAM daily full refresh
+on:
+  schedule:
+    - cron: "41 8 * * *"   # once a day, 08:41 UTC (FAA allows one full load per 24 hours)
+  workflow_dispatch:
+concurrency: notam-sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python notam_sync.py
+        env:
+          FAA_CLIENT_ID: ${{ secrets.FAA_CLIENT_ID }}
+          FAA_CLIENT_SECRET: ${{ secrets.FAA_CLIENT_SECRET }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_D1_ID: ${{ secrets.CF_D1_ID }}
