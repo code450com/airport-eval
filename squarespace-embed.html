@@ -2,9 +2,18 @@
 <iframe id="g5frame" src="https://code450com.github.io/airport-eval/"
         title="Code450 Airport Eval"
         style="width:100%;height:900px;border:0;display:block" loading="lazy"
-        allow="autoplay; clipboard-write"></iframe>
+        allow="autoplay; clipboard-write; fullscreen" allowfullscreen></iframe>
 <script>
-  window.addEventListener("message", function (e) {
-    if (e.data && e.data.g5h) document.getElementById("g5frame").style.height = (e.data.g5h + 20) + "px";
-  });
+  (function () {
+    var f = document.getElementById("g5frame"), full = false, h = 900;
+    window.addEventListener("message", function (e) {
+      if (!e.data) return;
+      if (e.data.g5h) { h = e.data.g5h + 20; if (!full) f.style.height = h + "px"; }
+      if ("g5fs" in e.data) {
+        full = !!e.data.g5fs;
+        if (full) { f.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;border:0;display:block;z-index:2147483647;background:#fff"; document.documentElement.style.overflow = "hidden"; }
+        else { f.style.cssText = "width:100%;height:" + h + "px;border:0;display:block"; document.documentElement.style.overflow = ""; }
+      }
+    });
+  })();
 </script>

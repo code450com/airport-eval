@@ -275,8 +275,14 @@ def _pdf_lines(pg, x0=None, x1=None, tol=1.8):
 FOOT = re.compile(r"^(\d{1,2} [A-Z]{3} \d{4} to \d{1,2} [A-Z]{3} \d{4}\s*)+$|^\(?\d{5}\)?(\s+\(?\d{5}\)?)*$|^[A-Z]{2}-\d+$|^TAKEOFF MINIMUMS AND \(OBSTACLE\)|^TAKEOFF MINS$|^[A-Z]\d{0,2}$")
 def _join(L): return re.sub(r"(\w)- (\w)", r"\1-\2", re.sub(r"(?<=[a-z])- (?=[a-z])", "", re.sub(r"\s+", " ", " ".join(L)))).strip()
 
+REV = re.compile(r"^(ORIG|AMDT)(-?[A-Z0-9]{1,3})?\b")
+TOHEAD = re.compile(r"^(TAKEOFF MINIMUMS AND \(OBSTACLE\)|DIVERSE VECTOR AREA|TAKEOFF MINIMUMS:|DEPARTURE PROCEDURE:|TAKEOFF OBSTACLE NOTES:|NOTE:)")
 def parse_tomins(path):
-    """Takeoff minimums pages: two columns; entry = 'AIRPORT NAME (ID)' then 'ORIG'/'AMDT ...', then the sections."""
+    """Takeoff minimums pages: two columns. Entry = 'CITY, ST', 'AIRPORT NAME (ID)', then optional section headers
+    (DIVERSE VECTOR AREA (RADAR VECTORS) / TAKEOFF MINIMUMS AND (OBSTACLE) DEPARTURE PROCEDURES), each with its own
+    ORIG/AMDT revision line, then TAKEOFF MINIMUMS: / DEPARTURE PROCEDURE: / TAKEOFF OBSTACLE NOTES:.
+    (2026-12-09: the first version wanted the ORIG/AMDT line right after the name, so the section header in between
+    made it miss nearly every airport.)"""
     import pdfplumber
     out, cur = {}, None
     with pdfplumber.open(path) as pdf:
@@ -284,22 +290,26 @@ def parse_tomins(path):
             mid = pg.width / 2
             for col in ((None, mid), (mid, None)):
                 L = _pdf_lines(pg, *col)
-                for i, l in enumerate(L):
+                body = [l for l in L if not FOOT.match(l["t"]) or l["t"].startswith("TAKEOFF MINIMUMS AND")]
+                for i, l in enumerate(body):
                     t = l["t"]
-                    if FOOT.match(t): continue
-                    nxt = L[i + 1]["t"] if i + 1 < len(L) else ""
+                    ahead = [z["t"] for z in body[i + 1:i + 4]]
                     m = re.search(r"\(([A-Z0-9]{3,4})\)\s*$", t)
-                    if m and re.match(r"^(ORIG|AMDT)\b", nxt):
+                    if re.fullmatch(r"(\d{1,2} )?[A-Z]{3} \d{4}( to( \d{1,2}( [A-Z]{3}( \d{4})?)?)?)?|to \d{1,2} [A-Z]{3} \d{4}|TAKEOFF MINS( [A-Z]{2}-\d+)?|L\d{1,3}|(TAKEOFF MINIMUMS )?AND \(OBSTACLE\)( DEPARTURE PROCEDURES)?|DEPARTURE PROCEDURES|TAKEOFF MINIMUMS", t): continue
+                    if m and not TOHEAD.match(t) and not REV.match(t) and any(REV.match(a) or TOHEAD.match(a) for a in ahead[:2]):
                         cur = out[m.group(1)] = []; continue
-                    if cur is None or re.match(r"^(ORIG|AMDT)\b", t) and not cur: continue
-                    if l["size"] > 7.6 and re.fullmatch(r"[A-Z .'/\-]+, ?[A-Z]{2}", t): cur = None; continue
-                    if re.fullmatch(r"[A-Z0-9 .'/\-&]+", t) and re.search(r"\(([A-Z0-9]{3,4})\)", nxt) and nxt.endswith(")"): continue
+                    if re.fullmatch(r"[A-Z][A-Z .'/\-]+, ?[A-Z]{2}", t) and (l["size"] > 7.6 or any(re.search(r"\([A-Z0-9]{3,4}\)\s*$", a) for a in ahead[:2])): cur = None; continue
+                    if re.fullmatch(r"[A-Z0-9 .'/\-&]+", t) and ahead and re.fullmatch(r"[A-Z0-9 .'/\-&]*\([A-Z0-9]{3,4}\)", ahead[0]): continue
+                    if cur is None: continue
+                    if REV.match(t) and re.search(r"\d{2}[A-Z]{3}\d{2}", t): continue
+                    if t.startswith("TAKEOFF MINIMUMS AND"): continue
                     cur.append(t)
     res = {}
     for lid, L in out.items():
         txt = _join(L)
         txt = re.sub(r"\s*\((?:\d{2}[A-Z]{3}\d{2}|\d{5})\)\s*$", "", txt)
-        if re.search(r"TAKEOFF MIN|DEPARTURE PROCEDURE|OBSTACLE NOTES|NOTE:", txt): res[lid] = txt[:6000]
+        txt = re.sub(r"\s*\((?:FAA|USAF|USN|USA|ARMY|NAVY)\)\s*", " ", txt).strip()
+        if re.search(r"TAKEOFF MIN|DEPARTURE PROCEDURE|OBSTACLE NOTES|NOTE:|DIVERSE VECTOR", txt): res[lid] = txt[:6000]
     return res
 
 def add_tomins(apts, tppcyc, top):
