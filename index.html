@@ -4459,6 +4459,7 @@ const css = document.createElement("style"); css.textContent = `
 .wxast{display:flex;gap:3px;margin:5px 0 3px}.wxast span{flex:1;text-align:center;font-size:10.5px;font-weight:700;color:#fff;border-radius:4px;padding:2px 0;background:#2e7d4f}.wxast .a,.wxas .a,.wxap.a,.wxat.a{background:#b7791f}.wxast .r,.wxas .r,.wxap.r,.wxat.r{background:#c0392b}.wxast .n,.wxas .n{background:#9aa5b0}
 .anbtn{margin-right:6px;background:var(--navy)!important;color:#fff!important}.anx{position:fixed;inset:0;z-index:9000;background:rgba(20,32,46,.45);display:flex;justify-content:center;align-items:flex-start;padding:2vh 10px}.anx[hidden]{display:none}.anxin{background:#fff;border-radius:12px;width:min(900px,100%);max-height:96vh;overflow:auto;padding:0 16px 20px}.anxh{position:sticky;top:0;background:var(--navy);color:#fff;margin:0 -16px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;z-index:2}.anxh button{font:inherit;font-size:13px;font-weight:800;border:0;border-radius:8px;padding:5px 11px;margin-left:6px;cursor:pointer;background:#fff;color:var(--navy)}.anxt{display:flex;gap:5px;flex-wrap:wrap;padding:10px 0 4px;position:sticky;top:44px;background:#fff;z-index:1}.anxt button{font:inherit;font-size:13px;color:var(--navy);min-height:0;width:auto;border:1px solid #dfe5ec;border-radius:16px;padding:4px 11px;background:#fff;cursor:pointer}.anxt button.on{background:var(--navy);color:#fff;border-color:var(--navy)}.anst td{vertical-align:middle}.anst a{color:var(--navy);font-weight:700}.wxap.n{background:#9aa5b0}.wxat.i{background:#6b7f95}
 @media print{body.anxon>*:not(#anx){display:none!important}body.anxon .anx{position:static;background:none;padding:0}body.anxon .anxin{max-height:none;overflow:visible;width:100%}body.anxon .anxh button,body.anxon .anxt{display:none}}
+.progp{position:absolute;right:10px;top:10px;z-index:800;background:#fff;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.25);width:min(440px,72%);padding:6px}.progp img{width:100%;display:block;margin-top:4px}.progh{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:11px}.progh b{margin-right:4px;color:var(--navy)}.progh button{font:inherit;font-size:11.5px;border:1px solid #dfe5ec;border-radius:10px;padding:1px 8px;background:#fff;cursor:pointer;min-height:0;width:auto;color:var(--navy)}.progh button.on{background:var(--navy);color:#fff}.wxgk{font-size:11px;color:var(--mute);white-space:nowrap}.wxgk i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 2px 0 6px;vertical-align:-1px}.pfsvg{background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:8px}
 .wxah1{font-weight:800;font-size:15px;margin-top:3px}.wxab ul{margin:6px 0;padding-left:18px}.wxab{background:#f5f7f9;border-radius:10px;padding:12px 14px;margin:10px 0}.wxab p{margin:6px 0}.wxak{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--mut,#5b6b7c)}.wxas{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:10px 0 6px}.wxas div{background:#2e7d4f;color:#fff;border-radius:7px;padding:6px 3px;text-align:center;font-size:11.5px;line-height:1.3}.wxas b{display:block;font-size:12.5px}
 .wxad{border:1px solid #dfe5ec;border-left:5px solid #2e7d4f;border-radius:9px;padding:10px 14px;margin:10px 0}.wxad.a{border-left-color:#b7791f}.wxad.r{border-left-color:#c0392b}.wxah{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.wxah h4{margin:0;font-size:16px}.wxah small{color:#5b6b7c;font-weight:400}.wxap,.wxat{display:inline-block;color:#fff;background:#2e7d4f;border-radius:12px;padding:1px 8px;font-size:11.5px;font-weight:700}.wxat{border-radius:4px;padding:0 6px;font-size:11px;margin-right:3px}.wxad p{margin:6px 0}.wxad ul{margin:4px 0;padding-left:18px}.wxad li{margin:4px 0}.wxaa{display:block;color:#1b3a5c;font-size:13px}.wxac{font-size:12px;color:#5b6b7c}.wxac details{margin-top:2px}.wxac details div{margin:3px 0;color:#14202e}
 .wxatb{border-collapse:collapse;width:100%;font-size:13.5px}.wxatb th,.wxatb td{text-align:left;padding:5px 7px;border-bottom:1px solid #dfe5ec;vertical-align:top}.wxatb th{font-size:11.5px;color:#5b6b7c}.wxax{margin:6px 0}.wxax summary{cursor:pointer;font-weight:700}.wxax p{font-size:13.5px}
@@ -4660,11 +4661,11 @@ function show(k) { TR.tab = k; const v = TR[k] || ""; const ko = openK && !RKEYS
   if (apt.value.trim().toUpperCase() === v) return; apt.value = v; clearTimeout(ansT); updateAnswers(); if (ko && v) setTimeout(() => toggleCheck(ko), 0); }
 
 // ============================== tiles ==============================
-const RKEYS = ["rfp", "rmap", "rhz", "rwd", "rtf", "ral", "rdv", "rcmp", "rtw", "rsn"];
+const RKEYS = ["rfp", "rmap", "rhz", "rwd", "rci", "rtf", "ral", "rdv", "rcmp", "rtw", "rsn"];
 const NEWT = {
   rfp: ["Flight Planner", "Distances, course, TAS and altitude, routing", "rt"],
   rmap: ["Route Map", "Route, radar, hazards, winds and airspace", "rt"], rhz: ["Route Hazards", "SIGMETs, G-AIRMETs, PIREPs and TFRs near the route", "rt"],
-  rwd: ["Winds at Cruise", "Wind and temperature along the route", "rt"], rtf: ["Distance, Time & Fuel", "Great circle, time and burn, with the alternate", "rt"],
+  rwd: ["Winds at Cruise", "Wind and temperature along the route", "rt"], rci: ["Clouds & Icing", "Clouds, freezing level, icing and turbulence along the route", "rt"], rtf: ["Distance, Time & Fuel", "Great circle, time and burn, with the alternate", "rt"],
   ral: ["Alternate Check", "Is an alternate required, and is yours legal?", "rt"], rdv: ["Diversion Airports", "En route, by runway and weight bearing", "rt"],
   rcmp: ["Compare Airports", "Departure, destination and alternates side by side", "rt"], rtw: ["Weather at Your Times", "Each TAF read for when you're there", "rt"],
   rsn: ["Day & Night", "Your times against sunset and twilight", "rt"],
@@ -4908,6 +4909,7 @@ async function covers(R) {
   // winds
   routeWinds(R).then(W => { if (!live(R)) return; const a = Math.round(W.avg); rtAns("rwd", { t: "", c: a < -60 ? "a" : "i", h: sunb(`<span class="chip ${a < -60 ? "a" : a >= 0 ? "g" : "i"}">${a >= 0 ? "+" + a + " kt tailwind" : -a + " kt headwind"}</span>`, `FL${R.fl} average · ISA ${W.isa >= 0 ? "+" : "−"}${Math.abs(Math.round(W.isa))}°C`, `worst ${Math.round(Math.abs(W.worst.comp))} kt ${W.worst.comp < 0 ? "head" : "tail"} near ${fmt(W.worst.along)} NM`) }); R.AC = null; dtf(); sunCover(R); times(R); alt(R); })
     .catch(() => { if (live(R)) rtAns("rwd", { t: "Winds didn't load · tap for details", c: "n" }); times(R); alt(R); });
+  profCover(R);
   // hazards
   routeHazards(R).then(Z => { if (!live(R)) return; const H = Z.H, nC = H.filter(h => h.k === "sig" && h.lv === "r").length, nS = H.filter(h => h.k === "sig").length - nC, nG = H.filter(h => h.k === "gair").length, nP = H.filter(h => h.k === "pir").length, nT = H.filter(h => h.k === "tfr").length;
     const ch = [nC && `<span class="chip r">${nC} conv SIGMET</span>`, nS && `<span class="chip a">${nS} SIGMET</span>`, nG && `<span class="chip a">${nG} G-AIRMET</span>`, nP && `<span class="chip a">${nP} PIREP</span>`, nT && `<span class="chip n">${nT} TFR</span>`].filter(Boolean).join(" ");
@@ -4964,7 +4966,7 @@ const capNote = t => `<details class="obcv"><summary>How this is worked out</sum
 const aw = `<div class="obaw"><b>Awareness only.</b> Rough planning from public data. Not a flight plan, dispatch release or weather briefing.</div>`;
 async function routeOpen(k) { const R = RT, b = box(); if (!b) return;
   if (!R) { b.innerHTML = SB("n", "ENTER A DESTINATION", "Type a departure and a destination above to see the route checks."); return; }
-  try { await ({ rfp: openPlan, rmap: openMap, rhz: openHz, rwd: openWind, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun })[k](R, b); }
+  try { await ({ rfp: openPlan, rmap: openMap, rhz: openHz, rwd: openWind, rci: openClouds, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun })[k](R, b); }
   catch (e) { if (box()) box().innerHTML = SB("n", "DIDN'T LOAD", "Part of the data for this check didn't load. Try again in a moment.") ; console.warn(e); } }
 
 async function openHz(R, b) { b.innerHTML = `<p class="meta">Checking SIGMETs, G-AIRMETs, PIREPs and TFRs along the route…</p>`; const Z = await routeHazards(R); if (box() !== b) return;
@@ -4983,6 +4985,75 @@ async function openWind(R, b) { b.innerHTML = `<p class="meta">Loading winds alo
     + `<table class="tpt" style="margin-top:8px"><thead><tr><th>Along</th><th>Time</th><th>Wind</th><th>Component</th><th>Temp</th><th>ISA</th></tr></thead><tbody>${W.rows.map(r => r.w ? `<tr><td class="n">${fmt(r.along)} NM</td><td>${hhmm(r.t)}</td><td>${String(Math.round(r.w.dir / 10) * 10).padStart(3, "0")}° ${Math.round(r.w.spd)} kt</td><td class="n">${r.comp > 0 ? "+" : ""}${Math.round(r.comp)}</td><td class="n">${Math.round(r.w.t)}°C</td><td class="n">${r.isa >= 0 ? "+" : ""}${Math.round(r.isa)}</td></tr>` : `<tr><td class="n">${fmt(r.along)} NM</td><td colspan="5" class="meta">no data</td></tr>`).join("")}</tbody></table>`
     + `<div class="meta" style="margin-top:6px">Change the cruise level in the trip bar (now FL${R.fl}).</div>`
     + capNote(["Model winds and temperatures (Open-Meteo, from NOAA GFS and other models) at 12 points on the great circle, for the hour you'd pass each point, at the pressure level for your flight level (interpolated between standard levels).", "Component is the wind along the route's direction there: negative is a headwind.", "Not the official winds aloft forecast (FB). Your flight planning service's winds are better for fuel."]); }
+
+// ---- clouds, freezing level, icing and turbulence along the route (side view) ----
+// Clouds and 0°C: Open-Meteo model data (pressure levels). Icing/turbulence: the airport-eval-layers grids (NOAA DAFS) when that job is set up;
+// otherwise icing is only a rule of thumb (cloud with -20 to 0°C).
+const PLV = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150];
+const WXGC = {};
+async function wxGrid(k, hr) { const M = await wxMan(), P = M[k]; if (!P || !P.hours.length) return null;
+  const h = P.hours.reduce((b, x) => Math.abs(Date.parse(x.valid) - +hr) < Math.abs(Date.parse(b.valid) - +hr) ? x : b, P.hours[0]);
+  if (!h.grid || Math.abs(Date.parse(h.valid) - +hr) > 4 * 36e5) return null;
+  if (!WXGC[h.grid]) WXGC[h.grid] = fetch(`${WXG_URL}/${h.grid}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (!j) return null; const b = atob(j.v), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); j.u = u; j.valid = h.valid; return j; }).catch(() => null);
+  return WXGC[h.grid]; }
+const gridAt = (g, c, l) => { if (!g) return null; const i = Math.round((c[1] - g.lon0) / g.d), j = Math.round((c[0] - g.lat0) / g.d); if (i < 0 || j < 0 || i >= g.nx || j >= g.ny) return null; const v = g.u[l * g.ny * g.nx + j * g.nx + i]; return v === 255 ? null : v; };
+async function routeProfile(R) { if (R.PF) return R.PF;
+  const k = 18, P = [...Array(k).keys()].map(i => { const f = i / (k - 1), along = f * R.dist; return { f, along, c: gcAt(R.dep.c, R.dest.c, Math.min(.999, Math.max(.001, f))), t: R.at(along) }; });
+  const vars = PLV.flatMap(p => [`cloud_cover_${p}hPa`, `temperature_${p}hPa`, `geopotential_height_${p}hPa`]).concat(["freezing_level_height"]).join(",");
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${P.map(p => p.c[0].toFixed(2)).join(",")}&longitude=${P.map(p => p.c[1].toFixed(2)).join(",")}&hourly=${vars}&forecast_days=3&timezone=UTC`;
+  const r = await fetch(u); if (!r.ok) throw new Error("open-meteo " + r.status); let j = await r.json(); if (!Array.isArray(j)) j = [j];
+  P.forEach((p, i) => { const H = j[i] && j[i].hourly; if (!H) return; const ts = H.time.map(s => Date.parse(s + "Z")); let x = ts.findIndex(t => t > +p.t) - 1; if (x < 0) x = 0;
+    p.L = PLV.map(lv => ({ p: lv, z: (H[`geopotential_height_${lv}hPa`] || [])[x] * 3.28084, cc: (H[`cloud_cover_${lv}hPa`] || [])[x], t: (H[`temperature_${lv}hPa`] || [])[x] })).filter(q => isFinite(q.z));
+    const fz = (H.freezing_level_height || [])[x]; p.fz = fz != null ? fz * 3.28084 : null; });
+  // the path: climb and descent at about 300 ft/NM, capped at a third of the trip each way
+  const eD = (D.apts[R.dep.lid] || {}).e || 0, eA = (D.apts[R.dest.lid] || {}).e || 0, top = R.fl * 100, cl = Math.min(R.dist / 3, (top - eD) / 330), ds = Math.min(R.dist / 3, (top - eA) / 300);
+  const alt = a => a < cl ? eD + (top - eD) * a / cl : a > R.dist - ds ? eA + (top - eA) * (R.dist - a) / ds : top;
+  P.forEach(p => p.alt = alt(p.along));
+  // DAFS grids at the middle of the flight (nearest hour)
+  let GI = null, GT = null; try { [GI, GT] = await Promise.all([wxGrid("ice", R.at(R.dist / 2)), wxGrid("turb", R.at(R.dist / 2))]); } catch (e) {}
+  const lvIdx = (g, ft) => g ? g.lv.reduce((b, v, i) => Math.abs(v - ft) < Math.abs(g.lv[b] - ft) ? i : b, 0) : -1;
+  P.forEach(p => { p.ice = GI ? GI.lv.map((ft, l) => ({ ft, v: gridAt(GI, p.c, l) })) : null; p.turb = GT ? GT.lv.map((ft, l) => ({ ft, v: gridAt(GT, p.c, l) })) : null;
+    const lI = lvIdx(GI, p.alt), lT = lvIdx(GT, p.alt); p.iceAt = lI >= 0 ? gridAt(GI, p.c, lI) : null; p.turbAt = lT >= 0 ? gridAt(GT, p.c, lT) : null;
+    // cloud and temperature at the aircraft's altitude (between model levels)
+    const L0 = p.L || []; let a = null, b = null; for (let i = 0; i < L0.length - 1; i++) if (L0[i].z <= p.alt && L0[i + 1].z >= p.alt) { a = L0[i]; b = L0[i + 1]; break; }
+    if (a && b) { const w = (p.alt - a.z) / ((b.z - a.z) || 1); p.cc = Math.max(a.cc || 0, b.cc || 0); p.tc = a.t + (b.t - a.t) * w; } else if (L0.length) { const q = p.alt < L0[0].z ? L0[0] : L0[L0.length - 1]; p.cc = q.cc; p.tc = q.t; }
+    p.rule = p.cc >= 50 && p.tc != null && p.tc <= 0 && p.tc >= -20; });
+  // a finer walk along the path (every ~10 NM) for the icing and turbulence the aircraft would fly through
+  const W = [...Array(Math.max(20, Math.min(400, Math.round(R.dist / 10))) + 1).keys()].map((i, _, A) => { const along = R.dist * i / (A.length - 1), c = gcAt(R.dep.c, R.dest.c, Math.min(.999, Math.max(.001, along / R.dist))), a = alt(along);
+    return { along, alt: a, c, iceAt: GI ? gridAt(GI, c, lvIdx(GI, a)) : null, turbAt: GT ? gridAt(GT, c, lvIdx(GT, a)) : null }; });
+  R.PF = { P, W, GI, GT, top, eD, eA }; return R.PF; }
+const ICEN = ["None", "Trace", "Light", "Moderate", "Heavy"], edrLv = v => v == null ? 0 : v >= 34 ? 3 : v >= 22 ? 2 : v >= 15 ? 1 : 0, TURN = ["None", "Light", "Moderate", "Severe"];
+function profSum(R, F) { const P = F.P, cloud = P.filter(p => p.cc >= 50), fz = P.filter(p => p.fz != null).map(p => p.fz), out = {};
+  out.fz = fz.length ? [Math.min(...fz), Math.max(...fz)] : null;
+  out.cl = cloud.length ? [Math.min(...cloud.map(p => p.alt)), Math.max(...cloud.map(p => p.alt))] : null;
+  if (F.GI) { const m = F.W.reduce((b, p) => (p.iceAt || 0) > (b ? b.iceAt || 0 : -1) ? p : b, null); out.ice = m && m.iceAt ? { v: Math.min(4, m.iceAt), at: m } : { v: 0 }; }
+  else { const m = P.find(p => p.rule); out.ice = m ? { v: -1, at: m } : { v: 0 }; }
+  if (F.GT) { const m = F.W.reduce((b, p) => edrLv(p.turbAt) > (b ? edrLv(b.turbAt) : -1) ? p : b, null); out.turb = m ? { v: edrLv(m.turbAt), at: m } : { v: 0 }; }
+  return out; }
+function profSvg(R, F) { const W = 640, H = 230, X = a => 36 + (W - 46) * a / R.dist, top = Math.max(F.top + 4000, 20000), Y = ft => H - 22 - (H - 34) * Math.min(top, Math.max(0, ft)) / top, P = F.P, cw = (W - 46) / (P.length - 1);
+  let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" class="pfsvg" role="img" aria-label="Side view of the route">`;
+  for (let ft = 0; ft <= top; ft += 10000) g += `<line x1="36" x2="${W - 10}" y1="${Y(ft)}" y2="${Y(ft)}" stroke="#eef1f4"/><text x="2" y="${Y(ft) + 3}" font-size="9" fill="#5b6b7c">${ft ? "FL" + String(ft / 100).padStart(3, "0") : "SFC"}</text>`;
+  P.forEach(p => { const x = X(p.along) - cw / 2; (p.L || []).forEach((q, i, A) => { const nx = A[i + 1]; if (!nx || !(q.cc > 10)) return; g += `<rect x="${x.toFixed(1)}" y="${Y(nx.z).toFixed(1)}" width="${cw.toFixed(1)}" height="${(Y(q.z) - Y(nx.z)).toFixed(1)}" fill="#8e9bab" opacity="${(Math.min(100, q.cc) / 100 * .55).toFixed(2)}"/>`; });
+    (p.ice || []).forEach((q, i, A) => { if (!q.v || q.v < 2) return; const h = (A[1] ? A[1].ft - A[0].ft : 1000); g += `<rect x="${x.toFixed(1)}" y="${Y(q.ft + h / 2).toFixed(1)}" width="${cw.toFixed(1)}" height="${(Y(q.ft - h / 2) - Y(q.ft + h / 2)).toFixed(1)}" fill="${q.v >= 4 ? "#173f8f" : q.v >= 3 ? "#3d8fd6" : "#a9d4f5"}" opacity=".7"/>`; });
+    (p.turb || []).forEach((q, i, A) => { const lv = edrLv(q.v); if (lv < 1) return; const h = (A[1] ? A[1].ft - A[0].ft : 3000); g += `<rect x="${x.toFixed(1)}" y="${Y(q.ft + h / 2).toFixed(1)}" width="${cw.toFixed(1)}" height="${(Y(q.ft - h / 2) - Y(q.ft + h / 2)).toFixed(1)}" fill="${lv >= 3 ? "#b3261e" : lv >= 2 ? "#e08a2b" : "#f3d38a"}" opacity=".55"/>`; });
+    if (!F.GI && p.rule) g += `<circle cx="${X(p.along).toFixed(1)}" cy="${Y(p.alt).toFixed(1)}" r="5" fill="none" stroke="#3d8fd6" stroke-width="2"/>`; });
+  const fz = P.filter(p => p.fz != null); if (fz.length) g += `<polyline points="${fz.map(p => `${X(p.along).toFixed(1)},${Y(p.fz).toFixed(1)}`).join(" ")}" fill="none" stroke="#2a7ab8" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${W - 12}" y="${Y(fz[fz.length - 1].fz) - 4}" font-size="9" fill="#2a7ab8" text-anchor="end">0°C</text>`;
+  g += `<polyline points="${P.map(p => `${X(p.along).toFixed(1)},${Y(p.alt).toFixed(1)}`).join(" ")}" fill="none" stroke="#14324f" stroke-width="2.4"/>`;
+  g += `<text x="36" y="${H - 6}" font-size="10" fill="#14324f">${esc(R.dep.id)}</text><text x="${W - 10}" y="${H - 6}" font-size="10" fill="#14324f" text-anchor="end">${esc(R.dest.id)}</text><text x="${(W + 26) / 2}" y="${H - 6}" font-size="9" fill="#5b6b7c" text-anchor="middle">${fmt(R.dist)} NM</text>`;
+  return g + `</svg>`; }
+function profCover(R) { routeProfile(R).then(F => { if (!live(R)) return; const S = profSum(R, F);
+    const iceC = S.ice.v >= 3 ? "r" : S.ice.v >= 2 || S.ice.v === -1 ? "a" : "g", tuC = S.turb ? (S.turb.v >= 2 ? (S.turb.v >= 3 ? "r" : "a") : "g") : "n";
+    const ch = `<span class="chip ${iceC}">${S.ice.v === -1 ? "Icing possible" : S.ice.v ? ICEN[S.ice.v] + " icing" : "No icing on path"}</span>${S.turb ? ` <span class="chip ${tuC}">${S.turb.v ? TURN[S.turb.v] + " turb" : "Smooth"}</span>` : ""}`;
+    rtAns("rci", { t: "", c: iceC === "r" || tuC === "r" ? "r" : iceC === "a" || tuC === "a" ? "a" : "g", h: sunb(ch, S.fz ? `0°C at ${fmt(Math.round(S.fz[0] / 500) * 500)}${S.fz[1] - S.fz[0] > 1000 ? "–" + fmt(Math.round(S.fz[1] / 500) * 500) : ""} ft` : "", S.cl ? `In cloud between about ${fmt(Math.round(S.cl[0] / 1000) * 1000)} and ${fmt(Math.round(S.cl[1] / 1000) * 1000)} ft` : "Mostly clear of cloud on the path") }); })
+  .catch(() => { if (live(R)) rtAns("rci", { t: "Didn't load · tap for details", c: "n" }); }); }
+async function openClouds(R, b) { b.innerHTML = `<p class="meta">Loading clouds, freezing level, icing and turbulence along the route…</p>`; const F = await routeProfile(R); if (box() !== b) return; const S = profSum(R, F);
+  const lv = S.ice.v >= 3 || (S.turb && S.turb.v >= 3) ? "r" : S.ice.v >= 2 || S.ice.v === -1 || (S.turb && S.turb.v >= 2) ? "a" : "g";
+  const head = [S.ice.v === -1 ? `Icing possible near ${fmt(S.ice.at.along)} NM (in cloud, ${Math.round(S.ice.at.tc)}°C)` : S.ice.v ? `${ICEN[S.ice.v]} icing on the path near ${fmt(S.ice.at.along)} NM` : "No icing on the path", S.turb ? (S.turb.v ? `${TURN[S.turb.v].toLowerCase()} turbulence near ${fmt(S.turb.at.along)} NM` : "smooth") : ""].filter(Boolean).join(" · ");
+  b.innerHTML = SB(lv, esc(head.toUpperCase()), `${S.fz ? `Freezing level ${fmt(Math.round(S.fz[0] / 500) * 500)}${S.fz[1] - S.fz[0] > 1000 ? " to " + fmt(Math.round(S.fz[1] / 500) * 500) : ""} ft. ` : ""}${S.cl ? `In cloud between about ${fmt(Math.round(S.cl[0] / 1000) * 1000)} and ${fmt(Math.round(S.cl[1] / 1000) * 1000)} ft on the climb, cruise or descent.` : "Mostly clear of cloud on the path."}`)
+    + profSvg(R, F)
+    + `<div class="xkey"><span><i style="background:#8e9bab"></i>Cloud (darker = more)</span><span><i style="background:#2a7ab8;height:3px"></i>0°C level</span><span><i style="background:#14324f;height:3px"></i>Your path (FL${R.fl})</span>${F.GI ? WXG_KEY.ice.map(([c, t]) => `<span><i style="background:${c}"></i>${t} icing</span>`).join("") : `<span><i style="border:2px solid #3d8fd6;border-radius:50%;background:none"></i>Icing possible (rule of thumb)</span>`}${F.GT ? WXG_KEY.turb.map(([c, t]) => `<span><i style="background:${c}"></i>${t} turb</span>`).join("") : ""}</div>`
+    + (F.GI || F.GT ? "" : `<div class="cap" style="color:#8a4f0d">NOAA icing and turbulence grids aren't available yet (the airport-eval-layers job isn't set up, or its forecast doesn't reach your time). Icing here is only a rule of thumb.</div>`) + aw
+    + capNote(["Clouds and the 0°C level: Open-Meteo model data (NOAA GFS/HRRR and others) at 18 points on the great circle, for the hour you'd pass each point. Cloud cover is shown per pressure level.", "Your path climbs and descends at about 300 ft per NM, up to a third of the trip each way, at your cruise level from the trip bar.", "Icing and turbulence: NOAA's 3 km DAFS products (IFI icing severity, GTG turbulence as EDR: light 0.15, moderate 0.22, severe 0.34), drawn hourly by your airport-eval-layers job for the middle of your flight time. Without them, icing is marked where the model has cloud at -20 to 0°C.", "Not the GFA and not a weather briefing. Check G-AIRMETs, SIGMETs, PIREPs and aviationweather.gov."]); }
 
 function openDtf(R, b) { const p = R.p, f = R.ete * p.burn, L = R.alts.map(a => ({ a, f: a.ete * p.burn })), af = L.length ? Math.max(...L.map(x => x.f)) : 0, rs = .75 * p.burn, tot = f + af + rs;
   b.innerHTML = SB("i", `${fmt(R.dist)} NM · ${durTxt(R.ete)} · ABOUT ${fmt(Math.round(f / 100) * 100)} LB`, `At ${p.tas} KTAS${R.W ? ` with a ${Math.round(R.comp) >= 0 ? Math.round(R.comp) + " kt tailwind" : -Math.round(R.comp) + " kt headwind"} on average` : " in still air (winds didn't load)"} and ${fmt(p.burn)} lb/h. Departs ${hhmm(R.etd)}, arrives ${hhmm(R.eta)}.`)
@@ -5079,6 +5150,36 @@ const ST = { d: ["s-d", "live"], w: ["s-w", "helper"], k: ["s-k", "needs key"], 
 const toLL = r => r.map(([lo, la]) => [la, lo]);
 const barb = (dir, spd) => `<svg width="28" height="28" viewBox="-30 -30 60 60">${windBarb(0, 0, dir, spd, 27)}</svg>${Math.round(spd)}`;
 
+// ---- icing and turbulence images (NOAA DAFS IFI/GTG), drawn hourly by the airport-eval-layers GitHub job; CWAs, international SIGMETs, prog charts ----
+const WXG_URL = "https://code450com.github.io/airport-eval-layers";
+let WXM = null;
+async function wxMan() { if (WXM && Date.now() - WXM.at < 10 * 6e4) return WXM.j; const r = await fetch(WXG_URL + "/manifest.json", { cache: "no-store" }); if (!r.ok) throw new Error("wx " + r.status); const j = await r.json(); WXM = { at: Date.now(), j }; return j; }
+const WXG_LBL = { ice: "ICING", turb: "TURBULENCE" };
+const WXG_KEY = { ice: [["#a9d4f5", "Trace/light"], ["#3d8fd6", "Moderate"], ["#173f8f", "Heavy"]], turb: [["#f3d38a", "Light"], ["#e08a2b", "Moderate"], ["#b3261e", "Severe"]] };
+async function gridLayer(c, k) { const M = await wxMan(), P = M[k]; if (!P || !(P.hours || []).length) throw new Error("no " + k);
+  const want = +(c.when || new Date()); let hi = P.hours.reduce((b, h, i) => Math.abs(Date.parse(h.valid) - want) < Math.abs(Date.parse(P.hours[b].valid) - want) ? i : b, 0);
+  if (c[k + "H"] != null && P.hours[c[k + "H"]]) hi = c[k + "H"];
+  let bi = c[k + "B"]; if (bi == null || !P.bands[bi]) { const fl = c.R ? c.R.fl * 100 : (k === "ice" ? 9000 : 35000); bi = Math.max(0, (P.lims || []).findIndex(([a, b]) => fl >= a && fl < b)); if (k === "ice" && (!c.R || fl >= 30000)) bi = 1; }
+  const h = P.hours[hi], G = L.imageOverlay(`${WXG_URL}/${h.files[bi]}`, M.bounds, { opacity: .72, interactive: false, attribution: "Icing/turbulence: NOAA DAFS (IFI, GTG)" });
+  G.P = P; G.hi = hi; G.bi = bi; G.cyc = M.cycle; return G; }
+const awT = v => v == null ? null : new Date(typeof v === "number" ? v * 1000 : v);
+const awRings = g => g.coords ? [g.coords.map(q => [+q.lon, +q.lat])] : g.geometry ? hzRings(g.geometry) : [];
+const awList = J => Array.isArray(J) ? J : (J && J.features || []).map(f => ({ ...f.properties, geometry: f.geometry }));
+async function cwaLayer() { const G = L.layerGroup();
+  awList(await helper("/cwa")).forEach(g => { const to = awT(g.validTimeTo); if (to && +to < Date.now()) return;
+    awRings(g).forEach(r => { if (r.length < 2) return; L.polygon(toLL(r), { color: "#b3261e", weight: 2, fillOpacity: .1, dashArray: "2 5" }).bindPopup(`<b>CWA ${esc(g.cwsu || "")} ${esc(String(g.seriesId || ""))}</b> · ${esc(g.hazard || "")}${to ? " · until " + hhmm(to) : ""}<pre style="white-space:pre-wrap;font-size:11px;max-width:320px">${esc(g.cwaText || g.rawText || "")}</pre>`).addTo(G); }); });
+  return G; }
+async function isigLayer() { const G = L.layerGroup();
+  awList(await helper("/isigmet")).forEach(g => { const to = awT(g.validTimeTo); if (to && +to < Date.now()) return;
+    awRings(g).forEach(r => { if (r.length < 2) return; L.polygon(toLL(r), { color: "#7a1f6c", weight: 1.6, fillOpacity: .1, dashArray: "6 3" }).bindPopup(`<b>Intl SIGMET ${esc(g.firName || g.firId || "")}</b> · ${esc([g.qualifier, g.hazard].filter(Boolean).join(" "))}${g.base != null || g.top != null ? ` · ${esc(String(g.base ?? "SFC"))}–${esc(String(g.top ?? "?"))}` : ""}${to ? " · until " + hhmm(to) : ""}<pre style="white-space:pre-wrap;font-size:11px;max-width:320px">${esc(g.rawSigmet || g.rawText || "")}</pre>`).addTo(G); }); });
+  return G; }
+function progLayer() { const PR = [["12 h", "92fndfd.gif"], ["24 h", "94fndfd.gif"], ["36 h", "96fndfd.gif"], ["48 h", "98fndfd.gif"]]; let el = null;
+  const Ly = L.Layer.extend({ onAdd(m) { el = L.DomUtil.create("div", "progp", m.getContainer()); L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
+      const draw = i => { el.innerHTML = `<div class="progh"><b>WPC SURFACE PROG</b>${PR.map((p, j) => `<button type="button" data-pi="${j}" class="${j === i ? "on" : ""}">${p[0]}</button>`).join("")}</div><a href="https://www.wpc.ncep.noaa.gov/basicwx/basicwx_ndfd.php" target="_blank" rel="noopener"><img alt="WPC surface forecast chart, ${PR[i][0]}" src="https://www.wpc.ncep.noaa.gov/basicwx/${PR[i][1]}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'meta',textContent:'The chart didn\\'t load. Tap to open WPC.'}))"></a>`;
+        el.querySelectorAll("[data-pi]").forEach(b => b.onclick = () => draw(+b.dataset.pi)); }; draw(0); },
+    onRemove() { if (el) el.remove(); el = null; } });
+  return new Ly(); }
+
 // Layer list. make(ctx) returns a Leaflet layer (or a promise of one). st: live / helper / key / coming / paid.
 function layerDefs(ctx) { const R = ctx.R, D0 = [];
   const add = (key, grp, label, st, sw, make, note) => D0.push({ key, grp, label, st, sw, make, note });
@@ -5094,10 +5195,12 @@ function layerDefs(ctx) { const R = ctx.R, D0 = [];
   add("artcc", "Airspace", "ARTCC / FIR boundaries", "d", "#5b2a9a", c => artccLayer(c), "Approximate outlines from VATSIM (CC BY-SA 4.0). Not for navigation");
   if (R) { add("route", "Trip", "Route and alternates", "d", "#14324f", () => routeLayer(R)); add("div", "Trip", "Diversion airports", "d", "#2f9e64", () => divLayer(R)); }
   (ctx.extra || []).forEach(x => D0.push(x));
-  add("ice", "Coming later", "Icing (CIP/FIP)", "l", "#2a7ab8", null, "AWC grids; needs image tiles the helper can't make yet. See aviationweather.gov/icing");
-  add("turb", "Coming later", "Turbulence (GTG)", "l", "#d9822b", null, "AWC grids. See aviationweather.gov/turbulence");
-  add("gfa", "Coming later", "GFA clouds and weather", "l", "#4a86c8", null, "See aviationweather.gov/gfa");
-  add("prog", "Coming later", "Prog charts", "l", "#5b6b7a", null, "See aviationweather.gov/progchart");
+  add("ice", "Weather", "Icing by altitude (NOAA IFI)", "d", "#3d8fd6", c => gridLayer(c, "ice"), "NOAA 3 km icing severity, drawn hourly by your airport-eval-layers job. Pick the altitude below");
+  add("turb", "Weather", "Turbulence by altitude (NOAA GTG)", "d", "#e08a2b", c => gridLayer(c, "turb"), "NOAA 3 km turbulence (EDR), drawn hourly by your airport-eval-layers job. Pick the altitude below");
+  add("cwa", "Weather", "CWAs (center weather advisories)", "w", "#b3261e", () => cwaLayer(), "AWC through your helper");
+  add("isig", "Weather", "International SIGMETs", "w", "#7a1f6c", () => isigLayer(), "AWC through your helper");
+  add("prog", "Weather", "Prog charts (WPC, 12–48 h)", "d", "#5b6b7a", () => progLayer(), "Surface forecast charts in a panel on the map");
+  add("gfa", "Coming later", "GFA clouds", "l", "#4a86c8", null, "For your route, see Route › Clouds & Icing. AWC offers no map layer for the GFA");
   add("ltg", "Coming later", "Lightning", "x", "#e0a050", null, "No free live feed; needs a paid source");
   return D0; }
 
@@ -5113,7 +5216,8 @@ async function gairLayer(c) { const J = await helper("/gairmet"), L0 = Array.isA
   const G = L.layerGroup(); G.times = times; G.pick = pick;
   L0.filter(g => !pick || g.validTime === pick).forEach(g => { const rings = g.coords ? [g.coords.map(q => [+q.lon, +q.lat])] : g.geometry ? hzRings(g.geometry) : []; const col = GAC[g.hazard] || "#5b6b7a";
     const pop = `<b>G-AIRMET ${esc(String(g.product || ""))} · ${esc(String(g.hazard || "").replace(/_/g, " "))}</b><br>${g.base != null || g.top != null ? `${esc(String(g.base ?? "SFC"))}–${esc(String(g.top ?? "?"))} · ` : ""}${esc(g.due_to || "")}<br>valid ${pick ? hhmm(new Date(pick)) : ""}`;
-    rings.forEach(r => { if (r.length < 2) return; (/LINE/i.test(g.geometryType || "") ? L.polyline(toLL(r), { color: col, weight: 2, dashArray: "4 4" }) : L.polygon(toLL(r), { color: col, weight: 1.5, fillOpacity: .12 })).bindPopup(pop).addTo(G); }); });
+    rings.forEach(r => { if (r.length < 2) return; const ln = /LINE/i.test(g.geometryType || ""), sh = (ln ? L.polyline(toLL(r), { color: col, weight: 2, dashArray: "4 4" }) : L.polygon(toLL(r), { color: col, weight: 1.5, fillOpacity: .12 })).bindPopup(pop).addTo(G);
+      const lvl = g.level ?? g.fzlbase ?? (ln ? g.base : null); if (ln && /FZLVL/.test(g.hazard || "") && lvl != null) sh.bindTooltip(`0°C ${/^\d+$/.test(String(lvl)) ? "FL" + String(lvl).padStart(3, "0") : esc(String(lvl))}`, { permanent: true, direction: "center", className: "lfl-lbl" }); }); });
   return G; }
 const viewBox = m => { const b = m.getBounds(); let s = Math.max(-89, b.getSouth()), w = Math.max(-180, b.getWest()), n = Math.min(89, b.getNorth()), e = Math.min(180, b.getEast());
   const cy = (s + n) / 2, cx = (w + e) / 2; if (n - s > 38) { s = cy - 19; n = cy + 19; } if (e - w > 38) { w = cx - 19; e = cx + 19; } return [s, w, n, e].map(v => v.toFixed(1)).join(","); };
@@ -5170,10 +5274,12 @@ async function mapUI(b, ctx) {
   const bar = () => { const r = LY.radar && map.hasLayer(LY.radar), g = LY.gair && map.hasLayer(LY.gair);
     bot.innerHTML = (r ? `<button type="button" class="pill${tm ? " on" : ""}" data-play>${tm ? "❚❚ Pause" : "▶ Loop last hour"}</button><input type="range" min="0" max="${RDR_FR.length - 1}" value="${LY.radar.ix}" data-fr aria-label="Radar frame">` : "")
       + (g && LY.gair.times && LY.gair.times.length ? `<span class="lb" style="font-weight:800;color:var(--mute)">G-AIRMET</span><select data-ga style="font:inherit;font-size:12px">${LY.gair.times.map(t => `<option value="${t}"${t === LY.gair.pick ? " selected" : ""}>${hhmm(new Date(t))}</option>`).join("")}</select>` : "")
-      + (!r && !g ? `<span class="meta">Turn on Radar for the loop.</span>` : "");
+      + ["ice", "turb"].map(k => { const l = LY[k]; if (!l || !map.hasLayer(l) || !l.P) return ""; return `<span class="lb" style="font-weight:800;color:var(--mute)">${WXG_LBL[k]}</span><select data-gb="${k}" style="font:inherit;font-size:12px">${l.P.bands.map((b, i) => `<option value="${i}"${i === l.bi ? " selected" : ""}>${esc(b)}</option>`).join("")}</select><select data-gh="${k}" style="font:inherit;font-size:12px">${l.P.hours.map((h, i) => `<option value="${i}"${i === l.hi ? " selected" : ""}>${hhmm(new Date(h.valid))}</option>`).join("")}</select><span class="wxgk">${WXG_KEY[k].map(([c, t]) => `<i style="background:${c}"></i>${t}`).join(" ")}</span>`; }).join("")
+      + (!r && !g && !["ice", "turb"].some(k => LY[k] && map.hasLayer(LY[k])) ? `<span class="meta">Turn on Radar for the loop.</span>` : "");
     const p = bot.querySelector("[data-play]"); if (p) p.addEventListener("click", () => tm ? loopStop() : loopPlay());
     const f = bot.querySelector("[data-fr]"); if (f) f.addEventListener("input", () => { if (tm) loopStop(); LY.radar.setFrame(+f.value); });
-    const s = bot.querySelector("[data-ga]"); if (s) s.addEventListener("change", async () => { ctx.gaT = new Date(s.value); map.removeLayer(LY.gair); delete LY.gair; await turn("gair", true); }); };
+    const s = bot.querySelector("[data-ga]"); if (s) s.addEventListener("change", async () => { ctx.gaT = new Date(s.value); map.removeLayer(LY.gair); delete LY.gair; await turn("gair", true); });
+    bot.querySelectorAll("[data-gb],[data-gh]").forEach(x => x.addEventListener("change", async () => { const k = x.dataset.gb || x.dataset.gh; ctx[k + (x.dataset.gb ? "B" : "H")] = +x.value; map.removeLayer(LY[k]); delete LY[k]; await turn(k, true); })); };
   status(); bar();
   for (const d of D0) if (d.make && on.includes(d.key)) turn(d.key, true);
   setTimeout(() => map.invalidateSize(), 60); return { map, LY, turn }; }
