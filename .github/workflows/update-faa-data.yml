@@ -1,0 +1,42 @@
+name: Update FAA runway data
+
+on:
+  schedule:
+    - cron: "17 9 * * *"   # every day, 09:17 UTC (2:17 AM Mountain)
+  workflow_dispatch:        # "Run workflow" button on the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-faa-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PDF readers
+        run: pip install pdfplumber pymupdf
+
+      - name: Build data.js, checks.js, mins.js, msa.js and world.js
+        run: python3 build_data.py
+
+      - name: Commit if anything changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data.js checks.js mins.js msa.js world.js mins_cache.json
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Update FAA data ($(date -u +%Y-%m-%d))"
+            git push
+          fi
