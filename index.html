@@ -104,12 +104,12 @@ label.acrem input { width: 16px; height: 16px; min-height: 0; accent-color: var(
   <form id="f" autocomplete="off" class="ckform">
     <div class="a"><label for="apt">Airport</label><input id="apt" placeholder="KTEX, TEX or a name, like Telluride" maxlength="40" required autocapitalize="off" autocorrect="off" spellcheck="false"><div class="sugg" id="sugg" hidden></div></div>
     <div class="hint" id="cyc"></div>
-    <div class="aptnote meta" id="aptnote">Type an airport to see a quick answer on each check. Tap a check to open its details.</div>
+    <div class="favrow" id="favrow" hidden></div><div class="aptnote meta" id="aptnote">Type an airport to see a quick answer on each check. Tap a check to open its details.</div><div class="wnew" id="wnew" hidden></div>
     <div class="cfgrow"><button type="button" class="cfgbtn" id="cfgBtn">⚙ Customize</button></div>
   </form>
   <div id="checks">
     <section class="ckcat" data-cat="now"><h3 class="ckcath">Current conditions</h3><div class="ckgrid"><button type="button" class="ckb" data-check="met" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>METAR &amp; ATIS</span><span class="cks">Weather now and how to get the ATIS</span><span class="cka" id="ans-met"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="taf" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>TAF &amp; NWS</span><span class="cks">TAF, and the NWS forecast to 48 hours</span><span class="cka" id="ans-taf"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="wal" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Weather Alerts</span><span class="cks">NWS warnings and advisories, SIGMETs</span><span class="cka" id="ans-wal"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="alm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Altimeter</span><span class="cks">Setting now and next 48 hours</span><span class="cka" id="ans-alm"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="dna" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Density Altitude</span><span class="cks">Now and next 48 hours</span><span class="cka" id="ans-dna"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="wsh" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Wind Shear</span><span class="cks">Surface to 2,000 ft, next 48 hours</span><span class="cka" id="ans-wsh"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="pir" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>PIREPs</span><span class="cks">Pilot reports within 50 nm, last 3 hours</span><span class="cka" id="ans-pir"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="tfr" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>TFRs</span><span class="cks">Temporary flight restrictions within 50 nm</span><span class="cka" id="ans-tfr"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="nas" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>FAA Airport Status</span><span class="cks">Ground stops, delay programs, closures</span><span class="cka" id="ans-nas"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="ntm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>NOTAMs</span><span class="cks">What to check before the flight</span><span class="cka" id="ans-ntm"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="trf" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Live Traffic Map</span><span class="cks">ADS-B traffic around the airport</span><span class="cka" id="ans-trf"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="tim" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Time</span><span class="cks">Zulu, local, home · timers · weather schedule</span><span class="cka" id="ans-tim"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="now"></div></section>
-    <section class="ckcat" data-cat="rw"><h3 class="ckcath">Runway &amp; pavement</h3><div class="ckgrid"><button type="button" class="ckb dgmt" data-check="dgm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Airport Diagram</span><span class="cks">Runways, approaches, lighting, grooving, wind</span><span class="cka" id="ans-dgm"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="hsp" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Hot Spots</span><span class="cks">FAA hot spot list, on a mini map</span><span class="cka" id="ans-hsp"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="tpt" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Traffic Pattern</span><span class="cks">Left or right traffic and pattern altitude</span><span class="cka" id="ans-tpt"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="txc" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Taxiway Closures</span><span class="cks"><span class="xpb">Experimental</span> From the D-ATIS and NOTAMs, on the taxi map</span><span class="cka" id="ans-txc"></span><span class="ckx">Show ▾</span></button><div class="ckb wbt" data-check="wb" role="button" tabindex="0" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Weight Bearing</span><span class="cks">Pavement rating vs. <label class="acl" for="acSel">aircraft</label><select id="acSel"><option value="none">None</option><optgroup label="GIV-X"><option value="G450">G450</option></optgroup><optgroup label="GV-SP"><option value="G550">G550</option></optgroup><optgroup label="GVII"><option value="G500">G500</option><option value="G600">G600</option></optgroup><optgroup label="GVI"><option value="G650">G650</option><option value="G650ER">G650ER</option></optgroup><optgroup label="GVIII"><option value="G700">G700</option><option value="G800">G800</option></optgroup></select></span><span class="cka" id="ans-wb"></span><span class="acs" id="acSpec" hidden></span><span class="ckx">Show ▾</span></div><button type="button" class="ckb" data-check="grv" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Grooved Runway</span><span class="cks">Grooved or PFC surface, by runway</span><span class="cka" id="ans-grv"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="obs" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Obstacles &amp; Departure</span><span class="cks">Takeoff minimums, ODP and controlling obstacles</span><span class="cka" id="ans-obs"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="rw"></div></section>
+    <section class="ckcat" data-cat="rw"><h3 class="ckcath">Runway &amp; pavement</h3><div class="ckgrid"><button type="button" class="ckb dgmt" data-check="dgm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Airport Diagram</span><span class="cks">Runways, approaches, lighting, grooving, wind</span><span class="cka" id="ans-dgm"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="hsp" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Hot Spots</span><span class="cks">FAA hot spot list, on a mini map</span><span class="cka" id="ans-hsp"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="rcc" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Runway Condition</span><span class="cks">Condition codes and braking from field condition NOTAMs</span><span class="cka" id="ans-rcc"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="tpt" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Traffic Pattern</span><span class="cks">Left or right traffic and pattern altitude</span><span class="cka" id="ans-tpt"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="txc" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Taxiway Closures</span><span class="cks"><span class="xpb">Experimental</span> From the D-ATIS and NOTAMs, on the taxi map</span><span class="cka" id="ans-txc"></span><span class="ckx">Show ▾</span></button><div class="ckb wbt" data-check="wb" role="button" tabindex="0" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Weight Bearing</span><span class="cks">Pavement rating vs. <label class="acl" for="acSel">aircraft</label><select id="acSel"><option value="none">None</option><optgroup label="GIV-X"><option value="G450">G450</option></optgroup><optgroup label="GV-SP"><option value="G550">G550</option></optgroup><optgroup label="GVII"><option value="G500">G500</option><option value="G600">G600</option></optgroup><optgroup label="GVI"><option value="G650">G650</option><option value="G650ER">G650ER</option></optgroup><optgroup label="GVIII"><option value="G700">G700</option><option value="G800">G800</option></optgroup></select></span><span class="cka" id="ans-wb"></span><span class="acs" id="acSpec" hidden></span><span class="ckx">Show ▾</span></div><button type="button" class="ckb" data-check="grv" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Grooved Runway</span><span class="cks">Grooved or PFC surface, by runway</span><span class="cka" id="ans-grv"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="obs" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Obstacles &amp; Departure</span><span class="cks">Takeoff minimums, ODP and controlling obstacles</span><span class="cka" id="ans-obs"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="rw"></div></section>
     <section class="ckcat" data-cat="ap"><h3 class="ckcath">Lighting &amp; approach</h3><div class="ckgrid"><button type="button" class="ckb" data-check="apa" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Approaches</span><span class="cks">Approaches, minimums and runway diagram</span><span class="cka" id="ans-apa"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="app" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Approach Lights, LED &amp; EFVS</span><span class="cks">ILS, approach and edge lights, LED notes, glide path, RVR</span><span class="cka" id="ans-app"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="msa" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>MSA</span><span class="cks">Minimum safe altitudes, by approach</span><span class="cka" id="ans-msa"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="alt" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Alternate Minimums</span><span class="cks">To file as an alternate: standard, nonstandard or NA</span><span class="cka" id="ans-alt"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="ap"></div></section>
     <section class="ckcat" data-cat="op"><h3 class="ckcath">Airport operations</h3><div class="ckgrid"><button type="button" class="ckb" data-check="twr" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Tower Hours</span><span class="cks">Tower hours in local time</span><span class="cka" id="ans-twr"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="sr" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Sunrise</span><span class="cks">Morning twilight, night logging, glare</span><span class="cka" id="ans-sr"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="ss" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Sunset</span><span class="cks">Evening twilight, night logging, glare</span><span class="cka" id="ans-ss"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="arf" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>ARFF &amp; Hours</span><span class="cks">Fire rescue index and attended hours</span><span class="cka" id="ans-arf"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="cus" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Customs</span><span class="cks">Airport of entry, landing rights, user fee</span><span class="cka" id="ans-cus"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="noi" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Noise &amp; PPR</span><span class="cks">Curfews, quiet hours, permission, noise</span><span class="cka" id="ans-noi"></span><span class="ckx">Show ▾</span></button><div class="ckb" role="button" tabindex="0" data-check="calc" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Calculator</span><span class="cks">Fuel lb, gal, L, kg · wind, altitude, descent</span><span class="cka" id="ans-calc"></span><span class="ckx">Show ▾</span></div></div><div class="ckpanel" data-panel="op"></div></section>
     <section class="ckcat" data-cat="wx"><h3 class="ckcath">Weather · next 7 days</h3><div class="ckgrid"><button type="button" class="ckb" data-check="fc" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>NWS Forecast</span><span class="cks">Point forecast at the airport, local time</span><span class="cka" id="ans-fc"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="fog" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Fog &amp; Low Vis</span><span class="cks">Lowest visibility, fog and freezing fog</span><span class="cka" id="ans-fog"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="spr" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Temp/Dewpoint Spread</span><span class="cks">Fog, low cloud and frost potential</span><span class="cka" id="ans-spr"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="wnd" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Wind</span><span class="cks">Peak wind and gusts, next 7 days</span><span class="cka" id="ans-wnd"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="snw" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Snow &amp; Ice</span><span class="cks">7-day snowfall and freezing rain</span><span class="cka" id="ans-snw"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="low" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Low Temp</span><span class="cks">Forecast overnight lows, next 7 days</span><span class="cka" id="ans-low"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="frs" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Frost</span><span class="cks">Overnight frost risk, next 7 nights</span><span class="cka" id="ans-frs"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="dei" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Deice</span><span class="cks">Icing on the ground, next 48 hours</span><span class="cka" id="ans-dei"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="tsm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Thunderstorms</span><span class="cks">7-day storm and hail outlook</span><span class="cka" id="ans-tsm"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="wx"></div></section>
@@ -322,6 +322,7 @@ b.pgt { color: #a3271d; } .chip.r { background: var(--rbg); color: #6b3324; }
 .mhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; } .mhead b { color: var(--navy); font-size: 16px; }
 .hsn { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2.5px solid #e53935; color: #b3261e; font-size: 11px; font-weight: 900; flex: none; box-sizing: border-box; }
 .hsl { margin-top: 10px; } .hsh { font-size: 12px; letter-spacing: 1px; font-weight: 800; color: var(--mute); margin-bottom: 2px; } .hsh .meta { letter-spacing: 0; font-weight: 500; }
+.rcc { display: inline-block; min-width: 20px; text-align: center; font-weight: 900; font-size: 12.5px; border-radius: 5px; padding: 0 5px; margin-right: 3px; color: #fff; background: #8d99a5; } .rcc.g { background: #2e7d4f; } .rcc.a { background: #b7791f; } .rcc.r { background: #b3261e; } .rccl { margin: 3px 0; font-size: 13px; }
 .hspc svg { margin-bottom: 4px; } .hspc .hstag { vertical-align: middle; } .hspo { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 14px; align-items: start; } @media (max-width: 700px) { .hspo { grid-template-columns: 1fr; } } .hspg { font-weight: 800; font-size: 12px; color: var(--navy); border-bottom: 2px solid var(--line); padding: 4px 0; margin-top: 6px; } .hspg.o { color: var(--mute); } .hsi.o { opacity: .65; }
 .hsi { display: flex; gap: 8px; align-items: flex-start; padding: 6px 4px; border-bottom: 1px solid #edf0f4; font-size: 13.5px; cursor: pointer; border-radius: 6px; } .hsi.sel { background: #fff1ef; }
 .hsc { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #b3261e; } .hsc .hsn { width: 17px; height: 17px; font-size: 10px; }
@@ -384,7 +385,8 @@ div.ckb { cursor: pointer; } .xpb { font-size: 10px; font-weight: 800; letter-sp
 #ntv, #ntv * { min-width: 0; } #ntv, .ntn, .ntn2 { overflow-wrap: anywhere; word-break: break-word; } .ntn2 .h { flex-wrap: wrap; } .ntn2 .h b { flex: 1 1 200px; } .ntn2 .wh { max-width: 100%; } .ntn2 code, .ntn code { overflow-wrap: anywhere; max-width: 100%; box-sizing: border-box; } .ntr > summary, .ntax { grid-template-columns: minmax(0, 170px) minmax(0, 1fr) !important; } @media (max-width: 600px) { .ntr > summary, .ntax { grid-template-columns: minmax(0, 105px) minmax(0, 1fr) !important; } }
 .ntn2 .wh { font-size: 11.5px; font-weight: 700; white-space: normal; border-radius: 5px; padding: 1px 6px; } .wh.now { background: #fbe9e7; color: #a5281b; } .wh.eta { background: #fff3e0; color: #8a4f0d; } .wh.lat { background: #eef1f4; color: var(--mute); }
 .ntn2 details summary { font-size: 11.5px; color: var(--mute); cursor: pointer; } .ntn2 code { display: block; font-size: 11.5px; white-space: pre-wrap; background: #f6f8fa; border-radius: 5px; padding: 4px 6px; margin-top: 3px; }
-.ntn2 .na { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 1px; align-items: baseline; } .ntn2 .na details[open] { order: 9; flex-basis: 100%; } .ntn2 .na button { font: inherit; font-size: 11.5px; color: #1f6feb; background: none; border: 0; padding: 0; cursor: pointer; }
+.ntn2 .na { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 1px; align-items: baseline; } .ntn2 .na details[open] { order: 9; flex-basis: 100%; } .ntn2 .nfm { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin: 4px 0 2px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.06); } .ntn2 .nfm[hidden] { display: none; } .ntn2 .nfm button, .ntfc { font: inherit; font-size: 12.5px; color: #1f6feb; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.ntn2 .na button { font: inherit; font-size: 11.5px; color: #1f6feb; background: none; border: 0; padding: 0; cursor: pointer; }
 .ntnew { display: inline-block; background: #1f6feb; color: #fff; font-size: 9.5px; font-weight: 800; border-radius: 4px; padding: 0 4px; margin-left: 5px; vertical-align: 2px; }
 .ntx { margin-top: 10px; font-size: 13px; } .ntx > summary { cursor: pointer; font-weight: 700; color: var(--mute); }
 .nt3 { margin: 6px 0 4px; padding-left: 20px; } .nt3 li { margin: 4px 0; font-size: 14.5px; }
@@ -1485,6 +1487,7 @@ const CHK = {
   fc: ["NWS Forecast", "Point forecast at the airport, local time"],
   dgm: ["Airport Diagram", "Runways, approaches, lighting, grooving, wind"],
   hsp: ["Hot Spots", "FAA hot spot list, on a mini map"],
+  rcc: ["Runway Condition", "Condition codes and braking from field condition NOTAMs"],
   tpt: ["Traffic Pattern", "Left or right traffic and pattern altitude"],
   txc: ["Taxiway Closures", "From the D-ATIS and NOTAMs, on the taxi map (experimental)"],
   tim: ["Time", "Zulu, local and home time, sun and night, timers, block time, weather schedule"],
@@ -2184,6 +2187,8 @@ async function metGet(A) {
     let now = obs[0]; const P = L.now;
     if (P && new Date(P.timestamp) > obs[0].at) { const val = q => q && q.value != null ? q.value : null, kt = q => val(q) != null ? Math.round(val(q) * 0.539957) : null, g = { wx: [], cl: [] };
       g.ws = kt(P.windSpeed); g.wg = kt(P.windGust); g.wd = g.ws ? (val(P.windDirection) != null ? Math.round(val(P.windDirection)) : "VRB") : 0; if (g.wg != null && g.wg <= g.ws) g.wg = null;
+      // the NWS 5-minute reading often has no wind (null after quality control): keep the wind from the latest METAR then (2026-12-09, Steven saw "Wind —")
+      if (g.ws == null || (val(P.windDirection) == null && g.ws)) { const m = (obs.find(o => o.g.ws != null) || obs[0]).g; g.wd = m.wd; g.ws = m.ws; g.wg = m.wg; g.wv = m.wv; g.windOld = true; }
       if (val(P.visibility) != null) { g.vis = Math.round(val(P.visibility) / 1609.34 * 4) / 4; }
       (P.cloudLayers || []).forEach(c => { if (/CLR|SKC/.test(c.amount)) g.clr = true; else if (c.base && c.base.value != null) g.cl.push({ c: c.amount, h: Math.round(c.base.value * 3.28084 / 100) * 100, t: "" }); });
       g.t = Math.round(val(P.temperature)); g.td = val(P.dewpoint) != null ? Math.round(val(P.dewpoint)) : null;
@@ -2409,7 +2414,7 @@ async function loadTaf(A, sum) {
 async function loadNtm(A, sum) {
   const ic = icaoOfA(A);
   let NL = null; try { NL = await ntmGet(A); } catch (e) { NL = null; }
-  if (NL) { if (sum) return ntmSum(NL); const bx = document.getElementById("ntbox"); if (!bx) return; const tz = await tzOfA(A), S = ntmSum(NL);
+  if (NL) { if (sum) return ntmSum(NL, A); const bx = document.getElementById("ntbox"); if (!bx) return; const tz = await tzOfA(A), S = ntmSum(NL, A);
     bx.innerHTML = SB(S.c === "r" ? "r" : S.c === "a" ? "a" : "g", esc(S.t.toUpperCase()), `From the NOTAM Management Service (NMS) through the helper, for ${esc(ic)}${NL.asOf && !isNaN(NL.asOf) ? `, updated ${esc(NL.asOf.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }))} (${esc(ago(NL.asOf))})` : ""}. Runways, ILS and navaids, lights and cranes first.`) + (NL.test ? SB("a", "TEST DATA", "These NOTAMs come from the FAA's NMS test system while this site is being validated. They may be old or made up. Don't use them for flight; check FAA NOTAM Search below.") : "") + `<div id="ntv"></div>` + `<div class="links" style="margin-top:10px"><a href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">FAA NOTAM Search (${esc(ic)}) ›</a></div>`; ntmView(NL, tz, ic, A); return; }
   if (sum) return { t: "Check FAA NOTAM search", c: "n", h: `<div class="sunb"><span class="chip n">Check FAA NOTAM search</span><div class="sbl">Live NOTAMs can't load in this page; the tile opens them for ${esc(ic)} and lists what to look for here.</div></div>` };
   const box = document.getElementById("ntbox"); if (!box) return;
@@ -2851,23 +2856,22 @@ function ntmParse(j) {
     .filter(n => (!n.b || n.b > Date.now()) && (!n.cx || n.cx > Date.now()));
 }
 async function ntmGet(A) { if (!NTM_SRC || A.world) return null; const j = await hzJson(hzFill(NTM_SRC, A)); if (!j || j.notConfigured) return null; const N = ntmParse(j); N.test = !!j.test; N.asOf = j.asOf ? new Date(j.asOf) : null; return N; }
-function ntmSum(N) {
-  const now = Date.now(), cnt = {}; NTK.forEach(([k]) => cnt[k] = 0); N.forEach(n => cnt[n.c]++);
+function ntmSum(N0, A) {
+  const FL = A ? ntmFilt(N0, A) : { show: N0, fold: [] }, N = FL.show; N.test = N0.test; const now = Date.now(), cnt = {}; NTK.forEach(([k]) => cnt[k] = 0); N.forEach(n => cnt[n.c]++);
   const rwSoon = N.filter(n => n.c === "rw" && (!n.a || n.a - now < 24 * 36e5)).length, warn = ["nv", "lt", "cr"].some(k => cnt[k]);
   const c = rwSoon ? "r" : (cnt.rw || warn) ? "a" : "g";
-  const chipT = N.length ? `${N.length} NOTAM${N.length > 1 ? "s" : ""}${cnt.rw ? ` · ${cnt.rw} runway` : " · runways clear"}` : "No NOTAMs";
+  const chipT = (N.length ? `${N.length} NOTAM${N.length > 1 ? "s" : ""}${cnt.rw ? ` · ${cnt.rw} runway` : " · runways clear"}` : "No NOTAMs") + (FL.fold.length ? ` · +${FL.fold.length} folded (experimental)` : "");
   const cg = NTK.map(([k, l]) => `<div class="${cnt[k] ? (k === "rw" ? "r" : k === "ot" || k === "tw" ? "" : "a") : ""}"><b>${cnt[k]}</b><span>${l}</span></div>`).join("");
   return { t: chipT, c, h: `<div class="sunb"><span class="chip ${c}">${esc(chipT)}</span><div class="ncg">${cg}</div><div class="sbl">${rwSoon ? "Red: a runway NOTAM now or within 24 hours." : "Active now or coming up. Tap for each one."}</div>${N.test ? `<div class="sbl" style="color:#b45309;font-weight:600">TEST DATA: from the FAA's test system, may be old or made up. Use FAA NOTAM Search.</div>` : ""}</div>` };
 }
 // ---- NOTAM Presentation Options (Steven, 2026-12-09): List (as before), Impact, Top 3, Timeline, Diagram; one at a time, choice remembered ----
 const NTV = [["list", "List"], ["imp", "Impact"], ["top", "Top 3"], ["tl", "Timeline"], ["dgm", "Diagram"]];
 const ntLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch (e) { return d; } }, ntLSs = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-// Stop = can stop or change the flight; Limits = changes how you fly it; Minor; jet = not for large jets (hidden group)
+// Stop = can stop or change the flight; Limits = changes how you fly it; Other (was "Minor", then "Good to know"; Steven 2026-12-09); NOTAMs that don't apply are folded by ntmFilt
 function ntmImpact(n, A) {
   const t = n.raw.toUpperCase().replace(/\s+/g, " ");
   const rwM = t.match(/\bRWY (\d{2}[LRC]?)(?:\/(\d{2}[LRC]?))?/), rw = rwM && (A.r || []).find(r => String(r[0]).split("/").some(e => e === rwM[1] || e === rwM[2]));
   const minLen = Math.max(5000, +PREF.rwmin || 0);
-  if (/\b(HELI\w*|HELIPAD|H\d{1,2})\b/.test(t) || /\b(100LL|AVGAS|MOGAS|GLIDER|ULTRALIGHT|BALLOON)\b/.test(t) || (rw && +rw[1] && +rw[1] < minLen && !/\bILS\b/.test(t))) return "jet";
   const out = /\b(U\/S|OTS|UNSERVICEABLE|INOP|UNUSABLE)\b/.test(t);
   if (/\bAD AP CLSD\b|\bAERODROME CLSD\b|\bAP CLSD\b/.test(t) && !/\bEXC\b|\bPPR\b/.test(t)) return "stop";
   if (n.c === "rw" && /\bCLSD\b/.test(t) && !/\b(TWY|BTN|EXC|WINGSPAN|TO ACFT|TO SINGLE|PPR|TO TKOF|TO LDG|FIRST|LAST|FT)\b/.test(t)) return "stop";
@@ -2878,27 +2882,64 @@ function ntmImpact(n, A) {
   if (["lt", "tw", "cr", "nv"].includes(n.c) || n.c === "rw" || /\b(ODP|SID|STAR|TAKEOFF MINIMUMS|DEP PROC|DECLARED|DSPLCD|THR|WIP|FICON|BA POOR|BA MEDIUM|CRANE|OBST|LAHSO|ARFF)\b/.test(t)) return "lim";
   return "min";
 }
-const NTI = { stop: ["STOP: CAN STOP OR CHANGE THE FLIGHT", "#b3261e", 0], lim: ["LIMITS: CHANGES HOW YOU FLY IT", "#b7791f", 1], min: ["MINOR", "#8d99a5", 2], jet: ["NOT FOR LARGE JETS", "#c3cbd3", 3] };
+const NTI = { stop: ["STOP: CAN STOP OR CHANGE THE FLIGHT", "#b3261e", 0], lim: ["LIMITS: CHANGES HOW YOU FLY IT", "#b7791f", 1], min: ["OTHER", "#8d99a5", 2], jet: ["NOT FOR LARGE JETS", "#c3cbd3", 3] };
+// ---- NOTAM filters (Steven picked F1 + F3 + F4, 2026-12-09): a "what I can fly" checklist in Customize, "Not for me" on each NOTAM, and profiles.
+// Filtered NOTAMs are folded (counted, one tap away), never deleted. Runway and airport closures are never folded. Saved in this browser (localStorage "ntmFilt").
+const NTF_CAN = [["ils", "ILS / LOC (CAT I)"], ["cat2", "CAT II"], ["cat3", "CAT III"], ["rnav", "RNAV (GPS) LPV / LNAV"], ["rnpar", "RNP AR"], ["vor", "VOR, NDB and TACAN approaches"], ["gls", "GLS"], ["rss", "RNAV SIDs and STARs"], ["css", "Conventional (non-RNAV) SIDs and STARs"]];
+const NTF_NEV = [["cop", "Helicopter (COPTER) procedures and helipads"], ["avg", "100LL / avgas"], ["shr", "Runways shorter than your minimum (5,000 ft or your Customize limit)"], ["gld", "Glider, parachute and ultralight activity"], ["far", "Obstacles more than 3 NM from the runways"]];
+const NTF_LAB = { ils: "ILS CAT I", cat2: "CAT II", cat3: "CAT III", rnav: "RNAV", rnpar: "RNP AR", vor: "VOR/NDB", gls: "GLS", rss: "RNAV SID/STAR", css: "conventional SID/STAR", cop: "Copter", avg: "100LL", shr: "short runway", gld: "glider/parachute", far: "distant obstacle" };
+const NTF_PRO = [["all", "Every approach and procedure", {}], ["b1", "Bizjet: RNAV and ILS CAT I", { cat2: 0, cat3: 0, rnpar: 0, vor: 0, gls: 0, css: 0 }], ["b2", "Bizjet with CAT II/III", { rnpar: 0, vor: 0, gls: 0, css: 0 }], ["b3", "Bizjet: RNAV, RNP AR and CAT II/III", { vor: 0, gls: 0, css: 0 }]];
+const NTF_DEF = () => ({ p: "all", can: Object.fromEntries(NTF_CAN.map(([k]) => [k, 1])), nev: { cop: 1, avg: 1, shr: 1, gld: 1, far: 0 } });
+const ntfGet = () => { const d = NTF_DEF(), v = ntLS("ntmFilt", null); return v ? { p: v.p || "custom", can: { ...d.can, ...(v.can || {}) }, nev: { ...d.nev, ...(v.nev || {}) } } : d; };
+const ntfSet = v => ntLSs("ntmFilt", v);
+const ntfOff = (F, k) => k in F.can ? !F.can[k] : !!F.nev[k];
+function ntmTags(n, A) {
+  if (n.tg) return n.tg; const t = n.raw.toUpperCase().replace(/\s+/g, " "), T = new Set();
+  if (/\bCAT II(?!I)\b|\bCAT 2\b|CAT II\/III|CAT II AND III/.test(t)) T.add("cat2");
+  if (/\bCAT III|\bCAT 3\b|CAT II\/III|CAT II AND III/.test(t)) T.add("cat3");
+  const iap = /\bIAP\b/.test(t) || (/^!FDC\b/.test(t) && /\b(ILS|LOC|LDA|SDF|RNAV|GPS|VOR|NDB|TACAN|GLS|RNP)\b[^.]{0,40}\bRWY \d/.test(t) && !/\b(SID|STAR|DEPARTURE|ARRIVAL|ODP)\b/.test(t));
+  if (iap && !T.size) { const m = /\b(RNAV \(RNP\)|RNP|GLS|VOR\/DME|VOR|NDB|TACAN|RNAV \(GPS\)|RNAV|GPS|ILS|LOC|LDA|SDF)\b/.exec(t.replace(/^.*?\bIAP\b/, "")) || /\b(RNAV \(RNP\)|RNP|GLS|VOR\/DME|VOR|NDB|TACAN|RNAV \(GPS\)|RNAV|GPS|ILS|LOC|LDA|SDF)\b/.exec(t);
+    if (m) T.add(/RNP/.test(m[1]) ? "rnpar" : m[1] === "GLS" ? "gls" : /VOR|NDB|TACAN/.test(m[1]) ? "vor" : /RNAV|GPS/.test(m[1]) ? "rnav" : "ils"); }
+  if (/\b(SID|STAR)\b|\b[A-Z]{3,6} ?(ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|\d) (DEPARTURE|ARRIVAL)\b/.test(t) && !/\bODP\b|OBSTACLE DEPARTURE/.test(t)) T.add(/\bRNAV\b/.test(t) ? "rss" : "css");
+  if (/\bCOPTER\b|\bHELI\w*|\bHELIPAD\b|\bH\d{1,2}\b/.test(t)) { ["ils", "rnav", "rnpar", "vor", "gls", "cat2", "cat3"].forEach(k => T.delete(k)); T.add("cop"); }
+  if (/\b(100LL|AVGAS|MOGAS)\b/.test(t)) T.add("avg");
+  if (/\b(GLIDER|PARACHUTE|PJE|ULTRALIGHT|BALLOON|SKYDIV\w*)\b/.test(t)) T.add("gld");
+  const rwM = t.match(/\bRWY (\d{2}[LRC]?)(?:\/(\d{2}[LRC]?))?/), rw = rwM && (A.r || []).find(r => String(r[0]).split("/").some(e => e === rwM[1] || e === rwM[2]));
+  if (rw && +rw[1] && +rw[1] < Math.max(5000, +PREF.rwmin || 0) && !/\bILS\b/.test(t)) T.add("shr");
+  if (/\b(OBST|CRANE|TOWER|STACK)\b/.test(t)) { const m = t.match(/(\d{2})(\d{2})(\d{2}(?:\.\d+)?)([NS])\s?(\d{3})(\d{2})(\d{2}(?:\.\d+)?)([EW])/), c = aptLL(A);
+    if (m && c) { const la = (+m[1] + m[2] / 60 + m[3] / 3600) * (m[4] === "S" ? -1 : 1), lo = (+m[5] + m[6] / 60 + m[7] / 3600) * (m[8] === "W" ? -1 : 1); if (nmTo(c, [la, lo]) > 3) T.add("far"); } }
+  return (n.tg = [...T]);
+}
+// split into shown and folded; a NOTAM folds when every kind it's about is one you've switched off
+function ntmFilt(NL, A, F) {
+  F = F || ntfGet(); const show = [], fold = [];
+  NL.forEach(n => { const t = n.raw.toUpperCase(), clo = (n.c === "rw" && /\bCLSD\b/.test(t)) || /\bAD AP CLSD\b|\bAERODROME CLSD\b|\bAP CLSD\b/.test(t), tg = ntmTags(n, A);
+    (!clo && tg.length && tg.every(k => ntfOff(F, k)) ? fold : show).push(n); });
+  return { show, fold, F };
+}
+const ntfWhy = (L, A) => { const c = {}; L.forEach(n => ntmTags(n, A).forEach(k => c[k] = (c[k] || 0) + 1)); return Object.entries(c).map(([k, v]) => `${NTF_LAB[k]} ${v}`).join(" · "); };
+let ntfLast = null; const ntfRedraw = () => { if (ntfLast && document.getElementById("ntv")) ntmView(...ntfLast); };
+
 function ntmView(NL, tz, ic, A) {
-  const host = document.getElementById("ntv"); if (!host) return;
+  const host = document.getElementById("ntv"); if (!host) return; ntfLast = [NL, tz, ic, A]; const FL = ntmFilt(NL, A), fset = new Set(FL.fold.map(n => n.key));
   const ap = String(ic), seenK = "ntmSeen", seen = ntLS(seenK, {}), read = ntLS("ntmRead", {}), hid = ntLS("ntmHide", {}), now = Date.now();
   const first = !seen[ap]; seen[ap] = seen[ap] || {}; NL.forEach(n => { if (!seen[ap][n.key]) seen[ap][n.key] = first ? 1 : now; });
   Object.keys(seen[ap]).forEach(k => { if (!NL.some(n => n.key === k)) delete seen[ap][k]; }); ntLSs(seenK, seen);
   const W = (window.tripWhen && window.tripWhen(lidOfA(A))) || null, wT = W ? +W.t : now, wL = W ? (W.k === "arrival" ? "arrival" : "departure") : "";
   const f = d => d.toLocaleString("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit" });
-  const N = NL.map(n => ({ ...n, imp: ntmImpact(n, A), isNew: seen[ap][n.key] > 1 && now - seen[ap][n.key] < 864e5 && !read[n.key], rd: !!read[n.key], hd: !!hid[n.key] }));
+  const N = NL.map(n => ({ ...n, imp: fset.has(n.key) ? "jet" : ntmImpact(n, A), isNew: seen[ap][n.key] > 1 && now - seen[ap][n.key] < 864e5 && !read[n.key], rd: !!read[n.key], hd: !!hid[n.key] }));
   const act = n => !n.a || +n.a <= now, atW = n => (!n.a || +n.a <= wT + 36e5) && (!n.b || +n.b >= wT - 36e5);
   const chip = n => { const on = act(n); if (W && atW(n) && !on) return [`During your ${wL}`, "eta"]; if (W && atW(n)) return [`Now${n.b ? " → " + f(n.b) : ""} · at your ${wL}`, "now"];
     if (on) return [n.perm || !n.b ? "Now · until further notice" : `Now → ${f(n.b)}`, "now"]; return [`From ${f(n.a)}${n.b ? " → " + f(n.b) : ""}`, "lat"]; };
   const item = (n, o = {}) => { const [ct, cc] = chip(n); return `<div class="ntn2${n.rd ? " rd" : ""}" data-k="${esc(n.key)}"><div class="h"><b>${esc(n.head)}${n.isNew ? '<span class="ntnew">NEW</span>' : ""}</b><span class="wh ${cc}">${esc(ct)}</span></div>`
-    + `<div class="na"><details><summary>NOTAM text</summary><code>${esc(n.raw)}</code></details>${n.hd ? `<button type="button" data-na="unhide">Show again</button>` : `<button type="button" data-na="${n.rd ? "unread" : "read"}">${n.rd ? "Mark unread" : "Mark read"}</button><button type="button" data-na="hide">Hide</button>`}${o.dg ? "" : `<button type="button" data-na="dgm">On diagram</button>`}</div></div>`; };
+    + `<div class="na"><details><summary>NOTAM text</summary><code>${esc(n.raw)}</code></details>${n.hd ? `<button type="button" data-na="unhide">Show again</button>` : `<button type="button" data-na="${n.rd ? "unread" : "read"}">${n.rd ? "Mark unread" : "Mark read"}</button><button type="button" data-na="nfm">Not for me ▾</button>`}${o.dg ? "" : `<button type="button" data-na="dgm">On diagram</button>`}</div><div class="nfm" hidden><button type="button" data-na="hide">Hide this NOTAM</button>${(tg => tg.length ? `<button type="button" data-na="ft:${tg.join(",")}">Always fold ${esc(tg.map(k => NTF_LAB[k]).join(" and "))} NOTAMs <span class="meta">(all airports)</span></button>` : "")(ntmTags(n, A).filter(k => !ntfOff(ntfGet(), k)))}<span class="meta"><span class="xpb">Experimental</span> Undo in Customize › NOTAMs</span></div></div>`; };
   const vis = N.filter(n => !n.hd), jets = vis.filter(n => n.imp === "jet"), main = vis.filter(n => n.imp !== "jet"), mine = N.filter(n => n.hd);
   const srt = L => L.slice().sort((a, b) => NTI[a.imp][2] - NTI[b.imp][2] || (atW(b) - atW(a)) || ((a.a || 0) - (b.a || 0)));
-  const tail = (jets.length ? `<details class="ntx"><summary>Not for large jets · ${jets.length} (helipads, 100LL, runways under ${fLen(Math.max(5000, +PREF.rwmin || 0))})</summary>${jets.map(n => item(n)).join("")}</details>` : "")
+  const tail = (jets.length ? `<details class="ntx"><summary><span class="xpb">Experimental</span> Folded by your NOTAM settings · ${jets.length} <span class="meta">(${esc(ntfWhy(jets, A))})</span></summary>${jets.map(n => item(n)).join("")}<div class="meta"><button type="button" class="ntfc" data-na="cfg">Change what's folded ›</button></div></details>` : "")
     + (mine.length ? `<details class="ntx"><summary>Hidden by you · ${mine.length}</summary>${mine.map(n => item(n)).join("")}</details>` : "");
   let v = ntLS("ntmView", "list"); if (!NTV.some(x => x[0] === v)) v = "list";
   let body = "";
-  if (v === "list") body = ntmHtml(NL.filter(n => !hid[n.key]), tz, ic) + (mine.length ? `<details class="ntx"><summary>Hidden by you · ${mine.length}</summary>${mine.map(n => item(n)).join("")}</details>` : "");
+  if (v === "list") body = ntmHtml(NL.filter(n => !hid[n.key] && !fset.has(n.key)), tz, ic) + (jets.length ? tail.split("</details>")[0] + "</details>" : "") + (mine.length ? `<details class="ntx"><summary>Hidden by you · ${mine.length}</summary>${mine.map(n => item(n)).join("")}</details>` : "");
   else if (v === "imp") body = ["stop", "lim", "min"].map(k => { const g = srt(main.filter(n => n.imp === k)); if (!g.length) return "";
       const h = `<span class="gh"><i style="background:${NTI[k][1]}"></i>${NTI[k][0]}<em>${g.length}</em></span>`;
       return k === "min" ? `<details class="ntgi"><summary>${h}</summary>${g.map(n => item(n)).join("")}</details>` : `<div class="ntgi">${h}${g.map(n => item(n)).join("")}</div>`; }).join("") + tail;
@@ -2912,13 +2953,16 @@ function ntmView(NL, tz, ic, A) {
     body = `<div class="meta">Now to ${esc(f(new Date(t1)))}${W ? `. Dashed line: your ${wL} ${esc(f(new Date(wT)))} (from the trip bar)` : ". Set a trip to see your arrival on this line"}. Tap a row for the NOTAM.</div><div class="nttl">`
       + rows.map(n => { const a = n.a ? X(+n.a) : 0, b = n.b ? X(+n.b) : 100; return `<details class="ntr"><summary><span class="l">${esc(n.head.length > 34 ? n.head.slice(0, 33) + "…" : n.head)}${n.isNew ? '<span class="ntnew">NEW</span>' : ""}</span><span class="r"><i style="left:${a.toFixed(1)}%;width:${Math.max(1, b - a).toFixed(1)}%;background:${NTI[n.imp][1]}"></i></span></summary>${item(n)}</details>`; }).join("")
       + `<div class="ntax"><span class="l"></span><span class="r">${ticks.join("")}${W ? `<b class="eta" style="left:${X(wT).toFixed(1)}%"></b>` : ""}</span></div></div>`
-      + `<div class="coldkey"><span><i style="background:#b3261e"></i>Stop</span><span><i style="background:#b7791f"></i>Limits</span><span><i style="background:#8d99a5"></i>Minor</span></div>` + tail; }
+      + `<div class="coldkey"><span><i style="background:#b3261e"></i>Stop</span><span><i style="background:#b7791f"></i>Limits</span><span><i style="background:#8d99a5"></i>Other</span></div>` + tail; }
   else if (v === "dgm") body = ntmDiagram(main, A) + `<div class="ntgi">${srt(main).map(n => item(n, { dg: 1 })).join("")}</div>` + tail;
   host.innerHTML = `<div class="ntvp"><span>NOTAM Presentation Options</span><div>${NTV.map(([k, l]) => `<button type="button" data-nv="${k}"${k === v ? ' aria-pressed="true"' : ""}>${l}</button>`).join("")}</div></div>`
-    + `<div class="ntvb">${body}</div>` + (v === "list" ? "" : `<div class="cap">Stop, Limits and Minor are this tool's reading of the NOTAM text${W ? `; "during your ${wL}" means within an hour of it` : ""}. NEW, read and hidden are kept in this browser only. The NOTAM text is the official wording.</div>`);
+    + (v === "list" ? "" : `<div class="meta" style="margin:4px 0"><span class="xpb">Experimental</span> Stop / Limits / Other sorting and NOTAM filtering are the tool's own reading of the NOTAM text.</div>`) + `<div class="ntvb">${body}</div>` + (v === "list" ? "" : `<div class="cap">Stop, Limits and Other are this tool's reading of the NOTAM text${W ? `; "during your ${wL}" means within an hour of it` : ""}. NEW, read and hidden are kept in this browser only. The NOTAM text is the official wording.</div>`);
   host.onclick = e => { const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.nv) { ntLSs("ntmView", b.dataset.nv); ntmView(NL, tz, ic, A); return; }
+    if (b.dataset.na === "cfg") { cfgOpen(); setTimeout(() => { const s = document.querySelector('#cfgP [data-cfg="ntf"]'); if (s) s.scrollIntoView({ block: "start" }); }, 50); return; }
     const k = (b.closest("[data-k]") || {}).dataset ? b.closest("[data-k]").dataset.k : null; if (!k) return; const a = b.dataset.na;
+    if (a === "nfm") { const m = b.closest("[data-k]").querySelector(".nfm"); if (m) m.hidden = !m.hidden; return; }
+    if (a && a.startsWith("ft:")) { const F = ntfGet(); a.slice(3).split(",").forEach(t => { if (t in F.can) { F.can[t] = 0; F.p = "custom"; } else F.nev[t] = 1; }); ntfSet(F); ntmView(NL, tz, ic, A); try { setAns("ntm", ntmSum(NL, A)); } catch (x) {} return; }
     if (a === "dgm") { ntLSs("ntmView", "dgm"); ntmView(NL, tz, ic, A); const el = host.querySelector(`.ntdg [data-dk="${CSS.escape(k)}"]`); if (el) el.classList.add("hi"); return; }
     const r = ntLS("ntmRead", {}), h = ntLS("ntmHide", {});
     if (a === "read") r[k] = 1; if (a === "unread") delete r[k]; if (a === "hide") h[k] = 1; if (a === "unhide") delete h[k];
@@ -3510,7 +3554,7 @@ function timTick() {
 }
 setInterval(timTick, 1000);
 
-const WXL = [["met", loadMet], ["hsp", loadHsp], ["tpt", loadPattern], ["txc", loadTxc], ["calc", loadCalc], ["tim", loadTime], ["nas", loadNas], ["taf", loadTaf], ["ntm", loadNtm], ["trf", loadTrf], ["low", loadLow], ["tsm", loadTs], ["snw", loadSnow], ["frs", loadFrost], ["wnd", loadWind], ["fog", loadFog], ["spr", loadSpr], ["fc", loadFc], ["alm", loadAltm], ["dna", loadDensAlt], ["dei", loadDeice], ["wsh", loadShear], ["wal", loadAlerts], ["tfr", loadTfr], ["pir", loadPirep]];
+const WXL = [["met", loadMet], ["hsp", loadHsp], ["rcc", loadRcc], ["tpt", loadPattern], ["txc", loadTxc], ["calc", loadCalc], ["tim", loadTime], ["nas", loadNas], ["taf", loadTaf], ["ntm", loadNtm], ["trf", loadTrf], ["low", loadLow], ["tsm", loadTs], ["snw", loadSnow], ["frs", loadFrost], ["wnd", loadWind], ["fog", loadFog], ["spr", loadSpr], ["fc", loadFc], ["alm", loadAltm], ["dna", loadDensAlt], ["dei", loadDeice], ["wsh", loadShear], ["wal", loadAlerts], ["tfr", loadTfr], ["pir", loadPirep]];
 
 // ================= airport search by name =================
 function hideSugg() { const b = document.getElementById("sugg"); if (b) { b.hidden = true; b.innerHTML = ""; } }
@@ -4069,6 +4113,37 @@ function masterShow(A, lid, tok) {
   loadOSM(A, lid).then(osm => { if (tok === ansTok && mState && mState.lid === lid && osm.length) { mState.osm = osm; masterDraw(); } }).catch(() => {});
 }
 
+// ---- Runway Condition tile (rcc, Steven 2026-12-09 idea 1): Runway Condition Codes (RwyCC) and braking action from field condition (FICON) NOTAMs ----
+// FICON runway NOTAM: "RWY 17L FICON 5/5/3 100 PCT 1/8IN WET SN OBS AT 2612091500". Codes are for the touchdown, midpoint and rollout thirds, in the direction of the runway named.
+const RCC_BA = ["Nil", "Poor", "Medium to poor", "Medium", "Good to medium", "Good", "Dry"];
+const rccLv = c => c == null ? "n" : c <= 2 ? "r" : c <= 4 ? "a" : "g";
+function rccParse(NL) {
+  const out = [];
+  (NL || []).forEach(n => { const t = n.raw.toUpperCase().replace(/\s+/g, " ");
+    const m = /\bRWY (\d{2}[LRC]?(?:\/\d{2}[LRC]?)?) FICON\b\s*(?:(\d)\/(\d)\/(\d))?\s*(.*?)(?:\bOBS AT (\d{10})|\.\s|$)/.exec(t); if (!m) return;
+    const codes = m[2] != null ? [+m[2], +m[3], +m[4]] : null, ba = (/\bBA (POOR|MEDIUM TO POOR|MEDIUM|GOOD TO MEDIUM|GOOD|NIL)\b/.exec(t) || [])[1] || "";
+    let obs = null; if (m[6]) { const z = m[6]; obs = new Date(Date.UTC(2000 + +z.slice(0, 2), +z.slice(2, 4) - 1, +z.slice(4, 6), +z.slice(6, 8), +z.slice(8, 10))); }
+    const what = m[5].replace(/\bOBS AT.*$/, "").replace(/\s*\d{10}(EST)?-.*$/, "").replace(/\bPCT\b/g, "%").replace(/(\d) %/g, "$1%").replace(/(\d)IN\b/g, "$1 in").replace(/\bIN\b/g, "in").replace(/\bSN\b/g, "snow").replace(/\bWSR\b/g, "wet snow").replace(/\bSLR\b/g, "slush").replace(/\bCOMPACTED SN\b/g, "compacted snow").replace(/\bDRY\b/g, "dry").replace(/\bWET\b/g, "wet").replace(/\bICE\b/g, "ice").replace(/\bFRST\b/g, "frost").replace(/\bSAND(ED)?\b/g, "sanded").replace(/\s+/g, " ").trim();
+    out.push({ rw: m[1], codes, ba, what, obs, raw: n.raw, n }); });
+  return out;
+}
+const rccChip = c => `<span class="rcc ${rccLv(c)}">${c == null ? "–" : c}</span>`;
+async function loadRcc(A, sum) {
+  if (A.world) return { t: "U.S. only", c: "n" };
+  const box = () => document.getElementById("rccbox");
+  let NL = null; try { NL = await ntmGet(A); } catch (e) {}
+  if (!NL) { if (sum) return { t: "Needs live NOTAMs", c: "n" }; if (box()) box().innerHTML = SB("n", "NO LIVE NOTAMS", "Runway condition codes come from field condition (FICON) NOTAMs, which aren't available here. Check FAA NOTAM Search.") + `<div class="links"><a href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">FAA NOTAM Search ›</a></div>`; return; }
+  const R = rccParse(NL), low = R.flatMap(r => r.codes || []), mn = low.length ? Math.min(...low) : null, c = mn == null ? (R.some(r => /POOR|NIL/.test(r.ba)) ? "r" : R.length ? "a" : "g") : rccLv(mn);
+  const tz = await tzOfA(A), f = d => d.toLocaleString("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit" });
+  if (sum) { if (!R.length) return { t: "No field condition reports", c: "g" };
+    return { t: `${R.length} runway report${R.length > 1 ? "s" : ""}`, c, h: `<div class="sunb">${R.slice(0, 3).map(r => `<div class="rccl"><b>RWY ${esc(r.rw)}</b> ${r.codes ? r.codes.map(rccChip).join("") : `<span class="meta">${esc(r.ba ? "BA " + r.ba.toLowerCase() : "no codes")}</span>`}<div class="sbl">${esc(r.what || "")}${r.obs ? ` · ${esc(ago(r.obs))}` : ""}</div></div>`).join("")}${mn != null ? `<div class="sbl">Lowest code ${mn}: braking ${esc(RCC_BA[mn].toLowerCase())}</div>` : ""}</div>` }; }
+  const b = box(); if (!b) return;
+  const len = rw => { const r = (A.r || []).find(z => String(z[0]).split("/").includes(rw.split("/")[0])); return r ? fLen(r[1]) : "—"; };
+  b.innerHTML = (R.length ? SB(c, mn != null ? `LOWEST RUNWAY CONDITION CODE ${mn}: ${RCC_BA[mn].toUpperCase()}` : "FIELD CONDITION REPORTED", "From field condition (FICON) NOTAMs. Codes are for the touchdown, midpoint and rollout thirds, in the direction of the runway named.") : SB("g", "NO FIELD CONDITION REPORTS", "No FICON NOTAMs for the runways right now. Conditions can change fast in winter weather: check the ATIS."))
+    + (R.length ? `<div class="tw"><table><thead><tr><th>Runway</th><th>Length</th><th>Codes (TDZ / mid / rollout)</th><th>Braking</th><th>Contaminant</th><th>Observed</th></tr></thead><tbody>${R.map(r => `<tr><td><b>${esc(r.rw)}</b></td><td>${len(r.rw)}</td><td>${r.codes ? r.codes.map(rccChip).join("") : "—"}</td><td>${r.codes ? r.codes.map(x => esc(RCC_BA[x])).join(" / ") : esc(r.ba ? r.ba.toLowerCase() : "—")}</td><td>${esc(r.what || "—")}</td><td>${r.obs ? esc(f(r.obs)) + `<div class="meta">${esc(ago(r.obs))}</div>` : "—"}</td></tr><tr><td colspan="6"><details><summary class="meta">NOTAM text</summary><code class="hzraw">${esc(r.raw)}</code></details></td></tr>`).join("")}</tbody></table></div>` : "")
+    + `<div class="wxsec">RUNWAY CONDITION CODES (FAA RCAM)</div><div class="tw"><table><thead><tr><th>Code</th><th>Braking</th><th>Typical surface</th></tr></thead><tbody>${[[6, "Dry", "Dry"], [5, "Good", "Frost; wet; 1/8 in or less of water, slush, dry or wet snow"], [4, "Good to medium", "Compacted snow at -15°C or colder"], [3, "Medium", "Slippery when wet; dry or wet snow over compacted snow; more than 1/8 in of dry or wet snow; compacted snow warmer than -15°C"], [2, "Medium to poor", "More than 1/8 in water or slush"], [1, "Poor", "Ice"], [0, "Nil", "Wet ice; slush over ice; water on compacted snow; dry or wet snow over ice"]].map(([k, l, s]) => `<tr><td>${rccChip(k)}</td><td>${l}</td><td class="meta">${s}</td></tr>`).join("")}</tbody></table></div>`
+    + `<div class="cap">Compare with your AFM or QRH landing distance for the code reported. Code 0 (nil) means no takeoffs or landings on that runway. Codes are a snapshot from the airport operator; check the ATIS and ask ATC for the latest. The tool's reading; the NOTAM text is the official wording.</div>`;
+}
 // ---- Hot Spots tile (key hsp; Steven picked H2: mini map on the front; opened = drawing + list + runway filter) ----
 let HSP_BUILT = null; const hspBuilt = () => HSP_BUILT != null ? HSP_BUILT : (HSP_BUILT = !!(G5X && Object.values(G5X.apts || {}).some(v => v && v.hs)));
 const hspRw = A => { const P = hsProj(A); return P ? txRunways(A, P).map(r => ({ ...r, P })) : []; };
@@ -4201,6 +4276,7 @@ const CHECKS = {
   txc(A, lid) { return frame("txc", A, lid, `<div id="txbox">${SB("n", "LOADING…", "Reading the D-ATIS and NOTAMs, and loading the taxiways.")}</div>`, "", ""); },
   tim(A, lid) { return frame("tim", A, lid, `<div id="timbox"><p class="meta">Loading…</p></div>`, "", ""); },
   calc(A, lid) { return frame("calc", A, lid, `<div id="calcbox"><p class="meta">Loading…</p></div>`, "", ""); },
+  rcc(A, lid) { return frame("rcc", A, lid, `<div id="rccbox">${SB("n", "LOADING…", "Reading the field condition NOTAMs.")}</div>`, "", ""); },
   hsp(A, lid) { const n = (X(lid).hs || []).length;
     const st = n ? SB("a", `${n} HOT SPOT${n > 1 ? "S" : ""}`, "From the FAA hot spot list. Brief them with the taxi route.") : hspBuilt() ? SB("n", "NO HOT SPOTS PUBLISHED", "The FAA hot spot list has none for this airport.") : SB("n", "NOT IN THIS DATA BUILD YET", "Hot spots come with the daily FAA data update.");
     return frame("hsp", A, lid, st, n ? `<div id="hspbox"><p class="meta">Loading…</p></div>` : "", ""); },
@@ -4430,12 +4506,12 @@ function runCheck(k) {
     return; }
   if (false) { o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p>${esc(q)} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more). The Chart Supplement, NOTAMs or the airport can answer this one.</p></div>`; return; }
   o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p class="meta">Loading…</p></div>`;
-  needX().then(() => { if (run.mode === k) { o.innerHTML = CHECKS[k](D.apts[lid], lid); if (k === "dgm") masterDraw(); if (k === "tpt") patOpen(D.apts[lid], lid); if (k === "hsp") hspOpen(D.apts[lid], lid); if (k === "txc") loadTxc(D.apts[lid]); if (k === "calc") loadCalc(D.apts[lid]); if (k === "tim") loadTime(D.apts[lid]); if (k === "low") loadLow(D.apts[lid]); if (k === "tsm") loadTs(D.apts[lid]); if (k === "snw") loadSnow(D.apts[lid]); if (k === "frs") loadFrost(D.apts[lid]); if (k === "wnd") loadWind(D.apts[lid]); if (k === "spr") loadSpr(D.apts[lid]); if (k === "fog") loadFog(D.apts[lid]); if (k === "fc") loadFc(D.apts[lid]); if (k === "alm") loadAltm(D.apts[lid]); if (k === "dna") loadDensAlt(D.apts[lid]); if (k === "dei") loadDeice(D.apts[lid]); if (k === "wsh") loadShear(D.apts[lid]); if (k === "wal") loadAlerts(D.apts[lid]); if (k === "tfr") loadTfr(D.apts[lid]); if (k === "pir") loadPirep(D.apts[lid]); if (k === "nas") loadNas(D.apts[lid]); if (k === "met") loadMet(D.apts[lid]); if (k === "taf") loadTaf(D.apts[lid]); if (k === "ntm") loadNtm(D.apts[lid]); if (k === "trf") loadTrf(D.apts[lid]); } })
+  needX().then(() => { if (run.mode === k) { o.innerHTML = CHECKS[k](D.apts[lid], lid); if (k === "dgm") masterDraw(); if (k === "tpt") patOpen(D.apts[lid], lid); if (k === "hsp") hspOpen(D.apts[lid], lid); if (k === "rcc") loadRcc(D.apts[lid]); if (k === "txc") loadTxc(D.apts[lid]); if (k === "calc") loadCalc(D.apts[lid]); if (k === "tim") loadTime(D.apts[lid]); if (k === "low") loadLow(D.apts[lid]); if (k === "tsm") loadTs(D.apts[lid]); if (k === "snw") loadSnow(D.apts[lid]); if (k === "frs") loadFrost(D.apts[lid]); if (k === "wnd") loadWind(D.apts[lid]); if (k === "spr") loadSpr(D.apts[lid]); if (k === "fog") loadFog(D.apts[lid]); if (k === "fc") loadFc(D.apts[lid]); if (k === "alm") loadAltm(D.apts[lid]); if (k === "dna") loadDensAlt(D.apts[lid]); if (k === "dei") loadDeice(D.apts[lid]); if (k === "wsh") loadShear(D.apts[lid]); if (k === "wal") loadAlerts(D.apts[lid]); if (k === "tfr") loadTfr(D.apts[lid]); if (k === "pir") loadPirep(D.apts[lid]); if (k === "nas") loadNas(D.apts[lid]); if (k === "met") loadMet(D.apts[lid]); if (k === "taf") loadTaf(D.apts[lid]); if (k === "ntm") loadNtm(D.apts[lid]); if (k === "trf") loadTrf(D.apts[lid]); } })
     .catch(() => { o.innerHTML = `<div class="card"><p>The check data didn't load. Try again in a moment.</p></div>`; });
 }
 function markCheck(k) { document.querySelectorAll("[data-check]").forEach(b => b.setAttribute("aria-pressed", b.dataset.check === k ? "true" : "false")); }
 // ---- cover: quick answers on each check, tap to expand ----
-const CATOF = { nas: "now", dgm: "rw", hsp: "rw", tpt: "rw", txc: "rw", calc: "op", tim: "now", met: "now", taf: "now", ntm: "now", trf: "now", wb: "rw", grv: "rw", obs: "rw", app: "ap", apa: "ap", alt: "ap", msa: "ap", sr: "op", ss: "op", spr: "wx", led: "ap", twr: "op", arf: "op", noi: "op", cus: "op", low: "wx", tsm: "wx", snw: "wx", frs: "wx", wnd: "wx", fog: "wx", fc: "wx", alm: "now", dna: "now", dei: "wx", wsh: "now", wal: "now", tfr: "now", pir: "now" };
+const CATOF = { nas: "now", dgm: "rw", hsp: "rw", rcc: "rw", tpt: "rw", txc: "rw", calc: "op", tim: "now", met: "now", taf: "now", ntm: "now", trf: "now", wb: "rw", grv: "rw", obs: "rw", app: "ap", apa: "ap", alt: "ap", msa: "ap", sr: "op", ss: "op", spr: "wx", led: "ap", twr: "op", arf: "op", noi: "op", cus: "op", low: "wx", tsm: "wx", snw: "wx", frs: "wx", wnd: "wx", fog: "wx", fc: "wx", alm: "now", dna: "now", dei: "wx", wsh: "now", wal: "now", tfr: "now", pir: "now" };
 let openK = null, ansTok = 0;
 const outEl = document.getElementById("out"); outEl.hidden = true;
 const insEl = document.createElement("div"); insEl.className = "ckpanel ckins"; insEl.hidden = true;
@@ -4480,6 +4556,16 @@ const cfgRow = (lab, ctl, note) => `<div class="cfgr"><span>${lab}${note ? `<sma
 const cfgWireSeg = (P, after) => P.querySelectorAll(".cfgseg").forEach(G => G.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
   PREF[G.dataset.pref] = b.dataset.v; prefSave(); G.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); prefApply(); cfgNeedReload = true; if (after) after(G.dataset.pref); })));
 const lenU = () => PREF.len === "m" ? "m" : "ft";
+CFG_SECTIONS.push({ id: "ntf", title: "NOTAMs: what you can fly (experimental)",
+  html: () => { const F = ntfGet(), sw = (g, k, l, on) => `<label class="cfgsw"><span>${esc(l)}</span><input type="checkbox" data-ntf="${g}:${k}"${on ? " checked" : ""}><i></i></label>`;
+    return `<div class="meta"><span class="xpb">Experimental</span> NOTAMs only about things you can't use are folded away at every airport, with a count, one tap from view. Runway and airport closures are never folded.</div>`
+      + cfgRow("Profile", `<select class="cfgsel" data-ntfp>${NTF_PRO.map(([id, l]) => `<option value="${id}"${F.p === id ? " selected" : ""}>${esc(l)}</option>`).join("")}<option value="custom"${NTF_PRO.some(p => p[0] === F.p) ? "" : " selected"}>Custom</option></select>`, "Fills in the list below; change any switch after")
+      + `<div class="cfgh">APPROACHES AND PROCEDURES YOU CAN FLY</div>` + NTF_CAN.map(([k, l]) => sw("can", k, l, F.can[k])).join("")
+      + `<div class="cfgh">NEVER ABOUT MY FLIGHT · FOLD THESE</div>` + NTF_NEV.map(([k, l]) => sw("nev", k, l, F.nev[k])).join(""); },
+  wire: P => { const save = F => { ntfSet(F); cfgNeedReload = true; ntfRedraw(); };
+    P.querySelector("[data-ntfp]").addEventListener("change", e => { const p = NTF_PRO.find(z => z[0] === e.target.value); if (!p) return; const F = ntfGet(); F.p = p[0]; NTF_CAN.forEach(([k]) => F.can[k] = k in p[2] ? p[2][k] : 1);
+      P.querySelectorAll('[data-ntf^="can:"]').forEach(i => i.checked = !!F.can[i.dataset.ntf.slice(4)]); save(F); });
+    P.querySelectorAll("[data-ntf]").forEach(i => i.addEventListener("change", () => { const [g, k] = i.dataset.ntf.split(":"), F = ntfGet(); F[g][k] = i.checked ? 1 : 0; if (g === "can") { F.p = "custom"; const s = P.querySelector("[data-ntfp]"); if (s) s.value = "custom"; } save(F); })); } });
 CFG_SECTIONS.unshift({
   id: "ac", title: "Aircraft and approach category",
   html: () => { const sel = document.getElementById("acSel"), O = sel ? [...sel.options].map(o => [o.value, o.textContent]) : [];
@@ -4592,6 +4678,7 @@ function quickAnswers(A, lid) {
 }
 function updateAnswers() {
   const q = document.getElementById("apt").value.trim().toUpperCase(), lid = lidOf(q), tok = ++ansTok, note = document.getElementById("aptnote");
+  try { window.favDraw && window.favDraw(); const w0 = document.getElementById("wnew"); if (w0) w0.hidden = true; } catch (e) {}
   closePanel(); hideSugg(); masterShow(null);
   Object.keys(CATOF).forEach(k => setAns(k, null));
   if (!lid && q.length >= 3) { note.textContent = "Looking it up…";
@@ -4599,14 +4686,14 @@ function updateAnswers() {
       if (!w) { const n = showSugg(q); note.textContent = n ? `${n} match${n > 1 ? "es" : ""} by name. Pick one.` : `${q} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more, or airports elsewhere with a 3,000 ft paved runway and a 4-letter ICAO code). Try another spelling, the city, or the code.`; return; }
       const A = worldA(w); note.innerHTML = `<b>${esc(A.n)}</b> · ${esc(A.c)}${A.c ? ", " : ""}${esc(A.s)} · outside the U.S.: weather checks and runways work; the FAA-based checks don't. Tap a check to open its details.`;
       setAns("wb", { t: `${A.r.length} runway${A.r.length > 1 ? "s" : ""} · enter code from AIP`, c: "n" });
-      ["dgm", "hsp", "tpt", "txc", "nas", "twr", "led", "grv", "cus", "noi", "app", "apa", "alt", "msa", "arf", "obs"].forEach(k => setAns(k, { t: "U.S. only", c: "n" }));
+      ["dgm", "hsp", "rcc", "tpt", "txc", "nas", "twr", "led", "grv", "cus", "noi", "app", "apa", "alt", "msa", "arf", "obs"].forEach(k => setAns(k, { t: "U.S. only", c: "n" }));
       sunAnswers(A, w, tok);
       WXL.filter(([k]) => !tileOff(k)).forEach(([k, f]) => { setAns(k, { t: "…", c: "n" }); f(A, true).then(v => { if (tok === ansTok) setAns(k, v || { t: "Tap for details", c: "n" }); }).catch(() => { if (tok === ansTok) setAns(k, { t: "Tap for details", c: "n" }); }); });
     }).catch(() => { note.textContent = "The airport list didn't load. Try again in a moment."; });
     return; }
   if (!lid) { note.textContent = q.length >= 3 ? `${q} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more). Tap a check for how to find the answer yourself.` : "Type an airport to see a quick answer on each check. Tap a check to open its details."; return; }
   const A = D.apts[lid]; note.innerHTML = `<b>${esc(A.n)}</b> · ${esc(A.c)}, ${esc(A.s)}. Tap a check to open its details.`;
-  setAns("wb", wbAnswer(A)); masterShow(A, lid, tok); sunAnswers(A, lid, tok);
+  setAns("wb", wbAnswer(A)); masterShow(A, lid, tok); sunAnswers(A, lid, tok); try { window.recAdd && window.recAdd(A.i || q); window.whatsNew && window.whatsNew(A, lid, tok).catch(() => {}); } catch (e) {}
   ["met", "taf", "wal", "alm", "dna", "wsh", "pir", "tfr", "ntm", "trf", "fc", "dei", "low", "tsm", "snw", "frs", "wnd", "fog", "spr", "twr", "led", "grv", "cus", "noi", "app", "apa", "alt", "msa", "arf", "obs"].forEach(k => setAns(k, { t: "…", c: "n" }));
   needX().then(() => { if (tok !== ansTok) return; const Q = quickAnswers(A, lid); Object.entries(Q).forEach(([k, v]) => setAns(k, v));
     needS().then(() => { if (tok === ansTok) setAns("msa", msaAnswer(lid)); }).catch(() => setAns("msa", { t: "Tap for details", c: "n" }));
@@ -4615,6 +4702,7 @@ function updateAnswers() {
 }
 let ansT = null;
 document.getElementById("apt").addEventListener("input", () => { clearTimeout(ansT); ansT = setTimeout(updateAnswers, 350); });
+document.getElementById("favrow").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.fav) { window.favToggle && window.favToggle(b.dataset.fav); return; } if (b.dataset.go) { const i = document.getElementById("apt"); i.value = b.dataset.go; i.dispatchEvent(new Event("input", { bubbles: true })); } });
 document.getElementById("f").addEventListener("submit", e => { e.preventDefault(); clearTimeout(ansT); updateAnswers(); document.getElementById("apt").blur(); });
 
 document.getElementById("cyc").textContent = `FAA data effective ${D.cycle}${D.next ? " · next update " + D.next : ""} · ${fmt(Object.keys(D.apts).length)} U.S. airports with a paved runway of 3,000 ft or more`;
@@ -4690,6 +4778,10 @@ function parseEtd(s) { s = String(s || "").trim().toUpperCase().replace(/[:\s]/g
 // ---------- styles for everything added here ----------
 const css = document.createElement("style"); css.textContent = `
 .wxast{display:flex;gap:3px;margin:5px 0 3px}.wxast span{flex:1;text-align:center;font-size:10.5px;font-weight:700;color:#fff;border-radius:4px;padding:2px 0;background:#2e7d4f}.wxast .a,.wxas .a,.wxap.a,.wxat.a{background:#b7791f}.wxast .r,.wxas .r,.wxap.r,.wxat.r{background:#c0392b}.wxast .n,.wxas .n{background:#9aa5b0}
+.anrs{border:1.5px solid #f0c27f;background:#fff8ec;border-radius:10px;padding:8px 12px;margin:8px 0}.anrs.ok{border-color:#d3dbe3;background:#f8fafb;font-size:13px;color:var(--mute)}.anrs ul{margin:4px 0 0;padding-left:18px}.anrs li{margin:2px 0;font-size:13.5px}
+.tbs{border-top:3px solid var(--navy);margin-top:18px;padding-top:8px;break-inside:auto}.tbs+.tbs{break-before:page}.tbh{font-size:18px;color:var(--navy);margin-bottom:4px}.tbh span{display:inline-block;background:var(--navy);color:#fff;font-size:11px;font-weight:800;letter-spacing:.5px;border-radius:5px;padding:1px 7px;margin-right:6px;vertical-align:3px}body.anxtrip .anxt{display:none}
+.wnew{margin:4px 0 6px;padding:6px 10px;border-radius:8px;background:#f3f6f9;font-size:13px;color:var(--mute)}.wnew.on{background:#eaf2ff;border:1px solid #b9d3f7;color:#14324f}.wnew[hidden]{display:none}
+.favrow{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin:4px 0 2px}.favrow[hidden]{display:none}.favl{font-size:10.5px;font-weight:800;letter-spacing:.5px;color:var(--mute);margin-left:4px;text-transform:uppercase}.favp,.favst{font:inherit;font-size:12.5px;font-weight:700;border:1.5px solid var(--line);background:#fff;color:var(--navy);border-radius:14px;padding:1px 9px;cursor:pointer}.favst{border-color:#e2b93b;color:#8a6d0d}.favst.on{background:#fff6d6}
 .anbtn{margin-right:6px;background:var(--navy)!important;color:#fff!important}.anx{position:fixed;inset:0;z-index:9000;background:rgba(20,32,46,.45);display:flex;justify-content:center;align-items:flex-start;padding:2vh 10px}.anx[hidden]{display:none}.anxin{background:#fff;border-radius:12px;width:min(900px,100%);max-height:96vh;overflow:auto;padding:0 16px 20px}.anxh{position:sticky;top:0;background:var(--navy);color:#fff;margin:0 -16px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;z-index:2}.anxh button{font:inherit;font-size:13px;font-weight:800;border:0;border-radius:8px;padding:5px 11px;margin-left:6px;cursor:pointer;background:#fff;color:var(--navy)}.anxt{display:flex;gap:5px;flex-wrap:wrap;padding:10px 0 4px;position:sticky;top:44px;background:#fff;z-index:1}.anxt button{font:inherit;font-size:13px;color:var(--navy);min-height:0;width:auto;border:1px solid #dfe5ec;border-radius:16px;padding:4px 11px;background:#fff;cursor:pointer}.anxt button.on{background:var(--navy);color:#fff;border-color:var(--navy)}.anst td{vertical-align:middle}.anst a{color:var(--navy);font-weight:700}.wxap.n{background:#9aa5b0}.wxat.i{background:#6b7f95}
 @media print{body.anxon>*:not(#anx){display:none!important}body.anxon .anx{position:static;background:none;padding:0}body.anxon .anxin{max-height:none;overflow:visible;width:100%}body.anxon .anxh button,body.anxon .anxt{display:none}}
 .progp{position:absolute;right:10px;top:10px;z-index:800;background:#fff;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.25);width:min(440px,72%);padding:6px}.progp img{width:100%;display:block;margin-top:4px}.progh{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:11px}.progh b{margin-right:4px;color:var(--navy)}.progh button{font:inherit;font-size:11.5px;border:1px solid #dfe5ec;border-radius:10px;padding:1px 8px;background:#fff;cursor:pointer;min-height:0;width:auto;color:var(--navy)}.progh button.on{background:var(--navy);color:#fff}.wxgk{font-size:11px;color:var(--mute);white-space:nowrap}.wxgk i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 2px 0 6px;vertical-align:-1px}.pfsvg{background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:8px}
@@ -4745,7 +4837,7 @@ body.has-trip:not(.rtview) #rtsec{display:none}body.rtview #checks>:not(#rtsec):
 .mm.fs{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:2000;border-radius:0;border:0;display:flex;flex-direction:column;background:#fff}html.g5fs,html.g5fs body{overflow:hidden}.mm.fs .mmb,.mm:fullscreen .mmb{flex:1;min-height:0}.mm.fs .mmap,.mm.fs .mmside,.mm:fullscreen .mmap,.mm:fullscreen .mmside{height:auto;max-height:none}.mm:fullscreen{display:flex;flex-direction:column;background:#fff;border-radius:0;border:0;width:100vw;height:100vh}.mm:-webkit-full-screen{display:flex;flex-direction:column;background:#fff;width:100vw;height:100vh}.mm:-webkit-full-screen .mmb{flex:1;min-height:0}.mm:-webkit-full-screen .mmap,.mm:-webkit-full-screen .mmside{height:auto;max-height:none}
 .tpbar-x{display:none}.tpbar[hidden],.tpopt[hidden],.tptabs[hidden]{display:none}
 .wbarb{font-size:10px;font-weight:800;color:#14324f;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}.wbarb svg{display:block;margin:0 auto}
-.lfl-lbl{background:none;border:0;box-shadow:none;font-weight:800;font-size:11px;color:#14324f;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}.lfl-lbl:before{display:none}
+.lfl-lbl{background:none;border:0;box-shadow:none;font-weight:800;font-size:11px;color:#14324f;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}.lfl-lbl:before{display:none}.lfl-lbl.sm{font-size:9.5px;padding:0 2px}
 .tank{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;margin:0 0 10px}.tank h4{margin:0 0 8px;color:var(--navy);font-size:15px;display:flex;justify-content:space-between}
 .tank .tkg{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:12px}.tank .tkres{border-radius:10px;padding:10px 12px;margin-bottom:8px}.tank .tkres.g{background:var(--gbg,#e3f2ea)}.tank .tkres.r{background:#fbe9e7}.tank .tkres.a{background:#fdf0e1}
 .tank .tkres .k{display:block;font-size:11px;font-weight:800;letter-spacing:.5px;color:var(--mute)}.tank .tkres .b{display:block;font-size:26px;font-weight:800;line-height:1.15}.tank .tkres.g .b{color:#1f7a4d}.tank .tkres.r .b{color:#b3261e}.tank .tkres.a .b{color:#8a4f0d}
@@ -4779,7 +4871,7 @@ aBox.insertAdjacentHTML("beforebegin", `<div id="tpw">
 <button type="button" class="tpadd" id="tp-add">+ 2nd alternate</button></div>
 <div class="tpbar" id="tp-a2row" hidden style="grid-template-columns:1fr 18px 1fr 1fr auto"><span></span><span></span><span></span><label>2ND ALTERNATE<input id="tp-alt2" autocomplete="off" spellcheck="false"><button type="button" class="msab" data-msa="alt2" hidden></button></label><span></span></div>
 <div class="tpopt" id="tp-opt" hidden><span>Departure time <input id="tp-etd" placeholder="now" title="HHMM in the clock picked next to it. Blank means now."> <span class="tpseg tpez"><button type="button" data-ez="l">Local</button><button type="button" data-ez="z">Z</button></span> <span id="tp-etdx" class="tpx"></span></span><span>Cruise <select id="tp-fl">${[...Array(34).keys()].map(i => 180 + i * 10).map(f => `<option value="${f}"${f === +TR.fl ? " selected" : ""}>FL${f}</option>`).join("")}</select> TAS <input id="tp-tas" type="number" min="100" max="700" inputmode="numeric" style="width:64px" title="True airspeed in knots. Blank uses the typical value for the aircraft."> kt</span>
-<button type="button" id="tp-link">🔗 Copy trip link</button><button type="button" id="tp-clr">Clear trip</button></div>
+<button type="button" id="tp-brief">📋 Trip brief</button><button type="button" id="tp-link">🔗 Copy trip link</button><button type="button" id="tp-clr">Clear trip</button></div>
 <div class="tpac" id="tp-ac" hidden></div><div class="tpacx" id="tp-acx" hidden></div><div class="tptabs" id="tp-tabs" hidden></div></div>`);
 const inp = k => document.getElementById("tp-" + k);
 const fields = ["dep", "dest", "alt", "alt2"];
@@ -4823,7 +4915,8 @@ async function acxDraw() { const el = inp("acx"); if (!el) return; if (!ACX) { e
   const [k, lid] = ACX.split(":"), A = D.apts[lid]; if (!A) { ACX = null; return acxDraw(); }
   try { await needX(); } catch (e) {}
   if (k === "msa") { try { await needS(); } catch (e) {} }
-  const title = { tal: "Takeoff alternates", fal: "Alternates near " + icaoOfA(A), altm: "Alternate minimums · " + icaoOfA(A), msa: "MSA · " + icaoOfA(A) }[k];
+  const title = { tal: "Takeoff alternates", fal: "Alternates near " + icaoOfA(A), altm: "Alternate minimums · " + icaoOfA(A), msa: "MSA · " + icaoOfA(A), ntm: "NOTAMs · " + icaoOfA(A) }[k];
+  if (k === "ntm") { el.hidden = false; el.innerHTML = `<div class="acxh"><b>${esc(title)}</b><button type="button" class="acp" data-acxclose>Close ✕</button></div><div class="acxb"><p class="meta">Loading…</p></div>`; el.querySelector("[data-acxclose]").addEventListener("click", () => { ACX = null; acxDraw(); }); acxMark(); const h = await ntmTripBody(lid); if (ACX === "ntm:" + lid) el.querySelector(".acxb").innerHTML = h; return; }
   el.hidden = false; el.innerHTML = `<div class="acxh"><b>${esc(title)}</b><button type="button" class="acp" data-acxclose>Close ✕</button></div><div class="acxb">${k === "tal" ? CHECKS.tal(A, lid) : k === "fal" ? CHECKS.fal(A, lid) : k === "msa" ? CHECKS.msa(A, lid) : CHECKS.alt(A, lid)}</div>`;
   el.querySelector("[data-acxclose]").addEventListener("click", () => { ACX = null; acxDraw(); msaBadges(); }); acxMark(); }
 // MSA badge in each airport box (Steven picked M2 with "MSA" in the circle, Dec 2026): highest MSA sector; tap to open the MSA view here
@@ -4838,6 +4931,17 @@ const acxMark = () => document.querySelectorAll("#tp-ac [data-acx]").forEach(b =
 const acxToggle = v => { ACX = ACX === v ? null : v; acxDraw(); if (ACX) setTimeout(() => { try { inp("acx").scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {} }, 80); };
 const amBtn = id => { const l = id ? lidOf(id) : null; if (!l) return ""; let t = ""; try { const m = altMins(l); t = m.none ? "no approach" : m.na ? "NA" : `${m.kind === "Standard" ? "standard" : "nonstandard"} ${m.txt}`; } catch (e) {} return `<button type="button" class="acm" data-acx="altm:${l}">Alternate minimums${id ? " " + esc(id) : ""}${t ? ": " + esc(t) : ""} ▾</button>`; };
 const acBtn = (role, a) => `<button type="button" class="acp" data-acset="${role}:${esc(a.id)}">${esc(a.id)} · ${fmt(a.d)} NM${a.wok === false && a.ok ? " · TEMPO" : ""}</button>`;
+// NOTAMs at every trip airport with your NOTAM filters (Steven, 2026-12-09, idea 6): one row per airport, tap to read them here
+async function ntmTripCard(el, tok) {
+  const ids = [...new Set([TR.dep, TR.dest, TR.alt, TR.alt2, TR.tal].filter(Boolean))], L = ids.map(id => [id, lidOf(id)]).filter(([, l]) => l && D.apts[l]);
+  if (!L.length || !NTM_SRC) return;
+  const R = await Promise.all(L.map(async ([id, l]) => { try { const NL = await ntmGet(D.apts[l]); if (!NL) return null; const F = ntmFilt(NL, D.apts[l]), c = { stop: 0, lim: 0, min: 0 }; F.show.forEach(n => c[ntmImpact(n, D.apts[l])]++); return { id, l, c, f: F.fold.length }; } catch (e) { return null; } }));
+  if (tok !== acTok || !R.some(Boolean)) return; const old = el.querySelector('[data-acc="n"]'); if (old) old.remove();
+  el.insertAdjacentHTML("beforeend", `<div class="acc" data-acc="n" style="grid-column:1/-1"><div class="ack">NOTAMS · TRIP AIRPORTS · WITH YOUR NOTAM SETTINGS <span class="xpb">Experimental</span></div><div class="acrow">${R.filter(Boolean).map(r => `<button type="button" class="acm" data-acx="ntm:${r.l}" style="color:${r.c.stop ? "#b3261e" : r.c.lim ? "#8a4f0d" : "var(--navy)"}">${esc(r.id)}: ${r.c.stop ? r.c.stop + " stop · " : ""}${r.c.lim} limits${r.c.min ? ` · ${r.c.min} other` : ""}${r.f ? ` (+${r.f} folded)` : ""} ▾</button>`).join("")}</div></div>`); acxMark(); }
+async function ntmTripBody(lid) { const A = D.apts[lid]; let NL = null; try { NL = await ntmGet(A); } catch (e) {} if (!NL) return `<p class="meta">NOTAMs didn't load for ${esc(icaoOfA(A))}.</p>`;
+  const tz = await tzOfA(A), f = d => d.toLocaleString("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit" }), F = ntmFilt(NL, A), G = { stop: [], lim: [], min: [] }; F.show.forEach(n => G[ntmImpact(n, A)].push(n));
+  return ["stop", "lim", "min"].map(k => G[k].length ? `<div class="ntgi"><span class="gh"><i style="background:${NTI[k][1]}"></i>${NTI[k][0]}<em>${G[k].length}</em></span>${G[k].map(n => `<div class="ntn2"><div class="h"><b>${esc(n.head)}</b><span class="wh ${!n.a || +n.a <= Date.now() ? "now" : "lat"}">${!n.a || +n.a <= Date.now() ? "Now" : "From " + esc(f(n.a))}${n.b ? " → " + esc(f(n.b)) : ""}</span></div><details><summary class="meta">NOTAM text</summary><code>${esc(n.raw)}</code></details></div>`).join("")}</div>` : "").join("")
+    + (F.fold.length ? `<div class="meta" style="margin-top:6px"><span class="xpb">Experimental</span> +${F.fold.length} folded by your NOTAM settings (${esc(ntfWhy(F.fold, A))}). Open the airport's NOTAMs tile to see them.</div>` : "") + (NL.test ? `<div class="meta" style="color:#b45309">TEST DATA from the FAA's NMS test system.</div>` : ""); }
 async function altCards() { const el = inp("ac"), tok = ++acTok; if (!el) return; const dl = lidOf(TR.dep), al = TR.dest ? lidOf(TR.dest) : null;
   msaBadges(); if (!TR.dep) { el.hidden = true; el.innerHTML = ""; return; } el.hidden = false;
   const box = (k, head, body) => `<div class="acc" data-acc="${k}"><div class="ack">${head}</div>${body}</div>`;
@@ -4857,7 +4961,7 @@ async function altCards() { const el = inp("ac"), tok = ++acTok; if (!el) return
       const mine = TR.alt ? `<div class="acs"><b>${esc(TR.alt)}</b> ${sel ? `${fmt(sel.d)} NM · ` : ""}${mineOk ? (mineOk.ok ? `<span class="chip ${mineOk.wok ? "g" : "a"}">meets ${esc(mineOk.m.txt)} at ETA</span>` : mineOk.ok === false ? `<span class="chip r">below alternate minimums at ETA</span>` : `<span class="chip n">no TAF for ETA</span>`) : sel ? `<span class="chip ${sel.ok ? "g" : sel.ok === false ? "r" : "n"}">${sel.ok ? "meets" : sel.ok === false ? "below" : "no TAF"}</span>` : ""} <button type="button" class="acp" data-acclr="alt">Change</button></div>` : "";
       dH = box("d", "DESTINATION ALTERNATE", `<div class="acs">${st}</div>${mine || `<div class="acrow">${F.L.filter(a => a.ok).slice(0, 3).map(a => acBtn("alt", a)).join("") || `<span class="acs">None meets within ${+PREF.altR || 150} NM.</span>`}<button type="button" class="acm" data-acx="fal:${al}">All options ▾</button></div>`}${TR.alt ? `<div class="acrow">${amBtn(TR.alt)}<button type="button" class="acm" data-acx="fal:${al}">All options ▾</button></div>` : ""}`); }
     catch (e) { dH = box("d", "DESTINATION ALTERNATE", `<div class="acs">${al ? "Didn't load. Try again in a moment." : "U.S. airports only."}</div>`); } }
-  draw(tH, dH || ""); acxMark();
+  draw(tH, dH || ""); acxMark(); ntmTripCard(el, tok);
   if (ACX) { const l = ACX.split(":")[1], ok = [dl, al, lidOf(TR.alt || ""), lidOf(TR.alt2 || ""), lidOf(TR.tal || "")].includes(l); if (!ok) { ACX = null; acxDraw(); } } msaBadges(); }
 inp("ac").addEventListener("click", e => { const s = e.target.closest("[data-acset]"), c = e.target.closest("[data-acclr]");
   if (s) { const [k, id] = s.dataset.acset.split(":"); if (k === "tal") { TR.tal = id; tripSave(); altCards(); } else { inp("alt").value = id; commit("alt"); } }
@@ -4868,6 +4972,7 @@ const tasDraw = () => { const e = inp("tas"); if (!e) return; e.placeholder = St
 tasDraw(); window.tasDraw = tasDraw;
 inp("tas").addEventListener("change", () => { const v = +inp("tas").value; PREF.tas = v > 0 ? v : null; try { prefSave(); } catch (e) {} const f = document.getElementById("fptas"); if (f) f.value = PREF.tas ? String(PREF.tas) : ""; routeRefresh(); });
 inp("fl").addEventListener("change", () => { TR.fl = +inp("fl").value; PREF.fl = TR.fl; try { prefSave(); } catch (e) {} tripSave(); hashSet(); routeRefresh(); });
+window.tripState = () => ({ ...TR }); inp("brief").addEventListener("click", () => { if (!TR.dep) { inp("dep").focus(); return; } tripBrief(); });
 inp("link").addEventListener("click", () => { hashSet(); const u = location.href; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { inp("link").textContent = "✓ Link copied"; setTimeout(() => inp("link").textContent = "🔗 Copy trip link", 1800); }).catch(() => prompt("Trip link", u)); });
 inp("clr").addEventListener("click", () => { fields.forEach(k => { TR[k] = ""; inp(k).value = ""; }); TR.tal = ""; TR.etd = ""; inp("etd").value = ""; inp("a2row").hidden = true; ACX = null; acxDraw(); tripSave(); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} tabsDraw(); show("dep"); routeRefresh(); altCards(); etdDraw(); });
 
@@ -5323,7 +5428,7 @@ function openDiv(R, b) { const L = routeDiv(R);
       window.L.polyline(R.pts, { color: "#14324f", weight: 3, opacity: .85 }).addTo(G);
       [[R.dep, "DEP"], [R.dest, "DEST"]].forEach(([r, t]) => window.L.circleMarker(r.c, { radius: 7, color: "#fff", weight: 2, fillColor: "#14324f", fillOpacity: 1 }).bindTooltip(`${r.id}`, { permanent: true, direction: "bottom", offset: [0, 6], className: "lfl-lbl" }).addTo(G));
       L.forEach(a => { const ring = window.L.circle(a.c, { radius: 25 * 1852, color: "#14324f", weight: 1.5, fillColor: "#14324f", fillOpacity: .12 }).addTo(G);
-        const mk = window.L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 1.5, fillColor: "#5b6b7a", fillOpacity: 1 }).bindTooltip(a.id, { permanent: L.length <= 8, direction: "top", offset: [0, -6], className: "lfl-lbl" })
+        const mk = window.L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 1.5, fillColor: "#5b6b7a", fillOpacity: 1 }).bindTooltip(a.id, { permanent: true, direction: "top", offset: [0, -6], className: "lfl-lbl" + (L.length > 12 ? " sm" : "") })
           .bindPopup(`<b>${esc(a.id)}</b> ${esc(a.A.n)}<br>${fmt(a.along)} NM along · ${fmt(a.off)} NM off · ${fmt(a.len)} ft runway<br><span data-pop="${esc(a.id)}">25 NM ring</span>`).addTo(G); DM[a.id] = { ring, mk }; });
       if (DMW) paint(DMW); return G; } }] };
   mapUI(b.querySelector("#divmap"), dvX).then(() => setTimeout(() => { if (dvX.map) { dvX.map.options.zoomSnap = .25; dvX.map.invalidateSize(); dvX.map.fitBounds(dvB, { padding: [10, 10] }); } }, 350));
@@ -5598,7 +5703,7 @@ async function falOpen(A, lid) { const b = document.getElementById("falbox"); if
   mapUI(b.querySelector("#falmap"), { mode: "fal", center: F.c, bounds: [[F.c[0] - (+PREF.altR || 150) / 60, F.c[1] - (+PREF.altR || 150) / 60 / Math.cos(F.c[0] * D2R)], [F.c[0] + (+PREF.altR || 150) / 60, F.c[1] + (+PREF.altR || 150) / 60 / Math.cos(F.c[0] * D2R)]], on: ["cand", "radar"],
     extra: [{ key: "cand", grp: "Alternates", label: "Candidate airports", st: "d", sw: "#2f9e64", make: () => { const G = L.layerGroup(); L.circle(F.c, { radius: (+PREF.altR || 150) * 1852, color: "#14324f", weight: 1, fill: false, dashArray: "5 5" }).addTo(G);
       L.circleMarker(F.c, { radius: 7, color: "#fff", weight: 2, fillColor: "#14324f", fillOpacity: 1 }).bindTooltip(icaoOfA(A), { permanent: true, direction: "right", className: "lfl-lbl" }).addTo(G);
-      F.L.forEach(a => L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 1.5, fillColor: col(a), fillOpacity: 1 }).bindTooltip(a.id, { direction: "right", className: "lfl-lbl", permanent: !!a.ok }).bindPopup(`<b>${esc(a.id)}</b> ${esc(a.A.n)}<br>${fmt(a.d)} NM · files ${esc(a.m.txt || "")}<br>${a.w && !a.w.out ? esc(wxLine(a.w.st)) : "no forecast"}`).addTo(G)); return G; } }] }); }
+      F.L.forEach(a => L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 1.5, fillColor: col(a), fillOpacity: 1 }).bindTooltip(a.id, { direction: "right", className: "lfl-lbl" + (F.L.length > 12 ? " sm" : ""), permanent: true }).bindPopup(`<b>${esc(a.id)}</b> ${esc(a.A.n)}<br>${fmt(a.d)} NM · files ${esc(a.m.txt || "")}<br>${a.w && !a.w.out ? esc(wxLine(a.w.st)) : "no forecast"}`).addTo(G)); return G; } }] }); }
 
 // ============================== Takeoff Alternate (cover: needed / nearest; opened: check + map) ==============================
 const TALC = {};
@@ -5632,7 +5737,7 @@ async function talOpen(A, lid) { const b = document.getElementById("talbox"); if
   const rr = T.R0 * 1852; mapUI(b.querySelector("#talmap"), { mode: "tal", center: T.c, bounds: [[T.c[0] - T.R0 / 60, T.c[1] - T.R0 / 60 / Math.cos(T.c[0] * D2R)], [T.c[0] + T.R0 / 60, T.c[1] + T.R0 / 60 / Math.cos(T.c[0] * D2R)]], on: ["cand", "radar"],
     extra: [{ key: "cand", grp: "Takeoff alternate", label: `1-hour ring and airports`, st: "d", sw: "#2f9e64", make: () => { const G = L.layerGroup(); L.circle(T.c, { radius: rr, color: "#14324f", weight: 1.5, fillOpacity: .04, dashArray: "6 5" }).addTo(G);
       L.circleMarker(T.c, { radius: 7, color: "#fff", weight: 2, fillColor: "#14324f", fillOpacity: 1 }).bindTooltip(icaoOfA(A), { permanent: true, direction: "right", className: "lfl-lbl" }).addTo(G);
-      T.L.forEach(a => L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 1.5, fillColor: col(a), fillOpacity: 1 }).bindTooltip(a.id, { direction: "right", className: "lfl-lbl", permanent: a === T.first }).bindPopup(`<b>${esc(a.id)}</b> ${esc(a.A.n)}<br>${fmt(a.d)} NM · files ${esc(a.m.txt || "")}<br>${a.w && !a.w.out ? esc(wxLine(a.w.st)) : "no forecast"}`).addTo(G)); return G; } }] }); }
+      T.L.forEach(a => L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 1.5, fillColor: col(a), fillOpacity: 1 }).bindTooltip(a.id, { direction: "right", className: "lfl-lbl" + (T.L.length > 12 ? " sm" : ""), permanent: true }).bindPopup(`<b>${esc(a.id)}</b> ${esc(a.A.n)}<br>${fmt(a.d)} NM · files ${esc(a.m.txt || "")}<br>${a.w && !a.w.out ? esc(wxLine(a.w.st)) : "no forecast"}`).addTo(G)); return G; } }] }); }
 
 // ============================== Fuel tankering (top of the Calculator's opened view) ==============================
 const TK_KEY = "tank";
@@ -5905,13 +6010,13 @@ function anOps(A, lid, Q) {
   add(b.arff ? "g" : "a", "Fire rescue", b.arff ? `Part 139 ARFF Index ${(b.arff.split(/\s+/)[1]) || "?"}.` : `No Part 139 ARFF index listed.${(b.att || []).some(a => /ALL/.test(a.join(" "))) ? " The field is attended 24 hours." : ""}`, b.arff ? "" : "Check whether your operation requires an ARFF index.");
   add(/\bA\b/.test(A.f || "") ? "g" : "r", "Fuel and services", `${/\bA\b/.test(A.f || "") ? "Jet A" : "No Jet A listed"}${b.ox && b.ox !== "NONE" ? `, oxygen ${b.ox.toLowerCase()}` : ""}${b.hg === "Y" ? ", transient hangar space listed" : ""}.${(x.hgr || []).length ? " " + x.hgr.join(" ") : ""}`, /\bA\b/.test(A.f || "") ? "" : "Tanker in, or confirm fuel with the FBO.");
   return I; }
-async function anBuild(A, lid) {
+async function anBuild(A, lid, opt) {
   await needX(); const Q = quickAnswers(A, lid), ex = {};
   try { await needM(); ex.best = minsLowest(lid, X(lid).iap || []); } catch (e) {}
   try { await needS(); ex.msa = msaAnswer(lid); } catch (e) {}
   const S = { now: [], rw: anRunway(A, lid, Q), ap: anLight(A, lid, Q, ex), op: anOps(A, lid, Q), wx: [] };
   const own = { rw: ["wb", "grv", "obs", "tpt", "dgm", "hsp"], ap: ["app", "apa", "alt", "msa", "led"], op: ["twr", "noi", "cus", "arf", "calc"], now: [], wx: ["wxa"] };
-  const T = {}; AN_SECS.forEach(([s]) => { T[s] = [...document.querySelectorAll(`section.ckcat[data-cat="${s}"] [data-check]`)].map(b => anDot(b.dataset.check)).filter(Boolean); });
+  const T = {}; AN_SECS.forEach(([s]) => { T[s] = opt && opt.dom === false ? [] : [...document.querySelectorAll(`section.ckcat[data-cat="${s}"] [data-check]`)].map(b => anDot(b.dataset.check)).filter(Boolean); });
   // anything a tile flags that the rules above didn't cover
   const dot = t => t.replace(/[.\s·]+$/, "") + ".";
   AN_SECS.forEach(([s]) => T[s].forEach(d => { if (s === "wx" || own[s].includes(d.k) || /^(tim|trf|rad|fal|tal)$/.test(d.k) || !d.t || /^…$|^Tap for/.test(d.t)) return;
@@ -5934,7 +6039,7 @@ function anSecHtml(R, s) {
     <div class="cap">From: ${esc(src.join(", "))}.</div></div>`; }
 function anSumHtml(R) {
   const tops = AN_SECS.flatMap(([s, n]) => R.S[s].filter(i => i.lv === "r").map(i => ({ s, n, i })));
-  return `<div class="wxab"><div class="wxak">MOST IMPORTANT</div>${tops.length ? `<ul>${tops.slice(0, 5).map(z => `<li><b>${esc(z.i.tag)}</b> (${esc(z.n)}): ${esc(z.i.act && !/^Open the/.test(z.i.act) ? z.i.act : z.i.txt)}</li>`).join("")}</ul>` : `<p>Nothing flagged red. Read the sections marked Caution.</p>`}</div>
+  return anRestrHtml(anRestr(R.A, R.lid)) + `<div class="wxab"><div class="wxak">MOST IMPORTANT</div>${tops.length ? `<ul>${tops.slice(0, 5).map(z => `<li><b>${esc(z.i.tag)}</b> (${esc(z.n)}): ${esc(z.i.act && !/^Open the/.test(z.i.act) ? z.i.act : z.i.txt)}</li>`).join("")}</ul>` : `<p>Nothing flagged red. Read the sections marked Caution.</p>`}</div>
   <table class="wxatb anst"><tr><th>Section</th><th>Verdict</th><th>Why</th></tr>${AN_SECS.map(([s, n]) => { const v = R.V[s], why = R.S[s].filter(i => i.lv === v && v !== "g").map(i => i.tag).slice(0, 3);
     return `<tr data-ant="${s}"><td><a href="#" data-ant="${s}">${esc(n)}</a></td><td><span class="wxap ${v}">${AN_VERD[v]}</span></td><td>${esc(why.join(", ") || (v === "n" ? "No data" : "Nothing limiting"))}</td></tr>`; }).join("")}</table>`; }
 function anDraw() {
@@ -5944,18 +6049,87 @@ function anDraw() {
   b.innerHTML = `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(R.A.n)} <small class="meta">${esc(icaoOfA(R.A))}</small></h2><div class="meta">Written ${esc(new Date(R.made).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" }))} · ${NOAC ? "no aircraft selected" : "for the " + esc(M.full)} · FAA data ${esc(D.cycle)}</div>`
     + (AN.tab === "sum" ? anSumHtml(R) : anSecHtml(R, AN.tab))
     + `<div class="cap">Written by this page from its own tiles and FAA data with fixed rules: it says nothing the tiles don't. Awareness only, not a substitute for the Chart Supplement, NOTAMs, the airport or an official weather briefing.</div>`; }
-async function anOpen() {
-  const lid = lidOf(apt.value.trim().toUpperCase()), A = lid && D.apts[lid]; if (!A) { const n = document.getElementById("aptnote"); if (n) n.textContent = "Type a U.S. airport first, then open the analysis."; return; }
+function anEnsure() {
   let o = document.getElementById("anx");
   if (!o) { document.body.insertAdjacentHTML("beforeend", `<div id="anx" class="anx" role="dialog" aria-label="Airport Analysis"><div class="anxin"><div class="anxh"><b>AIRPORT ANALYSIS</b><span><button type="button" id="anxp">Print</button><button type="button" id="anxc">Close ×</button></span></div>
       <div class="anxt"><button type="button" data-tab="sum">Summary</button>${AN_SECS.map(([s, n]) => `<button type="button" data-tab="${s}">${esc(n.replace(" · next 7 days", " 7 days"))}</button>`).join("")}</div><div id="anxb"></div></div></div>`);
     o = document.getElementById("anx");
     o.addEventListener("click", e => { const t = e.target.closest("[data-tab],[data-ant]"); if (t) { e.preventDefault(); AN.tab = t.dataset.tab || t.dataset.ant; anDraw(); o.querySelector(".anxin").scrollTop = 0; return; } if (e.target === o) anClose(); });
     document.getElementById("anxc").addEventListener("click", anClose); document.getElementById("anxp").addEventListener("click", () => window.print()); }
+  return o; }
+async function anOpen() {
+  const lid = lidOf(apt.value.trim().toUpperCase()), A = lid && D.apts[lid]; if (!A) { const n = document.getElementById("aptnote"); if (n) n.textContent = "Type a U.S. airport first, then open the analysis."; return; }
+  anEnsure(); const o = document.getElementById("anx"); document.body.classList.remove("anxtrip"); o.querySelector(".anxh b").textContent = "AIRPORT ANALYSIS";
   o.hidden = false; document.body.classList.add("anxon"); AN.tab = "sum";
   if (AN.lid !== lid || !AN.R || Date.now() - AN.R.made > 10 * 6e4) { AN.R = null; AN.lid = lid; anDraw(); try { AN.R = await anBuild(A, lid); } catch (e) { AN.R = null; document.getElementById("anxb").innerHTML = SB("n", "ANALYSIS DIDN'T LOAD", "Try again in a moment."); return; } }
   anDraw(); }
-function anClose() { const o = document.getElementById("anx"); if (o) o.hidden = true; document.body.classList.remove("anxon"); }
+function anClose() { const o = document.getElementById("anx"); if (o) o.hidden = true; document.body.classList.remove("anxon", "anxtrip"); }
+// ---- Operating restrictions at the top of the Airport Analysis (Steven, 2026-12-09, idea 4): curfews, slots/reservations, PPR, noise, weight limits ----
+function anRestr(A, lid) {
+  const x = X(lid), L = [], seen = new Set(), add = (tag, t) => { const k = t.slice(0, 80); if (seen.has(k)) return; seen.add(k); L.push({ tag, t }); };
+  const kind = t => /CURFEW/.test(t) ? "Curfew" : /\bSLOT|RESERVATION|\bRSVN\b|\bEDCT\b/.test(t) ? "Slots / reservations" : /\bPPR\b|PRIOR PERMISSION/.test(t) ? "PPR" : /QUIET HOURS|NOISE ABATEMENT|NOISE SENSITIVE|VOLUNTARY|NOISE/.test(t) ? "Noise" : /\d{2,3},?\d{3}\s*LBS?\b/.test(t) && /PROHIBITED|NOT AUTHORIZED|MAX|LIMIT|EXCEED|NO ACFT|ACFT OVER/.test(t) ? "Weight limit" : null;
+  [...(x.nz || []), ...(A.k || []), ...((x.tw || {}).rk || []), ...(x.cr || [])].forEach(t0 => { const t = String(t0).toUpperCase(), k = kind(t); if (k) add(k, String(t0)); });
+  return L.sort((a, b) => ["Curfew", "Slots / reservations", "PPR", "Weight limit", "Noise"].indexOf(a.tag) - ["Curfew", "Slots / reservations", "PPR", "Weight limit", "Noise"].indexOf(b.tag));
+}
+const anRestrHtml = L => L.length ? `<div class="anrs"><div class="wxak">CURFEWS, SLOTS, PPR AND NOISE · FROM THE CHART SUPPLEMENT</div><ul>${L.map(r => `<li><b>${esc(r.tag)}:</b> ${esc(r.t)}</li>`).join("")}</ul></div>` : `<div class="anrs ok"><div class="wxak">CURFEWS, SLOTS, PPR AND NOISE</div>None found in the FAA remarks. Check NOTAMs and the airport for temporary rules.</div>`;
+
+// ---- One-tap trip brief (idea 2): the analysis for every trip airport, stacked, ready to print ----
+async function tripBrief() {
+  const T = window.tripState ? window.tripState() : null; if (!T) return;
+  const roles = [["dep", "DEPARTURE"], ["dest", "DESTINATION"], ["alt", "ALTERNATE"], ["alt2", "2ND ALTERNATE"], ["tal", "TAKEOFF ALTERNATE"]], L = [], seen = new Set();
+  roles.forEach(([k, r]) => { const id = T[k], l = id && lidOf(id); if (l && D.apts[l] && !seen.has(l)) { seen.add(l); L.push({ r, id, l, A: D.apts[l] }); } });
+  if (!L.length) return; anEnsure(); const o = document.getElementById("anx"), b = document.getElementById("anxb");
+  o.hidden = false; document.body.classList.add("anxon", "anxtrip"); o.querySelector(".anxh b").textContent = "TRIP BRIEF";
+  b.innerHTML = `<span class="meta">Writing the brief for ${esc(L.map(z => z.id).join(", "))}…</span>`;
+  const parts = await Promise.all(L.map(async z => { let R = null, M0 = null, T0 = null, NT = "";
+    try { R = await anBuild(z.A, z.l, { dom: z.l === lidOf(apt.value.trim().toUpperCase()) }); } catch (e) {}
+    try { M0 = await metGet(z.A); } catch (e) {} try { T0 = await tafGet(z.A); } catch (e) {} try { NT = await ntmTripBody(z.l); } catch (e) {}
+    return { ...z, R, M0, T0, NT }; }));
+  if (!document.body.classList.contains("anxtrip")) return;
+  b.innerHTML = `<h2 style="margin:4px 0 2px;color:var(--navy)">Trip brief · ${esc(L.map(z => z.id).join(" → "))}</h2><div class="meta">Written ${esc(new Date().toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }))}${NOAC ? "" : " · " + esc(M.full)}${T.etd ? " · departure " + esc(T.etd) : ""}</div>`
+    + parts.map(z => `<section class="tbs"><div class="tbh"><span>${z.r}</span><b>${esc(z.id)}</b> ${esc(z.A.n)}, ${esc(z.A.c)}</div>`
+      + `<div class="wxsec">WEATHER NOW AND FORECAST</div>${z.M0 && z.M0.obs && z.M0.obs[0] ? `<div class="rawx">${esc(z.M0.obs[0].raw)}</div>` : `<p class="meta">No METAR loaded.</p>`}${z.T0 ? `<div class="rawx">${esc(z.T0.txt)}</div>${z.T0.near ? `<div class="meta">TAF from ${esc(z.T0.near.id)}, ${Math.round(z.T0.near.d)} NM away.</div>` : ""}` : `<p class="meta">No TAF loaded.</p>`}`
+      + `<div class="wxsec">NOTAMS · WITH YOUR NOTAM SETTINGS <span class="xpb">Experimental</span></div>${z.NT || `<p class="meta">Not available.</p>`}`
+      + (z.R ? anSumHtml(z.R).replace(/<a href="#" data-ant="\w+">([^<]*)<\/a>/g, "$1") + ["rw", "ap", "op"].map(s => anSecHtml(z.R, s)).join("") + (z.R.S.wx.length ? `<div class="wxad"><div class="wxah"><h4>Weather · next 7 days</h4></div><ul>${z.R.S.wx.map(x => `<li><span class="wxat ${x.lv === "g" ? "" : x.lv}">${esc(x.tag)}</span> ${esc(x.txt)}</li>`).join("")}</ul></div>` : "") : SB("n", "ANALYSIS DIDN'T LOAD", "Open this airport on its own for the tiles."))
+      + `</section>`).join("")
+    + `<div class="cap">Written by this page from FAA data, the NWS and the NOTAM service with fixed rules. Awareness only, not an official briefing: get one (1-800-WX-BRIEF or an approved provider) before departure.</div>`;
+}
+
+// ---- What's new since you last looked (idea 3): TAF, NOTAMs and ATIS letter, compared with your last visit to this airport (kept in this browser) ----
+async function whatsNew(A, lid, tok) {
+  const el = document.getElementById("wnew"); if (el) { el.hidden = true; el.innerHTML = ""; }
+  if (A.world) return;
+  const [T0, NL, DA] = await Promise.all([tafGet(A).catch(() => null), ntmGet(A).catch(() => null), datisGet(A).catch(() => null)]);
+  if (tok !== ansTok) return;
+  const now = Date.now(), cur = { at: now, taf: T0 && !T0.near ? +T0.at : null, tafAmd: !!(T0 && T0.amd), ntm: NL ? NL.map(n => n.key) : null, nh: NL ? Object.fromEntries(NL.map(n => [n.key, n.head])) : null, atis: DA && DA.L && DA.L[0] ? DA.L[0].code : null };
+  const all = ntLS("lastLook", {}), rec = all[lid] || {};
+  if (!rec.cur || now - rec.cur.at > 10 * 6e4) { rec.prev = rec.cur || null; rec.cur = cur; } else rec.cur = { ...cur, at: rec.cur.at };
+  all[lid] = rec; const keys = Object.keys(all); if (keys.length > 60) keys.sort((a, b) => ((all[a].cur || {}).at || 0) - ((all[b].cur || {}).at || 0)).slice(0, keys.length - 60).forEach(k => delete all[k]); ntLSs("lastLook", all);
+  const P = rec.prev; if (!P || !el) return;
+  const tz = await tzOfA(A), f = d => new Date(d).toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }), out = [];
+  if (cur.taf && P.taf && cur.taf !== P.taf) out.push(`<b>${cur.tafAmd ? "TAF amended" : "New TAF"}</b> at ${esc(f(cur.taf))}`);
+  if (cur.ntm && P.ntm) { const nw = cur.ntm.filter(k => !P.ntm.includes(k)), gone = P.ntm.filter(k => !cur.ntm.includes(k));
+    if (nw.length) out.push(`<b>${nw.length} new NOTAM${nw.length > 1 ? "s" : ""}</b>: ${esc(nw.slice(0, 2).map(k => cur.nh[k]).join("; "))}${nw.length > 2 ? "…" : ""}`);
+    if (gone.length) out.push(`${gone.length} NOTAM${gone.length > 1 ? "s" : ""} ended or cancelled`); }
+  if (cur.atis && P.atis && cur.atis !== P.atis) out.push(`<b>ATIS ${esc(cur.atis)}</b> (was ${esc(P.atis)})`);
+  const ag = Math.round((now - P.at) / 6e4), agT = ag < 60 ? `${ag} min ago` : ag < 2880 ? `${Math.round(ag / 60)} hr ago` : `${Math.round(ag / 1440)} days ago`;
+  el.innerHTML = `<b>Since you last looked at ${esc(icaoOfA(A))}</b> (${agT}): ${out.length ? out.join(" · ") : "no new TAF, NOTAMs or ATIS letter."}`; el.className = "wnew" + (out.length ? " on" : ""); el.hidden = false;
+}
+
+// ---- Favorites and recent airports in the search box (idea 5), kept in this browser ----
+const favGet = () => ntLS("favApts", []), recGet = () => ntLS("recentApts", []);
+function recAdd(id) { if (!id) return; const r = recGet().filter(x => x !== id); r.unshift(id); ntLSs("recentApts", r.slice(0, 8)); favDraw(); }
+function favToggle(id) { const f = favGet(), i = f.indexOf(id); if (i >= 0) f.splice(i, 1); else f.unshift(id); ntLSs("favApts", f.slice(0, 12)); favDraw(); }
+function favDraw() {
+  const el = document.getElementById("favrow"); if (!el) return; const q = document.getElementById("apt").value.trim().toUpperCase(), lid = lidOf(q), cur = lid ? (D.apts[lid].i || q) : "";
+  const fav = favGet(), rec = recGet().filter(x => !fav.includes(x) && x !== cur).slice(0, 5);
+  el.innerHTML = (cur ? `<button type="button" class="favst${fav.includes(cur) ? " on" : ""}" data-fav="${esc(cur)}" title="${fav.includes(cur) ? "Remove from favorites" : "Add to favorites"}">${fav.includes(cur) ? "★" : "☆"} ${esc(cur)}</button>` : "")
+    + (fav.length ? `<span class="favl">Favorites</span>${fav.map(id => `<button type="button" class="favp" data-go="${esc(id)}">★ ${esc(id)}</button>`).join("")}` : "")
+    + (rec.length ? `<span class="favl">Recent</span>${rec.map(id => `<button type="button" class="favp" data-go="${esc(id)}">${esc(id)}</button>`).join("")}` : "");
+  el.hidden = !el.innerHTML;
+}
+window.favDraw = favDraw; window.recAdd = recAdd; window.whatsNew = whatsNew; window.favToggle = favToggle; setTimeout(favDraw, 0);
+
 document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("anxon")) anClose(); });
 { const r = document.querySelector(".cfgrow"); if (r) { r.insertAdjacentHTML("afterbegin", `<button type="button" class="cfgbtn anbtn" id="anBtn">📋 Airport Analysis</button>`); document.getElementById("anBtn").addEventListener("click", anOpen); } }
 
