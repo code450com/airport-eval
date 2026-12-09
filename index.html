@@ -2331,7 +2331,7 @@ async function loadNtm(A, sum) {
   const ic = icaoOfA(A);
   let NL = null; try { NL = await ntmGet(A); } catch (e) { NL = null; }
   if (NL) { if (sum) return ntmSum(NL); const bx = document.getElementById("ntbox"); if (!bx) return; const tz = await tzOfA(A), S = ntmSum(NL);
-    bx.innerHTML = SB(S.c === "r" ? "r" : S.c === "a" ? "a" : "g", esc(S.t.toUpperCase()), `From the FAA NOTAM system through the helper, for ${esc(ic)}. Runways, ILS and navaids, lights and cranes first.`) + ntmHtml(NL, tz, ic) + `<div class="links" style="margin-top:10px"><a href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">FAA NOTAM Search (${esc(ic)}) ›</a></div>`; return; }
+    bx.innerHTML = SB(S.c === "r" ? "r" : S.c === "a" ? "a" : "g", esc(S.t.toUpperCase()), `From the NOTAM Management Service (NMS) through the helper, for ${esc(ic)}. Runways, ILS and navaids, lights and cranes first.`) + (NL.test ? SB("a", "TEST DATA", "These NOTAMs come from the FAA's NMS test system while this site is being validated. They may be old or made up. Don't use them for flight; check FAA NOTAM Search below.") : "") + ntmHtml(NL, tz, ic) + `<div class="links" style="margin-top:10px"><a href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">FAA NOTAM Search (${esc(ic)}) ›</a></div>`; return; }
   if (sum) return { t: "Check FAA NOTAM search", c: "n", h: `<div class="sunb"><span class="chip n">Check FAA NOTAM search</span><div class="sbl">Live NOTAMs can't load in this page; the tile opens them for ${esc(ic)} and lists what to look for here.</div></div>` };
   const box = document.getElementById("ntbox"); if (!box) return;
   const L = `<div class="links" style="margin-top:10px"><a href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">FAA NOTAM Search (enter ${esc(ic)}) ›</a><a href="https://tfr.faa.gov/" target="_blank" rel="noopener">FAA TFR list ›</a><a href="https://nasstatus.faa.gov/" target="_blank" rel="noopener">FAA airport status and delays ›</a></div>`;
@@ -2751,6 +2751,8 @@ const NT_WORDS = [[/\bCLSD\b/g, "closed"], [/\bU\/S\b|\bOTS\b|\bUNSERVICEABLE\b/
 function ntmParse(j) {
   const out = [], seen = new Set();
   const walk = o => { if (!o || typeof o !== "object") return; if (Array.isArray(o)) { o.forEach(walk); return; }
+    if (o.notam && typeof o.notam === "object" && Array.isArray(o.notamTranslation)) { const tr = o.notamTranslation, ic = tr.find(x => x && x.formattedText), lo = tr.find(x => x && x.simpleText);
+      o.notam = { ...o.notam, formattedText: o.notam.formattedText || (lo && lo.simpleText) || (ic && ic.formattedText) || "" }; }
     if (typeof o.text === "string" && (o.effectiveStart || o.effectiveEnd)) { const k = (o.id || o.number || "") + o.text; if (!seen.has(k)) { seen.add(k); out.push(o); } }
     Object.values(o).forEach(v => { if (v && typeof v === "object") walk(v); }); };
   walk(j);
@@ -2761,17 +2763,18 @@ function ntmParse(j) {
     const ps = v => { if (!v || /PERM/i.test(v)) return null; const d = new Date(v); return isNaN(d) ? null : d; };
     let head = t.replace(/^!\S+ \S+ \S+ /, "").replace(/\s\d{10}(EST)?-(\d{10}(EST)?|PERM)\.?\s*$/, "").replace(/\(ASN[^)]*\)\s*/, "").replace(/^(NAV|OBST|AD AP|AD|SVC|COM|APRON) /, "");
     NT_WORDS.forEach(([r, w]) => { head = head.replace(r, w); });
-    return { c, raw, head: head.length > 140 ? head.slice(0, 137) + "…" : head, a: ps(n.effectiveStart), b: ps(n.effectiveEnd), perm: /PERM/i.test(n.effectiveEnd || ""), num: n.number || "" }; })
-    .filter(n => !n.b || n.b > Date.now());
+    const cx = ps(n.cancelationDate);
+    return { c, raw, head: head.length > 140 ? head.slice(0, 137) + "…" : head, a: ps(n.effectiveStart), b: ps(n.effectiveEnd), perm: /PERM/i.test(n.effectiveEnd || ""), num: n.number || "", cx }; })
+    .filter(n => (!n.b || n.b > Date.now()) && (!n.cx || n.cx > Date.now()));
 }
-async function ntmGet(A) { if (!NTM_SRC || A.world) return null; const j = await hzJson(hzFill(NTM_SRC, A)); if (!j || j.notConfigured) return null; return ntmParse(j); }
+async function ntmGet(A) { if (!NTM_SRC || A.world) return null; const j = await hzJson(hzFill(NTM_SRC, A)); if (!j || j.notConfigured) return null; const N = ntmParse(j); N.test = !!j.test; return N; }
 function ntmSum(N) {
   const now = Date.now(), cnt = {}; NTK.forEach(([k]) => cnt[k] = 0); N.forEach(n => cnt[n.c]++);
   const rwSoon = N.filter(n => n.c === "rw" && (!n.a || n.a - now < 24 * 36e5)).length, warn = ["nv", "lt", "cr"].some(k => cnt[k]);
   const c = rwSoon ? "r" : (cnt.rw || warn) ? "a" : "g";
   const chipT = N.length ? `${N.length} NOTAM${N.length > 1 ? "s" : ""}${cnt.rw ? ` · ${cnt.rw} runway` : " · runways clear"}` : "No NOTAMs";
   const cg = NTK.map(([k, l]) => `<div class="${cnt[k] ? (k === "rw" ? "r" : k === "ot" || k === "tw" ? "" : "a") : ""}"><b>${cnt[k]}</b><span>${l}</span></div>`).join("");
-  return { t: chipT, c, h: `<div class="sunb"><span class="chip ${c}">${esc(chipT)}</span><div class="ncg">${cg}</div><div class="sbl">${rwSoon ? "Red: a runway NOTAM now or within 24 hours." : "Active now or coming up. Tap for each one."}</div></div>` };
+  return { t: chipT, c, h: `<div class="sunb"><span class="chip ${c}">${esc(chipT)}</span><div class="ncg">${cg}</div><div class="sbl">${rwSoon ? "Red: a runway NOTAM now or within 24 hours." : "Active now or coming up. Tap for each one."}</div>${N.test ? `<div class="sbl" style="color:#b45309;font-weight:600">TEST DATA: from the FAA's test system, may be old or made up. Use FAA NOTAM Search.</div>` : ""}</div>` };
 }
 function ntmHtml(N, tz, ic) {
   const now = Date.now(), f = d => d.toLocaleString("en-US", { timeZone: tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -2779,7 +2782,7 @@ function ntmHtml(N, tz, ic) {
   const one = n => `<div class="ntn ${!n.a || n.a <= now ? "now" : "later"}"><b>${esc(n.head)}</b><div class="t">${esc(when(n))}</div><code>${esc(n.raw)}</code></div>`;
   return ["rw", "nv", "lt", "cr", "tw", "ot"].map(k => NTK.find(z => z[0] === k)).map(([k, , L]) => { const g = N.filter(n => n.c === k).sort((a, b) => (a.a || 0) - (b.a || 0)); if (!g.length) return "";
     const body = g.map(one).join(""); return (k === "tw" || k === "ot") ? `<details class="ntg"><summary>${L} · ${g.length}</summary>${body}</details>` : `<div class="ntg"><h4>${L} · ${g.length}</h4>${body}</div>`; }).join("")
-    + `<div class="cap">Plain-English lines are the tool's reading of each NOTAM; the raw text is the official one. Times are local at ${esc(ic)}. Awareness only: get a full briefing (1-800-WX-BRIEF or an approved provider) close to departure.</div>`;
+    + `<div class="cap">Plain-English lines are the tool's reading of each NOTAM; the raw text is the NOTAM itself. The NOTAM service isn't the official source for NOTAMs outside the U.S. Times are local at ${esc(ic)}. Awareness only: get a full briefing (1-800-WX-BRIEF or an approved provider) close to departure.</div>`;
 }
 // ---- FAA Airport Status: ground stops, delay programs, delays and closures from nasstatus.faa.gov, through the helper ----
 const NAS_SRC = HELPER_URL ? HELPER_URL + "/nas" : "";
