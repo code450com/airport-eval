@@ -2735,6 +2735,8 @@ async function loadShear(A, sum) {
 //   tfrList / tfrShapes: tried directly first (tfr.faa.gov); these are the fallbacks, same formats as tfr.faa.gov
 // Cloudflare Worker that fetches PIREPs (and TFRs if tfr.faa.gov blocks the page). Paste its address here, e.g. "https://code450-wx.yourname.workers.dev"
 const HELPER_URL = "https://airport-eval-wx.steven-f5b.workers.dev";
+// CARTO basemaps (Streets/Dark) now need a free key (carto.com/basemaps/apikey). Paste it here to use CARTO; left empty, the maps use Esri street and gray maps, which need no key.
+const CARTO_KEY = "cb1_5ndr_1_c31717eb1ea67329c8288b3d";
 const HZ_SRC = HELPER_URL ? { pirep: HELPER_URL + "/pirep?id={icao}", tfrList: HELPER_URL + "/tfr/list", tfrShapes: HELPER_URL + "/tfr/shapes" } : { pirep: "", tfrList: "", tfrShapes: "" };
 const TFR_DIRECT = { list: "https://tfr.faa.gov/tfrapi/exportTfrList", shapes: "https://tfr.faa.gov/geoserver/TFR/ows?service=WFS&version=1.1.0&request=GetFeature&typeName=TFR:V_TFR_LOC&maxFeatures=1000&outputFormat=application/json&srsname=EPSG:4326" };
 const hzFill = (u, A) => { const c = aptLL(A) || [0, 0]; return u.replace(/\{icao\}/g, encodeURIComponent(icaoOfA(A))).replace(/\{lat\}/g, c[0].toFixed(4)).replace(/\{lon\}/g, c[1].toFixed(4)); };
@@ -5063,8 +5065,8 @@ const needL = () => window.L ? Promise.resolve() : needJs("leaflet/leaflet.js", 
   .catch(() => needJs(LCDN + "leaflet.js", LCDN + "leaflet.css"));
 const needAS = () => window.G5AIRSPACE ? Promise.resolve() : needJs("airspace.js");
 const FAAT = s => `https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/${s}/MapServer/tile/{z}/{y}/{x}`;
-const BASES = { light: ["Streets", "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap contributors © CARTO" }],
-  dark: ["Dark", "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap contributors © CARTO" }],
+const BASES = { light: ["Streets", CARTO_KEY ? `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}` : "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", CARTO_KEY ? { subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap contributors © CARTO" } : { maxZoom: 19, attribution: "Map © Esri, HERE, Garmin, © OpenStreetMap contributors" }],
+  dark: ["Dark", CARTO_KEY ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}` : "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", CARTO_KEY ? { subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap contributors © CARTO" } : { maxZoom: 16, attribution: "Map © Esri, HERE, Garmin, © OpenStreetMap contributors" }],
   topo: ["Terrain", "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { subdomains: "abc", maxZoom: 17, attribution: "© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)" }],
   sat: ["Satellite photo", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, attribution: "Imagery © Esri, Maxar, Earthstar Geographics" }],
   vfr: ["VFR Sectional", FAAT("VFR_Sectional"), { maxZoom: 14, maxNativeZoom: 12, attribution: "FAA Aeronautical Information Services" }],
@@ -5187,7 +5189,7 @@ function rdrCover(c) { const z = 7, n = 2 ** z, x = (c[1] + 180) / 360 * n * 256
   const tx = Math.floor(x / 256), ty = Math.floor(y / 256), T = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) T.push([tx + i, ty + j]);
   const img = u => T.map(([a, b]) => `<img alt="" loading="lazy" src="${u.replace("{z}", z).replace("{x}", a).replace("{y}", b)}" style="left:${(a - tx) * 256}px;top:${(b - ty) * 256}px">`).join("");
   const ox = x - tx * 256, oy = y - ty * 256, mpp = 156543.03 * Math.cos(c[0] * D2R) / n, r25 = 25 * 1852 / mpp;
-  return `<div class="rdc" data-rdc><div class="rdm" style="left:calc(50% - ${ox.toFixed(0)}px);top:${(59 - oy).toFixed(0)}px">${img("https://a.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}.png")}${RDR_FR.map((f, i) => `<div class="fr${i === RDR_FR.length - 1 ? " on" : ""}">${img(rdrUrl(f).replace(/\.png$/, ".png"))}</div>`).join("")}</div>
+  return `<div class="rdc" data-rdc><div class="rdm" style="left:calc(50% - ${ox.toFixed(0)}px);top:${(59 - oy).toFixed(0)}px">${img(CARTO_KEY ? `https://a.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}.png?key=${CARTO_KEY}` : "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}")}${RDR_FR.map((f, i) => `<div class="fr${i === RDR_FR.length - 1 ? " on" : ""}">${img(rdrUrl(f).replace(/\.png$/, ".png"))}</div>`).join("")}</div>
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="pointer-events:none"></svg><div style="position:absolute;left:calc(50% - ${r25.toFixed(0)}px);top:${(59 - r25).toFixed(0)}px;width:${(2 * r25).toFixed(0)}px;height:${(2 * r25).toFixed(0)}px;border:1.5px dashed rgba(20,50,79,.55);border-radius:50%;pointer-events:none"></div><div style="position:absolute;left:calc(50% - 4px);top:55px;width:8px;height:8px;border-radius:50%;background:#14324f;border:1.5px solid #fff"></div><span class="rt">${hhmm(rdrTime(RDR_FR.length - 1))}</span></div>`; }
 let rdT = null; function rdLoop() { if (rdT) return; let i = RDR_FR.length - 1, hold = 0;
   rdT = setInterval(() => { const C = document.querySelectorAll("[data-rdc]"); if (!C.length) { clearInterval(rdT); rdT = null; return; } if (document.hidden) return;
