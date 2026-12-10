@@ -26,14 +26,14 @@ jobs:
       - name: Install PDF readers
         run: pip install pdfplumber pymupdf
 
-      - name: Build data.js, checks.js, mins.js, msa.js and world.js
+      - name: Build data.js, checks.js, mins.js, msa.js, procs.js, events.js, c7700.js and world.js
         run: python3 build_data.py
 
       - name: Commit if anything changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add data.js checks.js mins.js msa.js world.js mins_cache.json
+          for f in data.js checks.js mins.js msa.js procs.js events.js c7700.js world.js mins_cache.json; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then
             echo "No changes"
           else
