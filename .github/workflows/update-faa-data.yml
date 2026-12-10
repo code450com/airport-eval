@@ -24,7 +24,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install PDF readers
-        run: pip install pdfplumber pymupdf
+        run: pip install pdfplumber pymupdf openpyxl
 
       - name: Build data.js, checks.js, mins.js, msa.js, procs.js, events.js, c7700.js and world.js
         run: python3 build_data.py
@@ -33,7 +33,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          for f in data.js checks.js mins.js msa.js procs.js events.js c7700.js world.js mins_cache.json; do [ -f "$f" ] && git add "$f"; done
+          for f in data.js checks.js mins.js msa.js procs.js events.js c7700.js enroute.js trauma.js acd.json world.js mins_cache.json; do [ -f "$f" ] && git add "$f"; done
+          [ -d reg ] && git add -A reg
           if git diff --cached --quiet; then
             echo "No changes"
           else
