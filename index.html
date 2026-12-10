@@ -956,7 +956,7 @@ async function loadOSM(A, key) {
 }
 
 // ---------- airport diagram ----------
-function diagram(A, an, osm, wt, ov) {
+function diagram(A, an, osm, wt, ov, z) {
   const rw = A.r.map((r, i) => ({ r, a: an[i], e: (r[14] || []).filter(e => e[1] != null && e[2] != null) })).filter(x => x.e.length === 2);
   if (!rw.length) return '<div class="meta">No runway-end coordinates are published for this airport, so no diagram can be drawn.</div>';
   const lat0 = rw.reduce((s, x) => s + x.e[0][1] + x.e[1][1], 0) / (rw.length * 2), lon0 = rw.reduce((s, x) => s + x.e[0][2] + x.e[1][2], 0) / (rw.length * 2);
@@ -975,8 +975,12 @@ function diagram(A, an, osm, wt, ov) {
   const hasE = an.some(a => a && a.ends), W = 560, M = ground.length ? (hasE ? 78 : 40) : (hasE ? 92 : 54);
   const spanX = Math.max(...xs) - Math.min(...xs) || 1, spanY = Math.max(...ys) - Math.min(...ys) || 1;
   const H = ground.length ? Math.round(Math.max(360, Math.min(620, (W - 2 * M) * spanY / spanX + 2 * M))) : 400;
-  const k = Math.min((W - 2 * M) / spanX, (H - 2 * M) / spanY);
-  const ox = W / 2 - (Math.max(...xs) + Math.min(...xs)) / 2 * k, oy = H / 2 - (Math.max(...ys) + Math.min(...ys)) / 2 * k;
+  let k = Math.min((W - 2 * M) / spanX, (H - 2 * M) / spanY);
+  let ox = W / 2 - (Math.max(...xs) + Math.min(...xs)) / 2 * k, oy = H / 2 - (Math.max(...ys) + Math.min(...ys)) / 2 * k;
+  const k0 = k, ox0 = ox, oy0 = oy;
+  // zoom (Steven picked the Hot Spots-level detail, 2026-12-10): z = { x, y, f } in feet around the airport center; strokes stay true width
+  if (z && z.f > 1) { k = k0 * z.f; ox = W / 2 - z.x * k; oy = H / 2 - z.y * k; }
+  const zm = !!(z && z.f > 1), tw60 = 60 * k;
   const T = q => [q[0] * k + ox, q[1] * k + oy];
   const pth = (pts, z) => "M" + pts.map(q => T(q).map(v => v.toFixed(1)).join(",")).join(" L") + (z ? " Z" : "");
   const boxes = [], hit = (b) => boxes.some(c => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]);
@@ -986,8 +990,13 @@ function diagram(A, an, osm, wt, ov) {
     ground.filter(f => f.t.aeroway === "apron").forEach(f => gnd += `<path d="${pth(f.p, 1)}" fill="#e3e7ec" stroke="#cdd4db" stroke-width=".8"/>`);
     ground.filter(f => /terminal|hangar/.test(f.t.aeroway)).forEach(f => gnd += `<path d="${pth(f.p, 1)}" fill="${f.t.aeroway === "terminal" ? "#a3adb8" : "#bcc4cc"}" stroke="#97a1ab" stroke-width=".5"/>`);
     const tw = ground.filter(f => /taxiway|taxilane/.test(f.t.aeroway));
-    tw.forEach(f => { const r = f.t.ref || "", L = lims[r];
-      gnd += `<path d="${pth(f.p)}" fill="none" stroke="${L ? (over(r) ? "#b0614a" : "#d9a441") : "#c6ced6"}" stroke-width="${L ? 5 : f.t.aeroway === "taxiway" ? 3.5 : 2}" stroke-linecap="round" stroke-linejoin="round"/>`; });
+    tw.forEach(f => { const r = f.t.ref || "", L = lims[r], tl0 = f.t.aeroway === "taxilane";
+      gnd += `<path d="${pth(f.p)}" fill="none" stroke="${L ? (over(r) ? "#b0614a" : "#d9a441") : "#c6ced6"}" stroke-width="${Math.max(L ? 5 : tl0 ? 2 : 3.5, (tl0 ? 35 : 60) * k).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`; });
+    // yellow centerlines and hold-short bars once taxiways are wide enough to see (zoomed in)
+    if (tw60 > 5) tw.forEach(f => gnd += `<path d="${pth(f.p)}" fill="none" stroke="#e0ac2b" stroke-width="${tw60 > 14 ? 1.3 : .8}" stroke-linejoin="round"/>`);
+    if (tw60 > 4) rw.forEach(x => { const [a, b] = x.p, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, off = (x.r[2] || 150) / 2 + 90, hl = 45;
+      tw.filter(f => f.t.aeroway === "taxiway").forEach(f => { try { hsX(f.p, [a, b]).forEach(q => [-1, 1].forEach(sg => { const c = [q[0] - uy * off * sg, q[1] + ux * off * sg], c1 = T([c[0] - ux * hl, c[1] - uy * hl]), c2 = T([c[0] + ux * hl, c[1] + uy * hl]);
+        gnd += `<line x1="${c1[0].toFixed(1)}" y1="${c1[1].toFixed(1)}" x2="${c2[0].toFixed(1)}" y2="${c2[1].toFixed(1)}" stroke="#e0ac2b" stroke-width="${Math.max(1.6, 12 * k).toFixed(1)}"/>`; })); } catch (e) {} }); });
     // candidate label spots per taxiway letter, longest segments first
     const byRef = {};
     tw.filter(f => f.t.aeroway === "taxiway" && f.t.ref && f.t.ref.length <= 3).forEach(f => {
@@ -1017,21 +1026,22 @@ function diagram(A, an, osm, wt, ov) {
   const fr = [0.5, 0.3, 0.7, 0.4, 0.6];
   rw.sort((a, b) => b.r[1] - a.r[1]).forEach((x, i) => {
     const [a, b] = x.p.map(T), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
-    const sw = Math.max(7, Math.min(16, x.r[2] * k * 1.4));
+    const sw = zm ? Math.max(7, x.r[2] * k) : Math.max(7, Math.min(16, x.r[2] * k * 1.4));
     g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#1d2733" stroke-width="${sw + 3}" stroke-linecap="butt" opacity=".9"/>`;
     g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${COL[x.a.status]}" stroke-width="${sw}" stroke-linecap="butt"/>`;
     if (x.a.grv) g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#fff" stroke-width="${Math.max(3, sw - 5)}" stroke-dasharray="1.5 3" opacity=".85"/>`;
     if (x.a.classY) g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#fff" stroke-width="2" stroke-dasharray="6 6"/>`;
+    else if (zm && sw > 14) g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#fff" stroke-width="1.4" stroke-dasharray="${Math.max(4, 120 * k).toFixed(1)} ${Math.max(3, 80 * k).toFixed(1)}" opacity=".9"/>`;
     // reserve the runway strip so taxiway letters don't sit on it
     for (let s = 0; s <= L; s += 14) { const px = a[0] + ux * s, py = a[1] + uy * s, h = sw / 2 + 2; boxes.push([px - h, py - h, px + h, py + h]); }
     [[a, -1, x.e[0][0]], [b, 1, x.e[1][0]]].forEach(([q, sgn, id]) => {
       const tx = q[0] + sgn * ux * 20, ty = q[1] + sgn * uy * 20, w = id.length * 8 + 6;
       boxes.push([tx - w / 2, ty - 9, tx + w / 2, ty + 9]);
       lab += `<text x="${tx.toFixed(1)}" y="${(ty + 4).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="800" fill="#14324f" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(id)}</text>`;
-      const el = x.a.ends && x.a.ends[id]; if (el) ereq.push({ tx, ty, sgn, ux, uy, el });
+      const el = !zm && x.a.ends && x.a.ends[id]; if (el) ereq.push({ tx, ty, sgn, ux, uy, el });
     });
     const t = x.a.lab != null ? x.a.lab : short(x.a), w = t.length * 7 + 14, nx = -uy, ny = ux, off = sw / 2 + 14;
-    if (t === "") return;
+    if (t === "" || zm) return;
     // try both sides and several spots along the runway; take the first clear one
     let best = null;
     for (const f of [fr[i % fr.length], 0.5, 0.3, 0.7, 0.2, 0.8]) for (const sd of [1, -1]) {
@@ -1071,7 +1081,7 @@ function diagram(A, an, osm, wt, ov) {
   if (ground.length) placeTwy();
   const north = `<g transform="translate(${nPos[0]},${nPos[1]})"><path d="M0,-18 L7,6 L0,1 L-7,6 Z" fill="#14324f"/><text y="20" text-anchor="middle" font-size="11" font-weight="800" fill="#14324f" stroke="#fff" stroke-width="3" paint-order="stroke">N</text></g>`;
   const scale = `<g transform="translate(${sPos[0].toFixed(1)},${sPos[1]})"><rect width="${bpx.toFixed(1)}" height="5" fill="#14324f"/><text y="-5" font-size="11" fill="#5b6b7a" stroke="#fff" stroke-width="3" paint-order="stroke">${fmt(bar)} ft</text></g>`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Diagram of ${esc(A.n)}, runways colored by ${cust ? "surface" : "G500 result"}"><defs><clipPath id="dclip"><rect width="${W}" height="${H}" rx="10"/></clipPath></defs><rect width="${W}" height="${H}" fill="#f7f9fb" rx="10"/><g clip-path="url(#dclip)">${gnd}</g>${g}${tl}${ov ? ov(ll => T(P([0, ll[0], ll[1]]))) : ""}${chips}${endl}${lab}${north}${scale}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" data-tf="${k0.toFixed(6)},${ox0.toFixed(2)},${oy0.toFixed(2)},${k.toFixed(6)},${ox.toFixed(2)},${oy.toFixed(2)}" role="img" aria-label="Diagram of ${esc(A.n)}, runways colored by ${cust ? "surface" : "G500 result"}"><defs><clipPath id="dclip"><rect width="${W}" height="${H}" rx="10"/></clipPath></defs><rect width="${W}" height="${H}" fill="#f7f9fb" rx="10"/><g clip-path="url(#dclip)">${gnd}</g>${g}${tl}${ov ? ov(ll => T(P([0, ll[0], ll[1]]))) : ""}${chips}${endl}${lab}${north}${scale}</svg>`;
 }
 
 // taxiway weight-limit callout (from the remarks), shown under the diagram
@@ -3151,8 +3161,16 @@ function hzDist(c, rings) { // nm from the airport to the nearest edge, 0 if ins
 }
 const hzDir = (c, rings) => { const P = rings.flat(); if (!P.length) return ""; const [x, y] = hzXY(c, P.reduce((s, p) => s + p[1], 0) / P.length, P.reduce((s, p) => s + p[0], 0) / P.length); return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((Math.atan2(x, y) * 180 / Math.PI) + 360) % 360 / 45) % 8]; };
 // map: shapes [{rings, col, dash, label}], points [{lat, lon, svg(x,y), label}], R nm half-height
+// light map under the TFR / SIGMET / alert / PIREP maps (map review, 2026-12-10): web map tiles placed as SVG images, zoom picked so tiles are never stretched
+function hzBase(c, k, W, H) { try { const cl = Math.cos(c[0] * Math.PI / 180), dpr = Math.min(2, window.devicePixelRatio || 1), z = Math.max(3, Math.min(12, Math.ceil(Math.log2(k * dpr * 21600 * cl / 256)))), n = 2 ** z, ppn = 256 * n / (21600 * cl), sc = k / ppn;
+    const gx = (c[1] + 180) / 360 * 256 * n, sn = Math.sin(c[0] * Math.PI / 180), gy = (.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * 256 * n, X = px => W / 2 + (px - gx) * sc, Y = py => H / 2 + (py - gy) * sc;
+    const t0x = Math.floor((gx - W / 2 / sc) / 256), t1x = Math.floor((gx + W / 2 / sc) / 256), t0y = Math.max(0, Math.floor((gy - H / 2 / sc) / 256)), t1y = Math.min(n - 1, Math.floor((gy + H / 2 / sc) / 256)); if ((t1x - t0x + 1) * (t1y - t0y + 1) > 30) return "";
+    const U = CARTO_KEY ? [`https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png?key=${CARTO_KEY}`] : ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"];
+    let o = `<g opacity=".75" style="pointer-events:none">`; U.forEach(u => { for (let tx = t0x; tx <= t1x; tx++) for (let ty = t0y; ty <= t1y; ty++) { const w = ((tx % n) + n) % n;
+      o += `<image href="${u.replace("{z}", z).replace("{x}", w).replace("{y}", ty)}" x="${X(tx * 256).toFixed(1)}" y="${Y(ty * 256).toFixed(1)}" width="${(256 * sc + .6).toFixed(1)}" height="${(256 * sc + .6).toFixed(1)}" preserveAspectRatio="none"/>`; } }); return o + "</g>"; } catch (e) { return ""; } }
 function hzMap(c, shapes, points, R, ident) { return (svg, W, H) => {
   const cx = W / 2, cy = H / 2, k = (Math.min(W, H) / 2 - 12) / R, P = (la, lo) => { const [x, y] = hzXY(c, la, lo); return [cx + x * k, cy - y * k]; }; let g = `<defs><clipPath id="hzc${ident}"><rect width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#hzc${ident})">`;
+  g += hzBase(c, k, W, H);
   shapes.forEach(s => s.rings.forEach(r => g += `<polygon points="${r.map(([lo, la]) => P(la, lo).map(v => v.toFixed(1)).join(",")).join(" ")}" fill="${s.col}" fill-opacity=".13" stroke="${s.col}" stroke-width="1.5"${s.dash ? ' stroke-dasharray="5 4"' : ""}/>`));
   hzRings2(R).filter(r => r === 25 || r === 50 || R > 60).forEach(r => g += `<circle cx="${cx}" cy="${cy}" r="${r * k}" fill="none" stroke="#9aa5b0" stroke-dasharray="3 4"/>${W > 300 ? `<text x="${cx + r * k * .72 + 4}" y="${cy + r * k * .72}" font-size="11" fill="#5b6b7a">${r} nm</text>` : ""}`);
   if (W > 300) shapes.forEach(s => { if (!s.label || !s.rings[0]) return; const pts = s.rings[0].map(([lo, la]) => P(la, lo)), x = Math.min(Math.max(...pts.map(p => p[0])), W - 10), y = Math.max(Math.min(...pts.map(p => p[1])), 0); g += `<text x="${Math.max(6, Math.min(x, W - 6))}" y="${Math.max(14, y + 14)}" text-anchor="end" font-size="11.5" font-weight="800" fill="${s.col}">${esc(s.label)}</text>`; });
@@ -4133,17 +4151,23 @@ function masterDraw() {
   if (hsOn) leg.push(`<span><i style="background:#fff;border:2.5px solid #e53935;border-radius:50%;width:10px;height:10px"></i>Hot spot (approximate)</span>`);
   if (rsOn) leg.push(`<span><i style="background:repeating-linear-gradient(90deg,#e53935 0 4px,transparent 4px 7px)"></i>RWSL: takeoff hold lights</span><span><i style="background:#e53935;border-radius:50%;width:8px;height:8px"></i>Entrance lights</span><span><i style="background:#fff;border:2px dashed #e53935;border-radius:50%;width:10px;height:10px"></i>Intersection lights</span>`);
   const ovF = hsOn || rsOn ? (small => pj => (rsOn ? rwslSvg(pj, rsM) : "") + (hsOn ? hsSvg(pj, hsP, sel, small) : "")) : null;
-  const svg = diagram(A, an, osm, on("wb") ? MTOW : 0, ovF && ovF(false)).replace(/G500/g, M.name);
+  const svg = diagram(A, an, osm, on("wb") ? MTOW : 0, ovF && ovF(false), box ? mState.zoom : null).replace(/G500/g, M.name);
+  const svgC = box && mState.zoom ? diagram(A, an, osm, on("wb") ? MTOW : 0, ovF && ovF(false)).replace(/G500/g, M.name) : svg;
   const lays = MLAY.concat(hsL.length ? [["hs", "Hot spots"]] : [], rs.on ? [["rwsl", "Runway status lights"]] : []);
-  if (!mBox) { const bw = mState && mState.wind && mState.wind.g && !lightWind(mState.wind.g) ? rwyWindBest(A, mState.wind.g) : null; setAns("dgm", { t: "Diagram", c: (bw && bw.lv) || "n", h: dgmCover(A, svg, on, ap) }); }
+  if (!mBox) { const bw = mState && mState.wind && mState.wind.g && !lightWind(mState.wind.g) ? rwyWindBest(A, mState.wind.g) : null; setAns("dgm", { t: "Diagram", c: (bw && bw.lv) || "n", h: dgmCover(A, svgC, on, ap) }); }
   if (!box) return;
   box.innerHTML = `<div class="mhead"><div><b>${esc(A.n)}</b> <span class="meta">${esc(M.name)}</span></div><div class="mlay">${lays.map(([k, t]) => `<button type="button" data-lay="${k}" aria-pressed="${on(k)}">${t}</button>`).join("")}</div></div>`
-    + `<div class="diag"><div>${svg}</div><div class="legend">${leg.join("")}</div>`
+    + `<div class="mzm"><span class="meta">${mState.zoom ? `Zoomed ${mState.zoom.f}× · tap to zoom more` : "Tap the diagram to zoom in"}</span>${mState.zoom ? `<button type="button" data-mz="out">−</button><button type="button" data-mz="all">Whole airport</button>` : ""}</div><div class="diag"><div class="mzsvg">${svg}</div><div class="legend">${leg.join("")}</div>`
     + `<div class="cap">${on("wb") ? `Runway colors compare ${esc(M.name)} MTOW with the published rating; taxiways with a published weight limit are colored too. ` : ""}${ap && ap.circ.length ? `Circling only: ${esc(ap.circ.join(", "))}. ` : ""}${on("app") && !ap ? "Approach minimums are loading… " : ""}Drawn from FAA runway-end coordinates, true north up${osm && osm.length ? '; taxiways and ramps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' : ""}. Guidance only; verify on the charts. Not for navigation.</div></div>`
     + (rsOn ? `<div class="rwn"><b>Runway status lights at ${esc(icaoOfA(A))}.</b> Red in-pavement lights turn on by themselves when it isn't safe: entrance lights (REL) where taxiways enter the runway, takeoff hold lights (THL) in the takeoff area, intersection lights (RIL) where runways cross. Stop at red lights even with a clearance, and tell ATC. Lights off doesn't mean cleared (AIM 2-1-6).<div class="meta">The FAA lists RWSL by airport, not light by light, so the layer marks where they can be: ${rs.rws.size ? `runway${rs.rws.size > 1 ? "s" : ""} ${esc([...rs.rws].join(", "))} from the Chart Supplement remark` : "every runway entrance, takeoff area and runway crossing"}. Approximate.</div>${rs.rm.length ? `<div class="meta">${rs.rm.map(esc).join("<br>")}</div>` : ""}</div>` : "")
     + (on("hs") && hsP.length ? `<div class="hsl"><div class="hsh">Hot spots <span class="meta">${hsP.length} · FAA hot spot list${D.tpp ? ", d-TPP " + esc(D.tpp) : ""}</span></div>${hsP.map(h => `<div class="hsi${sel === h.n ? " sel" : ""}" data-hs="${h.n}"><span class="hsn">${h.n}</span><span>${esc(h.t)}${h.ll ? "" : ` <em class="meta">(not placed on the map)</em>`}</span></div>`).join("")}<div class="cap">Each circle is placed where the taxiways and runways its description names meet, from OpenStreetMap and FAA data, so it's approximate. The FAA airport diagram shows the exact area.</div></div>` : "")
     + apNtmList(AN, lid);
   apNtmWire(box);
+  // tap-to-zoom on the master diagram: 3x, 9x, 27x around the tapped point (in feet); − steps back, Whole airport resets
+  const zs = box.querySelector(".mzsvg svg"); if (zs) zs.addEventListener("click", e => { if (e.target.closest("[data-apn],[data-hs],[data-hsp],a")) return; const tf = (zs.dataset.tf || "").split(",").map(Number); if (tf.length < 6) return;
+    const r = zs.getBoundingClientRect(), vb = zs.viewBox.baseVal, sx = (e.clientX - r.left) / r.width * vb.width, sy = (e.clientY - r.top) / r.height * vb.height, f0 = (mState.zoom && mState.zoom.f) || 1; if (f0 >= 27) return;
+    mState.zoom = { x: (sx - tf[4]) / tf[3], y: (sy - tf[5]) / tf[3], f: f0 * 3 }; masterDraw(); });
+  box.querySelectorAll("[data-mz]").forEach(b => b.addEventListener("click", () => { const z = mState.zoom; if (!z) return; mState.zoom = b.dataset.mz === "all" || z.f <= 3 ? null : { ...z, f: z.f / 3 }; masterDraw(); }));
   box.querySelectorAll("[data-hs]").forEach(b => b.addEventListener("click", () => { const n = +b.dataset.hs; mState.hsSel = mState.hsSel === n ? null : n; masterDraw(); }));
   box.querySelectorAll("[data-lay]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.lay; mLayers = on(k) ? mLayers.filter(z => z !== k) : [...mLayers, k]; try { localStorage.setItem("mlayers", JSON.stringify(mLayers)); } catch (e) {} masterDraw(); }));
 }
@@ -5110,6 +5134,9 @@ body.has-trip:not(.rtview) #rtsec{display:none}body.rtview #checks>:not(#rtsec):
 .kp-dk{background:#0d1117;color:#e6edf3}.kp-dk .kph{background:#0a0d12;border-bottom:1px solid #222a33}.kp-dk .kpc{background:#161b22;border:1px solid #2a323c}.kp-dk .kpseg button{background:#161b22;color:#c9d4df;border-color:#33404d}.kp-dk .kpseg button.on{background:#2f81f7;color:#fff;border-color:#2f81f7}.kp-dk .kpmu{color:#8b98a5}.kp-dk .kpa{color:#f0b429}.kp-dk .kpr{color:#ff6b5e}.kp-dk .kpg{color:#3fb950}.kp-dk .kpvref{background:#2a1d00;border-color:#6b4c00;color:#f6d88a}.kp-dk .kpmb{background:#232b35}.kp-dk .kpmb .g{background:#3fb950}.kp-dk .kpmb .a{background:#f0b429}.kp-dk .kpmb .r{background:#ff6b5e}
 .kp-nt{background:#000;color:#ff3b30}.kp-nt .kph{background:#000;border-bottom:1px solid #3a0a07}.kp-nt .kpc{background:#0b0000;border:1px solid #3a0a07}.kp-nt .kpseg button{background:#000;color:#c22a20;border-color:#3a0a07}.kp-nt .kpseg button.on{background:#5c0d08;color:#ff6a60}.kp-nt .kpx{color:#ff3b30}.kp-nt .kpmu{color:#a3241c}.kp-nt .kpa{font-style:italic}.kp-nt .kpr{text-decoration:underline}.kp-nt .kpvref{border-color:#5c0d08}.kp-nt .kpmb{background:#1a0302}.kp-nt .kpmb b,.kp-nt .kpmb i{background:#ff3b30}.kp-nt .kpmb .a{background:#a3241c}
 .kp-dy{background:#f3f5f8;color:#0d1b2a}.kp-dy .kph{background:#14324f;color:#fff}.kp-dy .kpc{background:#fff;border:1px solid #d5dde6}.kp-dy .kpseg button{background:#fff;color:#14324f;border-color:#b9c4d0}.kp-dy .kpseg button.on{background:#2f81f7;color:#fff}.kp-dy .kpmu{color:#56677a}.kp-dy .kpa{color:#b26a00}.kp-dy .kpr{color:#c0392b}.kp-dy .kpg{color:#1e7f4f}.kp-dy .kpvref{background:#fff4e0;border-color:#e0a800}.kp-dy .kpmb{background:#e3e8ee}.kp-dy .kpmb .g{background:#1e7f4f}.kp-dy .kpmb .a{background:#e0a800}.kp-dy .kpmb .r{background:#c0392b}
+.ngs{display:flex;height:16px;border-radius:5px;overflow:hidden;margin-top:6px}.ngs.alt{height:7px;margin-top:2px;border-radius:3px}.ngs i{flex:1}.ngs .d{background:#f2c84b}.ngs .t{background:#8fa7c9}.ngs .n{background:#1f2f4a}.ngax{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute);margin-top:2px}.ngn{display:flex;gap:18px;flex-wrap:wrap;margin:4px 0 8px}.ngn div{font-size:12px;color:var(--mute)}.ngn b{display:block;font-size:24px;color:var(--navy)}
+a.tel{color:#1f5fbf;font-weight:700;text-decoration:underline;text-decoration-thickness:1px;white-space:nowrap}
+.mzm{display:flex;align-items:center;gap:6px;margin:4px 0}.mzm button{font:inherit;font-size:12.5px;font-weight:800;border:1.5px solid var(--navy);color:var(--navy);background:#fff;border-radius:14px;padding:2px 10px;cursor:pointer;min-height:0}.mzsvg svg{cursor:zoom-in}
 .tpbar-x{display:none}.tpbar[hidden],.tpopt[hidden],.tptabs[hidden]{display:none}
 .wbarb{font-size:10px;font-weight:800;color:#14324f;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}.wbarb svg{display:block;margin:0 auto}
 .lfl-lbl{background:none;border:0;box-shadow:none;font-weight:800;font-size:11px;color:#14324f;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}.lfl-lbl:before{display:none}.lfl-lbl.sm{font-size:9.5px;padding:0 2px}
@@ -5398,7 +5425,7 @@ const fpCss = document.createElement("style"); fpCss.textContent = `
 document.head.appendChild(fpCss);
 
 function fpCover(R) { const C = fpCourse(R), ok = C.flOk;
-  rtAns("rfp", { t: "", c: ok === false ? "a" : "i", h: `<div class="sunb"><span class="chip ${ok === false ? "a" : "i"}">${fmt(R.dist)} NM · ${C.crsTxt}</span><div class="sbl">${C.east ? "Eastbound: odd" : "Westbound: even"}${isVfr() ? " + 500" : ""}${ok === false ? ` · ${flLbl(R.fl)} is the wrong way` : ok ? ` · ${flLbl(R.fl)} fits` : ""}</div></div>` }); }
+  rtAns("rfp", { t: "", c: ok === false ? "a" : "i", h: `<div class="sunb"><span class="chip ${ok === false ? "a" : "i"}">${fmt(R.dist)} NM · ${C.crsTxt}</span><div class="sbl">${C.east ? "Eastbound: odd" : "Westbound: even"}${isVfr() ? " + 500" : ""}${ok === false ? ` · ${flLbl(R.fl)} is the wrong way` : ok ? ` · ${flLbl(R.fl)} fits` : ""}</div><div class="sbl">${durTxt(R.ete)} en route · ${(() => { try { return nightTxt(nightCalc(R)).replace(/^Night/, "night").replace(/^No night time/, "no night time"); } catch (e) { return ""; } })()}</div></div>` }); }
 // course, direction and the cruise level check (no aircraft performance)
 function fpCourse(R, varTyped) { const mv = varTyped !== "" && varTyped != null && isFinite(+varTyped) ? { v: +varTyped, src: "typed" } : fpVar(R.dep), tc = brgOf(R.dep.c, R.dest.c), mc = mv ? (tc - mv.v + 720) % 360 : null, c = mc == null ? tc : mc, east = c < 180;
   const fl = +R.fl || null, L = isVfr() ? flVfr(east) : fpLevels(east), flOk = fl ? L.includes(fl) : null, near = fl && !flOk ? L.filter(x => Math.abs(x - fl) <= 20).slice(0, 2) : [];
@@ -5507,7 +5534,7 @@ async function routeRefresh() { try { tasDraw(); } catch (e) {} const sec = $("#
   timing(RT);
   $("#rtnote").innerHTML = `${esc(dep.id)} → ${esc(dest.id)} · ${fmt(dist)} NM great circle · ${esc(p.ac)} at ${p.tas} KTAS${p.own.tas ? "" : " (typical; set yours in Customize)"} · ${flLbl(RT.fl)} · departs ${hhmm(etd)}${parseEtd(TR.etd) ? "" : " (now)"}${bad.length ? ` · can't find ${esc(bad.join(", "))}` : ""}`;
   covers(RT); try { fpCover(RT); } catch (e) {} try { etdDraw(); } catch (e) {} altCards(); try { window.fwRefresh && window.fwRefresh(); } catch (e) {} }
-function timing(R) { const gs = Math.max(150, R.p.tas + (R.comp || 0)); R.gs = gs; R.ete = R.dist / gs; R.eta = new Date(+R.etd + R.ete * 36e5);
+function timing(R) { R.NC = null; const gs = Math.max(150, R.p.tas + (R.comp || 0)); R.gs = gs; R.ete = R.dist / gs; R.eta = new Date(+R.etd + R.ete * 36e5);
   R.alts.forEach(a => { a.ete = a.leg / R.p.tas; a.eta = new Date(+R.eta + a.ete * 36e5); }); R.at = along => new Date(+R.etd + along / gs * 36e5); }
 const live = R => R && R.tok === rtTok;
 
@@ -5606,8 +5633,18 @@ async function covers(R) {
   { const l = curLid(); if (l && (l === R.dep.lid || l === R.dest.lid)) [["fal", loadFal], ["tal", loadTal]].filter(([k]) => !tileOff(k)).forEach(([k, f]) => f(D.apts[l], true).then(v => { if (live(R) && curLid() === l) setAns(k, v); }).catch(() => {})); }
 }
 function sunAtTxt(r, t) { const s = sunTimes(t, r.c[0], r.c[1]), day = s.rise && s.set && t >= s.rise && t <= s.set, civ = s.cd && s.ce && t >= s.cd && t <= s.ce; return { s, k: day ? "day" : civ ? "twilight" : "night" }; }
-function sunCover(R) { const a = sunAtTxt(R.dest, R.eta), d = sunAtTxt(R.dep, R.etd);
-  rtAns("rsn", { t: "", c: a.k === "day" && d.k === "day" ? "g" : "i", h: sunb(`<span class="chip ${d.k === "day" ? "g" : d.k === "twilight" ? "a" : "i"}">Depart ${esc(R.dep.id)} ${hhmm(R.etd)} · ${d.k}</span>`, `<span class="chip ${a.k === "day" ? "g" : a.k === "twilight" ? "a" : "i"}">Arrive ${esc(R.dest.id)} ${hhmm(R.eta)} · ${a.k}</span>`, a.s.set ? `sunset at ${esc(R.dest.id)} ${hhmm(a.s.set)}` : "") }); }
+// Night flight time (Steven, 2026-12-10): 14 CFR 1.1 night = end of evening civil twilight to start of morning civil twilight (sun 6° below the horizon),
+// checked minute by minute at the ground point under the aircraft along the great circle. The altitude figure lowers the horizon by the dip (1.76' x sqrt(height in m)); not for logging.
+function nightCalc(R) { if (R.NC) return R.NC; const n = Math.max(1, Math.round(R.ete * 60)), cr = (+R.fl || 410) * 100, e0 = (R.dep.A && R.dep.A.e) || 0, e1 = (R.dest.A && R.dest.A.e) || 0, seg = [];
+  let leg = 0, alt = 0;
+  for (let i = 0; i < n; i++) { const t = new Date(+R.etd + (i + .5) * 6e4), along = Math.min(R.dist, R.gs * (i + .5) / 60), p = gcAt(R.dep.c, R.dest.c, R.dist ? along / R.dist : 0);
+    const h = Math.max(0, Math.min(cr, e0 + 300 * along, e1 + 300 * (R.dist - along))), e = sunElev(t, p[0], p[1]), dip = 1.76 * Math.sqrt(h * .3048) / 60;
+    const k = e < -6 ? "n" : e < -0.833 ? "t" : "d"; seg.push({ k, t, e, h, ka: e < -6 - dip ? "n" : "d" }); if (k === "n") leg++; if (e < -6 - dip) alt++; }
+  const ch = []; seg.forEach((x, i) => { if (i && (x.k === "n") !== (seg[i - 1].k === "n")) ch.push({ t: x.t, on: x.k === "n" }); });
+  return (R.NC = { n, leg, alt, seg, ch, dip: 1.76 * Math.sqrt(cr * .3048) / 60 }); }
+const nightTxt = N => N.leg ? `Night ${durTxt(N.leg / 60)} of ${durTxt(N.n / 60)}` : "No night time";
+function sunCover(R) { const a = sunAtTxt(R.dest, R.eta), d = sunAtTxt(R.dep, R.etd), N = nightCalc(R);
+  rtAns("rsn", { t: "", c: a.k === "day" && d.k === "day" ? "g" : "i", h: sunb(`<span class="chip ${d.k === "day" ? "g" : d.k === "twilight" ? "a" : "i"}">Depart ${esc(R.dep.id)} ${hhmm(R.etd)} · ${d.k}</span>`, `<span class="chip ${a.k === "day" ? "g" : a.k === "twilight" ? "a" : "i"}">Arrive ${esc(R.dest.id)} ${hhmm(R.eta)} · ${a.k}</span>`, [`<b>${nightTxt(N)}</b> to log`, a.s.set ? `sunset at ${esc(R.dest.id)} ${hhmm(a.s.set)}` : ""].filter(Boolean).join(" · ")) });  try { fpCover(R); } catch (e) {} }
 async function times(R) { const L = [["DEP", R.dep, R.etd], ["DEST", R.dest, R.eta], ...R.alts.map((a, i) => [i ? "ALT 2" : "ALT", a, a.eta])];
   const T = await Promise.all(L.map(([, r]) => tafOne(r).catch(() => null))); if (!live(R)) return; R.TAF = {}; L.forEach(([s, r], i) => { R.TAF[r.q] = T[i]; });
   const W = L.map(([s, r, t], i) => ({ s, r, t, w: tafAt(T[i], t) }));
@@ -5802,8 +5839,14 @@ async function openTimes(R, b) { b.innerHTML = `<p class="meta">Reading the TAFs
     + `<div class="meta" style="margin-top:6px">Times from the trip bar's departure time${parseEtd(TR.etd) ? "" : " (now)"} and the estimated time en route.</div>`
     + L.map(([s, r], i) => T[i] ? `<details><summary class="meta">${esc(r.id)} TAF${T[i].near ? " (from " + esc(T[i].near.id) + ")" : ""}</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(T[i].raw)}</pre></details>` : "").join("") + aw; }
 
-function openSun(R, b) { const L = [["Depart", R.dep, R.etd], ["Arrive", R.dest, R.eta], ...R.alts.map(a => ["Alternate", a, a.eta])];
-  b.innerHTML = `<table class="tpt"><thead><tr><th></th><th>Time</th><th>Light</th><th>Sunrise / sunset</th><th>Civil twilight</th></tr></thead><tbody>${L.map(([n, r, t]) => { const a = sunAtTxt(r, t);
+function openSun(R, b) { const L = [["Depart", R.dep, R.etd], ["Arrive", R.dest, R.eta], ...R.alts.map(a => ["Alternate", a, a.eta])], N = nightCalc(R);
+  const strip = `<div class="ngs">${N.seg.map(x => `<i class="${x.k}"></i>`).join("")}</div><div class="ngs alt">${N.seg.map(x => `<i class="${x.ka}"></i>`).join("")}</div><div class="ngax"><span>${esc(R.dep.id)} ${hhmm(R.etd)}</span><span>${esc(R.dest.id)} ${hhmm(R.eta)}</span></div>`;
+  const chg = N.ch.map(c => `${c.on ? "Night begins" : "Night ends"} ${hhmm(c.t)}`).join(" · ");
+  const head = `<div class="ngn"><div><b>${N.leg ? durTxt(N.leg / 60) : "0:00"}</b>night to log</div><div><b>${durTxt(N.n / 60)}</b>flight time</div><div><b>${N.n - N.leg ? durTxt((N.n - N.leg) / 60) : "0:00"}</b>day (incl. twilight)</div></div>`
+    + `<div class="wxsec">YOUR FLIGHT, MINUTE BY MINUTE</div>${strip}<div class="coldkey"><span><i style="background:#f2c84b"></i>Day</span><span><i style="background:#8fa7c9"></i>Civil twilight (logs as day)</span><span><i style="background:#1f2f4a"></i>Night (logs as night)</span><span>Bottom bar: seen from ${flLbl(R.fl)}</span></div>`
+    + `<p class="meta" style="margin:6px 0">${chg ? esc(chg) + ". " : N.leg === N.n ? "Night the whole way. " : N.leg ? "" : "Daylight or twilight the whole way. "}Night per 14 CFR 1.1 (end of evening civil twilight to start of morning civil twilight), checked each minute at the point on the ground under you along the great-circle route, ${durTxt(R.ete)} at ${fmt(R.gs)} kt from ${hhmm(R.etd)}${parseEtd(TR.etd) ? "" : " (now)"}.</p>`
+    + `<div class="flag b"><b>At ${flLbl(R.fl)} the horizon is ${N.dip.toFixed(1)}° lower,</b> so the sun stays up longer: seen from the cockpit, night would be <b>${durTxt(N.alt / 60)}</b>${N.alt !== N.leg ? ` instead of ${durTxt(N.leg / 60)}` : ", the same"}. Log the ${durTxt(N.leg / 60)}: the rule uses civil twilight times, which are figured for the surface. Climb and descent are taken at about 300 ft per NM.</div>`;
+  b.innerHTML = head + `<div class="wxsec">SUN AT EACH AIRPORT</div><table class="tpt"><thead><tr><th></th><th>Time</th><th>Light</th><th>Sunrise / sunset</th><th>Civil twilight</th></tr></thead><tbody>${L.map(([n, r, t]) => { const a = sunAtTxt(r, t);
       return `<tr><td>${n} <b>${esc(r.id)}</b></td><td>${hhmm(t)}</td><td><span class="chip ${a.k === "day" ? "g" : a.k === "twilight" ? "a" : "i"}">${a.k}</span></td><td>${a.s.rise ? hhmm(a.s.rise) : "—"} / ${a.s.set ? hhmm(a.s.set) : "—"}</td><td>${a.s.cd ? hhmm(a.s.cd) : "—"} / ${a.s.ce ? hhmm(a.s.ce) : "—"}</td></tr>`; }).join("")}</tbody></table>`
     + `<div class="meta" style="margin-top:6px">Times in Zulu. Night for logging and currency (14 CFR 1.1) is from the end of evening civil twilight to the start of morning civil twilight. The Time tile shows local times.</div>`; }
 
@@ -6568,6 +6611,20 @@ async function kpDraw(refresh) { const o = document.getElementById("kpp"); if (!
     nt = `<div class="kpk">KEY NOTAMS · ${S.length} OF ${act.length}${F.fold.length ? ` · ${F.fold.length} FOLDED BY YOUR SETTINGS` : ""}${NL.test ? " · TEST DATA" : ""}</div>` + (S.length ? `<ul class="kpntl">${S.map(x => `<li class="${x.k === "stop" ? "kpr" : x.k === "lim" ? "kpa" : ""}">${esc(x.n.raw.replace(/^!?\S+\s+\S+\s+/, "").replace(/\s+/g, " ").slice(0, 120))}</li>`).join("")}</ul>` : `<div class="kpmid kpg">None in effect at ${esc(tl)}</div>`); }
   o.querySelector(".kpb").outerHTML = `<div class="kpb"><div class="kpg3"><div class="kpc kpw" data-kpo="met">${wc}<div class="kpatis">${atis}</div></div><div class="kpc" data-kpo="alm">${alt}</div><div class="kpc" data-kpo="msa">${msa}</div><div class="kpc kp2" data-kpo="apa">${mn}</div></div><div class="kpc kpn" data-kpo="ntm">${nt}</div></div>`
     + `<div class="kpf"><span>Updated ${esc(new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }))} · refreshes every 5 min${"wakeLock" in navigator ? " · screen stays on" : ""}</span><span>${R0.length > 1 ? "Swipe for " + R0.map(x => esc(x[2])).join(" · ") + " · " : ""}tap a card for the full tile</span></div>`; }
+
+// ---- Tap-to-dial (Steven, 2026-12-10): every phone number on the page becomes a tel: link, wherever it shows up (remarks, ATIS phone, FBO, AWOS, 1-800-WX-BRIEF) ----
+(() => { const RX = /(?:\b1[-.\s])?(?:\(\d{3}\)\s?|\b\d{3}[-.\s])\d{3}[-.]\d{4}\b|\b1-800-WX-BRIEF\b/g, SKIP = /^(A|BUTTON|INPUT|TEXTAREA|SELECT|OPTION|SCRIPT|STYLE|SVG|TEXT|TITLE|NOSCRIPT)$/i;
+  const num = m => /WX-BRIEF/.test(m) ? "+18009927433" : "+1" + m.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+  const walk = root => { if (!root || root.nodeType !== 1 || SKIP.test(root.nodeName) || root.closest("a,button,svg,[contenteditable]")) return;
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => { RX.lastIndex = 0; if (!RX.test(n.nodeValue)) return NodeFilter.FILTER_REJECT; for (let p = n.parentElement; p && p !== root.parentElement; p = p.parentElement) if (SKIP.test(p.nodeName) || p.isContentEditable) return NodeFilter.FILTER_REJECT; return NodeFilter.FILTER_ACCEPT; } });
+    const L = []; while (tw.nextNode()) L.push(tw.currentNode);
+    L.forEach(n => { const t = n.nodeValue, f = document.createDocumentFragment(); let i = 0; RX.lastIndex = 0; let m;
+      while ((m = RX.exec(t))) { const d = num(m[0]); if (d.length !== 12) continue; f.append(t.slice(i, m.index)); const a = document.createElement("a"); a.href = "tel:" + d; a.className = "tel"; a.textContent = m[0]; f.append(a); i = m.index + m[0].length; }
+      if (i) { f.append(t.slice(i)); n.replaceWith(f); } }); };
+  let Q = new Set(), sch = false; const flush = () => { sch = false; const S = Q; Q = new Set(); S.forEach(e => { if (e.isConnected) walk(e); }); };
+  new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => { const e = n.nodeType === 1 ? n : n.parentElement; if (e) Q.add(e); })); if (!sch && Q.size) { sch = true; requestAnimationFrame(flush); } }).observe(document.body, { childList: true, subtree: true });
+  walk(document.body);
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[href^='tel:']"); if (a) e.stopPropagation(); }, true); })();
 function tbrOpen(role, k) {
   if (RKEYS.includes(k)) { viewSet("rt"); setTimeout(() => { if (openK !== k) toggleCheck(k); }, 60); return; }
   viewSet("apt"); show(role); setTimeout(() => { if (openK !== k) toggleCheck(k); }, 120); }
