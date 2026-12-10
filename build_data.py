@@ -28,7 +28,7 @@ def current_cycle():
     if not m: raise SystemExit("APT CSV link not found for " + cyc)
     nxt = [d for d in dates if d > cyc]
     t = re.search(r'https?://[^"]+_ATC_CSV\.zip', page)
-    for k in ("FRQ", "AWOS"):
+    for k in ("FRQ", "AWOS", "AWY", "FIX", "NAV"):
         e = re.search(r'https?://[^"]+_' + k + r'_CSV\.zip', page); EXTRA[k] = e.group(0) if e else None
     return cyc, (nxt[0] if nxt else None), m.group(0), (t.group(0) if t else None)
 
@@ -101,10 +101,11 @@ RMK_SETS = {
     "af": re.compile(r"\bARFF\b|CRASH|FIRE RESCUE|\bATNDD\b|\bATTENDED\b|UNATNDD|UNATTENDED|AFTER HOURS|AFTER HRS|CALLOUT|CALL OUT"),
     "hgr": re.compile(r"\bHANGARS?\b|\bHGRS?\b|\bFBO\b|\bFBOS\b|TRANSIENT PARKING|TRAN PRKG|PRKG"),
     "tp": re.compile(r"\bTPA\b|TRAFFIC PATTERN|\bTFC PAT|\bRGT TFC|\bRIGHT TFC|\bRIGHT TRAFFIC|\bLEFT TFC|CALM WI?ND|PREFERENTIAL|\bPREF RWY|RWY USE PROGRAM"),
+    "ph": re.compile(r"(?=.*\b(CLNC|CD|CLEARANCE|ATCT|TWR|TOWER|APCH|TRACON|ARTCC|CTR|GND|FSS)\b)(?=.*\b\d{3}[-. ]\d{3}[-. ]\d{4}\b)"),
     "rsl": re.compile(r"\bRWSL\b|RUNWAY STATUS LIGHT|RWY STATUS LGT|RUNWAY ENTRANCE LIGHT|RWY ENTRANCE LGT|TAKEOFF HOLD LIGHT|TKOF HOLD LGT"),
     "ob": re.compile(r"(?=.*\bRWY)(?=.*\b(OBSTN|OBSTNS|OBST|OBSTRUCTIONS?|TREES?|TOWERS?|POLES?|HILLS?|TERRAIN|ANTENNAS?|BLDGS?|BUILDINGS?|STACKS?|CRANES?|POWERLINES?|PWR LINES?)\b)"),
 }
-CHECK_KEYS = ("cm", "x", "b", "nz", "cr", "af", "hgr", "ob", "tp", "lt", "led", "tr", "gr", "twr", "tz", "gc", "iap", "altp", "alt", "rsl", "to", "hs")
+CHECK_KEYS = ("cm", "x", "b", "nz", "cr", "af", "hgr", "ob", "tp", "lt", "led", "tr", "gr", "twr", "tz", "gc", "iap", "altp", "alt", "rsl", "to", "hs", "hsv", "ph")
 # ---- time zone from state and position (no extra packages; split states use approximate boundaries) ----
 TZ_STATE = {"AL": "America/Chicago", "AR": "America/Chicago", "AZ": "America/Phoenix", "CA": "America/Los_Angeles", "CO": "America/Denver",
     "CT": "America/New_York", "DC": "America/New_York", "DE": "America/New_York", "GA": "America/New_York", "HI": "Pacific/Honolulu",
@@ -260,8 +261,8 @@ def add_altmins(apts, tppcyc):
     print("alternate minimums entries:", n)
 
 # ---- takeoff minimums and (obstacle) departure procedures, and hot spots: text from the d-TPP volume pages ----
-def _pdf_lines(pg, x0=None, x1=None, tol=1.8):
-    ws = [w for w in pg.extract_words(extra_attrs=["size", "upright"], x_tolerance=1.5) if w["upright"] and w["size"] > 3.5
+def _pdf_lines(pg, x0=None, x1=None, tol=1.8, words=None):
+    ws = [w for w in (words if words is not None else pg.extract_words(extra_attrs=["size", "upright"], x_tolerance=1.5)) if w["upright"] and w["size"] > 3.5
           and (x0 is None or w["x0"] >= x0) and (x1 is None or w["x0"] < x1)]
     lines = []
     for w in sorted(ws, key=lambda w: (w["top"], w["x0"])):
@@ -275,6 +276,38 @@ def _pdf_lines(pg, x0=None, x1=None, tol=1.8):
 FOOT = re.compile(r"^(\d{1,2} [A-Z]{3} \d{4} to \d{1,2} [A-Z]{3} \d{4}\s*)+$|^\(?\d{5}\)?(\s+\(?\d{5}\)?)*$|^[A-Z]{2}-\d+$|^TAKEOFF MINIMUMS AND \(OBSTACLE\)|^TAKEOFF MINS$|^[A-Z]\d{0,2}$")
 def _join(L): return re.sub(r"(\w)- (\w)", r"\1-\2", re.sub(r"(?<=[a-z])- (?=[a-z])", "", re.sub(r"\s+", " ", " ".join(L)))).strip()
 
+def _to_words(pg):
+    """Words of a takeoff minimums page without the vertical margin stamp (cycle number / volume, printed one
+    character per line, which pdfplumber returns as a stack of 1-2 character words at one x), plus the x where the
+    right column starts. (2026-12-10: splitting at the page middle sent the ends of long left-column lines,
+    e.g. 'on course.' or 'MSL.', into the right column, and the stamp digits landed inside sentences.)"""
+    ws = [w for w in pg.extract_words(extra_attrs=["size", "upright"], x_tolerance=1.5) if w["upright"] and w["size"] > 3.5]
+    from collections import defaultdict
+    short, long_ = defaultdict(list), defaultdict(int)
+    for w in ws:
+        k = round(w["x0"] / 2)
+        if len(w["text"].strip()) <= 2: short[k].append(w)
+        else: long_[k] += 1
+    drop = set()
+    for k, L in short.items():
+        n = len(L) + len(short.get(k - 1, [])) + len(short.get(k + 1, []))
+        if n >= 4 and not (long_.get(k, 0) + long_.get(k - 1, 0) + long_.get(k + 1, 0)):
+            drop.update(id(w) for w in L + short.get(k - 1, []) + short.get(k + 1, []))
+    ws = [w for w in ws if id(w) not in drop]
+    W = pg.width
+    rows = defaultdict(list)
+    for w in ws: rows[round(w["top"] / 2)].append(w)
+    starts = defaultdict(int)
+    for R in rows.values():
+        R.sort(key=lambda w: w["x0"])
+        for p, w in zip(R, R[1:]):
+            if w["x0"] - p["x1"] > 6 and 0.3 * W < w["x0"] < 0.75 * W: starts[round(w["x0"])] += 1
+    split = W / 2
+    if starts:
+        x, c = max(starts.items(), key=lambda kv: kv[1])
+        if c >= 3: split = x - 1.5
+    return ws, split
+
 REV = re.compile(r"^(ORIG|AMDT)(-?[A-Z0-9]{1,3})?\b")
 TOHEAD = re.compile(r"^(TAKEOFF MINIMUMS AND \(OBSTACLE\)|DIVERSE VECTOR AREA|TAKEOFF MINIMUMS:|DEPARTURE PROCEDURE:|TAKEOFF OBSTACLE NOTES:|NOTE:)")
 def parse_tomins(path):
@@ -287,14 +320,16 @@ def parse_tomins(path):
     out, cur = {}, None
     with pdfplumber.open(path) as pdf:
         for pg in pdf.pages:
-            mid = pg.width / 2
+            ws, mid = _to_words(pg)
             for col in ((None, mid), (mid, None)):
-                L = _pdf_lines(pg, *col)
+                L = _pdf_lines(pg, *col, words=ws)
                 body = [l for l in L if not FOOT.match(l["t"]) or l["t"].startswith("TAKEOFF MINIMUMS AND")]
                 for i, l in enumerate(body):
                     t = l["t"]
                     ahead = [z["t"] for z in body[i + 1:i + 4]]
                     m = re.search(r"\(([A-Z0-9]{3,4})\)\s*$", t)
+                    t = re.sub(r"\s*\bCON['’]T\b\s*", " ", t).strip(); t = re.sub(r"^\(?\d{5}\)?\s+L\d{1,3}\b\s*", "", t).strip()
+                    if not t or re.fullmatch(r"PROCEDURES|L\d{1,3}|\d{5}", t): continue
                     if re.fullmatch(r"(\d{1,2} )?[A-Z]{3} \d{4}( to( \d{1,2}( [A-Z]{3}( \d{4})?)?)?)?|to \d{1,2} [A-Z]{3} \d{4}|TAKEOFF MINS( [A-Z]{2}-\d+)?|L\d{1,3}|(TAKEOFF MINIMUMS )?AND \(OBSTACLE\)( DEPARTURE PROCEDURES)?|DEPARTURE PROCEDURES|TAKEOFF MINIMUMS", t): continue
                     if m and not TOHEAD.match(t) and not REV.match(t) and any(REV.match(a) or TOHEAD.match(a) for a in ahead[:2]):
                         cur = out[m.group(1)] = []; continue
@@ -329,12 +364,14 @@ def add_tomins(apts, tppcyc, top):
     print("takeoff minimums entries:", n)
 
 HS_VOLS = [f"{r}{i}" for r, k in (("NE", 4), ("SE", 4), ("SC", 5), ("NC", 3), ("EC", 3), ("SW", 4), ("NW", 2), ("AK", 4), ("PC", 1)) for i in range(1, k + 1)]
+HS_PAGE = {}  # airport id -> page number in the volume PDF, filled by parse_hotspots
 def parse_hotspots(path):
     """Hot spot pages: 'CITY, ST' / 'AIRPORT NAME (ID)' at the left, 'HS n description' beside or below it."""
     import pdfplumber
     out, cur, hs, mode, pend = {}, None, None, None, []
+    HS_PAGE.clear()
     with pdfplumber.open(path) as pdf:
-        for pg in pdf.pages:
+        for pno, pg in enumerate(pdf.pages, 1):
             ws = [w for w in pg.extract_words(x_tolerance=1.5) if w.get("upright", True)]
             bad = [l["top"] for l in _pdf_lines(pg) if FOOT.match(l["t"])]
             hx = [w["x0"] for i, w in enumerate(ws[:-1]) if w["text"] == "HS" and re.fullmatch(r"\d{1,2}", ws[i + 1]["text"])]
@@ -350,7 +387,7 @@ def parse_hotspots(path):
                 if mode == "name":
                     m = None if h else re.search(r"\(([A-Z0-9]{3,4})\)", t)
                     if m:
-                        cur = out.setdefault(m.group(1), []); cur.extend(pend); pend = []; mode = None; t = t[m.end():].strip()
+                        cur = out.setdefault(m.group(1), []); HS_PAGE.setdefault(m.group(1), pno); cur.extend(pend); pend = []; mode = None; t = t[m.end():].strip()
                         if not t: continue
                         h = re.match(r"^HS ?(\d{1,2})\b[\s.:-]*(.*)$", t)
                     elif h: hs = [int(h.group(1)), [h.group(2)]]; pend.append(hs); continue
@@ -371,7 +408,7 @@ def add_hotspots(apts, tppcyc):
             with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
                 f.write(get(f"https://aeronav.faa.gov/d-tpp/{tppcyc}/{v}HOTSPOT.PDF")); f.flush()
                 for lid, L in parse_hotspots(f.name).items():
-                    if lid in apts: apts[lid]["hs"] = L; n += 1
+                    if lid in apts: apts[lid]["hs"] = L; apts[lid]["hsv"] = [v, HS_PAGE.get(lid, 1)]; n += 1
         except Exception as e:
             print("hot spots", v, "skipped:", e)
     print("airports with hot spots:", n)
@@ -572,11 +609,21 @@ def cifp_open(cyc):
 
 # ---- SIDs, STARs and approaches with their transitions, fixes and navaids, for the NOTAM checker (Steven, 2026-12-10) ----
 # ARINC 424 airport procedure records: section P, subsection D (SID), E (STAR), F (approach); primary records only.
-# procs.js: window.G5P = {cifp, apts: {LID: {D|E|F: {PROC: {TRANS: "FIX FIX NAVAID ..."}}}}}; TRANS "" = common route / final segment.
+# procs.js: window.G5P = {cifp, apts: {LID: {D|E|F: {PROC: {TRANS: "FIX FIX *NAVAID ..."}}}}}, fl, fx; TRANS "" = common route / final segment; "*" marks a recommended navaid.
+def _cifp_ll(la, lo):
+    try:
+        if not la.strip() or not lo.strip(): return None
+        a = int(la[1:3]) + int(la[3:5]) / 60 + int(la[5:9]) / 360000
+        o = int(lo[1:4]) + int(lo[4:6]) / 60 + int(lo[6:10]) / 360000
+        return [round(-a if la[0] == "S" else a, 4), round(-o if lo[0] == "W" else o, 4)]
+    except ValueError: return None
 def add_procs(apts, cyc):
+    """SIDs (D), STARs (E) and approaches (F) per airport: transition -> fixes in flight order; G5P.fl flags (r = RNAV, f = RF legs);
+    G5P.fx = fix/navaid positions used by them (a list of candidates per ident; the page takes the one nearest the airport)."""
     yymmdd, zf, name = cifp_open(cyc)
     icao = {(a.get("i") or ("K" + lid)): lid for lid, a in apts.items()}
-    P = {}
+    P, FL, used = {}, {}, set()
+    MA, mstate = {}, {}  # missed approach legs (after the MAP, waypoint description col 43 = "M"), Steven picked MA1/MA3 2026-12-10
     for ln in io.TextIOWrapper(zf.open(name), encoding="latin-1"):
         if len(ln) < 60 or ln[0] != "S" or ln[4] != "P" or ln[12] not in "DEF" or ln[38] not in "01": continue
         lid = icao.get(ln[6:10].strip())
@@ -585,13 +632,41 @@ def add_procs(apts, cyc):
         if not proc: continue
         fx, nv = ln[29:34].strip(), ln[50:54].strip()
         L = P.setdefault(lid, {}).setdefault(ln[12], {}).setdefault(proc, {}).setdefault(tr, [])
-        for v in (fx, nv):
-            if v and v not in L: L.append(v)
+        if fx and fx not in L: L.append(fx); used.add(fx)
+        if nv and "*" + nv not in L: L.append("*" + nv)  # recommended navaid: for NOTAM matching, not a point on the path
+        if ln[12] == "F" and ln[38] in "01":
+            k = (lid, proc, tr)
+            if ln[42] == "M": mstate[k] = True; MA.setdefault(lid, {})[proc] = [["MAP", fx]]; used.add(fx) if fx else None
+            elif mstate.get(k):
+                def _alt(v):
+                    v = v.strip(); return int(v[2:]) * 100 if v.startswith("FL") and v[2:].isdigit() else int(v) if v.isdigit() else None
+                crs = ln[70:74].strip()
+                MA[lid][proc].append([ln[47:49], fx, ln[43].strip(), int(crs) / 10 if crs.isdigit() else None, ln[74:78].strip(), ln[82].strip(), _alt(ln[84:89]), _alt(ln[89:94]), nv])
+                if fx: used.add(fx)
+                if nv: used.add(nv)
+        f = FL.setdefault(lid, {}).setdefault(ln[12], {}).setdefault(proc, set())
+        if ln[12] in "DE" and ln[19] in "456": f.add("r")
+        if ln[47:49] == "RF": f.add("f")
+    FX = {}
+    for ln in io.TextIOWrapper(zf.open(name), encoding="latin-1"):
+        if len(ln) < 60 or ln[0] != "S": continue
+        sec = ln[4:6]
+        if sec == "EA" or (ln[4] == "P" and ln[12] == "C"):
+            if ln[21] not in "01": continue
+            idn, ll = ln[13:18].strip(), _cifp_ll(ln[32:41], ln[41:51])
+        elif sec in ("D ", "DB") or (ln[4] == "P" and ln[5] == "N"):
+            if ln[21] not in "01": continue
+            idn = ln[13:17].strip(); ll = _cifp_ll(ln[32:41], ln[41:51]) or (sec == "D " and _cifp_ll(ln[55:64], ln[64:74]))
+        else: continue
+        if idn in used and ll:
+            c = FX.setdefault(idn, [])
+            if not any(abs(c0[0] - ll[0]) < .02 and abs(c0[1] - ll[1]) < .02 for c0 in c): c.append(ll)
     out = {lid: {k: {p: {t: " ".join(v) for t, v in T.items()} for p, T in S.items()} for k, S in A.items()} for lid, A in P.items()}
+    fl = {lid: {k: {p: "".join(sorted(v)) for p, v in S.items() if v} for k, S in A.items()} for lid, A in FL.items()}
     with open(os.path.join(HERE, "procs.js"), "w") as f:
-        f.write("window.G5P=" + json.dumps({"cifp": yymmdd, "apts": out}, separators=(",", ":")) + ";\n")
+        f.write("window.G5P=" + json.dumps({"cifp": yymmdd, "apts": out, "fl": fl, "fx": FX, "ma": MA}, separators=(",", ":")) + ";\n")
     n = sum(len(S) for A in out.values() for S in A.values())
-    print(f"procedures: {n} SIDs/STARs/approaches at {len(out)} airports in procs.js")
+    print(f"procedures: {n} SIDs/STARs/approaches at {len(out)} airports, {len(FX)} fix positions in procs.js")
 
 # ---- special events (Steven picked X1, 2026-12-10): FAA Domestic Notices "Major Sporting, Entertainment, and other Events" + "Airshows" -> events.js ----
 DOM_IX = "https://www.faa.gov/air_traffic/publications/domesticnotices/index.html"
@@ -684,6 +759,87 @@ def add_c7700():
     with open(os.path.join(HERE, "c7700.js"), "w") as f:
         f.write("window.G5A=" + json.dumps({"asOf": datetime.date.today().isoformat(), "a": L}, separators=(",", ":")) + ";\n")
     print(f"code7700: {len(L)} articles from {len(menus)} menu pages -> c7700.js")
+
+REG_URL = "https://registry.faa.gov/database/ReleasableAircraft.zip"
+def add_registry():
+    """FAA Releasable Aircraft Database -> reg/m.json (models) + reg/<2 chars>.json (N-number -> [model index, year]).
+    Only the N-number, model code and year are kept: no owner names, addresses or serial numbers."""
+    z = zipfile.ZipFile(io.BytesIO(get(REG_URL)))
+    def rows(name):
+        n = next(x for x in z.namelist() if x.upper().endswith(name))
+        t = z.read(n).decode("latin-1").lstrip("﻿")
+        R = csv.reader(io.StringIO(t)); H = [h.strip().upper().lstrip("﻿") for h in next(R)]
+        for r in R:
+            if len(r) >= len(H) - 1: yield {H[i]: (r[i].strip() if i < len(r) else "") for i in range(len(H))}
+    M, MI = [], {}
+    for r in rows("ACFTREF.TXT"):
+        c = r.get("CODE", "")
+        if not c: continue
+        MI[c] = len(M)
+        M.append([r.get("MFR", ""), r.get("MODEL", ""), r.get("TYPE-ENG", ""), r.get("NO-ENG", "").lstrip("0") or "0", r.get("AC-WEIGHT", "").replace("CLASS ", ""), r.get("TYPE-ACFT", "")])
+    S = {}; n = 0
+    for r in rows("MASTER.TXT"):
+        nn, c = r.get("N-NUMBER", "").upper(), r.get("MFR MDL CODE", "")
+        if not nn or c not in MI: continue
+        eng = r.get("TYPE ENGINE", "")
+        if eng and not M[MI[c]][2]: M[MI[c]][2] = eng
+        yr = r.get("YEAR MFR", "")
+        S.setdefault(nn[:2], {})[nn] = [MI[c], int(yr) if yr.isdigit() else 0]; n += 1
+    if n < 100000: raise RuntimeError(f"only {n} aircraft read")
+    used = sorted({v[0] for sh in S.values() for v in sh.values()}); remap = {o: i for i, o in enumerate(used)}
+    d = os.path.join(HERE, "reg"); os.makedirs(d, exist_ok=True)
+    for f in os.listdir(d):
+        if f.endswith(".json"): os.remove(os.path.join(d, f))
+    with open(os.path.join(d, "m.json"), "w") as f: json.dump({"asOf": datetime.date.today().isoformat(), "m": [M[o] for o in used]}, f, separators=(",", ":"))
+    for k, sh in S.items():
+        with open(os.path.join(d, k + ".json"), "w") as f: json.dump({nn: [remap[v[0]], v[1]] for nn, v in sh.items()}, f, separators=(",", ":"))
+    print(f"registry: {n} aircraft, {len(used)} models, {len(S)} files -> reg/")
+
+ACD_URL = "https://www.faa.gov/airports/engineering/aircraft_char_database/aircraft_data"
+def add_acd():
+    """FAA Aircraft Characteristics Database (public, AC 150/5300-13) -> acd.json: generic numbers per model for the page's
+    "pick a common aircraft" list. Columns are found by header words, so small header changes don't break it."""
+    import openpyxl
+    raw = get(ACD_URL)
+    if raw[:2] != b"PK":  # the page may link to the file instead of serving it
+        h = raw.decode("utf-8", "ignore"); m = re.search(r'href="([^"]+\.xlsx?)"', h, re.I)
+        if not m: raise RuntimeError("no xlsx link found")
+        raw = get(urllib.parse.urljoin(ACD_URL, html.unescape(m.group(1))))
+    wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    ws = max(wb.worksheets, key=lambda w: w.max_row or 0)
+    R = list(ws.iter_rows(values_only=True))
+    hi = next(i for i, r in enumerate(R[:15]) if r and sum(1 for c in r if c and re.search(r"(?i)model|manufacturer|mtow|wingspan", str(c))) >= 3)
+    H = [re.sub(r"\s+", " ", str(c or "")).strip().lower() for c in R[hi]]
+    def col(*pats, nope=None):
+        for i, h in enumerate(H):
+            if all(re.search(p, h) for p in pats) and not (nope and re.search(nope, h)): return i
+        return None
+    C = {"mfr": col(r"manufacturer"), "model": col(r"^model|model$", nope=r"faa|icao"), "icao": col(r"icao"), "cls": col(r"physical class|engine type|physical"),
+         "ne": col(r"engines?", nope=r"class|type"), "aac": col(r"\baac\b|approach category"), "adg": col(r"\badg\b|design group"),
+         "vref": col(r"approach speed|vref"), "span": col(r"wingspan|wing span", nope=r"winglet.*no|w/o"), "mtow": col(r"mtow|max(imum)? take ?off"), "mlw": col(r"malw|mlw|max(imum)? landing")}
+    if C["model"] is None or C["mtow"] is None: raise RuntimeError(f"columns not found: {H}")
+    num = lambda v: (lambda x: int(round(float(x))) if x else 0)(re.sub(r"[^0-9.]", "", str(v)) if v is not None else "")
+    out, seen = [], set()
+    for r in R[hi + 1:]:
+        g = lambda k: (r[C[k]] if C[k] is not None and C[k] < len(r) else None)
+        mfr, model = str(g("mfr") or "").strip(), str(g("model") or "").strip()
+        if not model: continue
+        cl = str(g("cls") or "").lower(); kind = "jet" if "jet" in cl else "pi" if "piston" in cl else "tp" if ("turbo" in cl or "prop" in cl) else ""
+        key = (mfr, model)
+        if key in seen: continue
+        seen.add(key)
+        try: mt = num(g("mtow"))
+        except Exception: mt = 0
+        if not mt: continue
+        def n(k):
+            try: return num(g(k))
+            except Exception: return 0
+        out.append([mfr, model, str(g("icao") or "").strip(), kind, n("ne"), str(g("aac") or "").strip()[:1].upper(), str(g("adg") or "").strip(), n("vref"), float(re.sub(r"[^0-9.]", "", str(g("span") or "")) or 0), mt, n("mlw")])
+    if len(out) < 100: raise RuntimeError(f"only {len(out)} models read")
+    out.sort(key=lambda x: (x[0].lower(), x[1].lower()))
+    with open(os.path.join(HERE, "acd.json"), "w") as f:
+        json.dump({"asOf": datetime.date.today().isoformat(), "cols": ["mfr", "model", "icao", "kind", "engines", "aac", "adg", "vref", "span", "mtow", "mlw"], "a": out}, f, separators=(",", ":"))
+    print(f"aircraft characteristics: {len(out)} models -> acd.json")
 
 def add_msa(apts, cyc):
     yymmdd, zf, name = cifp_open(cyc)
@@ -800,6 +956,87 @@ def build(zbytes, cyc, nxt):
             if links[lid][1]: a["ad"] = links[lid][1]
     return {"cycle": cyc, "next": nxt, "cs_ed": info.get("cs"), "tpp": info.get("tpp"), "apts": apts}
 
+# ---- en route: airway MEA/MOCA and likely Center frequencies (Steven 2026-12-10, "MEA & Center" route tile) -> enroute.js ----
+ARTCC_NAMES = {"ZAB": "Albuquerque", "ZAU": "Chicago", "ZBW": "Boston", "ZDC": "Washington", "ZDV": "Denver", "ZFW": "Fort Worth", "ZHU": "Houston", "ZID": "Indianapolis",
+               "ZJX": "Jacksonville", "ZKC": "Kansas City", "ZLA": "Los Angeles", "ZLC": "Salt Lake City", "ZMA": "Miami", "ZME": "Memphis", "ZMP": "Minneapolis", "ZNY": "New York",
+               "ZOA": "Oakland", "ZOB": "Cleveland", "ZSE": "Seattle", "ZTL": "Atlanta", "ZAN": "Anchorage", "ZHN": "Honolulu", "ZSU": "San Juan"}
+def _zcsv(zb, part):
+    z = zipfile.ZipFile(io.BytesIO(zb)); names = [n for n in z.namelist() if part.upper() in n.upper() and n.lower().endswith(".csv")]
+    if not names: raise ValueError(part + " not in zip")
+    return rows(z, names[0])
+def _g(r, *ks):
+    for k in ks:
+        v = r.get(k)
+        if v not in (None, ""): return v.strip()
+    return ""
+def _alt(v):
+    try: return int(float(v))
+    except Exception: return None
+def add_enroute():
+    if not EXTRA.get("AWY"): print("enroute.js: no AWY file link"); return
+    W, used = {}, set()
+    for r in _zcsv(get(EXTRA["AWY"]), "AWY_SEG_ALT"):
+        a = _g(r, "AWY_ID", "AWY_DESIGNATION"); loc = _g(r, "AWY_LOCATION")
+        if not a or loc not in ("", "C"): continue
+        try: seq = int(float(_g(r, "POINT_SEQ") or 0))
+        except Exception: seq = 0
+        f, t = _g(r, "FROM_POINT"), _g(r, "TO_POINT")
+        if not f: continue
+        W.setdefault(a, []).append((seq, f, t, _alt(_g(r, "MIN_ENROUTE_ALT")), _alt(_g(r, "MIN_OBSTN_CLNC_ALT")), _alt(_g(r, "GPS_MIN_ENROUTE_ALT"))))
+        used.add(f); used.add(t)
+    W = {a: [list(x[1:]) for x in sorted(L)] for a, L in W.items()}
+    P = {}
+    for k, part, idk in (("NAV", "NAV_BASE", ("NAV_ID",)), ("FIX", "FIX_BASE", ("FIX_ID",))):
+        if not EXTRA.get(k): continue
+        try:
+            for r in _zcsv(get(EXTRA[k]), part):
+                i = _g(r, *idk)
+                if not i or (k == "FIX" and i not in used): continue
+                try: P.setdefault(i, [round(float(_g(r, "LAT_DECIMAL")), 4), round(float(_g(r, "LONG_DECIMAL")), 4)])
+                except Exception: pass
+        except Exception as e: print(k, "points not added:", e)
+    S = []
+    try:
+        if EXTRA.get("FRQ"):
+            for r in _zcsv(get(EXTRA["FRQ"]), "FRQ"):
+                ty = _g(r, "FAC_TYPE", "FACILITY_TYPE").upper(); ctr = _g(r, "ARTCC_OR_FSS_ID", "SERVICED_FACILITY").upper()
+                if "RCAG" not in ty and not (ctr.startswith("Z") and "ARTCC" in ty): continue
+                fq = _g(r, "FREQ")
+                try:
+                    if not 118 <= float(fq) < 137: continue
+                except Exception: continue
+                sec = _g(r, "SECTORIZATION", "FREQ_USE").upper()
+                st = "U" if "ULTRA" in sec else "H" if "HIGH" in sec and "LOW" not in sec else "B" if "HIGH" in sec and "LOW" in sec else "L" if "LOW" in sec else "?"
+                try: S.append([ctr, _g(r, "FAC_NAME", "FACILITY"), round(float(_g(r, "LAT_DECIMAL")), 3), round(float(_g(r, "LONG_DECIMAL")), 3), fq, st])
+                except Exception: pass
+    except Exception as e: print("Center frequencies not added:", e)
+    with open(os.path.join(HERE, "enroute.js"), "w") as f:
+        f.write("window.G5R=" + json.dumps({"w": W, "p": P, "s": S, "n": ARTCC_NAMES}, separators=(",", ":")) + ";\n")
+    print(f"enroute.js: {len(W)} airways, {len(P)} points, {len(S)} Center sites")
+
+# ---- trauma centers (Steven 2026-12-10, T1-T4): HIFLD Open Hospitals TRAUMA field; HIFLD Open went offline 2025-08-26, so read the NASA NCCS mirror -> trauma.js ----
+TRAUMA_URL = "https://maps.nccs.nasa.gov/mapping/rest/services/hifld_open/public_health/MapServer"
+def add_trauma():
+    lay = json.loads(get(TRAUMA_URL + "/layers?f=json").decode("utf-8", "ignore"))
+    hid = next((l["id"] for l in lay.get("layers", []) if "HOSPITAL" in l.get("name", "").upper()), 0)
+    out, off = [], 0
+    while True:
+        q = urllib.parse.urlencode({"where": "TRAUMA LIKE 'LEVEL I%' OR TRAUMA LIKE 'LEVEL II%'", "outFields": "NAME,CITY,STATE,TELEPHONE,TRAUMA,HELIPAD,STATUS",
+                                    "returnGeometry": "true", "outSR": "4326", "f": "json", "resultOffset": off, "resultRecordCount": 1000})
+        j = json.loads(get(f"{TRAUMA_URL}/{hid}/query?{q}").decode("utf-8", "ignore")); F = j.get("features", [])
+        for f in F:
+            a, g = f.get("attributes", {}), f.get("geometry") or {}
+            if str(a.get("STATUS", "OPEN")).upper() == "CLOSED" or g.get("x") is None: continue
+            t = str(a.get("TRAUMA", "")).upper(); lv = 1 if re.match(r"LEVEL I\b", t) else 2 if re.match(r"LEVEL II\b", t) else 0
+            if not lv: continue
+            out.append([round(g["y"], 4), round(g["x"], 4), lv, 1 if "PED" in t else 0, str(a.get("NAME", "")).title(), str(a.get("CITY", "")).title(), a.get("STATE", ""), a.get("TELEPHONE", "") or "", 1 if str(a.get("HELIPAD", "")).upper() == "Y" else 0])
+        if len(F) < 1000: break
+        off += 1000
+    if len(out) < 50: raise ValueError(f"only {len(out)} trauma centers; keeping the old file")
+    with open(os.path.join(HERE, "trauma.js"), "w") as f:
+        f.write("window.G5T=" + json.dumps({"src": "HIFLD Open Hospitals (archived copy, NASA NCCS mirror)", "at": datetime.date.today().isoformat(), "h": out}, separators=(",", ":")) + ";\n")
+    print(f"trauma.js: {len(out)} Level I/II trauma centers")
+
 if __name__ == "__main__":
     if "--zip" in sys.argv:
         zp = sys.argv[sys.argv.index("--zip") + 1]
@@ -825,10 +1062,18 @@ if __name__ == "__main__":
         f.write("window.G5X=" + json.dumps({"cycle": data["cycle"], "apts": X}, separators=(",", ":")) + ";\n")
     try: build_world()
     except Exception as e: print("world.js not rebuilt:", e)
+    try: add_enroute()
+    except Exception as e: print("enroute.js not rebuilt:", e)
+    try: add_trauma()
+    except Exception as e: print("trauma.js not rebuilt:", e)
     try: add_events(data["apts"])
     except Exception as e: print("events.js not rebuilt:", e)
     try: add_c7700()
     except Exception as e: print("c7700.js not rebuilt:", e)
+    try: add_registry()
+    except Exception as e: print("reg/ not rebuilt:", e)
+    try: add_acd()
+    except Exception as e: print("acd.json not rebuilt:", e)
     out = os.path.join(HERE, "data.js")
     with open(out, "w") as f:
         f.write("window.G5DATA=" + json.dumps(data, separators=(",", ":")) + ";\n")
