@@ -422,6 +422,7 @@ tr.apnrow td { background: #fffaf0; } tr.apnrow.r td { background: #fff3f2; } .a
 .apnb { font: inherit; background: none; border: 0; padding: 0; min-height: 0; cursor: pointer; }
 .hspfaa { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border: 1.5px solid var(--navy); border-radius: 10px; padding: 7px 10px; margin-top: 8px; background: #f7f9fc; text-decoration: none; color: inherit; }
 .hspfaa b { color: var(--navy); } .hspfaa .go { margin-left: auto; background: var(--navy); color: #fff; font-weight: 800; font-size: 12.5px; border-radius: 8px; padding: 3px 10px; }
+.snl { cursor: pointer; border-bottom: 1.5px dotted currentColor; } .snl:hover { color: #1f6feb; } .kp .snl, .kpid.snl { border-bottom-color: rgba(255,255,255,.5); }
 .dgpb { font: inherit; font-size: 12px; font-weight: 800; color: #1f6feb; background: none; border: 0; padding: 0; margin-top: 4px; cursor: pointer; }
 .tqr { margin: 10px 0 4px; background: #fff; border: 1.5px solid var(--navy); border-radius: 12px; padding: 8px 10px 10px; } .tqr[hidden] { display: none; }
 .tqhd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 8px; } .tqhd > b { color: var(--navy); font-size: 15px; letter-spacing: .03em; } .tqcnt { font-size: 12.5px; font-weight: 700; color: var(--mute); }
@@ -509,6 +510,9 @@ tr.tnsep td { background: #f1ecf8; color: #6b4fa0; font-weight: 800; font-size: 
 .clbar .clt { font-size: 13px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; } .clbar .clb { background: #fff; color: var(--navy); border: 0; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 800; padding: 8px 14px; min-height: 40px; cursor: pointer; }
 .clbot { display: block; width: 100%; margin-top: 10px; background: #f1f3f5; color: var(--navy); border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 15px; font-weight: 800; padding: 12px; min-height: 48px; cursor: pointer; }
 .clbar[hidden], .clbot[hidden] { display: none; }
+#rtpaste { margin: 4px 0 8px; font-size: 13px; } #rtpaste .rsv { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; word-break: break-word; } #rtpaste .rsbad { color: #8a5a00; font-size: 12.5px; margin-top: 2px; }
+#rtpaste .rsed { margin-top: 6px; } #rtpaste textarea { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-monospace, Menlo, monospace; border: 1px solid #d6dde4; border-radius: 9px; padding: 8px; margin-bottom: 6px; }
+
 .clbar .clinfo { background: none; border: 0; color: #fff; opacity: .85; padding: 4px; margin-left: 2px; margin-right: auto; cursor: pointer; display: inline-flex; border-radius: 50%; min-height: 0; } .clbar .clinfo.on { background: #fff; color: var(--navy); opacity: 1; } .clbar .clhd { margin-left: 0; }
 .clbar .clt { flex: none; } #tinfo .tic { background: #fff; color: #1d2a36; border: 1px solid #d6dde4; border-radius: 12px; padding: 10px 12px; font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .tipop { position: absolute; top: calc(100% + 8px); width: 330px; max-width: calc(100vw - 30px); z-index: 30; } .tipop .tic { box-shadow: 0 10px 28px rgba(0,0,0,.18); } .tipop::before { content: ""; position: absolute; left: var(--ax, 16px); top: -6px; width: 12px; height: 12px; background: #fff; border-left: 1px solid #d6dde4; border-top: 1px solid #d6dde4; transform: rotate(45deg); }
@@ -5610,8 +5614,8 @@ a.tel{color:#1f5fbf;font-weight:700;text-decoration:underline;text-decoration-th
 
 // ============================== trip state ==============================
 const TR = { dep: "", dest: "", alt: "", alt2: "", tal: "", etd: "", fl: +PREF.fl || 410, fr: PREF.fr === "vfr" ? "vfr" : "ifr", tab: "dep", tm: "d", eta: "" };
-try { const s = JSON.parse(localStorage.getItem("trip") || "null"); if (s && typeof s === "object") ["dep", "dest", "alt", "alt2", "tal", "etd", "fl", "fr", "tm", "eta", "rp"].forEach(k => { if (s[k] != null) TR[k] = s[k]; }); } catch (e) {}
-const tripSave = () => { try { localStorage.setItem("trip", JSON.stringify({ dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, fl: TR.fl, fr: TR.fr, tm: TR.tm, eta: TR.eta, rp: TR.rp })); } catch (e) {} };
+try { const s = JSON.parse(localStorage.getItem("trip") || "null"); if (s && typeof s === "object") ["dep", "dest", "alt", "alt2", "tal", "etd", "fl", "fr", "tm", "eta", "rp", "rs"].forEach(k => { if (s[k] != null) TR[k] = s[k]; }); } catch (e) {}
+const tripSave = () => { try { localStorage.setItem("trip", JSON.stringify({ dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, fl: TR.fl, fr: TR.fr, tm: TR.tm, eta: TR.eta, rp: TR.rp, rs: TR.rs })); } catch (e) {} };
 // ---- cruise altitudes by direction of flight (14 CFR 91.179 IFR, 91.159 VFR). TR.fl is in hundreds of feet (95 = 9,500 ft).
 // flEast: true = magnetic course 000-179 (odd), false = 180-359 (even), null = no route yet (every level offered).
 let flEast = null;
@@ -5641,8 +5645,8 @@ async function resolve(q) { q = String(q || "").trim().toUpperCase(); if (!q) re
 const form = $("#f"), aBox = form.querySelector(".a"), apt = $("#apt");
 aBox.style.display = "none";
 aBox.insertAdjacentHTML("beforebegin", `<div id="tpw">
-<div class="tpbar"><label>AIRPORT / DEPARTURE<input id="tp-dep" autocomplete="off" spellcheck="false" placeholder="ICAO, IATA, or a name"><button type="button" class="msab" data-msa="dep" hidden></button><button type="button" class="dgb" data-dgb="dep" hidden title="Airport diagram"></button><span class="tpob" data-ob="dep" hidden><button type="button" class="anb" data-anb="dep" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obalt" data-oba="dep" data-obk="t"><i></i>T/O Alt</button></span></label><div class="arr">→</div>
-<label>DESTINATION<input id="tp-dest" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="dest" hidden></button><button type="button" class="dgb" data-dgb="dest" hidden title="Airport diagram"></button><span class="tpob" data-ob="dest" hidden><button type="button" class="anb" data-anb="dest" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obalt" data-oba="dest" data-obk="d"><i></i>Alternate</button></span></label><label><span class="tplh">ALTERNATE<button type="button" class="tpadd2" id="tp-add2" hidden>+ 2nd alternate</button></span><input id="tp-alt" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="alt" hidden></button><button type="button" class="dgb" data-dgb="alt" hidden title="Airport diagram"></button><span class="tpob" data-ob="alt" hidden><button type="button" class="anb" data-anb="alt" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="alt" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">Snapshot</button><button type="button" class="obalt" data-oba="alt" data-obk="m"><i></i>Alt mins</button></span></label>
+<div class="tpbar"><label>AIRPORT / DEPARTURE<input id="tp-dep" autocomplete="off" spellcheck="false" placeholder="ICAO, IATA, or a name"><button type="button" class="msab" data-msa="dep" hidden></button><button type="button" class="dgb" data-dgb="dep" hidden title="Airport diagram"></button><span class="tpob" data-ob="dep" hidden><button type="button" class="anb" data-anb="dep" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="dep" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">Snapshot</button><button type="button" class="obalt" data-oba="dep" data-obk="t"><i></i>T/O Alt</button></span></label><div class="arr">→</div>
+<label>DESTINATION<input id="tp-dest" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="dest" hidden></button><button type="button" class="dgb" data-dgb="dest" hidden title="Airport diagram"></button><span class="tpob" data-ob="dest" hidden><button type="button" class="anb" data-anb="dest" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="dest" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">Snapshot</button><button type="button" class="obalt" data-oba="dest" data-obk="d"><i></i>Alternate</button></span></label><label><span class="tplh">ALTERNATE<button type="button" class="tpadd2" id="tp-add2" hidden>+ 2nd alternate</button></span><input id="tp-alt" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="alt" hidden></button><button type="button" class="dgb" data-dgb="alt" hidden title="Airport diagram"></button><span class="tpob" data-ob="alt" hidden><button type="button" class="anb" data-anb="alt" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="alt" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">Snapshot</button><button type="button" class="obalt" data-oba="alt" data-obk="m"><i></i>Alt mins</button></span></label>
 <button type="button" class="tpadd" id="tp-add">+ 2nd alternate</button></div>
 <div class="tpbar" id="tp-a2row" hidden style="grid-template-columns:1fr 18px 1fr 1fr auto"><span></span><span></span><span></span><label>2ND ALTERNATE<input id="tp-alt2" autocomplete="off" spellcheck="false"><button type="button" class="msab" data-msa="alt2" hidden></button><button type="button" class="dgb" data-dgb="alt2" hidden title="Airport diagram"></button><span class="tpob" data-ob="alt2" hidden><button type="button" class="anb" data-anb="alt2" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="alt2" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">Snapshot</button><button type="button" class="obalt" data-oba="alt2" data-obk="m"><i></i>Alt mins</button></span></label><span></span></div>
 <div class="tpopt" id="tp-opt" hidden><span class="tpo1"><span class="tpseg tptm" title="Type when you leave, or when you need to be there"><button type="button" data-tm="d">Depart</button><button type="button" data-tm="a">Arrive</button></span><label class="tpdt" title="Date (blank = next time it comes up)"><span id="tp-dtl">Today</span><input type="date" id="tp-dt" aria-label="Date"></label><input id="tp-etd" placeholder="now" title="HHMM in the clock picked next to it. Blank means now."> <span class="tpseg tpez"><button type="button" data-ez="l">Local</button><button type="button" data-ez="z">Z</button></span></span><span id="tp-etdx" class="tpx"></span><span class="tpo2"><span class="tpseg tpfr" title="IFR or VFR cruising altitudes"><button type="button" data-fr="ifr">IFR</button><button type="button" data-fr="vfr">VFR</button></span>Cruise <select id="tp-fl">${flOpts()}</select> <span class="tpnw">TAS <input id="tp-tas" type="number" min="100" max="700" inputmode="numeric" style="width:64px" title="True airspeed in knots. Blank uses the typical value for the aircraft."> kt</span></span>
@@ -5875,7 +5879,7 @@ const NEWT = {
 Object.entries(NEWT).forEach(([k, [n, s, c]]) => { CHK[k] = [n, s]; CATOF[k] = c; });
 const tileHtml = k => `<button type="button" class="ckb" data-check="${k}" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(NEWT[k][0])}</span><span class="cks">${esc(NEWT[k][1])}</span><span class="cka" id="ans-${k}"></span><span class="ckx">Show ▾</span></button>`;
 const checksEl = $("#checks"), firstSec = checksEl.querySelector("section.ckcat");
-firstSec.insertAdjacentHTML("beforebegin", `<section class="ckcat" data-cat="rt" id="rtsec" hidden><h3 class="ckcath">Route</h3><div class="rtnote" id="rtnote"></div><div class="ckgrid">${RKEYS.map(tileHtml).join("")}</div><div class="ckpanel" data-panel="rt"></div></section>`);
+firstSec.insertAdjacentHTML("beforebegin", `<section class="ckcat" data-cat="rt" id="rtsec" hidden><h3 class="ckcath">Route</h3><div class="rtnote" id="rtnote"></div><div id="rtpaste"></div><div class="ckgrid">${RKEYS.map(tileHtml).join("")}</div><div class="ckpanel" data-panel="rt"></div></section>`);
 $('[data-cat="wx"] .ckgrid').insertAdjacentHTML("beforeend", tileHtml("wxa"));
 { const tim = $('[data-check="tim"]'); if (tim) tim.insertAdjacentHTML("beforebegin", tileHtml("rad")); else $('[data-cat="now"] .ckgrid').insertAdjacentHTML("beforeend", tileHtml("rad"));
   const alt = $('[data-check="alt"]'); if (alt) alt.insertAdjacentHTML("afterend", tileHtml("fal") + tileHtml("tal")); else $('[data-cat="ap"] .ckgrid').insertAdjacentHTML("beforeend", tileHtml("fal") + tileHtml("tal")); }
@@ -6022,6 +6026,43 @@ function around(c, R, minRw, skip) { const out = []; for (const [lid, A] of Obje
   out.push({ lid, A, c: p, d, id: icaoOfA(A), len: s.len }); } return out.sort((a, b) => a.d - b.d); }
 
 // ============================== route model ==============================
+// ---- Filed route: paste from any planner, and fly the route line (Steven, 2026-12-10) ----
+// rsNorm turns pasted text (ICAO FPL message or item 15, FAA "..", ForeFlight / Garmin / ARINCDirect text, lat/long waypoints)
+// into plain space-separated tokens for TR.rs. meaParse then expands airways and places fixes; the route line feeds the map,
+// MEA, route alerts, ETP, winds, hazards and diverts (rAt / rLine / rXt fall back to the great circle without a route).
+function rsNorm(txt, dep, dest) { let s = String(txt || "").toUpperCase().replace(/\r/g, "\n");
+  const fpl = s.indexOf("(FPL"); if (fpl >= 0) { const f = s.slice(fpl).replace(/\)\s*$/, "").split(/\n?\s*-(?=[A-Z0-9])/); const i15 = f.findIndex(x => /^\s*[NKM]\d{3,4}(F|A|S|M|VFR)\d{0,4}\b/.test(x)); if (i15 >= 0) s = f[i15]; }
+  else { const m = /(?:^|\s|-)([NKM]\d{4}(?:F|A)\d{3}|[NKM]\d{4}(?:S|M)\d{4}|M\d{3}F\d{3})\s/.exec(s); if (m && /-\s*[A-Z]{4}\d{4}/.test(s.slice(m.index))) { s = s.slice(m.index).split(/\n?\s*-(?=[A-Z]{4}\d{4})/)[0]; } }
+  s = s.replace(/\.\./g, " ").replace(/(\w)\.(?=\w)/g, "$1 ").replace(/[,;\n\t]+/g, " ").replace(/->|→|—/g, " ");
+  const out = [], skip = /^(DCT|DIRECT|IFR|VFR|SID|STAR|RTE|ROUTE|T|OAT|GAT|STAY\d*|PLAN|FPL)$/;
+  s.split(/\s+/).forEach(t => { if (!t) return; t = t.replace(/^-+|-+$/g, "").replace(/\/[NKM]\d{3,4}[FASM]\d{3,4}$/, "").replace(/\/.*$/, "").replace(/[^A-Z0-9]/g, "");
+    if (!t || skip.test(t)) return; if (/^[NKM]\d{3,4}(F|A|S|M)\d{3,4}$/.test(t) || /^M\d{3}F\d{3}$/.test(t)) return; // speed/level groups
+    if (/^[A-Z]{4}\d{4}$/.test(t) && out.length) return; // item 16 destination + EET
+    out.push(t); });
+  if (dep && out.length && (out[0] === dep.id || lidOf(out[0]) === dep.lid)) out.shift(); if (dest && out.length) { const z = out[out.length - 1], awy = /^[A-Z]{1,2}\d{1,4}[A-Z]?$/.test(out[out.length - 2] || ""); if (z === dest.id || (z.length === 4 && lidOf(z) === dest.lid) || (!awy && out.length > 1 && lidOf(z) === dest.lid && !(window.G5R && window.G5R.p[z]))) out.pop(); }
+  return out.join(" "); }
+// lat/long waypoint tokens: 4020N07000W, 40N070W, N40W070, N4020W07000, N4020.5W07000.0, ARINC 424 5250N (52N 050W) / 52N50 (52N 150W)
+function llTok(t) { let m = /^(\d{2})(\d{2})?([NS])(\d{3})(\d{2})?([EW])$/.exec(t); if (m) return [(+m[1] + (+m[2] || 0) / 60) * (m[3] === "S" ? -1 : 1), (+m[4] + (+m[5] || 0) / 60) * (m[6] === "W" ? -1 : 1)];
+  m = /^([NS])(\d{2})(\d{2})?(?:\.(\d+))?([EW])(\d{3})(\d{2})?(?:\.(\d+))?$/.exec(t); if (m) return [(+m[2] + ((+m[3] || 0) + (m[4] ? +("." + m[4]) : 0)) / 60) * (m[1] === "S" ? -1 : 1), (+m[6] + ((+m[7] || 0) + (m[8] ? +("." + m[8]) : 0)) / 60) * (m[5] === "W" ? -1 : 1)];
+  const Q = { N: [1, -1], E: [1, 1], S: [-1, 1], W: [-1, -1] }; m = /^(\d{2})(\d{2})([NESW])$/.exec(t); if (m) return [+m[1] * Q[m[3]][0], +m[2] * Q[m[3]][1]];
+  m = /^(\d{2})([NESW])(\d{2})$/.exec(t); if (m) return [+m[1] * Q[m[2]][0], (100 + +m[3]) * Q[m[2]][1]]; return null; }
+window.llTok = llTok; window.rsNorm = rsNorm;
+function rLen(P) { let d = 0; for (let i = 1; i < P.length; i++) d += nmTo(P[i - 1], P[i]); return d; }
+function rAt(R, f) { if (!R.path) return gcAt(R.dep.c, R.dest.c, f); let want = Math.max(0, Math.min(1, f)) * R.dist; const P = R.path;
+  for (let i = 1; i < P.length; i++) { const d = nmTo(P[i - 1], P[i]); if (want <= d || i === P.length - 1) return gcAt(P[i - 1], P[i], d ? Math.min(1, want / d) : 0); want -= d; } return P[P.length - 1].slice(); }
+const rLine = (R, n) => [...Array(n + 1).keys()].map(i => rAt(R, i / n));
+function rXt(R, p) { if (!R.path) return xtOf(p, R.dep.c, R.dest.c, R.dist); let best = null, s0 = 0; const P = R.path;
+  for (let i = 1; i < P.length; i++) { const d = nmTo(P[i - 1], P[i]), x = xtOf(p, P[i - 1], P[i], d); if (!best || x.off < best.off) best = { ...x, along: s0 + x.along }; s0 += d; } return best; }
+function rsBox() { const el = document.getElementById("rtpaste"); if (!el) return; const R = RT, on = el.dataset.open === "1";
+  const bad = R && R.pathBad && R.pathBad.length ? R.pathBad : [];
+  const line = TR.rs ? `<b>Route</b> <span class="rsv">${esc(TR.rs)}</span>${R && R.path ? ` <span class="meta">· ${fmt(Math.round(R.dist))} NM along it (great circle ${fmt(Math.round(R.gcd || R.dist))})</span>` : ` <span class="meta">· drawn as a great circle until the route data loads</span>`}${bad.length ? `<div class="rsbad">Not recognized, skipped: ${bad.map(esc).join(" ")}</div>` : ""}` : `<span class="meta">Flying the great circle.</span>`;
+  el.innerHTML = `<div class="rsl">${line} <button type="button" class="dgpb" data-rsed>${TR.rs ? "Edit route" : "Paste a route from your flight plan"} ›</button></div>`
+    + (on ? `<div class="rsed"><textarea id="rsin" rows="3" placeholder="Paste a route or a whole flight plan: ICAO FPL, item 15 (N0488F410 ...), FAA (KTEB..COATE.Q436...), ForeFlight, Garmin, ARINCDirect, lat/long waypoints (4020N07000W, N40W070)">${esc(TR.rs || "")}</textarea><div class="row" style="gap:8px;align-items:center"><button type="button" class="cfgbtn" data-rsuse>Use route</button>${TR.rs ? `<button type="button" class="dgpb" data-rsclr>Clear (great circle)</button>` : ""}<span class="meta" id="rsprev"></span></div></div>` : "");
+  const ta = el.querySelector("#rsin"); if (ta) { const pv = () => { const n = rsNorm(ta.value, R && R.dep, R && R.dest); el.querySelector("#rsprev").textContent = n ? "Reads as: " + n : ""; }; ta.addEventListener("input", pv); pv(); } }
+document.addEventListener("click", e => { const el = document.getElementById("rtpaste"); if (!el || !el.contains(e.target)) return;
+  if (e.target.closest("[data-rsed]")) { el.dataset.open = el.dataset.open === "1" ? "" : "1"; rsBox(); const t = el.querySelector("#rsin"); if (t) t.focus(); return; }
+  if (e.target.closest("[data-rsuse]")) { TR.rs = rsNorm(el.querySelector("#rsin").value, RT && RT.dep, RT && RT.dest); el.dataset.open = ""; try { tripSave(); } catch (x) {} routeRefresh(); return; }
+  if (e.target.closest("[data-rsclr]")) { TR.rs = ""; el.dataset.open = ""; try { tripSave(); } catch (x) {} routeRefresh(); } });
 let RT = null, rtTok = 0;
 const RC = {}; // cover answers for the route tiles (updateAnswers clears every tile, so they are put back)
 function rtAns(k, v) { RC[k] = v; setAns(k, v); rdotUpd(); }
@@ -6035,16 +6076,18 @@ async function routeRefresh() { try { tasDraw(); } catch (e) {} try { clkDraw();
   const p = perf(), dist = nmTo(dep.c, dest.c), n = Math.max(8, Math.min(120, Math.round(dist / 25))), pts = gcLine(dep.c, dest.c, n), step = dist / n;
   const arrT = isArr() ? parseEtd(TR.eta) : null, etd = arrT ? new Date(+arrT - (dist / Math.max(150, p.tas)) * 36e5) : parseEtd(TR.etd) || new Date(), altR = [alt, alt2].filter(Boolean).map(a => ({ ...a, leg: nmTo(dest.c, a.c) }));
   try { flEast = fpCourse({ dep, dest }).east; } catch (e) { flEast = null; } if (flSnap()) hashSet(); flDraw();
-  RT = { tok, dep, dest, alts: altR, dist, pts, step, p, etd, arr: arrT, fl: +TR.fl || 410, comp: 0, bad }; setTimeout(() => { try { tbrDraw(); } catch (e) {} }, 0);
+  RT = { tok, dep, dest, alts: altR, dist, pts, step, p, etd, arr: arrT, fl: +TR.fl || 410, comp: 0, bad };
+  if (TR.rs) { try { const G = await needR(); try { await needP(); } catch (e) {} if (tok !== rtTok) return; const P = meaParse(RT, G); RT.pathBad = P.bad; if (P.pts.length > 2) { RT.path = P.pts.map(x => x.c); RT.gcd = dist; RT.dist = P.dist; const n2 = Math.max(8, Math.min(160, Math.round(RT.dist / 25))); RT.pts = rLine(RT, n2); RT.step = RT.dist / n2; } } catch (e) {} }
+  setTimeout(() => { try { tbrDraw(); } catch (e) {} }, 0);
   timing(RT);
-  $("#rtnote").innerHTML = `${esc(dep.id)} → ${esc(dest.id)} · ${fmt(dist)} NM great circle · ${esc(p.ac)} at ${p.tas} KTAS${p.own.tas ? "" : " (typical; set yours in Customize)"} · ${flLbl(RT.fl)} · ${arrT ? `in by ${hhmm(arrT)}, leaves ${hhmm(RT.etd)}` : `departs ${hhmm(etd)}${parseEtd(TR.etd) ? "" : " (now)"}`}${bad.length ? ` · can't find ${esc(bad.join(", "))}` : ""}`;
-  covers(RT); try { fpCover(RT); } catch (e) {} try { etdDraw(); } catch (e) {} altCards(); try { window.fwRefresh && window.fwRefresh(); } catch (e) {} }
+  $("#rtnote").innerHTML = `${esc(dep.id)} → ${esc(dest.id)} · ${fmt(Math.round(RT.dist))} NM ${RT.path ? "filed route" : "great circle"} · ${esc(p.ac)} at ${p.tas} KTAS${p.own.tas ? "" : " (typical; set yours in Customize)"} · ${flLbl(RT.fl)} · ${arrT ? `in by ${hhmm(arrT)}, leaves ${hhmm(RT.etd)}` : `departs ${hhmm(etd)}${parseEtd(TR.etd) ? "" : " (now)"}`}${bad.length ? ` · can't find ${esc(bad.join(", "))}` : ""}`;
+  try { rsBox(); } catch (e) {} covers(RT); try { fpCover(RT); } catch (e) {} try { etdDraw(); } catch (e) {} altCards(); try { window.fwRefresh && window.fwRefresh(); } catch (e) {} }
 // ETE (Steven picked E1, 2026-12-10): climb + cruise (winds at cruise) + descent over the great circle plus a routing allowance; taxi out/in make block time.
 // Generic jet rules of thumb, all editable in Customize › Trip and planning. R.etd = block out, R.off = takeoff, R.eta = landing, R.inb = block in.
 const PLAN_DEF = { roc: 2000, csp: 60, dsc: 3, dsp: 70, rtp: 5, txo: 12, txi: 6 };
 const planSet = () => { const o = {}; Object.keys(PLAN_DEF).forEach(k => { const v = PREF[k]; o[k] = v == null || v === "" || isNaN(+v) ? PLAN_DEF[k] : +v; }); o.rte = o.rtp; return o; };
 function timing(R) { R.NC = null; const P = planSet(), tas = R.p.tas, w = R.comp || 0, gs = Math.max(150, tas + w); R.gs = gs;
-  const vfr = typeof isVfr === "function" && isVfr(), D = R.dist * (1 + Math.max(0, P.rtp) / 100), cr = (+R.fl || 410) * 100, e0 = (R.dep.A && R.dep.A.e) || 0, e1 = (R.dest.A && R.dest.A.e) || 0;
+  const vfr = typeof isVfr === "function" && isVfr(), D = R.dist * (1 + (R.path ? 0 : Math.max(0, P.rtp)) / 100), cr = (+R.fl || 410) * 100, e0 = (R.dep.A && R.dep.A.e) || 0, e1 = (R.dest.A && R.dest.A.e) || 0;
   let tc = Math.max(0, cr - e0) / Math.max(300, P.roc) / 60, gsc = Math.max(90, tas * P.csp / 100 + w / 2), dc = gsc * tc;
   let dd = Math.max(0, cr - e1) / 1000 * Math.max(1, P.dsc), gsd = Math.max(90, tas * P.dsp / 100 + w / 2), td = dd / gsd;
   if (dc + dd > D) { const k = D / (dc + dd); dc *= k; dd *= k; tc *= k; td *= k; }
@@ -6076,14 +6119,14 @@ async function windsAt(points, fl) { // points: [{c:[lat,lon], t:Date}]
     const a = uv(p1), b = uv(p2); if (!a || !b) return null; const U = a[0] + (b[0] - a[0]) * w, V = a[1] + (b[1] - a[1]) * w, T = g("temperature", p1) + (g("temperature", p2) - g("temperature", p1)) * w;
     return { u: U, v: V, spd: Math.hypot(U, V), dir: (Math.atan2(-U, -V) * R2D + 360) % 360, t: T, at: ts[k] }; });
   OMW[key] = { at: Date.now(), v }; return v; }
-async function routeWinds(R) { if (R.W) return R.W; const k = 12, P = [...Array(k).keys()].map(i => { const f = (i + .5) / k, c = gcAt(R.dep.c, R.dest.c, f), nx = gcAt(R.dep.c, R.dest.c, Math.min(1, f + .02)); return { c, f, crs: brgOf(c, nx), along: f * R.dist, t: R.at(f * R.dist) }; });
+async function routeWinds(R) { if (R.W) return R.W; const k = 12, P = [...Array(k).keys()].map(i => { const f = (i + .5) / k, c = rAt(R, f), nx = rAt(R, Math.min(1, f + .02)); return { c, f, crs: brgOf(c, nx), along: f * R.dist, t: R.at(f * R.dist) }; });
   const W = await windsAt(P, R.fl); const rows = P.map((p, i) => { const w = W[i]; if (!w) return { ...p }; const comp = w.u * Math.sin(p.crs * D2R) + w.v * Math.cos(p.crs * D2R); return { ...p, w, comp, isa: w.t - isaT(R.fl) }; });
   const ok = rows.filter(r => r.w); if (!ok.length) throw new Error("no winds");
   R.W = { rows, avg: ok.reduce((s, r) => s + r.comp, 0) / ok.length, worst: ok.reduce((m, r) => r.comp < m.comp ? r : m, ok[0]), isa: ok.reduce((s, r) => s + r.isa, 0) / ok.length };
   R.comp = R.W.avg; timing(R); return R.W; }
 
 // hazards near the route
-async function routeHazards(R) { if (R.HZ) return R.HZ; const H = [], errs = [], pts = gcLine(R.dep.c, R.dest.c, Math.max(8, Math.round(R.dist / 20))), step = R.dist / (pts.length - 1), lim = 50;
+async function routeHazards(R) { if (R.HZ) return R.HZ; const H = [], errs = [], pts = rLine(R, Math.max(8, Math.round(R.dist / 20))), step = R.dist / (pts.length - 1), lim = 50;
   try { const J = await nwsGet("https://api.weather.gov/aviation/sigmets"); (J.features || []).forEach(f => { const p = f.properties || {}, rings = hzRings(f.geometry); if (!rings.length) return; if (p.end && new Date(p.end) < Date.now()) return;
       const q = polyToRoute(rings, pts, step); if (q.d > lim) return; const conv = /conv/i.test(p.hazard || "") || /CONVECTIVE/i.test(p.rawAirSigmet || "");
       H.push({ k: "sig", lv: conv ? "r" : "a", t: `${conv ? "Convective SIGMET" : "SIGMET"}${p.sequence ? " " + p.sequence : ""}`, d: q.d, at: q.at, sub: [p.hazard, p.altitudeLow1 != null || p.altitudeHi1 != null ? `${p.altitudeLow1 != null ? flTxt(p.altitudeLow1) : "SFC"}–${p.altitudeHi1 != null ? flTxt(p.altitudeHi1) : "?"}` : "", p.end ? "until " + hhmm(new Date(p.end)) : ""].filter(Boolean).join(" · "), rings, txt: p.rawAirSigmet || "" }); }); } catch (e) { errs.push("SIGMETs"); }
@@ -6095,7 +6138,7 @@ async function routeHazards(R) { if (R.HZ) return R.HZ; const H = [], errs = [],
       Object.values(best).forEach(({ g, rings, q, vt }) => H.push({ k: "gair", lv: "a", t: `G-AIRMET ${String(g.product || "").charAt(0) + String(g.product || "").slice(1).toLowerCase()} · ${String(g.hazard || "").replace(/_/g, " ")}`, d: q.d, at: q.at, sub: [g.base != null || g.top != null ? `${isFinite(+g.base) && g.base !== "" ? flTxt(+g.base) : String(g.base || "SFC")}–${isFinite(+g.top) && g.top !== "" ? flTxt(+g.top) : String(g.top || "?")}` : "", g.due_to || "", vt ? "valid " + hhmm(new Date(vt)) : ""].filter(Boolean).join(" · "), rings })); } catch (e) { errs.push("G-AIRMETs"); }
     try { const la = R.pts.map(p => p[0]), lo = R.pts.map(p => p[1]), b = [Math.min(...la) - 1, Math.min(...lo) - 1.3, Math.max(...la) + 1, Math.max(...lo) + 1.3];
       if (b[2] - b[0] <= 40 && b[3] - b[1] <= 40) { const J = await helper(`/pireps?bbox=${b.map(v => v.toFixed(1)).join(",")}`); (Array.isArray(J) ? J : []).map(pirOf).forEach(p => { if (!isFinite(p.lat) || p.s == null || p.s < 2) return;
-        const x = xtOf([p.lat, p.lon], R.dep.c, R.dest.c, R.dist); if (x.off > lim) return; H.push({ k: "pir", lv: p.s >= 3 ? "r" : "a", t: `PIREP · ${p.t}`, d: x.off, at: x.along, sub: `${flTxt(p.fl)} · ${p.ac || "type ?"} · ${hhmm(new Date(p.at))}`, pt: [p.lat, p.lon], txt: p.raw }); }); } } catch (e) { errs.push("PIREPs"); }
+        const x = rXt(R, [p.lat, p.lon]); if (x.off > lim) return; H.push({ k: "pir", lv: p.s >= 3 ? "r" : "a", t: `PIREP · ${p.t}`, d: x.off, at: x.along, sub: `${flTxt(p.fl)} · ${p.ac || "type ?"} · ${hhmm(new Date(p.at))}`, pt: [p.lat, p.lon], txt: p.raw }); }); } } catch (e) { errs.push("PIREPs"); }
   } else errs.push("G-AIRMETs and PIREPs (helper not set)");
   try { const T = await tfrFetch(); const by = {}; T.G.forEach(f => { const id = tfrId(f.properties) || f.id || ""; (by[id] = by[id] || []).push(...hzRings(f.geometry)); });
     Object.entries(by).forEach(([id, rings]) => { const q = polyToRoute(rings, pts, step); if (q.d <= 25) H.push({ k: "tfr", lv: "n", t: `TFR ${id}`, d: q.d, at: q.at, sub: "read the NOTAM for altitudes and times", rings }); }); } catch (e) { errs.push("TFRs"); }
@@ -6105,9 +6148,9 @@ async function routeHazards(R) { if (R.HZ) return R.HZ; const H = [], errs = [],
 function routeDiv(R) { if (R.DV) return R.DV; const lim = +PREF.divW || 50, out = [], skip = [R.dep.lid, R.dest.lid];
   const la = R.pts.map(p => p[0]), lo = R.pts.map(p => p[1]), B = [Math.min(...la) - 1.2, Math.min(...lo) - 1.6, Math.max(...la) + 1.2, Math.max(...lo) + 1.6];
   for (const [lid, A] of Object.entries(D.apts)) { if (skip.includes(lid)) continue; const p = aptLL(A); if (!p || p[0] < B[0] || p[0] > B[2] || p[1] < B[1] || p[1] > B[3]) continue;
-    const x = xtOf(p, R.dep.c, R.dest.c, R.dist); if (x.off > lim || x.along < 30 || x.along > R.dist - 30) continue; const s = suits(A, +PREF.divRw || 5000); if (!s || !(X(lid).iap || []).length) continue;
+    const x = rXt(R, p); if (x.off > lim || x.along < 30 || x.along > R.dist - 30) continue; const s = suits(A, +PREF.divRw || 5000); if (!s || !(X(lid).iap || []).length) continue;
     out.push({ lid, A, c: p, id: icaoOfA(A), len: s.len, off: x.off, along: x.along, side: x.side }); }
-  if (window.G5W) { for (const a of worldAround(gcAt(R.dep.c, R.dest.c, .5), R.dist / 2 + lim + 30, +PREF.divRw || 5000, skip)) { const x = xtOf(a.c, R.dep.c, R.dest.c, R.dist); if (x.off > lim || x.along < 30 || x.along > R.dist - 30) continue; out.push({ ...a, off: x.off, along: x.along, side: x.side }); } }
+  if (window.G5W) { for (const a of worldAround(rAt(R, .5), R.dist / 2 + lim + 30, +PREF.divRw || 5000, skip)) { const x = rXt(R, a.c); if (x.off > lim || x.along < 30 || x.along > R.dist - 30) continue; out.push({ ...a, off: x.off, along: x.along, side: x.side }); } }
   else if (!R.pts.every(inUS)) { needW().then(() => { if (RT === R) { R.DV = null; routeRefresh(); } }).catch(() => {}); }
   out.sort((a, b) => a.along - b.along);
   // keep the best every ~60 NM so the list stays readable: longest runway in each stretch
@@ -6160,7 +6203,7 @@ function sunAtTxt(r, t) { const s = sunTimes(t, r.c[0], r.c[1]), day = s.rise &&
 // checked minute by minute at the ground point under the aircraft along the great circle. The altitude figure lowers the horizon by the dip (1.76' x sqrt(height in m)); not for logging.
 function nightCalc(R) { if (R.NC) return R.NC; const n = Math.max(1, Math.round(R.ete * 60)), cr = (+R.fl || 410) * 100, e0 = (R.dep.A && R.dep.A.e) || 0, e1 = (R.dest.A && R.dest.A.e) || 0, seg = [];
   let leg = 0, alt = 0;
-  for (let i = 0; i < n; i++) { const t = new Date(+(R.off || R.etd) + (i + .5) * 6e4), along = R.posAt ? R.posAt((i + .5) / 60) : Math.min(R.dist, R.gs * (i + .5) / 60), p = gcAt(R.dep.c, R.dest.c, R.dist ? along / R.dist : 0);
+  for (let i = 0; i < n; i++) { const t = new Date(+(R.off || R.etd) + (i + .5) * 6e4), along = R.posAt ? R.posAt((i + .5) / 60) : Math.min(R.dist, R.gs * (i + .5) / 60), p = rAt(R, R.dist ? along / R.dist : 0);
     const h = Math.max(0, Math.min(cr, e0 + 300 * along, e1 + 300 * (R.dist - along))), e = sunElev(t, p[0], p[1]), dip = 1.76 * Math.sqrt(h * .3048) / 60;
     const k = e < -6 ? "n" : e < -0.833 ? "t" : "d"; seg.push({ k, t, e, h, ka: e < -6 - dip ? "n" : "d" }); if (k === "n") leg++; if (e < -6 - dip) alt++; }
   const ch = []; seg.forEach((x, i) => { if (i && (x.k === "n") !== (seg[i - 1].k === "n")) ch.push({ t: x.t, on: x.k === "n" }); });
@@ -6215,15 +6258,19 @@ async function routeOpen(k) { const R = RT, b = box(); if (!b) return;
 // enroute.js (daily job): G5R = { w: {AWY: [[from, to, MEA, MOCA, GPS MEA]...]}, p: {ID: [lat, lon]}, s: [[ARTCC, site, lat, lon, freq, L|H|B|U]], n: {ZDV: "Denver"} }
 function needR() { if (window.G5R) return Promise.resolve(window.G5R); if (needR.p) return needR.p; return (needR.p = new Promise(ok => { const s = document.createElement("script"); s.src = "enroute.js"; s.onload = () => ok(window.G5R || null); s.onerror = () => { needR.p = null; ok(null); }; document.head.appendChild(s); })); }
 const MEAC = {}; let MEAV = null;
-function meaParse(R, G) { const pos = id => { if (G && G.p[id]) return G.p[id]; const l = lidOf(id), A = l && D.apts[l]; return A ? aptLL(A) : null; };
-  const T = String(TR.rs || "").toUpperCase().replace(/[^A-Z0-9 .\/]/g, " ").split(/\s+/).filter(t => t && t !== "DCT"), pts = [{ id: R.dep.id, c: R.dep.c }], legs = [], bad = [];
-  if (T[0] === R.dep.id || lidOf(T[0] || "") === R.dep.lid) T.shift(); if (T.length && (T[T.length - 1] === R.dest.id || lidOf(T[T.length - 1]) === R.dest.lid)) T.pop();
+function meaParse(R, G) { const pos = id => { if (G && G.p[id]) return G.p[id]; const l = lidOf(id), A = l && D.apts[l]; if (A) return aptLL(A); const ll = llTok(id); if (ll) return ll;
+    const P5 = window.G5P, C = P5 && P5.fx && P5.fx[id], ref = pts.length ? pts[pts.length - 1].c : R.dep.c; if (C && C.length) { let b = null, bd = 450; C.forEach(c => { const d = nmTo(ref, c); if (d < bd) { bd = d; b = c; } }); if (b) return b; } return null; };
+  const procExp = (t, nx) => { const P5 = window.G5P; if (!P5 || !P5.apts) return null; for (const [lid, k] of [[R.dep.lid, "D"], [R.dest.lid, "E"]]) { const X = P5.apts[lid] && P5.apts[lid][k]; if (!X) continue;
+      const name = Object.keys(X).find(n => n === t || (n.length >= 4 && t.length >= 4 && n.slice(0, 4) === t.slice(0, 4) && n.slice(-1) === t.slice(-1))); if (!name) continue; const Tr = X[name], keys = Object.keys(Tr);
+      const com = keys.find(x => x === "ALL" || x === "") || keys.find(x => /^RW/.test(x)), tr = nx && keys.includes(nx) ? nx : null, fx = s => String(Tr[s] || "").split(/\s+/).filter(Boolean);
+      const ids = k === "D" ? [...(com ? fx(com) : []), ...(tr ? fx(tr) : [])] : [...(tr ? fx(tr) : []), ...(com ? fx(com) : [])]; return { ids: ids.filter((x, i) => x !== ids[i - 1]), used: !!tr }; } return null; };
+  const T = rsNorm(TR.rs || "", R.dep, R.dest).split(/\s+/).filter(Boolean), pts = [{ id: R.dep.id, c: R.dep.c }], legs = [], bad = [];
   const leg = (b, x) => { const a = pts[pts.length - 1]; legs.push({ a, b, d: nmTo(a.c, b.c), ...x }); pts.push(b); };
   for (let i = 0; i < T.length; i++) { const t = T[i], W = G && G.w[t];
     if (W && i + 1 < T.length) { const prev = pts[pts.length - 1].id, nx = T[i + 1], seq = [W[0][0], ...W.map(s => s[1])], a = seq.indexOf(prev), b = seq.indexOf(nx);
       if (a >= 0 && b >= 0 && a !== b) { const st = a < b ? 1 : -1; for (let k = a; k !== b; k += st) { const s = W[st > 0 ? k : k - 1], id = seq[k + st], c = pos(id); if (!c) { bad.push(id); continue; } leg({ id, c }, { awy: t, mea: s[2], moca: s[3], gps: s[4] }); } i++; continue; }
       bad.push(t); continue; }
-    if (/\d$/.test(t) && !pos(t)) { bad.push(t); continue; } // SID/STAR names: not expanded
+    if (/\d$/.test(t) && !pos(t)) { const pr = procExp(t, T[i + 1]); if (pr) { pr.ids.forEach(id => { const c = pos(id); if (c && id !== pts[pts.length - 1].id) leg({ id, c }, { proc: t }); }); if (pr.used) i++; continue; } bad.push(t); continue; } // SID/STAR: expanded from procs.js when it has them
     const c = pos(t); if (c) leg({ id: t, c }, {}); else bad.push(t); }
   leg({ id: R.dest.id, c: R.dest.c }, {}); return { pts, legs, bad, dist: legs.reduce((s, l) => s + l.d, 0) }; }
 async function meaData(R) { const key = [R.dep.id, R.dest.id, TR.rs || "", R.fl].join("|"); if (MEAC[key]) return MEAC[key];
@@ -6267,7 +6314,7 @@ async function openMea(R, b) { b.innerHTML = `<p class="meta">Reading airways, t
     + `<h4 style="margin:12px 0 2px">Likely Center frequencies <span class="meta">for ${esc(flLbl(R.fl))} · nearest ${M.cr >= 18000 ? "high" : "low"}-altitude site · not assigned</span></h4>` + meaStrip(M) + `<div class="meta" id="meacd"></div>`
     + `<table class="tpt" style="margin-top:10px"><thead><tr><th>Segment</th><th>MEA</th><th>MOCA</th><th>Direct leg</th><th>Your ${esc(flLbl(R.fl))}</th></tr></thead><tbody>${M.legs.map(l => { const v = l.mea || l.buf, mg = v ? M.cr - v : null; return `<tr><td>${l.awy ? esc(l.awy) + " " : "Direct "}${esc(l.a.id)}–${esc(l.b.id)} <span class="meta">${fmt(Math.round(l.d))} NM</span></td><td>${l.mea ? fmt(l.mea) + (l.gps && l.gps !== l.mea ? ` <span class="meta">GPS ${fmt(l.gps)}</span>` : "") : "—"}</td><td>${l.moca ? fmt(l.moca) : "—"}</td><td>${l.mea ? "" : l.buf ? `≈${fmt(l.buf)} <span class="meta">terrain +2,000, unofficial</span>` : "—"}</td><td>${mg == null ? "—" : `<b style="color:${mg >= 0 ? "#1f7a4d" : "#c62828"}">${mg >= 0 ? "+" + fmt(mg) : fmt(-mg) + " below"}</b>`}</td></tr>`; }).join("")}</tbody></table>`
     + capNote(["MEA and MOCA: FAA NASR airway segments (the higher of the two directions isn't shown separately; check the chart). Direct and GPS legs have no MEA: the amber line is the highest terrain sampled on the line (Open-Meteo elevation) plus 2,000 ft, not an official altitude (§91.177 needs 2,000 ft above the highest obstacle within 4 NM in mountainous areas).", "Center frequencies: FAA NASR remote sites, the nearest one for your altitude band. Sector lines aren't public, so ATC may give you a different frequency.", "SID and STAR names aren't expanded; those legs are drawn direct."]);
-  b.querySelector("#measet").addEventListener("click", () => { TR.rs = b.querySelector("#mears").value.trim().toUpperCase(); try { tripSave(); } catch (e) {} meaCover(R); openMea(R, b); });
+  b.querySelector("#measet").addEventListener("click", async () => { TR.rs = rsNorm(b.querySelector("#mears").value, R.dep, R.dest); try { tripSave(); } catch (e) {} await routeRefresh(); const R2 = RT || R; meaCover(R2); openMea(R2, b); });
   b.querySelectorAll("[data-mcs]").forEach(g => g.addEventListener("click", () => { const c = M.C[+g.dataset.mcs]; b.querySelector("#meacd").textContent = `${c.nm} Center ${c.f} · ${STN[c.st] || ""} site ${c.site}, ${Math.round(c.d)} NM from the route · ${fmt(Math.round(c.s0))}–${fmt(Math.round(c.s1))} NM along · likely, not assigned.`; })); }
 // ---- Route alerts (Steven picked R1, 2026-12-10): one strip of tags atop the Route view + "Route alerts" briefing item; overwater detail with rules and checklist ----
 // Land outlines: Natural Earth 1:50m land (public domain) through the world-atlas package on jsDelivr, loaded the first time a route is drawn.
@@ -6281,11 +6328,12 @@ function landDecode(T) { const tf = T.transform, sc = tf ? tf.scale : [1, 1], tr
   const G = {}; P.forEach(p => p.rs.forEach(r => r.forEach(([x, y]) => { const k = Math.floor(y) + "," + Math.floor(x); (G[k] = G[k] || []).push([y, x]); }))); return { P, G }; }
 const inRing = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
 function onLand(L, c) { const [y, x] = c; for (const p of L.P) { const b = p.bb; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; if (inRing(x, y, p.rs[0]) && !p.rs.slice(1).some(h => inRing(x, y, h))) return true; } return false; }
-function shoreNm(L, c) { const cy = Math.floor(c[0]), cx = Math.floor(c[1]); let best = 1e9; for (let k = 0; k < 14; k++) { for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== k) continue; const V = L.G[(cy + i) + "," + (cx + j)]; if (V) V.forEach(v => { const d = nmTo(c, v); if (d < best) best = d; }); }
-    if (best < (k - 1) * 60 * Math.cos(c[0] * D2R)) break; } return best; }
+function shoreNm(L, c) { const cy = Math.floor(c[0]); let cx = Math.floor(c[1]); let best = Infinity; for (let k = 0; k < 60; k++) { for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== k) continue; let lx = cx + j; if (lx >= 180) lx -= 360; if (lx < -180) lx += 360; const V = L.G[(cy + i) + "," + lx]; if (V) V.forEach(v => { const d = nmTo(c, v); if (d < best) best = d; }); }
+    if (best < (k - 1) * 60 * Math.max(0.2, Math.cos(c[0] * D2R))) break; } return best; } // Infinity = no land within the search; shown as "over 3,000 NM"
+const owNm = d => isFinite(d) ? fmt(Math.round(d)) : "3,000+";
 const OWC = {};
-async function owCalc(R) { const key = R.dep.id + R.dest.id; if (OWC[key]) return OWC[key]; const L = await needLand(); if (!L) return null;
-  const n = Math.max(2, Math.ceil(R.dist / 5)), gs = R.gs || R.p.tas, S = []; for (let i = 0; i <= n; i++) { const s = R.dist * i / n, c = gcAt(R.dep.c, R.dest.c, i / n), w = !onLand(L, c); S.push({ s, c, d: w ? shoreNm(L, c) : 0 }); }
+async function owCalc(R) { const key = R.dep.id + R.dest.id + "|" + (R.path ? TR.rs : ""); if (OWC[key]) return OWC[key]; const L = await needLand(); if (!L) return null;
+  const n = Math.max(2, Math.ceil(R.dist / 5)), gs = R.gs || R.p.tas, S = []; for (let i = 0; i <= n; i++) { const s = R.dist * i / n, c = rAt(R, i / n), w = !onLand(L, c); S.push({ s, c, d: w ? shoreNm(L, c) : 0 }); }
   const lim = Math.min(100, gs / 2), span = th => { let a = null, b = null, tot = 0; S.forEach((p, i) => { if (p.d > th) { if (a == null) a = p.s; b = p.s; if (i) tot += p.s - S[i - 1].s; } }); return a == null ? null : { a, b, tot }; };
   const mx = S.reduce((m, p) => p.d > m.d ? p : m, S[0]); return (OWC[key] = { S, mx, gs, lim, s50: span(50), sB: span(lim) }); }
 function owRules(O) { const part = String(PREF.toRule || "91"), kind = PREF.kind || "jet", L = [];
@@ -6300,7 +6348,7 @@ const RA = { L: [], tok: 0, open: -1 };
 async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d) => L.push({ lv, t, d });
   const [O, Z, S] = await Promise.all([owCalc(R).catch(() => null), routeHazards(R).catch(() => null), (async () => { try { const A = D.apts[R.dest.lid]; return A ? await sunCtx(A, R.dest.lid) : null; } catch (e) { return null; } })()]);
   if (tok !== RA.tok || !live(R)) return;
-  if (O && O.s50) { const red = O.sB || String(PREF.toRule || "91") !== "91"; push(red ? "r" : "a", `OVERWATER ${fmt(Math.round(O.mx.d))} NM · ${red ? "rafts, vests, signaling" : "vests"}`, () => owDetail(R, O)); }
+  if (O && O.s50) { const red = O.sB || String(PREF.toRule || "91") !== "91"; push(red ? "r" : "a", `OVERWATER ${owNm(O.mx.d)} NM · ${red ? "rafts, vests, signaling" : "vests"}`, () => owDetail(R, O)); }
   const nw = [R.dep, R.dest].filter(r => r.A ? r.A.world : (D.apts[r.lid] || {}).world); if (nw.length) push("r", "BORDER · eAPIS + customs", () => `<p>${nw.map(r => esc(r.id)).join(" and ")} ${nw.length > 1 ? "are" : "is"} outside the U.S. Private aircraft: eAPIS manifests at least 60 minutes before departure (19 CFR 122.22), CBP arrival or departure notice, and the other country's entry rules. Crossing an ADIZ needs an IFR or DVFR flight plan, an operating transponder and two-way radio (14 CFR 99).</p><p><a class="dgpb" href="https://eapis.cbp.dhs.gov/" target="_blank" rel="noopener">eAPIS ›</a> <a class="dgpb" href="https://www.cbp.gov/contact/ports" target="_blank" rel="noopener">CBP ports ›</a></p>`);
   try { const V = routeDiv(R), pts = [0, ...V.map(a => a.along), R.dist].sort((a, b) => a - b); let g = 0, ga = 0; for (let i = 1; i < pts.length; i++) if (pts[i] - pts[i - 1] > g) { g = pts[i] - pts[i - 1]; ga = pts[i - 1]; } const mn = g / (R.gs || R.p.tas) * 60;
     if (mn > 60) push("a", `NO SUITABLE AIRPORT ${Math.round(mn)} MIN`, () => `<p>From ${fmt(Math.round(ga))} to ${fmt(Math.round(ga + g))} NM along the route there's no divert airport within ${+PREF.divW || 50} NM that meets your settings (runway ${fmt(+PREF.divRw || 5000)} ft, instrument approach): about <b>${Math.round(mn)} min</b>. See the ETP tile for the equal time point between the airports on each side.</p>`); } catch (e) {}
@@ -6309,16 +6357,14 @@ async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d) =>
     if (tb.length) push(tb.some(h => h.lv === "r") ? "r" : "a", `TURBULENCE · ${tb.length}`, () => `<ul>${tb.slice(0, 5).map(h => `<li>${esc(h.t)}${h.sub ? " · " + esc(h.sub) : ""}</li>`).join("")}</ul>`); }
   const ci = RC.rci; if (ci && (ci.c === "r" || ci.c === "a")) push(ci.c, "ICING · see Clouds & Icing", () => `<p>The Clouds & Icing tile flags icing on your climb, cruise or descent. Open it on the Route view for the cross-section.</p>`);
   const M = MEAV && MEAV.dep === R.dep.id && MEAV.dest === R.dest.id ? MEAV : null, te = M ? Math.max(0, ...M.S.filter(p => p.e != null).map(p => p.e)) : 0;
-  if (te > 8000) push("a", `HIGH TERRAIN ${fmt(Math.round(te / 100) * 100)} FT`, () => `<p>Highest terrain sampled on the line: about ${fmt(Math.round(te / 100) * 100)} ft. Plan the depressurization and one-engine drift-down against the MEAs (MEA & Center tile) and the terrain; off airways in designated mountainous areas, 2,000 ft above the highest obstacle within 4 NM (§91.177).</p>`);
-  const fl = +R.fl || 0; if (fl > 250) push("b", fl > 350 ? "O₂ · above FL350 mask rule" : "O₂ · above FL250", () => `<p>Above FL250: at least a 10-minute oxygen supply for each occupant for a descent after losing pressurization. Above FL350: one pilot at the controls wears and uses a sealed mask, unless two pilots are at the controls with quick-donning masks (at or below FL410); if one pilot leaves the controls, the other wears the mask. (§91.211(b))</p>`);
-  if (fl >= 290 && fl <= 410) push("b", "RVSM · FL290–410", () => `<p>RVSM airspace: you need RVSM authorization (operator and aircraft) to fly FL290–FL410. Oceanic and high-level routes may also need RNP or datalink approvals; check your profile and the route.</p>`);
-  if (S && S.days && S.days[0]) { const d = S.days.find(x => x.set && +x.set > +R.etd) || S.days[0]; if (d.set && +d.set > +R.etd && +d.set < +R.eta) push("b", `SUNSET AT ${R.dest.id} BEFORE ETA`, () => `<p>Sunset at ${esc(R.dest.id)} ${esc(tmZ(d.set))}${d.ce ? `, civil twilight ends ${esc(tmZ(d.ce))}` : ""}. Your ETA is ${esc(tmZ(R.eta))}.</p>`); }
+  // HIGH TERRAIN and SUNSET chips removed (Steven, 2026-12-10)
+  const fl = +R.fl || 0; // O₂ and RVSM chips removed (Steven: routine on nearly every jet flight, 2026-12-10)
   RA.L = L; RA.R = R; raDraw(); }
 function raDraw() { let el = document.getElementById("ralst"); const n = document.getElementById("rtnote"); if (!n) return; if (!el) { n.insertAdjacentHTML("afterend", `<div id="ralst" class="ralst"></div><div id="raldet" class="raldet" hidden></div>`); el = document.getElementById("ralst");
     el.addEventListener("click", e => { const t = e.target.closest("[data-ral]"); if (!t) return; const i = +t.dataset.ral, d = document.getElementById("raldet"); if (RA.open === i && !d.hidden) { d.hidden = true; RA.open = -1; return; } RA.open = i; d.hidden = false; d.innerHTML = RA.L[i].d(); owWire(d); }); }
   el.innerHTML = RA.L.length ? `<span class="ralk">ROUTE ALERTS</span>${RA.L.map((x, i) => `<button type="button" class="ra ${x.lv}" data-ral="${i}">${esc(x.t)}</button>`).join("")}` : `<span class="ralk">ROUTE ALERTS</span><span class="meta">None found for this route</span>`; }
 function owDetail(R, O) { const rows = owRules(O), ck = (() => { try { return JSON.parse(localStorage.getItem("owChk") || "{}")[R.dep.id + R.dest.id] || []; } catch (e) { return []; } })(), tm = O.sB ? Math.round(O.sB.tot / O.gs * 60) : 0;
-  return `<div class="ralg"><div><div class="xpk">THIS ROUTE</div><div style="font-size:24px;font-weight:900;color:#c62828">${fmt(Math.round(O.mx.d))} NM from shore</div><div>farthest point ${fmt(Math.round(O.mx.s))} NM along · beyond 50 NM for ${fmt(Math.round(O.s50.tot))} NM${O.sB ? ` · beyond ${fmt(Math.round(O.lim))} NM for about ${tm} min (${fmt(Math.round(O.sB.a))}–${fmt(Math.round(O.sB.b))} NM along)` : ""}</div>
+  return `<div class="ralg"><div><div class="xpk">THIS ROUTE</div><div style="font-size:24px;font-weight:900;color:#c62828">${owNm(O.mx.d)} NM from shore</div><div>farthest point ${fmt(Math.round(O.mx.s))} NM along · beyond 50 NM for ${fmt(Math.round(O.s50.tot))} NM${O.sB ? ` · beyond ${fmt(Math.round(O.lim))} NM for about ${tm} min (${fmt(Math.round(O.sB.a))}–${fmt(Math.round(O.sB.b))} NM along)` : ""}</div>
     <p style="margin:8px 0 2px"><b>Rules for Part ${esc(String(PREF.toRule || "91"))}, ${PREF.kind === "pi" ? "piston" : PREF.kind === "tp" ? "turboprop" : "jet"}</b> <span class="meta">(operating rule = your "Takeoff alternate rule" in Customize › Trip and planning)</span>:</p><table class="xpt"><tr><th>Rule</th><th>When</th><th>You</th><th>Needs</th></tr>${rows.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td><span class="chip ${r[2]}">${r[2] === "r" ? "yes" : r[2] === "g" ? "no" : "n/a"}</span>${r[4] ? `<div class="meta">${r[4]}</div>` : ""}</td><td>${r[3]}</td></tr>`).join("")}</table>
     <p class="meta">Shore distance from Natural Earth 1:50m land outlines (public domain), every 5 NM on the great circle; large lakes count as land. Read the rules in full (§91.509(c), (d) and (f) have exceptions). Reference aid.</p></div>
     <div><div class="xpk">CHECKLIST</div>${OW_CHK.map((t, i) => `<label class="owck"><input type="checkbox" data-owck="${i}"${ck.includes(i) ? " checked" : ""}> ${esc(t)}</label>`).join("")}</div></div>`; }
@@ -6388,7 +6434,7 @@ async function wxGrid(k, hr) { const M = await wxMan(), P = M[k]; if (!P || !P.h
   return WXGC[h.grid]; }
 const gridAt = (g, c, l) => { if (!g) return null; const i = Math.round((c[1] - g.lon0) / g.d), j = Math.round((c[0] - g.lat0) / g.d); if (i < 0 || j < 0 || i >= g.nx || j >= g.ny) return null; const v = g.u[l * g.ny * g.nx + j * g.nx + i]; return v === 255 ? null : v; };
 async function routeProfile(R) { if (R.PF) return R.PF;
-  const k = 18, P = [...Array(k).keys()].map(i => { const f = i / (k - 1), along = f * R.dist; return { f, along, c: gcAt(R.dep.c, R.dest.c, Math.min(.999, Math.max(.001, f))), t: R.at(along) }; });
+  const k = 18, P = [...Array(k).keys()].map(i => { const f = i / (k - 1), along = f * R.dist; return { f, along, c: rAt(R, Math.min(.999, Math.max(.001, f))), t: R.at(along) }; });
   const vars = PLV.flatMap(p => [`cloud_cover_${p}hPa`, `temperature_${p}hPa`, `geopotential_height_${p}hPa`]).concat(["freezing_level_height"]).join(",");
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${P.map(p => p.c[0].toFixed(2)).join(",")}&longitude=${P.map(p => p.c[1].toFixed(2)).join(",")}&hourly=${vars}&forecast_days=3&timezone=UTC`;
   const r = await fetch(u); if (!r.ok) throw new Error("open-meteo " + r.status); let j = await r.json(); if (!Array.isArray(j)) j = [j];
@@ -6409,7 +6455,7 @@ async function routeProfile(R) { if (R.PF) return R.PF;
     if (a && b) { const w = (p.alt - a.z) / ((b.z - a.z) || 1); p.cc = Math.max(a.cc || 0, b.cc || 0); p.tc = a.t + (b.t - a.t) * w; } else if (L0.length) { const q = p.alt < L0[0].z ? L0[0] : L0[L0.length - 1]; p.cc = q.cc; p.tc = q.t; }
     p.rule = p.cc >= 50 && p.tc != null && p.tc <= 0 && p.tc >= -20; });
   // a finer walk along the path (every ~10 NM) for the icing and turbulence the aircraft would fly through
-  const W = [...Array(Math.max(20, Math.min(400, Math.round(R.dist / 10))) + 1).keys()].map((i, _, A) => { const along = R.dist * i / (A.length - 1), c = gcAt(R.dep.c, R.dest.c, Math.min(.999, Math.max(.001, along / R.dist))), a = alt(along);
+  const W = [...Array(Math.max(20, Math.min(400, Math.round(R.dist / 10))) + 1).keys()].map((i, _, A) => { const along = R.dist * i / (A.length - 1), c = rAt(R, Math.min(.999, Math.max(.001, along / R.dist))), a = alt(along);
     return { along, alt: a, c, iceAt: GI ? gridAt(GI, c, lvIdx(GI, a)) : null, turbAt: GT ? gridAt(GT, c, lvIdx(GT, a)) : null }; });
   R.PF = { P, W, GI, GT, top, eD, eA }; return R.PF; }
 const ICEN = ["None", "Trace", "Light", "Moderate", "Heavy"], edrLv = v => v == null ? 0 : v >= 34 ? 3 : v >= 22 ? 2 : v >= 15 ? 1 : 0, TURN = ["None", "Light", "Moderate", "Severe"];
@@ -6660,7 +6706,7 @@ async function artccLayer(c) { await needAS(); const G = L.layerGroup();
     L.marker([la, lo], { icon: L.divIcon({ className: "lfl-lbl", html: esc(us ? id.replace(/^K/, "") : id), iconSize: [44, 14], iconAnchor: [22, 7] }), interactive: false }).addTo(G); });
   return G; }
 function apMark(r, col, lab) { return L.circleMarker(r.c, { radius: 7, color: "#fff", weight: 2, fillColor: col, fillOpacity: 1 }).bindTooltip(`${lab} ${r.id}`, { permanent: true, direction: "right", className: "lfl-lbl" }).on("click", () => dgmPop(r.lid || lidOf(r.id), tripDgList())); }
-function routeLayer(R) { const G = L.layerGroup(); L.polyline(gcLine(R.dep.c, R.dest.c, 64), { color: "#14324f", weight: 3 }).addTo(G);
+function routeLayer(R) { const G = L.layerGroup(); L.polyline(rLine(R, 64), { color: "#14324f", weight: 3 }).addTo(G);
   R.alts.forEach((a, i) => { L.polyline(gcLine(R.dest.c, a.c, 16), { color: "#5b2a9a", weight: 2, dashArray: "6 5" }).addTo(G); apMark(a, "#5b2a9a", i ? "ALT 2" : "ALT").addTo(G); });
   apMark(R.dep, "#24578f", "DEP").addTo(G); apMark(R.dest, "#14324f", "DEST").addTo(G); return G; }
 function divLayer(R) { const G = L.layerGroup(); routeDiv(R).forEach(a => L.circleMarker(a.c, { radius: 5, color: "#fff", weight: 1.5, fillColor: "#2f9e64", fillOpacity: 1 }).bindPopup(`<b>${esc(a.id)}</b> ${esc(a.A.n)}<br>${fmt(a.len)} ft · ${fmt(a.off)} NM off route<br><button type="button" class="dgpb" data-snap="${esc(lidOfA(a.A))}">Snapshot ›</button>`).addTo(G)); return G; }
@@ -7844,7 +7890,7 @@ function c77Toggle(b) { let p = document.getElementById("c7p");
 const SN = { tab: "dgm", list: [], lid: null, C: {}, tok: 0 };
 const snNm = (a, b) => { const r = Math.PI / 180, d = Math.acos(Math.min(1, Math.sin(a[0] * r) * Math.sin(b[0] * r) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r))); return d * 3440.065; };
 function snEta(lid) { const A = D.apts[lid], p = A && aptLL(A), tas = +PREF.tas || 450; if (!p) return null; let R = null; try { R = RT; } catch (e) {}
-  if (R && R.dep && R.at) { try { const x = xtOf(p, R.dep.c, R.dest.c, R.dist); if (x.along > 0 && x.along < R.dist && x.off < 400) return { t: +R.at(x.along) + x.off / tas * 36e5, how: `${fmt(x.along)} NM along · ${fmt(x.off)} NM off route` }; } catch (e) {}
+  if (R && R.dep && R.at) { try { const x = rXt(R, p); if (x.along > 0 && x.along < R.dist && x.off < 400) return { t: +R.at(x.along) + x.off / tas * 36e5, how: `${fmt(x.along)} NM along · ${fmt(x.off)} NM off route` }; } catch (e) {}
     if (R.eta && R.dest && R.dest.c) return { t: +R.eta + snNm(R.dest.c, p) / tas * 36e5, how: `${fmt(snNm(R.dest.c, p))} NM from ${R.dest.id || "destination"}` }; }
   return { t: Date.now(), how: "now" }; }
 function snList(lid) { let L = []; try { if (RT) L = routeDiv(RT).map(a => a.lid); } catch (e) {} if (!L.includes(lid)) { const T = tripDgList().map(x => x[1]).filter(l => l !== lidOf(TR.dep || "") && l !== lidOf(TR.dest || "")); L = T.includes(lid) ? T : [lid, ...L.filter(l => l !== lid)]; } return L; }
@@ -7925,6 +7971,13 @@ function snClose() { const o = document.getElementById("snp"); if (o) o.hidden =
 document.addEventListener("keydown", e => { const o = document.getElementById("snp"); if (e.key === "Escape" && o && !o.hidden) snClose(); });
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-snap]"); if (b) { e.preventDefault(); e.stopPropagation(); snapOpen(b.dataset.snap); } }, true);
 window.snapOpen = snapOpen;
+// Snapshot from any airport code shown in bold (Steven: "Incorporate snapshot as much as possible for anywhere an airport is listed", 2026-12-10)
+function snlScan(root) { if (!root || !root.querySelectorAll || typeof D === "undefined" || !D.apts) return;
+  root.querySelectorAll("b, strong, .xpbig, .kpid").forEach(e => { if (e.dataset.snl || e.children.length) return; const t = (e.textContent || "").trim();
+    if (!/^(?=.*[A-Z])[A-Z0-9]{3,4}$/.test(t)) return; if (e.closest("a, button, input, select, label, svg, #snp, [data-snap], .ckb, .leaflet-tooltip, .tpob, #tinfo")) return;
+    const l = lidOf(t); if (!l || !D.apts[l]) return; e.dataset.snl = 1; e.dataset.snap = l; e.classList.add("snl"); e.title = "Snapshot of " + t; e.setAttribute("role", "button"); e.tabIndex = 0; }); }
+{ let q = false; new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; snlScan(document.body); }); }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.classList && e.target.classList.contains("snl")) snapOpen(e.target.dataset.snap); }); }
 // ---- Likely route picks (Steven picked F1, 2026-12-10) + other SID/STAR options on split departure / arrival maps (O3b, tap to add) ----
 // Runway: D-ATIS within about an hour, else the best-wind runway. SID/STAR and transitions: the one that heads most directly toward the other airport
 // (fix positions from procs.js). Approach: the ATIS type, else ILS, RNAV, then others. Equipment from the airplane profile greys out what you can't fly.
