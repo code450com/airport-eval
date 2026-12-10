@@ -4028,7 +4028,7 @@ function gpsLine(NL, A, lid) { const W = apnWhen(lid), L = NL ? gpsNtm(NL, W.t) 
   const s = NL === undefined || NL === null ? "Check RAIM" : L.length ? `${L.length} GPS/WAAS NOTAM${L.length > 1 ? "s" : ""}` : "No GPS/WAAS NOTAMs";
   const h = `<div class="gpsl"><div class="gpsh"><b>GPS / RAIM</b> <span class="chip ${c}">${st}</span></div>`
     + L.map(n => `<div class="ncn a"><b>${esc(n.head)}</b> <span class="meta">${esc(gpsWhat(n))}${n.b ? " · until " + esc(gpsDay(n.b)) : ""}</span><code>${esc(n.raw)}</code></div>`).join("")
-    + `<div class="gpsr"><a class="gpsb" href="https://sapt.faa.gov/default.php" target="_blank" rel="noopener">Check RAIM (FAA SAPT) ›</a><span class="meta">Enter <b>${esc(id)}</b> and ${W.k ? `your ${W.k} <b>${esc(gpsDay(W.t))}</b>` : `<b>${esc(gpsDay(Date.now()))}</b>`}, ±1 hour</span></div>`
+    + `<div class="gpsr"><a class="gpsb" href="https://sapt.faa.gov/" target="_blank" rel="noopener">Check RAIM (FAA SAPT) ›</a><span class="meta">Enter <b>${esc(id)}</b> and ${W.k ? `your ${W.k} <b>${esc(gpsDay(W.t))}</b>` : `<b>${esc(gpsDay(Date.now()))}</b>`}, ±1 hour</span></div>`
     + `<div class="cap">SAPT is the FAA's RAIM prediction for receivers without WAAS (TSO-C129). With WAAS (TSO-C145/146) no RAIM check is needed unless a WAAS NOTAM is out. Area GPS interference/testing NOTAMs filed under a center or GPS identifier aren't in this feed yet: check your briefing.</div></div>`;
   return { c, s, h, L }; }
 window.gpsLine = gpsLine; window.gpsNtm = gpsNtm;
@@ -5155,6 +5155,18 @@ body.has-trip:not(.rtview) #rtsec{display:none}body.rtview #checks>:not(#rtsec):
 .kprow{display:flex;gap:14px;align-items:center;margin-top:4px}.kpspread{justify-content:space-between;align-items:flex-start}.kpr2{text-align:right}.kpbarb{width:76px;height:76px;flex:none}.kpatis{margin-top:14px}.kpvref{margin-top:10px;border:1.5px solid;border-radius:12px;padding:8px 10px;font-size:15px}.kpvref b{display:block;font-size:13px;letter-spacing:.06em}
 .kpntl{list-style:none;margin:6px 0 0;padding:0}.kpntl li{font-size:17px;font-weight:700;padding:6px 0;border-top:1px solid rgba(128,128,128,.3)}.kpntl li:first-child{border-top:0}
 .kpmb{height:14px;border-radius:7px;position:relative;margin:12px 0 6px}.kpmb b{position:absolute;left:0;top:0;bottom:0;border-radius:7px}.kpmb i{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px}
+.kpg6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(230px,calc((100vh - 150px) / 2));gap:10px}.kpg6>.kpc{overflow:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}.kpg6 .kpbig.kpwnd{font-size:clamp(26px,2.9vw,38px)}.kpg6 .kpbarb{width:60px;height:60px}
+@media (max-width:900px) and (orientation:portrait),(max-width:760px){.kpg6{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(200px,calc((100vh - 150px) / 3))}.kpg6 .kpbig{font-size:34px}}
+@media (max-width:560px){.kpg6{grid-template-columns:1fr;grid-auto-rows:auto}.kpg6>.kpc{max-height:none}.kpg6>.kpnote,.kpg6>.kpchk{min-height:220px}}
+.kpc.kpfull{position:fixed;inset:64px 10px 10px;z-index:20;max-height:none}
+.kprl>div{display:flex;justify-content:space-between;gap:10px;font-size:16px;padding:4px 0;border-top:1px solid rgba(128,128,128,.25)}.kprl>div:first-child{border-top:0}.kprl b{text-align:right}.kprl .meta{opacity:.7;font-weight:400}.kprl .kpon{font-weight:800}
+.kpnh{display:flex;align-items:center;gap:6px}.kpnb{margin-left:auto;display:flex;gap:5px}.kpnb button{font:inherit;font-size:12px;font-weight:800;letter-spacing:0;border:1.3px solid rgba(128,128,128,.5);border-radius:7px;background:none;color:inherit;padding:3px 8px;min-height:0;margin:0;cursor:pointer}.kpnb button.on{background:rgba(128,128,128,.35)}
+.kpnbody{position:relative;flex:1;margin-top:6px;min-height:120px}.kpnbody canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}.kpnbody.pen canvas{pointer-events:auto}.kpnbody.pen input,.kpnbody.pen textarea{pointer-events:none}
+.kpnf{display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:center}.kpnf b{font-size:15px;opacity:.8;min-width:22px}.kpnf input,.kpnbody textarea,.kpcta{font:600 17px ui-monospace,Menlo,Consolas,monospace;color:inherit;background:transparent;border:0;border-bottom:1.3px solid rgba(128,128,128,.45);border-radius:0;padding:3px 2px;width:100%;min-width:0;outline:none}.kpnbody textarea,.kpcta{height:100%;min-height:150px;resize:none;border:1.3px solid rgba(128,128,128,.35);border-radius:8px;padding:6px}.kpcta{flex:1;margin-top:6px;font-size:15px}
+.kpcsec{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.kpcsec button{font:inherit;font-size:12px;font-weight:800;border:1.3px solid rgba(128,128,128,.5);border-radius:7px;background:none;color:inherit;padding:3px 8px;min-height:0;margin:0;cursor:pointer}.kpcsec button.on{background:rgba(128,128,128,.35)}
+.kpcl{list-style:none;margin:0;padding:0;counter-reset:none}.kpcl li{display:flex;justify-content:space-between;gap:10px;font-size:16px;padding:6px 6px;border-radius:7px;cursor:pointer;border:1.5px solid transparent}.kpcl li b{text-align:right}.kpcl li.dn{opacity:.45;text-decoration:line-through}.kpcl li.nx{border-color:currentColor;font-weight:700}.kpai{margin-top:auto;padding-top:6px;font-size:12px}
+.kped{max-width:760px;margin:0 auto;padding:6px 4px 20px}.kpedh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.kpedh b{font-size:20px}.kpedh .kpx{margin-left:auto}.kpchs{display:flex;flex-wrap:wrap;gap:6px}.kpchs span{display:inline-flex;align-items:center;gap:4px;border:1.3px solid rgba(128,128,128,.5);border-radius:8px;padding:4px 6px 4px 10px;font-weight:700;font-size:15px}.kpchs button{font:inherit;font-size:12px;background:none;border:0;color:inherit;padding:2px 5px;cursor:pointer;min-height:0;margin:0}.kpchs button:disabled{opacity:.25}
+.kpedl{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}#kpp .kpedl label{display:flex;gap:9px;align-items:center;font-size:16px;font-weight:600;padding:4px 0;margin:0;color:inherit;text-transform:none;letter-spacing:0;min-height:0;opacity:1}#kpp .kpedl label:has(input:disabled){opacity:.45}.kpedl input{width:20px;height:20px}.kpedl input:disabled+*{opacity:.4}.kpedf{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}@media (max-width:560px){.kpedl{grid-template-columns:1fr}}
 .kpf{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:4px 16px 16px;font-size:13px;opacity:.75}
 @media (max-width:820px){.kpg3{grid-template-columns:1fr 1fr}.kpw{grid-row:auto;grid-column:span 2}.kpbig{font-size:38px}}
 @media (max-width:520px){.kpg3{grid-template-columns:1fr}.kpw,.kp2{grid-column:auto}.kpid{font-size:24px}.kpseg button{padding:7px 10px;font-size:14px}}
@@ -5180,6 +5192,10 @@ a.tel{color:#1f5fbf;font-weight:700;text-decoration:underline;text-decoration-th
 .evt{font:inherit;font-size:10.5px!important;font-weight:800!important;letter-spacing:.05em;border-radius:5px!important;padding:1px 6px!important;min-height:0!important;height:auto!important;line-height:1.5!important;margin-right:4px;cursor:pointer;background:#fdf3e1!important;color:#8a5a0c!important;border:1px solid #efcf91!important;align-self:center}.evt.r{background:#fdecea!important;color:#a3261b!important;border-color:#efb3ab!important}.evt[hidden]{display:none!important}
 .evp .evi{border-left:4px solid #e0a440;padding:3px 0 3px 9px;margin:6px 0;font-size:14px}.evp .evi.r,.tqb .evi.r{border-color:#c0392b}.evi{border-left:4px solid #e0a440;padding:3px 0 3px 9px;margin:6px 0;font-size:14px}.evi.r{border-color:#c0392b}.evi code{display:block;font-size:11.5px;color:var(--mute);white-space:pre-wrap}.evh{font-weight:800;color:var(--navy);margin-top:8px;font-size:13px}
 .ffb.c7b{color:#1f5fa8!important}.c7t{font-size:16px;font-weight:800;color:var(--navy);margin:4px 0 1px}
+body.tlview #checks>:not(#tlsec):not(.ckins){display:none}body.has-trip:not(.tlview) #tlsec{display:none}body:not(.has-trip) #tlsec [data-check=rtk],body:not(.has-trip) #tlsec [data-check=rfp]{display:none!important}#tlsec .ckgrid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}.tlb .cka:empty{display:none}#tp-tabs .tptlb{border-color:#8aa3bb!important}
+#tpw .tpbar label{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;row-gap:3px}#tpw .tpbar label>input{grid-column:1/-1;grid-row:2}#tpw .tpbar label>.tpob{grid-column:1/-1;grid-row:3}
+#tpw .tpbar label>.msab,#tpw .tpbar label>.dgb{grid-column:1/-1;grid-row:2;justify-self:end;align-self:center;position:relative;bottom:auto!important;top:auto;right:6px}#tpw .tpbar label.hasdgb>.msab{right:72px}
+@media (max-width:600px){#tpw .tpbar label>.tpob{grid-column:2;grid-row:1}}
 .tpclk{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;width:100%;font:inherit;font-size:13.5px;color:#33414f;background:none;border:0;padding:2px 2px 8px;margin:0;text-align:left;cursor:pointer;line-height:1.3}.tpclk .cz{font-size:20px;font-weight:900;color:var(--navy);font-variant-numeric:tabular-nums}.tpclk b{color:var(--navy);font-variant-numeric:tabular-nums}.tpclk .csep{color:#c3cbd3}.tpclk .ctaf{margin-left:auto;color:var(--mute)}.tpclk:hover .ctaf{color:#1f5fa8}@media (max-width:600px){.tpclk{gap:2px 12px}.tpclk .cax,.tpclk .ctaf,.tpclk .csep{display:none}#tpw .tpbar .tpob{gap:5px;flex-wrap:nowrap}#tpw .tpbar .tpob button:not(.evt){padding:4px 9px}#tpw .tpbar .tpob .evt{margin-right:0!important}}
 .c7s{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:13.5px;color:#33414f;background:#eef3f8;border-radius:8px;padding:5px 10px;margin:4px 0 8px;line-height:1.35}.c7s b{color:var(--navy);font-weight:700;white-space:nowrap}.c7s a{color:#1f5fa8;font-weight:700;text-decoration:none;min-width:0}.c7s a:hover{text-decoration:underline}
 .ttl .c7top{order:99;margin-left:auto;width:32px;height:32px}.ttl:has(.cfgtop) .c7top{margin-left:6px}.ttl .cfgtop{order:98}
@@ -5430,7 +5446,7 @@ async function fcatOf(q) { const r = await resolve(q); if (!r) return null; if (
   FC[q] = { at: Date.now(), v }; return v; }
 // Airport | Route switch (Steven picked L1, Dec 2026): with a trip, show either the airport tiles or the route tiles, never both
 let VIEW = (() => { try { return localStorage.getItem("tripView") === "rt" ? "rt" : "apt"; } catch (e) { return "apt"; } })();
-const viewApply = () => document.body.classList.toggle("rtview", hasTrip() && VIEW === "rt");
+const viewApply = () => { document.body.classList.toggle("rtview", hasTrip() && VIEW === "rt"); document.body.classList.toggle("tlview", hasTrip() && VIEW === "tl"); };
 function viewSet(v) { if (v === VIEW) return; VIEW = v; try { localStorage.setItem("tripView", v); } catch (e) {} if (openK) closePanel(); tabsDraw(); const t = inp("tabs"); if (t) t.scrollIntoView({ block: "nearest" }); }
 const rdotUpd = () => { if (typeof RC === "undefined") return; const d = document.querySelector("#tp-tabs .rdot"); if (d) d.hidden = !Object.values(RC).some(x => x && x.c === "r"); };
 function tabsDraw() { const T = inp("tabs"), on = hasTrip(), cb = document.getElementById("cfgBtn"); if (cb) cb.remove(); T.hidden = !on;
@@ -5440,7 +5456,7 @@ function tabsDrawIn(T, on) { inp("opt").hidden = !on; document.body.classList.to
   // V1 (Steven, 2026-12-10): one row in flight order, DEP · ROUTE · DEST · ALT, right under the trip bar
   const tb = ([k, sh, n]) => `<button type="button" data-t="${k}" role="tab" aria-selected="${VIEW === "apt" && TR.tab === k}" class="${VIEW === "apt" && TR.tab === k ? "on" : ""}" title="${n}: show the tiles for ${esc(TR[k])}"><i data-fc="${k}"></i><span class="tg">${sh}</span>${esc(TR[k])}</button>`;
   const L = ROLES.filter(([k]) => TR[k]);
-  T.innerHTML = `<span class="tpsl">SHOW</span>` + L.map((r, i) => tb(r) + (i === 0 && TR.dest ? `<button type="button" data-v="rt" role="tab" aria-selected="${VIEW === "rt"}" class="tprtb${VIEW === "rt" ? " on" : ""}" title="Route tiles for ${esc(TR.dep)} → ${esc(TR.dest)}"><span class="tg">ROUTE</span>${esc(TR.dep)} → ${esc(TR.dest)} <small>· ${RKEYS.length}</small><i class="rdot" hidden title="A route tile needs a look"></i></button>` : "")).join("") + `<button type="button" class="tpbrb${localStorage.getItem("tbrHide") === "0" ? " on" : ""}" data-brief title="Trip briefing: every trip airport and the route on one page">Briefing <small class="tpbrc">${esc((inp("tbr") && inp("tbr").dataset.cnt) || "")}</small> ${localStorage.getItem("tbrHide") === "0" ? "▴" : "▾"}</button><button type="button" class="tpncb" data-ncheck title="NOTAM check: pick runway, SID, STAR and approach; see the NOTAMs that touch them (experimental)">NOTAM check</button>`; rdotUpd();
+  T.innerHTML = `<span class="tpsl">SHOW</span>` + L.map((r, i) => tb(r) + (i === 0 && TR.dest ? `<button type="button" data-v="rt" role="tab" aria-selected="${VIEW === "rt"}" class="tprtb${VIEW === "rt" ? " on" : ""}" title="Route tiles for ${esc(TR.dep)} → ${esc(TR.dest)}"><span class="tg">ROUTE</span>${esc(TR.dep)} → ${esc(TR.dest)} <small>· ${document.querySelectorAll("#rtsec [data-check]").length}</small><i class="rdot" hidden title="A route tile needs a look"></i></button>` : "")).join("") + `<button type="button" data-v="tl" role="tab" aria-selected="${VIEW === "tl"}" class="tptlb${VIEW === "tl" ? " on" : ""}" title="Tools: Time, Calculator, Tankering, Flight Planner, NOTAM check, Print trip brief">Tools</button>` + `<button type="button" class="tpbrb${localStorage.getItem("tbrHide") === "0" ? " on" : ""}" data-brief title="Trip briefing: every trip airport and the route on one page">Briefing <small class="tpbrc">${esc((inp("tbr") && inp("tbr").dataset.cnt) || "")}</small> ${localStorage.getItem("tbrHide") === "0" ? "▴" : "▾"}</button>`; rdotUpd();
   ROLES.forEach(([k]) => { if (TR[k]) fcatOf(TR[k]).then(c => { const i = T.querySelector(`[data-fc="${k}"]`); if (i && c) { i.className = c; i.title = c + " now"; } }); }); }
 inp("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.id === "cfgBtn" || b.id === "kpBtn") return; if (b.hasAttribute("data-ncheck")) { e.preventDefault(); ncOpen(); return; } if (b.hasAttribute("data-ffact")) { e.preventDefault(); ffToggle(b); return; } if (b.hasAttribute("data-c77")) { e.preventDefault(); c77Toggle(b); return; } if (b.hasAttribute("data-brief")) { const h = localStorage.getItem("tbrHide") !== "0"; try { localStorage.setItem("tbrHide", h ? "0" : "1"); } catch (x) {} tbrShow(); tabsDraw(); return; } if (b.dataset.v) { viewSet(b.dataset.v); return; } if (VIEW !== "apt") { TR.tab = b.dataset.t; viewSet("apt"); } show(b.dataset.t); tabsDraw(); });
 function show(k) { TR.tab = k; const v = TR[k] || ""; const ko = openK && !RKEYS.includes(openK) ? openK : null;
@@ -6665,7 +6681,7 @@ function kpOpen(role) { const R0 = kpRoles(); if (!R0.length) { const n = docume
       if (t.dataset.kpt) { try { localStorage.setItem("kpTheme", t.dataset.kpt); } catch (x) {} kpDraw(); return; }
       if (t.dataset.kpo) { const k = t.dataset.kpo, r = CK.role; kpClose(); if (r === "cur") toggleCheck(k); else tbrOpen(r, k); } });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !o.hidden) kpClose(); });
-    let x0 = null; o.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+    let x0 = null; o.addEventListener("touchstart", e => { x0 = e.target.closest && e.target.closest(".kpnbody.pen, .kpfull, .kped, textarea, input, .kpchk") ? null : e.touches[0].clientX; }, { passive: true });
     o.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) < 80) return; const L = kpRoles(), i = L.findIndex(r => r[0] === CK.role), j = i + (dx < 0 ? 1 : -1); if (L[j]) { CK.role = L[j][0]; kpDraw(); } }, { passive: true }); }
   CK.role = role || (R0.some(r => r[0] === CK.role) ? CK.role : R0[0][0]);
   o.hidden = false; document.body.classList.add("kpon"); try { if (document.fullscreenEnabled && !document.fullscreenElement) o.requestFullscreen().catch(() => {}); } catch (e) {}
@@ -6676,11 +6692,11 @@ async function kpWx(A, t) { const [M0, F0] = await Promise.all([metGet(A).catch(
   let tf = null; if (F0) { try { const P = tafParse(F0.txt, F0.at), h = P && P.H.find(x => +x.t <= t && t < +x.t + 36e5); if (h) { const tg = P.G.filter(g => g.b && g.k !== "BECMG" && g.a <= h.t && h.t < g.b); tf = { g: h.st, tp: tg.map(g => ({ k: g.k, g: g.g })), near: F0.near }; } } catch (e) {} }
   const useMet = g0 && Math.abs(t - Date.now()) <= 36e5; return { M0, F0, g0, tf, g: useMet || !tf ? g0 : tf.g, src: useMet || !tf ? (g0 ? "METAR now" : "") : "TAF at " + tmZ(new Date(t)) }; }
 const kpSky = g => { const c = ceilOf(g); return c != null ? `${((g.cl || []).find(x => /BKN|OVC|VV/.test(x.c) && x.h === c) || { c: "OVC" }).c} ${fmt(c)}` : g.clr ? "Sky clear" : (g.cl || []).length ? `${g.cl[0].c} ${fmt(g.cl[0].h)}` : "No ceiling"; };
-async function kpDraw(refresh) { const o = document.getElementById("kpp"); if (!o || o.hidden) return; const tok = ++CK.tok, R0 = kpRoles(), r = R0.find(x => x[0] === CK.role) || R0[0]; CK.role = r[0];
+async function kpDraw(refresh) { const o = document.getElementById("kpp"); if (!o || o.hidden) return; if (refresh && (CK.ed || (document.activeElement && o.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) || o.querySelector(".kpfull"))) return; if (!refresh) CK.ed = false; const tok = ++CK.tok, R0 = kpRoles(), r = R0.find(x => x[0] === CK.role) || R0[0]; CK.role = r[0];
   const lid = lidOf(r[2]), A = D.apts[lid], W = window.tripWin ? window.tripWin(lid) : null, t = W ? W.t : Date.now(), th = kpTheme();
   const phase = r[0] === "dep" ? "departure" : r[0] === "cur" ? "now" : "arrival", tl = W ? `${W.k} ${tmZ(new Date(W.t))}` : "Now";
   o.className = "kpp kp-" + th;
-  o.innerHTML = `<div class="kph"><span class="kpid">${esc(icaoOfA(A))}</span><span class="kpm">${esc(A.n)} · ${esc(tl)}</span><span class="kpsp">${R0.length > 1 ? `<span class="kpseg">${R0.map(x => `<button type="button" data-kpr="${x[0]}"${x[0] === r[0] ? ' class="on"' : ""}>${esc(x[1])}</button>`).join("")}</span>` : ""}<span class="kpseg kpth">${[["dk", "Dark"], ["nt", "Red night"], ["dy", "Day"]].map(([k, n]) => `<button type="button" data-kpt="${k}"${k === th ? ' class="on"' : ""}>${n}</button>`).join("")}</span><button type="button" class="kpx" data-kpx>Close</button></span></div><div class="kpb"><p class="kpmu" style="padding:16px">Loading…</p></div>`;
+  o.innerHTML = `<div class="kph"><span class="kpid">${esc(icaoOfA(A))}</span><span class="kpm">${esc(A.n)} · ${esc(tl)}</span><span class="kpsp">${R0.length > 1 ? `<span class="kpseg">${R0.map(x => `<button type="button" data-kpr="${x[0]}"${x[0] === r[0] ? ' class="on"' : ""}>${esc(x[1])}</button>`).join("")}</span>` : ""}<span class="kpseg kpth">${[["dk", "Dark"], ["nt", "Red night"], ["dy", "Day"]].map(([k, n]) => `<button type="button" data-kpt="${k}"${k === th ? ' class="on"' : ""}>${n}</button>`).join("")}</span><button type="button" class="kpx" data-kpe>Edit cards</button><button type="button" class="kpx" data-kpx>Close</button></span></div><div class="kpb"><p class="kpmu" style="padding:16px">Loading…</p></div>`;
   try { await needX(); } catch (e) {}
   const [w, DA, NL] = await Promise.all([kpWx(A, t), datisGet(A).catch(() => null), ntmGet(A).catch(() => null)]); if (tok !== CK.tok) return;
   const g = w.g, bw = g ? rwyWindBest(A, g) : null, va0 = g ? vrefAdd(g) : null, va = va0 && va0.n > 5 ? va0 : null;
@@ -6717,8 +6733,181 @@ async function kpDraw(refresh) { const o = document.getElementById("kpp"); if (!
   if (NL) { const F = ntmFilt(NL, A), act = F.show.filter(n => (!n.a || +n.a <= t + 36e5) && (!n.b || +n.b >= t - 36e5)), rk = { stop: 0, lim: 1, min: 2 };
     const S = act.map(n => ({ n, k: ntmImpact(n, A) })).sort((a, b) => rk[a.k] - rk[b.k]).slice(0, 4);
     nt = `<div class="kpk">KEY NOTAMS · ${S.length} OF ${act.length}${F.fold.length ? ` · ${F.fold.length} FOLDED BY YOUR SETTINGS` : ""}${NL.test ? " · TEST DATA" : ""}</div>` + (S.length ? `<ul class="kpntl">${S.map(x => `<li class="${x.k === "stop" ? "kpr" : x.k === "lim" ? "kpa" : ""}">${esc(x.n.raw.replace(/^!?\S+\s+\S+\s+/, "").replace(/\s+/g, " ").slice(0, 120))}</li>`).join("")}</ul>` : `<div class="kpmid kpg">None in effect at ${esc(tl)}</div>`); }
-  o.querySelector(".kpb").outerHTML = `<div class="kpb"><div class="kpg3"><div class="kpc kpw" data-kpo="met">${wc}<div class="kpatis">${atis}</div></div><div class="kpc" data-kpo="alm">${alt}</div><div class="kpc" data-kpo="msa">${msa}</div><div class="kpc kp2" data-kpo="apa">${mn}</div></div><div class="kpc kpn" data-kpo="ntm">${nt}</div></div>`
-    + `<div class="kpf"><span>Updated ${esc(new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }))} · refreshes every 5 min${"wakeLock" in navigator ? " · screen stays on" : ""}</span><span>${R0.length > 1 ? "Swipe for " + R0.map(x => esc(x[2])).join(" · ") + " · " : ""}tap a card for the full tile</span></div>`; }
+  const C = { wnd: [wc, "met"], atis: [atis, "met"], alm: [alt, "alm"], msa: [msa, "msa"], wxm: [mn || `<div class="kpk">WEATHER VS YOUR MINIMUMS</div><div class="kpmid kpmu">—</div>`, "apa"], ntm: [nt, "ntm"] };
+  const ph = kpPh(r[0]), sel = kpSel(ph), XC = { A, lid, g, rwN, W, t };
+  const H = await Promise.all(sel.map(k => C[k] ? C[k] : k === "chk" ? [kpChkHtml(ph), ""] : k.startsWith("n_") ? [kpNoteHtml(k, ph, XC), ""] : kpCard(k, XC))); if (tok !== CK.tok) return;
+  if (CK.ed) return;
+  o.querySelector(".kpb").outerHTML = `<div class="kpb"><div class="kpg6">${sel.map((k, i) => `<div class="kpc${k.startsWith("n_") ? " kpnote" : k === "chk" ? " kpchk" : ""}" data-kc="${k}"${H[i][1] ? ` data-kpo="${H[i][1]}"` : ""}>${H[i][0]}</div>`).join("")}</div></div>`
+    + `<div class="kpf"><span>Updated ${esc(new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }))} · refreshes every 5 min${"wakeLock" in navigator ? " · screen stays on" : ""}</span><span>${R0.length > 1 ? "Swipe for " + R0.map(x => esc(x[2])).join(" · ") + " · " : ""}tap a card for the full tile</span></div>`;
+  o.querySelectorAll("[data-kn]").forEach(kpInk); }
+// ---- Cockpit cards (Steven picked K1 + E1 + notes cards + checklist starter templates, 2026-12-10) ----
+// Six equal cards per phase (Departure / Arrival / Alternate), picked in "Edit cards" and saved in this browser (localStorage kpCards).
+// Notes cards: typed or drawn (Apple Pencil, finger, mouse), saved per trip and phase (kpNotes). Checklist: generic starter templates you edit (kpChk); personal aid only.
+const KP_DEF = ["wnd", "atis", "alm", "wxm", "ntm", "msa"];
+const KP_LIST = [["Airport", [["wnd", "Wind · best runway · VREF"], ["atis", "D-ATIS"], ["alm", "Altimeter"], ["wxm", "Weather vs mins at ETA"], ["ntm", "Key NOTAMs"], ["msa", "MSA"], ["apm", "Approach mins · frequencies"], ["rwy", "Runway length · condition"], ["hsp", "Hot spots"], ["frq", "Tower · ground · CTAF"], ["alw", "Alternate weather"], ["clk", "Clocks · time to ETA"], ["dna", "Density altitude · temperature"], ["pir", "PIREPs · turbulence"], ["sun", "Sunset · night"], ["evt", "Special events · traffic"]]],
+  ["Notes", [["n_craft", "C.R.A.F.T. clearance"], ["n_atis", "ATIS copy"], ["n_taxi", "Taxi clearance"], ["n_hold", "Holding"], ["n_frq", "Frequencies"], ["n_apb", "Approach brief"], ["n_fuel", "Fuel log"], ["n_chg", "Clearance changes"], ["n_pad", "Scratchpad"], ["n_blank", "Blank card"]]],
+  ["Checklist", [["chk", "Checklist (your own)"]]]];
+const KP_NAME = Object.fromEntries(KP_LIST.flatMap(g => g[1]));
+const kpPh = role => role === "dep" ? "dep" : role === "alt" || role === "alt2" ? "alt" : "dest";
+const KP_PHN = { dep: "Departure", dest: "Arrival", alt: "Alternate" };
+const kpLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch (e) { return d; } }, kpLSset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const kpSel = ph => { const S = kpLS("kpCards", {}), L = (S[ph] || KP_DEF).filter(k => KP_NAME[k]); return L.length ? L.slice(0, 6) : KP_DEF.slice(); };
+// notes templates: [letter, placeholder]
+const KP_NT = { n_craft: [["C", "Clearance limit"], ["R", "Route"], ["A", "Altitude"], ["F", "Departure frequency"], ["T", "Transponder"]],
+  n_atis: [["ID", "Letter · time"], ["W", "Wind"], ["V", "Visibility"], ["S", "Sky"], ["T", "Temp / dew"], ["A", "Altimeter"], ["R", "Approach · runway"], ["+", "Remarks"]],
+  n_taxi: [["→", "Taxi route"], ["!", "Hold short"], ["+", "Notes"]],
+  n_hold: [["F", "Fix"], ["R", "Radial / course"], ["D", "Direction · turns"], ["L", "Leg (min or NM)"], ["E", "EFC"], ["A", "Altitude"]],
+  n_frq: [["ATIS", ""], ["CLNC", ""], ["GND", ""], ["TWR", ""], ["DEP/APP", ""], ["CTAF", ""]],
+  n_apb: [["APP", "Approach"], ["MIN", "Minimums"], ["MA", "Missed approach"], ["EXIT", "Runway exit · taxi"], ["+", "Notes"]],
+  n_fuel: [["1", "Time · planned · actual"], ["2", "Time · planned · actual"], ["3", "Time · planned · actual"], ["4", "Time · planned · actual"], ["5", "Time · planned · actual"]] };
+const KP_TRIPWIDE = ["n_pad", "n_fuel", "n_chg", "n_blank"];
+const kpTripKey = () => [TR.dep || "", TR.dest || ""].join("-") || "none";
+const kpNKey = (k, ph) => kpTripKey() + "|" + (KP_TRIPWIDE.includes(k) ? "*" : ph) + "|" + k;
+function kpNGet(key) { const N = kpLS("kpNotes", {}); return N[key] || { f: {}, ink: [], m: KP_NT[key.split("|")[2]] || key.endsWith("n_chg") ? "t" : "p" }; }
+function kpNSet(key, v) { const N = kpLS("kpNotes", {}); N[key] = { ...v, at: Date.now() }; const ks = Object.keys(N).sort((a, b) => (N[b].at || 0) - (N[a].at || 0)); ks.slice(80).forEach(k => delete N[k]); kpLSset("kpNotes", N); }
+// checklist: generic starter text (not any manufacturer's); "CHALLENGE ... RESPONSE"; a line in capitals starts a section
+const KP_CHK0 = `BEFORE START
+Briefing ... COMPLETE
+Seat belts and harnesses ... FASTENED
+Doors ... CLOSED
+Parking brake ... SET
+Fuel quantity ... CHECKED
+Altimeters ... SET
+Clearance ... RECEIVED
+Beacon ... ON
+
+BEFORE TAKEOFF
+Flight controls ... FREE AND CORRECT
+Flaps ... SET FOR TAKEOFF
+Trim ... SET
+Takeoff data ... CHECKED
+Departure briefing ... COMPLETE
+Transponder ... ON
+Lights ... ON
+Cabin ... SECURE
+
+CLIMB
+Gear ... UP
+Flaps ... UP
+Altimeters ... SET (TRANSITION)
+Engine instruments ... CHECKED
+
+DESCENT
+ATIS ... RECEIVED
+Approach briefing ... COMPLETE
+Landing data ... SET
+Pressurization ... SET
+
+APPROACH
+Altimeters ... SET (TRANSITION)
+Navigation ... SET AND IDENTIFIED
+Minimums ... SET
+Missed approach ... BRIEFED
+
+BEFORE LANDING
+Gear ... DOWN, THREE GREEN
+Flaps ... SET FOR LANDING
+Speed brakes ... RETRACTED
+Landing clearance ... RECEIVED
+
+AFTER LANDING
+Flaps ... UP
+Transponder ... AS REQUIRED
+Lights ... AS REQUIRED
+
+SHUTDOWN
+Parking brake ... SET
+Engines ... OFF
+Beacon ... OFF
+Logbook ... COMPLETE`;
+const KP_CHPH = { dep: ["BEFORE START", "BEFORE TAKEOFF", "CLIMB"], dest: ["DESCENT", "APPROACH", "BEFORE LANDING", "AFTER LANDING", "SHUTDOWN"] }; KP_CHPH.alt = KP_CHPH.dest;
+function kpChkParse(txt) { const S = []; let cur = null; String(txt || "").split(/\r?\n/).forEach(l => { const t = l.trim(); if (!t) return;
+    if (!/\.\.\./.test(t) && t === t.toUpperCase() && /[A-Z]/.test(t)) { cur = { n: t, it: [] }; S.push(cur); return; }
+    if (!cur) { cur = { n: "CHECKLIST", it: [] }; S.push(cur); } const m = t.split(/\s*\.{2,}\s*/); cur.it.push([m[0], m.slice(1).join(" ")]); }); return S; }
+const kpChk = () => kpLS("kpChk", { txt: KP_CHK0, done: {}, sec: {} });
+function kpChkHtml(ph) { const C = kpChk(), S = kpChkParse(C.txt); if (!S.length) return `<div class="kpk">CHECKLIST</div><div class="kpsm kpmu">Empty. Tap Edit to type one.</div>`;
+  const pref = KP_CHPH[ph] || [], mine = S.filter(s => pref.includes(s.n)), L = mine.length ? mine : S, sk = ph + "|" + kpTripKey(), cur = L.find(s => s.n === (C.sec || {})[sk]) || L[0];
+  const dk = kpTripKey() + "|" + cur.n, done = new Set((C.done || {})[dk] || []), nx = cur.it.findIndex((x, i) => !done.has(i));
+  return `<div class="kpk kpnh">CHECKLIST<span class="kpnb"><button type="button" data-kc-reset>Reset</button><button type="button" data-kc-edit>Edit</button></span></div>`
+    + `<div class="kpcsec">${L.map(s => `<button type="button" data-kc-sec="${esc(s.n)}"${s === cur ? ' class="on"' : ""}>${esc(s.n)}</button>`).join("")}</div>`
+    + `<ol class="kpcl">${cur.it.map(([a, b], i) => `<li data-kc-i="${i}" class="${done.has(i) ? "dn" : i === nx ? "nx" : ""}"><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join("")}</ol>`
+    + (nx < 0 ? `<div class="kpsm kpg" style="font-weight:800">${esc(cur.n)} complete</div>` : "") + `<div class="kpsm kpmu kpai">Personal aid · AFM and company checklists govern</div>`; }
+function kpNoteHtml(k, ph, ctx) { const key = kpNKey(k, ph), v = kpNGet(key), T = KP_NT[k], pen = v.m === "p";
+  let defs = {}; if (k === "n_frq" && ctx && ctx.A) { try { const R = atisInfo(ctx.A).rows || [], strip = h => String(h).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(), f = re => { const r = R.find(x => re.test(strip(x[0]))); return r ? strip(r[1]).replace(/·\s*\d.*hours?.*$/i, "").trim() : ""; };
+      defs = { ATIS: f(/ATIS/), CLNC: f(/Clearance/), GND: f(/Ground/), TWR: f(/Tower/), "DEP/APP": f(/Approach/), CTAF: f(/CTAF/) }; } catch (e) {} }
+  const body = T ? `<div class="kpnf">${T.map(([l, ph2]) => `<b>${esc(l)}</b><input data-kn-f="${esc(l)}" value="${esc(v.f[l] != null ? v.f[l] : defs[l] || "")}" placeholder="${esc(ph2)}" autocomplete="off" spellcheck="false">`).join("")}</div>`
+    : `<textarea data-kn-t placeholder="${k === "n_chg" ? "Time · change (e.g. 1412Z climb FL410, direct DBL)" : "Type here"}">${esc(v.f.t || "")}</textarea>`;
+  return `<div class="kpk kpnh">${esc(KP_NAME[k].toUpperCase())}<span class="kpnb">${k === "n_frq" ? "" : `<button type="button" data-kn-m="t"${pen ? "" : ' class="on"'}>Type</button><button type="button" data-kn-m="p"${pen ? ' class="on"' : ""}>Pen</button>`}<button type="button" data-kn-big title="Bigger">⤢</button><button type="button" data-kn-clr>Clear</button></span></div>`
+    + `<div class="kpnbody${pen ? " pen" : ""}" data-kn="${esc(key)}">${body}<canvas class="kpink"></canvas></div>`; }
+// draw saved strokes and wire the pen
+function kpInk(box) { const cv = box.querySelector("canvas.kpink"); if (!cv) return; const key = box.dataset.kn, r = box.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.height * dpr); const c = cv.getContext("2d"), col = getComputedStyle(box).color;
+  const paint = () => { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, r.width, r.height); c.strokeStyle = col; c.lineWidth = 2.2; c.lineCap = c.lineJoin = "round";
+    (kpNGet(key).ink || []).forEach(s => { c.beginPath(); for (let i = 0; i < s.length; i += 2) { const x = s[i] * r.width, y = s[i + 1] * r.height; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }); };
+  paint(); if (cv.dataset.w) return; cv.dataset.w = 1; let cur = null;
+  cv.addEventListener("pointerdown", e => { if (!box.classList.contains("pen")) return; e.preventDefault(); e.stopPropagation(); cv.setPointerCapture(e.pointerId); const b = cv.getBoundingClientRect(); cur = [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; });
+  cv.addEventListener("pointermove", e => { if (!cur) return; e.preventDefault(); const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height; c.beginPath(); c.moveTo(cur[cur.length - 2] * b.width, cur[cur.length - 1] * b.height); c.lineTo(x * b.width, y * b.height); c.stroke(); cur.push(+x.toFixed(4), +y.toFixed(4)); });
+  const end = () => { if (!cur) return; if (cur.length > 2) { const v = kpNGet(key); v.ink = [...(v.ink || []), cur]; kpNSet(key, v); } cur = null; };
+  cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end); cv.addEventListener("click", e => e.stopPropagation()); }
+// extra airport cards (only built when picked)
+async function kpCard(k, X0) { const { A, lid, g, rwN, W, t } = X0;
+  try {
+    if (k === "frq") { const R = atisInfo(A).rows || []; return [`<div class="kpk">FREQUENCIES</div>${R.length ? `<div class="kprl">${R.slice(0, 8).map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>` : `<div class="kpsm kpmu">None on file</div>`}`, "met"]; }
+    if (k === "apm") { await needM(); const I = X(lid).iap || [], re = rwN ? new RegExp(`RWY\\s*${rwN.replace(/^0/, "0?")}\\b`) : null, Ir = re ? I.filter(([n]) => re.test(n)) : I;
+      const L = (Ir.length ? Ir : I).map(a => ({ a, b: minsLowest(lid, [a]) })).filter(x => x.b).sort((p, q) => p.b.sc - q.b.sc).slice(0, 4), R = (atisInfo(A).rows || []).filter(r => /Tower|Approach/.test(r[0]));
+      return [`<div class="kpk">APPROACH MINIMUMS${rwN && Ir.length ? " · RWY " + esc(rwN) : ""} · CAT ${PCAT()}</div>${L.length ? `<div class="kprl">${L.map(x => `<div><span>${esc(apShort(x.b.n))} ${esc((x.b.n.match(/RWY\s+(\S+)/i) || [])[1] || "")}</span><b>${fmt(x.b.h.hat)} · ${esc(fmtV(x.b.h.v))}</b></div>`).join("")}</div>` : `<div class="kpsm kpmu">No straight-in minimums on file</div>`}${R.length ? `<div class="kprl" style="margin-top:6px">${R.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>` : ""}`, "apa"]; }
+    if (k === "rwy") { const rc = await loadRcc(A, true).catch(() => null); return [`<div class="kpk">RUNWAYS${rwN ? " · IN USE " + esc(rwN) : ""}</div><div class="kprl">${(A.r || []).map(r => `<div${rwN && String(r[0]).split("/").some(x => x === rwN || "0" + x === rwN) ? ' class="kpon"' : ""}><span>RWY ${esc(r[0])}</span><b>${esc(fLen(r[1]))}</b></div>`).join("")}</div>${rc && rc.t ? `<div class="kpsm" style="margin-top:6px">Condition: ${rc.t}</div>` : ""}`, "rcc"]; }
+    if (k === "hsp") { const v = await loadHsp(A, true).catch(() => null), hs = (() => { try { return X(lid).hs || []; } catch (e) { return []; } })(); return [`<div class="kpk">HOT SPOTS</div><div class="kpmid">${v && v.t ? v.t : hs.length ? hs.length + " hot spots" : "None published"}</div>${hs.slice(0, 3).map(h => `<div class="kpsm">${esc(h[0])}. ${esc(String(h[1]).slice(0, 110))}</div>`).join("")}`, "hsp"]; }
+    if (k === "alw") { const L = ["alt", "alt2"].map(r => lidOf(TR[r] || "")).filter(l => l && D.apts[l]); if (!L.length) return [`<div class="kpk">ALTERNATE WEATHER</div><div class="kpsm kpmu">No alternate in the trip bar</div>`, ""];
+      const M = await Promise.all(L.map(l => metGet(D.apts[l]).catch(() => null))); return [`<div class="kpk">ALTERNATE WEATHER</div>${L.map((l, i) => { const gg = M[i] && M[i].now && M[i].now.g; return `<div style="margin-top:4px"><div class="kpmid">${esc(icaoOfA(D.apts[l]))}</div><div class="kpsm">${gg ? esc(kpSky(gg)) + " · " + esc(dVis(gg)) + " · " + esc(KTW(gg.wd, gg.ws, gg.wg)) : "No report"}</div></div>`; }).join("")}`, "met"]; }
+    if (k === "clk") { const tz = (() => { try { return X(lid).tz; } catch (e) { return null; } })(), now = new Date(), dt = W ? +W.t - now : null;
+      return [`<div class="kpk">CLOCKS</div><div class="kpbig">${tmZ(now)}</div>${tz ? `<div class="kpmid">${esc(tmF(now, tz).replace(":", ""))} <span class="kpsm kpmu">${esc(tmAbbr(tz, now))} local</span></div>` : ""}${W ? `<div class="kpsm">${esc(W.k)} ${esc(tmZ(new Date(W.t)))} · ${dt > 0 ? "in " + esc(tmIn(dt)) : esc(tmIn(-dt)) + " ago"}</div>` : ""}`, "tim"]; }
+    if (k === "dna") { const v = await loadDensAlt(A, true).catch(() => null); return [`<div class="kpk">DENSITY ALTITUDE</div><div class="kpmid">${v && v.t ? v.t : "—"}</div>${g && g.t != null ? `<div class="kpsm">Temperature ${esc(String(g.t))}°C${g.dp != null ? " · dew point " + esc(String(g.dp)) + "°C" : ""}</div>` : ""}`, "dna"]; }
+    if (k === "pir") { const v = await loadPirep(A, true).catch(() => null); return [`<div class="kpk">PIREPS NEARBY</div><div class="kpmid ${v && v.c === "r" ? "kpr" : v && v.c === "a" ? "kpa" : ""}">${v && v.t ? v.t : "None or didn't load"}</div>`, "pir"]; }
+    if (k === "sun") { const S = await sunCtx(A, lid).catch(() => null), d = S && S.days[0], tz = S ? S.tz : "UTC", f = x => x ? `${tmF(x, tz).replace(":", "")} · ${tmZ(x)}` : "—";
+      return [`<div class="kpk">SUN AND NIGHT</div><div class="kprl"><div><span>Sunrise</span><b>${esc(f(d && d.rise))}</b></div><div><span>Sunset</span><b>${esc(f(d && d.set))}</b></div><div><span>Civil twilight ends</span><b>${esc(f(d && d.ce))}</b></div><div><span>Night landings from</span><b>${esc(f(d && d.set && new Date(d.set.getTime() + 36e5)))}</b></div></div>`, "tim"]; }
+    if (k === "evt") { const v = await evCheck(lid).catch(() => null), L = v ? v.it : []; return [`<div class="kpk">SPECIAL EVENTS · TRAFFIC</div>${L.length ? L.slice(0, 3).map(x => `<div class="kpsm" style="margin-top:4px"><b class="${x.lv === "r" ? "kpr" : "kpa"}">${esc(x.tag)}</b> ${String(x.h).replace(/<(?!\/?b>)[^>]+>/g, "").slice(0, 160)}</div>`).join("") : `<div class="kpmid kpg">Nothing found</div>`}`, ""]; }
+  } catch (e) {}
+  return [`<div class="kpk">${esc((KP_NAME[k] || k).toUpperCase())}</div><div class="kpsm kpmu">Didn't load here</div>`, ""]; }
+// the editor (E1)
+function kpEdHtml() { const ph = CK.edPh || kpPh(CK.role), sel = kpSel(ph);
+  return `<div class="kped"><div class="kpedh"><b>Cards for</b><span class="kpseg">${Object.entries(KP_PHN).map(([k, n]) => `<button type="button" data-ked-ph="${k}"${k === ph ? ' class="on"' : ""}>${n}</button>`).join("")}</span><button type="button" class="kpx" data-ked-done>Done</button></div>`
+    + `<div class="kpk" style="margin:10px 0 6px">YOUR ${sel.length}, IN ORDER</div><div class="kpchs">${sel.map((k, i) => `<span>${i + 1} ${esc(KP_NAME[k])}<button type="button" data-ked-up="${i}" title="Move up"${i ? "" : " disabled"}>▲</button><button type="button" data-ked-dn="${i}" title="Move down"${i < sel.length - 1 ? "" : " disabled"}>▼</button></span>`).join("")}</div>`
+    + `<div class="kpsm kpmu" style="margin:4px 0 8px">${sel.length} of 6 picked${sel.length >= 6 ? " · uncheck one to add another" : ""}</div>`
+    + KP_LIST.map(([gn, L]) => `<div class="kpk" style="margin:10px 0 4px">${gn.toUpperCase()}</div><div class="kpedl">${L.map(([k, n]) => `<label><input type="checkbox" data-ked-k="${k}"${sel.includes(k) ? " checked" : sel.length >= 6 ? " disabled" : ""}>${esc(n)}</label>`).join("")}</div>`).join("")
+    + `<div class="kpedf"><button type="button" class="kpx" data-ked-copy>Copy to the other phases</button><button type="button" class="kpx" data-ked-reset>Reset to defaults</button></div><div class="kpsm kpmu">Saved in this browser only.</div></div>`; }
+function kpEdSave(ph, L) { const S = kpLS("kpCards", {}); S[ph] = L; kpLSset("kpCards", S); }
+document.addEventListener("click", e => { const o = document.getElementById("kpp"); if (!o || o.hidden || !o.contains(e.target)) return; const t = e.target;
+  if (t.closest("[data-kpe]")) { e.preventDefault(); e.stopPropagation(); CK.ed = true; CK.edPh = kpPh(CK.role); kpEdDraw(); return; }
+  const ed = t.closest(".kped"); if (ed) { e.stopPropagation(); const ph = CK.edPh, sel = kpSel(ph), b = t.closest("button");
+    if (t.matches("input[data-ked-k]")) { const k = t.dataset.kedK; kpEdSave(ph, t.checked ? [...sel, k].slice(0, 6) : sel.filter(x => x !== k)); kpEdDraw(); return; }
+    if (!b) return; e.preventDefault();
+    if (b.dataset.kedPh) { CK.edPh = b.dataset.kedPh; kpEdDraw(); return; }
+    if (b.dataset.kedUp != null || b.dataset.kedDn != null) { const i = +(b.dataset.kedUp != null ? b.dataset.kedUp : b.dataset.kedDn), j = b.dataset.kedUp != null ? i - 1 : i + 1, L = sel.slice(); if (L[j]) { [L[i], L[j]] = [L[j], L[i]]; kpEdSave(ph, L); } kpEdDraw(); return; }
+    if (b.hasAttribute("data-ked-copy")) { Object.keys(KP_PHN).forEach(p => kpEdSave(p, sel)); b.textContent = "Copied ✓"; return; }
+    if (b.hasAttribute("data-ked-reset")) { kpEdSave(ph, KP_DEF.slice()); kpEdDraw(); return; }
+    if (b.hasAttribute("data-ked-done")) { CK.ed = false; kpDraw(); return; } return; }
+  const card = t.closest(".kpc"); if (!card) return;
+  // checklist
+  if (card.dataset.kc === "chk") { e.stopPropagation(); e.preventDefault(); const C = kpChk(), ph = kpPh(CK.role);
+    const sb = t.closest("[data-kc-sec]"); if (sb) { C.sec = C.sec || {}; C.sec[ph + "|" + kpTripKey()] = sb.dataset.kcSec; kpLSset("kpChk", C); card.innerHTML = kpChkHtml(ph); return; }
+    const cur = (card.querySelector(".kpcsec .on") || {}).dataset; const sec = cur ? cur.kcSec : null, dk = kpTripKey() + "|" + sec;
+    const li = t.closest("[data-kc-i]"); if (li && sec) { C.done = C.done || {}; const D0 = new Set(C.done[dk] || []), i = +li.dataset.kcI; D0.has(i) ? D0.delete(i) : D0.add(i); C.done[dk] = [...D0]; kpLSset("kpChk", C); card.innerHTML = kpChkHtml(ph); return; }
+    if (t.closest("[data-kc-reset]") && sec) { C.done = C.done || {}; delete C.done[dk]; kpLSset("kpChk", C); card.innerHTML = kpChkHtml(ph); return; }
+    if (t.closest("[data-kc-edit]")) { card.innerHTML = `<div class="kpk kpnh">EDIT CHECKLIST<span class="kpnb"><button type="button" data-kc-def>Starter text</button><button type="button" data-kc-save>Save</button></span></div><div class="kpsm kpmu">One item per line as CHALLENGE ... RESPONSE. A line in capitals starts a section. Departure shows BEFORE START, BEFORE TAKEOFF, CLIMB; arrival shows DESCENT to SHUTDOWN.</div><textarea class="kpcta">${esc(C.txt)}</textarea>`; card.classList.add("kpfull"); return; }
+    if (t.closest("[data-kc-def]")) { const a = card.querySelector("textarea"); if (a) a.value = KP_CHK0; return; }
+    if (t.closest("[data-kc-save]")) { const a = card.querySelector("textarea"); if (a) { C.txt = a.value; C.done = {}; kpLSset("kpChk", C); } card.classList.remove("kpfull"); card.innerHTML = kpChkHtml(ph); return; }
+    return; }
+  // notes
+  if (card.dataset.kc && card.dataset.kc.startsWith("n_")) { e.stopPropagation(); const box = card.querySelector("[data-kn]"), key = box && box.dataset.kn; if (!key) return;
+    const b = t.closest("button"); if (!b) return; e.preventDefault(); const v = kpNGet(key);
+    if (b.dataset.knM) { v.m = b.dataset.knM; kpNSet(key, v); box.classList.toggle("pen", v.m === "p"); card.querySelectorAll("[data-kn-m]").forEach(x => x.classList.toggle("on", x.dataset.knM === v.m)); kpInk(box); return; }
+    if (b.hasAttribute("data-kn-clr")) { kpNSet(key, { f: {}, ink: [], m: v.m }); card.querySelectorAll("input[data-kn-f],textarea[data-kn-t]").forEach(x => x.value = ""); kpInk(box); return; }
+    if (b.hasAttribute("data-kn-big")) { card.classList.toggle("kpfull"); setTimeout(() => kpInk(box), 30); return; } } }, true);
+document.addEventListener("input", e => { const box = e.target.closest && e.target.closest("#kpp [data-kn]"); if (!box) return; const key = box.dataset.kn, v = kpNGet(key);
+  if (e.target.dataset.knF) v.f[e.target.dataset.knF] = e.target.value; else if (e.target.hasAttribute("data-kn-t")) v.f.t = e.target.value; kpNSet(key, v); });
+function kpEdDraw() { const o = document.getElementById("kpp"), b = o && o.querySelector(".kpb"); if (!b) return; b.innerHTML = kpEdHtml(); }
+
 
 // ---- Tap-to-dial (Steven, 2026-12-10): every phone number on the page becomes a tel: link, wherever it shows up (remarks, ATIS phone, FBO, AWOS, 1-800-WX-BRIEF) ----
 (() => { const RX = /(?:\b1[-.\s])?(?:\(\d{3}\)\s?|\b\d{3}[-.\s])\d{3}[-.]\d{4}\b|\b1-800-WX-BRIEF\b/g, SKIP = /^(A|BUTTON|INPUT|TEXTAREA|SELECT|OPTION|SCRIPT|STYLE|SVG|TEXT|TITLE|NOSCRIPT)$/i;
@@ -6831,7 +7020,7 @@ async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) ret
   let gPrev = ""; out += `<div class="ncs" role="tablist">` + B.map((b, k) => { const gh = b.g !== gPrev ? `<div class="ncsg">${esc(b.g)}</div>` : ""; gPrev = b.g;
     return `${gh && k ? `<span class="ncsx" aria-hidden="true"></span>` : ""}<div class="ncsc">${gh}<button type="button" role="tab" class="ncsb ${b.lv}${k === NC.pick ? " on" : ""}" data-ncb="${k}" aria-selected="${k === NC.pick}"><b>${esc(b.nm)}</b><small>${esc(b.sub)}</small><span>${b.lv === "n" ? "—" : b.n ? `${b.n} NOTAM${b.n > 1 ? "s" : ""}` : "clear"}</span></button></div>`; }).join(`<span class="ncsa" aria-hidden="true">›</span>`) + `</div>`;
   out += `<div id="ncdet" class="ncdet">${ncDet(NC.pick)}</div>`;
-  out += `<div class="gpsr" style="margin-top:12px"><a class="gpsb" href="https://sapt.faa.gov/default.php" target="_blank" rel="noopener">Check RAIM (FAA SAPT) ›</a><span class="meta">for ${esc(icaoOfA(DA0))} at ${esc(gpsDay(td))}${AA ? ` and ${esc(icaoOfA(AA))} at ${esc(gpsDay(ta))}` : ""}, ±1 hour (receivers without WAAS)</span></div>`;
+  out += `<div class="gpsr" style="margin-top:12px"><a class="gpsb" href="https://sapt.faa.gov/" target="_blank" rel="noopener">Check RAIM (FAA SAPT) ›</a><span class="meta">for ${esc(icaoOfA(DA0))} at ${esc(gpsDay(td))}${AA ? ` and ${esc(icaoOfA(AA))} at ${esc(gpsDay(ta))}` : ""}, ±1 hour (receivers without WAAS)</span></div>`;
   [[restD, DA0], [restA, AA]].forEach(([rest, A]) => { if (A && rest.length) out += `<details class="ncrest"><summary>${rest.length} other ${esc(icaoOfA(A))} NOTAMs didn't match anything you picked</summary>${rest.map(n => `<div class="ncn"><b>${esc(n.head)}</b><code>${esc(n.raw)}</code></div>`).join("")}</details>`; });
   const r = document.getElementById("ncres"); if (r) r.innerHTML = out + `<div class="cap">Experimental. Matched by procedure name (FDC), the fixes and navaids on the procedure and transition you picked${G5P ? ` (FAA CIFP ${esc(G5P.cifp)})` : ""}, runway number, ILS parts and approach lights. Only NOTAMs in effect within an hour of your ETD (departure) or ETA (arrival). NOTAMs filed under a navaid's or center's own identifier (for example a VOR out of service, or enroute airspace) aren't in this feed yet. Always read the full NOTAM list and your official briefing.</div>`; }
 
@@ -6944,6 +7133,19 @@ function c77Toggle(b) { let p = document.getElementById("c7p");
     document.addEventListener("click", e => { if (!p.hidden && !p.contains(e.target) && !e.target.closest("[data-c77]")) p.hidden = true; }); document.addEventListener("keydown", e => { if (e.key === "Escape") p.hidden = true; }); }
   const r = b.getBoundingClientRect(), w = Math.min(440, innerWidth - 16); p.style.width = w + "px"; p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px"; p.style.top = (r.bottom + scrollY + 6) + "px";
   const f = document.getElementById("ffp"); if (f) f.hidden = true; p.hidden = false; c77Draw(); }
+// ---- Tools section (Steven picked T1, 2026-12-10): TOOLS in the SHOW row shows only the tool tiles. Time and Calculator tiles move here;
+// Tankering and Flight Planner move here too (one home each; shown only with a trip). NOTAM check and Print trip brief live only here (removed from the SHOW row and the briefing header). Without a trip, Tools is the last section.
+const TOOL_KEYS = ["tim", "calc", "rtk", "rfp"];
+{ const ck = document.getElementById("checks"); if (ck && !document.getElementById("tlsec")) {
+    ck.insertAdjacentHTML("beforeend", `<section class="ckcat" data-cat="tools" id="tlsec"><h3 class="ckcath">Tools</h3><div class="ckgrid" id="tlgrid"></div><div class="ckpanel" data-panel="tools"></div></section>`);
+    const g = document.getElementById("tlgrid"); TOOL_KEYS.forEach(k => { const b = document.querySelector(`#checks [data-check="${k}"]`); if (b) { g.append(b); CATOF[k] = "tools"; } });
+    const tb = (k, t, sub) => `<button type="button" class="ckb tlb" data-tool="${k}"><span class="ckt"><i class="dot"></i>${t}</span><span class="cks">${sub}</span><span class="cka" data-tla="${k}"></span><span class="ckx">Open ›</span></button>`;
+    g.insertAdjacentHTML("beforeend", tb("nck", "NOTAM check", "Departure, route and arrival NOTAMs in one strip (experimental)") + tb("prt", "Print trip brief", "Every trip airport, one page each"));
+    g.addEventListener("click", e => { const b = e.target.closest("[data-tool]"); if (!b) return; e.preventDefault(); const k = b.dataset.tool;
+      if (k === "prt") { if (hasTrip()) tripBrief(); else tlNote(b); return; }
+      if (k === "nck") { if (hasTrip()) ncOpen(); else tlNote(b); return; }
+    }); } }
+function tlNote(b) { const a = b.querySelector(".cka"); if (a) a.innerHTML = `<span class="chip n">Enter a departure and destination first</span>`; }
 // ---- Clock line at the top of the trip area (Steven picked T1, 2026-12-10): Zulu + local time at each trip airport + home; tap opens the Time tile ----
 const CLK = { tz: {} };
 async function clkTz(lid) { if (lid in CLK.tz) return CLK.tz[lid]; try { await needX(); CLK.tz[lid] = X(lid).tz || null; } catch (e) { CLK.tz[lid] = null; } return CLK.tz[lid]; }
@@ -6959,6 +7161,7 @@ async function clkDraw() { const el = document.getElementById("tpclk"); if (!el)
   clkDraw(); setInterval(clkDraw, 15e3); document.addEventListener("input", e => { if (e.target.closest && e.target.closest(".tpbar")) setTimeout(clkDraw, 400); }); document.addEventListener("change", e => { if (e.target.closest && e.target.closest(".tpbar")) setTimeout(clkDraw, 400); }); } }
 window.clkDraw = clkDraw;
 function tbrOpen(role, k) {
+  if (TOOL_KEYS.includes(k) && document.querySelector(`#tlsec [data-check="${k}"]`)) { if (role && role !== "cur" && TR[role]) show(role); if (hasTrip()) viewSet("tl"); setTimeout(() => { if (openK !== k) toggleCheck(k); }, 120); return; }
   if (RKEYS.includes(k)) { viewSet("rt"); setTimeout(() => { if (openK !== k) toggleCheck(k); }, 60); return; }
   viewSet("apt"); show(role); setTimeout(() => { if (openK !== k) toggleCheck(k); }, 120); }
 const tbrSeg = (id, cur) => `<span class="tqseg" data-tbs="${id}"><button type="button" data-w="dep"${cur === "dep" ? ' class="on"' : ""}>Dep</button><button type="button" data-w="dest"${cur === "dest" ? ' class="on"' : ""}>Dest</button></span>`;
@@ -7046,7 +7249,7 @@ function tbrCount() { const el = inp("tbr"); if (!el) return; const c = [...el.q
   el.querySelector(".tqcnt").textContent = c.includes(undefined) ? "Loading…" : [r && `${r} red`, a && `${a} amber`].filter(Boolean).join(" · ") || "Nothing flagged"; }
 function tbrDraw() { const el = inp("tbr"); if (!el) return; const tok = ++tbrTok;
   if (!hasTrip()) { el.hidden = true; el.innerHTML = ""; return; } el.hidden = false; const hid = false; el.classList.toggle("tqoff", localStorage.getItem("tbrHide") !== "0");
-  el.innerHTML = `<div class="tqhd"><b>✈ TRIP BRIEFING</b><span class="tqcnt">Loading…</span><span class="tqbt"><button type="button" data-tb="print"${hid ? " hidden" : ""}>Print</button><button type="button" data-tb="all"${hid ? " hidden" : ""}>Expand all</button><button type="button" data-tb="none"${hid ? " hidden" : ""}>Fold all</button><button type="button" data-tb="hide">Close ✕</button></span></div>`
+  el.innerHTML = `<div class="tqhd"><b>✈ TRIP BRIEFING</b><span class="tqcnt">Loading…</span><span class="tqbt"><button type="button" data-tb="all"${hid ? " hidden" : ""}>Expand all</button><button type="button" data-tb="none"${hid ? " hidden" : ""}>Fold all</button><button type="button" data-tb="hide">Close ✕</button></span></div>`
     + `<div class="tqcols"${hid ? " hidden" : ""}>${TBR.map(([role, h, L]) => `<div class="tqcol"><div class="tqch">${h}<span>${role === "rt" ? (RT && RT.eta ? esc(durTxt((RT.eta - RT.etd) / 36e5)) : "") : esc(TR[role]) + (role !== "rt" && RT ? " " + esc(hhmm(role === "dep" ? RT.etd : RT.eta || RT.etd)) : "")}</span></div>${L.map(it => tbrCard(h, it, role)).join("")}</div>`).join("")}</div>`
     + `<div class="cap"${hid ? " hidden" : ""}>Each line comes from the tile it opens. Awareness only, not an official briefing.</div>`;
   TBR.forEach(([role, , L]) => L.forEach(it => tbrFill(el.querySelector(`[data-tbi="${it[0]}"]`), it, role, tok))); }
