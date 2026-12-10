@@ -6,7 +6,7 @@ Usage:  python3 build_data.py            # finds the current cycle on faa.gov an
 Writes data.js  (window.G5DATA = {...}) next to this script.
 NASR is the FAA database the Chart Supplement is printed from; same fields, same cycle.
 """
-import csv, io, json, re, sys, os, zipfile, datetime, urllib.request, html, tempfile, time
+import csv, io, json, re, sys, os, zipfile, datetime, urllib.request, urllib.parse, html, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SUB = "https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/"
@@ -560,11 +560,133 @@ def add_mins(apts, tppcyc, keys, elevs, pdfdir=None):
     print(f"approach minimums: {sum(len(v) for v in out.values())} plates in mins.js")
 
 # ---- minimum safe altitudes from the FAA CIFP (ARINC 424 airport MSA records), matched to the plates that show them ----
-def add_msa(apts, cyc):
+_CIFP = {}
+def cifp_open(cyc):
+    """The CIFP zip for this cycle, downloaded once and shared by MSAs and procedures."""
     yymmdd = cyc[2:4] + cyc[5:7] + cyc[8:10]
-    zb = get(f"https://aeronav.faa.gov/Upload_313-d/cifp/CIFP_{yymmdd}.zip")
-    zf = zipfile.ZipFile(io.BytesIO(zb))
+    if yymmdd not in _CIFP:
+        _CIFP[yymmdd] = get(f"https://aeronav.faa.gov/Upload_313-d/cifp/CIFP_{yymmdd}.zip")
+    zf = zipfile.ZipFile(io.BytesIO(_CIFP[yymmdd]))
     name = next(n for n in zf.namelist() if os.path.basename(n).startswith("FAACIFP"))
+    return yymmdd, zf, name
+
+# ---- SIDs, STARs and approaches with their transitions, fixes and navaids, for the NOTAM checker (Steven, 2026-12-10) ----
+# ARINC 424 airport procedure records: section P, subsection D (SID), E (STAR), F (approach); primary records only.
+# procs.js: window.G5P = {cifp, apts: {LID: {D|E|F: {PROC: {TRANS: "FIX FIX NAVAID ..."}}}}}; TRANS "" = common route / final segment.
+def add_procs(apts, cyc):
+    yymmdd, zf, name = cifp_open(cyc)
+    icao = {(a.get("i") or ("K" + lid)): lid for lid, a in apts.items()}
+    P = {}
+    for ln in io.TextIOWrapper(zf.open(name), encoding="latin-1"):
+        if len(ln) < 60 or ln[0] != "S" or ln[4] != "P" or ln[12] not in "DEF" or ln[38] not in "01": continue
+        lid = icao.get(ln[6:10].strip())
+        if not lid: continue
+        proc, tr = ln[13:19].strip(), ln[20:25].strip()
+        if not proc: continue
+        fx, nv = ln[29:34].strip(), ln[50:54].strip()
+        L = P.setdefault(lid, {}).setdefault(ln[12], {}).setdefault(proc, {}).setdefault(tr, [])
+        for v in (fx, nv):
+            if v and v not in L: L.append(v)
+    out = {lid: {k: {p: {t: " ".join(v) for t, v in T.items()} for p, T in S.items()} for k, S in A.items()} for lid, A in P.items()}
+    with open(os.path.join(HERE, "procs.js"), "w") as f:
+        f.write("window.G5P=" + json.dumps({"cifp": yymmdd, "apts": out}, separators=(",", ":")) + ";\n")
+    n = sum(len(S) for A in out.values() for S in A.values())
+    print(f"procedures: {n} SIDs/STARs/approaches at {len(out)} airports in procs.js")
+
+# ---- special events (Steven picked X1, 2026-12-10): FAA Domestic Notices "Major Sporting, Entertainment, and other Events" + "Airshows" -> events.js ----
+DOM_IX = "https://www.faa.gov/air_traffic/publications/domesticnotices/index.html"
+MONTHS = {m: i + 1 for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"])}
+EV_STOP = set("FAA IFR VFR ATC NAS FBO PPR TMI STMP VIP AND THE FOR ALL ARE NOT EST EDT CST CDT MST MDT PST PDT UTC GMT TFR SID STAR IAP RWY TWY DEP ARR APT USA NAVY ARMY CBP TSA DHS FSS ETA ETD ETE NEW OLD ONE TWO SIX TEN RNAV GPS ILS LOC VOR NDB DME ALS IMC VMC AGL MSL".split())
+def _txt(h):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style).*?</\1>", " ", h)))).strip()
+def ev_dates(t, yr0):
+    out = []
+    M = r"(january|february|march|april|may|june|july|august|september|october|november|december)"
+    for m in re.finditer(M + r"\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s*(?:-|–|through|thru|to|until)\s*(?:" + M + r"\.?\s+)?(\d{1,2})(?:st|nd|rd|th)?)?(?:,?\s*(\d{4}))?", t, re.I):
+        y = int(m.group(5)) if m.group(5) else yr0
+        try:
+            a = datetime.date(y, MONTHS[m.group(1).lower()], int(m.group(2))); out.append(a)
+            if m.group(4): out.append(datetime.date(y, MONTHS[(m.group(3) or m.group(1)).lower()], int(m.group(4))))
+        except ValueError: pass
+    return out
+EV_STATES = {n.lower(): a for a, n in {"AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado", "CT": "Connecticut", "DE": "Delaware", "FL": "Florida", "GA": "Georgia", "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas", "KY": "Kentucky", "LA": "Louisiana", "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts", "MI": "Michigan", "MN": "Minnesota", "MS": "Mississippi", "MO": "Missouri", "MT": "Montana", "NE": "Nebraska", "NV": "Nevada", "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico", "NY": "New York", "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma", "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina", "SD": "South Dakota", "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia", "WA": "Washington", "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming", "DC": "District of Columbia"}.items()}
+def add_events(apts):
+    ix = get(DOM_IX).decode("utf-8", "ignore")
+    # links in the events and airshows sections (fall back to every *_sp.html link)
+    secs = re.split(r"(?i)<h[1-4][^>]*>", ix)
+    links = []
+    for sec in secs:
+        head = _txt(sec.split("</h", 1)[0])[:120]
+        if re.search(r"(?i)sporting|entertainment|events|airshow", head):
+            links += re.findall(r'href="([^"]+?\.html?)"[^>]*>(.*?)</a>', sec, re.I | re.S)
+    if not links: links = re.findall(r'href="([^"]*_sp\.html?)"[^>]*>(.*?)</a>', ix, re.I | re.S)
+    by_code = {}
+    for lid, a in apts.items():
+        by_code[lid] = lid
+        if a.get("i"): by_code[a["i"]] = lid
+    today = datetime.date.today(); EV = []; seen = set()
+    for href, lab in links:
+        u = urllib.parse.urljoin(DOM_IX, href)
+        if u in seen or u.endswith("index.html") or "foreword" in u: continue
+        seen.add(u)
+        try: t = _txt(get(u).decode("utf-8", "ignore"))
+        except Exception as e: print("event notice not read:", u, e); continue
+        ds = ev_dates(t, today.year)
+        if not ds: continue
+        fr, to = min(ds), max(ds)
+        if to < today - datetime.timedelta(days=1) or (to - fr).days > 60: continue
+        codes = []
+        for c in re.findall(r"\(([A-Z0-9]{3,4})\)|\b(K[A-Z]{3})\b|\b([A-Z]{3})\b(?=\s*(?:,|/|\)|and\b))", t):
+            c = next(x for x in c if x)
+            if c in EV_STOP: continue
+            lid = by_code.get(c)
+            if lid and lid not in codes: codes.append(lid)
+        # also by airport name within the notice's state ("California. Super Bowl ..." lists "Van Nuys, Burbank, ...")
+        st = EV_STATES.get(_txt(lab).split(".")[0].strip().lower())
+        if st:
+            T = t.upper()
+            for lid, ap in apts.items():
+                if ap.get("s") != st or lid in codes or ap.get("u", "PU") != "PU": continue
+                core = re.sub(r"\b(INTL|INTERNATIONAL|MUNI|MUNICIPAL|ARPT|AIRPORT|REGIONAL|RGNL|FIELD|FLD|COUNTY|CO|EXECUTIVE|EXEC|METRO|METROPOLITAN)\b", " ", ap.get("n", "").upper())
+                core = re.sub(r"[^A-Z ]", " ", core); core = re.sub(r"\s+", " ", core).strip()
+                city = re.sub(r"\s+", " ", re.sub(r"[^A-Z ]", " ", ap.get("c", "").upper())).strip()
+                if len(core) >= 5 and re.search(r"\b" + re.escape(core) + r"\b", T): codes.append(lid)
+                elif len(city) >= 5 and ap.get("tw", "NON-ATCT") != "NON-ATCT" and re.search(r"\b" + re.escape(city) + r"\b", T): codes.append(lid)
+        if not codes: continue
+        rsv = bool(re.search(r"(?i)reservation|e-?STMP|slot|PPR|prior permission", t))
+        title = _txt(lab) or t[:80]
+        EV.append({"t": title[:120], "u": u, "a": codes[:40], "fr": fr.isoformat(), "to": to.isoformat(), "rsv": rsv, "x": t[:400]})
+    with open(os.path.join(HERE, "events.js"), "w") as f:
+        f.write("window.G5E=" + json.dumps({"asOf": today.isoformat(), "src": DOM_IX, "ev": EV}, separators=(",", ":")) + ";\n")
+    print(f"special events: {len(EV)} notices -> events.js")
+
+# ---- daily code7700.com article (Steven picked A1, 2026-12-10): titles + links only, from the site's menu pages -> c7700.js ----
+C77 = "https://www.code7700.com/"
+def add_c7700():
+    home = get(C77).decode("utf-8", "ignore")
+    menus = []
+    for h in re.findall(r'href="([^"]*menu_[^"]+\.htm)"', home, re.I):
+        u = urllib.parse.urljoin(C77, h)
+        if u not in menus: menus.append(u)
+    A = {}; 
+    for mu in menus[:80]:
+        try: pg = get(mu).decode("utf-8", "ignore")
+        except Exception as e: print("code7700 menu not read:", mu, e); continue
+        sec = _txt((re.search(r"(?is)<title>(.*?)</title>", pg) or [None, ""])[1]).replace("Code 7700", "").strip(" -|:") or mu.rsplit("/", 1)[-1]
+        for h, lab in re.findall(r'href="([^"#?]+\.htm)"[^>]*>(.*?)</a>', pg, re.I | re.S):
+            u = urllib.parse.urljoin(mu, h)
+            if not u.startswith(C77) or "/menu_" in u or u.rstrip("/") in (C77.rstrip("/"), C77 + "index.htm"): continue
+            t = _txt(lab)
+            if len(t) < 4 or len(t) > 140 or u in A: continue
+            A[u] = [t, u[len(C77):], sec[:60]]
+    L = sorted(A.values(), key=lambda x: x[1])
+    if len(L) < 20: raise RuntimeError(f"only {len(L)} articles found")
+    with open(os.path.join(HERE, "c7700.js"), "w") as f:
+        f.write("window.G5A=" + json.dumps({"asOf": datetime.date.today().isoformat(), "a": L}, separators=(",", ":")) + ";\n")
+    print(f"code7700: {len(L)} articles from {len(menus)} menu pages -> c7700.js")
+
+def add_msa(apts, cyc):
+    yymmdd, zf, name = cifp_open(cyc)
     icao = {(a.get("i") or ("K" + lid)): lid for lid, a in apts.items()}
     M = {}
     for ln in io.TextIOWrapper(zf.open(name), encoding="latin-1"):
@@ -670,6 +792,8 @@ def build(zbytes, cyc, nxt):
     if cyc != "unknown":
         try: add_msa(apts, cyc)
         except Exception as e: print("MSA not rebuilt:", e)
+        try: add_procs(apts, cyc)
+        except Exception as e: print("procedures not rebuilt:", e)
     for lid, a in apts.items():
         if lid in links:
             if links[lid][0]: a["cs"] = links[lid][0]
@@ -701,6 +825,10 @@ if __name__ == "__main__":
         f.write("window.G5X=" + json.dumps({"cycle": data["cycle"], "apts": X}, separators=(",", ":")) + ";\n")
     try: build_world()
     except Exception as e: print("world.js not rebuilt:", e)
+    try: add_events(data["apts"])
+    except Exception as e: print("events.js not rebuilt:", e)
+    try: add_c7700()
+    except Exception as e: print("c7700.js not rebuilt:", e)
     out = os.path.join(HERE, "data.js")
     with open(out, "w") as f:
         f.write("window.G5DATA=" + json.dumps(data, separators=(",", ":")) + ";\n")

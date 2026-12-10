@@ -389,6 +389,11 @@ div.ckb { cursor: pointer; } .xpb { font-size: 10px; font-weight: 800; letter-sp
 .tpbar .tpob button { flex: 1; position: static; display: inline-flex; justify-content: center; align-items: center; gap: 4px; font: inherit; font-size: 11.5px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--navy); background: none; border: 0; border-radius: 0; padding: 3px 2px; min-height: 0; height: auto; width: auto; margin: 0; line-height: 1.3; cursor: pointer; box-shadow: none; white-space: nowrap; }
 .tpbar .tpob button + button { border-left: 1px solid #dfe5ec; } .tpbar .tpob button[hidden] { display: none; } .tpbar .tpob button.on { background: var(--navy); color: #fff; }
 .tpbar .tpob i { width: 7px; height: 7px; border-radius: 50%; display: none; } .tpbar .tpob i.a { display: inline-block; background: #d68a1c; } .tpbar .tpob i.r { display: inline-block; background: #c0392b; }
+.tpbar .tpob{border:0!important;background:none!important;overflow:visible;gap:6px;align-items:center;flex-wrap:wrap}
+.tpbar .tpob button:not(.evt){flex:0 0 auto;border:1.5px solid #c3cbd3!important;border-radius:8px;background:#fff;font-size:13px;padding:4px 12px;min-height:30px;gap:6px}
+.tpbar .tpob button:not(.evt):hover{background:#eef3f8;border-color:#9fb0c1!important}
+.tpbar .tpob button.on:not(.evt){background:var(--navy);border-color:var(--navy)!important;color:#fff}
+.tpbar .tpob i{width:8px;height:8px}.tpbar .tpob .evt{flex:0 0 auto}
 .tpbar label.hasob .msab { bottom: 34px; } .tpbar label.hasob .dgb { bottom: 33px; }
 .tpbar .tplh { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; } .tpbar .tpadd2 { font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #1f5fbf; background: none; border: 0; padding: 0; min-height: 0; height: auto; width: auto; margin: 0; cursor: pointer; box-shadow: none; } .tpbar .tpadd2[hidden], .tpbar .tpadd { display: none; }
 #tp-ac:not(.acsel) { display: none; } #tp-ac.acsel { grid-template-columns: 1fr; } #tp-ac.acsel .acc { display: none; } #tp-ac[data-show="t"] .acc[data-acc="t"], #tp-ac[data-show="d"] .acc[data-acc="d"] { display: block; border-color: var(--navy); background: #fff; }
@@ -3883,7 +3888,7 @@ function apDiagram(lid, I, NL) {
   const rowsE = Object.keys(byEnd).sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b)).map(e => { const E = byEnd[e], ok = E.best && E.best.hat <= 250, NT = AN && AN.byEnd[e], lv = NT ? (NT.some(i => i.lv === "r") ? "r" : "a") : "", x0 = NT && (NT.find(i => i.nw === "NA") || NT.find(i => i.hat)), x = x0 && E.src && apnAll(E.src.map(q => q.s), x0.ty) ? x0 : null;
     const cur = E.best ? `<b>${E.best.hat}</b> (${E.best.ceil}-${esc(E.best.vis)})` : "See plate", nw = x ? (x.nw === "NA" ? "NA" : `<b>${x.hat}</b> (${Math.ceil(x.hat / 100) * 100}-${esc(x.vis || (E.best ? E.best.vis : "?"))})`) : "";
     return `<tr${lv ? ` class="apnrow${lv === "r" ? " r" : ""}"` : ""}><td><b>${esc(/^\d([LRC])?$/.test(e) ? "0" + e : e)}</b></td><td>${esc(E.types.join(", "))}</td><td><span class="dotk" style="background:${ok ? "var(--gfill)" : "#4a86c8"}"></span>${nw ? `<s class="meta">${cur}</s> → <span class="apnv${lv === "r" ? " r" : ""}">${nw}</span>` : cur}${E.best ? `<div class="meta">${E.src.map(q => `${esc(q.n)} · ${esc(q.l)}`).join("<br>")}</div>` : ""}</td>${AN ? `<td>${NT ? `<button type="button" class="apnb" data-apn="${esc(e)}">${apnTag(lv)}</button><div class="meta">${NT.map(i => esc(i.what)).join("<br>")}</div>` : `<span class="meta">none</span>`}</td>` : ""}</tr>`; }).join("");
-  el.innerHTML = diagram(A, an, null, 0) + (rowsE ? `<div class="tw" style="margin-top:8px">${tbl(["Runway", "Straight-in approaches", "Lowest Cat " + PCAT() + " · HAT (ceiling-vis) and source"].concat(AN ? ["NOTAM"] : []), [rowsE])}</div>` : "") + apNtmList(AN, lid);
+  el.innerHTML = diagram(A, an, null, 0) + (rowsE ? `<div class="tw" style="margin-top:8px">${tbl(["Runway", "Straight-in approaches", "Lowest Cat " + PCAT() + " · HAT (ceiling-vis) and source"].concat(AN ? ["NOTAM"] : []), [rowsE])}</div>` : "") + apNtmList(AN, lid) + gpsLine(NL, A, lid).h;
   apNtmWire(el);
   const capT = osm => `Each runway end shows which approach line gives the lowest verified Category ${PCAT()} minimums (for example ILS or LPV) and its ceiling and visibility, then the approach lights (with REIL, TDZ or CL) and the glide path indicator with its angle; the table lists every straight-in approach, the HAT and the plate it comes from. ${circ.length ? `Circling only: ${esc(circ.join(", "))}. ` : ""}Drawn from FAA runway-end coordinates, true north up${osm ? '; taxiways and ramps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' : ""}. Verify on the plates. Not for navigation.`;
   if (cap) cap.innerHTML = capT(false) + (Object.values(byEnd).some(E => (E.src || []).some(q => q.ar) || E.types.some(t => /RNP AR/.test(t))) ? " <b>RNP AR</b> marks an RNAV (RNP) approach: it needs RNP AR authorization (OpSpec/MSpec/LOA C384), so those minimums may not apply to you." : "");
@@ -4011,7 +4016,23 @@ const apnWhen = lid => { const W = window.tripWhen ? window.tripWhen(lid) : null
 const apnFr = { "1/8": "⅛", "1/4": "¼", "3/8": "⅜", "1/2": "½", "5/8": "⅝", "3/4": "¾", "7/8": "⅞" };
 function apnVis(t) { const m = /\bVIS(?:IBILITY)?\s+(RVR\s?\d{4}|\d{1,2}\s\d\/\d|\d\/\d|\d{1,2})(?!\d)/.exec(t); if (!m) return "";
   const v = m[1]; if (/RVR/.test(v)) return "RVR " + (+v.replace(/\D/g, "") / 100); const f = v.match(/(?:(\d+)\s)?(\d\/\d)$/); return f ? (f[1] || "") + (apnFr[f[2]] || f[2]) : v; }
-function apNtm(NL, A, T) { const out = { byEnd: {}, gen: [] }; if (!NL || !A) return out; T = T || Date.now();
+// ---- GPS / RAIM (Steven, 2026-12-10: items 1 + 2): FAA SAPT link + GPS/WAAS outage NOTAMs at ETD/ETA. No own RAIM estimate. ----
+const GPS_RE = /\b(GPS|GNSS|WAAS|SBAS|RAIM)\b/, GPS_OUT = /\b(UNREL|UNRELIABLE|U\/S|OTS|NOT AVBL|UNAVBL|UNAVAILABLE|INTERFERENCE|UNUSABLE|OUTAGE|OUTAGES|MAY NOT BE AVBL|JAMMING|TESTING)\b/;
+const gpsIs = n => { const t = String(n.raw || "").toUpperCase(); return GPS_RE.test(t) && GPS_OUT.test(t) && !/\bIAP\b/.test(t); };
+function gpsNtm(NL, T) { return (NL || []).filter(n => gpsIs(n) && (!n.a || +n.a <= T + 36e5) && (!n.b || +n.b >= T - 36e5)); }
+const gpsWhat = n => /\b(WAAS|SBAS|LPV)\b/.test(String(n.raw).toUpperCase()) ? "WAAS: LPV and LNAV/VNAV lines may not be available; LNAV needs a RAIM check" : "GPS may be unreliable: RNAV (GPS) approaches and RNAV routes may not be available";
+const gpsDay = t => { const d = new Date(t); return d.toUTCString().slice(5, 11) + " " + hhmmZ(t); };
+function gpsLine(NL, A, lid) { const W = apnWhen(lid), L = NL ? gpsNtm(NL, W.t) : [], id = icaoOfA(A);
+  const c = NL === undefined ? "n" : NL === null ? "n" : L.length ? "a" : "g";
+  const st = NL === undefined ? "Checking GPS and WAAS NOTAMs…" : NL === null ? "NOTAMs didn't load. Check GPS and WAAS NOTAMs in your briefing." : L.length ? `${L.length} GPS/WAAS NOTAM${L.length > 1 ? "s" : ""} within an hour of your ${W.k || "time"}` : `No GPS or WAAS outage NOTAMs for ${esc(id)} within an hour of ${W.k ? "your " + W.k : "now"}`;
+  const s = NL === undefined || NL === null ? "Check RAIM" : L.length ? `${L.length} GPS/WAAS NOTAM${L.length > 1 ? "s" : ""}` : "No GPS/WAAS NOTAMs";
+  const h = `<div class="gpsl"><div class="gpsh"><b>GPS / RAIM</b> <span class="chip ${c}">${st}</span></div>`
+    + L.map(n => `<div class="ncn a"><b>${esc(n.head)}</b> <span class="meta">${esc(gpsWhat(n))}${n.b ? " · until " + esc(gpsDay(n.b)) : ""}</span><code>${esc(n.raw)}</code></div>`).join("")
+    + `<div class="gpsr"><a class="gpsb" href="https://sapt.faa.gov/default.php" target="_blank" rel="noopener">Check RAIM (FAA SAPT) ›</a><span class="meta">Enter <b>${esc(id)}</b> and ${W.k ? `your ${W.k} <b>${esc(gpsDay(W.t))}</b>` : `<b>${esc(gpsDay(Date.now()))}</b>`}, ±1 hour</span></div>`
+    + `<div class="cap">SAPT is the FAA's RAIM prediction for receivers without WAAS (TSO-C129). With WAAS (TSO-C145/146) no RAIM check is needed unless a WAAS NOTAM is out. Area GPS interference/testing NOTAMs filed under a center or GPS identifier aren't in this feed yet: check your briefing.</div></div>`;
+  return { c, s, h, L }; }
+window.gpsLine = gpsLine; window.gpsNtm = gpsNtm;
+function apNtm(NL, A, T) { const out = { byEnd: {}, gen: [], gps: [] }; if (!NL || !A) return out; T = T || Date.now();
   const ends = new Set((A.r || []).flatMap(r => (r[14] || []).map(e => String(e[0]).replace(/^0(\d)/, "$1"))));
   NL.forEach(n => { if ((n.a && +n.a > T) || (n.b && +n.b < T)) return;
     const t = String(n.raw || "").toUpperCase().replace(/\s+/g, " "), tg = ntmTags(n, A), fdc = /^!FDC\b/.test(t);
@@ -4019,7 +4040,8 @@ function apNtm(NL, A, T) { const out = { byEnd: {}, gen: [] }; if (!NL || !A) re
     const eq = /\b(U\/S|OTS|UNSERVICEABLE|INOP|UNMONITORED)\b/.test(t) && !isIap;
     const gs = eq && /\b(GP|GS|GLIDE ?SLOPE|GLIDE ?PATH)\b/.test(t), loc = eq && !gs && /\b(ILS|LOC|LOCALIZER|LDA|SDF)\b/.test(t) && !/\b(DME|OM|MM|IM|MKR|MARKER)\b/.test(t), dme = eq && /\bDME\b/.test(t) && /\b(ILS|LOC|LDA)\b/.test(t);
     const als = eq && /\b(ALS|ALSF[12]?|MALSR|MALSF|MALS|SSALR|SSALF|SSALS|ODALS|RAIL)\b/.test(t), tdz = eq && /\b(TDZL?|RCLL?|CL LGT|TDZ LGT)\b/.test(t), rvr = eq && /\bRVR\b/.test(t);
-    if (!isIap && !gs && !loc && !dme && !als && !tdz && !rvr) return;
+    const gpsO = !isIap && gpsIs(n);
+    if (!isIap && !gs && !loc && !dme && !als && !tdz && !rvr && !gpsO) return;
     if (!isIap && /\b(SID|STAR|ODP|DEPARTURE PROCEDURE)\b/.test(t)) return;
     const m = t.match(/\b(?:RWY|ILS|LOC|LDA|SDF) (\d{1,2}[LRC]?)\b/), e = m && m[1].replace(/^0(\d)/, "$1"); let it;
     if (isIap) {
@@ -4033,21 +4055,24 @@ function apNtm(NL, A, T) { const out = { byEnd: {}, gen: [] }; if (!NL || !A) re
       else if (lineNa) it = { lv: "a", k: "chart", pr, what: `${lineNa[1]} minimums not authorized. Check the chart for the line you can use.` };
       else if (/\bCIRCLING\b/.test(t)) it = { lv: "a", k: "chart", pr, what: "Circling minimums changed. Check the chart.", gen: 1 };
       else it = { lv: "a", k: "chart", pr, what: "Approach amended by NOTAM. Check the chart." };
-    } else if (loc) it = { lv: "r", k: "chart", pr: "ILS / LOC", what: "Localizer out: ILS and LOC approaches not available." };
+    } else if (gpsO) it = { lv: "a", k: "chart", pr: /\b(WAAS|SBAS|LPV)\b/.test(t) ? "WAAS / LPV" : "RNAV (GPS)", what: gpsWhat(n) + ". Check RAIM (FAA SAPT) and plan another approach.", gps: 1 };
+    else if (loc) it = { lv: "r", k: "chart", pr: "ILS / LOC", what: "Localizer out: ILS and LOC approaches not available." };
     else if (gs) it = { lv: "a", k: "chart", pr: "ILS", what: "Glide slope out: LOC minimums apply (higher MDA, often more visibility). Check the chart." };
     else if (dme) it = { lv: "a", k: "chart", pr: "ILS / LOC", what: "DME out: approaches or step-downs that need DME may not be available. Check the chart." };
     else if (als) it = { lv: "a", k: "chart", pr: "Approach lights", what: "Approach lights out: visibility minimums usually go up. Check the chart's inoperative components note." };
     else if (tdz) it = { lv: "a", k: "chart", pr: "TDZ / centerline lights", what: "Touchdown zone or centerline lights out: CAT II/III and some low RVR minimums not available. Check the chart." };
     else it = { lv: "a", k: "chart", pr: "RVR", what: "RVR out: RVR-only minimums convert to visibility in miles. Check the chart." };
     it.n = n; it.e = e; it.ty = apnTy(it.pr);
-    if (e && ends.has(e) && !it.gen) (out.byEnd[e] = out.byEnd[e] || []).push(it); else out.gen.push(it); });
+    if (e && ends.has(e) && !it.gen) (out.byEnd[e] = out.byEnd[e] || []).push(it); else { out.gen.push(it); if (it.gps) out.gps.push(it); } });
   out.n = Object.values(out.byEnd).reduce((a, L) => a + L.length, 0) + out.gen.length; return out; }
 // approach family, so a NOTAM on the ILS doesn't overwrite the minimums shown for an LPV on the same runway end
 const apnTy = s => /\b(RNAV|GPS|RNP|LPV|LNAV|LP)\b/.test(s) ? "rnav" : /\b(ILS|LOC|LDA|SDF|GLS)\b/.test(s) ? "ils" : "oth";
 const apnAll = (srcs, ty) => srcs.length && srcs.every(q => apnTy(q) === ty);
 // put the marks on the end boxes: amber (red when NA) outline, "NOTAM" tag, new minimums with the old ones struck
 function apNtmMark(r, ends, AN) { if (!AN || !ends) return ends; const out = { ...ends };
-  (r[14] || []).forEach(e => { const L = AN.byEnd[String(e[0]).replace(/^0(\d)/, "$1")], el = out[e[0]]; if (!L || !el) return;
+  (r[14] || []).forEach(e => { const el = out[e[0]]; let L = AN.byEnd[String(e[0]).replace(/^0(\d)/, "$1")];
+    if (el && AN.gps && AN.gps.length && /\b(RNAV|GPS|RNP|LPV|LNAV|LP)\b/.test(String(el.t && el.t[0]))) L = (L || []).concat(AN.gps);
+    if (!L || !el) return;
     const lv = L.some(i => i.lv === "r") ? "r" : "a", t = el.t.slice(), x = L.find(i => i.nw === "NA") || L.find(i => i.hat); let was = -1, nl = -1;
     if (x && t.length > 1) { const old = t[1], nv = x.nw === "NA" ? "NA" : `${Math.ceil(x.hat / 100) * 100}-${x.vis || ((old.split("-")[1]) || "?")}`;
       if (apnAll(String(t[0]).split(" / "), x.ty)) { t[1] = nv; nl = 1; if (!/See plate/.test(old) && old !== nv) { was = 2; t.splice(2, 0, old); } }
@@ -5018,7 +5043,7 @@ const $ = s => document.querySelector(s);
 const R2D = 180 / Math.PI, D2R = Math.PI / 180, RNM = 3440.065;
 
 // ---------- settings (stored with the other settings in PREF) ----------
-const TP_DEF = { tas: null, burn: null, oei: null, tkCap: null, tkPen: null, toRule: "135", altR: 150, minRw: 6000, divW: 50, divRw: 5000, base: "light", fl: 410 };
+const TP_DEF = { tas: null, burn: null, oei: null, tkCap: null, tkPen: null, toRule: "135", altR: 150, minRw: 6000, divW: 50, divRw: 5000, base: "light", fl: 410, roc: null, csp: null, dsc: null, dsp: null, rtp: null, txo: null, txi: null, bdOpen: false };
 Object.keys(TP_DEF).forEach(k => { if (!(k in PREF_DEF)) PREF_DEF[k] = TP_DEF[k]; if (PREF[k] === undefined) PREF[k] = TP_DEF[k]; });
 // typical values to start from, by aircraft; Customize › Trip and planning overrides them. Fuel capacity is the published maximum fuel.
 const PERF = { G450: { tas: 459, burn: 2800, oei: 350, cap: 29500 }, G550: { tas: 459, burn: 2900, oei: 360, cap: 41300 }, G500: { tas: 488, burn: 2600, oei: 380, cap: 34200 },
@@ -5047,7 +5072,9 @@ function polyToRoute(rings, pts, step) { let best = { d: 1e9, at: 0 }; pts.forEa
 // ---------- time ----------
 const hhmm = d => tmZ(d);
 const durTxt = h => { if (h == null || !isFinite(h)) return "—"; const m = Math.round(h * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
-function parseEtd(s) { s = String(s || "").trim().toUpperCase().replace(/[:\s]/g, ""); const m = /^(\d{1,2})(\d{2})Z?$/.exec(s); if (!m) return null;
+function parseEtd(s) { s = String(s || "").trim().toUpperCase().replace(/[:\s]/g, ""); const dm = /^(\d{4})(\d{2})(\d{2})T?(\d{2})(\d{2})Z?$/.exec(s);
+  if (dm) { const d = new Date(Date.UTC(+dm[1], +dm[2] - 1, +dm[3], +dm[4], +dm[5])); return isNaN(d) ? null : d; }
+  const m = /^(\d{1,2})(\d{2})Z?$/.exec(s); if (!m) return null;
   const now = new Date(), d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), +m[1], +m[2])); if (d < now - 3 * 36e5) d.setUTCDate(d.getUTCDate() + 1); return d; }
 
 // ---------- styles for everything added here ----------
@@ -5114,7 +5141,7 @@ body.has-trip:not(.rtview) #rtsec{display:none}body.rtview #checks>:not(#rtsec):
 .mm.fs{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:2000;border-radius:0;border:0;display:flex;flex-direction:column;background:#fff}html.g5fs,html.g5fs body{overflow:hidden}.mm.fs .mmb,.mm:fullscreen .mmb{flex:1;min-height:0}.mm.fs .mmap,.mm.fs .mmside,.mm:fullscreen .mmap,.mm:fullscreen .mmside{height:auto;max-height:none}.mm:fullscreen{display:flex;flex-direction:column;background:#fff;border-radius:0;border:0;width:100vw;height:100vh}.mm:-webkit-full-screen{display:flex;flex-direction:column;background:#fff;width:100vw;height:100vh}.mm:-webkit-full-screen .mmb{flex:1;min-height:0}.mm:-webkit-full-screen .mmap,.mm:-webkit-full-screen .mmside{height:auto;max-height:none}
 @media (max-width:600px){.tpbar,#tp-a2row{grid-template-columns:1fr!important;gap:7px}.tpbar>span:empty,.tpbar .arr{display:none}
 .tpbar label{display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:3px}.tpbar label>input{grid-column:1/-1;grid-row:2}.tpbar label>.tpob{grid-column:2;grid-row:1;margin:0}.tpbar label.hasob.hasob .msab{bottom:6px}.tpbar label.hasob.hasob .dgb{bottom:5px}.tpbar .tpob button{padding:2px 10px}
-.tpopt{gap:6px 8px;margin:4px 0 4px}.tpopt>.tpo1{order:1;flex-basis:100%;display:flex;align-items:center;gap:6px}.tpopt>#tp-etdx{order:2;flex:1;white-space:nowrap}.tpopt>.tplk{order:3}.tpopt>.tpo2{order:4;flex-basis:100%;display:flex;align-items:center;gap:6px}.tpopt .tpez,.tpopt .tpfr{margin:0}.tpopt #tp-etd{width:70px}.tpopt #tp-fl{min-width:0;width:92px}.tpopt #tp-tas{width:56px!important}.tpopt .tpnw{white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.tpopt{gap:6px 8px;margin:4px 0 4px}.tpopt>.tpo1{order:1;flex-basis:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.tpopt .tptm button,.tpopt .tpez button{padding:4px 9px!important;font-size:13px!important;white-space:nowrap}.tpdt{padding:0 7px;font-size:13px}.tpopt>#tp-etdx{order:2;flex:1;white-space:normal}.tpopt>.tpbd{order:2}.tpopt>.tplk{order:3}.tpopt>.tpo2{order:4;flex-basis:100%;display:flex;align-items:center;gap:6px}.tpopt .tpez,.tpopt .tpfr{margin:0}.tpopt #tp-etd{width:70px}.tpopt #tp-fl{min-width:0;width:92px}.tpopt #tp-tas{width:56px!important}.tpopt .tpnw{white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
 .tptabs{gap:5px}.tptabs .tpsl{display:none}.tptabs button,.tptabs #cfgBtn{font-size:12.5px;padding:3px 9px;gap:4px}.tptabs .tpbrb{margin-left:0}.tptabs .tpbrb small{display:none}}
 .acw{z-index:1500}.acw .anxin{width:min(760px,100%);padding:0 14px 16px}.acwb{padding-top:10px}.acw .tpac{margin:0 0 8px}.acw .tpacx{margin:0}.acw .acxh [data-acxclose]{display:none}body.acwon{overflow:hidden}
 .fwon,.fwon td,tr.fwon td{background:#fff4c7!important}tr.fwon td:first-child,.tnx li.fwon,.ftaf .ln.fwon,.fcp.fwon{box-shadow:inset 3px 0 0 #e0a800}.tnx li.fwon{padding-left:5px;border-radius:3px}.fwt{display:inline-block;font-size:9.5px;font-weight:900;letter-spacing:.04em;background:var(--navy);color:#fff;border-radius:4px;padding:0 4px;margin-right:4px;vertical-align:1px;line-height:1.5}
@@ -5124,7 +5151,7 @@ body.has-trip:not(.rtview) #rtsec{display:none}body.rtview #checks>:not(#rtsec):
 .kpseg{display:inline-flex}.kpseg button{font:inherit;font-weight:800;font-size:15px;border:1.5px solid;padding:8px 14px;cursor:pointer;min-height:0;margin:0;border-radius:0}.kpseg button:first-child{border-radius:10px 0 0 10px}.kpseg button:last-child{border-radius:0 10px 10px 0}.kpseg button+button{border-left:0}.kpth button{font-size:12px;padding:8px 10px}
 .kpx{font:inherit;font-weight:800;font-size:15px;border-radius:10px;padding:8px 14px;border:1.5px solid currentColor;background:none;color:inherit;cursor:pointer;min-height:0;margin:0}
 .kpb{padding:12px}.kpg3{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:10px}.kpc{border-radius:14px;padding:12px 14px;cursor:pointer;min-width:0}.kpw{grid-row:span 2}.kpbig.kpwnd{font-size:clamp(28px,3vw,38px);white-space:nowrap}.kp2{grid-column:span 2}.kpn{margin-top:10px}
-.kpk{font-size:12px;font-weight:800;letter-spacing:.08em;opacity:.75}.kpbig{font-size:46px;font-weight:900;line-height:1.05;letter-spacing:-.01em;overflow-wrap:anywhere}.kphuge{font-size:68px;font-weight:900;line-height:1}.kpmid{font-size:26px;font-weight:800;line-height:1.15}.kpsm{font-size:15px;line-height:1.35}
+.kpk{font-size:12px;font-weight:800;letter-spacing:.08em;opacity:.75}.kpbig{font-size:46px;font-weight:900;line-height:1.05;letter-spacing:-.01em;overflow-wrap:anywhere}.kphuge{font-size:68px;font-weight:900;line-height:1;flex:0 0 auto;min-width:.8em;text-align:center}.kprow .kpsm{flex:1 1 auto;min-width:0}#kpp:fullscreen .kph{padding-left:max(76px,env(safe-area-inset-left))}#kpp:-webkit-full-screen .kph{padding-left:max(76px,env(safe-area-inset-left))}.kpmid{font-size:26px;font-weight:800;line-height:1.15}.kpsm{font-size:15px;line-height:1.35}
 .kprow{display:flex;gap:14px;align-items:center;margin-top:4px}.kpspread{justify-content:space-between;align-items:flex-start}.kpr2{text-align:right}.kpbarb{width:76px;height:76px;flex:none}.kpatis{margin-top:14px}.kpvref{margin-top:10px;border:1.5px solid;border-radius:12px;padding:8px 10px;font-size:15px}.kpvref b{display:block;font-size:13px;letter-spacing:.06em}
 .kpntl{list-style:none;margin:6px 0 0;padding:0}.kpntl li{font-size:17px;font-weight:700;padding:6px 0;border-top:1px solid rgba(128,128,128,.3)}.kpntl li:first-child{border-top:0}
 .kpmb{height:14px;border-radius:7px;position:relative;margin:12px 0 6px}.kpmb b{position:absolute;left:0;top:0;bottom:0;border-radius:7px}.kpmb i{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px}
@@ -5137,6 +5164,27 @@ body.has-trip:not(.rtview) #rtsec{display:none}body.rtview #checks>:not(#rtsec):
 .ngs{display:flex;height:16px;border-radius:5px;overflow:hidden;margin-top:6px}.ngs.alt{height:7px;margin-top:2px;border-radius:3px}.ngs i{flex:1}.ngs .d{background:#f2c84b}.ngs .t{background:#8fa7c9}.ngs .n{background:#1f2f4a}.ngax{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute);margin-top:2px}.ngn{display:flex;gap:18px;flex-wrap:wrap;margin:4px 0 8px}.ngn div{font-size:12px;color:var(--mute)}.ngn b{display:block;font-size:24px;color:var(--navy)}
 a.tel{color:#1f5fbf;font-weight:700;text-decoration:underline;text-decoration-thickness:1px;white-space:nowrap}
 .mzm{display:flex;align-items:center;gap:6px;margin:4px 0}.mzm button{font:inherit;font-size:12.5px;font-weight:800;border:1.5px solid var(--navy);color:var(--navy);background:#fff;border-radius:14px;padding:2px 10px;cursor:pointer;min-height:0}.mzsvg svg{cursor:zoom-in}
+.ncp{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:12px 0 8px}.ncp label{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--mute)}.ncp select{font:inherit;font-size:14px;font-weight:700;color:var(--navy);border:1.5px solid #c3cbd3;border-radius:8px;padding:6px 8px;background:#fff;height:auto}.ncp small{font-weight:600;letter-spacing:0;color:#2f6fb8;font-size:11.5px}
+.gpsl{margin-top:12px;border-top:1px solid #eef1f4;padding-top:8px}.gpsh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}.gpsr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}.gpsb{display:inline-block;font-weight:800;font-size:13.5px;color:#fff;background:var(--navy);border-radius:8px;padding:6px 11px;text-decoration:none}
+.ncsum{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0 8px}.ncs{display:flex;align-items:flex-end;gap:4px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}.ncsc{display:flex;flex-direction:column;gap:4px;flex:0 0 auto}.ncsg{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:var(--mute);white-space:nowrap}.ncsa{color:#9aa6b2;font-weight:800;padding-bottom:22px;flex:0 0 auto}.ncsx{flex:0 0 10px;align-self:stretch;border-left:2px dashed #d3dae1;margin-left:6px}
+.ncsb{flex:0 0 auto;min-width:112px;max-width:170px;text-align:left;border:2px solid #cfd8e0;border-radius:10px;background:#fff;padding:7px 10px;font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:1px;color:var(--navy)}.ncsb b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ncsb small{font-size:11px;color:var(--mute);font-weight:600}.ncsb span{font-size:12px;font-weight:800;margin-top:3px}.ncsb.g span{color:#2f9e64}.ncsb.a{border-color:#e0a440;background:#fff8ec}.ncsb.a span{color:#a8650c}.ncsb.r{border-color:#c0392b;background:#fdf0ee}.ncsb.r span{color:#c0392b}.ncsb.n span{color:var(--mute)}.ncsb.on{box-shadow:0 0 0 3px #14324f;}
+.ncdet{border:1px solid #e2e7ec;border-radius:10px;padding:10px 12px;margin-top:4px;background:#fbfcfd}.ncdh{margin-bottom:4px;font-size:14.5px;color:var(--navy)}
+.ffb{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0!important;border-radius:50%!important;border:1px solid #d3dae1!important;background:#fff!important;color:#8a6d1f!important;vertical-align:middle;min-width:0!important}.ffb:hover{background:#fdf6e3!important}
+.ffp{position:absolute;z-index:1600;background:#fff;border:1.5px solid #dfe5ec;border-radius:12px;box-shadow:0 10px 30px rgba(20,50,79,.18);padding:10px 12px;font-size:14px;line-height:1.42}.ffh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.ffh b{font-size:11.5px;letter-spacing:.07em;color:var(--navy)}.ffh button{font:inherit;font-size:12px;font-weight:700;border:1px solid #d3dae1;background:#fff;color:var(--navy);border-radius:7px;padding:1px 8px;margin-left:4px;cursor:pointer}
+.ffp .ffh button{min-height:0!important;height:24px!important;padding:0 8px!important;font-size:12px!important;line-height:1!important;border-radius:6px!important}
+.ffg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ffc{border-left:3px solid #e8d9a8;padding-left:9px}.ffc small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.06em;color:var(--mute);margin-bottom:2px}.ffs{font-size:11px;color:var(--mute);margin-top:8px}.ffs a{color:#2f6fb8}@media(max-width:600px){.ffg{grid-template-columns:1fr}}
+.tpdt{position:relative;display:inline-flex;align-items:center;border:1.5px solid #c3cbd3;border-radius:8px;padding:0 9px;height:30px;font-weight:700;font-size:13.5px;color:var(--navy);background:#fff;cursor:pointer;white-space:nowrap}.tpdt.set{border-color:var(--navy)}.tpdt input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+.tpopt .tptm{margin:0}.tptm button.on{background:var(--navy)!important;color:#fff!important}.tpopt .tptm button:disabled{opacity:.45}.tpbdb{font:inherit;font-size:inherit;border:0!important;background:none!important;padding:0!important;min-height:0!important;height:auto!important;box-shadow:none!important;color:#33414f;cursor:pointer}.tpbdb b{color:var(--navy)}
+.tpbd{flex-basis:100%;order:2;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13.5px;color:#33414f;background:#f6f8fa;border-radius:8px;padding:6px 10px}.tpbd[hidden]{display:none}.tpbd b{color:var(--navy)}.tpbd small{flex-basis:100%;color:var(--mute);font-size:11.5px}
+.cfgsub{font-size:11.5px;font-weight:800;letter-spacing:.05em;color:var(--mute);margin:12px 0 2px;text-transform:uppercase}
+.evt{font:inherit;font-size:10.5px!important;font-weight:800!important;letter-spacing:.05em;border-radius:5px!important;padding:1px 6px!important;min-height:0!important;height:auto!important;line-height:1.5!important;margin-right:4px;cursor:pointer;background:#fdf3e1!important;color:#8a5a0c!important;border:1px solid #efcf91!important;align-self:center}.evt.r{background:#fdecea!important;color:#a3261b!important;border-color:#efb3ab!important}.evt[hidden]{display:none!important}
+.evp .evi{border-left:4px solid #e0a440;padding:3px 0 3px 9px;margin:6px 0;font-size:14px}.evp .evi.r,.tqb .evi.r{border-color:#c0392b}.evi{border-left:4px solid #e0a440;padding:3px 0 3px 9px;margin:6px 0;font-size:14px}.evi.r{border-color:#c0392b}.evi code{display:block;font-size:11.5px;color:var(--mute);white-space:pre-wrap}.evh{font-weight:800;color:var(--navy);margin-top:8px;font-size:13px}
+.ffb.c7b{color:#1f5fa8!important}.c7t{font-size:16px;font-weight:800;color:var(--navy);margin:4px 0 1px}
+.tpclk{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;width:100%;font:inherit;font-size:13.5px;color:#33414f;background:none;border:0;padding:2px 2px 8px;margin:0;text-align:left;cursor:pointer;line-height:1.3}.tpclk .cz{font-size:20px;font-weight:900;color:var(--navy);font-variant-numeric:tabular-nums}.tpclk b{color:var(--navy);font-variant-numeric:tabular-nums}.tpclk .csep{color:#c3cbd3}.tpclk .ctaf{margin-left:auto;color:var(--mute)}.tpclk:hover .ctaf{color:#1f5fa8}@media (max-width:600px){.tpclk{gap:2px 12px}.tpclk .cax,.tpclk .ctaf,.tpclk .csep{display:none}#tpw .tpbar .tpob{gap:5px;flex-wrap:nowrap}#tpw .tpbar .tpob button:not(.evt){padding:4px 9px}#tpw .tpbar .tpob .evt{margin-right:0!important}}
+.c7s{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:13.5px;color:#33414f;background:#eef3f8;border-radius:8px;padding:5px 10px;margin:4px 0 8px;line-height:1.35}.c7s b{color:var(--navy);font-weight:700;white-space:nowrap}.c7s a{color:#1f5fa8;font-weight:700;text-decoration:none;min-width:0}.c7s a:hover{text-decoration:underline}
+.ttl .c7top{order:99;margin-left:auto;width:32px;height:32px}.ttl:has(.cfgtop) .c7top{margin-left:6px}.ttl .cfgtop{order:98}
+.tplk{display:inline-flex;gap:6px;align-items:center}.tplk .tplb{font:inherit;font-size:13px!important;font-weight:700!important;color:var(--navy)!important;background:#fff!important;border:1.5px solid #c3cbd3!important;border-radius:8px!important;padding:4px 12px!important;min-height:30px;cursor:pointer;text-decoration:none!important}.tplk .tplb:hover{background:#eef3f8!important}.tplk #tp-clr{color:#a3261b!important;border-color:#e3b5af!important}
+.ncgr{margin-top:12px}.ncgr h4{margin:0 0 4px;font-size:14px;color:var(--navy);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ncit{display:grid;grid-template-columns:170px 1fr;gap:8px;padding:7px 0;border-top:1px solid #eef1f4}.ncit .w{font-weight:800;color:var(--navy);font-size:14px}.ncit .w small{display:block;font-weight:600;color:var(--mute);font-size:11.5px}.ncn{border-left:4px solid var(--line);padding:2px 0 2px 8px;margin:3px 0;font-size:13.5px}.ncn.r{border-color:#c0392b}.ncn.a{border-color:#c77d12}.ncn code{display:block;font-size:11.5px;color:var(--mute);white-space:pre-wrap}.ncok{color:#2f9e64;font-weight:700;font-size:13.5px}.ncrest{margin-top:10px}.ncrest summary{cursor:pointer;font-weight:700;color:var(--mute);font-size:13px}@media(max-width:600px){.ncit{grid-template-columns:1fr}.ncp{grid-template-columns:1fr 1fr;gap:8px}.ncp select{font-size:13px;padding:5px 6px}.ncsb{min-width:100px}}
 .tpbar-x{display:none}.tpbar[hidden],.tpopt[hidden],.tptabs[hidden]{display:none}
 .wbarb{font-size:10px;font-weight:800;color:#14324f;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}.wbarb svg{display:block;margin:0 auto}
 .lfl-lbl{background:none;border:0;box-shadow:none;font-weight:800;font-size:11px;color:#14324f;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}.lfl-lbl:before{display:none}.lfl-lbl.sm{font-size:9.5px;padding:0 2px}
@@ -5148,9 +5196,9 @@ a.tel{color:#1f5fbf;font-weight:700;text-decoration:underline;text-decoration-th
 `; document.head.appendChild(css);
 
 // ============================== trip state ==============================
-const TR = { dep: "", dest: "", alt: "", alt2: "", tal: "", etd: "", fl: +PREF.fl || 410, fr: PREF.fr === "vfr" ? "vfr" : "ifr", tab: "dep" };
-try { const s = JSON.parse(localStorage.getItem("trip") || "null"); if (s && typeof s === "object") ["dep", "dest", "alt", "alt2", "tal", "etd", "fl", "fr"].forEach(k => { if (s[k] != null) TR[k] = s[k]; }); } catch (e) {}
-const tripSave = () => { try { localStorage.setItem("trip", JSON.stringify({ dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, fl: TR.fl, fr: TR.fr })); } catch (e) {} };
+const TR = { dep: "", dest: "", alt: "", alt2: "", tal: "", etd: "", fl: +PREF.fl || 410, fr: PREF.fr === "vfr" ? "vfr" : "ifr", tab: "dep", tm: "d", eta: "" };
+try { const s = JSON.parse(localStorage.getItem("trip") || "null"); if (s && typeof s === "object") ["dep", "dest", "alt", "alt2", "tal", "etd", "fl", "fr", "tm", "eta"].forEach(k => { if (s[k] != null) TR[k] = s[k]; }); } catch (e) {}
+const tripSave = () => { try { localStorage.setItem("trip", JSON.stringify({ dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, fl: TR.fl, fr: TR.fr, tm: TR.tm, eta: TR.eta })); } catch (e) {} };
 // ---- cruise altitudes by direction of flight (14 CFR 91.179 IFR, 91.159 VFR). TR.fl is in hundreds of feet (95 = 9,500 ft).
 // flEast: true = magnetic course 000-179 (odd), false = 180-359 (even), null = no route yet (every level offered).
 let flEast = null;
@@ -5160,13 +5208,13 @@ const flIfr = e => { const L = []; for (let a = 20; a <= 410; a += 10) if (e == 
 const flVfr = e => { const L = []; for (let a = 35; a <= 175; a += 10) if (e == null || ((Math.floor(a / 10) % 2 === 1) === e)) L.push(a); return L; };
 const flList = () => isVfr() ? flVfr(flEast) : flIfr(flEast);
 const flSnap = () => { const L = flList(), f = +TR.fl; if (L.includes(f)) return false; let best = L[0]; L.forEach(x => { if (Math.abs(x - f) < Math.abs(best - f)) best = x; }); TR.fl = best; PREF.fl = best; try { prefSave(); } catch (e) {} tripSave(); return true; };
-const flOpts = () => flList().map(f => `<option value="${f}"${f === +TR.fl ? " selected" : ""}>${flLbl(f)}</option>`).join("");
+const flOpts = () => flList().slice().sort((a, b) => b - a).map(f => `<option value="${f}"${f === +TR.fl ? " selected" : ""}>${flLbl(f)}</option>`).join("");
 const flDraw = () => { flSnap(); ["tp-fl", "fpfl"].forEach(id => { const e = document.getElementById(id); if (e) { e.innerHTML = flOpts(); e.value = String(TR.fl); e.title = `${isVfr() ? "VFR" : "IFR"} altitudes ${flEast == null ? "(set a destination to see only the ones for your direction)" : flEast ? "for magnetic courses 000–179°" : "for magnetic courses 180–359°"}`; } });
   document.querySelectorAll(".tpfr button").forEach(b => b.classList.toggle("on", b.dataset.fr === TR.fr)); };
 const hasTrip = () => !!(TR.dep && TR.dest);
 const ROLES = [["dep", "DEP", "Departure"], ["dest", "DEST", "Destination"], ["alt", "ALT", "Alternate"], ["alt2", "ALT 2", "2nd alternate"]];
-window.tripHashFor = q => { if (!hasTrip()) return null; const L = [TR.dep, TR.dest, TR.alt, TR.alt2].filter(Boolean); const e = parseEtd(TR.etd);
-  return L.join("-") + (e ? "-" + hhmm(e) : "") + (TR.fl ? "-FL" + TR.fl : "") + (isVfr() ? "-VFR" : "") + (M && !NOAC && M.name !== "G500" ? "-" + M.name : NOAC ? "-NONE" : ""); };
+window.tripHashFor = q => { if (!hasTrip()) return null; const L = [TR.dep, TR.dest, TR.alt, TR.alt2].filter(Boolean), arr = TR.tm === "a" && TR.dest, src = arr ? TR.eta : TR.etd, e = parseEtd(src), dated = /^\d{8}/.test(String(src || ""));
+  return L.join("-") + (e ? "-" + (dated ? e.toISOString().slice(0, 10).replace(/-/g, "") + "-" : "") + (arr ? "ARR" : "") + hhmm(e) : "") + (TR.fl ? "-FL" + TR.fl : "") + (isVfr() ? "-VFR" : "") + (M && !NOAC && M.name !== "G500" ? "-" + M.name : NOAC ? "-NONE" : ""); };
 const hashSet = () => { const h = window.tripHashFor(); if (h) try { history.replaceState(null, "", "#" + h); } catch (e) {} };
 
 // resolve a typed airport: U.S. (FAA data) or elsewhere (world list)
@@ -5180,12 +5228,12 @@ async function resolve(q) { q = String(q || "").trim().toUpperCase(); if (!q) re
 const form = $("#f"), aBox = form.querySelector(".a"), apt = $("#apt");
 aBox.style.display = "none";
 aBox.insertAdjacentHTML("beforebegin", `<div id="tpw">
-<div class="tpbar"><label>AIRPORT / DEPARTURE<input id="tp-dep" autocomplete="off" spellcheck="false" placeholder="KTEB, TEB or a name"><button type="button" class="msab" data-msa="dep" hidden></button><button type="button" class="dgb" data-dgb="dep" hidden title="Airport diagram"></button><span class="tpob" data-ob="dep" hidden><button type="button" class="anb" data-anb="dep" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obalt" data-oba="dep" data-obk="t"><i></i>T/O alt</button></span></label><div class="arr">→</div>
+<div class="tpbar"><label>AIRPORT / DEPARTURE<input id="tp-dep" autocomplete="off" spellcheck="false" placeholder="KTEB, TEB or a name"><button type="button" class="msab" data-msa="dep" hidden></button><button type="button" class="dgb" data-dgb="dep" hidden title="Airport diagram"></button><span class="tpob" data-ob="dep" hidden><button type="button" class="anb" data-anb="dep" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obalt" data-oba="dep" data-obk="t"><i></i>T/O Alt</button></span></label><div class="arr">→</div>
 <label>DESTINATION<input id="tp-dest" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="dest" hidden></button><button type="button" class="dgb" data-dgb="dest" hidden title="Airport diagram"></button><span class="tpob" data-ob="dest" hidden><button type="button" class="anb" data-anb="dest" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obalt" data-oba="dest" data-obk="d"><i></i>Alternate</button></span></label><label><span class="tplh">ALTERNATE<button type="button" class="tpadd2" id="tp-add2" hidden>+ 2nd alternate</button></span><input id="tp-alt" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="alt" hidden></button><button type="button" class="dgb" data-dgb="alt" hidden title="Airport diagram"></button><span class="tpob" data-ob="alt" hidden><button type="button" class="anb" data-anb="alt" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obalt" data-oba="alt" data-obk="m"><i></i>Alt mins</button></span></label>
 <button type="button" class="tpadd" id="tp-add">+ 2nd alternate</button></div>
 <div class="tpbar" id="tp-a2row" hidden style="grid-template-columns:1fr 18px 1fr 1fr auto"><span></span><span></span><span></span><label>2ND ALTERNATE<input id="tp-alt2" autocomplete="off" spellcheck="false"><button type="button" class="msab" data-msa="alt2" hidden></button><button type="button" class="dgb" data-dgb="alt2" hidden title="Airport diagram"></button><span class="tpob" data-ob="alt2" hidden><button type="button" class="anb" data-anb="alt2" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obalt" data-oba="alt2" data-obk="m"><i></i>Alt mins</button></span></label><span></span></div>
-<div class="tpopt" id="tp-opt" hidden><span class="tpo1">Departure <input id="tp-etd" placeholder="now" title="HHMM in the clock picked next to it. Blank means now."> <span class="tpseg tpez"><button type="button" data-ez="l">Local</button><button type="button" data-ez="z">Z</button></span></span><span id="tp-etdx" class="tpx"></span><span class="tpo2"><span class="tpseg tpfr" title="IFR or VFR cruising altitudes"><button type="button" data-fr="ifr">IFR</button><button type="button" data-fr="vfr">VFR</button></span>Cruise <select id="tp-fl">${flOpts()}</select> <span class="tpnw">TAS <input id="tp-tas" type="number" min="100" max="700" inputmode="numeric" style="width:64px" title="True airspeed in knots. Blank uses the typical value for the aircraft."> kt</span></span>
-<span class="tplk"><button type="button" id="tp-link">Copy link</button>·<button type="button" id="tp-clr">Clear</button></span></div>
+<div class="tpopt" id="tp-opt" hidden><span class="tpo1"><span class="tpseg tptm" title="Type when you leave, or when you need to be there"><button type="button" data-tm="d">Depart</button><button type="button" data-tm="a">Arrive</button></span><label class="tpdt" title="Date (blank = next time it comes up)"><span id="tp-dtl">Today</span><input type="date" id="tp-dt" aria-label="Date"></label><input id="tp-etd" placeholder="now" title="HHMM in the clock picked next to it. Blank means now."> <span class="tpseg tpez"><button type="button" data-ez="l">Local</button><button type="button" data-ez="z">Z</button></span></span><span id="tp-etdx" class="tpx"></span><span class="tpo2"><span class="tpseg tpfr" title="IFR or VFR cruising altitudes"><button type="button" data-fr="ifr">IFR</button><button type="button" data-fr="vfr">VFR</button></span>Cruise <select id="tp-fl">${flOpts()}</select> <span class="tpnw">TAS <input id="tp-tas" type="number" min="100" max="700" inputmode="numeric" style="width:64px" title="True airspeed in knots. Blank uses the typical value for the aircraft."> kt</span></span>
+<span class="tplk"><button type="button" id="tp-link" class="tplb">Copy link</button><button type="button" id="tp-clr" class="tplb">Clear</button></span></div>
 <div class="tpac" id="tp-ac" hidden></div><div class="tpacx" id="tp-acx" hidden></div><div class="tptabs" id="tp-tabs" hidden></div></div>`);
 const inp = k => document.getElementById("tp-" + k);
 const fields = ["dep", "dest", "alt", "alt2"];
@@ -5213,15 +5261,51 @@ fields.forEach(k => { const el = inp(k);
 let EZ = (() => { try { return localStorage.getItem("etdMode") || (PREF.tz === "z" ? "z" : "l"); } catch (e) { return "l"; } })();
 async function depTz() { const r = await resolve(TR.dep); if (!r || !r.us) return null; try { await needX(); return X(r.lid).tz || null; } catch (e) { return null; } }
 const locHM = (d, tz) => d.toLocaleString("en-US", { timeZone: tz, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).replace(":", "");
-async function etdDraw() { const tz = await depTz(), mode = tz ? EZ : "z", d = parseEtd(TR.etd), el = inp("etd"), x = inp("etdx"); if (!el || !x) return;
-  document.querySelectorAll(".tpez button").forEach(b => { b.classList.toggle("on", b.dataset.ez === mode); if (b.dataset.ez === "l") { b.textContent = `${TR.dep || "Dep"} local`; b.disabled = !tz; b.title = tz ? "" : "Local time isn't known for this airport"; } });
-  if (document.activeElement !== el) el.value = !TR.etd || !d ? "" : mode === "z" ? tmZ(d).replace("Z", "") : locHM(d, tz);
-  const dd = d || new Date(), other = mode === "z" ? (tz ? `${locHM(dd, tz)} ${tmAbbr(tz, dd)} at ${esc(TR.dep)}` : "") : `${tmZ(dd)}`;
-  x.innerHTML = `${d ? "" : "now · "}${other}${RT && RT.eta && RT.dep && RT.dep.q === TR.dep ? ` · arrives ${esc(TR.dest)} ${tmZ(RT.eta)}` : ""}`; }
-inp("etd").addEventListener("change", async () => { const v = inp("etd").value.trim().toUpperCase().replace(/Z$/, ""), tz = await depTz(), mode = tz ? EZ : "z";
-  if (!v) TR.etd = ""; else { const m = hhmmMin(v); if (m == null) { inp("etdx").innerHTML = `<b style="color:#b3261e">Use HHMM, like 1400.</b>`; return; }
-    if (mode === "z") TR.etd = String(Math.floor(m / 60)).padStart(2, "0") + String(m % 60).padStart(2, "0") + "Z"; else { const d = fpFromLocal(m, tz); if (!d) return; TR.etd = tmZ(d); } }
+async function arrTz() { const r = TR.dest ? await resolve(TR.dest) : null; if (!r || !r.us) return null; try { await needX(); return X(r.lid).tz || null; } catch (e) { return null; } }
+const isArr = () => TR.tm === "a" && !!TR.dest;
+// wall clock (y, m, d, minutes) in a time zone -> Date (UTC)
+function wallToUtc(y, mo, d, min, tz) { const g = Date.UTC(y, mo - 1, d, Math.floor(min / 60), min % 60); if (!tz) return new Date(g);
+  const off = t => { const q = {}; new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(t)).forEach(x => q[x.type] = x.value); return Date.UTC(+q.year, +q.month - 1, +q.day, +q.hour % 24, +q.minute) - t; };
+  let u = g - off(g); u = g - off(u); return new Date(u); }
+const ymdIn = (d, tz) => { const q = {}; new Intl.DateTimeFormat("en-US", { timeZone: tz || "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d).forEach(x => q[x.type] = x.value); return `${q.year}-${q.month}-${q.day}`; };
+const dayLbl = (d, tz) => { const k = ymdIn(d, tz), t = ymdIn(new Date(), tz), tm = ymdIn(new Date(Date.now() + 864e5), tz); return k === t ? "Today" : k === tm ? "Tomorrow" : d.toLocaleDateString("en-US", { timeZone: tz || "UTC", weekday: "short", month: "short", day: "numeric" }); };
+const fmtWall = (d, tz) => `${tz ? locHM(d, tz) + " " + tmAbbr(tz, d) : tmZ(d)}`;
+async function etdDraw() { const arr = isArr(), tz = arr ? await arrTz() : await depTz(), mode = tz ? EZ : "z", src = arr ? TR.eta : TR.etd, d = parseEtd(src), el = inp("etd"), x = inp("etdx"); if (!el || !x) return;
+  const code = arr ? TR.dest : TR.dep;
+  document.querySelectorAll(".tptm button").forEach(b => { b.classList.toggle("on", (b.dataset.tm === "a") === arr); if (b.dataset.tm === "a") { b.disabled = !TR.dest; b.title = TR.dest ? "Type when you need to be at " + TR.dest : "Add a destination first"; } });
+  document.querySelectorAll(".tpez button").forEach(b => { b.classList.toggle("on", b.dataset.ez === mode); if (b.dataset.ez === "l") { b.textContent = `${code || "Dep"} local`; b.disabled = !tz; b.title = tz ? "" : "Local time isn't known for this airport"; } });
+  el.placeholder = arr ? "HHMM" : "now"; el.title = arr ? `Time you need to be at ${TR.dest} (block in), HHMM in the clock picked next to it.` : "Departure (block out), HHMM in the clock picked next to it. Blank means now.";
+  const zt = mode === "z" ? null : tz, dd = d || new Date();
+  if (document.activeElement !== el) el.value = !src || !d ? "" : mode === "z" ? tmZ(d).replace("Z", "") : locHM(d, tz);
+  const di = inp("dt"), dl = inp("dtl"); if (di && dl) { dl.textContent = dayLbl(dd, zt); di.value = /^\d{8}/.test(String(src || "")) && d ? ymdIn(d, zt) : ""; dl.parentElement.classList.toggle("set", !!di.value); }
+  const R = RT && RT.dep && RT.dep.q === TR.dep && RT.dest && RT.dest.q === TR.dest ? RT : null, dz = R ? await depTz() : null, az = R ? await arrTz() : null;
+  let h = "";
+  if (arr) h = R ? `Leave <b>${esc(TR.dep)} ${esc(dz && mode !== "z" ? fmtWall(R.etd, dz) : tmZ(R.etd))}</b>${dz && mode !== "z" ? ` (${tmZ(R.etd)})` : ""}${ymdIn(R.etd, dz) !== ymdIn(new Date(), dz) ? " " + esc(dayLbl(R.etd, dz)) : ""}` : d ? "" : `Type the time you need to be at ${esc(TR.dest)}`;
+  else h = `${d ? "" : "now · "}${mode === "z" ? (tz ? `${locHM(dd, tz)} ${tmAbbr(tz, dd)} at ${esc(TR.dep)}` : "") : tmZ(dd)}${R ? ` · in at ${esc(TR.dest)} ${esc(az && mode !== "z" ? fmtWall(R.inb, az) : tmZ(R.inb))}` : ""}`;
+  if (R && R.TB) h += ` · <button type="button" class="tpbdb" aria-expanded="${!!PREF.bdOpen}">Flight <b>${durTxt(R.ete)}</b> · block <b>${durTxt(R.block)}</b> ${PREF.bdOpen ? "▴" : "▾"}</button>`;
+  x.innerHTML = h; const bd = inp("bd"); if (bd) { bd.hidden = !(R && R.TB && PREF.bdOpen); if (R && R.TB) bd.innerHTML = eteBreak(R); } }
+function eteBreak(R) { const B = R.TB, P = planSet();
+  return `<span>Taxi out <b>${durTxt(B.txo)}</b></span><span>Climb <b>${durTxt(B.tc)}</b> (${fmt(Math.round(B.dc))} NM)</span><span>Cruise <b>${durTxt(B.tcr)}</b> (${fmt(Math.round(B.dcr))} NM, GS ${fmt(Math.round(R.gs))})</span><span>Descent <b>${durTxt(B.td)}</b> (${fmt(Math.round(B.dd))} NM)</span><span>Taxi in <b>${durTxt(B.txi)}</b></span>`
+    + `<small>Flight time is takeoff to landing; block time is out to in (what you log). Distance ${fmt(R.dist)} NM great circle${P.rte ? ` + ${P.rte}% routing` : ""}, winds at ${flLbl(R.fl)}. Climb, descent, routing and taxi are your settings in Customize › Trip and planning (generic jet numbers until you change them).</small>`; }
+inp("etd").addEventListener("change", async () => { const arr = isArr(), v = inp("etd").value.trim().toUpperCase().replace(/Z$/, ""), tz = arr ? await arrTz() : await depTz(), mode = tz ? EZ : "z", key = arr ? "eta" : "etd";
+  const ymd = (inp("dt").value || "").replace(/-/g, "");
+  if (!v) TR[key] = ""; else { const m = hhmmMin(v); if (m == null) { inp("etdx").innerHTML = `<b style="color:#b3261e">Use HHMM, like 1400.</b>`; return; }
+    if (ymd) { const d = wallToUtc(+ymd.slice(0, 4), +ymd.slice(4, 6), +ymd.slice(6, 8), m, mode === "z" ? null : tz); TR[key] = d.toISOString().slice(0, 10).replace(/-/g, "") + "T" + tmZ(d); }
+    else if (mode === "z") TR[key] = String(Math.floor(m / 60)).padStart(2, "0") + String(m % 60).padStart(2, "0") + "Z"; else { const d = fpFromLocal(m, tz); if (!d) return; TR[key] = tmZ(d); } }
   tripSave(); hashSet(); await routeRefresh(); etdDraw(); });
+inp("dt").addEventListener("change", async () => { const arr = isArr(), key = arr ? "eta" : "etd", tz = arr ? await arrTz() : await depTz(), mode = tz ? EZ : "z", zt = mode === "z" ? null : tz, ymd = inp("dt").value.replace(/-/g, "");
+  let d = parseEtd(TR[key]); if (!d) { const n = new Date(); d = new Date(Math.ceil(n / 9e5) * 9e5); if (arr && RT) d = new Date(+RT.inb > +n ? +RT.inb : +n); }
+  const hm = (mode === "z" ? tmZ(d).replace("Z", "") : locHM(d, tz)), m = hhmmMin(hm);
+  if (!ymd) TR[key] = tmZ(d); else { const u = wallToUtc(+ymd.slice(0, 4), +ymd.slice(4, 6), +ymd.slice(6, 8), m, zt); TR[key] = u.toISOString().slice(0, 10).replace(/-/g, "") + "T" + tmZ(u); }
+  tripSave(); hashSet(); await routeRefresh(); etdDraw(); });
+inp("dt").parentElement.addEventListener("click", e => { const i = inp("dt"); if (e.target === i && i.showPicker) { try { i.showPicker(); } catch (x) {} } });
+document.querySelector(".tptm").addEventListener("click", async e => { const b = e.target.closest("[data-tm]"); if (!b || b.disabled) return; const to = b.dataset.tm; if ((TR.tm || "d") === to) return;
+  // keep the same trip times when switching: Depart -> Arrive keeps the arrival as the typed time, and back
+  if (to === "a" && RT && RT.inb) TR.eta = TR.etd ? (/^\d{8}/.test(TR.etd) ? RT.inb.toISOString().slice(0, 10).replace(/-/g, "") + "T" : "") + tmZ(RT.inb) : "";
+  if (to === "d" && RT && RT.etd && TR.eta) TR.etd = (/^\d{8}/.test(TR.eta) ? RT.etd.toISOString().slice(0, 10).replace(/-/g, "") + "T" : "") + tmZ(RT.etd);
+  TR.tm = to; tripSave(); hashSet(); await routeRefresh(); etdDraw(); });
+inp("etdx").addEventListener("click", e => { if (!e.target.closest(".tpbdb")) return; PREF.bdOpen = !PREF.bdOpen; prefSave(); etdDraw(); });
+inp("etdx").insertAdjacentHTML("afterend", `<span class="tpbd" id="tp-bd" hidden></span>`);
 // ---- alternate cards under the trip bar (Steven picked A2, Dec 2026): takeoff and destination alternate, always available ----
 let acTok = 0;
 // details open right here under the cards (Steven, Dec 2026), not further down the page
@@ -5254,7 +5338,7 @@ function obDraw() { document.querySelectorAll(".tpob").forEach(o => { const k = 
   // dot on T/O alt and Alternate from the card's status chip
   [["t", "dep"], ["d", "dest"]].forEach(([c, k]) => { const card = ac && ac.querySelector(`[data-acc="${c}"]`), ch = card && card.querySelector(".chip"), i = document.querySelector(`.obalt[data-oba="${k}"] i`); if (!i) return;
     const m = ch && /\bchip (r|a)\b/.exec(ch.className); i.className = m ? m[1] : ""; });
-  document.querySelectorAll('.obalt[data-obk="m"] i').forEach(i => { i.className = ""; }); acwSync(); }
+  document.querySelectorAll('.obalt[data-obk="m"] i').forEach(i => { i.className = ""; }); acwSync(); try { window.evTags && window.evTags(); } catch (e) {} }
 document.querySelectorAll(".obalt").forEach(b => b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); const code = b.dataset.obk;
   if (code === "m") { ACS = null; if (b.dataset.lid) acxToggle("altm:" + b.dataset.lid); }
   else { ACS = ACS === code ? null : code; if (ACX && !/^(tal|fal):/.test(ACX)) { ACX = null; acxDraw(); } }
@@ -5331,7 +5415,7 @@ document.querySelector(".tpfr").addEventListener("click", e => { const b = e.tar
 flDraw();
 window.tripState = () => ({ ...TR }); 
 inp("link").addEventListener("click", () => { hashSet(); const u = location.href; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { inp("link").textContent = "Link copied"; setTimeout(() => inp("link").textContent = "Copy link", 1800); }).catch(() => prompt("Trip link", u)); });
-inp("clr").addEventListener("click", () => { fields.forEach(k => { TR[k] = ""; inp(k).value = ""; }); TR.tal = ""; TR.etd = ""; inp("etd").value = ""; inp("a2row").hidden = true; ACX = null; acxDraw(); tripSave(); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} tabsDraw(); show("dep"); routeRefresh(); altCards(); etdDraw(); });
+inp("clr").addEventListener("click", () => { fields.forEach(k => { TR[k] = ""; inp(k).value = ""; }); TR.tal = ""; TR.etd = ""; TR.eta = ""; TR.tm = "d"; inp("etd").value = ""; inp("a2row").hidden = true; ACX = null; acxDraw(); tripSave(); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} tabsDraw(); show("dep"); routeRefresh(); altCards(); etdDraw(); });
 
 function commit(k) { const v = inp(k).value.trim().toUpperCase(); inp(k).value = v; if (TR[k] === v) return; TR[k] = v; tripSave();
   if (!TR.dep && k !== "dep") { /* nothing to show yet */ }
@@ -5356,9 +5440,9 @@ function tabsDrawIn(T, on) { inp("opt").hidden = !on; document.body.classList.to
   // V1 (Steven, 2026-12-10): one row in flight order, DEP · ROUTE · DEST · ALT, right under the trip bar
   const tb = ([k, sh, n]) => `<button type="button" data-t="${k}" role="tab" aria-selected="${VIEW === "apt" && TR.tab === k}" class="${VIEW === "apt" && TR.tab === k ? "on" : ""}" title="${n}: show the tiles for ${esc(TR[k])}"><i data-fc="${k}"></i><span class="tg">${sh}</span>${esc(TR[k])}</button>`;
   const L = ROLES.filter(([k]) => TR[k]);
-  T.innerHTML = `<span class="tpsl">SHOW</span>` + L.map((r, i) => tb(r) + (i === 0 && TR.dest ? `<button type="button" data-v="rt" role="tab" aria-selected="${VIEW === "rt"}" class="tprtb${VIEW === "rt" ? " on" : ""}" title="Route tiles for ${esc(TR.dep)} → ${esc(TR.dest)}"><span class="tg">ROUTE</span>${esc(TR.dep)} → ${esc(TR.dest)} <small>· ${RKEYS.length}</small><i class="rdot" hidden title="A route tile needs a look"></i></button>` : "")).join("") + `<button type="button" class="tpbrb${localStorage.getItem("tbrHide") === "0" ? " on" : ""}" data-brief title="Trip briefing: every trip airport and the route on one page">Briefing <small class="tpbrc">${esc((inp("tbr") && inp("tbr").dataset.cnt) || "")}</small> ${localStorage.getItem("tbrHide") === "0" ? "▴" : "▾"}</button>`; rdotUpd();
+  T.innerHTML = `<span class="tpsl">SHOW</span>` + L.map((r, i) => tb(r) + (i === 0 && TR.dest ? `<button type="button" data-v="rt" role="tab" aria-selected="${VIEW === "rt"}" class="tprtb${VIEW === "rt" ? " on" : ""}" title="Route tiles for ${esc(TR.dep)} → ${esc(TR.dest)}"><span class="tg">ROUTE</span>${esc(TR.dep)} → ${esc(TR.dest)} <small>· ${RKEYS.length}</small><i class="rdot" hidden title="A route tile needs a look"></i></button>` : "")).join("") + `<button type="button" class="tpbrb${localStorage.getItem("tbrHide") === "0" ? " on" : ""}" data-brief title="Trip briefing: every trip airport and the route on one page">Briefing <small class="tpbrc">${esc((inp("tbr") && inp("tbr").dataset.cnt) || "")}</small> ${localStorage.getItem("tbrHide") === "0" ? "▴" : "▾"}</button><button type="button" class="tpncb" data-ncheck title="NOTAM check: pick runway, SID, STAR and approach; see the NOTAMs that touch them (experimental)">NOTAM check</button>`; rdotUpd();
   ROLES.forEach(([k]) => { if (TR[k]) fcatOf(TR[k]).then(c => { const i = T.querySelector(`[data-fc="${k}"]`); if (i && c) { i.className = c; i.title = c + " now"; } }); }); }
-inp("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.id === "cfgBtn") return; if (b.hasAttribute("data-brief")) { const h = localStorage.getItem("tbrHide") !== "0"; try { localStorage.setItem("tbrHide", h ? "0" : "1"); } catch (x) {} tbrShow(); tabsDraw(); return; } if (b.dataset.v) { viewSet(b.dataset.v); return; } if (VIEW !== "apt") { TR.tab = b.dataset.t; viewSet("apt"); } show(b.dataset.t); tabsDraw(); });
+inp("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.id === "cfgBtn" || b.id === "kpBtn") return; if (b.hasAttribute("data-ncheck")) { e.preventDefault(); ncOpen(); return; } if (b.hasAttribute("data-ffact")) { e.preventDefault(); ffToggle(b); return; } if (b.hasAttribute("data-c77")) { e.preventDefault(); c77Toggle(b); return; } if (b.hasAttribute("data-brief")) { const h = localStorage.getItem("tbrHide") !== "0"; try { localStorage.setItem("tbrHide", h ? "0" : "1"); } catch (x) {} tbrShow(); tabsDraw(); return; } if (b.dataset.v) { viewSet(b.dataset.v); return; } if (VIEW !== "apt") { TR.tab = b.dataset.t; viewSet("apt"); } show(b.dataset.t); tabsDraw(); });
 function show(k) { TR.tab = k; const v = TR[k] || ""; const ko = openK && !RKEYS.includes(openK) ? openK : null;
   inp("tabs").querySelectorAll("button[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === k));
   if (apt.value.trim().toUpperCase() === v) return; apt.value = v; clearTimeout(ansT); updateAnswers(); if (ko && v) setTimeout(() => toggleCheck(ko), 0); }
@@ -5520,7 +5604,7 @@ function around(c, R, minRw, skip) { const out = []; for (const [lid, A] of Obje
 let RT = null, rtTok = 0;
 const RC = {}; // cover answers for the route tiles (updateAnswers clears every tile, so they are put back)
 function rtAns(k, v) { RC[k] = v; setAns(k, v); rdotUpd(); }
-async function routeRefresh() { try { tasDraw(); } catch (e) {} const sec = $("#rtsec"), tok = ++rtTok; Object.keys(RC).forEach(k => delete RC[k]);
+async function routeRefresh() { try { tasDraw(); } catch (e) {} try { clkDraw(); } catch (e) {} const sec = $("#rtsec"), tok = ++rtTok; Object.keys(RC).forEach(k => delete RC[k]);
   if (!hasTrip()) { try { tbrDraw(); } catch (e) {} setTimeout(() => { try { window.fwRefresh && window.fwRefresh(); } catch (e) {} }, 0); if (flEast != null) { flEast = null; flDraw(); } altCards(); sec.hidden = true; RT = null; RKEYS.forEach(k => setAns(k, null)); if (RKEYS.includes(openK)) closePanel(); return; }
   sec.hidden = false; RKEYS.forEach(k => rtAns(k, { t: "…", c: "n" }));
   const [dep, dest, alt, alt2] = await Promise.all([TR.dep, TR.dest, TR.alt, TR.alt2].map(resolve)); if (tok !== rtTok) return;
@@ -5528,14 +5612,30 @@ async function routeRefresh() { try { tasDraw(); } catch (e) {} const sec = $("#
   if (!dep || !dest) { $("#rtnote").textContent = `Can't find ${bad.join(", ")}. Check the code.`; RKEYS.forEach(k => rtAns(k, { t: "Check the airports", c: "n" })); RT = null; return; }
   try { await needX(); } catch (e) {}
   const p = perf(), dist = nmTo(dep.c, dest.c), n = Math.max(8, Math.min(120, Math.round(dist / 25))), pts = gcLine(dep.c, dest.c, n), step = dist / n;
-  const etd = parseEtd(TR.etd) || new Date(), altR = [alt, alt2].filter(Boolean).map(a => ({ ...a, leg: nmTo(dest.c, a.c) }));
+  const arrT = isArr() ? parseEtd(TR.eta) : null, etd = arrT ? new Date(+arrT - (dist / Math.max(150, p.tas)) * 36e5) : parseEtd(TR.etd) || new Date(), altR = [alt, alt2].filter(Boolean).map(a => ({ ...a, leg: nmTo(dest.c, a.c) }));
   try { flEast = fpCourse({ dep, dest }).east; } catch (e) { flEast = null; } if (flSnap()) hashSet(); flDraw();
-  RT = { tok, dep, dest, alts: altR, dist, pts, step, p, etd, fl: +TR.fl || 410, comp: 0, bad }; setTimeout(() => { try { tbrDraw(); } catch (e) {} }, 0);
+  RT = { tok, dep, dest, alts: altR, dist, pts, step, p, etd, arr: arrT, fl: +TR.fl || 410, comp: 0, bad }; setTimeout(() => { try { tbrDraw(); } catch (e) {} }, 0);
   timing(RT);
-  $("#rtnote").innerHTML = `${esc(dep.id)} → ${esc(dest.id)} · ${fmt(dist)} NM great circle · ${esc(p.ac)} at ${p.tas} KTAS${p.own.tas ? "" : " (typical; set yours in Customize)"} · ${flLbl(RT.fl)} · departs ${hhmm(etd)}${parseEtd(TR.etd) ? "" : " (now)"}${bad.length ? ` · can't find ${esc(bad.join(", "))}` : ""}`;
+  $("#rtnote").innerHTML = `${esc(dep.id)} → ${esc(dest.id)} · ${fmt(dist)} NM great circle · ${esc(p.ac)} at ${p.tas} KTAS${p.own.tas ? "" : " (typical; set yours in Customize)"} · ${flLbl(RT.fl)} · ${arrT ? `in by ${hhmm(arrT)}, leaves ${hhmm(RT.etd)}` : `departs ${hhmm(etd)}${parseEtd(TR.etd) ? "" : " (now)"}`}${bad.length ? ` · can't find ${esc(bad.join(", "))}` : ""}`;
   covers(RT); try { fpCover(RT); } catch (e) {} try { etdDraw(); } catch (e) {} altCards(); try { window.fwRefresh && window.fwRefresh(); } catch (e) {} }
-function timing(R) { R.NC = null; const gs = Math.max(150, R.p.tas + (R.comp || 0)); R.gs = gs; R.ete = R.dist / gs; R.eta = new Date(+R.etd + R.ete * 36e5);
-  R.alts.forEach(a => { a.ete = a.leg / R.p.tas; a.eta = new Date(+R.eta + a.ete * 36e5); }); R.at = along => new Date(+R.etd + along / gs * 36e5); }
+// ETE (Steven picked E1, 2026-12-10): climb + cruise (winds at cruise) + descent over the great circle plus a routing allowance; taxi out/in make block time.
+// Generic jet rules of thumb, all editable in Customize › Trip and planning. R.etd = block out, R.off = takeoff, R.eta = landing, R.inb = block in.
+const PLAN_DEF = { roc: 2000, csp: 60, dsc: 3, dsp: 70, rtp: 5, txo: 12, txi: 6 };
+const planSet = () => { const o = {}; Object.keys(PLAN_DEF).forEach(k => { const v = PREF[k]; o[k] = v == null || v === "" || isNaN(+v) ? PLAN_DEF[k] : +v; }); o.rte = o.rtp; return o; };
+function timing(R) { R.NC = null; const P = planSet(), tas = R.p.tas, w = R.comp || 0, gs = Math.max(150, tas + w); R.gs = gs;
+  const vfr = typeof isVfr === "function" && isVfr(), D = R.dist * (1 + Math.max(0, P.rtp) / 100), cr = (+R.fl || 410) * 100, e0 = (R.dep.A && R.dep.A.e) || 0, e1 = (R.dest.A && R.dest.A.e) || 0;
+  let tc = Math.max(0, cr - e0) / Math.max(300, P.roc) / 60, gsc = Math.max(90, tas * P.csp / 100 + w / 2), dc = gsc * tc;
+  let dd = Math.max(0, cr - e1) / 1000 * Math.max(1, P.dsc), gsd = Math.max(90, tas * P.dsp / 100 + w / 2), td = dd / gsd;
+  if (dc + dd > D) { const k = D / (dc + dd); dc *= k; dd *= k; tc *= k; td *= k; }
+  const dcr = Math.max(0, D - dc - dd), tcr = dcr / gs, txo = Math.max(0, P.txo) / 60, txi = Math.max(0, P.txi) / 60;
+  R.ete = tc + tcr + td; R.block = R.ete + txo + txi; R.TB = { tc, tcr, td, dc, dd, dcr, D, txo, txi, gsc, gsd };
+  if (R.arr) R.etd = new Date(+R.arr - R.block * 36e5);
+  R.off = new Date(+R.etd + txo * 36e5); R.eta = new Date(+R.off + R.ete * 36e5); R.inb = new Date(+R.eta + txi * 36e5);
+  R.alts.forEach(a => { a.ete = a.leg / R.p.tas; a.eta = new Date(+R.eta + a.ete * 36e5); });
+  // hours after takeoff to reach a great-circle distance along the route, and back
+  const hAt = along => { const x = R.dist ? along / R.dist * D : 0; return x <= dc ? x / gsc : x <= dc + dcr ? tc + (x - dc) / gs : tc + tcr + Math.min(dd, x - dc - dcr) / gsd; };
+  R.posAt = h => { const x = h <= tc ? h * gsc : h <= tc + tcr ? dc + (h - tc) * gs : dc + dcr + Math.min(dd, (h - tc - tcr) * gsd); return Math.min(R.dist, R.dist * x / D); };
+  R.at = along => new Date(+R.off + hAt(along) * 36e5); }
 const live = R => R && R.tok === rtTok;
 
 // winds and temperatures at the cruise level along the route (Open-Meteo, pressure levels)
@@ -5637,7 +5737,7 @@ function sunAtTxt(r, t) { const s = sunTimes(t, r.c[0], r.c[1]), day = s.rise &&
 // checked minute by minute at the ground point under the aircraft along the great circle. The altitude figure lowers the horizon by the dip (1.76' x sqrt(height in m)); not for logging.
 function nightCalc(R) { if (R.NC) return R.NC; const n = Math.max(1, Math.round(R.ete * 60)), cr = (+R.fl || 410) * 100, e0 = (R.dep.A && R.dep.A.e) || 0, e1 = (R.dest.A && R.dest.A.e) || 0, seg = [];
   let leg = 0, alt = 0;
-  for (let i = 0; i < n; i++) { const t = new Date(+R.etd + (i + .5) * 6e4), along = Math.min(R.dist, R.gs * (i + .5) / 60), p = gcAt(R.dep.c, R.dest.c, R.dist ? along / R.dist : 0);
+  for (let i = 0; i < n; i++) { const t = new Date(+(R.off || R.etd) + (i + .5) * 6e4), along = R.posAt ? R.posAt((i + .5) / 60) : Math.min(R.dist, R.gs * (i + .5) / 60), p = gcAt(R.dep.c, R.dest.c, R.dist ? along / R.dist : 0);
     const h = Math.max(0, Math.min(cr, e0 + 300 * along, e1 + 300 * (R.dist - along))), e = sunElev(t, p[0], p[1]), dip = 1.76 * Math.sqrt(h * .3048) / 60;
     const k = e < -6 ? "n" : e < -0.833 ? "t" : "d"; seg.push({ k, t, e, h, ka: e < -6 - dip ? "n" : "d" }); if (k === "n") leg++; if (e < -6 - dip) alt++; }
   const ch = []; seg.forEach((x, i) => { if (i && (x.k === "n") !== (seg[i - 1].k === "n")) ch.push({ t: x.t, on: x.k === "n" }); });
@@ -6175,13 +6275,21 @@ CFG_SECTIONS.push({ id: "trip", title: "Trip and planning",
       + cfgRow("One-engine-out cruise speed", num("oei", PREF.oei, PERF[p.ac].oei, "kt"), "For the Part 121 takeoff alternate distance")
       + cfgRow("Max fuel", num("tkCap", PREF.tkCap, PERF[p.ac].cap, "lb", 100), "For tankering")
       + cfgRow("Tankering burn penalty", num("tkPen", PREF.tkPen, 3.5, "%/h", .1))
+      + `<div class="cfgsub">Time en route (generic jet numbers until you set your own, from your AFM or FMS)</div>`
+      + cfgRow("Average climb rate", num("roc", PREF.roc, PLAN_DEF.roc, "ft/min", 100), "Field to cruise altitude")
+      + cfgRow("Climb speed", num("csp", PREF.csp, PLAN_DEF.csp, "% of TAS", 5))
+      + cfgRow("Descent distance", num("dsc", PREF.dsc, PLAN_DEF.dsc, "NM per 1,000 ft", .1))
+      + cfgRow("Descent speed", num("dsp", PREF.dsp, PLAN_DEF.dsp, "% of TAS", 5))
+      + cfgRow("Routing allowance", num("rtp", PREF.rtp, PLAN_DEF.rtp, "% over great circle", 1), "Airways, SIDs, STARs and vectors")
+      + cfgRow("Taxi out", num("txo", PREF.txo, PLAN_DEF.txo, "min"))
+      + cfgRow("Taxi in", num("txi", PREF.txi, PLAN_DEF.txi, "min"))
       + cfgRow("Takeoff alternate rule", cfgSeg("toRule", [["91", "Part 91"], ["135", "Part 135"], ["121", "Part 121"]]))
       + cfgRow("Alternate search distance", num("altR", PREF.altR, 150, "NM", 10))
       + cfgRow("Shortest runway for alternates", num("minRw", PREF.minRw, 6000, "ft", 100))
       + cfgRow("Diversion airports within", num("divW", PREF.divW, 50, "NM", 5), "of the route")
       + cfgRow("Shortest runway for diversions", num("divRw", PREF.divRw, 5000, "ft", 100)); },
   wire: P => { cfgWireSeg(P, () => tpChanged()); P.querySelectorAll("[data-tp]").forEach(i => i.addEventListener("input", () => { const k = i.dataset.tp, v = i.value.trim() === "" ? null : +i.value;
-    PREF[k] = v == null || isNaN(v) || v <= 0 ? (TP_DEF[k] ?? null) : v; prefSave(); tpChanged(); })); } });
+    PREF[k] = v == null || isNaN(v) || v < 0 || (v === 0 && !["rtp", "txo", "txi"].includes(k)) ? (TP_DEF[k] ?? null) : v; prefSave(); tpChanged(); })); } });
 let tpT = null; const tpChanged = () => { clearTimeout(tpT); tpT = setTimeout(() => { Object.keys(FALC).forEach(k => delete FALC[k]); Object.keys(TALC).forEach(k => delete TALC[k]); routeRefresh(); }, 500); };
 
 // ============================== glue ==============================
@@ -6625,6 +6733,231 @@ async function kpDraw(refresh) { const o = document.getElementById("kpp"); if (!
   new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => { const e = n.nodeType === 1 ? n : n.parentElement; if (e) Q.add(e); })); if (!sch && Q.size) { sch = true; requestAnimationFrame(flush); } }).observe(document.body, { childList: true, subtree: true });
   walk(document.body);
   document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[href^='tel:']"); if (a) e.stopPropagation(); }, true); })();
+
+// ---- NOTAM check (Steven picked V1, 2026-12-10): pick departure runway + SID, STAR + approach + landing runway; list the NOTAMs that touch them. Experimental. ----
+let G5P = null;
+function needP() { if (window.G5P) return Promise.resolve((G5P = window.G5P)); return new Promise((ok, no) => { const s = document.createElement("script"); s.src = "procs.js"; s.onload = () => window.G5P ? ok((G5P = window.G5P)) : no(new Error("procs")); s.onerror = () => no(new Error("procs")); document.head.appendChild(s); }); }
+const NC = { sel: {} }, NCW = ["ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE"];
+const ncPN = p => p.replace(/^([A-Z]+)(\d)$/, "$1 $2");
+const NC_AT = { I: "ILS", L: "LOC", R: "RNAV (GPS)", H: "RNAV (RNP)", V: "VOR", D: "VOR/DME", S: "VOR", N: "NDB", Q: "NDB/DME", P: "GPS", X: "LDA", U: "SDF", B: "LOC/BC", J: "GLS", G: "IGS", T: "TACAN" };
+function ncApName(id) { const m = /^([A-Z])(\d{2}[LRC]?)-?([A-Z])?$/.exec(id); if (m) return { n: `${NC_AT[m[1]] || m[1]}${m[3] ? " " + m[3] : ""} RWY ${m[2]}`, t: m[1], rw: m[2] };
+  const c = /^([A-Z])[A-Z]*-?([A-Z])$/.exec(id); return c ? { n: `${NC_AT[c[1]] || c[1]}-${c[2]} (circling)`, t: c[1], rw: "" } : { n: id, t: id[0], rw: "" }; }
+const ncEnds = A => (A.r || []).flatMap(r => (r[14] || []).map(e => String(e[0]))).filter(Boolean).map(e => /^\d[LRC]?$/.test(e) ? "0" + e : e);
+const ncRwRe = rw => { const n = rw.replace(/^0/, ""); return new RegExp(`\\bRWY\\s*(?:\\d{1,2}[LRC]?\\/)?0?${n}\\b|\\bRWY\\s*0?${n}\\/`); };
+async function ncPicks(A, lid, phase) { let P = null; try { await needP(); P = (G5P.apts || {})[lid] || null; } catch (e) {}
+  const ends = ncEnds(A), DA = await datisGet(A).catch(() => null), Pd = DA && !DA.err && DA.L ? (DA.L.find(x => x.type === (phase === "dep" ? "dep" : "arr")) || DA.L.find(x => x.type === "combined") || DA.L[0]) : null;
+  let M0 = null; try { M0 = await metGet(A); } catch (e) {} const bw = M0 && M0.now ? rwyWindBest(A, M0.now.g) : null;
+  const atR = Pd ? ((phase === "dep" ? Pd.dp : Pd.ap) || Pd.ap || "").match(/\d{1,2}[LRC]?/) : null, rw0 = atR ? (/^\d[LRC]?$/.test(atR[0]) ? "0" + atR[0] : atR[0]) : bw ? bw.nm : ends[0];
+  const atTy = Pd && phase !== "dep" ? (/\bILS\b/.test(Pd.ap) ? "I" : /\bRNAV|GPS|RNP\b/.test(Pd.ap) ? "R" : /\bLOC\b/.test(Pd.ap) ? "L" : /\bVIS/.test(Pd.ap) ? "VIS" : "") : "";
+  return { P, ends, rw0: ends.includes(rw0) ? rw0 : ends[0], atTy, src: atR ? `ATIS ${Pd.code || ""}`.trim() : bw ? "best wind runway" : "", hasP: !!P }; }
+function ncSidsFor(P, rw) { const S = (P && P.D) || {}; return Object.keys(S).filter(p => { const T = Object.keys(S[p]).filter(t => /^RW/.test(t)); if (!T.length) return true; const n = rw.replace(/^0/, ""); return T.some(t => { const r = t.slice(2); return r === rw || r === n || r === "ALL" || (/B$/.test(r) && r.slice(0, -1).replace(/^0/, "") === n.replace(/[LRC]$/, "")); }); }).sort(); }
+function ncApsFor(P, rw) { const F = (P && P.F) || {}; return Object.keys(F).map(id => ({ id, ...ncApName(id) })).filter(a => !rw || !a.rw || a.rw === rw).sort((a, b) => "IRHLGJPXDVNQSUB".indexOf(a.t) - "IRHLGJPXDVNQSUB".indexOf(b.t)); }
+// which NOTAMs touch an item
+function ncMatch(NL, A, it, own) { const fx = (it.fx || []).filter(f => f && !own.includes(f) && !/^RW/.test(f) && f.length >= 2);
+  const fxRe = fx.length ? new RegExp(`\\b(${fx.map(f => f.replace(/[^A-Z0-9]/g, "")).join("|")})\\b`) : null;
+  return NL.filter(n => { const t = n.raw.toUpperCase().replace(/\s+/g, " ").replace(/^!?\S+ \S+ \S+ /, " ");
+    if (it.k === "rw") return it.re.test(t) && !/\bIAP\b|\bILS\b|\bLOC\b|\b(GP|GS|GLIDE ?SLOPE|DME|OM|MM)\b/.test(t) && (it.dep ? true : !/\bTAKEOFF MINIMUMS|\bODP\b|\bDEP PROC/.test(t));
+    if (it.k === "proc") { const b = it.p.replace(/\d$/, ""), d = (it.p.match(/\d$/) || [""])[0]; return (d && new RegExp(`\\b${b}\\s*(${d}|${NCW[+d]})\\b`).test(t)) || (!d && new RegExp(`\\b${b}\\b`).test(t)) || (fxRe && fxRe.test(t)); }
+    if (it.k === "ap") { const rw = it.rw, rr = rw ? ncRwRe(rw) : null; if (/\bIAP\b/.test(t)) return rr ? rr.test(t) && (!it.word || it.word.some(w => t.includes(w))) : t.includes(it.n.split(" ")[0]);
+      if (rr && rr.test(t) && /\b(ILS|LOC|LOCALIZER|GP|GS|GLIDE ?SLOPE|GLIDEPATH|DME|OM|MM|ALS|ALSF\d?|MALSR?|MALSF|SSALR|ODALS|REIL|PAPI|VASI|TDZ|RCLL|CL LGT|RVR|LPV|LNAV|WAAS)\b/.test(t)) return true;
+      return !!(fxRe && fxRe.test(t)); }
+    return false; }); }
+const ncUntil = d => (Math.abs(d - Date.now()) > 18 * 36e5 ? d.toUTCString().slice(5, 11) + " " : "") + tmZ(d);
+const ncAct = (NL, t) => NL.filter(n => (!n.a || +n.a <= t + 36e5) && (!n.b || +n.b >= t - 36e5));
+function ncEnsure() { let o = document.getElementById("ncx"); if (o) return o;
+  document.body.insertAdjacentHTML("beforeend", `<div id="ncx" class="anx ncx" role="dialog" aria-label="NOTAM check" hidden><div class="anxin"><div class="anxh"><b>NOTAM CHECK <span class="xpb" style="vertical-align:1px">Experimental</span></b><span><button type="button" id="ncxc">Close ×</button></span></div><div id="ncxb"></div></div></div>`);
+  o = document.getElementById("ncx"); o.addEventListener("click", e => { if (e.target === o || e.target.closest("#ncxc")) { o.hidden = true; document.body.classList.remove("anxon"); } });
+  o.addEventListener("click", e => { const t = e.target.closest("[data-ncb]"); if (!t) return; NC.pick = +t.dataset.ncb; o.querySelectorAll("[data-ncb]").forEach(x => { const on = x === t; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); }); const d = document.getElementById("ncdet"); if (d) d.innerHTML = ncDet(NC.pick); });
+  o.addEventListener("change", e => { const s = e.target.closest("[data-ncs]"); if (!s) return; NC.sel[s.dataset.ncs] = s.value; NC.pick = null; if (s.dataset.ncs === "drw") delete NC.sel.sid; if (s.dataset.ncs === "arw") delete NC.sel.ap; if (s.dataset.ncs === "sid") delete NC.sel.sidt; if (s.dataset.ncs === "star") delete NC.sel.start; ncDraw(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !o.hidden) { o.hidden = true; document.body.classList.remove("anxon"); } }); return o; }
+function ncDet(k) { const b = NC.B && NC.B[k]; return b ? `<div class="ncdh"><b>${esc(b.nm)}</b> <span class="meta">${esc(b.sub)} · ${esc(b.g)}</span></div>${b.h}` : ""; }
+function ncOpen() { const o = ncEnsure(); o.hidden = false; document.body.classList.add("anxon"); const key = [TR.dep, TR.dest].join(">"); if (NC.key !== key) { NC.key = key; NC.sel = {}; } NC.pick = null; ncDraw(); }
+async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) return; const tok = NC.tok = (NC.tok || 0) + 1;
+  const dl = lidOf(TR.dep || ""), al = lidOf(TR.dest || "") || null, DA0 = dl && D.apts[dl], AA = al && D.apts[al];
+  if (!DA0) { b.innerHTML = `<p class="meta" style="padding:12px 0">Enter a departure airport in the trip bar first.</p>`; return; }
+  if (!b.innerHTML) b.innerHTML = `<p class="meta" style="padding:12px 0">Loading procedures and NOTAMs…</p>`;
+  try { await needX(); } catch (e) {}
+  const [pd, pa] = await Promise.all([ncPicks(DA0, dl, "dep"), AA ? ncPicks(AA, al, "arr") : null]); if (tok !== NC.tok) return;
+  const S = NC.sel; S.drw = S.drw || pd.rw0; if (pa) S.arw = S.arw || pa.rw0;
+  const sids = ncSidsFor(pd.P, S.drw), stars = pa && pa.P && pa.P.E ? Object.keys(pa.P.E).sort() : [], aps = pa ? ncApsFor(pa.P, S.arw) : [];
+  if (pa && S.ap == null && aps.length) { const m = aps.find(a => a.t === pa.atTy) || (pa.atTy === "VIS" ? null : aps[0]); S.ap = m ? m.id : ""; }
+  const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(l)}</option>`;
+  const trOpts = (T, cur) => Object.keys(T || {}).filter(t => t && !/^RW/.test(t)).sort();
+  const sidT = S.sid && pd.P && pd.P.D[S.sid] ? trOpts(pd.P.D[S.sid]) : [], starT = S.star && pa && pa.P && pa.P.E[S.star] ? trOpts(pa.P.E[S.star]) : [];
+  const sel = (k, lab, opts, note) => `<label>${lab}<select data-ncs="${k}">${opts}</select>${note ? `<small>${esc(note)}</small>` : ""}</label>`;
+  const noP = !pd.hasP && (!pa || !pa.hasP);
+  let h = `<div class="ncp">${sel("drw", `DEPARTURE RUNWAY · ${esc(icaoOfA(DA0))}`, pd.ends.map(e => opt(e, "RWY " + e, S.drw)).join(""), pd.src && S.drw === pd.rw0 ? "from " + pd.src : "")}`
+    + sel("sid", "SID", opt("", sids.length ? "None (vectors / ODP)" : noP ? "Procedure list not built yet" : "No SID for this runway", S.sid || "") + sids.map(p => opt(p, ncPN(p), S.sid)).join(""), "")
+    + (sidT.length ? sel("sidt", "SID TRANSITION", opt("", "None", S.sidt || "") + sidT.map(t => opt(t, t, S.sidt)).join(""), "") : "")
+    + (pa ? sel("star", `STAR · ${esc(icaoOfA(AA))}`, opt("", stars.length ? "None (vectors)" : noP ? "Procedure list not built yet" : "No STAR", S.star || "") + stars.map(p => opt(p, ncPN(p), S.star)).join(""), "")
+      + (starT.length ? sel("start", "STAR TRANSITION", opt("", "None", S.start || "") + starT.map(t => opt(t, t, S.start)).join(""), "") : "")
+      + sel("arw", "LANDING RUNWAY", pa.ends.map(e => opt(e, "RWY " + e, S.arw)).join(""), pa.src && S.arw === pa.rw0 ? "from " + pa.src : "")
+      + sel("ap", "APPROACH", opt("", aps.length ? "Visual / none" : "No approach list", S.ap || "") + aps.map(a => opt(a.id, a.n, S.ap)).join(""), pa.atTy && S.ap && aps.find(a => a.id === S.ap && a.t === pa.atTy) ? "from " + pa.src : "") : "") + `</div>`;
+  if (noP) h += `<div class="flag b"><b>SID, STAR and approach lists come from the daily FAA data job</b> (new file procs.js). Until it has run once, only runways are checked here, plus approach NOTAMs by runway.</div>`;
+  b.innerHTML = h + `<div id="ncres"><p class="meta">Checking NOTAMs…</p></div>`;
+  const [NLd, NLa] = await Promise.all([ntmGet(DA0).catch(() => null), AA ? ntmGet(AA).catch(() => null) : null]); if (tok !== NC.tok) return;
+  const Wd = window.tripWin(dl), Wa = al ? window.tripWin(al) : null, td = Wd ? Wd.t : Date.now(), ta = Wa ? Wa.t : Date.now();
+  const own = A => [icaoOfA(A), lidOfA(A), A.i || ""].filter(Boolean);
+  const fxOf = (T, tr, rw) => { if (!T) return []; const L = []; Object.entries(T).forEach(([t, v]) => { if (t === "" || t === tr || (rw && /^RW/.test(t) && t.slice(2).replace(/^0/, "").startsWith(rw.replace(/^0/, "").replace(/[LRC]$/, "")))) L.push(...v.split(" ")); }); return [...new Set(L)]; };
+  // V2 route strip (Steven, 2026-12-10): departure-to-landing as a chain of boxes colored by their worst NOTAM; tap a box for its NOTAMs
+  const B = [], nH = (n, A) => { const im = ntmImpact(n, A); return `<div class="ncn ${im === "stop" ? "r" : "a"}"><b>${esc(n.head)}</b>${n.b ? ` <span class="meta">until ${esc(ncUntil(n.b))}</span>` : n.perm ? ` <span class="meta">permanent</span>` : ""}<code>${esc(n.raw)}</code></div>`; };
+  const box = (g, nm, sub, L, A, ok) => B.push({ g, nm, sub, n: L.length, lv: L.length ? (L.some(n => ntmImpact(n, A) === "stop") ? "r" : "a") : "g", h: L.length ? L.map(n => nH(n, A)).join("") : `<div class="ncok">${esc(ok || "No NOTAMs")}</div>` });
+  let out = "", used = new Set();
+  const take = L => L.filter(n => !used.has(n.key) && used.add(n.key));
+  const gD = `DEPARTURE · ${icaoOfA(DA0)} · ${tmZ(new Date(td))}`;
+  if (NLd) { const N = ncAct(NLd, td);
+    box(gD, "RWY " + S.drw, "runway, lights, takeoff minimums", take(ncMatch(N, DA0, { k: "rw", re: ncRwRe(S.drw), dep: 1 }, own(DA0))), DA0);
+    if (S.sid) { box(gD, ncPN(S.sid), "SID", take(ncMatch(N, DA0, { k: "proc", p: S.sid, fx: fxOf(pd.P.D[S.sid], "", S.drw) }, own(DA0))), DA0);
+      if (S.sidt) box(gD, S.sidt, "SID transition", take(ncMatch(N, DA0, { k: "proc", p: "~~", fx: (pd.P.D[S.sid][S.sidt] || "").split(" ") }, own(DA0))), DA0); }
+    { const G = take(gpsNtm(NLd, td)); if (G.length) box(gD, "GPS / WAAS", "RNAV departures and routes", G, DA0); } }
+  else B.push({ g: gD, nm: "NOTAMs", sub: "didn't load", n: 0, lv: "n", h: `<p class="meta">NOTAMs didn't load. Use the NOTAMs tile.</p>` });
+  const restD = NLd ? ncAct(NLd, td).filter(n => !used.has(n.key)) : []; used = new Set();
+  if (RT && AA) { let Z = null; try { Z = await routeHazards(RT); } catch (e) {} if (tok !== NC.tok) return; const T = Z ? Z.H.filter(h => h.k === "tfr") : null;
+    B.push({ g: "ENROUTE", nm: "Enroute", sub: `${fmt(RT.dist)} NM · TFRs`, n: T ? T.length : 0, lv: T == null ? "n" : T.length ? "a" : "g", h: T == null ? `<p class="meta">TFRs didn't load here.</p>` : T.length ? T.map(x => `<div class="ncn a"><b>${esc(x.t)}</b> · ${Math.round(x.d)} NM from the route · ${esc(x.sub)}</div>`).join("") : `<div class="ncok">No TFRs within 25 NM of the route</div>` }); }
+  let restA = [];
+  const gA = AA ? `ARRIVAL · ${icaoOfA(AA)} · ${tmZ(new Date(ta))}` : "";
+  if (AA && NLa) { const N = ncAct(NLa, ta), ap = S.ap ? ncApName(S.ap) : null;
+    if (S.star) { if (S.start) box(gA, S.start, "STAR transition", take(ncMatch(N, AA, { k: "proc", p: "~~", fx: (pa.P.E[S.star][S.start] || "").split(" ") }, own(AA))), AA);
+      box(gA, ncPN(S.star), "STAR", take(ncMatch(N, AA, { k: "proc", p: S.star, fx: fxOf(pa.P.E[S.star], "") }, own(AA))), AA); }
+    if (ap) box(gA, ap.n.replace(/ RWY /, " "), "approach", take(ncMatch(N, AA, { k: "ap", rw: ap.rw || S.arw, n: ap.n, word: ({ I: ["ILS"], L: ["LOC"], R: ["RNAV", "GPS"], H: ["RNP"], V: ["VOR"], D: ["VOR"], N: ["NDB"], Q: ["NDB"], X: ["LDA"], J: ["GLS"] })[ap.t], fx: pa.P && pa.P.F[S.ap] ? fxOf(pa.P.F[S.ap]) : [] }, own(AA))), AA);
+    else box(gA, `RWY ${S.arw} approaches`, "any approach", take(ncMatch(N, AA, { k: "ap", rw: S.arw, n: "" }, own(AA))), AA);
+    if (!ap || /^[RHP]$/.test(ap.t)) box(gA, "GPS / WAAS", ap ? "your approach uses GPS" : "RNAV (GPS) approaches", take(gpsNtm(NLa, ta)), AA, "No GPS or WAAS outage NOTAMs. Check RAIM (FAA SAPT) if your receiver has no WAAS.");
+    box(gA, "RWY " + S.arw, "runway, condition, lights", take(ncMatch(N, AA, { k: "rw", re: ncRwRe(S.arw) }, own(AA))), AA);
+    restA = N.filter(n => !used.has(n.key)); }
+  else if (AA) B.push({ g: gA, nm: "NOTAMs", sub: "didn't load", n: 0, lv: "n", h: `<p class="meta">NOTAMs didn't load. Use the NOTAMs tile.</p>` });
+  NC.B = B; if (NC.pick == null || NC.pick >= B.length) NC.pick = Math.max(0, B.findIndex(b => b.lv === "r") >= 0 ? B.findIndex(b => b.lv === "r") : B.findIndex(b => b.lv === "a"));
+  const nr = B.filter(b => b.lv === "r").length, na = B.filter(b => b.lv === "a").length;
+  out += `<div class="ncsum">${nr ? `<span class="chip r">${nr} box${nr > 1 ? "es" : ""} with stop-level NOTAMs</span>` : ""}${na ? `<span class="chip a">${na} to check</span>` : ""}${!nr && !na ? `<span class="chip g">Nothing found along your route</span>` : ""}<span class="meta">Tap a box for its NOTAMs</span></div>`;
+  let gPrev = ""; out += `<div class="ncs" role="tablist">` + B.map((b, k) => { const gh = b.g !== gPrev ? `<div class="ncsg">${esc(b.g)}</div>` : ""; gPrev = b.g;
+    return `${gh && k ? `<span class="ncsx" aria-hidden="true"></span>` : ""}<div class="ncsc">${gh}<button type="button" role="tab" class="ncsb ${b.lv}${k === NC.pick ? " on" : ""}" data-ncb="${k}" aria-selected="${k === NC.pick}"><b>${esc(b.nm)}</b><small>${esc(b.sub)}</small><span>${b.lv === "n" ? "—" : b.n ? `${b.n} NOTAM${b.n > 1 ? "s" : ""}` : "clear"}</span></button></div>`; }).join(`<span class="ncsa" aria-hidden="true">›</span>`) + `</div>`;
+  out += `<div id="ncdet" class="ncdet">${ncDet(NC.pick)}</div>`;
+  out += `<div class="gpsr" style="margin-top:12px"><a class="gpsb" href="https://sapt.faa.gov/default.php" target="_blank" rel="noopener">Check RAIM (FAA SAPT) ›</a><span class="meta">for ${esc(icaoOfA(DA0))} at ${esc(gpsDay(td))}${AA ? ` and ${esc(icaoOfA(AA))} at ${esc(gpsDay(ta))}` : ""}, ±1 hour (receivers without WAAS)</span></div>`;
+  [[restD, DA0], [restA, AA]].forEach(([rest, A]) => { if (A && rest.length) out += `<details class="ncrest"><summary>${rest.length} other ${esc(icaoOfA(A))} NOTAMs didn't match anything you picked</summary>${rest.map(n => `<div class="ncn"><b>${esc(n.head)}</b><code>${esc(n.raw)}</code></div>`).join("")}</details>`; });
+  const r = document.getElementById("ncres"); if (r) r.innerHTML = out + `<div class="cap">Experimental. Matched by procedure name (FDC), the fixes and navaids on the procedure and transition you picked${G5P ? ` (FAA CIFP ${esc(G5P.cifp)})` : ""}, runway number, ILS parts and approach lights. Only NOTAMs in effect within an hour of your ETD (departure) or ETA (arrival). NOTAMs filed under a navaid's or center's own identifier (for example a VOR out of service, or enroute airspace) aren't in this feed yet. Always read the full NOTAM list and your official briefing.</div>`; }
+
+// ---- Fun facts (Steven picked F4 trip pair, 2026-12-10: "only a small icon that opens to show more; not obtrusive"). Free: Wikidata finds the articles, Wikipedia text (CC BY-SA), sentences picked by simple rules, rotated by day. ----
+const FF = { off: 0 }, FF_ST = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", DC: "District of Columbia", PR: "Puerto Rico" };
+const ffJ = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.json(); };
+const WD = "https://www.wikidata.org/w/api.php?format=json&origin=*&", WP = "https://en.wikipedia.org/w/api.php?format=json&origin=*&redirects=1&";
+const ffTc = t => String(t || "").toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+async function ffTitles(A, lid) { let ap = "", town = "";
+  try { const q = A.i ? `haswbstatement:P239=${A.i}` : `haswbstatement:P240=${lid}`, S = await ffJ(WD + "action=query&list=search&srlimit=1&srsearch=" + encodeURIComponent(q)), id = S.query && S.query.search[0] && S.query.search[0].title;
+    if (id) { const E = (await ffJ(WD + `action=wbgetentities&props=sitelinks|claims&sitefilter=enwiki&ids=${id}`)).entities[id]; ap = E.sitelinks && E.sitelinks.enwiki ? E.sitelinks.enwiki.title : "";
+      const c = ((E.claims || {}).P931 || [])[0], cq = c && c.mainsnak.datavalue && c.mainsnak.datavalue.value.id;
+      if (cq) { const C = (await ffJ(WD + `action=wbgetentities&props=sitelinks&sitefilter=enwiki&ids=${cq}`)).entities[cq]; town = C.sitelinks && C.sitelinks.enwiki ? C.sitelinks.enwiki.title : ""; } } } catch (e) {}
+  if (!town && A.c) { const st = FF_ST[A.s] || A.s || ""; try { const S = await ffJ(WP + "action=query&list=search&srlimit=1&srsearch=" + encodeURIComponent(`${ffTc(A.c)} ${st}`)); const t = S.query && S.query.search[0] && S.query.search[0].title; if (t && t.toLowerCase().startsWith(ffTc(A.c).toLowerCase())) town = t; } catch (e) {} }
+  return { ap, town }; }
+const FF_SKIP = /^(See also|References|Notes|External links|Further reading|Bibliography|Sources|Airlines and destinations|Destinations|Statistics|Accidents and incidents|Climate|Demographics|Government|Education|Infrastructure|Transportation|Media|Sister cities|Gallery)$/i;
+const FF_BAD = /coordinates|is a (public|private)[- ]use|nautical mile|\bFAA\b|\bICAO\b|\bIATA\b|census|median|household|per capita|Census Bureau|\bcrash|accident|killed|fatal|died|murder|shooting|\bwas \$|square miles|km2|inhabitants per|according to the|\[|\bcitation\b/i;
+const FF_FUN = /\b(first|oldest|largest|busiest|biggest|longest|tallest|only|record|famous|nicknamed?|named (after|for)|originally|renamed|founded|historic|world|celebrit|legend|movie|film|song|president|astronaut|Lindbergh|Earhart|Wright)\b/i;
+function ffPick(txt) { const out = []; let sec = "";
+  String(txt || "").split(/\n+/).forEach(line => { const h = /^=+\s*(.*?)\s*=+$/.exec(line.trim()); if (h) { sec = h[1]; return; } if (FF_SKIP.test(sec)) return;
+    line.split(/(?<=[.!?])\s+(?=[A-Z"“])/).forEach(z => { z = z.trim(); if (z.length < 60 || z.length > 260 || FF_BAD.test(z) || !/[.!?]["”]?$/.test(z)) return;
+      const sc = (FF_FUN.test(z) ? 2 : 0) + (/\b(1[6-9]\d\d|20\d\d)\b/.test(z) ? 1 : 0) + (/\d/.test(z) ? .5 : 0); if (sc >= 2) out.push(z); }); });
+  return out.slice(0, 40); }
+async function ffFacts(lid) { const A = D.apts[lid]; if (!A) return null; const k = "ff:" + lid;
+  try { const c = JSON.parse(localStorage.getItem(k) || "null"); if (c && Date.now() - c.t < 7 * 864e5) return c; } catch (e) {}
+  const T = await ffTitles(A, lid), get = async t => { if (!t) return []; try { const J = await ffJ(WP + "action=query&prop=extracts&explaintext=1&exsectionformat=wiki&titles=" + encodeURIComponent(t)); const pg = Object.values((J.query || {}).pages || {})[0]; return ffPick(pg && pg.extract); } catch (e) { return []; } };
+  const [a, c] = await Promise.all([get(T.ap), get(T.town)]); const o = { t: Date.now(), ap: T.ap, town: T.town, a, c };
+  if (a.length || c.length) try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} return o; }
+function ffToday(F, k) { const L = []; const n = Math.max(F.a.length, F.c.length); for (let i = 0; i < n; i++) { if (F.a[i]) L.push({ s: F.a[i], src: F.ap }); if (F.c[i]) L.push({ s: F.c[i], src: F.town }); }
+  if (!L.length) return null; const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5); return L[((day + k) % L.length + L.length) % L.length]; }
+const ffLink = t => `<a href="https://en.wikipedia.org/wiki/${encodeURIComponent(t.replace(/ /g, "_"))}" target="_blank" rel="noopener">${esc(t)}</a>`;
+async function ffDraw() { const p = document.getElementById("ffp"); if (!p) return; const legs = [["dep", "LEAVING"], ["dest", "GOING TO"]].filter(([r]) => TR[r] && D.apts[lidOf(TR[r])]);
+  if (!legs.length) { p.innerHTML = `<p class="meta">Enter an airport first.</p>`; return; }
+  const tok = FF.tok = (FF.tok || 0) + 1; if (!p.querySelector(".ffc")) p.innerHTML = `<p class="meta">Finding fun facts…</p>`;
+  const R = await Promise.all(legs.map(([r]) => ffFacts(lidOf(TR[r])).catch(() => null))); if (tok !== FF.tok) return; const src = new Set();
+  const cells = legs.map(([r, l], i) => { const lid = lidOf(TR[r]), A = D.apts[lid], F = R[i], f = F && ffToday(F, FF.off + (r === "dest" ? 1 : 0)); if (f && f.src) src.add(f.src);
+    return `<div class="ffc"><small>${l} · ${esc(icaoOfA(A))}</small>${f ? `<div>${esc(f.s)}</div>` : `<div class="meta">${F ? "No fun facts found for " + esc(ffTc(A.n)) + "." : "Fun facts didn't load (Wikipedia)."}</div>`}</div>`; }).join("");
+  p.innerHTML = `<div class="ffh"><b>FUN FACTS · YOUR TRIP</b><span><button type="button" data-ffn="-1" title="Previous">‹</button><button type="button" data-ffn="1">Another ›</button><button type="button" data-ffx aria-label="Close">×</button></span></div><div class="ffg">${cells}</div>`
+    + `<div class="ffs">${src.size ? "From Wikipedia: " + [...src].map(ffLink).join(", ") + " · CC BY-SA" : "From Wikipedia · CC BY-SA"}</div>`; }
+function ffToggle(b) { let p = document.getElementById("ffp");
+  if (p && !p.hidden) { p.hidden = true; b.setAttribute("aria-expanded", "false"); return; }
+  if (!p) { document.body.insertAdjacentHTML("beforeend", `<div id="ffp" class="ffp" role="dialog" aria-label="Fun facts" hidden></div>`); p = document.getElementById("ffp");
+    p.addEventListener("click", e => { const n = e.target.closest("[data-ffn]"); if (n) { FF.off += +n.dataset.ffn; ffDraw(); return; } if (e.target.closest("[data-ffx]")) { p.hidden = true; } });
+    document.addEventListener("click", e => { if (!p.hidden && !p.contains(e.target) && !e.target.closest("[data-ffact]")) p.hidden = true; });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") p.hidden = true; }); }
+  const r = b.getBoundingClientRect(), w = Math.min(520, innerWidth - 16); p.style.width = w + "px"; p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px"; p.style.top = (r.bottom + scrollY + 6) + "px";
+  p.hidden = false; b.setAttribute("aria-expanded", "true"); ffDraw(); }
+
+// ---- Special events and traffic (Steven picked X1, 2026-12-10): small EVENT / GDP / GS tag by each trip airport + trip briefing item ----
+// Sources: events.js (daily job: FAA Domestic Notices, special events + airshows), airport NOTAMs (reservations, STMP, PPR, slots), FAA NAS status (now), VIP TFRs.
+let G5E = null;
+function needE() { if (window.G5E) return Promise.resolve((G5E = window.G5E)); if (needE.p) return needE.p; return (needE.p = new Promise(ok => { const s = document.createElement("script"); s.src = "events.js"; s.onload = () => ok((G5E = window.G5E || null)); s.onerror = () => ok(null); document.head.appendChild(s); })); }
+const EV_NTM = /SPECIAL TRAFFIC MANAGEMENT|\bSTMP\b|\bESTMP\b|RESERVATION|\bRSV\b|SPECIAL EVENT|\bPPR\b|PRIOR PERMISSION|\bSLOTS?\b|\bHIGH DENSITY\b|EXPECT (?:HEAVY|EXTENSIVE|SIGNIFICANT) (?:TRAFFIC|DELAYS?)|PARKING (?:NOT AVBL|FULL|LTD|LIMITED)/;
+const EVC = {};
+const evDay = s => new Date(s + "T00:00:00Z");
+async function evCheck(lid) { const A = D.apts[lid]; if (!A || A.world) return null; const W = window.tripWin ? window.tripWin(lid) : null, t = W ? +W.t : Date.now(), key = lid + "|" + Math.round(t / 6e5);
+  if (EVC[key] && Date.now() - EVC[key].at < 5 * 6e4) return EVC[key].v;
+  const out = { lid, k: W ? W.k : "", t, it: [] };
+  const [E, NL, NS, TF] = await Promise.all([needE(), ntmGet(A).catch(() => null), Math.abs(t - Date.now()) < 4 * 36e5 && NAS_SRC ? nasGet().catch(() => null) : null, tfrFetch().catch(() => null)]);
+  (E && E.ev || []).forEach(ev => { if (!(ev.a || []).includes(lid)) return; const a = +evDay(ev.fr) - 12 * 36e5, b = +evDay(ev.to) + 36 * 36e5; if (t < a || t > b) return;
+    out.it.push({ lv: ev.rsv ? "r" : "a", tag: "EVENT", h: `<b>${esc(ev.t)}</b> · ${esc(evRange(ev))}${ev.rsv ? ` · <b>reservation or prior permission likely required</b>` : ""}. ${(ev.a || []).length > 1 ? `${ev.a.length} airports, including ${esc(icaoOfA(A))}.` : ""}`, m: `<a href="${esc(ev.u)}" target="_blank" rel="noopener">FAA notice ›</a>${ev.rsv ? ` · <a href="https://www.fly.faa.gov/estmp/jsp/main.html" target="_blank" rel="noopener">eSTMP ›</a>` : ""}` }); });
+  (NL || []).forEach(n => { if ((n.a && +n.a > t + 36e5) || (n.b && +n.b < t - 36e5)) return; const T = String(n.raw || "").toUpperCase().replace(/\s+/g, " "); if (!EV_NTM.test(T)) return;
+    const rsv = /RESERVATION|\bRSV\b|STMP|\bPPR\b|PRIOR PERMISSION|\bSLOTS?\b/.test(T); out.it.push({ lv: rsv ? "r" : "a", tag: rsv ? "EVENT" : "TRAFFIC", h: `<b>NOTAM:</b> ${esc(n.head)}`, m: `<code>${esc(n.raw)}</code>` }); });
+  if (NS) NS.L.filter(e => e.a === lid).sort((a, b) => nasRank(b) - nasRank(a)).forEach(e => out.it.push({ lv: e.k === "gs" || e.k === "cl" ? "r" : "a", tag: e.k === "gs" ? "GS" : e.k === "cl" ? "CLSD" : e.k === "gdp" ? "GDP" : "DELAY", h: `<b>${esc(nasLine(e))}</b>${e.why ? " · " + esc(e.why) : ""}`, m: `FAA NAS status, now${NS.at ? " (" + esc(NS.at) + ")" : ""} · <a href="https://nasstatus.faa.gov/" target="_blank" rel="noopener">nasstatus.faa.gov ›</a>` }));
+  if (TF) { const c = aptLL(A), info = {}; TF.L.forEach(x => { const id = tfrId(x); if (id) info[id] = x; }); const by = {}; TF.G.forEach(f => { const id = tfrId(f.properties) || f.id || ""; (by[id] = by[id] || []).push(...hzRings(f.geometry)); });
+    Object.entries(by).forEach(([id, rings]) => { const x = info[id] || {}, ty = String(x.type || x.TYPE || ""); if (!/VIP/i.test(ty) || !rings.length || !c) return; const d = hzDist(c, rings); if (d > 30) return;
+      out.it.push({ lv: "a", tag: "VIP TFR", h: `<b>VIP TFR ${esc(id)}</b> ${d === 0 ? "over the field" : Math.round(d) + " NM away"}: expect delays and security procedures.`, m: `<a href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">FAA TFR list ›</a>` }); }); }
+  out.it.sort((a, b) => (a.lv === "r" ? 0 : 1) - (b.lv === "r" ? 0 : 1));
+  out.lv = out.it.some(i => i.lv === "r") ? "r" : out.it.length ? "a" : "g"; out.tag = out.it.length ? out.it[0].tag : ""; out.loaded = { ev: !!E, ntm: !!NL, nas: !!NS };
+  EVC[key] = { at: Date.now(), v: out }; return out; }
+const evRange = ev => { const f = d => evDay(d).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }); return ev.fr === ev.to ? f(ev.fr) : `${f(ev.fr)} to ${f(ev.to)}`; };
+function evBody(V, A) { const W = V.k ? `your ${V.k === "ETD" ? "departure" : "arrival"} ${tmZ(new Date(V.t))}` : "now";
+  const loc = `<a href="https://www.google.com/search?q=${encodeURIComponent(`events in ${ffTc(A.c || "")} ${A.s || ""} ${new Date(V.t).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`)}" target="_blank" rel="noopener">Local events ›</a>`;
+  return (V.it.length ? V.it.map(i => `<div class="evi ${i.lv}"><div>${i.h}</div><div class="meta">${i.m}</div></div>`).join("") : `<p class="meta" style="margin:4px 0">No special events, reservation programs, delay programs or VIP TFRs found for ${esc(icaoOfA(A))} at ${esc(W)}.</p>`)
+    + `<div class="meta" style="margin-top:6px">${loc} · checked at ${esc(W)}${V.loaded.ev ? "" : " · special event list not built yet (daily data job)"}${V.loaded.nas ? "" : " · delay programs only shown within 4 hours of now"}</div>`; }
+async function evTags() { const roles = ["dep", "dest", "alt", "alt2"]; for (const r of roles) { const b = document.querySelector(`.evt[data-evt="${r}"]`); if (!b) continue; const l = lidOf(TR[r] || ""); if (!l || !D.apts[l]) { b.hidden = true; continue; }
+    evCheck(l).then(V => { if (lidOf(TR[r] || "") !== l) return; b.hidden = !V || !V.it.length; if (V && V.it.length) { b.textContent = V.tag; b.className = "evt " + V.lv; b.title = `${V.it.length} item${V.it.length > 1 ? "s" : ""}: special events and traffic at ${icaoOfA(D.apts[l])}`; } }).catch(() => { b.hidden = true; }); } }
+document.querySelectorAll(".tpob").forEach(o => o.insertAdjacentHTML("afterbegin", `<button type="button" class="evt" data-evt="${o.dataset.ob}" hidden></button>`));
+document.addEventListener("click", async e => { const b = e.target.closest(".evt[data-evt]"); if (!b) return; e.preventDefault(); e.stopPropagation(); const l = lidOf(TR[b.dataset.evt] || ""), A = D.apts[l]; if (!A) return;
+  let p = document.getElementById("evp"); if (!p) { document.body.insertAdjacentHTML("beforeend", `<div id="evp" class="ffp evp" role="dialog" aria-label="Special events and traffic" hidden></div>`); p = document.getElementById("evp");
+    p.addEventListener("click", x => { if (x.target.closest("[data-evx]")) p.hidden = true; }); document.addEventListener("click", x => { if (!p.hidden && !p.contains(x.target) && !x.target.closest(".evt")) p.hidden = true; }); }
+  const r = b.getBoundingClientRect(), w = Math.min(480, innerWidth - 16); p.style.width = w + "px"; p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left - 20)) + "px"; p.style.top = (r.bottom + scrollY + 6) + "px";
+  const V = await evCheck(l); p.innerHTML = `<div class="ffh"><b>SPECIAL EVENTS AND TRAFFIC · ${esc(icaoOfA(A))}</b><span><button type="button" data-evx aria-label="Close">×</button></span></div>${evBody(V, A)}`; p.hidden = false; }, true);
+async function tbrEv(role) { const lid = lidOf(TR[role]), A = D.apts[lid]; if (!A) return { c: "n", s: "Airport not found", m: "" };
+  const L = [[role, lid, A]]; if (role === "dest") [TR.alt, TR.alt2].forEach(x => { const l = lidOf(x || ""); if (l && D.apts[l]) L.push(["alt", l, D.apts[l]]); });
+  const V = await Promise.all(L.map(([, l]) => evCheck(l).catch(() => null))), main = V[0];
+  if (!main) return { c: "n", s: "Didn't load", m: `<p class="meta">Couldn't check special events for ${esc(icaoOfA(A))}.</p>` };
+  const n = V.reduce((s, v) => s + (v ? v.it.length : 0), 0), lv = V.some(v => v && v.lv === "r") ? "r" : n ? "a" : "g";
+  const s0 = main.it.length ? (main.it[0].lv === "r" && main.it[0].tag === "EVENT" ? "Reservation or PPR likely" : main.it[0].tag) : n ? "At an alternate" : "Nothing found";
+  return { c: lv, s: s0, m: L.map(([r, l, B], i) => V[i] ? `${L.length > 1 ? `<div class="evh">${esc(icaoOfA(B))}${r === "alt" ? " (alternate)" : ""}</div>` : ""}${evBody(V[i], B)}` : "").join("") }; }
+window.evTags = evTags;
+
+// code7700 line under the header (Steven picked C4, 2026-12-10; replaces the book icon)
+{ const t = document.querySelector(".ttl"); if (t && !document.getElementById("c7s")) { t.insertAdjacentHTML("afterend", `<div id="c7s" class="c7s"><b>Today on code7700.com:</b> <a href="https://www.code7700.com/" target="_blank" rel="noopener">code7700.com ›</a></div>`);
+  needA().then(G => { const L = G && G.a || [], n = L.length, e = document.querySelector("#c7s a"); if (!n || !e) return;
+    const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), a = L[((day * 7919) % n + n) % n];
+    e.href = "https://www.code7700.com/" + a[1]; e.textContent = a[0] + " ›"; e.title = a[2] ? a[2] + " · a new article each day" : "A new article each day"; }); } }
+// ---- Daily code7700.com article (Steven picked A1, 2026-12-10; moved to the top right corner, fun facts icon removed, 2026-12-10): titles and links only (c7700.js from the daily job); same article for everyone each day ----
+const C7 = { off: 0 };
+function needA() { if (window.G5A) return Promise.resolve(window.G5A); if (needA.p) return needA.p; return (needA.p = new Promise(ok => { const s = document.createElement("script"); s.src = "c7700.js"; s.onload = () => ok(window.G5A || null); s.onerror = () => { needA.p = null; ok(null); }; document.head.appendChild(s); })); }
+async function c77Draw() { const p = document.getElementById("c7p"); if (!p) return; const G = await needA(), L = G && G.a || [];
+  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), n = L.length, i = n ? (((day * 7919) % n) + C7.off % n + n) % n : 0, a = L[i];
+  p.innerHTML = `<div class="ffh"><b>TODAY ON CODE7700.COM</b><span>${n ? `<button type="button" data-c7n="-1" title="Previous">‹</button><button type="button" data-c7n="1">Another ›</button>` : ""}<button type="button" data-c7x aria-label="Close">×</button></span></div>`
+    + (a ? `<div class="c7t">${esc(a[0])}</div>${a[2] ? `<div class="meta">${esc(a[2])}</div>` : ""}<a class="gpsb" style="margin-top:8px" href="https://www.code7700.com/${esc(a[1])}" target="_blank" rel="noopener">Open on code7700.com ›</a><div class="ffs">Picked from ${fmt(n)} code7700.com articles · a new one each day</div>`
+      : `<p class="meta" style="margin:4px 0">The article list isn't built yet; the daily data job makes it. Meanwhile, <a href="https://www.code7700.com/" target="_blank" rel="noopener">visit code7700.com ›</a></p>`); }
+function c77Toggle(b) { let p = document.getElementById("c7p");
+  if (p && !p.hidden) { p.hidden = true; return; }
+  if (!p) { document.body.insertAdjacentHTML("beforeend", `<div id="c7p" class="ffp" role="dialog" aria-label="Today's code7700.com article" hidden></div>`); p = document.getElementById("c7p");
+    p.addEventListener("click", e => { const n = e.target.closest("[data-c7n]"); if (n) { C7.off += +n.dataset.c7n; c77Draw(); return; } if (e.target.closest("[data-c7x]")) p.hidden = true; });
+    document.addEventListener("click", e => { if (!p.hidden && !p.contains(e.target) && !e.target.closest("[data-c77]")) p.hidden = true; }); document.addEventListener("keydown", e => { if (e.key === "Escape") p.hidden = true; }); }
+  const r = b.getBoundingClientRect(), w = Math.min(440, innerWidth - 16); p.style.width = w + "px"; p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px"; p.style.top = (r.bottom + scrollY + 6) + "px";
+  const f = document.getElementById("ffp"); if (f) f.hidden = true; p.hidden = false; c77Draw(); }
+// ---- Clock line at the top of the trip area (Steven picked T1, 2026-12-10): Zulu + local time at each trip airport + home; tap opens the Time tile ----
+const CLK = { tz: {} };
+async function clkTz(lid) { if (lid in CLK.tz) return CLK.tz[lid]; try { await needX(); CLK.tz[lid] = X(lid).tz || null; } catch (e) { CLK.tz[lid] = null; } return CLK.tz[lid]; }
+async function clkDraw() { const el = document.getElementById("tpclk"); if (!el) return; const now = new Date(), seen = new Set(), parts = [];
+  for (const r of ["dep", "dest", "alt", "alt2"]) { const l = lidOf(TR[r] || ""); if (!l || !D.apts[l] || seen.has(l)) continue; seen.add(l); const tz = await clkTz(l); if (!tz) continue;
+    parts.push(`<span class="ca${r.startsWith("alt") ? " cax" : ""}">${esc(icaoOfA(D.apts[l]))} <b>${esc(tmF(now, tz).replace(":", ""))}</b> ${esc(tmAbbr(tz, now))}</span>`); }
+  const home = PREF.home && PREF.home !== "UTC" ? PREF.home : "";
+  if (home) parts.push(`<span class="ca cax">Home <b>${esc(tmF(now, home).replace(":", ""))}</b> ${esc(tmAbbr(home, now))}</span>`);
+  const taf = tmTaf(now);
+  el.innerHTML = `<span class="cz">${tmZ(now)}</span>${parts.length ? '<span class="csep">|</span>' : ""}${parts.join("")}<span class="ctaf">${now >= taf.a ? `${tmZ(taf.t)} TAFs going out now` : `Next TAFs ~${tmZ(taf.a)}`} ›</span>`; }
+{ const w = document.getElementById("tpw"); if (w && !document.getElementById("tpclk")) { w.insertAdjacentHTML("afterbegin", `<button type="button" id="tpclk" class="tpclk" title="Open the Time tile: clocks, sun and night, timers, weather schedule"></button>`);
+  document.getElementById("tpclk").addEventListener("click", () => tbrOpen(lidOf(TR.dep || "") ? "dep" : "dest", "tim"));
+  clkDraw(); setInterval(clkDraw, 15e3); document.addEventListener("input", e => { if (e.target.closest && e.target.closest(".tpbar")) setTimeout(clkDraw, 400); }); document.addEventListener("change", e => { if (e.target.closest && e.target.closest(".tpbar")) setTimeout(clkDraw, 400); }); } }
+window.clkDraw = clkDraw;
 function tbrOpen(role, k) {
   if (RKEYS.includes(k)) { viewSet("rt"); setTimeout(() => { if (openK !== k) toggleCheck(k); }, 60); return; }
   viewSet("apt"); show(role); setTimeout(() => { if (openK !== k) toggleCheck(k); }, 120); }
@@ -6636,6 +6969,8 @@ async function tbrWx(role) { const A = D.apts[lidOf(TR[role])]; if (!A) return {
   const m = (M0 && M0.obs && M0.obs[0] ? `<code>${esc(M0.obs[0].raw)}</code>` : `<p class="meta">No METAR loaded.</p>`) + (T0 ? `<code style="white-space:pre-wrap;display:block">${fwRaw(T0.txt, T0.at, window.tripWin(lidOf(TR[role])))}</code>${T0.near ? `<div class="meta">TAF from ${esc(T0.near.id)}, ${Math.round(T0.near.d)} NM away.</div>` : ""}` : `<p class="meta">No TAF loaded.</p>`)
     + `<div class="meta">${role === "dest" ? "Your arrival" : "Your departure"}: ${esc(hhmm(at))}${g && rwyWindBest(A, g) ? ` · best runway now ${esc(rwyWindBest(A, g).nm)}` : ""}</div>`;
   return { c: cov ? cov.c : "n", s, m }; }
+async function tbrGps(role) { const lid = lidOf(TR[role]), A = D.apts[lid]; if (!A) return { c: "n", s: "Airport not found", m: "" };
+  let NL = null; try { NL = await ntmGet(A); } catch (e) {} const G = gpsLine(NL, A, lid); return { c: G.c === "g" ? "g" : G.c === "a" ? "a" : "i", s: G.s, m: G.h }; }
 async function tbrNtm(role) { const lid = lidOf(TR[role]), A = D.apts[lid]; if (!A) return { c: "n", s: "Airport not found", m: "" };
   let NL = null; try { NL = await ntmGet(A); } catch (e) {}
   if (!NL) return { c: "n", s: "NOTAMs not loaded", m: `<p class="meta">NOTAMs didn't load for ${esc(icaoOfA(A))}.</p>` };
@@ -6694,7 +7029,7 @@ async function tbrDiv() { if (!RT) return { c: "n", s: "Waiting for the route", 
   return { c: !L.length ? "r" : L.length < 3 || low.length > L.length / 2 ? "a" : "g", s,
     m: L.length ? `<ul class="tqol">${L.map(a => { const m = W[a.id]; return `<li><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${dc(m ? m.c : null)};margin-right:5px"></i><b>${esc(a.id)}</b> ${esc(a.A.n)} <span class="meta">${fmt(a.along)} NM along · ${fmt(a.off)} NM ${a.side === "L" ? "left" : "right"} · ${fmt(a.len)} ft</span><button type="button" class="dgpb" data-dgl="${esc(lidOfA(a.A))}" style="margin-left:6px">Diagram ›</button>${m && m.g ? `<div class="meta">${esc(wxLine(m.g))}</div>` : ""}</li>`; }).join("")}</ul><div class="meta">Paved ${fmt(+PREF.divRw || 5000)} ft+, an instrument approach${NOAC ? "" : ", weight bearing OK at MLW"}. The best one in each 60 NM stretch.</div>` : `<p class="meta">No airport within ${+PREF.divW || 50} NM of the route meets the diversion settings (Customize › Trip and planning).</p>` }; }
 const routeDivWx = L => { const k = L.map(a => a.id).join(","); if (routeDivWx.k !== k) { routeDivWx.k = k; routeDivWx.p = metarsFor(L.map(a => a.id)).catch(() => ({})); } return routeDivWx.p; };
-const TBR_APT = (role, x) => [["wx", "Weather", "met", () => tbrWx(role)], ["ntm", "NOTAMs", "ntm", () => tbrNtm(role)], ["tx", "Taxi diagram", "dgm", () => tbrTaxi(role)], ["hs", "Hot spots", "hsp", () => tbrHot(role)], ["noi", "Noise abatement", "noi", () => tbrNoise(role)], ["obs", "Obstacles", "obs", () => tbrObs(role)], ["msa", "Terrain / MSA", "msa", () => tbrMsa(role)], ["rcd", "Runway condition", "rcc", () => tbrRcc(role)], x].map(it => [it[0] + (role === "dest" ? "2" : ""), ...it.slice(1)]);
+const TBR_APT = (role, x) => [["wx", "Weather", "met", () => tbrWx(role)], ["ntm", "NOTAMs", "ntm", () => tbrNtm(role)], ["gps", "GPS / RAIM", "apa", () => tbrGps(role)], ["ev", "Special events and traffic", "nas", () => tbrEv(role)], ["tx", "Taxi diagram", "dgm", () => tbrTaxi(role)], ["hs", "Hot spots", "hsp", () => tbrHot(role)], ["noi", "Noise abatement", "noi", () => tbrNoise(role)], ["obs", "Obstacles", "obs", () => tbrObs(role)], ["msa", "Terrain / MSA", "msa", () => tbrMsa(role)], ["rcd", "Runway condition", "rcc", () => tbrRcc(role)], x].map(it => [it[0] + (role === "dest" ? "2" : ""), ...it.slice(1)]);
 const TBR = [
   ["dep", "DEPARTURE", TBR_APT("dep", ["tal", "Takeoff alternates", "tal", tbrTal])],
   ["rt", "ENROUTE", [["rfp", "Routing", "rfp", tbrRoute], ["tb", "Turbulence", "rhz", () => tbrHaz("tb")], ["pir", "PIREPs", "rhz", () => tbrHaz("pir")], ["dv", "Divert airports", "rdv", tbrDiv]]],
@@ -6723,10 +7058,10 @@ inp("tbr").addEventListener("click", e => { const b = e.target.closest("button")
 
 // ============================== start ==============================
 { const h = (location.hash || "").replace("#", "").toUpperCase().split("-").filter(Boolean), codes = [], MOD = ["G450", "G550", "G500", "G600", "G650ER", "G650", "G700", "G800", "NONE"];
-  let etd = null, fl = null, mod = null, vfr = false;
-  h.forEach(t => { if (/^\d{3,4}Z$/.test(t)) etd = t; else if (t === "VFR") vfr = true; else if (/^FL\d{2,3}$/.test(t)) fl = +t.slice(2); else if (MOD.includes(t)) mod = t; else if (/^[A-Z0-9]{3,4}$/.test(t)) codes.push(t); });
+  let etd = null, fl = null, mod = null, vfr = false, dt = "", arrT = false;
+  h.forEach(t => { if (/^\d{8}$/.test(t)) dt = t; else if (/^ARR\d{3,4}Z$/.test(t)) { etd = t.slice(3); arrT = true; } else if (/^\d{3,4}Z$/.test(t)) etd = t; else if (t === "VFR") vfr = true; else if (/^FL\d{2,3}$/.test(t)) fl = +t.slice(2); else if (MOD.includes(t)) mod = t; else if (/^[A-Z0-9]{3,4}$/.test(t)) codes.push(t); });
   if (codes.length >= 2) { // a trip link
-    [TR.dep, TR.dest, TR.alt, TR.alt2] = [codes[0], codes[1], codes[2] || "", codes[3] || ""]; TR.etd = etd || ""; TR.fr = vfr ? "vfr" : "ifr"; if (fl) TR.fl = fl; tripSave();
+    [TR.dep, TR.dest, TR.alt, TR.alt2] = [codes[0], codes[1], codes[2] || "", codes[3] || ""]; if (etd && dt) etd = dt + "T" + etd.padStart(5, "0"); if (arrT) { TR.tm = "a"; TR.eta = etd || ""; TR.etd = ""; } else { TR.tm = "d"; TR.eta = ""; TR.etd = etd || ""; } TR.fr = vfr ? "vfr" : "ifr"; if (fl) TR.fl = fl; tripSave();
     if (mod) applyModel(mod === "NONE" ? "none" : mod, false); }
   else if (codes.length === 1 && codes[0] !== TR.dep) { TR.dep = codes[0]; TR.dest = TR.alt = TR.alt2 = ""; TR.etd = ""; tripSave(); }
   fields.forEach(k => { inp(k).value = TR[k] || ""; }); inp("etd").value = TR.etd || ""; flDraw(); inp("a2row").hidden = !TR.alt2;
