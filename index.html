@@ -28,6 +28,14 @@ html.bootin .wrap > :not(.ttl):not(#bootsk) { animation: bootin .22s ease-out bo
 @keyframes bootsh { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { #bootsk i, html.bootin .wrap > * { animation: none; } #bootsk { transition: none; } }
 html:not(.boot):not(.bootin) #bootsk { display: none; }
+#ldbar { position: fixed; left: 0; top: 0; right: 0; height: 3px; z-index: 5000; pointer-events: none; opacity: 0; transition: opacity .3s ease; }
+#ldbar.on { opacity: 1; } #ldbar i { display: block; height: 100%; width: 0; background: #d9822b; border-radius: 0 3px 3px 0; transition: width .45s ease; }
+.ldl { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; vertical-align: top; color: #6b7785; font-size: .8125rem; line-height: 1.2; white-space: nowrap; }
+.ldsp { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #d4dbe3; border-top-color: #14324f; animation: ldsp .8s linear infinite; }
+@keyframes ldsp { to { transform: rotate(360deg); } }
+i.dot.ld { border-color: #14324f; animation: ldpl 1s ease-in-out infinite; } @keyframes ldpl { 50% { background: #9fb6cc; } }
+.ldf { color: #8a2a1f; font-size: .8125rem; font-weight: 700; } .ldr { color: #14324f; text-decoration: underline; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .ldsp, i.dot.ld { animation: none; } #ldbar, #ldbar i { transition: none; } }
 </style>
 <style>
 /* VOICE: a dispatcher's briefing sheet. IDEA: the airport page of a flight-planning package.
@@ -5470,9 +5478,31 @@ function tileToast(k) { let t = document.getElementById("tltoast"); if (!t) { t 
   t.querySelector("button").onclick = () => { tilesOff.delete(k); cfgSave(); cfgApply(); t.hidden = true; try { updateAnswers(); } catch (e) {} };
   t._t = setTimeout(() => { t.hidden = true; }, 8000); } clBot.addEventListener("click", closeBack);
 const lidOf = q => { q = (q || "").trim().toUpperCase(); return idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null); };
-function setAns(k, a) { const el = document.getElementById("ans-" + k); if (el) el.innerHTML = a ? (a.h || `<span class="chip ${a.c || "n"}">${a.t}</span>`) : "";
+function setAns(k, a) { const el = document.getElementById("ans-" + k), ld = !!(a && a.t === "…" && !a.h);
+  if (el) el.innerHTML = ld ? ldLine(k) : a ? (a.h || `<span class="chip ${a.c || "n"}">${a.t}</span>`) : "";
   const b = document.querySelector(`[data-check="${k}"]`), d = (b && b.querySelector(".dot"));
-  if (d) d.className = "dot" + (a && a.t !== "…" ? " " + (a.c || "n") : ""); dotWhy(k, a); }
+  if (d) d.className = "dot" + (ld ? " ld" : a && a.t !== "…" ? " " + (a.c || "n") : ""); dotWhy(k, a); ldTrack(k, ld && !!el); }
+// ---- Loading indicator (Steven picked L4, 2026-12-11): a thin orange bar at the top while any tile is still loading, and a spinner line
+// in each loading tile that says what it's waiting for ("Loading METAR…"); chip dots pulse. A tile still loading after 20 s says
+// "Didn't load · Try again" (Try again reloads the airport's tiles); an answer that arrives later still replaces it. Nothing changes size.
+const LDW = { met: "METAR", taf: "TAF", ntm: "NOTAMs", pir: "PIREPs", tfr: "TFRs", wal: "alerts", nas: "FAA status", apa: "approaches", msa: "MSA", fal: "nearby airports", tal: "nearby airports", rad: "radar", trf: "traffic", fc: "forecast" };
+const ldWhat = k => { if (LDW[k]) return LDW[k]; const t = document.querySelector(`[data-check="${k}"] .ckt`); const n = t ? t.textContent.replace(/\s+/g, " ").trim() : ""; return n && n.length < 26 ? n : ""; };
+const ldLine = k => { const w = ldWhat(k); return `<span class="ldl"><i class="ldsp" aria-hidden="true"></i>Loading${w ? " " + esc(w) : ""}…</span>`; };
+const LDS = { on: new Map(), peak: 0, t: 0, hide: 0 };
+function ldTrack(k, on) { const M = LDS.on; if (on) { if (!M.has(k)) M.set(k, Date.now()); } else if (!M.has(k)) return; else M.delete(k);
+  if (!LDS.q) LDS.q = requestAnimationFrame(ldBar); }
+function ldBar() { LDS.q = 0; let b = document.getElementById("ldbar"); const n = LDS.on.size;
+  if (!b) { if (!n) return; document.body.insertAdjacentHTML("beforeend", '<div id="ldbar" role="progressbar" aria-label="Loading airport data"><i></i></div>'); b = document.getElementById("ldbar"); }
+  const i = b.firstElementChild;
+  if (n) { clearTimeout(LDS.hide); if (!b.classList.contains("on")) { LDS.peak = 0; i.style.transition = "none"; i.style.width = "6%"; void i.offsetWidth; i.style.transition = ""; b.classList.add("on"); }
+    LDS.peak = Math.max(LDS.peak, n); i.style.width = (6 + 88 * (1 - n / LDS.peak)) + "%"; b.setAttribute("aria-valuenow", Math.round(100 * (1 - n / LDS.peak)));
+    if (!LDS.t) LDS.t = setInterval(ldStale, 1000); }
+  else if (b.classList.contains("on")) { i.style.width = "100%"; clearTimeout(LDS.hide); LDS.hide = setTimeout(() => b.classList.remove("on"), 320); clearInterval(LDS.t); LDS.t = 0; } }
+function ldStale() { const now = Date.now(); [...LDS.on].forEach(([k, t0]) => { if (now - t0 < 20000) return;
+  const el = document.getElementById("ans-" + k); if (el) el.innerHTML = `<span class="ldf">Didn't load · <span class="ldr" role="button" tabindex="0" data-ldretry="${k}">Try again</span></span>`;
+  const d = document.querySelector(`[data-check="${k}"] .dot`); if (d) d.className = "dot"; ldTrack(k, false); }); }
+document.addEventListener("click", e => { const r = e.target.closest && e.target.closest("[data-ldretry]"); if (!r) return; e.preventDefault(); e.stopPropagation(); updateAnswers(); }, true);
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("[data-ldretry]")) { e.preventDefault(); e.stopPropagation(); updateAnswers(); } }, true);
 // 2 + 3 (Steven, 2026-12-10): a tile shows a dot only when it needs a look (amber or red), and always says why next to it
 const WHY_DEF = { taf: "Lower weather forecast", ntm: "Runway NOTAM", txc: "Taxiways closed", wnd: "Strong wind ahead", wxa: "Weather concern ahead", rcc: "Runway contaminated", obs: "Obstacles near the runway", noi: "Noise rules", sr: "Sun glare", ss: "Sun glare", wb: "Weight limited", alt: "Nonstandard alternate mins", met: "Check the wind", wal: "Weather alert", wsh: "Wind shear", dna: "High density altitude", pir: "Turbulence or icing reported", tfr: "TFR nearby", nas: "Delays or programs", dei: "Deicing may be needed", tsm: "Thunderstorms possible", fog: "Fog possible", snw: "Snow ahead", frs: "Frost possible", low: "Very cold", spr: "Small temp-dew spread", hsp: "Hot spots", apa: "High minimums", app: "Lighting limits", fal: "Alternate needed", tal: "Takeoff alternate needed", twr: "Tower closed at your time", arf: "No ARFF", cus: "No customs", tpt: "Check the pattern", dgm: "Check the runways", grv: "Not grooved", msa: "High terrain" };
 function dotWhy(k, a) { const b = document.querySelector(`[data-check="${k}"]`), t = b && b.querySelector(".ckt"); if (!t) return; let w = b.querySelector(".dwhy");
@@ -6240,6 +6270,41 @@ inp("tabs").addEventListener("click", e => { const b = e.target.closest("button"
 function show(k) { TR.tab = k; const v = TR[k] || ""; const ko = openK && !RKEYS.includes(openK) ? openK : null;
   inp("tabs").querySelectorAll("button[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === k));
   if (apt.value.trim().toUpperCase() === v) return; apt.value = v; clearTimeout(ansT); updateAnswers(); if (ko && v) setTimeout(() => toggleCheck(ko), 0); }
+// ---- Swipe between trip airports (Steven, 2026-12-11: "swipes as recommended but not watch list"). With a trip, in the airport view,
+// a sideways swipe on the trip tabs or on the tiles goes DEP → DEST → ALT → ALT 2 (and back); the highlighted tab shows where you are.
+// Not on opened tile panels, maps, drawings, inputs or rows that scroll sideways, so those keep working; the watch list has no swipe.
+// The tiles follow the finger a little and slide in from the side (transform and opacity only, so nothing jumps). Desktop: ← → keys.
+// Each trip airport's small data file (shards) is fetched ahead, so the switch is quick.
+{ const CKE = () => document.getElementById("checks"), order = () => ROLES.map(([k]) => k).filter(k => TR[k]), can = () => hasTrip() && VIEW === "apt" && order().length > 1 && !document.body.classList.contains("fr1");
+  const NOSW = "input, textarea, select, .leaflet-container, .mm, .ckins, #out, .anx, .dgp, [data-noswipe], .rgtabs, .xp, dialog";
+  const scrollsX = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2) { const o = getComputedStyle(e).overflowX; if (o === "auto" || o === "scroll") return true; } } return false; };
+  const go = (dir, pane) => { const L = order(), i = L.indexOf(TR.tab), j = i + dir; if (i < 0 || j < 0 || j >= L.length) return false;
+    const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, P = pane || CKE();
+    if (rm) { show(L[j]); tabsDraw(); return true; }
+    P.style.transition = "transform .14s ease-in, opacity .14s ease-in"; P.style.transform = `translateX(${-dir * 36}px)`; P.style.opacity = "0";
+    setTimeout(() => { show(L[j]); tabsDraw(); P.style.transition = "none"; P.style.transform = `translateX(${dir * 36}px)`; void P.offsetWidth;
+      P.style.transition = "transform .2s ease-out, opacity .2s ease-out"; P.style.transform = ""; P.style.opacity = "";
+      setTimeout(() => { P.style.transition = ""; }, 220); }, 140); return true; };
+  let S = null;
+  const start = e => { if (!can() || e.touches.length !== 1) return; const t = e.target; if (t.closest(NOSW) || scrollsX(t)) return;
+    S = { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, on: false }; };
+  const move = e => { if (!S) return; const dx = e.touches[0].clientX - S.x, dy = e.touches[0].clientY - S.y;
+    if (!S.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { S = null; return; } if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) S.on = true; else return; }
+    if (S.x < 24 || S.x > innerWidth - 24) { S = null; return; } // leave the screen edges to Safari's back/forward swipe
+    S.dx = dx; const L = order(), i = L.indexOf(TR.tab), edge = (dx > 0 && i <= 0) || (dx < 0 && i >= L.length - 1);
+    CKE().style.transition = "none"; CKE().style.transform = `translateX(${(edge ? dx / 5 : dx / 2.5).toFixed(1)}px)`; };
+  const end = () => { if (!S) return; const s = S; S = null; if (!s.on) return;
+    if (Math.abs(s.dx) > 60 && go(s.dx < 0 ? 1 : -1)) return;
+    CKE().style.transition = "transform .2s ease-out"; CKE().style.transform = ""; setTimeout(() => { CKE().style.transition = ""; }, 220); };
+  [CKE(), inp("tabs")].forEach(el => { el.addEventListener("touchstart", start, { passive: true }); el.addEventListener("touchmove", move, { passive: true });
+    el.addEventListener("touchend", end, { passive: true }); el.addEventListener("touchcancel", () => { S = null; CKE().style.transform = ""; }, { passive: true }); });
+  document.addEventListener("keydown", e => { if (!can() || e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    const a = document.activeElement; if (a && a.closest && a.closest("input, textarea, select, [contenteditable], .leaflet-container, [role=slider], [role=tablist]")) return;
+    if (document.querySelector(".anx:not([hidden]), .dgp:not([hidden]), #wlp:not([hidden])")) return;
+    if (go(e.key === "ArrowRight" ? 1 : -1)) e.preventDefault(); });
+  // fetch each trip airport's small data file ahead of a swipe
+  const pre = () => { if (!hasTrip()) return; order().forEach(k => { const l = lidOf(TR[k] || ""); if (l) shardGet(l).catch(() => {}); }); };
+  setTimeout(pre, 4000); fields.forEach(k => inp(k).addEventListener("change", () => setTimeout(pre, 1500))); }
 
 // ============================== tiles ==============================
 const RKEYS = ["rfp", "rtk", "rmap", "rhz", "rwd", "rci", "rmea", "rtf", "ral", "rdv", "retp", "rcmp", "rtw", "rsn"];
@@ -6296,13 +6361,13 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
     if (G.id[0] === "a") { const g = first.closest(".ckgrid"), lc = lastCov.get(g); if (lc) lc.insertAdjacentHTML("afterend", cov(G)); else g.insertAdjacentHTML("afterbegin", cov(G)); lastCov.set(g, g.querySelector(`[data-rg="${G.id}"]`)); }
     else first.insertAdjacentHTML("beforebegin", cov(G));
     G.k.forEach(([x]) => { const b = CK.querySelector(`[data-check="${x}"]`); if (b) b.classList.add("rgsub"); }); });
-  const RANK = { r: 4, a: 3, i: 2, g: 1, n: 0 }, dotOf = x => { const d = CK.querySelector(`[data-check="${x}"] .dot`), m = d && /\bdot\s+(\w)\b/.exec(d.className); return m ? m[1] : ""; };
+  const RANK = { r: 4, a: 3, i: 2, g: 1, n: 0 }, dotOf = x => { const d = CK.querySelector(`[data-check="${x}"] .dot`), m = d && /\bdot\s+(\w)\b/.exec(d.className); return m ? m[1] : d && /\bld\b/.test(d.className) ? "ld" : ""; };
   const sync = () => RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (!B) return; const V = rgVis(G); B.classList.toggle("tile-off", !V.length); let worst = null, wr = -1;
     if (openK && rgOf(openK) === G && V.some(v => v[0] === openK)) RGSEL[G.id] = openK;
     const sel = RGSEL[G.id] && V.some(v => v[0] === RGSEL[G.id]) ? RGSEL[G.id] : G.cov && V.some(v => v[0] === G.cov) ? G.cov : null;
     const chH = V.length > 1 ? V.map(([x, l]) => { const c = dotOf(x); if ((RANK[c] ?? -1) > wr) { wr = RANK[c] ?? -1; worst = x; } return `<span data-rgt="${x}"${c === "a" || c === "r" ? ' class="hot"' : ""}><i class="dot${c ? " " + c : ""}"></i>${esc(l)}</span>`; }).join("") : "";
     setH(B.querySelector(".rgch"), chH); if (V.length === 1) worst = V[0][0]; const c = worst ? dotOf(worst) : ""; const dc = "dot" + (c ? " " + c : ""), dd = B.querySelector(".ckt .dot"); if (dd.className !== dc) dd.className = dc;
-    const cv = sel && document.getElementById("ans-" + sel), a = cv || (worst && document.getElementById("ans-" + worst)); const ld = !!(a && !a.innerHTML.trim() && cv); ckaSwap(B, a ? (a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : cv ? `<span class="meta">Loading…</span>` : "") : "", ld); });
+    const cv = sel && document.getElementById("ans-" + sel), a = cv || (worst && document.getElementById("ans-" + worst)); const ld = !!(a && !a.innerHTML.trim() && cv); ckaSwap(B, a ? (a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : cv ? `<span class="ldl"><i class="ldsp" aria-hidden="true"></i>Loading…</span>` : "") : "", ld); });
   function setH(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; } }
   // smooth cover swap (Steven video 2026-12-11: the tile changed size mid-transition): hold the cover's size, fade the answer out,
   // keep the old answer while the new tab is still loading (up to 1.5 s), fade the new one in, then ease the height once it stops changing
