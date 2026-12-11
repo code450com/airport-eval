@@ -5601,8 +5601,16 @@ const rgVis = G => G.k.filter(([x]) => { const b = document.querySelector(`[data
 const rgTabs = document.createElement("div"); rgTabs.className = "rgtabs"; rgTabs.hidden = true; rgTabs.setAttribute("role", "tablist");
 function rgTabsDraw(k) { const G = rgOf(k); if (!G) { rgTabs.hidden = true; return; } const V = rgVis(G); clTop.querySelector(".clt").textContent = G.n;
   outEl.before(rgTabs); rgTabs.hidden = V.length < 2; rgTabs.setAttribute("aria-label", G.n);
+  const sameG = rgTabs._g === G.id && !rgTabs.hidden && rgThumb.isConnected, cs = sameG && getComputedStyle(rgThumb), prev = cs && cs.width !== "auto" ? [cs.left, cs.top, cs.width, cs.height] : null; rgTabs._g = G.id;
   rgTabs.innerHTML = V.map(([x, l]) => { const d = document.querySelector(`[data-check="${x}"] .dot`), m = d && /\bdot\s+(\w)\b/.exec(d.className); return `<button type="button" role="tab" aria-selected="${x === k}" data-rgt="${x}"><i class="dot${m ? " " + m[1] : ""}"></i>${esc(l)}</button>`; }).join("");
-  rgTabs.querySelectorAll("[data-rgt]").forEach(b => b.addEventListener("click", () => { if (b.dataset.rgt !== openK) { rgSwitch(b.dataset.rgt, rgTabs); const t = rgTabs.querySelector(`[data-rgt="${b.dataset.rgt}"]`); if (t) t.focus({ preventScroll: true }); } })); }
+  rgTabs.querySelectorAll("[data-rgt]").forEach(b => b.addEventListener("click", () => { if (b.dataset.rgt !== openK) { rgSwitch(b.dataset.rgt, rgTabs); const t = rgTabs.querySelector(`[data-rgt="${b.dataset.rgt}"]`); if (t) t.focus({ preventScroll: true }); } }));
+  rgTabs.prepend(rgThumb); if (rgTabs.hidden) return; const sb = rgTabs.querySelector('[aria-selected="true"]'); if (!sb) return;
+  const put = b => { rgThumb.style.left = b.offsetLeft + "px"; rgThumb.style.top = b.offsetTop + "px"; rgThumb.style.width = b.offsetWidth + "px"; rgThumb.style.height = b.offsetHeight + "px"; };
+  rgThumb.style.transition = "none"; if (prev) { [rgThumb.style.left, rgThumb.style.top, rgThumb.style.width, rgThumb.style.height] = prev; void rgThumb.offsetWidth; rgThumb.style.transition = ""; } put(sb);
+  if (!prev) requestAnimationFrame(() => { void rgThumb.offsetWidth; rgThumb.style.transition = ""; }); }
+// N1 slider: one highlight that glides between tabs (and follows the finger while swiping)
+const rgThumb = document.createElement("span"); rgThumb.className = "rgthumb"; rgThumb.setAttribute("aria-hidden", "true");
+window.rgThumbPos = (b, b2, f) => { const L = (k) => b[k] + (b2 ? (b2[k] - b[k]) * f : 0); rgThumb.style.left = L("offsetLeft") + "px"; rgThumb.style.top = L("offsetTop") + "px"; rgThumb.style.width = L("offsetWidth") + "px"; rgThumb.style.height = L("offsetHeight") + "px"; };
 // switch tabs inside an open group tile without a jump or flash: hold the old height, fade the content, keep the anchor (tab row or cover) still on screen
 function rgSwitch(k, anc) { const vis = a => a && a.isConnected && !a.hidden && a.getBoundingClientRect().height > 0, A = vis(anc) ? anc : vis(rgTabs) ? rgTabs : null, y0 = A ? A.getBoundingClientRect().top : 0, h0 = outEl.offsetHeight, sx = window.scrollX, sy = window.scrollY; rgTabs.dataset.stay = "1";
   outEl.style.minHeight = h0 + "px"; rgFade(); toggleCheck(k);
@@ -6213,18 +6221,35 @@ $('[data-cat="wx"] .ckgrid').insertAdjacentHTML("beforeend", tileHtml("wxa"));
   const alt = $('[data-check="alt"]'); if (alt) alt.insertAdjacentHTML("afterend", tileHtml("fal") + tileHtml("tal")); else $('[data-cat="ap"] .ckgrid').insertAdjacentHTML("beforeend", tileHtml("fal") + tileHtml("tal")); }
 Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventListener("click", e => { if (e.target.closest("select, input")) return; toggleCheck(k); }); });
 
-// N1 swipe (Steven 2026-12-11): in an opened group tile, swipe left/right to move to the next/previous tab.
-// Not on maps, diagrams, charts, plates, inputs or anything that scrolls sideways; the airport-header swipe is separate.
+// N1 swipe (Steven 2026-12-11): in an opened group tile, swipe left/right to move to the next/previous tab. The slider and the
+// content follow the finger, then ease into place (or back). Not on maps, diagrams, charts, plates, inputs or sideways scrollers.
 { const NOSW = '.leaflet-container,svg,canvas,iframe,input,textarea,select,video,.mzsvg,.mm,.dgm,.rgtabs,[data-noswipe]';
   const scrollsX = el => { for (let e = el; e && e !== outEl; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2) { const ox = getComputedStyle(e).overflowX; if (ox === "auto" || ox === "scroll") return true; } } return false; };
-  let sx = 0, sy = 0, st = 0, ok = false;
-  outEl.addEventListener("touchstart", e => { ok = false; if (e.touches.length !== 1 || !openK || !rgOf(openK) || rgTabs.hidden) return; const t = e.target; if (t.closest && t.closest(NOSW)) return; if (scrollsX(t)) return;
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); ok = true; }, { passive: true });
-  outEl.addEventListener("touchend", e => { if (!ok) return; ok = false; const p = e.changedTouches[0], dx = p.clientX - sx, dy = p.clientY - sy;
-    if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.5 || Date.now() - st > 800) return; if (window.getSelection && String(window.getSelection()).length) return;
-    const G = rgOf(openK); if (!G) return; const V = rgVis(G).map(v => v[0]), i = V.indexOf(openK), j = i + (dx < 0 ? 1 : -1); if (i < 0 || j < 0 || j >= V.length) return;
-    rgSwitch(V[j], rgTabs); setTimeout(() => { const b = rgTabs.querySelector('[aria-selected="true"]'); if (b && rgTabs.scrollWidth > rgTabs.clientWidth) rgTabs.scrollTo({ left: Math.max(0, b.offsetLeft - 24), behavior: "smooth" }); }, 60); }, { passive: true });
-  outEl.addEventListener("touchcancel", () => { ok = false; }, { passive: true }); }
+  const RM = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let S = null;
+  const tabsOf = () => { const G = rgOf(openK); if (!G) return null; const V = rgVis(G).map(v => v[0]), i = V.indexOf(openK); return i < 0 ? null : { V, i }; };
+  const btn = k => rgTabs.querySelector(`[data-rgt="${k}"]`);
+  const ease = (tr, op, ms) => { outEl.style.transition = `transform ${ms}ms ${ME}, opacity ${ms}ms ${ME}`; outEl.style.transform = tr; outEl.style.opacity = op; };
+  const clear = () => { outEl.style.transition = outEl.style.transform = outEl.style.opacity = outEl.style.willChange = ""; };
+  outEl.addEventListener("touchstart", e => { S = null; if (e.touches.length !== 1 || !openK || !rgOf(openK) || rgTabs.hidden) return; const t = e.target; if (t.closest && t.closest(NOSW)) return; if (scrollsX(t)) return;
+    const T = tabsOf(); if (!T) return; S = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), lock: 0, dx: 0, T, w: outEl.clientWidth || 300 }; }, { passive: true });
+  outEl.addEventListener("touchmove", e => { if (!S) return; const p = e.touches[0], dx = p.clientX - S.x, dy = p.clientY - S.y;
+    if (!S.lock) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; S.lock = Math.abs(dx) > Math.abs(dy) * 1.4 ? 1 : -1; if (S.lock === 1) { outEl.style.transition = "none"; outEl.style.willChange = "transform"; rgThumb.style.transition = "none"; } }
+    if (S.lock !== 1) return; const j = S.T.i + (dx < 0 ? 1 : -1), has = j >= 0 && j < S.T.V.length; let d = has ? dx : dx * 0.25; S.dx = dx;
+    if (RM()) return; const f = Math.min(1, Math.abs(d) / S.w); outEl.style.transform = `translateX(${d * 0.6}px)`; outEl.style.opacity = String(1 - f * 0.55);
+    const b1 = btn(S.T.V[S.T.i]), b2 = has ? btn(S.T.V[j]) : null; if (b1) window.rgThumbPos(b1, b2, b2 ? Math.min(1, Math.abs(dx) / (S.w * 0.6)) : 0); }, { passive: true });
+  const end = (e, cancel) => { if (!S) return; const s = S; S = null; if (s.lock !== 1) return; rgThumb.style.transition = "";
+    const dx = s.dx, v = Math.abs(dx) / Math.max(1, Date.now() - s.t), j = s.T.i + (dx < 0 ? 1 : -1), has = j >= 0 && j < s.T.V.length;
+    const go = !cancel && has && (Math.abs(dx) > s.w * 0.25 || (Math.abs(dx) > 40 && v > 0.35)) && !(window.getSelection && String(window.getSelection()).length);
+    const b1 = btn(s.T.V[s.T.i]);
+    if (!go) { if (b1) window.rgThumbPos(b1); ease("translateX(0)", "1", MD * 0.6); setTimeout(clear, MD * 0.6 + 40); return; }
+    const k = s.T.V[j], b2 = btn(k), dir = dx < 0 ? -1 : 1; if (b2) window.rgThumbPos(b2);
+    if (RM()) { clear(); rgSwitch(k, rgTabs); return; }
+    ease(`translateX(${dir * s.w * 0.35}px)`, "0", 170);
+    setTimeout(() => { outEl.style.transition = "none"; outEl.style.transform = `translateX(${-dir * s.w * 0.2}px)`; outEl.style.opacity = "";
+      rgSwitch(k, rgTabs); void outEl.offsetWidth; outEl.style.transition = `transform ${MD}ms ${ME}`; outEl.style.transform = "translateX(0)"; setTimeout(clear, MD + 40);
+      const b = rgTabs.querySelector('[aria-selected="true"]'); if (b && rgTabs.scrollWidth > rgTabs.clientWidth) rgTabs.scrollTo({ left: Math.max(0, b.offsetLeft - (rgTabs.clientWidth - b.offsetWidth) / 2), behavior: "smooth" }); }, 170); };
+  outEl.addEventListener("touchend", e => end(e, false), { passive: true }); outEl.addEventListener("touchcancel", e => end(e, true), { passive: true }); }
 // R1 + A1: group covers; the tiles stay in the DOM, hidden by class (not [hidden], so Analysis still reads their dots)
 { const grid = $("#rtsec .ckgrid"), CK = checksEl, cov = G => `<button type="button" class="ckb rgb${G.id[0] === "a" ? " agb" : ""}" data-rg="${G.id}" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(G.n)}</span><span class="cks">${esc(G.s)}</span><span class="rgch"></span><span class="cka"></span><span class="ckx">Show ▾</span></button>`;
   const lastCov = new Map(), RGSEL = {};
@@ -9904,7 +9929,11 @@ html body #checks .ckb.rgb .rgch span.hot{color:#14202e;font-weight:700}
 html body #checks .ckins>.rgtabs{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0 10px;padding:3px;background:rgba(20,50,79,.07);border-radius:12px}
 html body #checks .ckins>.rgtabs[hidden]{display:none}
 html body #checks .ckins>.rgtabs button{flex:1 1 auto;justify-content:center;gap:6px;min-height:40px;padding:4px 10px;font-size:.8125rem;font-weight:700;color:var(--navy);background:none;border:0;border-radius:9px;box-shadow:none;transition:background-color var(--md) var(--me),box-shadow var(--md) var(--me)}
-html body #checks .ckins>.rgtabs button[aria-selected="true"]{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(20,50,79,.22)}
+html body #checks .ckins>.rgtabs{position:relative}html body #checks .ckins{overflow-x:clip}html body #checks .ckins>.rgtabs button{position:relative;z-index:1}
+html body #checks .ckins>.rgtabs button[aria-selected="true"]{background:none;box-shadow:none}
+html body #checks .ckins>.rgtabs .rgthumb{position:absolute;z-index:0;left:0;top:0;border-radius:9px;background:#fff;box-shadow:0 1px 3px rgba(20,50,79,.22);pointer-events:none;transition:left var(--md) var(--me),top var(--md) var(--me),width var(--md) var(--me),height var(--md) var(--me)}
+.rgtabs:not(.ckins>.rgtabs) .rgthumb{display:none}
+@media (prefers-reduced-motion:reduce){html body #checks .ckins>.rgtabs .rgthumb{transition:none}}
 html body #checks .ckins>.rgtabs .dot{width:8px;height:8px}
 @media (pointer:coarse),(min-width:1025px){html body #checks .ckins>.rgtabs button{min-height:44px}}
 @media (max-width:600px){html body #checks .ckins>.rgtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}html body #checks .ckins>.rgtabs button{flex:none;white-space:nowrap;font-size:.75rem}}
