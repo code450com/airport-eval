@@ -5632,16 +5632,14 @@ function toggleCheck(k) {
   closePanel(); openK = k;
   { // open the details right under the tapped tile's row, so they're in view on a phone
     const b0 = rgBtn(k) || document.querySelector(`[data-check="${k}"]`), grid = b0 && b0.closest(".ckgrid");
-    const bcx = document.getElementById("bcols");
-    if (bcx) { bcx.after(insEl); insEl.append(clTop, outEl, clBot); insEl.hidden = false; }
-    else if (grid && grid.contains(b0) && b0.parentElement === grid) { const tiles = [...grid.children].filter(c => c !== insEl && c.offsetParent !== null), top = b0.offsetTop, row = tiles.filter(c => Math.abs(c.offsetTop - top) < 4), last = row[row.length - 1] || b0;
+    if (grid && grid.contains(b0) && b0.parentElement === grid) { const tiles = [...grid.children].filter(c => c !== insEl && c.offsetParent !== null), top = b0.offsetTop, row = tiles.filter(c => Math.abs(c.offsetTop - top) < 4), last = row[row.length - 1] || b0;
       last.after(insEl); insEl.append(clTop, outEl, clBot); insEl.hidden = false; }
     else { const pn = document.querySelector(`[data-panel="${CATOF[k]}"]`); pn.append(clTop, outEl, clBot); insEl.hidden = true; } } outEl.hidden = false; clTop.hidden = false; clBot.hidden = false; clTop.querySelector(".clt").textContent = CHK[k][0]; tiClose(); rgTabsDraw(k);
   const b = document.querySelector(`[data-check="${k}"]`); b.setAttribute("aria-expanded", "true"); const x = b.querySelector(".ckx"); if (x) x.textContent = "Hide ▴";
   if (k === "wb") run(); else runCheck(k);
   markCheck(k); b.setAttribute("aria-expanded", "true"); const gb = rgBtn(k); if (gb) { gb.setAttribute("aria-expanded", "true"); const gx = gb.querySelector(".ckx"); if (gx) gx.textContent = "Hide ▴"; }
   if (gb && rgTabs.dataset.stay === "1") { rgTabs.dataset.stay = ""; return; }
-  setTimeout(() => { const el = document.getElementById("bcols") ? insEl : (gb || b); try { glideTo(el.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0)); } catch (e) { try { el.scrollIntoView({ block: "start" }); } catch (e2) {} } }, 60);
+  setTimeout(() => { const el = gb || b; try { glideTo(el.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0)); } catch (e) { try { el.scrollIntoView({ block: "start" }); } catch (e2) {} } }, 60);
 }
 document.querySelectorAll("[data-check]").forEach(b => { b.addEventListener("click", e => { if (e.target.closest("select, input, .calcq")) return; toggleCheck(b.dataset.check); });
   if (b.tagName !== "BUTTON") b.addEventListener("keydown", e => { if (e.target === b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleCheck(b.dataset.check); } }); });
