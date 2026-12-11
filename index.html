@@ -9324,7 +9324,7 @@ html body #checks .ckins>.clbot[hidden]{display:none}
 html body #checks .ckins>.clbot::after{content:"";width:8px;height:8px;border-right:2.5px solid #fff;border-bottom:2.5px solid #fff;transform:translateY(2px) rotate(-135deg)}
 /* iPad and wider (Steven 2026-12-11): the open tile joins the details below it like a folder tab, so it reads as one card */
 @media (min-width:601px){html body #checks .ckb[aria-expanded="true"]{position:relative;z-index:2;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;border-bottom-color:transparent!important;margin-bottom:var(--tabdrop,-11px);box-shadow:inset 1.5px 0 0 var(--navy),inset -1.5px 0 0 var(--navy),inset 0 1.5px 0 var(--navy)!important}
-html body #checks .ckb[aria-expanded="true"] .ckx{display:none}
+html body #checks .ckb[aria-expanded="true"] .ckx{bottom:0;z-index:3}
 html body #checks .ckins{margin-top:0;background:rgba(238,243,248,.85);border:3px solid var(--navy);border-radius:18px;padding:0 10px}}
 /* smooth: the card extends downward on open, chips and chevrons ease (one timing everywhere) */
 html body #checks .ckins:not([hidden]){animation:extIn .28s cubic-bezier(.2,.8,.2,1) backwards}
@@ -9355,6 +9355,26 @@ html body input,html body select{background:rgba(255,255,255,.8)!important}
 /* real blur on the big surfaces only with a mouse and trackpad; on phones the translucent fill over the soft background looks the same and scrolls smoothly */
 @media (hover:hover) and (pointer:fine){html body #c7s,html body .ckform,html body #checks .ckb,html body .wlcard{-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%)}}
 @media (prefers-reduced-transparency:reduce){html body{background:#f3f6fa}html body #hbar>button,html body #hbar>a,html body #wlBtn,html body #checks .rgch span:not(.on),html body .mmfl .pill,html body .wlcc:not(.on),html body #c7s,html body .ckform,html body #checks .ckb,html body #checks .ckins,html body .wlcard{background:#fff!important;-webkit-backdrop-filter:none;backdrop-filter:none}html body #checks .ckb[aria-expanded="true"],html body .wlcard.open{background:#eef3f8!important}}
+
+
+/* S1 tinted section panels (Steven 2026-12-11): each section in its own faintly colored glass panel */
+html body #checks .ckcat[data-cat=now]{--sc:#3d7cc9}html body #checks .ckcat[data-cat=rw]{--sc:#c8643c}html body #checks .ckcat[data-cat=ap]{--sc:#2f9e64}html body #checks .ckcat[data-cat=op]{--sc:#7b4fc2}html body #checks .ckcat[data-cat=wx]{--sc:#2a8c9c}html body #checks .ckcat[data-cat=rt]{--sc:#14324f}
+html body #checks .ckcat{background:linear-gradient(180deg,color-mix(in srgb,var(--sc) 10%,rgba(255,255,255,.55)),color-mix(in srgb,var(--sc) 4%,rgba(255,255,255,.35)));border:1px solid color-mix(in srgb,var(--sc) 22%,#fff);border-radius:24px;padding:12px 12px 14px;margin:0 0 18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 24px rgba(20,50,79,.07)}
+html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 4px 10px}
+@media (max-width:600px){html body #checks .ckcat{padding:10px 8px 12px;border-radius:20px}}
+@media (prefers-reduced-transparency:reduce){html body #checks .ckcat{background:#f7f9fb}}
+/* W1 uniform (Steven 2026-12-11): on iPad and wider, every section uses the same equal columns, as many as the fullest section needs and the width allows, so tiles widen and line up */
+@media (min-width:721px){html body #checks.cols-u .ckcat .ckgrid{grid-template-columns:repeat(var(--ucols,3),minmax(0,1fr))!important}}
 </style>
+<script>
+(() => { const ck = document.getElementById("checks"); if (!ck) return; let q = 0;
+  const fit = () => { q = 0; if (innerWidth < 721) { ck.classList.remove("cols-u"); return; }
+    const G = [...ck.querySelectorAll(".ckcat .ckgrid")].filter(g => g.offsetParent && !g.closest("#tlsec") && !g.closest(".tlp"));
+    let most = 0; G.forEach(g => { const n = [...g.children].filter(c => c.matches(".ckb") && c.offsetParent).length; if (n > most) most = n; });
+    const g0 = G[0]; if (!g0 || !most) return; const W = g0.clientWidth, gap = parseFloat(getComputedStyle(g0).columnGap) || 8, can = Math.max(2, Math.floor((W + gap) / (230 + gap)));
+    ck.style.setProperty("--ucols", Math.max(2, Math.min(can, most))); ck.classList.add("cols-u"); };
+  const later = () => { if (!q) q = requestAnimationFrame(fit); };
+  addEventListener("resize", later); new MutationObserver(later).observe(ck, { subtree: true, attributes: true, attributeFilter: ["class", "hidden"], childList: true }); later(); })();
+</script>
 </body>
 </html>
