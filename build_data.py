@@ -28,7 +28,7 @@ def current_cycle():
     if not m: raise SystemExit("APT CSV link not found for " + cyc)
     nxt = [d for d in dates if d > cyc]
     t = re.search(r'https?://[^"]+_ATC_CSV\.zip', page)
-    for k in ("FRQ", "AWOS", "AWY", "FIX", "NAV"):
+    for k in ("FRQ", "AWOS", "AWY", "FIX", "NAV", "PFR", "CDR"):
         e = re.search(r'https?://[^"]+_' + k + r'_CSV\.zip', page); EXTRA[k] = e.group(0) if e else None
     return cyc, (nxt[0] if nxt else None), m.group(0), (t.group(0) if t else None)
 
@@ -1141,6 +1141,43 @@ def add_enroute():
         f.write("window.G5R=" + json.dumps({"w": W, "p": P, "s": S, "n": ARTCC_NAMES}, separators=(",", ":")) + ";\n")
     print(f"enroute.js: {len(W)} airways, {len(P)} points, {len(S)} Center sites")
 
+# ---- FAA preferred routes + coded departure routes (Steven 2026-12-11, L1 likely route) -> routes/<origin LID>.json ----
+def _lid4(x):
+    x = (x or "").strip().upper()
+    return x[1:] if len(x) == 4 and x[0] == "K" and x[1:].isalnum() else x
+def add_prefroutes():
+    out = {}
+    if EXTRA.get("PFR"):
+        zb = get(EXTRA["PFR"]); n = 0
+        try: R = list(_zcsv(zb, "PFR_RMT_FMT")); fmt = "rmt"
+        except Exception: R = list(_zcsv(zb, "PFR_BASE")); fmt = "base"
+        if R: print("  PFR", fmt, "columns:", ", ".join(list(R[0].keys())[:20]))
+        for r in R:
+            o, d = _lid4(_g(r, "Orig", "ORIGIN_ID")), _lid4(_g(r, "Dest", "DSTN_ID")); rs = _g(r, "Route String", "ROUTE_STRING")
+            if not o or not d or not rs: continue
+            out.setdefault(o, {"p": {}, "c": {}})["p"].setdefault(d, []).append([_g(r, "Type", "PFR_TYPE_CODE"), " ".join(rs.split()), _g(r, "Altitude", "ALT_DESCRIP"),
+                _g(r, "Aircraft", "AIRCRAFT"), _g(r, "Hours1", "HOURS"), _g(r, "Direction", "ROUTE_DIR_DESCRIP"), _g(r, "Area", "SPECIAL_AREA_DESCRIP")]); n += 1
+        print(f"  preferred routes: {n}")
+    else: print("  no PFR file link")
+    if EXTRA.get("CDR"):
+        z = zipfile.ZipFile(io.BytesIO(get(EXTRA["CDR"]))); nm = [x for x in z.namelist() if re.search(r"(^|/)CDR\.csv$", x, re.I)] or [x for x in z.namelist() if x.lower().endswith(".csv") and "STRUCT" not in x.upper()]
+        R = list(rows(z, nm[0])); n = 0
+        if R: print("  CDR columns:", ", ".join(list(R[0].keys())[:20]))
+        for r in R:
+            o, d = _lid4(_g(r, "Orig", "ORIG")), _lid4(_g(r, "Dest", "DEST")); rs = _g(r, "Route String", "ROUTE_STRING")
+            if not o or not d or not rs: continue
+            out.setdefault(o, {"p": {}, "c": {}})["c"].setdefault(d, []).append([_g(r, "RCode", "RCODE"), " ".join(rs.split()), _g(r, "DepFix", "DEP_FIX"), _g(r, "CoordReq", "COORD_REQ"), _g(r, "NavEqp", "NAV_EQP"), _g(r, "Length", "LENGTH")]); n += 1
+        print(f"  coded departure routes: {n}")
+    else: print("  no CDR file link")
+    if not out: return
+    d0 = os.path.join(HERE, "routes"); os.makedirs(d0, exist_ok=True)
+    for f in os.listdir(d0):
+        if f.endswith(".json"): os.remove(os.path.join(d0, f))
+    for o, v in out.items():
+        if not re.match(r"^[A-Z0-9]{2,5}$", o): continue
+        with open(os.path.join(d0, o + ".json"), "w") as f: json.dump(v, f, separators=(",", ":"))
+    print(f"routes/: {len(out)} origins")
+
 # ---- trauma centers (Steven 2026-12-10, T1-T4): HIFLD Open Hospitals TRAUMA field; HIFLD Open went offline 2025-08-26, so read the NASA NCCS mirror -> trauma.js ----
 TRAUMA_URL = "https://maps.nccs.nasa.gov/mapping/rest/services/hifld_open/public_health/MapServer"
 def get4(url):
@@ -1216,6 +1253,8 @@ if __name__ == "__main__":
     except Exception as e: print("enroute.js not rebuilt:", e)
     try: add_trauma()
     except Exception as e: print("trauma.js not rebuilt:", e)
+    try: add_prefroutes()
+    except Exception as e: print("routes/ not rebuilt:", e)
     try: add_events(data["apts"])
     except Exception as e: print("events.js not rebuilt:", e)
     try: add_c7700()
