@@ -3245,7 +3245,7 @@ const NTI = { stop: ["STOP: CAN STOP OR CHANGE THE FLIGHT", "#b3261e", 0], lim: 
 // Filtered NOTAMs are folded (counted, one tap away), never deleted. Runway and airport closures are never folded. Saved in this browser (localStorage "ntmFilt").
 const NTF_CAN = [["ils", "ILS / LOC (CAT I)"], ["cat2", "CAT II"], ["cat3", "CAT III"], ["rnav", "RNAV (GPS) LPV / LNAV"], ["rnpar", "RNP AR"], ["vor", "VOR, NDB and TACAN approaches"], ["gls", "GLS"], ["rss", "RNAV SIDs and STARs"], ["css", "Conventional (non-RNAV) SIDs and STARs"]];
 const NTF_NEV = [["cop", "Helicopter (COPTER) procedures and helipads"], ["avg", "100LL / avgas"], ["shr", "Runways shorter than your minimum (5,000 ft or your Customize limit)"], ["gld", "Glider, parachute and ultralight activity"], ["far", "Obstacles more than 3 NM from the runways"]];
-const NTF_LAB = { ils: "ILS CAT I", cat2: "CAT II", cat3: "CAT III", rnav: "RNAV", rnpar: "RNP AR", vor: "VOR/NDB", gls: "GLS", rss: "RNAV SID/STAR", css: "conventional SID/STAR", cop: "Copter", avg: "100LL", shr: "short runway", gld: "glider/parachute", far: "distant obstacle" };
+const NTF_LAB = { ils: "ILS CAT I", cat2: "CAT II", cat3: "CAT III", rnav: "RNAV", rnpar: "RNP AR", vor: "VOR/NDB", gls: "GLS", rss: "RNAV SID/STAR", css: "conventional SID/STAR", cop: "Copter", avg: "100LL", shr: "short runway", gld: "glider/parachute", far: "distant obstacle", efvs: "EFVS", rf: "RF legs", catx: "other approach category" };
 // [id, label, approaches you can fly (missing = yes), optional "never about my flight" settings]
 const NTF_PRO = [["all", "Every approach and procedure", {}], ["b1", "Bizjet: RNAV and ILS CAT I", { cat2: 0, cat3: 0, rnpar: 0, vor: 0, gls: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }], ["b2", "Bizjet with CAT II/III", { rnpar: 0, vor: 0, gls: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }], ["b3", "Bizjet: RNAV, RNP AR and CAT II/III", { vor: 0, gls: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }],
   ["tp", "Turboprop / light jet IFR: ILS CAT I, RNAV, VOR", { cat2: 0, cat3: 0, rnpar: 0, gls: 0 }, { avg: 1, shr: 0, gld: 1 }], ["pi", "Piston IFR: ILS CAT I, RNAV, VOR", { cat2: 0, cat3: 0, rnpar: 0, gls: 0, rss: 0 }, { avg: 0, shr: 0 }],
@@ -3264,16 +3264,29 @@ const ntfFormWire = (P, save) => { const sync = F => P.querySelectorAll("[data-n
   P.querySelectorAll("[data-ntf]").forEach(i => i.addEventListener("change", () => { const [g, k] = i.dataset.ntf.split(":"), F = ntfGet(); F[g][k] = i.checked ? 1 : 0; if (g === "can") { F.p = "custom"; const s = P.querySelector("[data-ntfp]"); if (s) s.value = "custom"; } save(F); })); };
 let ntfPanel = false;
 const ntfOff = (F, k) => k in F.can ? !F.can[k] : !!F.nev[k];
+// What the Customize profile can't use, whatever the NOTAM filter says (Steven 2026-12-11: fold NOTAMs that don't apply to this airplane).
+const ntmEqOffK = k => { const eq = PREF.eq || {}, no = v => v === 0 || v === false;
+  return k === "rnpar" ? !eq.rnpar : k === "gls" ? !eq.gls : k === "cat3" ? !eq.cat3 : k === "cat2" ? !(eq.cat2 || eq.cat3) : k === "efvs" ? !eq.efvs : k === "rf" ? no(eq.rf) || no(eq.rnav)
+    : k === "rnav" || k === "rss" ? no(eq.rnav) : k === "vor" ? no(eq.vor) : k === "catx" ? true : k === "cop" ? true : false; };
+// a NOTAM about one special capability (RNP AR, GLS, CAT II/III, EFVS, RF legs, another category) folds when the airplane lacks it; general ones (RNAV, VOR, ILS) fold only when every kind is off
+const NTM_SPEC = ["rnpar", "gls", "cat2", "cat3", "efvs", "rf", "catx", "cop"];
+const ntmNotMine = (tg, F) => tg.length > 0 && (tg.some(k => NTM_SPEC.includes(k) && (ntfOff(F, k) || ntmEqOffK(k))) || tg.every(k => ntfOff(F, k) || ntmEqOffK(k)));
 function ntmTags(n, A) {
   if (n.tg) return n.tg; const t = n.raw.toUpperCase().replace(/\s+/g, " "), T = new Set();
   if (/\bCAT II(?!I)\b|\bCAT 2\b|CAT II\/III|CAT II AND III/.test(t)) T.add("cat2");
   if (/\bCAT III|\bCAT 3\b|CAT II\/III|CAT II AND III/.test(t)) T.add("cat3");
   const iap = /\bIAP\b/.test(t) || (/^!FDC\b/.test(t) && /\b(ILS|LOC|LDA|SDF|RNAV|GPS|VOR|NDB|TACAN|GLS|RNP)\b[^.]{0,40}\bRWY \d/.test(t) && !/\b(SID|STAR|DEPARTURE|ARRIVAL|ODP)\b/.test(t));
+  if (iap && /RNAV \(RNP\)|\bRNP AR\b/.test(t)) T.add("rnpar");
+  if (/\bGLS\b/.test(t)) T.add("gls");
   if (iap && !T.size) { const m = /\b(RNAV \(RNP\)|RNP|GLS|VOR\/DME|VOR|NDB|TACAN|RNAV \(GPS\)|RNAV|GPS|ILS|LOC|LDA|SDF)\b/.exec(t.replace(/^.*?\bIAP\b/, "")) || /\b(RNAV \(RNP\)|RNP|GLS|VOR\/DME|VOR|NDB|TACAN|RNAV \(GPS\)|RNAV|GPS|ILS|LOC|LDA|SDF)\b/.exec(t);
     if (m) T.add(/RNP/.test(m[1]) ? "rnpar" : m[1] === "GLS" ? "gls" : /VOR|NDB|TACAN/.test(m[1]) ? "vor" : /RNAV|GPS/.test(m[1]) ? "rnav" : "ils"); }
   if (/\b(SID|STAR)\b|\b[A-Z]{3,6} ?(ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|\d) (DEPARTURE|ARRIVAL)\b/.test(t) && !/\bODP\b|OBSTACLE DEPARTURE/.test(t)) T.add(/\bRNAV\b/.test(t) ? "rss" : "css");
   if (/\bCOPTER\b|\bHELI\w*|\bHELIPAD\b|\bH\d{1,2}\b/.test(t)) { ["ils", "rnav", "rnpar", "vor", "gls", "cat2", "cat3"].forEach(k => T.delete(k)); T.add("cop"); }
   if (/\b(100LL|AVGAS|MOGAS)\b/.test(t)) T.add("avg");
+  if (/\bEFVS\b|\bEVS\b/.test(t)) T.add("efvs");
+  if (/\bRF LEG|\bRADIUS[- ]TO[- ]FIX\b/.test(t)) T.add("rf");
+  if (iap || /\bIAP\b/.test(t)) { const L = new Set(); t.replace(/\bCAT(?:EGORY|EGORIES|S)?\.? ((?:[A-D])(?:\s*(?:\/|,|AND|&|-|THRU)\s*[A-D])*)\b(?!\w)/g, (m0, g) => { const r = g.match(/[A-D]/g) || []; if (/-|THRU/.test(g) && r.length === 2) { for (let c = r[0].charCodeAt(0); c <= r[1].charCodeAt(0); c++) L.add(String.fromCharCode(c)); } else r.forEach(c => L.add(c)); return m0; });
+    if (L.size && !L.has(PCAT())) T.add("catx"); }
   if (/\b(GLIDER|PARACHUTE|PJE|ULTRALIGHT|BALLOON|SKYDIV\w*)\b/.test(t)) T.add("gld");
   const rwM = t.match(/\bRWY (\d{2}[LRC]?)(?:\/(\d{2}[LRC]?))?/), rw = rwM && (A.r || []).find(r => String(r[0]).split("/").some(e => e === rwM[1] || e === rwM[2]));
   if (rw && +rw[1] && +rw[1] < Math.max(5000, +PREF.rwmin || 0) && !/\bILS\b/.test(t)) T.add("shr");
@@ -3316,7 +3329,7 @@ function ntmFilt(NL, A, F) {
   F = F || ntfGet(); const show = [], fold = [];
   NL.forEach(n => { const t = n.raw.toUpperCase(), clo = (n.c === "rw" && /\bCLSD\b/.test(t)) || /\bAD AP CLSD\b|\bAERODROME CLSD\b|\bAP CLSD\b/.test(t), tg = ntmTags(n, A);
     // trip role (Steven 2026-12-10): STAR NOTAMs at the departure, SID/ODP at arrival airports, departure approach NOTAMs in good weather
-    const off = !clo && tg.length && tg.every(k => ntfOff(F, k)), lp = !clo && !off ? ntmLowFold(n, A) : null, rf = !clo && !off ? ((window.ntmRoleFold ? window.ntmRoleFold(n, A) : null) || lp) : null; n.rf = rf; n.lp = !!(lp && rf === lp);
+    const off = !clo && ntmNotMine(tg, F), lp = !clo && !off ? ntmLowFold(n, A) : null, rf = !clo && !off ? ((window.ntmRoleFold ? window.ntmRoleFold(n, A) : null) || lp) : null; n.rf = rf; n.lp = !!(lp && rf === lp);
     (off || rf ? fold : show).push(n); });
   return { show, fold, F };
 }
@@ -4240,20 +4253,31 @@ const apShort = n => { const t = n.replace(/\s*RWY.*$/i, "").replace(/\s*\(.*?\)
   const b = /^ILS|^ILS OR LOC/.test(t) ? "ILS" : /^GLS/.test(t) ? "GLS" : /RNAV \(RNP\)|^RNP/.test(n.toUpperCase()) ? "RNP AR" : /^RNAV|^GPS/.test(t) ? "RNAV" : /^LOC/.test(t) ? "LOC" : /^LDA/.test(t) ? "LDA" : /^SDF/.test(t) ? "SDF" : /^VOR/.test(t) ? "VOR" : /^NDB/.test(t) ? "NDB" : /^TACAN/.test(t) ? "TACAN" : t.split(" ")[0];
   return z && !/ILS|LOC/.test(b) ? `${b} ${z.toUpperCase()}` : b; };
 const lineType = l => { l = l.replace(/\s+(DA|MDA)$/, ""); const m = l.match(/^S-([A-Z]+)/); return m ? m[1] : l.replace(/\s+\d{1,2}[LRC]?$/, ""); };
+// Can the profile fly this approach? "" = yes, else the missing equipment (Steven 2026-12-11: RNP AR showed on the diagram with RNP AR unchecked).
+function apEqWhy(n, l) { const eq = PREF.eq || {}; n = String(n || "").toUpperCase(); l = String(l || "").toUpperCase();
+  if (/RNAV \(RNP\)/.test(n) || /^RNP\b/.test(l)) return eq.rnpar ? "" : "RNP AR";
+  if (/^GLS\b/.test(n) || /^GLS\b/.test(l)) return eq.gls ? "" : "GLS";
+  if (/CAT III/.test(n) || /CAT III/.test(l)) return eq.cat3 ? "" : "CAT III";
+  if (/CAT II\b/.test(n) || /CAT II\b/.test(l)) return eq.cat2 || eq.cat3 ? "" : "CAT II";
+  if (/^(RNAV \(GPS\)|GPS)/.test(n) || /\b(LPV|LNAV|LP)\b/.test(l)) return eq.rnav === 0 || eq.rnav === false ? "GPS" : "";
+  if (/^(VOR|NDB|TACAN)/.test(n)) return eq.vor === 0 || eq.vor === false ? "VOR/NDB" : "";
+  return ""; }
+const apFlyable = E => (E.names || []).some(n => !apEqWhy(n, ""));
 function apEnds(lid, I) {
   const A = D.apts[lid], M = (G5M && G5M.apts[lid]) || {}, byEnd = {}, circ = [];
   I.forEach(([n, p]) => { const m = n.toUpperCase().match(/RWY\s+(\d{1,2}[LRC]?)/); if (/^COPTER/i.test(n)) return;
     if (!m) { circ.push(n); return; }
     const e = m[1].replace(/^0(\d)/, "$1"), E = (byEnd[e] = byEnd[e] || { types: [], best: null, any: false });
-    const sh = apShort(n); if (!E.types.includes(sh)) E.types.push(sh);
+    const sh = apShort(n); E.names = E.names || []; E.names.push(n); if (!apEqWhy(n, "") && !E.types.includes(sh)) E.types.push(sh);
     (M[p] || []).forEach(r => { if (/CIRCLING/.test(r.l)) return; const v = r.v.find(v => catIn(v[0], PCAT())); if (!v || !v[3] || v[2] === "NA") return; const h = hatOf(v[2]); if (!h) return;
+      const why = apEqWhy(n, r.l); if (why) { E.nf = E.nf || []; if (!E.nf.includes(why)) E.nf.push(why); return; }
       const sc = h.hat * 10 + h.v, lt = lineType(r.l), z = (n.match(/\b([WXYZ])\s+RWY/i) || [])[1], ar = /^RNAV \(RNP\)/i.test(n), lt2 = ar ? "RNP AR" + ((lt.match(/\d?\.\d+/) || [])[0] ? " " + lt.match(/\d?\.\d+/)[0] : "") : lt, src = { s: z && !/ILS|LOC|LDA/.test(lt2) ? `${lt2} ${z.toUpperCase()}` : lt2, n, l: r.l, ar };
       if (!E.best || sc < E.best.sc) { E.best = { ...h, sc }; E.src = [src]; }
       else if (sc === E.best.sc && !E.src.some(q => q.s === src.s)) E.src.push(src); }); });
   const idn = id => String(id).replace(/^0(\d)/, "$1"), loSc = Math.min(Infinity, ...Object.values(byEnd).filter(E => E.best).map(E => E.best.sc));
   const an = A.r.map(r => { const ends = {}; let st = "nodata";
     (r[14] || []).forEach(e => { const E = byEnd[idn(e[0])]; if (!E) return; const ok = E.best && E.best.hat <= 250;
-      ends[e[0]] = { t: E.best ? [E.src.map(q => q.s).join(" / "), `${E.best.ceil}-${E.best.vis}`] : [E.types.join(", "), "See plate"], c: "#14324f", ap: 1, lo: E.best && E.best.sc === loSc ? 1 : 0 };
+      ends[e[0]] = { t: E.best ? [E.src.map(q => q.s).join(" / "), `${E.best.ceil}-${E.best.vis}`] : !apFlyable(E) ? [[...new Set((E.names || []).map(n => apEqWhy(n, "")).filter(Boolean))].join(", ") + " only", "not equipped"] : [E.types.join(", "), "See plate"], c: E.best || apFlyable(E) ? "#14324f" : "#8a96a3", ap: 1, lo: E.best && E.best.sc === loSc ? 1 : 0 };
       st = ok ? "ok" : st === "ok" ? "ok" : "inf"; });
     return { status: "nodata", apst: st, lab: "", ends }; });
   return { an, byEnd, circ };
@@ -4415,6 +4439,7 @@ function apNtm(NL, A, T) { const out = { byEnd: {}, gen: [], gps: [] }; if (!NL 
   const ends = new Set((A.r || []).flatMap(r => (r[14] || []).map(e => String(e[0]).replace(/^0(\d)/, "$1"))));
   NL.forEach(n => { if ((n.a && +n.a > T) || (n.b && +n.b < T)) return;
     const t = String(n.raw || "").toUpperCase().replace(/\s+/g, " "), tg = ntmTags(n, A), fdc = /^!FDC\b/.test(t);
+    if (ntmNotMine(tg, ntfGet())) return;
     const isIap = (fdc || /\bIAP\b/.test(t)) && tg.some(k => ["ils", "rnav", "rnpar", "vor", "gls", "cat2", "cat3"].includes(k));
     const eq = /\b(U\/S|OTS|UNSERVICEABLE|INOP|UNMONITORED)\b/.test(t) && !isIap;
     const gs = eq && /\b(GP|GS|GLIDE ?SLOPE|GLIDE ?PATH)\b/.test(t), loc = eq && !gs && /\b(ILS|LOC|LOCALIZER|LDA|SDF)\b/.test(t) && !/\b(DME|OM|MM|IM|MKR|MARKER)\b/.test(t), dme = eq && /\bDME\b/.test(t) && /\b(ILS|LOC|LDA)\b/.test(t);
@@ -4615,7 +4640,7 @@ function masterDraw() {
   const lays = MLAY.concat([["clo", "Closures"]], hsL.length ? [["hs", "Hot spots"]] : [], rs.on ? [["rwsl", "Runway status lights"]] : []);
   if (!mBox) { const bw = mState && mState.wind && mState.wind.g && !lightWind(mState.wind.g) ? rwyWindBest(A, mState.wind.g) : null; setAns("dgm", { t: "Diagram", c: (bw && bw.lv) || "n", h: dgmCover(A, svgC, on, ap) }); }
   if (!box) return;
-  box.innerHTML = `<div class="mhead"><div><b>${esc(A.n)}</b> <span class="meta">${esc(M.name)}</span></div><div class="mlay">${lays.map(([k, t]) => `<button type="button" data-lay="${k}" aria-pressed="${on(k)}">${t}</button>`).join("")}</div></div>`
+  box.innerHTML = `<div class="mhead"><div><b>${esc(A.n)}</b> <span class="meta">${esc(!NOAC && PREF.ac && MODELS[PREF.ac] ? M.name : (PREF.acdm || ""))}</span></div><div class="mlay">${lays.map(([k, t]) => `<button type="button" data-lay="${k}" aria-pressed="${on(k)}">${t}</button>`).join("")}</div></div>`
     + `<div class="mzm"><span class="meta">${mState.zoom ? `Zoomed ${mState.zoom.f}× · tap to zoom more` : "Tap the diagram to zoom in"}</span>${mState.zoom ? `<button type="button" data-mz="out">−</button><button type="button" data-mz="all">Whole airport</button>` : ""}</div><div class="diag"><div class="mzsvg">${svg}</div><div class="legend">${leg.join("")}</div>`
     + `<div class="cap">${on("wb") ? `Runway colors compare ${esc(M.name)} MTOW with the published rating; taxiways with a published weight limit are colored too. ` : ""}${ap && ap.circ.length ? `Circling only: ${esc(ap.circ.join(", "))}. ` : ""}${on("app") && !ap ? "Approach minimums are loading… " : ""}Drawn from FAA runway-end coordinates, true north up${osm && osm.length ? '; taxiways and ramps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' : ""}. Guidance only; verify on the charts. Not for navigation.</div></div>`
     + `<div class="rwdbox">${mState.rwd ? rwdHtml(A, lid, mState.rwd.rid, mState.rwd.end) : ""}</div>`
@@ -9423,7 +9448,7 @@ function ladRungs(lid) { const M = (G5M && G5M.apts[lid]) || {}, I = X(lid).iap 
   I.forEach(([n, p]) => { const rw = (/RWY (\S+)/.exec(n) || [])[1] || "", lt = (/\b(?:RNAV \((?:GPS|RNP)\)|ILS|LOC|VOR|NDB|GPS)(?: OR LOC)? ([W-Z]) RWY/.exec(n) || [])[1] || "", ar = /RNAV \(RNP\)/i.test(n);
     (M[p] || []).forEach(r => { if (/SIDESTEP/.test(r.l)) return; const v = r.v.find(v => catIn(v[0], cat)); if (!v || !v[3] || v[2] === "NA") return; const h = hatOf(v[2]); if (!h) return;
       const circ = /CIRCLING/.test(r.l), ty = circ ? "Circling" : /ILS/.test(r.l) ? "ILS" : /LOC/.test(r.l) ? "LOC" : /RNP/.test(r.l) ? "RNP AR" : r.l.replace(/\s+(DA|MDA)\b.*$/, "").trim();
-      const lab = circ ? `Circling (${cat})` : `${ty}${lt ? " " + lt : ""} ${rw}`.trim(), can = ar ? !!eq.rnpar : /LPV|LNAV|LP\b/.test(ty) ? eq.rnav !== 0 && eq.rnav !== false : true;
+      const lab = circ ? `Circling (${cat})` : `${ty}${lt ? " " + lt : ""} ${rw}`.trim(), can = !apEqWhy(n, r.l);
       const o = { lab, hat: h.hat, v: h.v, m: `${h.hat}-${h.vis}`, can, ap: n }; const old = by.get(lab); if (!old || o.hat + o.v * 100 < old.hat + old.v * 100) by.set(lab, o); }); });
   return [...by.values()].sort((a, b) => a.hat - b.hat || a.v - b.v); }
 async function ladWx(A, lid) { const W = window.tripWhen ? window.tripWhen(lid) : null, t = W ? +W.t : Date.now(), out = { t, k: W ? W.k : "now" };
