@@ -768,7 +768,9 @@ def add_registry():
     z = zipfile.ZipFile(io.BytesIO(get(REG_URL)))
     def rows(name):
         n = next(x for x in z.namelist() if x.upper().endswith(name))
-        t = z.read(n).decode("latin-1").lstrip("﻿")
+        raw = z.read(n)
+        if raw.startswith(b"\xef\xbb\xbf"): raw = raw[3:]  # UTF-8 BOM: read as latin-1 it became "ï»¿" and hid the first column (0 aircraft read, 2026-12-11)
+        t = raw.decode("latin-1").lstrip("\ufeff")
         R = csv.reader(io.StringIO(t)); H = [h.strip().upper().lstrip("﻿") for h in next(R)]
         for r in R:
             if len(r) >= len(H) - 1: yield {H[i]: (r[i].strip() if i < len(r) else "") for i in range(len(H))}
@@ -786,7 +788,7 @@ def add_registry():
         if eng and not M[MI[c]][2]: M[MI[c]][2] = eng
         yr = r.get("YEAR MFR", "")
         S.setdefault(nn[:2], {})[nn] = [MI[c], int(yr) if yr.isdigit() else 0]; n += 1
-    if n < 100000: raise RuntimeError(f"only {n} aircraft read")
+    if n < 100000: raise RuntimeError(f"only {n} aircraft read ({len(M)} models; files {z.namelist()[:6]})")
     used = sorted({v[0] for sh in S.values() for v in sh.values()}); remap = {o: i for i, o in enumerate(used)}
     d = os.path.join(HERE, "reg"); os.makedirs(d, exist_ok=True)
     for f in os.listdir(d):
