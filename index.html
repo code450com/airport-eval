@@ -5317,11 +5317,11 @@ const clBot = document.createElement("button"); clBot.type = "button"; clBot.cla
 // and a temporary spacer keeps the page from snapping when it gets shorter; if the page must end higher, it glides there
 // one shared motion for every tile open/close, tab switch, detail and pop-up (Steven 2026-12-11: smoother, not as fast)
 var MD = 460, ME = "cubic-bezier(.45,0,.25,1)";
-function glideTo(y, cb) { y = Math.max(0, Math.min(y, document.documentElement.scrollHeight - innerHeight)); const y0 = scrollY, d = y - y0;
+function glideTo(y, cb) { const fy = typeof y === "function" ? y : null, cl = v => Math.max(0, Math.min(v, document.documentElement.scrollHeight - innerHeight)); y = cl(fy ? fy() : y); const y0 = scrollY, d = y - y0;
   if (Math.abs(d) < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) { window.scrollTo(scrollX, y); if (cb) cb(); return; }
   const dur = Math.min(MD + 260, Math.max(MD, Math.abs(d) * .5)), t0 = performance.now(), ez = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; let stop = false; const halt = () => { stop = true; };
   addEventListener("wheel", halt, { once: true, passive: true }); addEventListener("touchstart", halt, { once: true, passive: true });
-  const f = now => { if (stop) { removeEventListener("wheel", halt); removeEventListener("touchstart", halt); if (cb) cb(); return; } const t = Math.min(1, (now - t0) / dur); window.scrollTo(scrollX, y0 + d * ez(t)); if (t < 1) requestAnimationFrame(f); else { removeEventListener("wheel", halt); removeEventListener("touchstart", halt); if (cb) cb(); } }; requestAnimationFrame(f); }
+  const f = now => { if (stop) { removeEventListener("wheel", halt); removeEventListener("touchstart", halt); if (cb) cb(); return; } const t = Math.min(1, (now - t0) / dur); window.scrollTo(scrollX, y0 + (fy ? cl(fy()) - y0 : d) * ez(t)); if (t < 1) requestAnimationFrame(f); else { removeEventListener("wheel", halt); removeEventListener("touchstart", halt); if (cb) cb(); } }; requestAnimationFrame(f); }
 function smoothClose() { const k = openK; if (!k) return; const P = !insEl.hidden && insEl.isConnected ? insEl : null, rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (rm || !P) { closePanel(); return; } if (P._closing) return; P._closing = 1;
   const h = P.offsetHeight, B = document.body, pb0 = B.style.paddingBottom, pbN = parseFloat(getComputedStyle(B).paddingBottom) || 0;
@@ -9725,9 +9725,12 @@ function apxPlateIn(host) { if (host.dataset && host.dataset.k === "circ") circM
   pop.insertAdjacentHTML("beforeend", `<div class="apxpl"><div class="plbar"><span class="meta">FAA chart · verify before use · not for navigation</span></div><div class="plfr"><iframe src="${esc(u)}" title="${esc(pop.dataset.apxn || "FAA chart")}" loading="lazy"></iframe></div><p class="meta plnote">Blank window? Use Open full size.</p></div>`); }
 function apxMark(host, key) { const sc = host.closest("#master") || host.parentElement || document; sc.querySelectorAll("g.apend").forEach(g => g.classList.toggle("on", key === "e:" + g.dataset.apend));
   sc.querySelectorAll("[data-circ]").forEach(b => { b.classList.toggle("on", key === "circ"); b.setAttribute("aria-expanded", String(key === "circ")); }); }
-function apxGrow(h) { const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, n = h.firstElementChild; if (rm || !n) return; const h1 = h.scrollHeight, h0 = h._h0 || 0;
+function apxGrow(h) { const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, n = h.firstElementChild; if (rm || !n) { try { h.scrollIntoView({ block: "start" }); } catch (e) {} return; } const h1 = h.scrollHeight, h0 = h._h0 || 0;
   h.style.overflow = "hidden"; h.style.height = h0 + "px"; n.style.opacity = "0"; h.getBoundingClientRect(); h.style.transition = `height ${MD}ms ${ME}`; h.style.height = h1 + "px"; n.style.transition = `opacity ${Math.round(MD * .7)}ms ease`; n.style.opacity = "1";
-  clearTimeout(h._t); h._t = setTimeout(() => { h.style.transition = ""; h.style.height = ""; h.style.overflow = ""; }, MD + 20); const rb = h.getBoundingClientRect(); if (rb.top > innerHeight - 160 && window.glideTo) glideTo(scrollY + Math.min(rb.top - innerHeight + 320, 480)); }
+  const pb = document.body.style.paddingBottom; document.body.style.paddingBottom = Math.max(0, h1 - h0) + "px";
+  clearTimeout(h._t); h._t = setTimeout(() => { h.style.transition = ""; h.style.height = ""; h.style.overflow = ""; document.body.style.paddingBottom = pb; }, MD + 20);
+  // bring the opened panel (title + FAA chart) straight into view (Steven 2026-12-11): glide its top near the top of the screen
+  const top = () => h.getBoundingClientRect().top + scrollY - 12; if (Math.abs(top() - scrollY) > 8 && window.glideTo) glideTo(top); }
 function apxShut(h) { const rm = matchMedia("(prefers-reduced-motion: reduce)").matches; h.dataset.k = ""; apxMark(h, ""); if (rm || !h.firstElementChild) { h.innerHTML = ""; return; }
   h.style.overflow = "hidden"; h.style.height = h.offsetHeight + "px"; h.getBoundingClientRect(); h.style.transition = `height ${MD}ms ${ME}, opacity ${Math.round(MD * .6)}ms ease`; h.style.height = "0px"; h.style.opacity = "0";
   clearTimeout(h._t); h._t = setTimeout(() => { h.innerHTML = ""; h.style.transition = ""; h.style.height = ""; h.style.overflow = ""; h.style.opacity = ""; }, MD + 20); }
