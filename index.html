@@ -589,7 +589,7 @@ tr.tnsep td { background: #f1ecf8; color: #6b4fa0; font-weight: 800; font-size: 
 #rtpaste { margin: 4px 0 8px; font-size: 0.8125rem; } #rtpaste .rsv { font-family: ui-monospace, Menlo, monospace; font-size: 0.7812rem; word-break: break-word; } #rtpaste .rsbad { color: #8a5a00; font-size: 0.7812rem; margin-top: 2px; }
 #rtpaste .rsed { margin-top: 6px; } #rtpaste textarea { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-monospace, Menlo, monospace; border: 1px solid #d6dde4; border-radius: 9px; padding: 8px; margin-bottom: 6px; }
 
-.clbar .clinfo { background: none; border: 0; color: #fff; opacity: .85; padding: 4px; margin-left: 2px; margin-right: auto; cursor: pointer; display: inline-flex; border-radius: 50%; min-height: 0; } .clbar .clinfo.on { background: #fff; color: var(--navy); opacity: 1; } .clbar .clhd { margin-left: 0; }
+.ti77 { margin-top: 8px; padding-top: 6px; border-top: 1px solid #e6ebf0; font-size: .8125rem; color: #5b6b7b; } .ti77 a { color: #2f6fb0; text-decoration: none; font-weight: 600; } .ti77 a:hover { text-decoration: underline; } .clbar .clinfo { background: none; border: 0; color: #fff; opacity: .85; padding: 4px; margin-left: 2px; margin-right: auto; cursor: pointer; display: inline-flex; border-radius: 50%; min-height: 0; } .clbar .clinfo.on { background: #fff; color: var(--navy); opacity: 1; } .clbar .clhd { margin-left: 0; }
 .clbar .clt { flex: none; } #tinfo .tic { background: #fff; color: #1d2a36; border: 1px solid #d6dde4; border-radius: 12px; padding: 10px 12px; font-size: 0.8125rem; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .tipop { position: absolute; top: calc(100% + 8px); width: 330px; max-width: calc(100vw - 30px); z-index: 30; } .tipop .tic { box-shadow: 0 10px 28px rgba(0,0,0,.18); } .tipop::before { content: ""; position: absolute; left: var(--ax, 16px); top: -6px; width: 12px; height: 12px; background: #fff; border-left: 1px solid #d6dde4; border-top: 1px solid #d6dde4; transform: rotate(45deg); }
 .tiinl { margin: 8px 0 0; } .tich { display: flex; align-items: center; } .tich b { flex: 1; color: var(--navy); font-size: 0.875rem; } .tix { background: none; border: 0; font-size: 1.25rem; color: #5b6b7a; cursor: pointer; padding: 0 4px; min-height: 0; }
@@ -5354,10 +5354,18 @@ const TINFO = {
   tal: { w: "Airports you could use if you couldn't land back here.", s: "FAA NASR and d-TPP · TAFs", l: "Check your operating rules for takeoff alternate distance." }
 };
 const tiDots = L => L.map(([c, t]) => `<div class="tikr"><i class="tid ${c}"></i>${esc(t)}</div>`).join("");
+// "Learn more on Code7700" (Steven picked L1, 2026-12-11): articles copied from code7700.com's own section menus, shown at the bottom of a tile's ⓘ.
+const C77 = { wb: [["ACN versus PCN", "acn_v_pcn"]], arf: [["ARFF Codes", "arff"]], grv: [["Grooved Runways", "grooved_runways"]], rcc: [["Runway Condition Codes", "runway_condition_codes"], ["Braking Action", "braking_action"]],
+  obs: [["Departure Obstacle Avoidance", "doa"], ["Takeoff Climb Gradient", "takeoff_climb_gradient"]], apa: [["Approach Categories", "approach_categories"], ["Minimums", "minimums"]], alt: [["Alternate IAP Requirements", "alternate_iap_requirements"]],
+  app: [["Approach Lighting System", "approach_lighting_system"], ["EFVS", "efvs"]], ntm: [["The NOTAM System is Messed Up", "notams"]], wsh: [["Windshear", "windshear"]], tsm: [["Convective Weather", "convective_weather"]],
+  dei: [["Cold Weather Operations", "cold_weather_operations"]], snw: [["Snow Departure", "snow_departure"]], hsp: [["Runway Incursions / Excursions", "runway_incursions_excursions"]], met: [["Automated Weather", "weather_automated"]], taf: [["Forecast Products", "forecast_products"]],
+  rhz: [["Convective Weather", "convective_weather"], ["Turbulence", "turbulence"]], rci: [["Icing", "icing"], ["Turbulence", "turbulence"]], retp: [["Equal Time Points", "etps"], ["Point of Safe Return", "psrs"]], ral: [["Alternate IAP Requirements", "alternate_iap_requirements"]],
+  rdv: [["Divert!", "divert"]], rfp: [["Trip Planning", "trip_planning"], ["Flight Plan", "flight_plan"]] };
+const c77Html = k => (C77[k] || []).length ? `<div class="ti77">Learn more on Code7700 › ${C77[k].map(([t, u]) => `<a href="https://code7700.com/${u}.htm" target="_blank" rel="noopener">${esc(t)}</a>`).join(" · ")}</div>` : "";
 function tiHtml(k) { const I = TINFO[k] || {}, n = (CHK[k] || [k])[0], C = I.c || IC0;
   return `<div class="tic" role="dialog" aria-label="About ${esc(n)}"><div class="tich"><b>${esc(n)}</b><button type="button" class="tix" aria-label="Close">×</button></div>`
     + `<p class="tiw">${esc(I.w || (CHK[k] || ["", ""])[1])}</p>${I.s ? `<div class="tir"><span>SOURCE</span><div>${esc(I.s)}</div></div>` : ""}`
-    + `<details class="timore"><summary>More: colors${I.l ? ", limits" : ""} ▾</summary><div class="tir"><span>COLORS</span><div>${tiDots(C)}</div></div>${I.l ? `<div class="tir"><span>LIMITS</span><div>${esc(I.l)}</div></div>` : ""}</details></div>`; }
+    + `<details class="timore"><summary>More: colors${I.l ? ", limits" : ""} ▾</summary><div class="tir"><span>COLORS</span><div>${tiDots(C)}</div></div>${I.l ? `<div class="tir"><span>LIMITS</span><div>${esc(I.l)}</div></div>` : ""}</details>${c77Html(k)}</div>`; }
 function tiClose() { const p = document.getElementById("tinfo"); if (p) p.remove(); const b = document.querySelector(".clbar .clinfo"); if (b) b.classList.remove("on"); }
 function tiOpen(btn) { if (document.getElementById("tinfo")) { tiClose(); return; } const k = openK; if (!k) return;
   const d = document.createElement("div"); d.id = "tinfo"; d.innerHTML = tiHtml(k); btn.classList.add("on");
@@ -8908,7 +8916,7 @@ function xpShow(title, html, wire, red) { let P = document.getElementById("xpp")
   P.innerHTML = `<div class="dgpc" role="dialog" aria-label="${esc(title)}"><div class="dgph"><b style="color:${red ? "#c62828" : "var(--navy)"};font-size:1.0625rem;letter-spacing:.04em">${esc(title)}</b><span style="flex:1"></span><button type="button" class="dgpx" data-xpx aria-label="Close" style="font-size:1.375rem;border:0;background:none;cursor:pointer;color:var(--navy)">✕</button></div><div class="xpbody">${html}</div></div>`;
   P.hidden = false; document.body.classList.add("dgpon"); if (wire) wire(P.querySelector(".xpbody")); }
 function xpClose() { const P = document.getElementById("xpp"); if (P) { P.hidden = true; P.innerHTML = ""; } if (!document.querySelector(".dgp:not([hidden])")) document.body.classList.remove("dgpon"); clearInterval(XP.iv); }
-window.xOpen = k => { const [a, b] = String(k).split(":"); if (a === "hld") hldOpen(); else emgOpen(b || a.replace(/^emg$/, "qk")); };
+window.xpShow = xpShow; window.xOpen = k => { const [a, b] = String(k).split(":"); if (a === "hld") hldOpen(); else emgOpen(b || a.replace(/^emg$/, "qk")); };
 const z3 = v => String(((Math.round(v) % 360) + 360) % 360 || 360).padStart(3, "0");
 // where you are by plan: before takeoff the departure (or the airport shown), in flight the planned position, after landing the destination
 function emgPos() { const now = Date.now(); if (RT && RT.posAt && now > +(RT.off || RT.etd) && now < +RT.eta) { const along = RT.posAt((now - (RT.off || RT.etd)) / 36e5); return { c: gcAt(RT.dep.c, RT.dest.c, along / (RT.dist || 1)), along, wh: "your planned position", fly: true }; }
@@ -9017,11 +9025,12 @@ const TOOL_KEYS = ["tim", "calc", "rtk", "rfp"];
     const tb = (k, t, sub) => `<button type="button" class="ckb tlb" data-tool="${k}"><span class="ckt"><i class="dot"></i>${t}</span><span class="cks">${sub}</span><span class="cka" data-tla="${k}"></span><span class="ckx">Open ›</span></button>`;
     g.insertAdjacentHTML("afterbegin", `<button type="button" class="ckb tlb tlemg" data-tool="emg"><span class="ckt"><i class="dot"></i>Emergency</span><span class="cks">Quick card, lost comm, intercepted, ATC Zero, passenger medical</span><span class="ckx">Open ›</span></button>`);
     g.insertAdjacentHTML("beforeend", tb("hld", "Holding", "Entry aid, wind-corrected outbound, EFC, max holding speeds"));
+    g.insertAdjacentHTML("beforeend", tb("crd", "Coordinates", "Convert lat/long formats, ARINC 424 names, distance and bearing"));
     g.insertAdjacentHTML("beforeend", tb("nck", "NOTAM check", "Departure, route and arrival NOTAMs in one strip (experimental)") + tb("prt", "Print trip brief", "Every trip airport, one page each"));
     g.addEventListener("click", e => { const b = e.target.closest("[data-tool]"); if (!b) return; e.preventDefault(); const k = b.dataset.tool;
       if (k === "prt") { if (hasTrip()) { tlClose(); tripBrief(); } else tlNote(b); return; }
       if (k === "nck") { if (hasTrip()) { tlClose(); ncOpen(); } else tlNote(b); return; }
-      if (k === "emg") { tlClose(); emgOpen("qk"); return; } if (k === "hld") { tlClose(); hldOpen(); return; }
+      if (k === "emg") { tlClose(); emgOpen("qk"); return; } if (k === "hld") { tlClose(); hldOpen(); return; } if (k === "crd") { tlClose(); window.crdOpen(); return; }
     });
     // Tools open in their own pop-up from the Tools button (Steven, 2026-12-10); no Tools section down the page
     document.body.insertAdjacentHTML("beforeend", `<div id="tlp" class="dgp tlp" role="dialog" aria-label="Tools" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">TOOLS</b><span style="flex:1"></span><button type="button" class="dgpx" data-tlx aria-label="Close" style="font-size:1.375rem;border:0;background:none;cursor:pointer;color:var(--navy)">×</button></div></div></div>`);
@@ -9837,6 +9846,59 @@ html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 
   addEventListener("resize", later); new MutationObserver(later).observe(ck, { subtree: true, attributes: true, attributeFilter: ["class", "hidden"], childList: true }); later(); })();
 </script>
 
+<script>
+// Coordinates converter (Steven, 2026-12-11): paste any lat/long format (or an airport) and see every format, copy each, open on a map, distance and bearing to a second point.
+(() => { const R2 = Math.PI / 180, pad = (n, w) => String(n).padStart(w, "0");
+  const num = "(\\d+(?:\\.\\d+)?)", half = (h, sgn) => `(?:([${h}])\\s*)?(-?\\d+(?:\\.\\d+)?)(?:\\s+${num})?(?:\\s+${num})?\\s*([${h}])?`;
+  const RX = new RegExp(`^${half("NS")}[\\s,;/]+${half("EW")}$`);
+  function apt(t) { const D = window.G5DATA; if (!D || !D.apts || !/^[A-Z0-9]{3,4}$/.test(t)) return null;
+    const k = D.apts[t] ? t : (t.length === 4 && t[0] === "K" && D.apts[t.slice(1)]) ? t.slice(1) : null; if (!k) return null;
+    try { const c = aptLL(D.apts[k]); return c ? { c, src: "Airport " + t } : null; } catch (e) { return null; } }
+  function wapt(t) { const W = window.G5W, a = W && W.apts && W.apts[t]; return a && a.la != null ? { c: [a.la, a.lo], src: "Airport " + t } : null; }
+  let wLoad = null; const needWorld = done => { if (window.G5W) return; if (!wLoad) { wLoad = document.createElement("script"); wLoad.src = "world.js"; document.head.append(wLoad); } wLoad.addEventListener("load", done, { once: true }); };
+  function parse(raw) { let t = String(raw || "").toUpperCase().replace(/[°º'’′"”″]/g, " ").replace(/\s+/g, " ").trim(); if (!t) return null;
+    const ap = apt(t.replace(/\s/g, "")) || wapt(t.replace(/\s/g, "")); if (ap) return ap;
+    const z = t.replace(/\s/g, "");
+    let m = /^([NH])(\d{2})(\d{2})$/.exec(z); if (m) return { c: [+m[2] + 0.5, -(+m[3])], src: `ARINC 424 half degree (${m[1]}xxxx)` };
+    m = /^(\d{2})\/(\d{2,3})$/.exec(z); if (m) return { c: [+m[1], -(+m[2])], src: "NAT short form (lat/long west)" };
+    if (typeof llTok === "function") { const c = llTok(z); if (c) return { c, src: /^\d{4}[NESW]$|^\d{2}[NESW]\d{2}$/.test(z) ? "ARINC 424 whole degree" : "ICAO lat/long" }; }
+    m = RX.exec(t); if (!m) return null;
+    const one = (h1, d, mi, se, h2, neg) => { let v = Math.abs(+d) + (+mi || 0) / 60 + (+se || 0) / 3600; const h = h1 || h2; if ((h && h === neg) || (!h && +d < 0)) v = -v; return v; };
+    const la = one(m[1], m[2], m[3], m[4], m[5], "S"), lo = one(m[6], m[7], m[8], m[9], m[10], "W");
+    if (!(Math.abs(la) <= 90 && Math.abs(lo) <= 180)) return null; return { c: [la, lo], src: "Lat/long" }; }
+  const hemi = (v, p, n) => v < 0 ? n : p;
+  function dm(v, w, p, n) { const a = Math.abs(v); let d = Math.floor(a), mm = Math.round((a - d) * 6000) / 100; if (mm >= 60) { d++; mm = 0; } return `${pad(d, w)}°${pad(mm.toFixed(2), 5)}′${hemi(v, p, n)}`; }
+  function dms(v, w, p, n) { const a = Math.abs(v); let d = Math.floor(a), m = Math.floor((a - d) * 60), s = Math.round(((a - d) * 60 - m) * 600) / 10; if (s >= 60) { s = 0; m++; } if (m >= 60) { m = 0; d++; } return `${pad(d, w)}°${pad(m, 2)}′${pad(s.toFixed(1), 4)}″${hemi(v, p, n)}`; }
+  function icao(v, w, p, n) { const a = Math.abs(v); let d = Math.floor(a), m = Math.round((a - d) * 60); if (m === 60) { d++; m = 0; } return pad(d, w) + pad(m, 2) + hemi(v, p, n); }
+  function rows(c) { const [la, lo] = c, wholeLa = Math.abs(la * 60 - Math.round(la) * 60) < 0.05, wholeLo = Math.abs(lo * 60 - Math.round(lo) * 60) < 0.05, halfLa = Math.abs(Math.abs(la) % 1 - 0.5) < 0.0008;
+    const L = [["Decimal degrees", `${la.toFixed(6)}, ${lo.toFixed(6)}`], ["Degrees, decimal minutes", `${dm(la, 2, "N", "S")} ${dm(lo, 3, "E", "W")}`], ["Degrees, minutes, seconds", `${dms(la, 2, "N", "S")} ${dms(lo, 3, "E", "W")}`],
+      ["ICAO (flight plan)", icao(la, 2, "N", "S") + icao(lo, 3, "E", "W") + (wholeLa && wholeLo ? "  ·  " + pad(Math.round(Math.abs(la)), 2) + hemi(la, "N", "S") + pad(Math.round(Math.abs(lo)), 3) + hemi(lo, "E", "W") : "")]];
+    if (wholeLa && wholeLo && Math.abs(la) < 90) { const A = Math.round(Math.abs(la)), O = Math.round(Math.abs(lo)), q = la >= 0 ? (lo < 0 ? "N" : "E") : (lo < 0 ? "W" : "S");
+      L.push(["ARINC 424 name", O >= 100 ? pad(A, 2) + q + pad(O - 100, 2) : pad(A, 2) + pad(O, 2) + q]); }
+    else if (halfLa && la > 0 && lo < 0 && wholeLo && Math.round(-lo) < 100) L.push(["ARINC 424 half degree", `H${pad(Math.floor(la), 2)}${pad(Math.round(-lo), 2)}  ·  N${pad(Math.floor(la), 2)}${pad(Math.round(-lo), 2)} (older form)`]);
+    else L.push(["ARINC 424 name", "Only for whole (or half) degree points"]);
+    return L; }
+  function nm(a, b) { const [p1, l1, p2, l2] = [a[0] * R2, a[1] * R2, b[0] * R2, b[1] * R2]; return 2 * Math.asin(Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin((l2 - l1) / 2) ** 2)) * 3440.065; }
+  function brg(a, b) { const [p1, l1, p2, l2] = [a[0] * R2, a[1] * R2, b[0] * R2, b[1] * R2], y = Math.sin(l2 - l1) * Math.cos(p2), x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(l2 - l1); return (Math.atan2(y, x) / R2 + 360) % 360; }
+  const e = x => String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function out(P, to) { if (!P) return '<p class="meta">Try 40.6413, -73.7781 · 40°38.48′N 073°46.67′W · 4038N07347W · 5250N · 52/50 · H5250 · KJFK</p>';
+    let h = `<div class="crdsrc">Read as: <b>${e(P.src)}</b></div><table class="crdt">${rows(P.c).map(([k, v]) => `<tr><th>${k}</th><td><code>${e(v)}</code></td><td>${/Only for/.test(v) ? "" : `<button type="button" class="dgpb" data-crcp="${e(v.split("  ·  ")[0])}">Copy</button>`}</td></tr>`).join("")}</table>`;
+    h += `<p><a class="dgpb" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${P.c[0].toFixed(5)}&mlon=${P.c[1].toFixed(5)}#map=9/${P.c[0].toFixed(4)}/${P.c[1].toFixed(4)}">Show on a map ›</a></p>`;
+    if (to) { const d = nm(P.c, to.c), b1 = brg(P.c, to.c), b2 = (brg(to.c, P.c) + 180) % 360; h += `<div class="crdd"><div class="xpk">TO ${e(to.src.toUpperCase())}</div><b>${Math.round(d).toLocaleString()} NM</b> great circle · initial true course <b>${pad(Math.round(b1) % 360 || 360, 3)}°</b>${d > 200 ? ` · arriving on <b>${pad(Math.round(b2) % 360 || 360, 3)}°</b>` : ""}</div>`; }
+    return h; }
+  window.crdParse = parse;
+  window.crdOpen = () => { const S = (() => { try { return JSON.parse(localStorage.getItem("crdLast") || "{}"); } catch (x) { return {}; } })();
+    window.xpShow("COORDINATES", `<div class="crdin"><label>Position or airport<input data-crd="a" value="${e(S.a || "")}" placeholder="Paste any format" autocomplete="off" spellcheck="false"></label><label>Second point (optional, for distance and bearing)<input data-crd="b" value="${e(S.b || "")}" placeholder="e.g. 5250N or EINN" autocomplete="off" spellcheck="false"></label></div><div data-crdo></div><p class="meta">Formats from the ICAO flight plan and ARINC 424 naming (NAV CANADA AIC 23/15 for half degrees). Great circle on a sphere, true courses. Check against your FMS.</p>`, B => {
+      const ia = B.querySelector('[data-crd="a"]'), ib = B.querySelector('[data-crd="b"]'), o = B.querySelector("[data-crdo]");
+      const upd = () => { const a = parse(ia.value), b = ib.value.trim() ? parse(ib.value) : null;
+        if (!window.G5W && [ia.value, ib.value].some(v => /^\s*[A-Z]{4}\s*$/i.test(v)) && (!a || (ib.value.trim() && !b))) needWorld(upd); ia.classList.toggle("bad", !!ia.value.trim() && !a); ib.classList.toggle("bad", !!ib.value.trim() && !b);
+        o.innerHTML = out(a, a && b ? b : null); try { localStorage.setItem("crdLast", JSON.stringify({ a: ia.value, b: ib.value })); } catch (x) {} };
+      ia.addEventListener("input", upd); ib.addEventListener("input", upd);
+      o.addEventListener("click", ev => { const c = ev.target.closest("[data-crcp]"); if (!c) return; const v = c.dataset.crcp; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => { c.textContent = "Copied"; setTimeout(() => c.textContent = "Copy", 1200); }, () => { c.textContent = "Select it"; }); });
+      upd(); setTimeout(() => ia.focus(), 50); }); };
+})();
+</script>
+<style>.crdin label{display:block;font-size:.8125rem;font-weight:700;color:var(--navy);margin-bottom:8px}.crdin input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;font:1rem ui-monospace,Menlo,monospace;border:1px solid #c9d3de;border-radius:9px}.crdin input.bad{border-color:#c62828}.crdsrc{font-size:.8125rem;color:#5b6b7b;margin:4px 0}.crdt{width:100%;border-collapse:collapse}.crdt th{background:none!important;text-transform:none;letter-spacing:0;vertical-align:top;text-align:left;font-size:.75rem;color:#5b6b7b;font-weight:700;padding:6px 6px 6px 0;width:34%}.crdt td{padding:6px 0;border-top:1px solid #eef1f4}.crdt td code{font-size:.9375rem;word-break:break-word}.crdt td:last-child{text-align:right;width:1%;white-space:nowrap}@media (max-width:600px){.crdt th{display:block;width:auto;padding:8px 0 0}.crdt td{display:inline-block;border:0;padding:2px 0 6px}.crdt td:first-of-type{width:calc(100% - 70px)}.crdt tr{display:block;border-top:1px solid #eef1f4}}.crdd{background:#f3f6f9;border-radius:10px;padding:10px;margin-top:6px}</style>
 <script>
 // One standard "opens to more" tab (Steven, 2026-12-11): every control that expands gets the tile's ⌄ tab; it flips to ⌃ (navy) when open.
 (() => { const SEL = 'button[aria-expanded],[role="button"][aria-expanded],summary,[data-brief],[data-ral]', SKIP = '.ckb,.ckx,#hbar,#hmenu,.ttl,.rgtabs,svg,.tour,#tour';
