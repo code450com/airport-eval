@@ -571,6 +571,15 @@ tr.apnrow td { background: #fffaf0; } tr.apnrow.r td { background: #fff3f2; } .a
 .altw { border-left: 4px solid var(--amb); background: var(--sand); border-radius: 6px; padding: 7px 10px; margin-top: 6px; font-size: 0.875rem; }
 
 .sunb { display: block; margin-top: 4px; } .sbt { font-size: 1.875rem; font-weight: 800; color: var(--navy); line-height: 1; white-space: nowrap; } .sbt span { font-size: 0.875rem; margin-left: 3px; }
+.wxrf { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -5px -4px -6px 4px; vertical-align: middle; border-radius: 50%; color: var(--navy); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .2s ease; }
+.wxrf:hover, .wxrf:focus-visible { background: rgba(31, 58, 95, .09); outline: none; }
+.wxrf svg, .wxrfb svg { transition: transform .35s ease; } .wxrf.on svg, .wxrfb.on svg { animation: wxrfSpin .9s linear infinite; }
+@keyframes wxrfSpin { to { transform: rotate(360deg); } }
+.wxrfr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; min-height: 30px; }
+.wxrfs { font-size: 0.7812rem; font-weight: 500; color: var(--mute); line-height: 1.3; }
+.wxrfb { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 15px; background: #fff; color: var(--navy); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
+.wxrfb:hover { background: #f3f6f9; } .wxrfb.on { pointer-events: none; color: var(--mute); }
+@media (prefers-reduced-motion: reduce) { .wxrf.on svg, .wxrfb.on svg { animation: wxrfSpin 2.4s linear infinite !important; } }
 .sbl { font-size: 0.7812rem; font-weight: 500; color: var(--mute); line-height: 1.35; margin-top: 4px; } .sbg { color: #8a4f0d; }
 .sunhd { display: grid; grid-template-columns: minmax(200px, 320px) 1fr; gap: 14px; align-items: center; margin-top: 8px; } .sunkv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .sunkv div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; } .sunkv b { display: block; font-size: 1.1875rem; color: var(--navy); } .sunkv span { font-size: 0.7188rem; color: var(--mute); }
@@ -2536,17 +2545,19 @@ async function loadTrf(A, sum) {
 }
 // ---- METAR ----
 const METC = {};
+// Refresh METAR & ATIS (Steven 2026-12-11): WXRF.on makes the next fetches skip the page caches and ask the Worker for a fresh copy (?fresh=1).
+const WXRF = { on: false, busy: false, gen: 0, at: {}, obs: {}, A: null };
 // outside the U.S. (Steven 2026-12-10): METARs and TAFs from aviationweather.gov through your Worker helper
 const WHC = {};
 async function helperWx(kind, ic) { const k = kind + ic; if (WHC[k] && Date.now() - WHC[k].at < 5 * 6e4) return WHC[k].v; if (typeof HELPER_URL !== "string" || !HELPER_URL) return null;
-  let v = null; try { const r = await fetch(`${HELPER_URL}/${kind}?ids=${encodeURIComponent(ic)}`, { cache: "no-store" }); if (r.ok) { const j = await r.json(); v = (Array.isArray(j) ? j : []).find(x => x && (x.icaoId || "").toUpperCase() === ic) || null; } } catch (e) {}
+  let v = null; try { const r = await fetch(`${HELPER_URL}/${kind}?ids=${encodeURIComponent(ic)}${WXRF.on ? "&fresh=1" : ""}`, { cache: "no-store" }); if (r.ok) { const j = await r.json(); v = (Array.isArray(j) ? j : []).find(x => x && (x.icaoId || "").toUpperCase() === ic) || null; } } catch (e) {}
   WHC[k] = { at: Date.now(), v }; return v; }
 async function metGetW(A) { const ic = icaoOfA(A), x = await helperWx("metar", ic); if (!x || !x.rawOb) return null; const raw = String(x.rawOb).replace(/^(METAR|SPECI)\s+/, "").trim(), T = raw.split(/\s+/), m = /^(\d{2})(\d{2})(\d{2})Z$/.exec(T[1] || ""), n = new Date();
   let at = x.obsTime ? new Date(x.obsTime * 1000) : m ? new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), +m[1], +m[2], +m[3])) : n; if (at - n > 864e5) at = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - 1, +m[1], +m[2], +m[3]));
   const o = { raw, at, g: wxGroup(T.slice(2)) }; return { st: ic, dist: 0, obs: [o], now: o, intl: true }; }
 async function metGet(A) { if (A.world) return metGetW(A);
   const ic = icaoOfA(A), c = aptLL(A), key = ic; if (METC[key] && Date.now() - METC[key].at < 5 * 6e4) return METC[key].v;
-  const tryS = async id => { const j = await nwsGet(`https://api.weather.gov/stations/${id}/observations?limit=40`), all = (j.features || []).map(x => x.properties), f = all.filter(p => p.rawMessage);
+  const tryS = async id => { const j = await nwsGet(nwsAged(`https://api.weather.gov/stations/${id}/observations?limit=40`, 5 * 6e4)), all = (j.features || []).map(x => x.properties), f = all.filter(p => p.rawMessage);
     if (!f.length || Date.now() - new Date(f[0].timestamp) > 4 * 36e5) return null; f.now = all.find(p => p.temperature && p.temperature.value != null) || null; return f; };
   let L = null, st = ic, dist = 0; try { L = await tryS(ic); } catch (e) {}
   if (!L && c) { try { const pt = await nwsGet(`https://api.weather.gov/points/${c[0].toFixed(4)},${c[1].toFixed(4)}`), sj = await nwsGet(pt.properties.observationStations + "?limit=8");
@@ -2571,9 +2582,14 @@ async function metGet(A) { if (A.world) return metGetW(A);
   METC[key] = { at: Date.now(), v }; return v;
 }
 // ---- D-ATIS through the helper's /datis route (FAA D-ATIS via datis.clowd.io); about 80 larger U.S. airports have it ----
+const DATC = {};
+// nwsGet keeps each answer for the whole visit; observations must not (the METAR stayed at the page-load report until a reload). Forget them after ms, or now on Refresh.
+const NWSA = {}; const nwsAged = (u, ms) => { const a = NWSA[u]; if (!a || a.g !== WXRF.gen || Date.now() - a.t > ms) { delete NWSC[u]; NWSA[u] = { t: Date.now(), g: WXRF.gen }; } return u; };
 async function datisGet(A) {
   if (!HELPER_URL || A.world) return null;
-  try { const j = await hzJson(`${HELPER_URL}/datis?id=${encodeURIComponent(icaoOfA(A))}`, 10000); const L = (Array.isArray(j) ? j : []).filter(x => x && x.datis);
+  const du = `${HELPER_URL}/datis?id=${encodeURIComponent(icaoOfA(A))}`, a = DATC[du]; // kept 2 min (was the whole visit); a Refresh asks the Worker for a fresh copy
+  if (!a || a.g !== WXRF.gen || Date.now() - a.t > 2 * 6e4) { delete HZC[du]; DATC[du] = { t: Date.now(), g: WXRF.gen }; if (a && a.g !== WXRF.gen) { HZC[du] = hzJson(du + "&fresh=1", 10000); delete HZC[du + "&fresh=1"]; } }
+  try { const j = await hzJson(du, 10000); const L = (Array.isArray(j) ? j : []).filter(x => x && x.datis);
     if (!L.length) return null;
     return { L: L.map(x => { const t = String(x.datis).replace(/\s+/g, " ").trim(), m = /\b(\d{2})(\d{2})Z\b/.exec(t), now = new Date();
       let at = null; if (m) { at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), +m[1], +m[2])); if (at - now > 36e5) at = new Date(at - 864e5); }
@@ -2601,20 +2617,49 @@ function datisFull(DA, fT) {
   return DA.L.map(x => `<div class="wxsec">D-ATIS${x.type === "arr" ? " ARRIVAL" : x.type === "dep" ? " DEPARTURE" : ""} · INFORMATION ${esc((DATIS_NATO[x.code] || x.code || "").toUpperCase())}${x.at ? ` · ISSUED ${esc(fT(x.at).toUpperCase())} (${esc(ago(x.at).toUpperCase())})` : ""}</div><div class="dafx">${mark(x.t)}</div>`).join("")
     + `<div class="cap">Text as published by the FAA D-ATIS, through a free community feed; highlighting is the tool's own (blue: letter, approaches and runways; amber: items out of service or closed). Awareness only: confirm with the broadcast and ATC.</div>`;
 }
+// ---- Refresh METAR & ATIS (Steven 2026-12-11) ----
+// One tap: forget this page's copies (METAR 5 min, D-ATIS), ask NWS again and ask the Worker for a fresh METAR/D-ATIS (?fresh=1 skips its shared cache),
+// then redraw the METAR & ATIS tile and the tiles built on it. The old text stays on screen until the new one is in (no flash), the icon turns while it works.
+const WXRF_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.75" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M12.4 1.6v3.2H9.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const wxrfAgo = ic => { const t = WXRF.at[ic]; if (!t) return ""; const m = Math.floor((Date.now() - t) / 6e4); return m < 1 ? "just now" : ago(t); };
+const wxrfBtn = ic => `<span class="wxrf${WXRF.busy ? " on" : ""}" role="button" tabindex="0" data-wxrf title="Refresh METAR and ATIS (checked ${esc(wxrfAgo(ic))})" aria-label="Refresh METAR and ATIS">${WXRF_SVG}</span>`;
+const wxrfRow = ic => `<div class="wxrfr"><span class="wxrfs" data-wxrft="${esc(ic)}">${WXRF.busy ? "Checking for a newer METAR and ATIS…" : `Checked ${esc(wxrfAgo(ic))}`}</span><button type="button" class="wxrfb${WXRF.busy ? " on" : ""}" data-wxrf>${WXRF_SVG}<span>Refresh</span></button></div>`;
+const WXRF_KEYS = ["met", "alm", "dna", "wnd", "pbb", "wxa"]; // tiles whose cover reads the METAR or D-ATIS
+async function wxRefresh() {
+  const A = WXRF.A; if (!A || WXRF.busy) return; const ic = icaoOfA(A), tok = ansTok;
+  const before = WXRF.obs[ic] || 0;
+  WXRF.busy = true; document.querySelectorAll("[data-wxrf]").forEach(b => b.classList.add("on")); wxrfMsg(ic, "Checking for a newer METAR and ATIS…");
+  delete METC[ic]; delete WHC["metar" + ic]; WXRF.gen++; WXRF.on = true;
+  try {
+    const box = document.getElementById("mtbox"), jobs = [];
+    if (box) jobs.push(loadMet(A)); // fills the open view in place
+    WXRF_KEYS.filter(k => k === "met" || !tileOff(k)).forEach(k => { const f = (WXL.find(w => w[0] === k) || [])[1]; if (f && (k === "met" || document.getElementById("ans-" + k))) { const j = f(A, true).then(v => { if (tok === ansTok && v) setAns(k, v); }).catch(() => {}); if (k === "met") jobs.push(j); } }); // only METAR & ATIS hold the spinner; the others redraw when they're ready
+    await Promise.all(jobs.map(j => Promise.resolve(j).catch(() => {})));
+  } finally { WXRF.on = false; WXRF.busy = false; }
+  WXRF.at[ic] = Date.now(); document.querySelectorAll("[data-wxrf]").forEach(b => b.classList.remove("on"));
+  const after = WXRF.obs[ic] || 0;
+  wxrfMsg(ic, after > before ? "Updated just now · newer report" : "Checked just now · no newer report yet");
+}
+function wxrfMsg(ic, t) { document.querySelectorAll(`[data-wxrft="${ic}"]`).forEach(e => { e.textContent = t; }); }
+// capture phase: the icon sits inside the tile's button, so stop the tap here before it opens or closes the tile
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-wxrf]"); if (!b) return; e.preventDefault(); e.stopImmediatePropagation(); wxRefresh(); }, true);
+document.addEventListener("keydown", e => { if (e.key !== "Enter" && e.key !== " ") return; const b = e.target.closest && e.target.closest("span[data-wxrf]"); if (!b) return; e.preventDefault(); e.stopImmediatePropagation(); wxRefresh(); }, true);
+// keep "Checked 3 min ago" honest while the view is open
+setInterval(() => { if (WXRF.busy) return; document.querySelectorAll("[data-wxrft]").forEach(e => { if (/^Checked \d|^Checked just now$/.test(e.textContent)) e.textContent = `Checked ${wxrfAgo(e.dataset.wxrft)}`; }); }, 3e4);
 async function loadMet(A, sum) {
   if (A.world && !(typeof HELPER_URL === "string" && HELPER_URL)) return worldOnly("met", sum, A);
   const box = () => document.getElementById("mtbox");
   try {
-    const [M0, tz, DA] = await Promise.all([metGet(A), tzOfA(A), datisGet(A)]), ic = icaoOfA(A);
+    WXRF.A = A; const [M0, tz, DA] = await Promise.all([metGet(A), tzOfA(A), datisGet(A)]), ic = icaoOfA(A); if (!WXRF.at[ic] || WXRF.on) WXRF.at[ic] = Date.now();
     const AT = atisInfo(A), atL = AT.line ? `<br>${esc(AT.line)}` : "", atS = AT.rows.length ? `<div class="wxsec">GETTING THE ATIS · FREQUENCIES</div>${KV(AT.rows)}${AT.dat ? `<div class="cap">D-ATIS: digital ATIS, also sent to the aircraft by datalink (ACARS).</div>` : ""}<div class="links" style="margin-top:8px"><a href="https://www.liveatc.net/search/?icao=${encodeURIComponent(ic)}" target="_blank" rel="noopener">Listen on LiveATC ›</a></div>` : "";
-    if (!M0) { if (sum) return { t: "No report nearby", c: "n", h: `<div class="sunb"><span class="chip n">No report nearby</span></div>` }; if (box()) box().innerHTML = SB("n", "NO RECENT REPORT", `No weather report from ${esc(ic)} or a station within 30 NM in the last 3 hours.`) + atS; return; }
-    const o = M0.now, g = o.g, k = catOf(g), r0 = M0.obs[0], fT = d => d.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }), old = Date.now() - o.at > 90 * 6e4;
+    if (!M0) { if (sum) return { t: "No report nearby", c: "n", h: `<div class="sunb"><span class="chip n">No report nearby</span></div>` }; if (box()) box().innerHTML = wxrfRow(ic) + SB("n", "NO RECENT REPORT", `No weather report from ${esc(ic)} or a station within 30 NM in the last 3 hours.`) + atS; return; }
+    const o = M0.now, g = o.g, k = catOf(g), r0 = M0.obs[0], _o = (WXRF.obs[ic] = Math.max(WXRF.obs[ic] || 0, +o.at)), fT = d => d.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }), old = Date.now() - o.at > 90 * 6e4;
     const where = M0.st !== ic ? `at ${esc(M0.st)}, ${Math.round(M0.dist)} NM away` : "";
     if (sum) { const chipT = [VCN[k], g.vis != null ? dVis(g) : "", skyCode(g)].filter(Boolean).join(" · ");
       const mk = [["Wind", dWind(g)], ["Visibility", dVis(g)], ["Sky", (t => t.charAt(0).toUpperCase() + t.slice(1))(dSky(g))], dWx(g) ? ["Weather", dWx(g)] : null, ["Temp / dew", g.t != null ? `${g.t}° / ${g.td != null ? g.td + "°" : "—"}C` : "—"], ["Altimeter", g.alt ? g.alt.toFixed(2) : "—"]].filter(Boolean);
       const N = AT.now ? `<div class="mtat"><span class="ico">🎧</span><span><b>Now: ${esc(AT.now.a)}</b>${AT.now.b ? `<br><span>${esc(AT.now.b)}</span>` : ""}${AT.now.ph ? `<br><span class="nw">Phone ${esc(AT.now.ph)}</span>` : ""}</span></div>` : "";
       const bL = rwyWindBest(A, g);
-      return { t: chipT, c: old ? "a" : CATCH[k] === "lf" || (bL && bL.lv === "r") ? "r" : bL && bL.lv === "a" && CATCH[k] === "g" ? "a" : CATCH[k], h: `<div class="sunb">${metCoverB2(A, g, k)}<div class="sbl">${old ? '<b class="sbg">' : ""}Observed ${esc(fT(o.at))} (${esc(ago(o.at))})${old ? "</b>" : ""}${where ? ` · ${where}` : ""}</div>${datisCover(DA, o.at, fT, AT)}</div>` }; }
+      return { t: chipT, c: old ? "a" : CATCH[k] === "lf" || (bL && bL.lv === "r") ? "r" : bL && bL.lv === "a" && CATCH[k] === "g" ? "a" : CATCH[k], h: `<div class="sunb">${metCoverB2(A, g, k)}<div class="sbl">${old ? '<b class="sbg">' : ""}Observed ${esc(fT(o.at))} (${esc(ago(o.at))})${old ? "</b>" : ""}${where ? ` · ${where}` : ""}${wxrfBtn(ic)}</div>${datisCover(DA, o.at, fT, AT)}</div>` }; }
     const e = A.e, sp = g.t != null && g.td != null ? g.t - g.td : null;
     const pa = g.alt && e != null ? Math.round(e + (29.92 - g.alt) * 1000) : null, da = pa != null && g.t != null ? Math.round((pa + 120 * (g.t - (15 - 2 * e / 1000))) / 100) * 100 : null;
     const st = `<div class="sbn ${CATCH[k] === "lf" ? "r" : CATCH[k] === "i" ? "i" : CATCH[k]}"><span class="kl">${where ? "NEAREST REPORT " + where.toUpperCase() : esc(ic)} · OBSERVED ${esc(fT(o.at).toUpperCase())} (${esc(ago(o.at).toUpperCase())})</span><span class="big">${VCN[k]}${dWx(g) ? ": " + esc(dWx(g).toUpperCase()) : ""}</span></div>`; // wind/vis/sky line dropped: the boxes right below repeat it (Steven 2026-12-11)
@@ -2632,7 +2677,7 @@ async function loadMet(A, sum) {
     const rows = M0.obs.filter(x => Date.now() - x.at < 6 * 36e5).slice(0, 7).map(x => { const c = catOf(x.g); return `<tr><td><b>${esc(fT(x.at))}</b></td><td>${wxCat(c)}</td><td>${esc(dWind(x.g))}</td><td>${esc(dVis(x.g))}</td><td>${esc(dSky(x.g))}${dWx(x.g) ? `<div class="meta">${esc(dWx(x.g))}</div>` : ""}</td><td>${x.g.t != null ? x.g.t + "°/" + x.g.td + "°" : "—"}</td></tr>`; });
     const vq = vrefAdd(g, true), vOn = PREF.vref !== false;
     const vr = `<div class="vrsw"><label class="cfgsw"><span>VREF wind additive<small>${vq ? `${vOn ? "" : "Off · "}+${vq.n} kt now${vq.max ? " (max)" : ""}: ${esc(vq.why)}${vq.n <= 5 ? ". The +5 minimum covers it, so the METAR tile shows no tag" : ""}` : "No wind reported"}. Half the steady wind plus the full gust increment, at most +20 kt; shown on the tile only above the +5 minimum. Turn off if it doesn't apply to your aircraft.</small></span><input type="checkbox" id="vrefSw"${vOn ? " checked" : ""}><i></i></label></div>`;
-    if (box()) box().innerHTML = st + kv + vr + F.join("") + datisFull(DA, fT) + atS + `<div class="wxsec">LATEST METAR IN THE NWS FEED · ${esc(fT(r0.at).toUpperCase())}</div><div class="rawx">${esc(r0.raw)}</div>${rows.length > 1 ? `<div class="wxsec">LAST 6 HOURS · LOCAL TIME</div><div class="tw">${tbl(["Time", "Category", "Wind", "Visibility", "Sky", "Temp/dew °C"], rows)}</div>` : ""}`
+    if (box()) box().innerHTML = wxrfRow(ic) + st + kv + vr + F.join("") + datisFull(DA, fT) + atS + `<div class="wxsec">LATEST METAR IN THE NWS FEED · ${esc(fT(r0.at).toUpperCase())}</div><div class="rawx">${esc(r0.raw)}</div>${rows.length > 1 ? `<div class="wxsec">LAST 6 HOURS · LOCAL TIME</div><div class="tw">${tbl(["Time", "Category", "Wind", "Visibility", "Sky", "Temp/dew °C"], rows)}</div>` : ""}`
       + `<div class="cap">From the National Weather Service observation feed (${esc(M0.st)}). Category uses ceiling and visibility: VFR over 3,000 ft and 5 SM; MVFR 1,000–3,000 ft or 3–5 SM; IFR 500 to under 1,000 ft or 1 to under 3 SM; LIFR below 500 ft or 1 SM. Wind direction is true. Density altitude is worked out from the field elevation, altimeter and temperature. Guidance only.</div>`;
     const vs = document.getElementById("vrefSw"); if (vs) vs.addEventListener("change", () => { PREF.vref = vs.checked; prefSave(); loadMet(A); loadMet(A, true).then(r => { if (r) setAns("met", r); }).catch(() => {}); });
   } catch (e) { if (sum) return null; if (box()) box().innerHTML = SB("n", "REPORT NOT AVAILABLE HERE", "The METAR loads on the website version of this tool, and couldn't load here. Use the links below."); }
