@@ -798,6 +798,126 @@ def add_registry():
         with open(os.path.join(d, k + ".json"), "w") as f: json.dump({nn: [remap[v[0]], v[1]] for nn, v in sh.items()}, f, separators=(",", ":"))
     print(f"registry: {n} aircraft, {len(used)} models, {len(S)} files -> reg/")
 
+# ---- Non-U.S. registrations (Steven 2026-12-11: "as many tails as possible") -> wreg/m.json + wreg/<2 chars>.json ----
+# Official bulk registers first (Transport Canada, CASA Australia, ANAC Brazil), then the OpenSky aircraft database as a
+# crowd-sourced fallback. Kept: registration, maker, model, ICAO type, engine kind/count, year. No owner data.
+# Key = registration upper-case with dashes/spaces removed (C-FABC -> CFABC). N-registered aircraft stay in reg/ (FAA).
+WREG_SRC = ["Transport Canada register", "CASA Australia register", "ANAC Brazil register", "OpenSky aircraft database (crowd-sourced)"]
+CA_URL = "https://wwwapps.tc.gc.ca/Saf-Sec-Sur/2/CCARCS-RIACC/download/ccarcsdb.zip"
+AU_URL = "https://services.casa.gov.au/CSV/acrftreg.csv"
+BR_URL = "https://sistemas.anac.gov.br/dadosabertos/Aeronaves/RAB/Historico_RAB/{ym}.csv"
+OS_URLS = ["https://s3.opensky-network.org/data-samples/metadata/aircraft-database-complete-{ym}.csv", "https://s3.opensky-network.org/data-samples/metadata/aircraftDatabase.csv"]
+def _wkind(*txt):
+    """J jet, T turboprop/turboshaft, P piston, E electric, '' unknown. Accepts ICAO class (L2J) or engine words."""
+    for t in txt:
+        u = str(t or "").upper().strip()
+        if not u: continue
+        if re.fullmatch(r"[LSAHGTW][1-8C][JTPE]", u): return u[2]
+        if re.search(r"FAN|JET|JATO", u): return "J"
+        if re.search(r"PROP|SHAFT|TURBO|TURBINA|TURBO-HELICE|TURBOELICE|TURBOÉLICE", u): return "T"
+        if re.search(r"PISTON|PISTÃO|PISTAO|RECIP|ALTERNATIVO|CONVENCIONAL", u): return "P"
+        if re.search(r"ELECTRIC|ELÉTRICO|ELETRICO", u): return "E"
+    return ""
+def _wyear(v):
+    m = re.search(r"(19[0-9]{2}|20[0-9]{2})", str(v or "")); return int(m.group(1)) if m else 0
+def _wcol(H, *cands, avoid=()):
+    """first header whose normalized name equals, then contains, one of cands (and none of avoid)"""
+    N = [re.sub(r"[^a-z0-9]", "", h.lower()) for h in H]
+    for c in cands:
+        for i, h in enumerate(N):
+            if h == c: return i
+    for c in cands:
+        for i, h in enumerate(N):
+            if c in h and not any(a in h for a in avoid): return i
+    return None
+def _wcsv(raw, delim=None, skip=0):
+    if raw.startswith(b"\xef\xbb\xbf"): raw = raw[3:]
+    try: t = raw.decode("utf-8")
+    except UnicodeDecodeError: t = raw.decode("latin-1")
+    L = t.replace("\0", "").splitlines()[skip:]
+    if not L: return [], iter(())
+    first = L[0]
+    if delim is None: delim = max([",", ";", "\t", "|"], key=first.count)
+    q = "'" if first.count("'") > first.count('"') else '"'
+    R = csv.reader(L, delimiter=delim, quotechar=q)
+    return [h.strip().strip("'\"") for h in next(R)], R
+def add_world_registry():
+    M, MI, S, cnt = [], {}, {}, {}
+    def put(reg, mfr, model, tc, kind, ne, yr, src, prefix=""):
+        k = re.sub(r"[^A-Z0-9]", "", (prefix + str(reg or "")).upper())
+        if len(k) < 3 or re.fullmatch(r"N[1-9][0-9A-Z]{0,4}", k): return  # U.S. aircraft come from the FAA file
+        mfr, model, tc = str(mfr or "").strip()[:40], str(model or "").strip()[:40], str(tc or "").strip().upper()[:4]
+        if not (model or tc): return
+        sh = S.setdefault(k[:2], {})
+        if k in sh and sh[k][2] <= src: return  # an official register wins over OpenSky; the first row wins
+        key = (mfr.upper(), model.upper(), tc, kind, ne)
+        if key not in MI: MI[key] = len(M); M.append([mfr, model, tc, kind, ne])
+        if k not in sh: cnt[src] = cnt.get(src, 0) + 1
+        sh[k] = [MI[key], yr, src]
+    # Transport Canada: carscurr.txt, no prefix in the mark (4 letters -> C-xxxx, 3 letters -> CF-xxx)
+    try:
+        z = zipfile.ZipFile(io.BytesIO(get(CA_URL))); nm = next(x for x in z.namelist() if x.lower().startswith("carscurr"))
+        H, R = _wcsv(z.read(nm), ","); n0 = cnt.get(0, 0)
+        for r in R:
+            if len(r) < 32: continue
+            m = r[0].strip().upper()
+            if not re.fullmatch(r"[A-Z]{3,4}", m): continue
+            put(m, r[3], r[4], "", _wkind(r[15]), int(r[17]) if r[17].strip().isdigit() else 0, _wyear(r[31]), 0, "CF" if len(m) == 3 else "C")
+        print(f"world registry: Transport Canada {cnt.get(0, 0) - n0} aircraft (header {H[:6]})")
+    except Exception as e: print("world registry: Transport Canada skipped:", e)
+    # CASA Australia: acrftreg.csv, marks without VH
+    try:
+        H, R = _wcsv(get(AU_URL)); print("world registry: CASA columns", H)
+        cm, cf, cmo, ct, cn, ce, cy = _wcol(H, "mark"), _wcol(H, "manu", "manufacturer", avoid=("eng", "prop", "date")), _wcol(H, "model", avoid=("eng", "prop")), _wcol(H, "icaotypedesig", "icaotype"), _wcol(H, "engnum", "noengines", "numberofengines"), _wcol(H, "engtype", "enginetype", "engtyp"), _wcol(H, "yearmanu", "yearofmanufacture", "manuyear", "yearbuilt")
+        if cm is None or (cmo is None and ct is None): raise RuntimeError(f"columns not found: {H}")
+        g = lambda r, i: r[i] if i is not None and i < len(r) else ""
+        for r in R:
+            m = g(r, cm).strip().upper().replace("VH-", "")
+            if re.fullmatch(r"[A-Z0-9]{3}", m): put(m, g(r, cf), g(r, cmo), g(r, ct), _wkind(g(r, ce)), int(g(r, cn)) if g(r, cn).strip().isdigit() else 0, _wyear(g(r, cy)), 1, "VH")
+        print(f"world registry: CASA {cnt.get(1, 0)} aircraft")
+    except Exception as e: print("world registry: CASA skipped:", e)
+    # ANAC Brazil: monthly RAB file, ';' separated, first line is a title
+    try:
+        d = datetime.date.today().replace(day=1); raw = None
+        for _ in range(4):
+            try: raw = get(BR_URL.format(ym=d.strftime("%Y-%m"))); break
+            except Exception: d = (d - datetime.timedelta(days=1)).replace(day=1)
+        if not raw: raise RuntimeError("no monthly file in the last 4 months")
+        H, R = _wcsv(raw, ";", 1); print("world registry: ANAC columns", H)
+        cm, cf, cmo, ct, cn, ce, cy, cc = _wcol(H, "marca", "matricula"), _wcol(H, "nmfabricante", "fabricante"), _wcol(H, "dsmodelo", "modelo", avoid=("motor",)), _wcol(H, "cdtipoicao", "tipoicao", "icao"), _wcol(H, "qtmotor", "nrmotor", "motores"), _wcol(H, "tpmotor", "tipomotor"), _wcol(H, "nrano", "anofabricacao", "ano"), _wcol(H, "cdcls", "cls", "classe")
+        if cm is None: raise RuntimeError(f"columns not found: {H}")
+        g = lambda r, i: r[i] if i is not None and i < len(r) else ""
+        for r in R: put(g(r, cm), g(r, cf), g(r, cmo), g(r, ct), _wkind(g(r, cc), g(r, ce)), int(g(r, cn)) if g(r, cn).strip().isdigit() else 0, _wyear(g(r, cy)), 2)
+        print(f"world registry: ANAC {cnt.get(2, 0)} aircraft ({d:%Y-%m})")
+    except Exception as e: print("world registry: ANAC skipped:", e)
+    # OpenSky (crowd-sourced, CC BY-SA per OpenSky's terms): newest complete monthly dump, else the daily file
+    try:
+        raw, used = None, ""
+        d = datetime.date.today().replace(day=1)
+        for _ in range(30):
+            u = OS_URLS[0].format(ym=d.strftime("%Y-%m"))
+            try: raw = get(u); used = u; break
+            except Exception: d = (d - datetime.timedelta(days=1)).replace(day=1)
+        if not raw: raw = get(OS_URLS[1]); used = OS_URLS[1]
+        H, R = _wcsv(raw, ","); print("world registry: OpenSky", used, "columns", H[:12])
+        cr, cf, cmo, ct, cc, cb = _wcol(H, "registration"), _wcol(H, "manufacturername"), _wcol(H, "model"), _wcol(H, "typecode"), _wcol(H, "icaoaircraftclass", "icaoaircrafttype"), _wcol(H, "built")
+        if cr is None: raise RuntimeError(f"columns not found: {H}")
+        g = lambda r, i: r[i].strip().strip("'") if i is not None and i < len(r) else ""
+        for r in R:
+            cl = g(r, cc); put(g(r, cr), g(r, cf), g(r, cmo), g(r, ct), _wkind(cl), int(cl[1]) if re.fullmatch(r"[A-Z][1-8][A-Z]", cl) else 0, _wyear(g(r, cb)), 3)
+        print(f"world registry: OpenSky {cnt.get(3, 0)} aircraft")
+    except Exception as e: print("world registry: OpenSky skipped:", e)
+    if sum(cnt.values()) < int(os.environ.get("WREG_MIN", "1000")): raise RuntimeError(f"only {sum(cnt.values())} aircraft read")
+    d = os.path.join(HERE, "wreg"); os.makedirs(d, exist_ok=True)
+    for f in os.listdir(d):
+        if f.endswith(".json"): os.remove(os.path.join(d, f))
+    with open(os.path.join(d, "m.json"), "w") as f: json.dump({"asOf": datetime.date.today().isoformat(), "src": WREG_SRC, "m": M}, f, separators=(",", ":"))
+    big = 0
+    for k, sh in S.items():
+        with open(os.path.join(d, k + ".json"), "w") as f: json.dump(sh, f, separators=(",", ":"))
+        big = max(big, os.path.getsize(os.path.join(d, k + ".json")))
+    print(f"world registry: {sum(cnt.values())} aircraft, {len(M)} models, {len(S)} files (largest {big // 1024} KB) -> wreg/  by source {cnt}")
+
 ACD_URL = "https://www.faa.gov/airports/engineering/aircraft_char_database/aircraft_data"
 def add_acd():
     """FAA Aircraft Characteristics Database (public, AC 150/5300-13) -> acd.json: generic numbers per model for the page's
@@ -1034,8 +1154,19 @@ def get4(url):
         try: return get(url)
         finally: socket.getaddrinfo = orig
 
+WORKER_URL = "https://airport-eval-wx.steven-f5b.workers.dev"
+def trauma_get(url):
+    """NASA's server is unreachable from GitHub's runners (2026-12-11), so after a direct try this asks Steven's Cloudflare Worker
+    (/trauma route) to fetch the same ArcGIS page. The Worker only answers requests that carry the site's Origin."""
+    try: return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=40).read()
+    except Exception as e:
+        rest = url[len(TRAUMA_URL) + 1:]; path, _, qs = rest.partition("?")
+        wu = f"{WORKER_URL}/trauma?p={urllib.parse.quote(path, safe='/')}" + (f"&{qs}" if qs else "")
+        print("  NASA direct failed (", e, ") -> via Worker", wu[:90])
+        return urllib.request.urlopen(urllib.request.Request(wu, headers={**UA, "Origin": "https://code450com.github.io"}), timeout=120).read()
+
 def add_trauma():
-    get = get4
+    get = trauma_get
     lay = json.loads(get(TRAUMA_URL + "/layers?f=json").decode("utf-8", "ignore"))
     hid = next((l["id"] for l in lay.get("layers", []) if "HOSPITAL" in l.get("name", "").upper()), 0)
     out, off = [], 0
@@ -1093,6 +1224,8 @@ if __name__ == "__main__":
     except Exception as e: print("reg/ not rebuilt:", e)
     try: add_acd()
     except Exception as e: print("acd.json not rebuilt:", e)
+    try: add_world_registry()
+    except Exception as e: print("wreg/ not rebuilt:", e)
     out = os.path.join(HERE, "data.js")
     with open(out, "w") as f:
         f.write("window.G5DATA=" + json.dumps(data, separators=(",", ":")) + ";\n")
