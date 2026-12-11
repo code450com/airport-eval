@@ -9888,7 +9888,7 @@ html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 
     return h; }
   window.crdParse = parse;
   window.crdOpen = () => { const S = (() => { try { return JSON.parse(localStorage.getItem("crdLast") || "{}"); } catch (x) { return {}; } })();
-    window.xpShow("COORDINATES", `<div class="crdin"><label>Position or airport<input data-crd="a" value="${e(S.a || "")}" placeholder="Paste any format" autocomplete="off" spellcheck="false"></label><label>Second point (optional, for distance and bearing)<input data-crd="b" value="${e(S.b || "")}" placeholder="e.g. 5250N or EINN" autocomplete="off" spellcheck="false"></label></div><div data-crdo></div><p class="meta">Formats from the ICAO flight plan and ARINC 424 naming (NAV CANADA AIC 23/15 for half degrees). Great circle on a sphere, true courses. Check against your FMS.</p>`, B => {
+    window.xpShow("COORDINATES", `<div class="crdin"><label>Position or airport<input data-crd="a" value="${e(S.a || "")}" placeholder="Paste any format" autocomplete="off" spellcheck="false"></label><label>Second point (optional, for distance and bearing)<input data-crd="b" value="${e(S.b || "")}" placeholder="e.g. 5250N or EINN" autocomplete="off" spellcheck="false"></label></div><div data-crdo></div><p class="meta">Formats from the ICAO flight plan and ARINC 424 naming (NAV CANADA AIC 23/15 for half degrees). Great circle on a sphere, true courses. Check against your FMS. Not for navigation.</p>`, B => {
       const ia = B.querySelector('[data-crd="a"]'), ib = B.querySelector('[data-crd="b"]'), o = B.querySelector("[data-crdo]");
       const upd = () => { const a = parse(ia.value), b = ib.value.trim() ? parse(ib.value) : null;
         if (!window.G5W && [ia.value, ib.value].some(v => /^\s*[A-Z]{4}\s*$/i.test(v)) && (!a || (ib.value.trim() && !b))) needWorld(upd); ia.classList.toggle("bad", !!ia.value.trim() && !a); ib.classList.toggle("bad", !!ib.value.trim() && !b);
@@ -9899,6 +9899,15 @@ html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 
 })();
 </script>
 <style>.crdin label{display:block;font-size:.8125rem;font-weight:700;color:var(--navy);margin-bottom:8px}.crdin input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;font:1rem ui-monospace,Menlo,monospace;border:1px solid #c9d3de;border-radius:9px}.crdin input.bad{border-color:#c62828}.crdsrc{font-size:.8125rem;color:#5b6b7b;margin:4px 0}.crdt{width:100%;border-collapse:collapse}.crdt th{background:none!important;text-transform:none;letter-spacing:0;vertical-align:top;text-align:left;font-size:.75rem;color:#5b6b7b;font-weight:700;padding:6px 6px 6px 0;width:34%}.crdt td{padding:6px 0;border-top:1px solid #eef1f4}.crdt td code{font-size:.9375rem;word-break:break-word}.crdt td:last-child{text-align:right;width:1%;white-space:nowrap}@media (max-width:600px){.crdt th{display:block;width:auto;padding:8px 0 0}.crdt td{display:inline-block;border:0;padding:2px 0 6px}.crdt td:first-of-type{width:calc(100% - 70px)}.crdt tr{display:block;border-top:1px solid #eef1f4}}.crdd{background:#f3f6f9;border-radius:10px;padding:10px;margin-top:6px}</style>
+<script>
+// "Not for navigation" (Steven, 2026-12-11): a small muted caption under each drawn map or diagram, and a corner note on the Leaflet maps. Footer already says it once.
+(() => { const AFTER = ".mzsvg, .hspd, svg.odsvg, svg.lrmap, svg.pfsvg, svg.rpmap", C = '<div class="nfn">Not for navigation</div>';
+  const run = () => { q = 0;
+    document.querySelectorAll(AFTER).forEach(el => { if (el.closest(".ckb")) return; const n = el.nextElementSibling; if (n && n.classList.contains("nfn")) return; el.insertAdjacentHTML("afterend", C); });
+    document.querySelectorAll(".leaflet-container").forEach(m => { if (!m.querySelector(":scope > .nfnl")) m.insertAdjacentHTML("beforeend", '<div class="nfnl">Not for navigation</div>'); }); };
+  let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(document.body, { childList: true, subtree: true }); run(); })();
+</script>
+<style>.nfn{font-size:.6875rem;color:#7a8794;text-align:right;margin:2px 2px 4px;letter-spacing:.02em}.nfnl{position:absolute;left:6px;bottom:4px;z-index:800;pointer-events:none;font-size:.625rem;color:#4a5866;background:rgba(255,255,255,.75);border-radius:4px;padding:1px 5px}@media print{.nfn{color:#555}}</style>
 <script>
 // One standard "opens to more" tab (Steven, 2026-12-11): every control that expands gets the tile's ⌄ tab; it flips to ⌃ (navy) when open.
 (() => { const SEL = 'button[aria-expanded],[role="button"][aria-expanded],summary,[data-brief],[data-ral]', SKIP = '.ckb,.ckx,#hbar,#hmenu,.ttl,.rgtabs,svg,.tour,#tour';
