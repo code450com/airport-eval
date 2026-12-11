@@ -906,9 +906,13 @@ def build(zbytes, cyc, nxt):
     ends = {}
     for r in rows(z, "APT_RWY_END.csv"):
         rnd = lambda v, d: (round(num(v), d) if num(v) is not None else None)
+        if not ends: print("runway end columns found:", {k: k in r for k in ("TKOF_DIST_AVBL", "ACLT_STOP_DIST_AVBL", "TDZ_ELEV", "LAHSO_ALD")})
         e = [r["RWY_END_ID"], rnd(r["LAT_DECIMAL"], 4), rnd(r["LONG_DECIMAL"], 4),
              rnd(r["RWY_END_ELEV"], 0), rnd(r["TKOF_RUN_AVBL"], 0), rnd(r["LNDG_DIST_AVBL"], 0), rnd(r["DISPLACED_THR_LEN"], 0),
-             rnd(r["RWY_GRAD"], 1), r["RWY_GRAD_DIRECTION"].strip()]
+             rnd(r["RWY_GRAD"], 1), r["RWY_GRAD_DIRECTION"].strip(),
+             # runway detail window (Steven 2026-12-11): TODA, ASDA, touchdown zone elevation, LAHSO distance.
+             # Column names not verified against the live file; .get() keeps the build going if one is missing.
+             rnd(r.get("TKOF_DIST_AVBL", ""), 0), rnd(r.get("ACLT_STOP_DIST_AVBL", ""), 0), rnd(r.get("TDZ_ELEV", ""), 0), rnd(r.get("LAHSO_ALD", ""), 0)]
         e = [int(v) if isinstance(v, float) and v == int(v) and i > 2 else v for i, v in enumerate(e)]
         while e and e[-1] in (None, "", 0): e.pop()                     # trim empty tail
         ends.setdefault((r["ARPT_ID"], r["RWY_ID"]), []).append(e)
