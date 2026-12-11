@@ -1019,7 +1019,19 @@ def add_enroute():
 
 # ---- trauma centers (Steven 2026-12-10, T1-T4): HIFLD Open Hospitals TRAUMA field; HIFLD Open went offline 2025-08-26, so read the NASA NCCS mirror -> trauma.js ----
 TRAUMA_URL = "https://maps.nccs.nasa.gov/mapping/rest/services/hifld_open/public_health/MapServer"
+def get4(url):
+    # the GitHub runner got "[Errno 101] Network is unreachable" from the NASA host (2026-12-11): retry over IPv4 only
+    try: return get(url)
+    except Exception as e:
+        print("  retrying over IPv4:", url[:80], e)
+        import socket
+        orig = socket.getaddrinfo
+        socket.getaddrinfo = lambda *a, **k: [x for x in orig(*a, **k) if x[0] == socket.AF_INET] or orig(*a, **k)
+        try: return get(url)
+        finally: socket.getaddrinfo = orig
+
 def add_trauma():
+    get = get4
     lay = json.loads(get(TRAUMA_URL + "/layers?f=json").decode("utf-8", "ignore"))
     hid = next((l["id"] for l in lay.get("layers", []) if "HOSPITAL" in l.get("name", "").upper()), 0)
     out, off = [], 0
