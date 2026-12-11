@@ -6213,6 +6213,18 @@ $('[data-cat="wx"] .ckgrid').insertAdjacentHTML("beforeend", tileHtml("wxa"));
   const alt = $('[data-check="alt"]'); if (alt) alt.insertAdjacentHTML("afterend", tileHtml("fal") + tileHtml("tal")); else $('[data-cat="ap"] .ckgrid').insertAdjacentHTML("beforeend", tileHtml("fal") + tileHtml("tal")); }
 Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventListener("click", e => { if (e.target.closest("select, input")) return; toggleCheck(k); }); });
 
+// N1 swipe (Steven 2026-12-11): in an opened group tile, swipe left/right to move to the next/previous tab.
+// Not on maps, diagrams, charts, plates, inputs or anything that scrolls sideways; the airport-header swipe is separate.
+{ const NOSW = '.leaflet-container,svg,canvas,iframe,input,textarea,select,video,.mzsvg,.mm,.dgm,.rgtabs,[data-noswipe]';
+  const scrollsX = el => { for (let e = el; e && e !== outEl; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2) { const ox = getComputedStyle(e).overflowX; if (ox === "auto" || ox === "scroll") return true; } } return false; };
+  let sx = 0, sy = 0, st = 0, ok = false;
+  outEl.addEventListener("touchstart", e => { ok = false; if (e.touches.length !== 1 || !openK || !rgOf(openK) || rgTabs.hidden) return; const t = e.target; if (t.closest && t.closest(NOSW)) return; if (scrollsX(t)) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); ok = true; }, { passive: true });
+  outEl.addEventListener("touchend", e => { if (!ok) return; ok = false; const p = e.changedTouches[0], dx = p.clientX - sx, dy = p.clientY - sy;
+    if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.5 || Date.now() - st > 800) return; if (window.getSelection && String(window.getSelection()).length) return;
+    const G = rgOf(openK); if (!G) return; const V = rgVis(G).map(v => v[0]), i = V.indexOf(openK), j = i + (dx < 0 ? 1 : -1); if (i < 0 || j < 0 || j >= V.length) return;
+    rgSwitch(V[j], rgTabs); setTimeout(() => { const b = rgTabs.querySelector('[aria-selected="true"]'); if (b && rgTabs.scrollWidth > rgTabs.clientWidth) rgTabs.scrollTo({ left: Math.max(0, b.offsetLeft - 24), behavior: "smooth" }); }, 60); }, { passive: true });
+  outEl.addEventListener("touchcancel", () => { ok = false; }, { passive: true }); }
 // R1 + A1: group covers; the tiles stay in the DOM, hidden by class (not [hidden], so Analysis still reads their dots)
 { const grid = $("#rtsec .ckgrid"), CK = checksEl, cov = G => `<button type="button" class="ckb rgb${G.id[0] === "a" ? " agb" : ""}" data-rg="${G.id}" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(G.n)}</span><span class="cks">${esc(G.s)}</span><span class="rgch"></span><span class="cka"></span><span class="ckx">Show ▾</span></button>`;
   const lastCov = new Map(), RGSEL = {};
@@ -6224,7 +6236,7 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
   const sync = () => RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (!B) return; const V = rgVis(G); B.classList.toggle("tile-off", !V.length); let worst = null, wr = -1;
     if (openK && rgOf(openK) === G && V.some(v => v[0] === openK)) RGSEL[G.id] = openK;
     const sel = RGSEL[G.id] && V.some(v => v[0] === RGSEL[G.id]) ? RGSEL[G.id] : G.cov && V.some(v => v[0] === G.cov) ? G.cov : null;
-    const chH = V.length > 1 ? V.map(([x, l]) => { const c = dotOf(x); if ((RANK[c] ?? -1) > wr) { wr = RANK[c] ?? -1; worst = x; } return `<span data-rgt="${x}"${x === sel ? ' class="on"' : ""}><i class="dot${c ? " " + c : ""}"></i>${esc(l)}</span>`; }).join("") : "";
+    const chH = V.length > 1 ? V.map(([x, l]) => { const c = dotOf(x); if ((RANK[c] ?? -1) > wr) { wr = RANK[c] ?? -1; worst = x; } return `<span data-rgt="${x}"${c === "a" || c === "r" ? ' class="hot"' : ""}><i class="dot${c ? " " + c : ""}"></i>${esc(l)}</span>`; }).join("") : "";
     setH(B.querySelector(".rgch"), chH); if (V.length === 1) worst = V[0][0]; const c = worst ? dotOf(worst) : ""; const dc = "dot" + (c ? " " + c : ""), dd = B.querySelector(".ckt .dot"); if (dd.className !== dc) dd.className = dc;
     const cv = sel && document.getElementById("ans-" + sel), a = cv || (worst && document.getElementById("ans-" + worst)); const ld = !!(a && !a.innerHTML.trim() && cv); ckaSwap(B, a ? (a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : cv ? `<span class="meta">Loading…</span>` : "") : "", ld); });
   function setH(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; } }
@@ -9882,7 +9894,21 @@ html body .mm.fs{align-items:stretch;grid-template-columns:none}html body .mm.fs
 .leaflet-tooltip.lfl-lbl.lblx{opacity:0!important;pointer-events:none}.leaflet-tooltip.lfl-lbl{transition:opacity .18s ease}
 @media (prefers-reduced-motion:reduce){.leaflet-tooltip.lfl-lbl{transition:none}}
 /* Opened tile extends in place (Steven 2026-12-11): no repeated title, chips or "Hide this tile"; the cover chips switch tabs, the chevron opens and closes */
-html body #checks .ckins>.rgtabs{display:none!important}
+/* N1 (Steven 2026-12-11): cover chips become a status line (dots with words, not buttons; the whole cover opens the tile);
+   the sub-views sit inside the opened tile as one segmented row, and a sideways swipe moves between them */
+html body #checks .ckb.rgb .rgch{gap:3px 12px;margin:2px 0 6px;pointer-events:none}
+html body #checks .ckb.rgb .rgch span,html body #checks .ckb.rgb .rgch span.on{position:static;min-height:0;padding:0;border:0!important;border-radius:0;background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none;font-size:.8125rem;font-weight:500;color:#5d6b7b;gap:5px;white-space:nowrap;cursor:inherit}
+html body #checks .ckb.rgb .rgch span::after{content:none}
+html body #checks .ckb.rgb .rgch .dot{width:8px;height:8px;box-shadow:none!important}
+html body #checks .ckb.rgb .rgch span.hot{color:#14202e;font-weight:700}
+html body #checks .ckins>.rgtabs{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0 10px;padding:3px;background:rgba(20,50,79,.07);border-radius:12px}
+html body #checks .ckins>.rgtabs[hidden]{display:none}
+html body #checks .ckins>.rgtabs button{flex:1 1 auto;justify-content:center;gap:6px;min-height:40px;padding:4px 10px;font-size:.8125rem;font-weight:700;color:var(--navy);background:none;border:0;border-radius:9px;box-shadow:none;transition:background-color var(--md) var(--me),box-shadow var(--md) var(--me)}
+html body #checks .ckins>.rgtabs button[aria-selected="true"]{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(20,50,79,.22)}
+html body #checks .ckins>.rgtabs .dot{width:8px;height:8px}
+@media (pointer:coarse),(min-width:1025px){html body #checks .ckins>.rgtabs button{min-height:44px}}
+@media (max-width:600px){html body #checks .ckins>.rgtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}html body #checks .ckins>.rgtabs button{flex:none;white-space:nowrap;font-size:.75rem}}
+@media (prefers-reduced-motion:reduce){html body #checks .ckins>.rgtabs button{transition:none}}
 html body #checks .ckins>.clbar{position:relative;background:none;color:var(--navy);box-shadow:none;margin:0;padding:4px 2px 0;min-height:0;justify-content:flex-end;border-radius:0}
 html body #checks .ckins>.clbar .clt,html body #checks .ckins>.clbar .clhd,html body #checks .ckins>.clbar .clb{display:none!important}
 html body #checks .ckins>.clbar .clinfo{color:var(--navy);margin:0}html body #checks .ckins>.clbar .clinfo.on{background:var(--navy);color:#fff}
