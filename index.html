@@ -2751,11 +2751,16 @@ async function loadTaf(A, sum) {
     const t0 = H[0].t.getTime(), NS = 48, slots = [...Array(NS).keys()].map(i => t0 + i * 36e5), HT = {}; H.forEach(h => HT[h.t.getTime()] = h);
     const NH = {}; if (NW) NW.T.H.forEach(h => NH[h.t] = h);
     const hrOf = ms => +new Date(ms).toLocaleString("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }) % 24;
+    // T2 scrub (Steven 2026-12-11): one readout line per hour, shown under the bars while you drag along them
+    const roG = g => { const c = ceilOf(g); return [g.ws != null ? KTW(g.wd, g.ws, g.wg) : "", c != null ? `ceiling ${fmt(c)} ft` : (g.cl || g.clr ? "no ceiling" : ""), g.vis != null ? dVis(g) : "", (g.wx || []).length ? dWx(g) : ""].filter(Boolean).join(" · "); };
+    const RO = slots.map(ms => { const h = HT[ms], n = NH[ms], z = String(new Date(ms).getUTCHours()).padStart(2, "0") + "00Z", tp = h ? P.G.filter(g => g.b && g.k !== "BECMG" && g.a <= h.t && h.t < g.b) : [];
+      return `<b>${esc(fH(new Date(ms)))} · ${z}</b>${h ? ` <span class="wxcat c${h.c}">${VCN[h.c]}</span>` : ""}<div><span class="trk">TAF</span> ${h ? esc(roG(h.st)) : "after the TAF ends"}</div>${tp.map(g => `<div><span class="trk">${esc(g.k)}</span> ${esc(roG(g.g) || "change")}</div>`).join("")}${n ? `<div><span class="trk n">NWS</span> ${n.cx ? "" : `<span class="wxcat c${n.cat}">${VCN[n.cat]}</span> `}${esc(tnLn(n))}</div>` : ""}`; });
     const ticks = slots.map(ms => { const hr = hrOf(ms); return `<span>${hr % 6 === 0 ? esc(fmtH(hr).replace(" AM", "a").replace(" PM", "p").replace("noon", "12p")) : ""}</span>`; }).join("");
     const endPct = Math.max(0, Math.min(100, (tE - t0) / 36e5 / NS * 100));
-    const bar = `<div class="wxsec">FORECAST BY HOUR · LOCAL TIME · NEXT 48 HOURS</div><div class="tnb"><b>TAF</b><div><div class="tbar">${slots.map(ms => { const h = HT[ms]; return h ? `<i class="c${h.c}" title="${esc(fH(h.t))}"></i>` : `<i class="x"></i>`; }).join("")}${fwBand(W, t0, t0 + NS * 36e5, 1)}</div>${H.some(h => h.tc != null) ? `<div class="tbar t2">${slots.map(ms => { const h = HT[ms]; return `<i class="${h && h.tc != null ? "c" + h.tc : "x"}"></i>`; }).join("")}${fwBand(W, t0, t0 + NS * 36e5)}</div>` : ""}</div>`
-      + (NW ? `<b class="n">NWS</b><div class="tbar nw">${slots.map(ms => { const h = NH[ms]; return h ? `<i class="${h.cx ? "cx" : "c" + h.cat}"></i>` : `<i class="x"></i>`; }).join("")}${fwBand(W, t0, t0 + NS * 36e5)}</div>` : "")
+    const tcur = `<b class="tcur" style="left:${(50 / NS).toFixed(2)}%"></b>`, bar = `<div class="wxsec">FORECAST BY HOUR · LOCAL TIME · NEXT 48 HOURS</div><div class="tnb" data-noswipe data-ro="${esc(JSON.stringify(RO))}"><b>TAF</b><div><div class="tbar">${slots.map(ms => { const h = HT[ms]; return h ? `<i class="c${h.c}" title="${esc(fH(h.t))}"></i>` : `<i class="x"></i>`; }).join("")}${fwBand(W, t0, t0 + NS * 36e5, 1)}${tcur}</div>${H.some(h => h.tc != null) ? `<div class="tbar t2">${slots.map(ms => { const h = HT[ms]; return `<i class="${h && h.tc != null ? "c" + h.tc : "x"}"></i>`; }).join("")}${fwBand(W, t0, t0 + NS * 36e5)}${tcur}</div>` : ""}</div>`
+      + (NW ? `<b class="n">NWS</b><div class="tbar nw">${slots.map(ms => { const h = NH[ms]; return h ? `<i class="${h.cx ? "cx" : "c" + h.cat}"></i>` : `<i class="x"></i>`; }).join("")}${fwBand(W, t0, t0 + NS * 36e5)}${tcur}</div>` : "")
       + `<span></span><div style="position:relative;padding-bottom:16px"><div class="tticks">${ticks}</div>${endPct < 100 ? `<span class="tnend" style="left:${endPct.toFixed(1)}%">TAF ends ${esc(fH(P.V[1]))}</span>` : ""}</div></div>`
+      + `<div class="tro" aria-live="polite"><div class="troh"><span>Drag along the bars to read any hour</span><button type="button" class="tron" hidden>Back to now</button></div><div class="trob">${RO[0]}</div></div>`
       + `<div class="coldkey"><span><i style="background:#7cc48a"></i>Cloud 3,000 ft+ and 5+ SM</span><span><i style="background:#7fa9de"></i>1,000–3,000 ft or 3–5 SM</span><span><i style="background:#e57b6f"></i>500–1,000 ft or 1–3 SM</span><span><i style="background:#c77bbd"></i>Under 500 ft or under 1 SM</span>${NW ? "<span>Top: TAF · Bottom: NWS (striped)</span>" : ""}${H.some(h => h.tc != null) ? "<span>Thin bar: TEMPO or PROB</span>" : ""}${W ? `<span><i class="fwk"></i>Your ${W.k === "ETD" ? "departure" : "arrival"} ±1 hour</span>` : ""}</div>`;
     const lbl = g => g.k === "base" ? `From ${fH(g.a)}` : g.k === "FM" ? `From ${fH(g.a)}` : g.k === "BECMG" ? `Becoming ${fRange(g.a, g.b)}` : g.k === "TEMPO" ? `Temporarily ${fRange(g.a, g.b)}` : `${g.k.replace(/PROB(\d+).*/, "$1")}% chance${/TEMPO/.test(g.k) ? ", temporarily" : ""} ${fRange(g.a, g.b)}`;
     let last = { wx: [], cl: [] };
@@ -3396,7 +3401,7 @@ function ntmView(NL, tz, ic, A) {
   const act = n => !n.a || +n.a <= now, atW = n => (!n.a || +n.a <= wT + 36e5) && (!n.b || +n.b >= wT - 36e5);
   const chip = n => { const on = act(n); if (W && atW(n) && !on) return [`During your ${wL}`, "eta"]; if (W && atW(n)) return [`Now${n.b ? " → " + f(n.b) : ""} · at your ${wL}`, "now"];
     if (on) return [n.perm || !n.b ? "Now · until further notice" : `Now → ${f(n.b)}`, "now"]; return [`From ${f(n.a)}${n.b ? " → " + f(n.b) : ""}`, "lat"]; };
-  const item = (n, o = {}) => { const [ct, cc] = chip(n); return `<div class="ntn2${n.rd ? " rd" : ""}" data-k="${esc(n.key)}"><div class="h"><b>${esc(n.head)}${n.isNew ? '<span class="ntnew">NEW</span>' : ""}</b><span class="wh ${cc}">${esc(ct)}</span></div>`
+  const item = (n, o = {}) => { const [ct, cc] = chip(n); return `<div class="ntn2${n.rd ? " rd" : ""}" data-k="${esc(n.key)}" data-noswipe><div class="h"><b>${esc(n.head)}${n.isNew ? '<span class="ntnew">NEW</span>' : ""}</b><span class="wh ${cc}">${esc(ct)}</span></div>`
     + `<div class="na"><details><summary>NOTAM text</summary><code>${esc(n.raw)}</code></details>${n.hd ? `<button type="button" data-na="unhide">Show again</button>` : `<button type="button" data-na="${n.rd ? "unread" : "read"}">${n.rd ? "Mark unread" : "Mark read"}</button><button type="button" data-na="nfm">Not for me ▾</button>`}${o.dg ? "" : `<button type="button" data-na="dgm">On diagram</button>`}</div><div class="nfm" hidden><button type="button" data-na="hide">Hide this NOTAM</button>${(tg => tg.length ? `<button type="button" data-na="ft:${tg.join(",")}">Always fold ${esc(tg.map(k => NTF_LAB[k]).join(" and "))} NOTAMs <span class="meta">(all airports)</span></button>` : "")(ntmTags(n, A).filter(k => !ntfOff(ntfGet(), k)))}<span class="meta"><span class="xpb">Experimental</span> Undo in Customize › NOTAMs</span></div></div>`; };
   const vis = N.filter(n => !n.hd), jets = vis.filter(n => n.imp === "jet"), main = vis.filter(n => n.imp !== "jet"), mine = N.filter(n => n.hd);
   const srt = L => L.slice().sort((a, b) => NTI[a.imp][2] - NTI[b.imp][2] || (atW(b) - atW(a)) || ((a.a || 0) - (b.a || 0)));
@@ -3424,6 +3429,7 @@ function ntmView(NL, tz, ic, A) {
   host.innerHTML = `<div class="ntvp"><span>NOTAM Presentation Options</span><div>${NTV.map(([k, l]) => `<button type="button" data-nv="${k}"${k === v ? ' aria-pressed="true"' : ""}>${l}</button>`).join("")}</div></div>`
     + `<details class="ntfs"${ntfPanel ? " open" : ""}><summary><span class="xpb">Experimental</span> NOTAM settings: what you can fly <span class="meta">· ${esc(pf ? pf[1] : "Custom")}${FL.fold.length ? ` · ${FL.fold.length} folded here` : ""}</span></summary><div class="meta">NOTAMs only about things you can't use are folded at every airport, never deleted. Runway and airport closures are never folded. Saved in this browser.</div><div class="ntfsb">${ntfFormHtml()}</div></details>`
     + (v === "list" ? "" : `<div class="meta" style="margin:4px 0"><span class="xpb">Experimental</span> Stop / Limits / Other sorting and NOTAM filtering are the tool's own reading of the NOTAM text.</div>`) + `<div class="ntvb">${body}</div>` + (v === "list" ? "" : `<div class="cap">Stop, Limits and Other are this tool's reading of the NOTAM text${W ? `; "during your ${wL}" means within an hour of it` : ""}. NEW, read and hidden are kept in this browser only. The NOTAM text is the official wording.</div>`);
+  host.querySelectorAll(".ntn[data-k]").forEach(e => { if (read[e.dataset.k]) e.classList.add("rd"); });
   { const d = host.querySelector(".ntfs"); d.addEventListener("toggle", () => { ntfPanel = d.open; });
     ntfFormWire(d, F => { ntfSet(F); ntfPanel = true; const y = window.scrollY; ntmView(NL, tz, ic, A); window.scrollTo(0, y); try { setAns("ntm", ntmSum(NL, A)); } catch (x) {} }); }
   host.onclick = e => { const b = e.target.closest("button"); if (!b) return;
@@ -3471,7 +3477,7 @@ function ntmDiagram(N, A) {
 function ntmHtml(N, tz, ic) {
   const now = Date.now(), f = d => d.toLocaleString("en-US", { timeZone: tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const when = n => { const act = !n.a || n.a <= now; return (act ? "Active now" : `Starts ${f(n.a)}`) + " · " + (n.perm ? "until further notice" : n.b ? `until ${f(n.b)}` : "no end time given"); };
-  const one = n => `<div class="ntn ${!n.a || n.a <= now ? "now" : "later"}"><b>${esc(n.head)}</b><div class="t">${esc(when(n))}</div><code>${esc(n.raw)}</code></div>`;
+  const one = n => `<div class="ntn ${!n.a || n.a <= now ? "now" : "later"}" data-k="${esc(n.key)}" data-noswipe><b>${esc(n.head)}</b><div class="t">${esc(when(n))}</div><code>${esc(n.raw)}</code></div>`;
   return ["rw", "nv", "lt", "cr", "tw", "ot"].map(k => NTK.find(z => z[0] === k)).map(([k, , L]) => { const g = N.filter(n => n.c === k).sort((a, b) => (a.a || 0) - (b.a || 0)); if (!g.length) return "";
     const body = g.map(one).join(""); return (k === "tw" || k === "ot") ? `<details class="ntg"><summary>${L} · ${g.length}</summary>${body}</details>` : `<div class="ntg"><h4>${L} · ${g.length}</h4>${body}</div>`; }).join("")
     + `<div class="cap">Plain-English lines are the tool's reading of each NOTAM; the raw text is the NOTAM itself. The NOTAM service isn't the official source for NOTAMs outside the U.S. Times are local at ${esc(ic)}. Awareness only: get a full briefing (1-800-WX-BRIEF or an approved provider) close to departure.</div>`;
@@ -4717,7 +4723,7 @@ function masterDraw() {
     + (maL && on("ma") ? (maL && maL.I && maL.I.length ? `<div class="masel"><label>Missed approach for <select data-masel>${maL.I.map(([n, p]) => `<option value="${esc(p)}"${maL.pick && maL.pick[1] === p ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label> <span class="meta">Purple dashed line; most of it leaves the airport drawing. Open the approach in the Approaches tile for the full track and climb.</span></div>` : `<p class="meta">${maL && maL.none ? "Missed approach tracks arrive with the next daily data update (procedure file)." : "Loading missed approaches…"}</p>`) : "")
     + rcBars(lid, rcT) + apNtmList(AN, lid);
   circPlace(box);
-  if (apxKeep && apxK) { const ph = box.querySelector(".apxbox"); if (ph) { ph.replaceWith(apxKeep); apxMark(apxKeep, apxK); } }
+  if (apxKeep && apxK) { const ph = box.querySelector(".apxbox"); if (ph) { ph.replaceWith(apxKeep); if (window.apxMark) window.apxMark(apxKeep, apxK); } }
   apNtmWire(box); if (!box._rwdw) { box._rwdw = 1; rwdWire(box); } if (mState.rwd) box.querySelectorAll(".rwyhit").forEach(l => l.classList.toggle("on", l.dataset.rwy === mState.rwd.rid));
   box.querySelectorAll("[data-masel]").forEach(se => se.addEventListener("change", () => { (window.maSel = window.maSel || {})[lid] = se.value; masterDraw(); }));
   // tap-to-zoom on the master diagram: 3x, 9x, 27x around the tapped point (in feet); − steps back, Whole airport resets
@@ -7266,15 +7272,16 @@ async function mapUI(b, ctx) {
     lb.addEventListener("click", e => { e.stopPropagation(); tog(side.hidden); }); map.on("click movestart", () => tog(false));
     L.DomEvent.disableClickPropagation(side); L.DomEvent.disableScrollPropagation(side); W.addEventListener("keydown", e => { if (e.key === "Escape" && !side.hidden) { e.stopPropagation(); tog(false); lb.focus(); } }); }
   // radar loop
-  let tm = null; const loopStop = () => { clearInterval(tm); tm = null; bar(); }; ctx.onFrame = i => { stx.hidden = false; stx.textContent = `Radar ${hhmm(rdrTime(i))}${i === RDR_FR.length - 1 ? " · latest" : ""}`; const s = bot.querySelector("[data-fr]"); if (s) s.value = i; };
+  let tm = null; const loopStop = () => { clearInterval(tm); tm = null; bar(); }; ctx.onFrame = i => { stx.hidden = false; stx.textContent = `Radar ${hhmm(rdrTime(i))}${i === RDR_FR.length - 1 ? " · latest" : ""}`; const s = bot.querySelector("[data-fr]"); if (s) { s.querySelectorAll("i").forEach((x, k) => x.classList.toggle("on", k === i)); s.setAttribute("aria-valuenow", i); s.setAttribute("aria-valuetext", hhmm(rdrTime(i))); } };
   const loopPlay = () => { const R0 = LY.radar; if (!R0 || tm) return; let i = 0; tm = setInterval(() => { if (!document.body.contains(mapEl)) return clearInterval(tm); i = (i + 1) % (RDR_FR.length + 2); R0.setFrame(Math.min(i, RDR_FR.length - 1)); }, 550); bar(); };
   const bar = () => { const r = LY.radar && map.hasLayer(LY.radar), g = LY.gair && map.hasLayer(LY.gair);
-    bot.innerHTML = (r ? `<button type="button" class="pill${tm ? " on" : ""}" data-play>${tm ? "❚❚ Pause" : "▶ Loop last hour"}</button><input type="range" min="0" max="${RDR_FR.length - 1}" value="${LY.radar.ix}" data-fr aria-label="Radar frame">` : "")
+    bot.innerHTML = (r ? `<button type="button" class="pill${tm ? " on" : ""}" data-play>${tm ? "❚❚ Pause" : "▶ Loop last hour"}</button><div class="rfs" data-fr role="slider" tabindex="0" aria-label="Radar frame" aria-valuemin="0" aria-valuemax="${RDR_FR.length - 1}" aria-valuenow="${LY.radar.ix}" aria-valuetext="${hhmm(rdrTime(LY.radar.ix))}">${RDR_FR.map((_, i) => `<i${i === LY.radar.ix ? ' class="on"' : ""}></i>`).join("")}</div>` : "")
       + (g && LY.gair.times && LY.gair.times.length ? `<span class="lb" style="font-weight:800;color:var(--mute)">G-AIRMET</span><select data-ga style="font:inherit;font-size:0.75rem">${LY.gair.times.map(t => `<option value="${t}"${t === LY.gair.pick ? " selected" : ""}>${hhmm(new Date(t))}</option>`).join("")}</select>` : "")
       + ["ice", "turb"].map(k => { const l = LY[k]; if (!l || !map.hasLayer(l) || !l.P) return ""; return `<span class="lb" style="font-weight:800;color:var(--mute)">${WXG_LBL[k]}</span><select data-gb="${k}" style="font:inherit;font-size:0.75rem">${l.P.bands.map((b, i) => `<option value="${i}"${i === l.bi ? " selected" : ""}>${esc(b)}</option>`).join("")}</select><select data-gh="${k}" style="font:inherit;font-size:0.75rem">${l.P.hours.map((h, i) => `<option value="${i}"${i === l.hi ? " selected" : ""}>${hhmm(new Date(h.valid))}</option>`).join("")}</select><span class="wxgk">${WXG_KEY[k].map(([c, t]) => `<i style="background:${c}"></i>${t}`).join(" ")}</span>`; }).join("")
       + (!r && !g && !["ice", "turb"].some(k => LY[k] && map.hasLayer(LY[k])) ? `<span class="meta">Turn on Radar for the loop.</span>` : "");
     const p = bot.querySelector("[data-play]"); if (p) p.addEventListener("click", () => tm ? loopStop() : loopPlay());
-    const f = bot.querySelector("[data-fr]"); if (f) f.addEventListener("input", () => { if (tm) loopStop(); LY.radar.setFrame(+f.value); });
+    const f = bot.querySelector("[data-fr]"); if (f) { f._set = i => { i = Math.max(0, Math.min(RDR_FR.length - 1, i)); if (tm) { clearInterval(tm); tm = null; const pb = bot.querySelector("[data-play]"); if (pb) { pb.classList.remove("on"); pb.textContent = "▶ Loop last hour"; } } if (LY.radar) LY.radar.setFrame(i); }; f._at = x => { const r = (bot.querySelector("[data-fr]") || f).getBoundingClientRect(); if (!r.width) return LY.radar ? LY.radar.ix : 0; return Math.floor((x - r.left) / r.width * RDR_FR.length); };
+      f.addEventListener("click", e => f._set(f._at(e.clientX))); f.addEventListener("keydown", e => { const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (k && LY.radar) { e.preventDefault(); f._set(LY.radar.ix + k); } }); }
     const s = bot.querySelector("[data-ga]"); if (s) s.addEventListener("change", async () => { ctx.gaT = new Date(s.value); map.removeLayer(LY.gair); delete LY.gair; await turn("gair", true); });
     bot.querySelectorAll("[data-gb],[data-gh]").forEach(x => x.addEventListener("change", async () => { const k = x.dataset.gb || x.dataset.gh; ctx[k + (x.dataset.gb ? "B" : "H")] = +x.value; map.removeLayer(LY[k]); delete LY[k]; await turn(k, true); })); };
   status(); bar();
@@ -7736,7 +7743,7 @@ function wxaHtml(R) {
   const fT = t => new Date(t).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: R.tz });
   const lim = p => esc(wxaCase(p.length > 700 ? p.slice(0, 690).replace(/\s\S*$/, "") + "…" : p));
   const big = `<div class="wxab"><div class="wxak">THE BIG PICTURE</div>${bigp.length ? (bigp.every(p => /^[-*•]\s/.test(p)) ? `<ul>${bigp.slice(0, 6).map(p => `<li>${lim(p.replace(/^[-*•]\s+/, ""))}</li>`).join("")}</ul>` : bigp.slice(0, 4).map(p => `<p>${lim(p)}</p>`).join("")) : ""}<p><b>${esc(b.txt)}</b></p>
-    <div class="wxas">${R.DD.map(d => `<div class="${d.lv}"><b>${esc(d.wd.slice(0, 3))}</b>${esc(d.md.replace(/^\w+ /, ""))}<br>${esc(d.B[0] ? d.B[0].tag : "Quiet")}</div>`).join("")}</div>
+    <div class="wxas" data-noswipe>${R.DD.map(d => `<div class="${d.lv}" data-ro="${esc(`<b>${esc(wxaDay(d))} ${esc(d.md)}</b> <span class="wxap ${d.lv}">${esc(d.B[0] ? d.B[0].tag : "Quiet")}</span><div>${esc([d.short ? d.short + "." : "", d.hi != null ? `High ${TCF(d.hi)}, low ${TCF(d.lo)}.` : "", d.pk && d.gmax >= 5 ? `Peak wind ${KTW(d.pk.dir, d.pk.s, d.pk.g && d.pk.g > d.pk.s + 3 ? d.pk.g : null, 1)}.` : "Light wind."].filter(Boolean).join(" "))}</div>${d.B.slice(0, 3).map(x => `<div>· ${esc(x.txt)}</div>`).join("")}`)}"><b>${esc(d.wd.slice(0, 3))}</b>${esc(d.md.replace(/^\w+ /, ""))}<br>${esc(d.B[0] ? d.B[0].tag : "Quiet")}</div>`).join("")}</div><div class="wxro" aria-live="polite"><span class="meta">Drag along the days for a quick read of each.</span></div>
     ${af ? `<div class="meta">From the NWS ${esc(af.cwa)} forecast discussion, ${esc(fT(af.at))}.</div>` : `<div class="meta">The NWS forecast discussion didn't load, so this is from the gridded forecast only.</div>`}</div>`;
   const day = d => `<div class="wxad ${d.lv}"><div class="wxah"><h4>${esc(wxaDay(d))} <small>${esc(d.md)}</small></h4><span class="wxap ${d.lv}">${esc(d.B[0] ? d.B[0].tag : "Quiet")} · ${WXA_LBL[d.lv]}</span></div>
     <p>${wxaK(esc([d.short ? d.short + "." : "", d.hi != null ? `High ${TCF(d.hi)}, low ${TCF(d.lo)}.` : "", d.pk && d.gmax >= 5 ? `Peak wind ${KTW(d.pk.dir, d.pk.s, d.pk.g && d.pk.g > d.pk.s + 3 ? d.pk.g : null, 1)}.` : "Light wind."].filter(Boolean).join(" ")))}</p>
@@ -7861,13 +7868,14 @@ function anSumHtml(R) {
     return `<tr data-ant="${s}"><td><a href="#" data-ant="${s}">${esc(n)}</a></td><td><span class="wxap ${v}">${AN_VERD[v]}</span></td><td>${esc(why.join(", ") || (v === "n" ? "No data" : "Nothing limiting"))}</td></tr>`; }).join("")}</table>`; }
 // airport diagram lives in the Analysis (Steven, 2026-12-10: off the trip-bar entry fields)
 function anDgmOff() { if (mBox && mBox.id === "anxm") { mBox = null; mState = dgpPrev; dgpPrev = null; if (mState) masterDraw(); } }
+function anBodyHtml(R, tab, ghost) { return `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(R.A.n)} <small class="meta">${esc(icaoOfA(R.A))}</small></h2><div class="meta">Written ${esc(new Date(R.made).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" }))} · ${NOAC ? "no aircraft selected" : "for the " + esc(M.full)} · FAA data ${esc(D.cycle)}</div>`
+    + (tab === "sum" ? anSumHtml(R) : tab === "dgm" ? (ghost ? `<section class="master"><p class="meta">Airport diagram</p></section>` : `<section class="master" id="anxm"></section>`) : anSecHtml(R, tab))
+    + `<div class="cap">Written by this page from its own tiles and FAA data with fixed rules: it says nothing the tiles don't. Awareness only, not a substitute for the Chart Supplement, NOTAMs, the airport or an official weather briefing.</div>`; }
 function anDraw() {
   const R = AN.R, b = document.getElementById("anxb"); if (!b) return; anDgmOff();
   document.querySelectorAll("#anx [data-tab]").forEach(t => t.classList.toggle("on", t.dataset.tab === AN.tab));
   if (!R) { b.innerHTML = `<span class="meta">Writing the analysis…</span>`; return; }
-  b.innerHTML = `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(R.A.n)} <small class="meta">${esc(icaoOfA(R.A))}</small></h2><div class="meta">Written ${esc(new Date(R.made).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" }))} · ${NOAC ? "no aircraft selected" : "for the " + esc(M.full)} · FAA data ${esc(D.cycle)}</div>`
-    + (AN.tab === "sum" ? anSumHtml(R) : AN.tab === "dgm" ? `<section class="master" id="anxm"></section>` : anSecHtml(R, AN.tab))
-    + `<div class="cap">Written by this page from its own tiles and FAA data with fixed rules: it says nothing the tiles don't. Awareness only, not a substitute for the Chart Supplement, NOTAMs, the airport or an official weather briefing.</div>`;
+  b.innerHTML = anBodyHtml(R, AN.tab);
   const mb = AN.tab === "dgm" && document.getElementById("anxm"); if (mb) { if (!mBox) dgpPrev = mState; mBox = mb; dgmLoad(R.A, AN.lid); } }
 function anEnsure() {
   let o = document.getElementById("anx");
@@ -9795,9 +9803,9 @@ async function apxEndOpen(lid, end, I0, ttl, into) { const A = D.apts[lid]; if (
   await needM(lid).catch(() => {}); const lo = minsLowest(lid, I), pick0 = (lo && I.find(([n]) => n === lo.n)) || I[0], tp = D.tpp, plateU = p => tp ? `https://aeronav.faa.gov/d-tpp/${tp}/${encodeURIComponent(p)}` : "#";
   const body = async ([n, p]) => { const D0 = { ...(await apxData(A, lid, n, p)), mins: 1 };
     const chips = I.length > 1 ? `<div class="apxpick">${I.map(([nn, pp]) => `<button type="button" data-apxp="${esc(pp)}" aria-pressed="${pp === p}">${esc(apShort(nn))}${/\b[S-Z] RWY/.test(nn) && !new RegExp("\\b" + nn.match(/\b([S-Z]) RWY/)[1] + "$").test(apShort(nn)) ? " " + nn.match(/\b([S-Z]) RWY/)[1] : ""}${/-([A-Z])$/.test(nn) ? "-" + nn.match(/-([A-Z])$/)[1] : ""}</button>`).join("")}</div>` : "";
-    return `<div class="apxpop" data-apxn="${esc(n)}" data-apxpl="${esc(p)}">${chips}<div class="aph"><div><b>${esc(n)}</b></div><a class="plate" href="${plateU(p)}" target="_blank" rel="noopener">Plate ›</a></div><div class="apxw">${apxHtml(A, lid, n, p, D0, APX_V())}</div></div>`; };
+    return `<div class="apxpop" data-noswipe data-apxn="${esc(n)}" data-apxpl="${esc(p)}">${chips}<div class="aph"><div><b>${esc(n)}</b></div><a class="plate" href="${plateU(p)}" target="_blank" rel="noopener">Plate ›</a></div><div class="apxw">${apxHtml(A, lid, n, p, D0, APX_V())}</div></div>`; };
   const wire = async (P, pk) => { const n = pk[0], p = pk[1], w = P.querySelector(".apxw"); if (w) { const D0 = { ...(await apxData(A, lid, n, p)), mins: 1 }; apxWire(w, A, lid, n, p, D0); }
-    P.querySelectorAll("[data-apxp]").forEach(b => b.addEventListener("click", async () => { const nk = I.find(([, pp]) => pp === b.dataset.apxp); if (!nk) return; const host = P.querySelector(".apxpop"), h = await body(nk); host.style.transition = apxRM() ? "" : "opacity .12s ease"; host.style.opacity = "0"; setTimeout(() => { host.outerHTML = h; const nh = P.querySelector(".apxpop"); if (!apxRM()) { nh.style.opacity = "0"; nh.getBoundingClientRect(); nh.style.transition = "opacity .18s ease"; nh.style.opacity = "1"; } if (P.classList && P.classList.contains("apxbox")) apxPlateIn(P); wire(P, nk); }, apxRM() ? 0 : 120); })); };
+    P.querySelectorAll("[data-apxp]").forEach(b => b.addEventListener("click", async () => { const nk = I.find(([, pp]) => pp === b.dataset.apxp); if (!nk) return; const host = P.querySelector(".apxpop"), h = await body(nk); host.style.transition = apxRM() ? "" : "opacity .12s ease"; host.style.opacity = "0"; setTimeout(() => { host.outerHTML = h; const nh = P.querySelector(".apxpop"); const sd = APX_SWD; APX_SWD = 0; if (!apxRM()) { nh.style.opacity = "0"; if (sd) nh.style.transform = `translateX(${sd * 18}%)`; nh.getBoundingClientRect(); nh.style.transition = sd ? `opacity ${Math.round(MD * .6)}ms ${ME}, transform ${MD}ms ${ME}` : "opacity .18s ease"; nh.style.opacity = "1"; nh.style.transform = ""; if (sd) setTimeout(() => { nh.style.transition = ""; }, MD + 40); } if (P.classList && P.classList.contains("apxbox")) apxPlateIn(P); wire(P, nk); }, apxRM() ? 0 : 120); })); };
   const html = await body(pick0); if (!into) { xpShow(ttl || `RWY ${end} approaches`, html, P => wire(P, pick0)); return; }
   // in place under the diagram (Steven 2026-12-11): same motion as the tiles, FAA chart showing below the details
   const key = end ? "e:" + end : "circ"; into.dataset.k = key; apxMark(into, key);
@@ -9829,6 +9837,7 @@ async function circMap(host) { const pop = host.querySelector(".apxpop"), lid = 
 function apxPlateIn(host) { if (host.dataset && host.dataset.k === "circ") circMap(host); const pop = host.querySelector(".apxpop"); if (!pop || pop.querySelector(".apxpl")) return; const pa = pop.querySelector("a.plate"); if (!pa || pa.getAttribute("href") === "#") return; const u = pa.getAttribute("href");
   pa.textContent = "Open full size ›"; pa.setAttribute("data-plext", "");
   pop.insertAdjacentHTML("beforeend", `<div class="apxpl"><div class="plbar"><span class="meta">FAA chart · verify before use · not for navigation</span></div><div class="plfr"><iframe src="${esc(u)}" title="${esc(pop.dataset.apxn || "FAA chart")}" loading="lazy"></iframe></div><p class="meta plnote">Blank window? Use Open full size.</p></div>`); }
+window.apxMark = (h, k) => apxMark(h, k);
 function apxMark(host, key) { const sc = host.closest("#master") || host.parentElement || document; sc.querySelectorAll("g.apend").forEach(g => g.classList.toggle("on", key === "e:" + g.dataset.apend));
   sc.querySelectorAll("[data-circ]").forEach(b => { b.classList.toggle("on", key === "circ"); b.setAttribute("aria-expanded", String(key === "circ")); }); }
 function apxGrow(h) { const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, n = h.firstElementChild; if (rm || !n) { try { h.scrollIntoView({ block: "start" }); } catch (e) {} return; } const h1 = h.scrollHeight, h0 = h._h0 || 0;
@@ -9971,10 +9980,158 @@ inp("tbr").addEventListener("click", e => { const b = e.target.closest("button")
     const q = apt.value.trim().toUpperCase(), l = lidOf(q), go = A => [["wxa", loadWxa], ["rad", loadRad], ["fal", loadFal], ["tal", loadTal]].filter(([k]) => !tileOff(k)).forEach(([k, f]) => { setAns(k, { t: "…", c: "n" }); f(A, true).then(v => setAns(k, v || { t: "Tap for details", c: "n" })).catch(() => setAns(k, { t: "Tap for details", c: "n" })); });
     if (l) go(D.apts[l]); else needW().then(() => { const w = wOf(q); if (w) go(worldA(w)); }).catch(() => {}); }
   if (hasTrip()) { hashSet(); routeRefresh(); } }
+// ---- Swipes (Steven 2026-12-11, from the swipe mockup: A2, R1, C1, T2, N2, D1; not the Watch List) ----
+// One touch engine: the gesture under the finger wins. Direction locks after 10 px (sideways needs 1.4 to 1, so page scrolling is
+// never taken), things follow the finger 1:1, and letting go past a quarter of the width (or with a flick) moves on, else eases back.
+// Sideways swipes don't start within 20 px of the screen edge (Safari's back swipe) or on maps, plates, inputs and sideways scrollers.
+let APX_SWD = 0;
+{ const swRM = () => matchMedia("(prefers-reduced-motion: reduce)").matches, rub = d => d * .3, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const swGo = (vx, w, dx) => Math.abs(dx) > w * .25 || (Math.abs(dx) > 30 && Math.abs(vx) > .35);
+  const SWX = "input,textarea,select,video,canvas,iframe,.leaflet-container,.mzsvg,.mm,.dgm";
+  const sX = (el, top) => { for (let e = el; e && e !== top; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2) { const ox = getComputedStyle(e).overflowX; if (ox === "auto" || ox === "scroll") return true; } } return false; };
+  const sel = () => !!(window.getSelection && String(window.getSelection()).length);
+  const G = []; let S = null;
+  const fin = (cancel, ts) => { if (!S) return; const s = S; S = null; if (s.lock !== 1) return; const a = s.h[0], b = s.h[s.h.length - 1], dt = Math.max(16, b[2] - a[2]), still = ts && ts - b[2] > 90 ? 0 : 1;
+    s.o.end(s, s.dx, s.dy, still * (b[0] - a[0]) / dt, still * (b[1] - a[1]) / dt, cancel || sel()); };
+  document.addEventListener("touchstart", e => { if (S && S.lock === 1) fin(true); S = null; if (e.touches.length !== 1) return; const t = e.target, p = e.touches[0]; if (!t || !t.closest) return;
+    const edge = p.clientX < 20 || p.clientX > innerWidth - 20, K = [];
+    for (const o of G) { if (o.axis === "x" && K.some(k => k.o.axis === "x")) continue; if (o.axis === "y" && K.some(k => k.o.axis === "y")) continue; const c = o.find(t, p); if (!c || (o.axis === "x" && !o.edge && edge)) continue; K.push({ o, c }); if (o.pd) pdOn(c.el); }
+    if (K.length) S = { K, o: null, c: null, el: null, x: p.clientX, y: p.clientY, lock: 0, dx: 0, dy: 0, h: [[p.clientX, p.clientY, e.timeStamp]] }; }, { passive: true, capture: true });
+  document.addEventListener("touchmove", e => { if (!S) return; const p = e.touches[0], dx = p.clientX - S.x, dy = p.clientY - S.y;
+    if (!S.lock) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; const side = Math.abs(dx) > Math.abs(dy) * 1.4, down = dy > 0 && dy > Math.abs(dx);
+      const k = S.K.find(k => (k.o.axis === "x" ? side : down) && (!k.o.lockOk || k.o.lockOk({ c: k.c }, dx, dy))); if (!k) { S = null; return; }
+      S.lock = 1; S.o = k.o; S.c = k.c; S.el = k.c.el; if (S.o.start) S.o.start(S, dx, dy); }
+    S.dx = dx; S.dy = dy; S.h.push([p.clientX, p.clientY, e.timeStamp]); while (S.h.length > 2 && e.timeStamp - S.h[0][2] > 100) S.h.shift(); S.o.move(S, dx, dy); }, { passive: true, capture: true });
+  document.addEventListener("touchend", e => fin(false, e.timeStamp), { passive: true, capture: true }); document.addEventListener("touchcancel", () => fin(true), { passive: true, capture: true });
+  // swipe-down needs to hold the touch (no rubber band behind it): a non-passive listener on the pop-up itself
+  const pdOn = el => { if (el._swpd) return; el._swpd = 1; el.addEventListener("touchmove", e => { if (!S) return; const dy = e.touches[0].clientY - S.y, dx = e.touches[0].clientX - S.x;
+    const hold = S.lock === 1 ? S.o.pd && S.el === el : S.K.some(k => k.o.pd && k.c.el === el && k.c.top && dy > 0 && dy >= Math.abs(dx)); if (hold && e.cancelable) e.preventDefault(); }, { passive: false }); };
+  const ease = (el, ms, props, cb) => { el.style.transition = props.map(p => `${p} ${ms}ms ${ME}`).join(","); if (cb) setTimeout(cb, ms + 30); };
+
+  // ---- T2: scrub the TAF / NWS bars and the 7-Day strip (drag or tap; the readout stays where you let go) ----
+  const tScrub = (b, x) => { const bars = b.querySelectorAll(".tbar"); if (!bars.length) return; const r = bars[0].getBoundingClientRect(), RO = b._ro || (b._ro = JSON.parse(b.dataset.ro || "[]")), n = RO.length; if (!n || !r.width) return;
+    const i = clamp(Math.floor((x - r.left) / r.width * n), 0, n - 1); if (b._i === i) return; b._i = i;
+    b.querySelectorAll(".tcur").forEach(c => { c.style.left = ((i + .5) / n * 100).toFixed(2) + "%"; });
+    const box = b.parentElement.querySelector(".tro"); if (box) { box.querySelector(".trob").innerHTML = RO[i]; const nb = box.querySelector(".tron"); if (nb) nb.hidden = i === 0; box.classList.toggle("on", i > 0); } };
+  const dScrub = (s, x) => { const K = [...s.children], i = K.findIndex(k => { const r = k.getBoundingClientRect(); return x < r.right + 2.5; }), j = i < 0 ? K.length - 1 : i; if (s._i === j) return; s._i = j;
+    K.forEach((k, n) => k.classList.toggle("sel", n === j)); const o = s.nextElementSibling; if (o && o.classList.contains("wxro")) o.innerHTML = K[j].dataset.ro || ""; };
+  G.push({ axis: "x", edge: 1, find: t => { const b = t.closest(".tnb[data-ro]"); return b ? { el: b } : null; }, start: (S) => { S.el.classList.add("scr"); tScrub(S.el, S.x); }, move: (S, dx) => tScrub(S.el, S.x + dx), end: S => S.el.classList.remove("scr") });
+  G.push({ axis: "x", edge: 1, find: t => { const s = t.closest(".wxas[data-noswipe]"); return s ? { el: s } : null; }, start: S => dScrub(S.el, S.x), move: (S, dx) => dScrub(S.el, S.x + dx), end: () => {} });
+  document.addEventListener("click", e => { const t = e.target; if (!t.closest) return; const nb = t.closest(".tron"); if (nb) { const b = nb.closest(".tro").previousElementSibling; if (b && b.classList.contains("tnb")) { const r = b.querySelector(".tbar").getBoundingClientRect(); b._i = -1; tScrub(b, r.left + 1); } return; }
+    const b = t.closest(".tnb[data-ro]"); if (b) { tScrub(b, e.clientX); return; } const s = t.closest(".wxas[data-noswipe]"); if (s) dScrub(s, e.clientX); });
+
+  // ---- D1: radar frame strip under the map: drag along it to step frames (pauses the loop) ----
+  G.push({ axis: "x", edge: 1, find: t => { const f = t.closest(".rfs"); return f && f._set ? { el: f } : null; }, start: S => S.el._set(S.el._at(S.x)), move: (S, dx) => { const i = S.el._at(S.x + dx); if (i !== S.i) { S.i = i; S.el._set(i); } }, end: () => {} });
+
+  // ---- N2: swipe a NOTAM left to show Read and Hide (tap one); right or a tap closes it. Hide eases the row away, with Undo. ----
+  let nOpen = null;
+  const nShut = (r, ms) => { if (!r || !r._f) return; ease(r._f, ms || Math.round(MD * .6), ["transform"]); r._f.style.transform = ""; if (nOpen === r) nOpen = null; };
+  const nWrap = r => { if (r._w && r._w.contains(r)) return; const w = document.createElement("div"), cs = getComputedStyle(r), hd = !!r.querySelector('[data-na="unhide"]'), rd = r.classList.contains("rd");
+    w.className = "nsw"; w.dataset.k = r.dataset.k; w.style.margin = cs.margin; w.style.borderRadius = cs.borderRadius; r.style.margin = "0"; r.before(w); w.append(r); r._f = r; r._w = w;
+    w.insertAdjacentHTML("afterbegin", `<div class="nswa" aria-hidden="true">${hd ? `<button type="button" tabindex="-1" data-na="unhide" class="nsr">Show again</button>` : `<button type="button" tabindex="-1" data-na="${rd ? "unread" : "read"}" class="nsr">${rd ? "Unread" : "Read"}</button><button type="button" tabindex="-1" data-na="hide" class="nsh">Hide</button>`}</div>`); r._a = w.firstElementChild; };
+  G.push({ axis: "x", find: t => { const r = t.closest("#ntv .ntn[data-k], #ntv .ntn2[data-k]"); if (!r || t.closest("input,select,textarea,.nfm") || sX(t, r)) return null; return { el: r }; },
+    start: S => { if (nOpen && nOpen !== S.el) nShut(nOpen); nWrap(S.el); S.base = nOpen === S.el ? -S.el._a.offsetWidth : 0; S.el._f.style.transition = "none"; },
+    move: (S, dx) => { const AW = S.el._a.offsetWidth; let x = S.base + dx; if (x > 0) x = rub(x); if (x < -AW) x = -AW + rub(x + AW); S.el._f.style.transform = `translateX(${x}px)`; },
+    end: (S, dx, dy, vx, vy, cancel) => { const r = S.el, AW = r._a.offsetWidth, x = S.base + dx; if (!cancel && (x < -AW * .4 || (vx < -.35 && dx < -20)) && !(vx > .35)) { ease(r._f, Math.round(MD * .6), ["transform"]); r._f.style.transform = `translateX(${-AW}px)`; nOpen = r; } else nShut(r); } });
+  const nToast = (txt, undo) => { let T = document.getElementById("nswt"); if (!T) { document.body.insertAdjacentHTML("beforeend", `<div id="nswt" class="nswt" role="status"><span></span><button type="button">Undo</button></div>`); T = document.getElementById("nswt"); }
+    T.querySelector("span").textContent = txt; T.querySelector("button").onclick = () => { T.classList.remove("on"); undo(); }; requestAnimationFrame(() => T.classList.add("on")); clearTimeout(T._t); T._t = setTimeout(() => T.classList.remove("on"), 4500); };
+  document.addEventListener("click", e => { const t = e.target; if (!t.closest) return; const b = t.closest(".nswa button");
+    if (!b) { const f = t.closest(".nsw > [data-k]"); if (f && nOpen && f === nOpen) { e.preventDefault(); e.stopPropagation(); nShut(nOpen); } else if (nOpen && !t.closest(".nsw")) nShut(nOpen); return; }
+    if (b._go) return; e.preventDefault(); e.stopPropagation(); const w = b.closest(".nsw"), r = w.querySelector(":scope > [data-k]"), k = w.dataset.k, a = b.dataset.na;
+    const go = () => { b._go = 1; b.click(); };
+    if (a === "hide" && !swRM()) { const gq = w.closest(".ntg"), c = gq && gq.querySelectorAll(".ntn[data-k]").length === 1 ? gq : w; c.style.overflow = "hidden"; c.style.height = c.offsetHeight + "px"; c.getBoundingClientRect(); ease(c, MD, ["height", "opacity", "margin", "padding"]); c.style.height = "0px"; c.style.opacity = "0"; c.style.margin = "0"; c.style.paddingTop = c.style.paddingBottom = "0";
+      setTimeout(() => { nOpen = null; const y0 = scrollY; go(); scrollTo(scrollX, y0); nToast("NOTAM hidden", () => { const h = ntLS("ntmHide", {}); delete h[k]; ntLSs("ntmHide", h); if (ntfLast) { const y = scrollY; ntmView(...ntfLast); scrollTo(scrollX, y); } }); }, MD + 20); return; }
+    nShut(r, Math.round(MD * .5)); setTimeout(() => { nOpen = null; go(); if (a === "hide") nToast("NOTAM hidden", () => { const h = ntLS("ntmHide", {}); delete h[k]; ntLSs("ntmHide", h); if (ntfLast) ntmView(...ntfLast); }); }, Math.round(MD * .5) + 20); }, true);
+
+  // ---- A2: in the approach details with several approaches at that runway, swipe to the next one (the view stays) ----
+  G.push({ axis: "x", find: t => { const p = t.closest(".apxpop"); if (!p || p.querySelectorAll("[data-apxp]").length < 2) return null; if (t.closest(".apxpick,.cirmap," + SWX) || sX(t, p)) return null; return { el: p }; },
+    start: S => { const C = [...S.el.querySelectorAll("[data-apxp]")]; S.C = C; S.i = C.findIndex(b => b.getAttribute("aria-pressed") === "true"); S.w = S.el.clientWidth || 300; S.el.style.transition = "none"; },
+    move: (S, dx) => { const j = S.i + (dx < 0 ? 1 : -1), has = j >= 0 && j < S.C.length, d = has ? dx : dx * .25; if (swRM()) return; S.el.style.transform = `translateX(${d * .6}px)`; S.el.style.opacity = String(1 - Math.min(1, Math.abs(d) / S.w) * .55); },
+    end: (S, dx, dy, vx, vy, cancel) => { const p = S.el, dir = dx < 0 ? -1 : 1, j = S.i - dir, has = j >= 0 && j < S.C.length;
+      if (cancel || !has || !swGo(vx, S.w, dx)) { ease(p, Math.round(MD * .6), ["transform", "opacity"], () => { p.style.transition = ""; }); p.style.transform = ""; p.style.opacity = ""; return; }
+      if (swRM()) { p.style.transform = p.style.opacity = ""; S.C[j].click(); return; }
+      ease(p, 170, ["transform", "opacity"]); p.style.transform = `translateX(${dir * S.w * .35}px)`; p.style.opacity = "0"; APX_SWD = -dir; setTimeout(() => S.C[j].click(), 170); } });
+
+  // ---- R1: Airport Analysis: swipe between its sections; the next section slides in beside the current one ----
+  const anTabs = o => [...o.querySelectorAll(".anxt [data-tab]")].map(b => b.dataset.tab);
+  G.push({ axis: "x", find: t => { const o = t.closest("#anx"); if (!o || o.hidden || document.body.classList.contains("anxtrip") || !AN.R) return null; const inn = o.querySelector(".anxin");
+      if (!inn || !inn.contains(t) || t.closest(".anxh,.anxt,svg,[data-noswipe]," + SWX) || sX(t, inn)) return null; return { el: o }; },
+    start: S => { const o = S.el; S.inn = o.querySelector(".anxin"); S.b = document.getElementById("anxb"); S.T = anTabs(o); S.i = S.T.indexOf(AN.tab); S.W = S.b.offsetWidth; S.gap = 24;
+      const hh = (o.querySelector(".anxh") || {}).offsetHeight || 0, th = (o.querySelector(".anxt") || {}).offsetHeight || 0; S.st = S.inn.scrollTop; S.gTop = Math.max(S.b.offsetTop, S.st + hh + th); S.b.style.transition = "none"; S.b.style.willChange = "transform"; },
+    move: (S, dx) => { const dir = dx < 0 ? 1 : -1, j = S.i + dir, has = j >= 0 && j < S.T.length;
+      if (!has) { if (S.g) { S.g.remove(); S.g = null; } S.b.style.transform = `translateX(${rub(dx)}px)`; return; }
+      if (!S.g || S.gj !== j) { if (S.g) S.g.remove(); const g = document.createElement("div"); g.className = "anxg"; g.setAttribute("aria-hidden", "true"); g.innerHTML = anBodyHtml(AN.R, S.T[j], 1);
+        g.style.cssText = `top:${S.gTop}px;left:${S.b.offsetLeft}px;width:${S.W}px`; S.inn.append(g); S.g = g; S.gj = j; S.gd = dir; }
+      S.b.style.transform = `translateX(${dx}px)`; S.g.style.transform = `translateX(${S.gd * (S.W + S.gap) + dx}px)`; },
+    end: (S, dx, dy, vx, vy, cancel) => { const b = S.b, g = S.g, dir = dx < 0 ? 1 : -1, j = S.i + dir, ok = !cancel && g && S.gj === j && swGo(vx, S.W, dx), ms = Math.round(MD * .7);
+      if (!ok) { ease(b, ms, ["transform"], () => { b.style.transition = b.style.willChange = ""; }); b.style.transform = ""; if (g) { ease(g, ms, ["transform"], () => g.remove()); g.style.transform = `translateX(${S.gd * (S.W + S.gap)}px)`; } return; }
+      ease(b, ms, ["transform"]); ease(g, ms, ["transform"]); b.style.transform = `translateX(${-dir * (S.W + S.gap)}px)`; g.style.transform = "translateX(0)";
+      setTimeout(() => { AN.tab = S.T[j]; b.style.transition = "none"; anDraw(); b.style.transform = ""; b.style.willChange = ""; S.inn.scrollTop = Math.max(0, S.st + b.offsetTop - S.gTop); g.remove(); requestAnimationFrame(() => { b.style.transition = ""; }); }, ms + 20); } });
+
+  // ---- C1: swipe a pop-up or panel down to close it (from its title bar any time, from its content once that is scrolled to the top) ----
+  const POPS = [[".anx", o => o.querySelector(".anxin"), o => o.querySelector(".anxin"), () => anClose(), ".anxh"],
+    [".cfgp", o => o.querySelector(".cfgin"), o => o.querySelector(".cfgin"), () => cfgClose(), ".cfgh"],
+    [".dgp", o => o.firstElementChild, o => o, o => o.click(), ".dgph"]];
+  const atTop = (t, stop) => { for (let e = t; e && e !== stop; e = e.parentElement) if (e.scrollTop > 0 && e.scrollHeight > e.clientHeight + 2) return false; return true; };
+  G.push({ axis: "y", pd: 1, find: t => { for (const [q, sh, sc, cl, hq] of POPS) { const o = t.closest(q); if (!o || o.hidden) continue; const s = sh(o); if (!s || !s.contains(t)) return null;
+      const bar = !!t.closest(hq + ",.nswgrab"); if (!bar && t.closest(SWX + ",.rfs,.tnb,.wxas")) return null; const scr = sc(o);
+      return { el: o, s, cl, top: bar || ((scr.scrollTop || 0) <= 0 && atTop(t, scr)) }; } return null; },
+    lockOk: S => S.c.top,
+    start: S => { const s = S.c.s, o = S.el, m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(o).backgroundColor), v = m ? m[1].split(",").map(Number) : [20, 50, 79, .35];
+      S.bg = v.length > 3 ? v : v.concat(1); S.H = Math.min(s.getBoundingClientRect().height, innerHeight); s.style.transition = o.style.transition = "none"; s.style.willChange = "transform"; },
+    move: (S, dx, dy) => { const y = dy > 0 ? dy : rub(dy) * .5, f = clamp(y / S.H, 0, 1); S.c.s.style.transform = `translateY(${y}px)`; S.el.style.backgroundColor = `rgba(${S.bg[0]},${S.bg[1]},${S.bg[2]},${(S.bg[3] * (1 - f)).toFixed(3)})`; },
+    end: (S, dx, dy, vx, vy, cancel) => { const s = S.c.s, o = S.el, clear = () => { s.style.transition = s.style.transform = s.style.willChange = ""; o.style.transition = o.style.backgroundColor = ""; };
+      if (!cancel && (dy > Math.min(S.H * .25, 200) || (vy > .5 && dy > 30))) { const ms = Math.round(swRM() ? 0 : clamp((innerHeight - dy) / Math.max(.9, vy), 200, MD));
+        s.style.transition = `transform ${ms}ms cubic-bezier(.2,.7,.3,1)`; o.style.transition = `background-color ${ms}ms linear`; s.style.transform = `translateY(${innerHeight}px)`; o.style.backgroundColor = `rgba(${S.bg[0]},${S.bg[1]},${S.bg[2]},0)`;
+        setTimeout(() => { S.c.cl(o); requestAnimationFrame(clear); }, ms + 10); return; }
+      const ms = Math.round(MD * .6); s.style.transition = `transform ${ms}ms ${ME}`; o.style.transition = `background-color ${ms}ms ${ME}`; s.style.transform = ""; o.style.backgroundColor = ""; setTimeout(clear, ms + 30); } });
+  // attach the touch hold to pop-ups as they appear, so the first swipe already can't rubber-band
+  const scan = () => document.querySelectorAll(".dgp,.anx,.cfgp").forEach(pdOn); new MutationObserver(scan).observe(document.body, { childList: true }); scan(); }
 })();
 
 }
 </script>
+<style id="swcss">
+/* Swipes (Steven 2026-12-11: A2, R1, C1, T2, N2, D1) */
+.tnb,.wxas,.rfs,.ntn[data-k],.ntn2[data-k]{touch-action:pan-y}
+.apxpop,.anxin{touch-action:pan-y pinch-zoom}
+.tnb{position:relative;cursor:ew-resize;-webkit-user-select:none;user-select:none}
+.tnb .tbar{position:relative}
+.tcur{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--navy);box-shadow:0 0 0 1.5px #fff;border-radius:2px;pointer-events:none;z-index:2;transition:left 90ms linear}
+.tnb.scr .tcur{transition:none}
+.tro{margin:6px 0 4px;border:1px solid #dfe5ec;border-radius:10px;padding:6px 10px;font-size:0.8125rem;line-height:1.4}
+.tro.on{border-color:var(--navy)}
+.troh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.7188rem;color:var(--mute);margin-bottom:2px}
+.tron{white-space:nowrap;font:inherit;font-size:0.75rem;font-weight:700;color:var(--navy);background:#e8eef4;border:0;border-radius:999px;padding:3px 10px;min-height:28px;cursor:pointer}
+.tron[hidden]{display:none}
+.trob b{color:var(--navy)}
+.trob .wxcat{font-size:0.6875rem;vertical-align:1px}
+.trk{display:inline-block;min-width:3.4em;font-size:0.6875rem;font-weight:800;color:var(--navy)}
+.trk.n{color:#6b4fa0}
+.wxas[data-noswipe]{cursor:ew-resize;-webkit-user-select:none;user-select:none}
+.wxas div{transition:box-shadow .2s,transform .2s}
+.wxas div.sel{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--navy);transform:translateY(-1px)}
+.wxro{font-size:0.8125rem;line-height:1.4;border:1px solid #dfe5ec;border-radius:10px;padding:6px 10px;margin:0 0 8px;min-height:2.2em}
+.wxro b{color:var(--navy)}
+.rfs{flex:1 1 110px;min-width:100px;height:34px;display:flex;align-items:center;cursor:ew-resize;-webkit-user-select:none;user-select:none;border-radius:8px}
+.rfs i{flex:1;display:flex;justify-content:center;height:100%;align-items:center}
+.rfs i::before{content:"";display:block;width:4px;height:14px;border-radius:2px;background:#c4ccd5;transition:height .15s,background .15s}
+.rfs i.on::before{height:24px;background:var(--navy)}
+.nsw{position:relative;overflow:hidden}
+.nsw>[data-k]{position:relative;z-index:1}.nsw>.ntn2{background:#fff}
+.nswa{position:absolute;top:0;right:0;bottom:0;display:flex;z-index:0}
+.nswa button{font:inherit;font-size:0.8125rem;font-weight:800;color:#fff;border:0;width:78px;cursor:pointer}
+.nswa .nsr{background:#1f7a4d}.nswa .nsh{background:#5b6b7a}
+.ntn.rd{opacity:.55}
+.nswt{position:fixed;left:50%;bottom:16px;z-index:9500;display:flex;align-items:center;gap:12px;background:#1d2733;color:#fff;border-radius:12px;padding:8px 8px 8px 14px;font-size:0.875rem;box-shadow:0 6px 20px rgba(0,0,0,.25);transform:translate(-50%,160%);transition:transform var(--md,.46s) var(--me,ease)}
+.nswt.on{transform:translate(-50%,0)}
+.nswt button{font:inherit;font-weight:800;color:#ffcf8a;background:none;border:0;cursor:pointer;min-height:36px;padding:0 8px}
+.anxin{position:relative;overflow-x:hidden}
+.anxg{position:absolute;pointer-events:none;background:#fff}
+@media (pointer:coarse){.dgp>.dgpc::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:#c9d1d9;margin:-4px auto 6px}}
+@media (prefers-reduced-motion:reduce){.tcur,.wxas div,.rfs i::before,.nswt{transition:none}}
+.mmbot [data-play]{width:10em;text-align:center;white-space:nowrap}
+</style>
 <style id="rccss">
 .ralst{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:0 0 8px}.ralk{font-size:0.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6b7a;margin-right:4px}
 .ra{font:inherit;font-size:0.75rem;font-weight:800;border-radius:8px;padding:3px 9px;border:1.5px solid;cursor:pointer;background:#fff;display:inline-block}.ra.r{color:#a61b1b;border-color:#e08a8a;background:#fdf1f1}.ra.a{color:#9a5212;border-color:#e3b07e;background:#fdf6ee}.ra.b{color:#1e4f8a;border-color:#9bbbe6;background:#eef4fc}.ra.g{color:#1f6b45;border-color:#9fd1b3;background:#eef8f2}
