@@ -50,6 +50,8 @@ One airport box and twelve checks: Weight Bearing (a larger card with an aircraf
 
 The data for the seven non-weight checks is in `checks.js`, which the page loads only when one of those checks runs. `build_data.py` writes both `data.js` and `checks.js`; the GitHub Action commits both. Remark-based items (LED, grooving, noise/PPR, customs, ARFF) come from keyword matches in the FAA airport remarks, so "none noted" doesn't mean none exists.
 
+Faster first load: after the build, the daily job runs `make_shards.py`, which splits `checks.js`, `mins.js` and `msa.js` into `shards/000.json` to `shards/127.json` (about 20 KB each, gzipped). Opening one airport loads only its shard; features that look across many airports (alternates, route) still load the whole files. If the shards are missing or from another data cycle, the page uses the whole files as before.
+
 ### Tower Hours
 
 Tower name, hours, approach/departure facility and ATIS come from the FAA's NASR ATC file (`*_ATC_CSV.zip`, downloaded alongside the airport file). Hours are shown in local time; hours the FAA publishes in UTC are converted using the airport's time zone, which `build_data.py` works out from the state and position (split states use approximate boundaries). The main banner shows the hours in local time (AM/PM) when they can be read cleanly (about 85% of towers); others say "Part-time tower" and show the published text.
