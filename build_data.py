@@ -101,11 +101,12 @@ RMK_SETS = {
     "af": re.compile(r"\bARFF\b|CRASH|FIRE RESCUE|\bATNDD\b|\bATTENDED\b|UNATNDD|UNATTENDED|AFTER HOURS|AFTER HRS|CALLOUT|CALL OUT"),
     "hgr": re.compile(r"\bHANGARS?\b|\bHGRS?\b|\bFBO\b|\bFBOS\b|TRANSIENT PARKING|TRAN PRKG|PRKG"),
     "tp": re.compile(r"\bTPA\b|TRAFFIC PATTERN|\bTFC PAT|\bRGT TFC|\bRIGHT TFC|\bRIGHT TRAFFIC|\bLEFT TFC|CALM WI?ND|PREFERENTIAL|\bPREF RWY|RWY USE PROGRAM"),
-    "ph": re.compile(r"(?=.*\b(CLNC|CD|CLEARANCE|ATCT|TWR|TOWER|APCH|TRACON|ARTCC|CTR|GND|FSS)\b)(?=.*\b\d{3}[-. ]\d{3}[-. ]\d{4}\b)"),
+    # "aph", not "ph": "ph" is the airport manager phone in data.js (a clash broke the daily job 2026-12-11)
+    "aph": re.compile(r"(?=.*\b(CLNC|CD|CLEARANCE|ATCT|TWR|TOWER|APCH|TRACON|ARTCC|CTR|GND|FSS)\b)(?=.*\b\d{3}[-. ]\d{3}[-. ]\d{4}\b)"),
     "rsl": re.compile(r"\bRWSL\b|RUNWAY STATUS LIGHT|RWY STATUS LGT|RUNWAY ENTRANCE LIGHT|RWY ENTRANCE LGT|TAKEOFF HOLD LIGHT|TKOF HOLD LGT"),
     "ob": re.compile(r"(?=.*\bRWY)(?=.*\b(OBSTN|OBSTNS|OBST|OBSTRUCTIONS?|TREES?|TOWERS?|POLES?|HILLS?|TERRAIN|ANTENNAS?|BLDGS?|BUILDINGS?|STACKS?|CRANES?|POWERLINES?|PWR LINES?)\b)"),
 }
-CHECK_KEYS = ("cm", "x", "b", "nz", "cr", "af", "hgr", "ob", "tp", "lt", "led", "tr", "gr", "twr", "tz", "gc", "iap", "altp", "alt", "rsl", "to", "hs", "hsv", "ph")
+CHECK_KEYS = ("cm", "x", "b", "nz", "cr", "af", "hgr", "ob", "tp", "lt", "led", "tr", "gr", "twr", "tz", "gc", "iap", "altp", "alt", "rsl", "to", "hs", "hsv", "aph")
 # ---- time zone from state and position (no extra packages; split states use approximate boundaries) ----
 TZ_STATE = {"AL": "America/Chicago", "AR": "America/Chicago", "AZ": "America/Phoenix", "CA": "America/Los_Angeles", "CO": "America/Denver",
     "CT": "America/New_York", "DC": "America/New_York", "DE": "America/New_York", "GA": "America/New_York", "HI": "Pacific/Honolulu",

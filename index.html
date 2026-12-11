@@ -4712,7 +4712,10 @@ function windBarb(cx0, cy0, wd, ws, L) {
 function dgmCover(A, svg, on, ap) {
   const w = dgmWind(A, mState && mState.wind), m = /viewBox="0 0 (\d+) (\d+)"/.exec(svg);
   if (m && w.wd != null && svg.lastIndexOf("</svg>") > 0) {
-    const W = +m[1], H = +m[2], r = 34, cx = W - r - 18, cy = H - r - 34, a = w.wd * Math.PI / 180, dx = Math.sin(a) * r * 0.85, dy = -Math.cos(a) * r * 0.85;
+    const W = +m[1], H = +m[2], r = 34, cx = W - r - 18, sc = /<g transform="translate\(([\d.]+),([\d.]+)\)"><rect width="([\d.]+)" height="5"/.exec(svg);
+    let cy = H - r - 34; // keep the wind circle and its label clear of the scale bar when the scale sits bottom right (Steven 2026-12-11)
+    if (sc) { const sx = +sc[1], sy = +sc[2], sw = +sc[3]; if (sx + sw + 30 > cx - r - 4 && sx < cx + r + 4 && sy + 8 > cy - r && sy - 18 < cy + r + 22) cy = Math.max(r + 8, sy - 18 - 8 - 22 - r); }
+    const a = w.wd * Math.PI / 180, dx = Math.sin(a) * r * 0.85, dy = -Math.cos(a) * r * 0.85;
     const ov = `<g><circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" fill-opacity=".92" stroke="#c9d3dd" stroke-width="2"/>${windBarb(cx, cy, w.wd, w.ws, r * 1.05)}<text x="${cx}" y="${cy + r + 18}" text-anchor="middle" font-size="15" font-weight="800" fill="#14324f" stroke="#fff" stroke-width="4" paint-order="stroke">${w.wTxt}</text></g>`;
     const i = svg.lastIndexOf("</svg>"); svg = svg.slice(0, i) + ov + svg.slice(i); }
   svg = svg.replace(/<svg /, '<svg aria-hidden="true" ').replace(/id="dclip"/g, 'id="dclipc"').replace(/url\(#dclip\)/g, "url(#dclipc)");
@@ -8960,7 +8963,7 @@ function atcFaa(A, lid) { const out = [], seen = new Set(), add = (n, ph, meta) 
   const walk = v => { if (typeof v === "string") { const t = v.toUpperCase(); if (/\bFBO\b/.test(t) || !FBO_PH.test(t)) return; const kw = ATC_KW.find(([r]) => r.test(t)); if (!kw) return;
       const re = new RegExp(FBO_PH.source, "g"); let m; while ((m = re.exec(t))) add(kw[1], `${m[1]}-${m[2]}-${m[3]}`, v.replace(/\s+/g, " ").trim()); }
     else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
-  walk(A.k); try { const x = X(lid); walk(x.ph); walk(x.twr); walk(x.nz); walk(x.af); walk(x.tp); } catch (e) {}
+  walk(A.k); try { const x = X(lid); walk(x.aph); walk(x.twr); walk(x.nz); walk(x.af); walk(x.tp); } catch (e) {}
   try { const c = (X(lid).cm || {}); if (c.wph && c.wph[1]) add(`${c.wph[0] || "Weather"} phone (recorded weather)`, fboTel(c.wph[1]), ""); } catch (e) {}
   return out; }
 async function atcFill(el) { const lid = el.dataset.atc; el.dataset.done = "1"; const A = D.apts[lid]; if (!A) return; try { await needX(); } catch (e) {}
