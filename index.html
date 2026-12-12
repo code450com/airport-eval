@@ -6463,6 +6463,13 @@ function cfgOpen(focus, keep) {
   P.hidden = false; document.body.classList.add("cfg-open");
   const sc = keep ? inner.scrollTop : 0; nav(sec, false); if (keep) inner.scrollTop = sc;
 }
+// drag-select guard (Steven's video 2026-12-12): pressing inside a window (e.g. selecting the Airplane text) and letting go past its edge
+// fires "click" on the shared parent, the dimmed backdrop, which closed Customize and every other pop-up window. Swallow that click.
+(() => { let down = null; document.addEventListener("pointerdown", e => { down = e.target; }, true);
+  document.addEventListener("click", e => { const t = e.target, d = down; down = null;
+    if (!d || d === t || !(t instanceof Element) || !t.contains(d)) return;
+    if (getComputedStyle(t).position !== "fixed") return;
+    e.stopPropagation(); e.preventDefault(); }, true); })();
 function cfgClose() { const P = document.getElementById("cfgP"); if (P) P.hidden = true; document.body.classList.remove("cfg-open");
   if (cfgNeedReload && document.getElementById("apt").value.trim()) { cfgNeedReload = false; updateAnswers(); } }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("cfg-open")) cfgClose(); });
