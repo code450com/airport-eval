@@ -761,6 +761,110 @@ def add_c7700():
         f.write("window.G5A=" + json.dumps({"asOf": datetime.date.today().isoformat(), "a": L}, separators=(",", ":")) + ";\n")
     print(f"code7700: {len(L)} articles from {len(menus)} menu pages -> c7700.js")
 
+# ---- Code7700 accident case studies (Steven picked S1, 2026-12-12): each case study's fact block -> cases.js ----
+# A row: [title, page, year, type, phase, [airports where it happened], [airports the flight was to or from], family].
+# Airport keys are the page's own: FAA LID for U.S. airports (data.js), ICAO for the rest (world.js). Unsure matches are left off.
+CS_INDEX = C77 + "menu_case_studies.htm"
+CS_STOP = {"AIRPORT", "INTERNATIONAL", "INTL", "FIELD", "FLD", "REGIONAL", "RGNL", "MUNICIPAL", "MUNI", "COUNTY", "CO", "AIR", "BASE", "AFB", "THE", "OF", "AND", "EXECUTIVE", "EXEC", "MEMORIAL", "MEML", "AIRFIELD", "AIRPARK", "CITY", "INTERCONTINENTAL", "NATIONAL"}
+def _cs_tok(t):
+    return [w for w in re.sub(r"[^A-Z0-9 ]", " ", t.upper().replace("-", " ")).split() if len(w) > 1]
+def _cs_lines(h):
+    h = re.sub(r"(?is)<(script|style).*?</\1>", " ", h)
+    h = re.sub(r"(?i)<\s*(br|/p|/li|/div|/tr|/h\d|/td|/dd|/dt)\b[^>]*>", "\n", h)
+    t = html.unescape(re.sub(r"<[^>]+>", " ", h))
+    return [re.sub(r"\s+", " ", x).strip() for x in t.split("\n") if x.strip()]
+def cs_family(ty):
+    u = re.sub(r"GULFSTREAM\s+", "G", re.sub(r"GULFSTREAM\s+(?=G)", "", " " + ty.upper().replace("-", "") + " "))
+    if re.search(r"G650|G 650", u): return "g650"
+    if re.search(r"\bG(IV|4|300|350|400|450)\b|GIVSP|GIV SP", u): return "giv"
+    if re.search(r"\bG(V|5|550)\b|GVSP", u): return "gv"
+    if re.search(r"\bG(III|3|1159A)\b", u): return "giii"
+    if re.search(r"\bG(II|2|IIB|1159)\b", u): return "gii"
+    if re.search(r"\bG(500|600|700|800)\b", u): return "gvii"
+    return ""
+def cs_airports(data_apts, wpath):
+    I4, I3, NM = {}, {}, []
+    for lid, a in data_apts.items():
+        if a.get("i"): I4[a["i"]] = lid
+        if len(lid) == 3: I4.setdefault("K" + lid, lid); I3[lid] = lid
+        else: I4.setdefault(lid, lid)
+        NM.append((lid, [w for w in _cs_tok(a.get("n", "")) if w not in CS_STOP]))
+    try:
+        w = json.loads(open(wpath).read().split("=", 1)[1].rstrip().rstrip(";"))["apts"]
+        for ic, a in w.items():
+            I4.setdefault(ic, ic)
+            if a.get("i"): I3.setdefault(a["i"], ic)
+            NM.append((ic, [x for x in _cs_tok(a.get("n", "")) if x not in CS_STOP]))
+    except Exception as e: print("cases: world.js not read:", e)
+    return I4, I3, NM
+def cs_resolve(seg, I4, I3, NM):
+    for c in re.findall(r"\b([A-Z][A-Z0-9]{3})\b", seg):
+        if c in I4 and re.search(r"[(/]\s*" + c + r"\s*[)/]", seg): return I4[c]
+    for c in re.findall(r"\(\s*([A-Z]{3})\s*[)/]", seg):
+        if c in I3: return I3[c]
+    t = set(_cs_tok(seg.split(",")[0] if "(" not in seg else seg))
+    best, hits = 0, []
+    for k, toks in NM:
+        if toks and all(x in t for x in toks):
+            if len(toks) > best: best, hits = len(toks), [k]
+            elif len(toks) == best: hits.append(k)
+    return hits[0] if len(hits) == 1 and best >= 2 else None
+def cs_parse(pg, I4, I3, NM):
+    L = _cs_lines(pg)
+    i0 = next((i for i, x in enumerate(L) if re.match(r"(?i)date\s*:", x)), None)
+    if i0 is None: return None
+    B = L[max(0, i0 - 2): i0 + 25]
+    f = lambda k: [re.split(r":", x, 1)[1].strip() for x in B if re.match(r"(?i)" + k + r"\s*:", x)]
+    d, ty, ph = f("date"), f("type"), f("phase")
+    yr = int((re.search(r"(1[89]\d\d|20\d\d)", d[0] if d else "") or [0, 0])[1])
+    role, dep, arr, loc = None, None, None, None
+    for x in B:
+        lab = x.split(":", 1)[0]
+        if not re.search(r"(?i)airport|departure|destination|arrival|location", lab) or len(lab) > 40: continue
+        if re.match(r"(?i)location", lab): loc = loc or cs_resolve(x.split(":", 1)[1], I4, I3, NM); continue
+        parts = re.split(r"(?i)(departure|destination|arrival)", x)
+        for j in range(1, len(parts), 2):
+            k = cs_resolve(parts[j + 1].lstrip(" ):").strip(), I4, I3, NM)
+            if not k: continue
+            if parts[j].lower() == "departure": dep = dep or k
+            else: arr = arr or k
+    p = (ph[0] if ph else "").strip().rstrip(".")
+    pl = p.lower()
+    at = loc or (dep if re.search(r"takeoff|take-off|take off|taxi|initial climb|rejected|ground|standing|departure", pl) else arr if re.search(r"approach|landing|go-around|go around|missed|final", pl) else None)
+    via = [k for k in (dep, arr) if k and k != at]
+    tys = " / ".join(dict.fromkeys(ty))[:120]
+    return [yr, tys, p[:30], [at] if at else [], list(dict.fromkeys(via)), cs_family(tys)]
+def add_cases(data_apts):
+    idx = get(CS_INDEX).decode("utf-8", "ignore")
+    pages = []
+    for h in re.findall(r'href="([^"#?]*case_study_[^"#?]+\.htm)"', idx, re.I):
+        u = urllib.parse.urljoin(CS_INDEX, h).replace("://code7700.com", "://www.code7700.com")
+        if u.startswith(C77) and u not in pages: pages.append(u)
+    if len(pages) < 50: raise RuntimeError(f"only {len(pages)} case study links found")
+    old = {}
+    try: old = {r[1]: r for r in json.loads(open(os.path.join(HERE, "cases.js")).read().split("=", 1)[1].rstrip().rstrip(";"))["c"]}
+    except Exception: pass
+    full = datetime.date.today().weekday() == 6 or not old   # Sundays re-read every page; other days only new ones
+    I4, I3, NM = cs_airports(data_apts, os.path.join(HERE, "world.js"))
+    R, miss = [], 0
+    for u in pages:
+        pg_ = u[len(C77):]
+        if not full and pg_ in old: R.append(old[pg_]); continue
+        try: pg = get(u).decode("utf-8", "ignore"); time.sleep(0.3)
+        except Exception as e:
+            print("case study not read:", pg_, e)
+            if pg_ in old: R.append(old[pg_])
+            continue
+        t = _txt((re.search(r"(?is)<title>(.*?)</title>", pg) or [None, ""])[1]).replace("Code 7700", "").strip(" -|:")
+        r = cs_parse(pg, I4, I3, NM)
+        if not r: miss += 1; print("case study fact block not found:", pg_); continue
+        R.append([t or pg_, pg_] + r)
+    R.sort(key=lambda r: (-r[2], r[0]))
+    with open(os.path.join(HERE, "cases.js"), "w") as f:
+        f.write("window.G5CS=" + json.dumps({"asOf": datetime.date.today().isoformat(), "c": R}, separators=(",", ":")) + ";\n")
+    print(f"cases: {len(R)} case studies ({miss} without a fact block), {sum(1 for r in R if r[5])} tied to an airport, "
+          f"{sum(1 for r in R if r[5] or r[6])} with any airport, {sum(1 for r in R if r[7])} Gulfstream family -> cases.js")
+
 REG_URL = "https://registry.faa.gov/database/ReleasableAircraft.zip"
 def add_registry():
     """FAA Releasable Aircraft Database -> reg/m.json (models) + reg/<2 chars>.json (N-number -> [model index, year]).
@@ -1337,6 +1441,8 @@ if __name__ == "__main__":
     except Exception as e: print("events.js not rebuilt:", e)
     try: add_c7700()
     except Exception as e: print("c7700.js not rebuilt:", e)
+    try: add_cases(data["apts"])
+    except Exception as e: print("cases.js not rebuilt:", e)
     try: add_registry()
     except Exception as e: print("reg/ not rebuilt:", e)
     try: add_acd()
