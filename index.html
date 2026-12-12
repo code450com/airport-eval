@@ -10383,7 +10383,7 @@ async function wlData(lid) {
     each(G.weather && G.weather.values, (h, v) => (v || []).forEach(w => { if (w && w.weather) h.wx.push(w); }));
     const AL = ((al && al.features) || []).map(f => f.properties).filter(p => p && p.event && !/test/i.test(p.status || "")).map(p => ({ ev: p.event, sev: p.severity, hl: p.headline || "", de: p.description || "", ins: p.instruction || "", on: new Date(p.onset || p.effective || Date.now()).getTime(), en: new Date(p.ends || p.expires || Date.now() + 864e5).getTime(), snd: p.senderName || "", sent: p.sent }));
     return { tz, H, AL, at: Date.now() }; })();
-  WLC[lid] = { t: Date.now(), p }; p.catch(() => { delete WLC[lid]; }); return p;
+  p.then(d => { d.lid = lid; }, () => {}); WLC[lid] = { t: Date.now(), p }; p.catch(() => { delete WLC[lid]; }); return p;
 }
 // judge every hour against the user's triggers
 function wlJudge(d, S) {
@@ -10426,11 +10426,82 @@ function wlActs(d, S, n) {
     A.push({ k: "de", c: "a", t: "DEICE", w: de, why: `${ty.join(", ").replace(/^./, c => c.toUpperCase())}${snowTot >= .1 ? ` · ${snowTot.toFixed(1)} in snow total` : ""}`, src: d.world ? "Open-Meteo model forecast" : "NWS forecast grid", tile: ["dei", "Deice"] }); }
   if (S.alerts) { const end = d.H[0].t + n * 36e5; d.AL.filter(a => a.on < end && a.en > Date.now()).forEach(a => A.push({ k: "al", c: /Warning/.test(a.ev) || /Extreme|Severe/.test(a.sev || "") ? "r" : "v", t: a.ev.toUpperCase(), al: a,
     why: esc(a.hl.replace(/ by NWS.*$/, "")), src: a.snd || "NWS", tile: ["wal", "Weather Alerts"] })); }
-  return A;
+  return wlAckApply(d, A, S);
 }
 const WL_TAG = { hg: "H", pu: "P", fr: "F", de: "F", al: "V" }, WL_SHORT = { hg: "HANGAR", pu: "PURGE", fr: "FROST", de: "DEICE" };
-const wlTags = A => A.length ? A.map(a => `<span class="wtg ${WL_TAG[a.k]}">${a.k === "al" ? (/WARNING/.test(a.t) ? "NWS WARNING" : /WATCH/.test(a.t) ? "NWS WATCH" : "NWS ADVISORY") : WL_SHORT[a.k]}</span>`).filter((x, i, s) => s.indexOf(x) === i).join("") : `<span class="wtg O">NOTHING</span>`;
-const wlDot = A => A.some(a => a.c === "r") ? "r" : A.length ? "a" : "g";
+const wlShort = a => a.k === "al" ? (/WARNING/.test(a.t) ? "NWS WARNING" : /WATCH/.test(a.t) ? "NWS WATCH" : "NWS ADVISORY") : WL_SHORT[a.k];
+const wlTags = A => A.length ? A.map(a => `<span class="wtg ${a.q ? "Q" : WL_TAG[a.k]}">${wlShort(a)}${a.q ? " · QUIET" : ""}</span>`).filter((x, i, s) => s.indexOf(x) === i).join("") : `<span class="wtg O">NOTHING</span>`;
+const wlDot = A => { const B = A.filter(a => !a.q); return B.some(a => a.c === "r") ? "r" : B.length ? "a" : A.length ? "q" : "g"; };
+// the grey line under an airport: first trigger still needing an answer, else what was answered
+const wlWhyLine = (d, A, none) => { const first = A.find(a => !a.q); if (first) return first.al ? esc(first.t[0] + first.t.slice(1).toLowerCase()) : esc(wlWhen(d, first.w[0])) + " · " + first.why.replace(/<[^>]+>/g, "");
+  const q = A[0]; return q ? `${esc((WL_RP[q.q.r] || WL_RP.mon)[0])}: ${esc(wlRpWhy(q.q).toLowerCase())}` : none; };
+// ---- Alert replies (Steven 2026-12-12, plain wording T3: "Continue monitoring" in place of Acknowledged). A crewmember answers a trigger
+// (HANGAR, PURGE WATER, FROST, DEICE, an NWS alert) and it goes quiet at that airport: until it clears (gone from the next 72 h for 2 h),
+// until the time cap (72 h; Continue monitoring 12 h), or, for the replies marked 1, until it gets worse (gusts +10 kt, snow total doubles
+// and +1 in., storms/hail/freezing rain appear, low 5°C colder). Quiet triggers show grey ("HANGAR · QUIET"), don't count for the My Trips
+// number or the icon badge, and the helper skips them in its alerts. localStorage "wlAck" = { lid: { k: { r, at, u, b, g } } }
+// (k = hg|pu|fr|de|"al:"+event; b = the trigger's numbers when answered; g = when it first went missing); r "" = undone/ended, kept 3 days.
+// Sent to the helper with the alert sync; sw.js answers from the alert's own buttons (Chrome/Android/desktop) and leaves those in
+// Cache Storage "ae-ack" for this page. Same table in worker.js (WLX_RP).
+const WL_RP = { hgd: ["Hangared", 0, 72], tie: ["Tied down", 1, 72], cov: ["Covers installed", 1, 72], pur: ["Water purged", 0, 72], heat: ["Heat on", 1, 72], dei: ["Deice ordered", 0, 72], mon: ["Continue monitoring", 1, 12] };
+const wlAckK = a => a.k === "al" ? "al:" + a.al.ev : a.k;
+const wlAckAll = () => { try { return JSON.parse(localStorage.getItem("wlAck") || "{}") || {}; } catch (e) { return {}; } };
+const wlAckPut = o => { try { localStorage.setItem("wlAck", JSON.stringify(o)); } catch (e) {} };
+function wlStat(d, k, S) { const H = d.H.slice(0, 72);
+  if (k.startsWith("al:")) { const ev = k.slice(3), now = Date.now(), end = d.H[0].t + 72 * 36e5; return { on: d.AL.some(x => x.ev === ev && x.on < end && x.en > now) }; }
+  const snAny = !(+S.snow > 0), snTot = H.reduce((t, h) => t + (h.sn || 0), 0), snHg = snAny ? (snTot > 0 || H.some(h => h.sny)) : snTot >= S.snow;
+  const f = { hg: h => h.hg || (snHg && (h.sny || (snAny && h.sn > 0))), pu: h => h.pu, fr: h => h.fr, de: h => h.de }[k], hs = f ? H.filter(f) : []; if (!hs.length) return { on: false };
+  const sn = Math.round(snTot * 10) / 10, fz = hs.some(h => h.fz) ? 1 : 0;
+  if (k === "hg") return { on: true, g: Math.round(Math.max(0, ...hs.map(h => Math.max(h.g || 0, h.w || 0)))), sn, ts: hs.some(h => h.ts) ? 1 : 0, hl: Math.max(0, ...hs.map(h => h.hail || 0)), fz, gw: hs.some(h => h.gw) ? 1 : 0, sy: hs.some(h => h.sny || h.sn > 0) ? 1 : 0 };
+  if (k === "pu") { const T = H.map(h => h.T).filter(v => v != null); return { on: true, lo: T.length ? Math.round(Math.min(...T)) : null }; }
+  if (k === "de") return { on: true, sn, fz }; return { on: true }; }
+const wlWorse = (c, b) => !!(c && b && c.on && ((c.g || 0) >= (b.g || 0) + 10 || (c.sn || 0) >= Math.max(2 * (b.sn || 0), (b.sn || 0) + 1) || (c.ts && !b.ts) || (c.hl || 0) > (b.hl || 0) || (c.fz && !b.fz) || (c.lo != null && b.lo != null && c.lo <= b.lo - 5)));
+function wlAckApply(d, A, S) { if (!d || !d.lid) return A; const all = wlAckAll(), M = all[d.lid]; if (!M) return A; const now = Date.now(); let ch = 0;
+  Object.keys(M).forEach(k => { const x = M[k]; if (!x.r) { if (now - x.at > 3 * 864e5) { delete M[k]; ch = 1; } return; }
+    const c = wlStat(d, k, S), R = WL_RP[x.r] || WL_RP.mon; let end = "";
+    if (!x.u) { x.u = x.at + R[2] * 36e5; ch = 1; } if (!x.b && c.on) { x.b = c; ch = 1; }
+    if (now >= x.u) end = "time"; else if (!c.on) { if (!x.g) { x.g = now; ch = 1; } else if (now - x.g >= 2 * 36e5) end = "clear"; }
+    else { if (x.g) { delete x.g; ch = 1; } if (R[1] && wlWorse(c, x.b)) end = "worse"; }
+    if (end) { M[k] = { r: "", at: now, end }; ch = 1; } });
+  if (ch) { if (!Object.keys(M).length) delete all[d.lid]; wlAckPut(all); if (typeof puSyncSoon === "function") puSyncSoon(); }
+  A.forEach(a => { const x = M[wlAckK(a)]; if (x && x.r) a.q = x; else delete a.q; }); return A; }
+// which replies fit: HANGAR adds Tied down for wind and Covers installed for snow or ice
+function wlRpSet(d, a, S) { if (a.k === "hg") { const c = wlStat(d, "hg", S); return ["hgd", ...(c.gw ? ["tie"] : []), ...(c.sy || c.fz ? ["cov"] : []), "mon"]; }
+  return { pu: ["pur", "heat", "hgd", "mon"], fr: ["cov", "hgd", "mon"], de: ["dei", "hgd", "mon"], al: ["mon", "hgd"] }[a.k] || ["mon"]; }
+const wlRpWhy = x => { const R = WL_RP[x.r] || WL_RP.mon; return x.r === "mon" ? `Quiet unless it gets worse, until ${tlWhen(x.u || x.at + 12 * 36e5)}` : R[1] ? "Quiet until it clears, unless it gets worse" : "Quiet until it clears"; };
+const wlRpAt = x => new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+// one trigger's reply row: buttons, or what was answered + Undo
+function wlRpRow(d, a, S, lid, tag) { const k = wlAckK(a), dk = esc(lid + "|" + k), tg = c => tag ? `<span class="wtg ${c}">${wlShort(a)}</span>` : "";
+  if (a.q) return `<div class="wlrpr q">${tg("Q")}<span class="wlrpd"><b>${esc((WL_RP[a.q.r] || WL_RP.mon)[0])}.</b> ${esc(wlRpWhy(a.q))}. <span class="meta">Replied ${esc(wlRpAt(a.q))}</span></span><button type="button" class="wlrpu" data-wlrp="${dk}|">Undo</button></div>`;
+  return `<div class="wlrpr">${tg(WL_TAG[a.k])}<span class="wlrpb">${wlRpSet(d, a, S).map(r => `<button type="button" data-wlrp="${dk}|${r}">${esc(WL_RP[r][0])}</button>`).join("")}</span></div>`; }
+// detail view: every trigger; list cards and stops: the first one still needing an answer, else the first answered
+function wlRpHtml(d, A, S, lid, compact) { if (!A.length) return ""; const L = compact ? [A.find(a => !a.q) || A[0]] : A;
+  return `<div class="wlrp${compact ? " c" : ""}">${compact ? "" : `<div class="wlrph">REPLY</div>`}${L.map(a => wlRpRow(d, a, S, lid, !compact || A.length > 1)).join("")}</div>`; }
+async function wlReply(lid, k, r) { const all = wlAckAll(), M = all[lid] = all[lid] || {}, now = Date.now(), R = WL_RP[r];
+  let b = null; try { const W = wlGet(), d = wlJudge(await wlData(lid), W.s); b = wlStat(d, k, W.s); if (!b.on) b = null; } catch (e) {}
+  M[k] = R ? { r, at: now, u: now + R[2] * 36e5, b } : { r: "", at: now }; wlAckPut(all); if (typeof puSyncSoon === "function") puSyncSoon(); await wlRpRefresh(); }
+// redraw only what a reply changes (no blank-and-reload of the window)
+async function wlRpRefresh() { const W = wlGet(), S = W.s;
+  if (WL.lid && !WL.tile) { const l = WL.lid, el = document.getElementById("wldet"); if (el) { try { const d = wlJudge(await wlData(l), S), A = wlActs(d, S, WL.span), t = el.querySelector(".wtgs"), r = el.querySelector(".wlrp");
+      if (t) t.innerHTML = wlTags(A); if (r) r.outerHTML = wlRpHtml(d, A, S, l); } catch (e) {} } }
+  if (document.getElementById("wllist")) W.L.forEach(l => wlCardFill(l, S)); if (document.getElementById("wlseq")) wlStopsFill(); wlScan(); }
+// replies tapped on the alert itself (sw.js) wait in Cache Storage until the page opens
+async function wlAckFromSw() { if (!window.caches) return; try { const c = await caches.open("ae-ack"), m = await c.match("acks"); if (!m) return; const L = await m.json(); await c.delete("acks"); if (!Array.isArray(L) || !L.length) return;
+    const all = wlAckAll(); L.forEach(x => { if (!x || !x.l || !Array.isArray(x.ks)) return; const M = all[x.l] = all[x.l] || {}, R = WL_RP[x.r];
+      x.ks.forEach(k => { if (M[k] && M[k].at >= x.at) return; M[k] = R ? { r: x.r, at: x.at, u: x.at + R[2] * 36e5 } : { r: "", at: x.at }; }); });
+    wlAckPut(all); wlRpRefresh(); } catch (e) {} }
+setTimeout(wlAckFromSw, 1500); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") wlAckFromSw(); });
+try { if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.ack) wlAckFromSw(); }); } catch (e) {}
+document.head.insertAdjacentHTML("beforeend", `<style id="wlrpcss">
+.wtg.Q{background:#f1f3f5;color:#4a5768;border-color:#c3cbd3}.dot.q{background:#8a96a3}.wlcard[data-lc=q],.wlstop[data-lc=q]{border-left-color:#8a96a3}
+.wlrp{display:grid;gap:6px;margin:6px 0 8px}.wlrp.c{margin:0;padding:2px 11px 6px}.wlrpw.st .wlrp.c{padding:0 4px 6px}.wlrpw:empty{display:none}
+.wlrph{font-size:.68rem;font-weight:900;letter-spacing:.08em;color:#4a5768}
+.wlrpr{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.wlrpr>.wtg{flex:none}
+.wlrpb{display:flex;flex-wrap:wrap;gap:6px}.wlrpb button,.wlrpu{font:inherit;font-size:.8rem;font-weight:800;color:var(--navy);background:#fff;border:1.5px solid var(--navy);border-radius:16px;padding:5px 12px;min-height:36px;cursor:pointer;transition:background-color .15s ease,color .15s ease}
+.wlrpb button:hover,.wlrpu:hover{background:#eef4fc}.wlrpb button:disabled{background:var(--navy);color:#fff}
+.wlrpr.q{background:#f6f8fa;border-radius:10px;padding:5px 8px}.wlrpd{flex:1 1 200px;font-size:.8rem;color:#33404c;line-height:1.35}.wlrpu{min-height:32px;padding:3px 10px;border-width:1px}
+@media (prefers-reduced-motion:reduce){.wlrpb button,.wlrpu{transition:none}}</style>`);
+const wlAckWire = () => { const all = wlAckAll(), o = {}; Object.keys(all).forEach(l => { const M = {}; Object.keys(all[l]).forEach(k => { M[k] = { r: all[l][k].r || "", at: all[l][k].at }; }); o[l] = M; }); return o; };
 function wlStrip(d, n) { const B = n / 6, out = []; for (let i = 0; i < B; i++) { const hs = d.H.slice(i * 6, i * 6 + 6); out.push(hs.some(h => h.hg) ? "r" : hs.some(h => h.fr || h.de) ? "a" : hs.some(h => h.pu) ? "b" : ""); }
   const days = [0, n / 2, n - 1].map(i => { const t = d.H[Math.min(i, d.H.length - 1)].t; return i === 0 ? "Now" : wlT(t, d.tz, { weekday: "short" }); });
   return `<div class="wst" style="grid-template-columns:repeat(${B},1fr)">${out.map(c => `<i class="${c}"></i>`).join("")}</div><div class="wsl">${days.map(x => `<span>${x}</span>`).join("")}</div>`; }
@@ -10490,6 +10561,7 @@ async function wlCatOpen(l, c, sub) { const box = document.getElementById("wllis
 function wlOpen(lid) { let P = document.getElementById("wlp");
   if (!P) { document.body.insertAdjacentHTML("beforeend", `<div id="wlp" class="dgp wlp" role="dialog" aria-label="Watch list" hidden><div class="dgpc"><div id="wlin"></div></div></div>`); P = document.getElementById("wlp");
     P.addEventListener("click", e => { if (e.target === P || e.target.closest("[data-wlx]")) return wlClose(); const t = e.target;
+      const rp = t.closest("[data-wlrp]"); if (rp) { const p = rp.dataset.wlrp.split("|"); rp.disabled = true; return wlReply(p[0], p.slice(1, -1).join("|"), p[p.length - 1]); }
       const wx = t.closest("[data-wacx]"); if (wx) return wlWacOpen(wx);
       const wc = t.closest("[data-wlcat]"); if (wc) { const cd = wc.closest("[data-wlcard]"); return wlCatOpen(cd.dataset.wlcard, cd.dataset.cat === wc.dataset.wlcat ? null : wc.dataset.wlcat); }
       const wv = t.closest("[data-wlsub]"); if (wv) { const cd = wv.closest("[data-wlcard]"); return wlCatOpen(cd.dataset.wlcard, cd.dataset.cat, wv.dataset.wlsub); }
@@ -10566,7 +10638,7 @@ async function wlDraw(keepSet) { const box = document.getElementById("wlin"); if
   if (WL.lid && WL.tile) return wlTileDraw(box, WL.lid, WL.tile);
   if (WL.lid) { const l = WL.lid; box.innerHTML = `<div class="dgph"><button type="button" class="wlbk" data-wlback>‹ Watch list</button><span style="flex:1"></span>${x}</div><h3 class="wlh">${esc(wlIcao(l))} <span>${esc(wlNm(l))}</span></h3>${WL.win ? `<div class="wlwin">Airplane parked here ${WL.win.b ? `${esc(tlWhen(Math.max(Date.now(), WL.win.a)))} – ${esc(tlWhen(WL.win.b))}` : `from ${esc(tlWhen(WL.win.a))}`}. Alerts only count triggers in that time.</div>` : ""}<div id="wldet"><div class="meta">Loading the NWS forecast…</div></div>`;
     try { const d = wlJudge(await wlData(l), S), A = wlActs(d, S, WL.span); if (WL.lid !== l) return; const el = document.getElementById("wldet"); if (!el) return;
-      el.innerHTML = `<div class="wtgs">${wlTags(A)}</div><div class="wlspan" role="tablist"><button type="button" data-wlspan="72" aria-selected="${WL.span === 72}">3 days</button><button type="button" data-wlspan="168" aria-selected="${WL.span === 168}">7 days</button></div>${wlChart(d, S, WL.span)}`
+      el.innerHTML = `<div class="wtgs">${wlTags(A)}</div>${wlRpHtml(d, A, S, l)}<div class="wlspan" role="tablist"><button type="button" data-wlspan="72" aria-selected="${WL.span === 72}">3 days</button><button type="button" data-wlspan="168" aria-selected="${WL.span === 168}">7 days</button></div>${wlChart(d, S, WL.span)}`
         + (A.length ? A.map(a => `<div class="wac ${a.c}"><div class="wach"><b>${esc(a.t)}</b><span>${a.al ? `${wlT(Math.max(a.al.on, Date.now()), d.tz, { weekday: "short" })} ${wlHr(Math.max(a.al.on, Date.now()), d.tz)} – ${wlT(a.al.en, d.tz, { weekday: "short" })} ${wlHr(a.al.en, d.tz)}` : esc(wlWhen(d, a.w[0]))}${a.w && a.w.length > 1 ? ` <i>+${a.w.length - 1} more</i>` : ""}</span></div><div class="wacb">${a.why}${a.al ? ` <button type="button" class="wlmore xt xti" data-wlmore aria-expanded="false">Full text</button><div class="wlfull" hidden>${esc(a.al.de)}${a.al.ins ? "\n\n" + esc(a.al.ins) : ""}</div>` : ""}<div class="meta">${esc(a.src)}</div></div><button type="button" class="wlchev" data-wacx="${a.tile[0]}" aria-label="Show the ${esc(a.tile[1])} tile here" aria-expanded="false"></button><div class="wlx"><div><div class="wlxin"></div></div></div></div>`).join("")
           : `<div class="wac g"><div class="wach"><b>NOTHING TO DO</b><span>next ${WL.span === 72 ? "3 days" : "7 days"}</span></div><div class="wacb">No hangar, purge, frost, deice or NWS alert triggers with your settings.</div></div>`)
         + `<div class="wlact">${wlW(l) ? "" : `${snBtn(l)}`}<button type="button" class="wlb" data-wlrm="${l}">Remove from watch list</button></div><div class="meta">${d.world ? "Outside the U.S.: Open-Meteo model forecast. No NWS alerts or hail size; check local warnings." : "NWS forecast grid and active alerts"}, refreshed every 30 min. Planning aid only.</div>`;
@@ -10574,13 +10646,15 @@ async function wlDraw(keepSet) { const box = document.getElementById("wlin"); if
     return; }
   box.innerHTML = `<div class="dgph"><b class="wlt">MY TRIPS</b><span style="flex:1"></span><button type="button" class="wlb xt xti" data-wlset aria-expanded="${setOpen ? "true" : "false"}">Triggers</button>${x}</div>${wlSetHtml(S)}
     <div id="wlseq">${window.TLREADY ? tlSeqHtml() : ""}</div><div class="wlsec">ALSO WATCH <span>${W.L.length ? W.L.length + " airport" + (W.L.length > 1 ? "s" : "") + ", any time" : "optional: home base, a hangar"}</span></div>
-    <div id="wllist">${W.L.length ? W.L.map(l => `<div class="wlcard" data-wlcard="${l}"><div class="wlsw" data-sw="${l}"><button type="button" class="wlsdel" data-wlrm="${l}" tabindex="-1">Remove</button><button type="button" class="wlt1" data-wlo="${l}" id="wl-${l}"><span class="wlh1"><i class="dot"></i><b>${esc(wlIcao(l))}</b> <span>${esc(wlNm(l))}</span></span><span class="wtgs"><span class="meta">Loading…</span></span></button></div>${wlCatHtml(l)}</div>`).join("") : `<div class="meta" style="margin:10px 0">Optional. Trips already watch the airports where the airplane is parked. Add others here, such as home base. Each one shows whether a hangar, a water purge, frost removal or deicing looks needed in the next 3 days, from the NWS forecast and alerts (outside the U.S., the Open-Meteo model forecast).</div>`}</div>
+    <div id="wllist">${W.L.length ? W.L.map(l => `<div class="wlcard" data-wlcard="${l}"><div class="wlsw" data-sw="${l}"><button type="button" class="wlsdel" data-wlrm="${l}" tabindex="-1">Remove</button><button type="button" class="wlt1" data-wlo="${l}" id="wl-${l}"><span class="wlh1"><i class="dot"></i><b>${esc(wlIcao(l))}</b> <span>${esc(wlNm(l))}</span></span><span class="wtgs"><span class="meta">Loading…</span></span></button></div><div class="wlrpw" data-wlrpw="${l}"></div>${wlCatHtml(l)}</div>`).join("") : `<div class="meta" style="margin:10px 0">Optional. Trips already watch the airports where the airplane is parked. Add others here, such as home base. Each one shows whether a hangar, a water purge, frost removal or deicing looks needed in the next 3 days, from the NWS forecast and alerts (outside the U.S., the Open-Meteo model forecast).</div>`}</div>
     <div class="wladd"><input id="wlq" placeholder="Add an airport (ICAO, IATA, or a name)" autocomplete="off"><button type="button" class="wlb p" data-wladd>Add</button></div><div class="meta">Strip = next 3 days in 6-hour blocks: red hangar, amber frost or deice, blue at or below your purge temperature. Tap an airport for the chart and details${matchMedia("(pointer: coarse)").matches ? "; swipe left to remove" : ""}.</div><div class="tlpush wlpush"></div>`; if (window.PUREADY) puDraw(); if (window.TLREADY) wlStopsFill();
   if (setOpen) box.querySelector(".wlset").hidden = false;
-  W.L.forEach(async l => { const el = document.getElementById("wl-" + l); try { const d = wlJudge(await wlData(l), S), A = wlActs(d, S, 72); WL[l] = wlDot(A); if (!el.isConnected) return;
-      el.className = "wlt1 " + WL[l]; el.querySelector(".dot").className = "dot " + WL[l]; const first = A[0]; wlCatDots(l, A); { const cd = el.closest(".wlcard"); if (cd) cd.dataset.lc = WL[l]; }
-      el.querySelector(".wtgs").innerHTML = wlTags(A) + `<span class="wlwhy">${first ? (first.al ? esc(first.t[0] + first.t.slice(1).toLowerCase()) : esc(wlWhen(d, first.w[0])) + " · " + first.why.replace(/<[^>]+>/g, "")) : "Nothing in 72 h"}</span>` + wlStrip(d, 72);
-      wlBtnUpd(); } catch (e) { WL[l] = "n"; if (el.isConnected) el.querySelector(".wtgs").innerHTML = `<span class="meta">Forecast not available</span>`; } }); }
+  W.L.forEach(l => wlCardFill(l, S)); }
+async function wlCardFill(l, S) { const el = document.getElementById("wl-" + l); if (!el) return; try { const d = wlJudge(await wlData(l), S), A = wlActs(d, S, 72); WL[l] = wlDot(A); if (!el.isConnected) return;
+    el.className = "wlt1 " + WL[l]; el.querySelector(".dot").className = "dot " + WL[l]; wlCatDots(l, A); const cd = el.closest(".wlcard"); if (cd) cd.dataset.lc = WL[l];
+    el.querySelector(".wtgs").innerHTML = wlTags(A) + `<span class="wlwhy">${wlWhyLine(d, A, "Nothing in 72 h")}</span>` + wlStrip(d, 72);
+    const rw = cd && cd.querySelector("[data-wlrpw]"); if (rw) rw.innerHTML = wlRpHtml(d, A, S, l, 1);
+    wlBtnUpd(); } catch (e) { WL[l] = "n"; if (el.isConnected) el.querySelector(".wtgs").innerHTML = `<span class="meta">Forecast not available</span>`; } }
 { const hp = hbarPlace; hbarPlace = function () { hp.apply(this, arguments); wlBtnPlace(); }; setTimeout(wlBtnPlace, 0); setInterval(() => { if (wlGet().L.length || (window.TLREADY && tlStops().length)) wlScan(); }, 30 * 6e4); setTimeout(() => { if (window.TLREADY && tlStops().length) wlScan(); }, 5000); }
 window.wlOpen = wlOpen;
 document.head.insertAdjacentHTML("beforeend", `<style id="wlcss">
@@ -11586,7 +11660,7 @@ function tlStops() { const now = Date.now(), L = tlTripsList().filter(x => x.T.e
   return S; }
 const tlWhen = t => new Date(t).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
 function tlStopHtml(st) { const now = Date.now(), here = st.k === "now" || st.a <= now;
-  return `<button type="button" class="wlstop" data-wlo="${esc(st.l)}" data-wla="${st.a}" data-wlb="${st.b || ""}"><span class="wlsh1"><i class="dot"></i><b>${here ? "Now at" : "Parked at"} ${esc(st.code)}</b><span class="meta">${here ? (st.b ? `until ${esc(tlWhen(st.b))}` : "no trip after this") : st.b ? `${esc(tlWhen(st.a))} – ${esc(tlWhen(st.b))}` : `from ${esc(tlWhen(st.a))}`}</span></span><span class="wtgs"><span class="meta">Checking the forecast…</span></span></button>`; }
+  return `<button type="button" class="wlstop" data-wlo="${esc(st.l)}" data-wla="${st.a}" data-wlb="${st.b || ""}"><span class="wlsh1"><i class="dot"></i><b>${here ? "Now at" : "Parked at"} ${esc(st.code)}</b><span class="meta">${here ? (st.b ? `until ${esc(tlWhen(st.b))}` : "no trip after this") : st.b ? `${esc(tlWhen(st.a))} – ${esc(tlWhen(st.b))}` : `from ${esc(tlWhen(st.a))}`}</span></span><span class="wtgs"><span class="meta">Checking the forecast…</span></span></button><div class="wlrpw st" data-wlrpw="${esc(st.l)}"></div>`; }
 function tlRowHtml(x, cur, now) { return TLV.undo && TLV.undo.k === x.k ? "" : `<div class="tltw" data-tlrow="${esc(x.k)}"><button type="button" class="tltp${x.k === cur ? " on" : ""}" data-tlk="${esc(x.k)}"><i class="d ${x.dot}"></i><b>${esc(x.dep)} → ${esc(x.dest)}${x.T.trip && x.T.trip.tn ? ` <small class="tltn">#${esc(x.T.trip.tn)}</small>` : ""}</b><span>${x.T.etd ? esc(new Date(x.T.etd).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })) + " · " + esc(hhmmZ(x.T.etd)) : "No departure time"}</span><span class="tlnxs">${!x.T.etd ? "Generate now only" : x.nx ? (x.nx.at <= now ? `${esc(x.nx.n)} ready, opens when you load it` : `${esc(x.nx.n)} in ${tlDur(x.nx.at - now)}`) : "All briefings issued"}</span>${x.k === cur ? `<em>${TLV.edit === x.k ? "EDITING" : "ON SCREEN"}</em>` : ""}</button><span class="tlta"><button type="button" class="tltb" data-tled="${esc(x.k)}" aria-label="Edit ${esc(x.dep)} to ${esc(x.dest)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></button><button type="button" class="tltb del" data-tldel="${esc(x.k)}" aria-label="Delete ${esc(x.dep)} to ${esc(x.dest)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg></button></span></div>`; }
 const tlUndoHtml = () => TLV.undo ? `<div class="tlund"><span>Deleted ${esc(TLV.undo.k.split("@")[0].replace(">", " → "))}</span><button type="button" data-tlundo>Undo</button></div>` : "";
 // the trips + stops sequence, drawn inside the My trips panel (the old Watch List window)
@@ -11603,7 +11677,8 @@ function tlNxUpd() { const now = Date.now(); document.querySelectorAll("#wlseq [
 function wlInWin(d, a, A0, B0) { const t0 = d.H[0].t, i0 = Math.max(0, Math.floor((A0 - t0) / 36e5)), i1 = B0 ? Math.ceil((B0 - t0) / 36e5) : 1e9; if (a.al) return a.al.on < (B0 || 9e15) && a.al.en > A0; return (a.w || []).some(w => w.b >= i0 && w.a <= i1); }
 function wlStopsFill() { const W = wlGet(); document.querySelectorAll("#wlseq .wlstop").forEach(async el => { const l = el.dataset.wlo, A0 = +el.dataset.wla, B0 = +el.dataset.wlb || 0;
   try { const d = wlJudge(await wlData(l), W.s), A = wlActs(d, W.s, 168).filter(a => wlInWin(d, a, A0, B0)), c = wlDot(A); if (!el.isConnected) return; el.dataset.lc = c; el.querySelector(".dot").className = "dot " + c;
-    const first = A[0]; el.querySelector(".wtgs").innerHTML = wlTags(A) + `<span class="wlwhy">${first ? (first.al ? esc(first.t[0] + first.t.slice(1).toLowerCase()) : esc(wlWhen(d, first.w[0])) + " · " + first.why.replace(/<[^>]+>/g, "")) : "Nothing while parked here"}</span>`; WL["st:" + l + "@" + A0] = c; wlBtnUpd(); }
+    el.querySelector(".wtgs").innerHTML = wlTags(A) + `<span class="wlwhy">${wlWhyLine(d, A, "Nothing while parked here")}</span>`; WL["st:" + l + "@" + A0] = c;
+    const rw = el.nextElementSibling; if (rw && rw.matches("[data-wlrpw]")) rw.innerHTML = wlRpHtml(d, A, W.s, l, 1); wlBtnUpd(); }
   catch (e) { if (el.isConnected) el.querySelector(".wtgs").innerHTML = `<span class="meta">Forecast not available</span>`; } }); }
 function tlTripLoad(k) { const T = tlAll()[k]; if (!T || !T.trip || k === tlKey()) return; const t = T.trip;
   ["dep", "dest", "alt", "alt2", "tal", "etd", "eta", "tm", "fl", "fr", "rp", "rs"].forEach(f => { if (t[f] !== undefined) TR[f] = t[f]; }); TR.tn = t.tn || ""; inp("tn").value = TR.tn; flEast = null; tripSave();
@@ -11696,9 +11771,9 @@ function puTrips() { const base = "https://code450com.github.io/airport-eval/"; 
 async function puWl() { const W = wlGet(), ST = tlStops().filter(s => !W.L.includes(s.l)); if (!W.L.length && !ST.length) return null; if (W.L.some(wlW) || ST.some(s => wlW(s.l))) await needW().catch(() => {});
   const one = (l, a, b) => { const A = wlA(l), c = A && aptLL(A); return c ? { l: a ? `${l}@${Math.round(a / 6e4)}` : l, id: wlIcao(l), lat: +c[0].toFixed(4), lon: +c[1].toFixed(4), us: !wlW(l), a: a || 0, b: b || 0, url: "https://code450com.github.io/airport-eval/?wl=" + encodeURIComponent(l) } : null; };
   const L = [...W.L.map(l => one(l)), ...ST.map(s => one(s.l, s.a, s.b))].filter(Boolean);
-  return L.length ? { L, s: W.s } : null; }
+  return L.length ? { L, s: W.s, ack: wlAckWire() } : null; }
 async function puSub() { const reg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready; return { reg, sub: await reg.pushManager.getSubscription() }; }
-async function puSync() { if (!puOn() || !hasHelper()) return; const E = puEnv(); if (!E.sup || E.perm !== "granted") return;
+async function puSync() { if (!puOn() || !hasHelper()) return; const E = puEnv(); if (!E.sup || E.perm !== "granted") return; await wlAckFromSw();
   try { const { sub } = await puSub(); if (!sub) { localStorage.removeItem("pushOn"); puDraw(); return; } await puPost("/push/sub", { sub: sub.toJSON(), trips: puTrips(), wl: await puWl() }); } catch (e) {} }
 const puSyncSoon = () => { clearTimeout(PU.t); PU.t = setTimeout(puSync, 1500); };
 async function puTurnOn() { if (PU.busy) return; PU.busy = true; puDraw("Turning on…");
