@@ -1296,7 +1296,7 @@ def add_stroke():
             off += len(F) or 1000
     if len(out) < 200: raise ValueError(f"only {len(out)} stroke centers; keeping the old file")
     with open(os.path.join(HERE, "stroke.js"), "w") as f:
-        f.write("window.G5S=" + json.dumps({"src": "CDC Atlas of Heart Disease and Stroke (certifications from The Joint Commission, DNV, ACHC and state programs)",
+        f.write("window.G5K=" + json.dumps({"src": "CDC Atlas of Heart Disease and Stroke (certifications from The Joint Commission, DNV, ACHC and state programs)",
                                             "yr": "/".join(sorted(yr)) or "2022", "at": datetime.date.today().isoformat(), "h": out}, separators=(",", ":")) + ";\n")
     print(f"stroke.js: {len(out)} certified stroke centers")
 
