@@ -1,0 +1,73 @@
+name: Daily site check
+
+# Opens the live site at iPhone and iPad sizes and taps through the main screens (smoke/smoke.js).
+# Problems open a GitHub issue labeled "site-check" (GitHub emails it to you); a later clean run closes it.
+# Read-only: it never commits or changes any file in the repo.
+on:
+  schedule:
+    - cron: "0 13 * * *"   # every day, 13:00 UTC (6 AM Mountain), well after the 2:17 AM FAA data update
+  workflow_dispatch:        # "Run workflow" button on the Actions tab
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: site-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: smoke
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install headless browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+
+      - name: Tap through the site (iPhone, iPad, iPad landscape)
+        id: run
+        continue-on-error: true
+        env:
+          BASE_URL: https://code450com.github.io/airport-eval/
+        run: node smoke/smoke.js
+
+      - name: Save screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: smoke-out/
+          retention-days: 14
+
+      - name: Open or update the issue if something broke
+        if: steps.run.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create site-check --color d93f0b --description "Daily site check found a problem" 2>/dev/null || true
+          { cat smoke-out/report.md 2>/dev/null || echo "The site check stopped before writing its report."; echo; echo "Run and screenshots: $RUN_URL"; } > body.md
+          n=$(gh issue list --label site-check --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue comment "$n" --body-file body.md
+          else gh issue create --title "Site check found problems ($(date -u +%Y-%m-%d))" --label site-check --assignee "${{ github.repository_owner }}" --body-file body.md || gh issue create --title "Site check found problems ($(date -u +%Y-%m-%d))" --label site-check --body-file body.md; fi
+          exit 1
+
+      - name: Close the issue once the site checks clean again
+        if: steps.run.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for n in $(gh issue list --label site-check --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Today's site check passed: $RUN_URL"
+          done
