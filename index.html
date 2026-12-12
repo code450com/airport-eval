@@ -43,7 +43,7 @@ html:not(.boot):not(.bootin) #bootsk { display: none; }
 .aetwy { position: relative; width: 170px; height: 18px; margin: 10px 0 6px; } .aetwy::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; border-top: 2px dashed #e6c35c; } .aetwy .aej { position: absolute; left: 26px; top: 0; width: 19px; height: 18px; margin: 0; color: #14324f; }
 .snp .dgpc { position: relative; } #tp-tbr { position: relative; } .snp .dgpc::after, #tp-tbr:not(.tqoff)::after { content: ""; position: absolute; right: 12px; bottom: 10px; width: 96px; height: 93px; background: #14324f; -webkit-mask: var(--aejet) center / contain no-repeat; mask: var(--aejet) center / contain no-repeat; opacity: .05; pointer-events: none; }
 .wxrfb .aej { margin: 0; width: 15px; height: 14px; transition: transform .35s ease; } .wxrfb.on .aej { transform: rotate(22deg) scaleY(.55); }
-.tpsw .aej { width: 16px; height: 15px; margin: 0; vertical-align: 0; } @media (max-width:600px) { #tpw .tpsw2 .aej { transform: rotate(90deg); } }
+.tpsw .aej { width: 16px; height: 15px; margin: 0; vertical-align: 0; transform: translateX(1px); } @media (max-width:600px) { #tpw .tpsw2 .aej { transform: rotate(90deg) translateX(1.5px); } }
 @media (prefers-reduced-motion: reduce) { .wxrfb .aej { transition: none; } .wxrfb.on .aej { transform: none; } }
 .ldl { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; vertical-align: top; color: #6b7785; font-size: .8125rem; line-height: 1.2; white-space: nowrap; }
 .ldsp { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #d4dbe3; border-top-color: #14324f; animation: ldsp .8s linear infinite; }
@@ -7228,6 +7228,14 @@ function tripReverse(undo) { if (REV.busy) return; ["dep", "dest"].forEach(k => 
     clearTimeout(t._t); if (undo) { t.classList.remove("on"); return; }
     t.innerHTML = `<span>Reversed: <b>${esc(TR.dep)}<i class="aej" role="img" aria-label="to"></i>${esc(TR.dest)}</b></span><button type="button">Undo</button>`; t.querySelector("button").onclick = () => { t.classList.remove("on"); tripReverse(true); };
     requestAnimationFrame(() => t.classList.add("on")); t._t = setTimeout(() => t.classList.remove("on"), 6000); }, still || !G.length ? 0 : 340); }
+// Center the iPhone/iPad reverse-trip disc (Steven 2026-12-12, "Not centered airplane"): stacked fields -> in the middle of the gap
+// between the DEPARTURE and DESTINATION boxes, over their center; side by side (iPad portrait) -> on the DESTINATION label line, over the middle of that box
+// (the seam between the boxes is only 8 px and the PPR tag sits there).
+function tpswCenter() { const b = document.querySelector("#tpw .tpsw2"), a = inp("dep"), d = inp("dest"); if (!b || !a || !d || !b.offsetParent) return;
+  const L = b.offsetParent.getBoundingClientRect(), A = a.getBoundingClientRect(), D = d.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight; if (!A.width || !D.width) return;
+  let x, y; if (D.top >= A.bottom - 1) { x = (D.left + D.right) / 2; y = (A.bottom + D.top) / 2; } else { x = (D.left + D.right) / 2; y = Math.min((L.top + D.top) / 2 - 1, D.top - 2 - h / 2); }
+  Object.assign(b.style, { left: (x - L.left - w / 2).toFixed(1) + "px", top: (y - L.top - h / 2).toFixed(1) + "px", right: "auto", transform: "none" }); }
+{ const ro = window.ResizeObserver ? new ResizeObserver(() => requestAnimationFrame(tpswCenter)) : null; const tw = document.getElementById("tpw"); if (ro && tw) ro.observe(tw); addEventListener("resize", tpswCenter); setTimeout(tpswCenter, 0); }
 document.querySelectorAll("#tpw [data-tpsw]").forEach(x => x.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); tripReverse(); }));
 
 const FC = {};
@@ -7241,7 +7249,7 @@ const viewApply = () => { document.body.classList.toggle("rtview", hasTrip() && 
 function viewSet(v, quiet) { if (v === VIEW) return; VIEW = v; try { localStorage.setItem("tripView", v); } catch (e) {} if (openK) closePanel(); tabsDraw(); const t = inp("tabs"); if (t && !quiet) t.scrollIntoView({ block: "nearest" }); }
 const rdotUpd = () => { if (typeof RC === "undefined") return; const d = document.querySelector("#tp-tabs .rdot"); if (d) d.hidden = !Object.values(RC).some(x => x && x.c === "r"); };
 function tabsDraw() { const T = inp("tabs"), on = hasTrip(), cb = document.getElementById("cfgBtn"); if (cb) cb.remove(); T.hidden = !on;
-  try { tabsDrawIn(T, on); } finally { try { swDraw(); } catch (e) {} { const c0 = document.getElementById("tp-clr0"); if (c0) c0.hidden = on || !TR.dep; } { const w = document.getElementById("tpw"); if (w) w.classList.toggle("tpsw-on", !!(TR.dep && TR.dest)); } const kb = kpBtn(); kpBtnUpd(); const tlb = tlBtn(), rsb = rsBtn(); if (cb) hbarPlace(cb, [kb, tlb, rsb, fbBtn()]); } }
+  try { tabsDrawIn(T, on); } finally { try { swDraw(); } catch (e) {} try { requestAnimationFrame(tpswCenter); } catch (e) {} { const c0 = document.getElementById("tp-clr0"); if (c0) c0.hidden = on || !TR.dep; } { const w = document.getElementById("tpw"); if (w) w.classList.toggle("tpsw-on", !!(TR.dep && TR.dest)); } const kb = kpBtn(); kpBtnUpd(); const tlb = tlBtn(), rsb = rsBtn(); if (cb) hbarPlace(cb, [kb, tlb, rsb, fbBtn()]); } }
 function tabsDrawIn(T, on) { inp("opt").hidden = !on; document.body.classList.toggle("has-trip", on); viewApply();
   if (!on) { T.innerHTML = ""; return; }
   // V1 (Steven, 2026-12-10): one row in flight order, DEP · ROUTE · DEST · ALT, right under the trip bar
