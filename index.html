@@ -230,6 +230,10 @@ html body #tp-tbr button.tldt{font:inherit;font-size:.78rem;font-weight:800;colo
 <style>/* Same red Clear button with one airport as with a trip (Steven, 2026-12-12: "keep the same clear button, the red one") */
 html body #tp-clr0{font:inherit;font-size:0.8125rem!important;font-weight:700!important;color:#a3261b!important;background:#fff!important;border:1.5px solid #e3b5af!important;border-radius:8px!important;padding:4px 12px!important;min-height:30px;height:auto;cursor:pointer;margin-top:6px;box-shadow:none}html body #tp-clr0:hover{background:#fdf3f2!important}html body #tp-clr0[hidden]{display:none}
 </style>
+<style>/* SID / STAR options pop-up: list closed to pick + 3 best, Q5 arrow opens the rest (Steven, 2026-12-12) */
+.rpl{table-layout:fixed}.rplx{overflow:hidden}.rplx .rpl tr:first-child td{border-top:1px solid #e6ebf0}
+.rplt{display:block;width:100%;font:inherit;font-size:0.8125rem;font-weight:700;color:#1f5fbf;background:none;border:0;border-top:1px solid #e6ebf0;padding:8px 6px 6px;text-align:center;cursor:pointer;min-height:0;height:auto;box-shadow:none}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -9557,8 +9561,14 @@ function rpMap(kind, R) { const dep = kind === "D", A = dep ? R.DA0 : R.AA, ref 
 function rpList(kind, R) { const dep = kind === "D", L = dep ? R.sids : R.stars, curP = dep ? R.sid : R.star, curT = dep ? R.sidt : R.start;
   if (!L.length) return `<p class="meta">${(dep ? R.pd : R.pa).hasP ? (dep ? `No SID for runway ${esc(R.drw)}: vectors or the ODP.` : "No STAR here: expect vectors.") : "The procedure list comes with the daily data job (procs.js)."}</p>`;
   const best = L.find(x => !x.no);
-  return `<table class="rpl"><tr><th>${dep ? "SID · transition" : "Transition · STAR"}</th><th>Off course</th><th></th></tr>${L.map(x => { const on = x.p === curP && x.t === curT, id = x.p + "|" + x.t;
-    return `<tr class="${on ? "on" : ""}${x.no ? " no" : ""}"><td><b>${esc(dep ? ncPN(x.p) + (x.t ? " · " + x.t : "") : (x.t ? x.t + " · " : "") + ncPN(x.p))}</b>${x === best && !on ? ` <span class="rpbest">most direct</span>` : ""}${x.no ? `<small>Can't fly: ${esc(x.no)} (your profile)</small>` : ""}</td><td>${x.off != null ? Math.round(x.off) + "°" : "—"}</td><td>${on ? `<span class="rpin">In the route</span>` : x.no ? "" : `<button type="button" data-rpo="${kind}" data-v="${esc(id)}">Use</button>`}</td></tr>`; }).join("")}</table>`; }
+  const tr = x => { const on = x.p === curP && x.t === curT, id = x.p + "|" + x.t;
+    return `<tr class="${on ? "on" : ""}${x.no ? " no" : ""}"><td><b>${esc(dep ? ncPN(x.p) + (x.t ? " · " + x.t : "") : (x.t ? x.t + " · " : "") + ncPN(x.p))}</b>${x === best && !on ? ` <span class="rpbest">most direct</span>` : ""}${x.no ? `<small>Can't fly: ${esc(x.no)} (your profile)</small>` : ""}</td><td>${x.off != null ? Math.round(x.off) + "°" : "—"}</td><td>${on ? `<span class="rpin">In the route</span>` : x.no ? "" : `<button type="button" data-rpo="${kind}" data-v="${esc(id)}">Use</button>`}</td></tr>`; };
+  // Arrow to open / close the full list (Steven, 2026-12-12: "can we add an arrow to expand or close the list of options?"): closed = your pick + the 3 best;
+  // the arrow (standard Q5 pill) opens the rest in place with a smooth height change. Open / closed is kept per list while the page is open.
+  const cP = L.find(x => x.p === curP && x.t === curT), T3 = L.slice(0, 3), top = cP && !T3.includes(cP) ? [cP, ...T3] : T3, rest = L.filter(x => !top.includes(x)), op = !!(RP.optAll && RP.optAll[kind]);
+  const cols = `<colgroup><col><col style="width:5.5em"><col style="width:6.5em"></colgroup>`;
+  return `<table class="rpl">${cols}<tr><th>${dep ? "SID · transition" : "Transition · STAR"}</th><th>Off course</th><th></th></tr>${top.map(tr).join("")}</table>`
+    + (rest.length ? `<div class="rplx"${op ? "" : ' style="height:0"'}${op ? "" : " inert"}><table class="rpl">${cols}${rest.map(tr).join("")}</table></div><button type="button" class="rplt" data-rplt="${kind}" aria-expanded="${op}">${op ? "Show fewer" : `Show all ${L.length} ${dep ? "SIDs" : "STARs"}`}</button>` : ""); }
 function rpOptDraw() { const o = document.getElementById("rpo"), R = RP.cur; if (!o || !R) return; const b = o.querySelector(".rpob");
   b.innerHTML = `<div class="rpos"><div class="rpoh"><b>DEPARTURE · ${esc(icaoOfA(R.DA0))} RWY ${esc(R.drw)}</b><span class="meta">SIDs and transitions from this runway. Tap a line or a row to use it.</span></div>${rpMap("D", R)}${rpList("D", R)}</div>
     <div class="rpos"><div class="rpoh"><b>ARRIVAL · ${esc(icaoOfA(R.AA))} RWY ${esc(R.arw)}</b><span class="meta">STARs and their transitions. Tap a line or a row to use it.</span></div>${rpMap("E", R)}${rpList("E", R)}</div>
@@ -9566,6 +9576,13 @@ function rpOptDraw() { const o = document.getElementById("rpo"), R = RP.cur; if 
 function rpOptOpen() { let o = document.getElementById("rpo");
   if (!o) { document.body.insertAdjacentHTML("beforeend", `<div id="rpo" class="dgp rpo" role="dialog" aria-label="SID and STAR options" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">SID AND STAR OPTIONS</b><span style="flex:1"></span><button type="button" class="xcl" data-rpx aria-label="Close">${XCL}</button></div><div class="rpob"></div></div></div>`); o = document.getElementById("rpo");
     o.addEventListener("click", e => { if (e.target === o || e.target.closest("[data-rpx]")) { o.hidden = true; document.body.style.overflow = ""; return; }
+      const xt = e.target.closest("[data-rplt]"); if (xt) { const k = xt.dataset.rplt, x = xt.previousElementSibling, opn = !(RP.optAll && RP.optAll[k]); RP.optAll = RP.optAll || {}; RP.optAll[k] = opn;
+        xt.setAttribute("aria-expanded", String(opn)); const tx = [...xt.childNodes].find(n => n.nodeType === 3); const L = (RP.cur && (k === "D" ? RP.cur.sids : RP.cur.stars)) || [];
+        if (tx) tx.nodeValue = opn ? "Show fewer" : `Show all ${L.length} ${k === "D" ? "SIDs" : "STARs"}`; if (!x || !x.classList.contains("rplx")) return;
+        const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, h = x.scrollHeight; clearTimeout(x._t); x.inert = !opn;
+        if (rm) { x.style.height = opn ? "" : "0px"; return; }
+        x.style.height = (opn ? x.offsetHeight : h) + "px"; x.getBoundingClientRect(); x.style.transition = `height ${MD}ms ${ME}`; x.style.height = (opn ? h : 0) + "px";
+        x._t = setTimeout(() => { x.style.transition = ""; if (opn) x.style.height = ""; }, MD + 20); return; }
       const t = e.target.closest("[data-rpo]"); if (!t || t.classList.contains("no")) return; const [p, tr] = t.dataset.v.split("|"), O = TR.rp || (TR.rp = {});
       if (t.dataset.rpo === "D") { O.sid = p; O.sidt = tr || ""; } else { O.star = p; O.start = tr || ""; } tripSave(); rpQuick(t.dataset.rpo === "D" ? { sid: O.sid, sidt: O.sidt } : { star: O.star, start: O.start }); rpOptDraw(); rpDraw().then(rpOptDraw); });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !o.hidden) { o.hidden = true; document.body.style.overflow = ""; } }); }
