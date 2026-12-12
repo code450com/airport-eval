@@ -5401,6 +5401,7 @@ const clBot = document.createElement("button"); clBot.type = "button"; clBot.cla
 // and a temporary spacer keeps the page from snapping when it gets shorter; if the page must end higher, it glides there
 // one shared motion for every tile open/close, tab switch, detail and pop-up (Steven 2026-12-11: smoother, not as fast)
 var MD = 460, ME = "cubic-bezier(.45,0,.25,1)";
+window.glideTo = (y, cb) => glideTo(y, cb);
 function glideTo(y, cb) { const fy = typeof y === "function" ? y : null, cl = v => Math.max(0, Math.min(v, document.documentElement.scrollHeight - innerHeight)); y = cl(fy ? fy() : y); const y0 = scrollY, d = y - y0;
   if (Math.abs(d) < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) { window.scrollTo(scrollX, y); if (cb) cb(); return; }
   const dur = Math.min(MD + 260, Math.max(MD, Math.abs(d) * .5)), t0 = performance.now(), ez = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; let stop = false; const halt = () => { stop = true; };
@@ -8356,8 +8357,11 @@ function ncApName(id) { const m = /^([A-Z])(\d{2}[LRC]?)-?([A-Z])?$/.exec(id); i
 const ncEnds = A => (A.r || []).flatMap(r => (r[14] || []).map(e => String(e[0]))).filter(Boolean).map(e => /^\d[LRC]?$/.test(e) ? "0" + e : e);
 const ncRwRe = rw => { const n = rw.replace(/^0/, ""); return new RegExp(`\\bRWY\\s*(?:\\d{1,2}[LRC]?\\/)?0?${n}\\b|\\bRWY\\s*0?${n}\\/`); };
 window.ncPicks = (...a) => ncPicks(...a);
+// D-ATIS for the route picks, kept 2 minutes (a pick re-runs ncPicks; downloading the D-ATIS each time made picks feel dead on a phone)
+const NCDA = {}; function ncDatis(A) { const k = icaoOfA(A), c = NCDA[k]; if (c && Date.now() - c.at < 12e4) return c.p;
+  const p = datisGet(A).catch(() => null); NCDA[k] = { at: Date.now(), p }; p.then(v => { if (!v || v.err) delete NCDA[k]; }); return p; }
 async function ncPicks(A, lid, phase) { let P = null; try { await needP(); P = (G5P.apts || {})[lid] || null; } catch (e) {}
-  const ends = ncEnds(A), DA = await datisGet(A).catch(() => null), Pd = DA && !DA.err && DA.L ? (DA.L.find(x => x.type === (phase === "dep" ? "dep" : "arr")) || DA.L.find(x => x.type === "combined") || DA.L[0]) : null;
+  const ends = ncEnds(A), DA = await ncDatis(A), Pd = DA && !DA.err && DA.L ? (DA.L.find(x => x.type === (phase === "dep" ? "dep" : "arr")) || DA.L.find(x => x.type === "combined") || DA.L[0]) : null;
   let M0 = null; try { M0 = await metGet(A); } catch (e) {} const bw = M0 && M0.now ? rwyWindBest(A, M0.now.g) : null;
   const atR = Pd ? ((phase === "dep" ? Pd.dp : Pd.ap) || Pd.ap || "").match(/\d{1,2}[LRC]?/) : null, rw0 = atR ? (/^\d[LRC]?$/.test(atR[0]) ? "0" + atR[0] : atR[0]) : bw ? bw.nm : ends[0];
   const atTy = Pd && phase !== "dep" ? (/\bILS\b/.test(Pd.ap) ? "I" : /\bRNAV|GPS|RNP\b/.test(Pd.ap) ? "R" : /\bLOC\b/.test(Pd.ap) ? "L" : /\bVIS/.test(Pd.ap) ? "VIS" : "") : "";
@@ -8758,18 +8762,24 @@ window.rpSel = rpSel;
 window.rpCur = () => RP.cur;
 function rpEl() { let e = document.getElementById("tplk"); if (!e) { const o = document.getElementById("tp-opt"); if (!o) return null; o.insertAdjacentHTML("afterend", `<div id="tplk" class="tplk" hidden></div>`); e = document.getElementById("tplk");
     e.addEventListener("change", ev => { const s = ev.target.closest("[data-rp]"); if (!s) return; const k = s.dataset.rp, O = TR.rp || (TR.rp = {}); if (k === "sid" || k === "star") { const [p, t] = s.value.split("|"); O[k] = p; O[k === "sid" ? "sidt" : "start"] = t || ""; } else O[k] = s.value;
-      if (k === "drw") { delete O.sid; delete O.sidt; } if (k === "arw") { delete O.ap; delete O.star; delete O.start; } tripSave(); rpDraw(); });
-    e.addEventListener("click", ev => { const ro = ev.target.closest("[data-rqo]"); if (ro) { const O = TR.rp || (TR.rp = {}), kk = ro.dataset.rqo; O[kk] = ro.dataset.p; O[kk === "sid" ? "sidt" : "start"] = ro.dataset.t; tripSave(); rpDraw(); return; }
-      { const mo = ev.target.closest(".rqmap [data-rpo]"); if (mo) { const O = TR.rp || (TR.rp = {}), [pp, tt] = mo.dataset.v.split("|"); if (mo.dataset.rpo === "D") { O.sid = pp; O.sidt = tt || ""; } else { O.star = pp; O.start = tt || ""; } tripSave(); rpDraw(); return; } }
+      if (k === "drw") { delete O.sid; delete O.sidt; } if (k === "arw") { delete O.ap; delete O.star; delete O.start; } tripSave(); rpQuick(k === "sid" || k === "star" ? { [k]: O[k], [k === "sid" ? "sidt" : "start"]: O[k === "sid" ? "sidt" : "start"] } : { [k]: O[k] }); rpDraw(); });
+    e.addEventListener("click", ev => { const ro = ev.target.closest("[data-rqo]"); if (ro) { const O = TR.rp || (TR.rp = {}), kk = ro.dataset.rqo; O[kk] = ro.dataset.p; O[kk === "sid" ? "sidt" : "start"] = ro.dataset.t; tripSave(); rpQuick({ [kk]: O[kk], [kk === "sid" ? "sidt" : "start"]: O[kk === "sid" ? "sidt" : "start"] }); rpDraw(); return; }
+      { const mo = ev.target.closest(".rqmap [data-rpo]"); if (mo) { const O = TR.rp || (TR.rp = {}), [pp, tt] = mo.dataset.v.split("|"); if (mo.dataset.rpo === "D") { O.sid = pp; O.sidt = tt || ""; } else { O.star = pp; O.start = tt || ""; } tripSave(); rpQuick(mo.dataset.rpo === "D" ? { sid: O.sid, sidt: O.sidt } : { star: O.star, start: O.start }); rpDraw(); return; } }
       if (ev.target.closest("[data-rqmap]")) { RP.map = !RP.map; rqRender(e, RP.cur); return; } { const u = ev.target.closest("[data-lruse]"); if (u && LR.cur) { const L = LR.cur, v = u.dataset.lruse, B = v === "cur" ? L : L.build(L.opts.filter(x => x !== L.o)[+v]); if (B && B.str) window.lrUse(B.str); return; }
         if (ev.target.closest("[data-lralt]")) { LR.alt = !LR.alt; rqRender(e, RP.cur); return; }
         if (ev.target.closest("[data-lredit]")) { const p = document.getElementById("rtpaste"); if (p) { if (!p.offsetParent) { const tb = document.querySelector('#tp-tabs [data-v="rt"]'); if (tb) tb.click(); } if (p.dataset.open !== "1") { const b = p.querySelector("[data-rsed]"); if (b) b.click(); }
           setTimeout(() => { const t = document.getElementById("rsin"); if (t) { if (!TR.rs && LR.cur && LR.cur.str) { t.value = LR.cur.str; t.dispatchEvent(new Event("input")); } t.focus({ preventScroll: true }); const r = t.getBoundingClientRect(); if (window.glideTo && (r.top < 60 || r.bottom > innerHeight - 20)) glideTo(scrollY + r.top - innerHeight / 3); } }, 80); } return; } }
       const x = ev.target.closest("[data-rpbx]"); if (x) { rqTap(e, x.dataset.rpbx); return; } const b = ev.target.closest("[data-rpa]"); if (!b) return; const a = b.dataset.rpa; if (a === "nc") { if (window.ncOpen) ncOpen(); return; } if (a === "auto") { TR.rp = { key: (TR.rp || {}).key }; tripSave(); rpDraw(); } else if (a === "why") { RP.why = !RP.why; rpDraw(true); } else if (a === "opt") rpOptOpen(); }); }
   return e; }
+// A pick shows at once (2026-12-12, Steven: "Selecting 25 doesn't change the runway"): the full re-check waits on fresh D-ATIS and weather, which can take
+// seconds on a phone, so the picked value goes on screen right away and the other boxes dim until the re-check lands.
+function rpQuick(P) { const R = RP.cur, e = document.getElementById("tplk"); if (!R || !e) return; Object.assign(R, P); const W = { drw: "drwSrc", arw: "arwSrc", ap: "apSrc" };
+  Object.keys(P).forEach(k => { if (R.why && k in { drw: 1, sid: 1, star: 1, ap: 1, arw: 1 }) R.why[k] = "You picked it."; if (W[k]) R[W[k]] = "you"; });
+  e.classList.add("rqwait"); e.setAttribute("aria-busy", "true"); clearTimeout(RP.wt); RP.wt = setTimeout(() => rpWaitEnd(e), 15000); rqRender(e, R); }
+function rpWaitEnd(e) { clearTimeout(RP.wt); e.classList.remove("rqwait"); e.removeAttribute("aria-busy"); }
 async function rpDraw(fast) { const e = rpEl(); if (!e) return; if (!hasTrip() || isVfr()) { e.hidden = true; return; } const tok = ++RP.tok;
   if (!fast || !RP.cur) { if (!e.innerHTML) e.innerHTML = `<span class="meta">Working out the likely runways and procedures…</span>`; e.hidden = false; const R = await rpCompute().catch(() => null); if (tok !== RP.tok) return; RP.cur = R; }
-  const R = RP.cur; if (!R) { e.hidden = true; return; } e.hidden = false; e.classList.add("rql1"); rqRender(e, R); lrRun(e, R).catch(() => {});
+  const R = RP.cur; rpWaitEnd(e); if (!R) { e.hidden = true; return; } e.hidden = false; e.classList.add("rql1"); rqRender(e, R); lrRun(e, R).catch(() => {});
   const sk = JSON.stringify([rpSel(), R.dl, R.al, (window.tripWin(R.dl) || {}).t, (window.tripWin(R.al) || {}).t, RT && RT.dist]);
   if (RP.nbKey !== sk) { RP.nbKey = sk; RP.nb = null; const nb = await rqNotams(R).catch(() => null); if (tok !== RP.tok || RP.nbKey !== sk) return; RP.nb = nb || { err: 1 }; rqRender(e, R); }
 }
@@ -8942,7 +8952,7 @@ function rpOptOpen() { let o = document.getElementById("rpo");
   if (!o) { document.body.insertAdjacentHTML("beforeend", `<div id="rpo" class="dgp rpo" role="dialog" aria-label="SID and STAR options" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">SID AND STAR OPTIONS</b><span style="flex:1"></span><button type="button" class="xcl" data-rpx aria-label="Close">${XCL}</button></div><div class="rpob"></div></div></div>`); o = document.getElementById("rpo");
     o.addEventListener("click", e => { if (e.target === o || e.target.closest("[data-rpx]")) { o.hidden = true; document.body.style.overflow = ""; return; }
       const t = e.target.closest("[data-rpo]"); if (!t || t.classList.contains("no")) return; const [p, tr] = t.dataset.v.split("|"), O = TR.rp || (TR.rp = {});
-      if (t.dataset.rpo === "D") { O.sid = p; O.sidt = tr || ""; } else { O.star = p; O.start = tr || ""; } tripSave(); rpDraw().then(rpOptDraw); });
+      if (t.dataset.rpo === "D") { O.sid = p; O.sidt = tr || ""; } else { O.star = p; O.start = tr || ""; } tripSave(); rpQuick(t.dataset.rpo === "D" ? { sid: O.sid, sidt: O.sidt } : { star: O.star, start: O.start }); rpOptDraw(); rpDraw().then(rpOptDraw); });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !o.hidden) { o.hidden = true; document.body.style.overflow = ""; } }); }
   rpOptDraw(); o.hidden = false; document.body.style.overflow = "hidden"; }
 window.rpOptOpen = rpOptOpen;
@@ -9869,7 +9879,7 @@ async function apxEndOpen(lid, end, I0, ttl, into) { const A = D.apts[lid]; if (
     const chips = I.length > 1 ? `<div class="apxpick">${I.map(([nn, pp]) => `<button type="button" data-apxp="${esc(pp)}" aria-pressed="${pp === p}">${esc(apShort(nn))}${/\b[S-Z] RWY/.test(nn) && !new RegExp("\\b" + nn.match(/\b([S-Z]) RWY/)[1] + "$").test(apShort(nn)) ? " " + nn.match(/\b([S-Z]) RWY/)[1] : ""}${/-([A-Z])$/.test(nn) ? "-" + nn.match(/-([A-Z])$/)[1] : ""}</button>`).join("")}</div>` : "";
     return `<div class="apxpop" data-noswipe data-apxn="${esc(n)}" data-apxpl="${esc(p)}">${chips}<div class="aph"><div><b>${esc(n)}</b></div><a class="plate" href="${plateU(p)}" target="_blank" rel="noopener">Plate ›</a></div><div class="apxw">${apxHtml(A, lid, n, p, D0, APX_V())}</div></div>`; };
   const wire = async (P, pk) => { const n = pk[0], p = pk[1], w = P.querySelector(".apxw"); if (w) { const D0 = { ...(await apxData(A, lid, n, p)), mins: 1 }; apxWire(w, A, lid, n, p, D0); }
-    P.querySelectorAll("[data-apxp]").forEach(b => b.addEventListener("click", async () => { const nk = I.find(([, pp]) => pp === b.dataset.apxp); if (!nk) return; const host = P.querySelector(".apxpop"), h = await body(nk); host.style.transition = apxRM() ? "" : "opacity .12s ease"; host.style.opacity = "0"; setTimeout(() => { host.outerHTML = h; const nh = P.querySelector(".apxpop"); const sd = APX_SWD; APX_SWD = 0; if (!apxRM()) { nh.style.opacity = "0"; if (sd) nh.style.transform = `translateX(${sd * 18}%)`; nh.getBoundingClientRect(); nh.style.transition = sd ? `opacity ${Math.round(MD * .6)}ms ${ME}, transform ${MD}ms ${ME}` : "opacity .18s ease"; nh.style.opacity = "1"; nh.style.transform = ""; if (sd) setTimeout(() => { nh.style.transition = ""; }, MD + 40); } if (P.classList && P.classList.contains("apxbox")) apxPlateIn(P); wire(P, nk); }, apxRM() ? 0 : 120); })); };
+    P.querySelectorAll("[data-apxp]").forEach(b => b.addEventListener("click", async () => { const nk = I.find(([, pp]) => pp === b.dataset.apxp); if (!nk) return; const host = P.querySelector(".apxpop"), h = await body(nk), rel = apxHold(P); host.style.transition = apxRM() ? "" : "opacity .12s ease"; host.style.opacity = "0"; setTimeout(() => { host.outerHTML = h; const nh = P.querySelector(".apxpop"); const sd = APX_SWD; APX_SWD = 0; if (!apxRM()) { nh.style.opacity = "0"; if (sd) nh.style.transform = `translateX(${sd * 18}%)`; nh.getBoundingClientRect(); nh.style.transition = sd ? `opacity ${Math.round(MD * .6)}ms ${ME}, transform ${MD}ms ${ME}` : "opacity .18s ease"; nh.style.opacity = "1"; nh.style.transform = ""; if (sd) setTimeout(() => { nh.style.transition = ""; }, MD + 40); } if (P.classList && P.classList.contains("apxbox")) apxPlateIn(P); wire(P, nk).then(rel, rel); }, apxRM() ? 0 : 120); })); };
   const html = await body(pick0); if (!into) { xpShow(ttl || `RWY ${end} approaches`, html, P => wire(P, pick0)); return; }
   // in place under the diagram (Steven 2026-12-11): same motion as the tiles, FAA chart showing below the details
   const key = end ? "e:" + end : "circ"; into.dataset.k = key; apxMark(into, key);
@@ -9904,6 +9914,13 @@ function apxPlateIn(host) { if (host.dataset && host.dataset.k === "circ") circM
 window.apxMark = (h, k) => apxMark(h, k);
 function apxMark(host, key) { const sc = host.closest("#master") || host.parentElement || document; sc.querySelectorAll("g.apend").forEach(g => g.classList.toggle("on", key === "e:" + g.dataset.apend));
   sc.querySelectorAll("[data-circ]").forEach(b => { b.classList.toggle("on", key === "circ"); b.setAttribute("aria-expanded", String(key === "circ")); }); }
+// Picking another approach (2026-12-12, Steven: "When I select another approach the screen slides"): the panel keeps its height while the new
+// approach goes in, and the panel's spot on the screen is held (Safari has no scroll anchoring), then any change in height eases in.
+function apxHold(P) { const H0 = P.offsetHeight, y0 = P.getBoundingClientRect().top; let on = true; const stop = () => { on = false; };
+  addEventListener("touchstart", stop, { once: true, passive: true }); addEventListener("wheel", stop, { once: true, passive: true });
+  P.style.minHeight = H0 + "px"; const t0 = performance.now();
+  const pin = () => { if (!on || !P.isConnected) return; const d = P.getBoundingClientRect().top - y0; if (Math.abs(d) > 1) scrollTo(0, scrollY + d); if (performance.now() - t0 < 2500) requestAnimationFrame(pin); }; requestAnimationFrame(pin);
+  return () => setTimeout(() => { if (!P.isConnected) return; P.style.transition = `min-height ${MD}ms ${ME}`; P.style.minHeight = "0px"; setTimeout(() => { P.style.minHeight = P.style.transition = ""; }, MD + 40); }, 250); }
 function apxGrow(h) { const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, n = h.firstElementChild; if (rm || !n) { try { h.scrollIntoView({ block: "start" }); } catch (e) {} return; } const h1 = h.scrollHeight, h0 = h._h0 || 0;
   h.style.overflow = "hidden"; h.style.height = h0 + "px"; n.style.opacity = "0"; h.getBoundingClientRect(); h.style.transition = `height ${MD}ms ${ME}`; h.style.height = h1 + "px"; n.style.transition = `opacity ${Math.round(MD * .7)}ms ease`; n.style.opacity = "1";
   const pb = document.body.style.paddingBottom; document.body.style.paddingBottom = Math.max(0, h1 - h0) + "px";
@@ -10069,7 +10086,7 @@ let APX_SWD = 0;
   document.addEventListener("touchend", e => fin(false, e.timeStamp), { passive: true, capture: true }); document.addEventListener("touchcancel", () => fin(true), { passive: true, capture: true });
   // swipe-down needs to hold the touch (no rubber band behind it): a non-passive listener on the pop-up itself
   const pdOn = el => { if (el._swpd) return; el._swpd = 1; el.addEventListener("touchmove", e => { if (!S) return; const dy = e.touches[0].clientY - S.y, dx = e.touches[0].clientX - S.x;
-    const hold = S.lock === 1 ? S.o.pd && S.el === el : S.K.some(k => k.o.pd && k.c.el === el && k.c.top && dy > 0 && dy >= Math.abs(dx)); if (hold && e.cancelable) e.preventDefault(); }, { passive: false }); };
+    const hold = S.lock === 1 ? S.o.pd && S.el === el : S.K.some(k => k.o.pd && k.c.el === el && k.c.top && dy > 6 && dy >= Math.abs(dx)); /* > 6 px: a tap that wobbles a pixel or two stays a tap (iOS drops the click after a held touchmove) */ if (hold && e.cancelable) e.preventDefault(); }, { passive: false }); };
   const ease = (el, ms, props, cb) => { el.style.transition = props.map(p => `${p} ${ms}ms ${ME}`).join(","); if (cb) setTimeout(cb, ms + 30); };
 
   // ---- T2: scrub the TAF / NWS bars and the 7-Day strip (drag or tap; the readout stays where you let go) ----
@@ -10156,6 +10173,7 @@ let APX_SWD = 0;
 }
 </script>
 <style id="swcss">
+.tplk.rqwait .rqb:not(.on),.tplk.rqwait .rqdet .ncok{opacity:.5;transition:opacity .2s}.tplk .rqb{transition:opacity .25s}
 .tfhint{position:absolute;left:50%;top:50%;z-index:900;transform:translate(-50%,-50%);background:rgba(20,32,46,.78);color:#fff;font-size:0.875rem;font-weight:700;border-radius:999px;padding:8px 14px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .35s ease}
 .tfhint.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.tfhint{transition:none}}
