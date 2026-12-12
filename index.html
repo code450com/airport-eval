@@ -54,8 +54,8 @@ i.dot.ld { border-color: #14324f; animation: ldpl 1s ease-in-out infinite; } @ke
 /* Desktop arrows wherever a swipe works (Steven 2026-12-12, A1 style) */
 .swar{display:none}@media (hover:hover) and (pointer:fine){.swar{display:grid;place-items:center;position:absolute;z-index:6;top:50%;width:30px;height:30px;margin-top:-15px;border-radius:50%;cursor:pointer;color:var(--navy);border:1px solid rgba(20,50,79,.2);background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.82));box-shadow:0 3px 10px rgba(20,50,79,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease,background-color .15s,border-color .15s}.swar svg{width:13px;height:13px}.swar:hover{background:#fff;border-color:rgba(20,50,79,.42)}
 .swar.p{left:6px;transform:translateX(-4px)}.swar.n{right:6px;transform:translateX(4px)}
-html body #checks .ckins:hover>.swar:not(.off),.apxpop:hover>.swar:not(.off),#anx>.swar:not(.off),#kpp>.swar:not(.off){opacity:1;pointer-events:auto;transform:none}
-html body #checks .ckins{position:relative}html body #checks .ckins>.swar{top:min(50%,220px)}html body #checks .ckins>.swar.p{left:3px}html body #checks .ckins>.swar.n{right:3px}.apxpop{position:relative}.apxpop>.swar{top:min(50%,120px)}
+html body #checks .ckins:hover>.swar:not(.off),#wlp .wlxin:hover>.swar:not(.off),.apxpop:hover>.swar:not(.off),#anx>.swar:not(.off),#kpp>.swar:not(.off){opacity:1;pointer-events:auto;transform:none}
+html body #checks .ckins{position:relative}html body #checks .ckins>.swar{top:min(50%,220px)}html body #checks .ckins>.swar.p{left:3px}html body #checks .ckins>.swar.n{right:3px}.apxpop{position:relative}.apxpop>.swar{top:min(50%,120px)}#wlp .wlxin{position:relative}#wlp .wlxin>.swar{top:min(50%,160px)}#wlp .wlxin>.swar.p{left:2px}#wlp .wlxin>.swar.n{right:2px}
 #anx>.swar{position:fixed;top:50vh}#anx>.swar.p{left:max(8px,calc(50% - min(450px,50% - 10px) - 44px))}#anx>.swar.n{right:max(8px,calc(50% - min(450px,50% - 10px) - 44px))}
 #kpp>.swar{position:fixed;top:50vh;width:40px;height:40px;margin-top:-20px}#kpp>.swar svg{width:16px;height:16px}}
 @media (hover:hover) and (pointer:fine){#swh .swdots{align-items:center}#swh .swdots>.swar{position:static;margin:0 2px;width:22px;height:22px;opacity:1;pointer-events:auto;transform:none;box-shadow:none;border-color:rgba(20,50,79,.16)}#swh .swdots>.swar svg{width:11px;height:11px}#swh .swdots>.swar.off{visibility:hidden}#swh .swhint{display:none}}
@@ -10859,10 +10859,42 @@ async function wlWacOpen(btn) { const card = btn.closest(".wac"), box = document
   if (typeof openK !== "undefined" && openK === k) closePanel();
   try { if (!wlW(l)) await needX(l); } catch (e) {} if (!card.classList.contains("open")) return; const v = xi.querySelector(".wlxv");
   try { v.innerHTML = CHECKS[k](A, l); const ld = (WXL.find(w => w[0] === k) || [])[1]; if (ld) await ld(A); } catch (e) { v.innerHTML = `<div class="meta">This tile didn't load. Try again in a minute.</div>`; } }
+// Steven 2026-12-12 "Can we swipe through these?": an opened Watch List category steps tab to tab in place, like the page's opened tiles: swipe
+// (iPhone/iPad), ‹ › arrows on hover and arrow keys (desktop), or a tap on a tab. The view slides out and the next one in, and the box eases to its
+// new height once the new view has loaded (no rebuild, no "Loading…" flash, no jump). Past a category's last tab it carries on into the next category.
+function wlSeq(cd) { const l = cd.dataset.wlcard, V = []; WLCAT.forEach(([c]) => wlCatSubs(l, c).forEach(([k]) => V.push([c, k])));
+  return { V, i: V.findIndex(v => v[0] === cd.dataset.cat && v[1] === cd.dataset.sub) }; }
+function wlStep(cd, d, dry) { if (!cd || !cd.dataset.cat) return false; const Q = wlSeq(cd), j = Q.i + d; if (Q.i < 0 || j < 0 || j >= Q.V.length) return false; if (dry) return true; wlGo(cd, Q.V[j][0], Q.V[j][1], d > 0 ? -1 : 1); return true; }
+window.wlStep = wlStep; // the desktop arrows live in another script
+// dir: -1 = the view leaves to the left (next), 1 = to the right (previous). A swipe hands over a view that is already partway out.
+function wlGo(cd, c, k, dir) { const l = cd.dataset.wlcard, xi = cd.querySelector(".wlxin"), v = xi && xi.querySelector(".wlxv"), A = wlA(l), S = wlCatSubs(l, c);
+  if (!v || !A || !S.some(x => x[0] === k)) return; if (cd._wb) { cd._wq = [c, k, dir]; return; } /* a step asked mid-slide runs right after it */
+  const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, w = xi.clientWidth || 300, newCat = c !== cd.dataset.cat, tok = (cd._wt || 0) + 1; cd._wt = tok;
+  cd.dataset.cat = c; cd.dataset.sub = k;
+  cd.querySelectorAll("[data-wlcat]").forEach(b => { const on = b.dataset.wlcat === c; b.classList.toggle("on", on); b.setAttribute("aria-expanded", on); });
+  const tabs = () => { const old = xi.querySelector(".wlsubs"); if (newCat) { const h = S.length > 1 ? `<div class="wlsubs" role="tablist">${S.map(([x, n]) => `<button type="button" role="tab" data-wlsub="${x}" aria-selected="${x === k}">${esc(n)}</button>`).join("")}</div>` : "";
+      if (old) old.outerHTML = h; else if (h) v.insertAdjacentHTML("beforebegin", h); }
+    const T = xi.querySelector(".wlsubs"); if (!T) return; T.querySelectorAll("[data-wlsub]").forEach(b => b.setAttribute("aria-selected", b.dataset.wlsub === k));
+    const b = T.querySelector('[aria-selected="true"]'); if (b && T.scrollWidth > T.clientWidth) T.scrollTo({ left: Math.max(0, b.offsetLeft - T.offsetLeft - (T.clientWidth - b.offsetWidth) / 2), behavior: rm ? "auto" : "smooth" }); };
+  if (!newCat) tabs();
+  const fill = () => { if (typeof openK !== "undefined" && openK === k) closePanel(); /* the page's own copy of the tile uses the same element ids */
+    let ld = null; try { v.innerHTML = CHECKS[k](A, l); const f = (WXL.find(x => x[0] === k) || [])[1]; if (f) ld = Promise.resolve(f(A)).catch(() => {}); } catch (e) { v.innerHTML = `<div class="meta">This part didn't load for ${esc(wlIcao(l))}. Try again in a minute.</div>`; } return ld; };
+  if (rm) { if (newCat) tabs(); fill(); return; }
+  cd._wb = 1; const h0 = xi.offsetHeight;
+  v.style.transition = `transform 170ms ${ME}, opacity 170ms ${ME}`; v.style.transform = `translateX(${dir * w * .35}px)`; v.style.opacity = "0";
+  setTimeout(() => { if (cd._wt !== tok) return; xi.style.boxSizing = "border-box"; xi.style.height = h0 + "px"; xi.style.overflow = "hidden"; /* hold the size while the view swaps */
+    if (newCat) tabs(); const ld = fill(); v.style.transition = "none"; v.style.transform = `translateX(${-dir * w * .2}px)`; void v.offsetWidth;
+    v.style.transition = `transform ${MD}ms ${ME}, opacity ${MD}ms ${ME}`; v.style.transform = ""; v.style.opacity = "";
+    setTimeout(() => { v.style.transition = ""; cd._wb = 0; const q = cd._wq; cd._wq = null; if (q && cd.dataset.cat && (q[0] !== cd.dataset.cat || q[1] !== cd.dataset.sub)) wlGo(cd, q[0], q[1], q[2]); }, MD + 20);
+    // once the new view has its data (at most 1.2 s), ease the box from the held height to the new one
+    const grow = () => { if (cd._wt !== tok || !xi.isConnected) return; const hh = xi.offsetHeight; xi.style.height = "auto"; const h1 = xi.offsetHeight; xi.style.height = hh + "px";
+      const done = () => { if (cd._wt === tok) { xi.style.height = xi.style.overflow = xi.style.boxSizing = ""; xi.style.transition = ""; } };
+      if (Math.abs(h1 - hh) < 2) return done(); void xi.offsetWidth; xi.style.transition = `height ${MD}ms ${ME}`; xi.style.height = h1 + "px"; setTimeout(done, MD + 40); };
+    Promise.race([ld || Promise.resolve(), new Promise(r => setTimeout(r, 1200))]).then(() => setTimeout(grow, 60)); }, 170); }
 async function wlCatOpen(l, c, sub) { const box = document.getElementById("wllist"); if (!box) return;
-  box.querySelectorAll("[data-wlcard]").forEach(cd => { if (cd.dataset.wlcard !== l || !c) { if (cd.dataset.cat) { cd.classList.remove("open"); delete cd.dataset.cat; cd.querySelectorAll("[data-wlcat]").forEach(b => { b.classList.remove("on"); b.setAttribute("aria-expanded", "false"); }); const xi = cd.querySelector(".wlxin"); setTimeout(() => { if (!cd.dataset.cat) xi.innerHTML = ""; }, 340); } } });
+  box.querySelectorAll("[data-wlcard]").forEach(cd => { if (cd.dataset.wlcard !== l || !c) { if (cd.dataset.cat) { cd.classList.remove("open"); delete cd.dataset.cat; delete cd.dataset.sub; cd.querySelectorAll("[data-wlcat]").forEach(b => { b.classList.remove("on"); b.setAttribute("aria-expanded", "false"); }); const xi = cd.querySelector(".wlxin"); setTimeout(() => { if (!cd.dataset.cat) xi.innerHTML = ""; }, 340); } } });
   if (!c) return; const cd = box.querySelector(`[data-wlcard="${l}"]`), A = wlA(l), S = wlCatSubs(l, c); if (!cd || !A || !S.length) return;
-  const k = sub && S.some(x => x[0] === sub) ? sub : S[0][0]; cd.dataset.cat = c; cd.classList.add("open");
+  const k = sub && S.some(x => x[0] === sub) ? sub : S[0][0]; cd.dataset.cat = c; cd.dataset.sub = k; cd.classList.add("open");
   cd.querySelectorAll("[data-wlcat]").forEach(b => { const on = b.dataset.wlcat === c; b.classList.toggle("on", on); b.setAttribute("aria-expanded", on); });
   const xi = cd.querySelector(".wlxin"); xi.innerHTML = (S.length > 1 ? `<div class="wlsubs" role="tablist">${S.map(([x, n]) => `<button type="button" role="tab" data-wlsub="${x}" aria-selected="${x === k}">${esc(n)}</button>`).join("")}</div>` : "") + `<div class="wlxv"><div class="meta">Loading…</div></div>`;
   if (typeof openK !== "undefined" && openK && S.some(x => x[0] === openK)) closePanel(); // the page's own copy of the tile uses the same element ids
@@ -10875,7 +10907,7 @@ function wlOpen(lid) { let P = document.getElementById("wlp");
       const rp = t.closest("[data-wlrp]"); if (rp) { const p = rp.dataset.wlrp.split("|"); rp.disabled = true; if (p[p.length - 1]) aeTakeoff(rp.getBoundingClientRect()); return wlReply(p[0], p.slice(1, -1).join("|"), p[p.length - 1]); }
       const wx = t.closest("[data-wacx]"); if (wx) return wlWacOpen(wx);
       const wc = t.closest("[data-wlcat]"); if (wc) { const cd = wc.closest("[data-wlcard]"); return wlCatOpen(cd.dataset.wlcard, cd.dataset.cat === wc.dataset.wlcat ? null : wc.dataset.wlcat); }
-      const wv = t.closest("[data-wlsub]"); if (wv) { const cd = wv.closest("[data-wlcard]"); return wlCatOpen(cd.dataset.wlcard, cd.dataset.cat, wv.dataset.wlsub); }
+      const wv = t.closest("[data-wlsub]"); if (wv) { const cd = wv.closest("[data-wlcard]"), Q = wlSeq(cd), j = Q.V.findIndex(v => v[0] === cd.dataset.cat && v[1] === wv.dataset.wlsub); if (j < 0 || j === Q.i) return; return wlGo(cd, Q.V[j][0], Q.V[j][1], j > Q.i ? -1 : 1); }
       const wch = t.closest("[data-wlchev]"); if (wch) { const cd = wch.closest("[data-wlcard]"); return wlCatOpen(cd.dataset.wlcard, cd.dataset.cat ? null : (cd.dataset.worst || "now")); }
       const o = t.closest("[data-wlo]"); if (o) { WL.win = o.dataset.wla ? { a: +o.dataset.wla, b: +o.dataset.wlb || 0 } : null; const sw = o.closest(".wlsw"); if (sw && sw.classList.contains("open")) { sw.classList.remove("open"); o.style.transform = ""; return; } WL.lid = o.dataset.wlo; return wlDraw(); }
       if (t.closest("[data-wlback]")) { WL.lid = null; WL.tile = null; return wlDraw(); }
@@ -12718,6 +12750,19 @@ let APX_SWD = 0;
       if (swRM()) { p.style.transform = p.style.opacity = ""; S.C[j].click(); return; }
       ease(p, 170, ["transform", "opacity"]); p.style.transform = `translateX(${dir * S.w * .35}px)`; p.style.opacity = "0"; APX_SWD = -dir; setTimeout(() => S.C[j].click(), 170); } });
 
+  // ---- Watch List (Steven 2026-12-12 "Can we swipe through these?"): in an opened category of a watched airport, swipe tab to tab, then on into the next category ----
+  G.push({ axis: "x", find: t => { const cd = t.closest("#wlp .wlcard[data-cat]"); if (!cd || !cd.dataset.sub) return null; const xi = cd.querySelector(".wlxin"); if (!xi || !xi.contains(t) || t.closest("[data-noswipe],.swar," + SWX) || sX(t, xi)) return null;
+      const Q = wlSeq(cd); return Q.V.length > 1 && Q.i >= 0 ? { el: cd } : null; },
+    start: S => { const cd = S.el; S.v = cd.querySelector(".wlxv"); S.Q = wlSeq(cd); S.w = cd.querySelector(".wlxin").clientWidth || 300; S.T = cd.querySelector(".wlsubs"); S.k = 0; if (S.v) { S.v.style.transition = "none"; S.v.style.willChange = "transform"; } },
+    move: (S, dx) => { if (!S.v || S.el._wb) return; const j = S.Q.i + (dx < 0 ? 1 : -1), has = j >= 0 && j < S.Q.V.length, d = has ? dx : rub(dx) * .8;
+      const tk = has && Math.abs(dx) > S.w * .25 && S.Q.V[j][0] === S.el.dataset.cat ? S.Q.V[j][1] : S.el.dataset.sub; /* the tab lights up once letting go would move */
+      if (S.T && tk !== S.k) { S.k = tk; S.T.querySelectorAll("[data-wlsub]").forEach(b => b.setAttribute("aria-selected", b.dataset.wlsub === tk)); }
+      if (swRM()) return; S.v.style.transform = `translateX(${d * .6}px)`; S.v.style.opacity = String(1 - Math.min(1, Math.abs(d) / S.w) * .55); },
+    end: (S, dx, dy, vx, vy, cancel) => { const cd = S.el, v = S.v; if (!v) return; v.style.willChange = ""; const dir = dx < 0 ? -1 : 1, j = S.Q.i - dir, has = j >= 0 && j < S.Q.V.length;
+      if (cd._wb || cancel || !has || !swGo(vx, S.w, dx)) { if (S.T) S.T.querySelectorAll("[data-wlsub]").forEach(b => b.setAttribute("aria-selected", b.dataset.wlsub === cd.dataset.sub));
+        ease(v, Math.round(MD * .6), ["transform", "opacity"], () => { v.style.transition = ""; }); v.style.transform = ""; v.style.opacity = ""; return; }
+      wlGo(cd, S.Q.V[j][0], S.Q.V[j][1], dir); } });
+
   // ---- R1: Airport Analysis: swipe between its sections; the next section slides in beside the current one ----
   const anTabs = o => [...o.querySelectorAll(".anxt [data-tab]")].map(b => b.dataset.tab);
   G.push({ axis: "x", find: t => { const o = t.closest("#anx"); if (!o || o.hidden || document.body.classList.contains("anxtrip") || !AN.R) return null; const inn = o.querySelector(".anxin");
@@ -12779,7 +12824,8 @@ let APX_SWD = 0;
     { q: ".apxpop", S: el => seq([...el.querySelectorAll("[data-apxp]")], b => b.getAttribute("aria-pressed") === "true"), pre: d => { try { APX_SWD = d; } catch (x) {} } },
     { q: "#checks .ckins", ok: el => { const o = document.getElementById("out"); return !!o && el.contains(o) && !o.hidden; }, can: (el, d) => !!(window.tabStep && window.tabStep(d, true)), step: (el, d) => window.tabStep(d) },
     { q: "#anx", ok: el => !el.hidden && !document.body.classList.contains("anxtrip"), S: () => seq([...document.querySelectorAll("#anx .anxt [data-tab]")], b => b.classList.contains("on")) },
-    { q: "#kpp", ok: el => !el.hidden, S: el => seq([...el.querySelectorAll("[data-kpr]")], b => b.classList.contains("on")) }];
+    { q: "#kpp", ok: el => !el.hidden, S: el => seq([...el.querySelectorAll("[data-kpr]")], b => b.classList.contains("on")) },
+    { q: "#wlp .wlcard[data-cat] .wlxin", can: (el, d) => !!window.wlStep && window.wlStep(el.closest(".wlcard"), d, true), step: (el, d) => !!window.wlStep && window.wlStep(el.closest(".wlcard"), d) }];
   R.forEach(r => { if (!r.S) return; r.can = (el, d) => !!stepOf(r.S(el), d); r.step = (el, d) => { const b = stepOf(r.S(el), d); if (!b) return; if (r.pre) r.pre(d); b.click(); if (r.after) r.after(); }; });
   const hostOf = t => { for (const r of R) { const el = t.closest && t.closest(r.q); if (el && (!r.ok || r.ok(el))) return [r, el]; } return null; };
   const mark = (r, el) => { if (!el.isConnected || r.fixed) return; let A = el.querySelectorAll(":scope > .swar"); if (A.length !== 2) { A.forEach(a => a.remove());
@@ -12793,7 +12839,7 @@ let APX_SWD = 0;
   ["pointerdown", "mousedown"].forEach(t => document.addEventListener(t, e => { if (e.target.closest && e.target.closest(".swar")) e.stopPropagation(); }, true));
   document.addEventListener("keydown", e => { if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
     const a = document.activeElement; if (a && a.closest && a.closest("input, textarea, select, [contenteditable], .leaflet-container, [role=slider], #swh, .rgb, .ntpv, .crme, .frseg, .apxpick")) return;
-    const d = e.key === "ArrowRight" ? 1 : -1, ov = ["#kpp", "#anx"].map(q => document.querySelector(q)).find(o => o && !o.hidden), cand = ov ? [ov] : a && a !== document.body ? [a.closest(".apxpop"), a.closest("#checks .ckins")].filter(Boolean) : [];
+    const d = e.key === "ArrowRight" ? 1 : -1, ov = ["#kpp", "#anx"].map(q => document.querySelector(q)).find(o => o && !o.hidden), cand = ov ? [ov] : a && a !== document.body ? [a.closest(".apxpop"), a.closest("#checks .ckins"), a.closest("#wlp .wlcard[data-cat] .wlxin")].filter(Boolean) : [];
     for (const el of cand) { const r = R.find(x => el.matches(x.q)); if (r && (!r.ok || r.ok(el)) && r.can(el, d)) { e.preventDefault(); r.step(el, d); later(r, el); return; } } }); }
 </script>
 <style id="swgest">
