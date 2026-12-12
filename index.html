@@ -6257,7 +6257,7 @@ body.has-trip:not(.rtview) #rtsec{display:none}body.rtview #checks>:not(#rtsec):
 .tpt{border-collapse:collapse;width:100%;font-size:0.8125rem}.tpt th,.tpt td{border-bottom:1px solid var(--line);padding:6px 7px;text-align:left;vertical-align:top}.tpt th{font-size:0.6875rem;color:var(--mute);letter-spacing:.4px}.tpt td.n{text-align:right;font-variant-numeric:tabular-nums}.tpt tr.sel td{background:#f0f5fb}.tpt tr[data-go]{cursor:pointer}
 .tpwb{display:flex;height:30px;border-radius:6px;overflow:hidden;margin:6px 0 2px}.tpwb i{flex:1;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:0.6562rem;font-weight:800;color:#fff}
 .tpmini svg{display:block;width:100%;height:auto;border-radius:7px;margin:3px 0}
-.rdc{position:relative;height:118px;border-radius:7px;overflow:hidden;background:#e9eef3;margin:4px 0}.rdc .rdm{position:absolute;left:0;top:0;transform-origin:0 0}.rdc img{position:absolute;width:256px;height:256px;max-width:none}.rdc .fr{position:absolute;left:0;top:0;opacity:0}.rdc .fr.on{opacity:1}
+.rdc{position:relative;height:118px;border-radius:7px;overflow:hidden;background:#e9eef3;margin:4px 0}.rdc .rdm{position:absolute;left:0;top:0;transform-origin:0 0}.rdc img{position:absolute;width:256px;height:256px;max-width:none}.rdc .fr{position:absolute;left:0;top:0;opacity:0;transition:opacity .35s ease}.rdc .fr.on{opacity:1}
 .rdc svg{position:absolute;inset:0;width:100%;height:100%}.rdc .rt{position:absolute;left:6px;bottom:4px;font-size:0.6562rem;font-weight:800;color:var(--navy);background:rgba(255,255,255,.85);border-radius:4px;padding:0 4px}
 .mm{border:1.5px solid #c3cbd3;border-radius:12px;overflow:hidden;background:#fff}.mm .mmtop{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 9px;border-bottom:1px solid var(--line)}
 .mm .mmtop .lb{font-size:0.7188rem;font-weight:800;color:var(--mute);margin-right:2px}.mm .pill{font:inherit;font-size:0.75rem;font-weight:800;border:1.5px solid #c3cbd3;border-radius:14px;padding:2px 9px;background:#fff;color:var(--mute);cursor:pointer}.mm .pill.on{border-color:var(--navy);background:var(--navy);color:#fff}
@@ -6813,9 +6813,11 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
     const cur = parseFloat(c.style.minHeight) || 0; if (mx > cur) c.style.minHeight = mx + "px"; };
   // smooth cover swap (Steven video 2026-12-11: the tile changed size mid-transition): hold the cover's size, fade the answer out,
   // keep the old answer while the new tab is still loading (up to 1.5 s), fade the new one in, then ease the height once it stops changing
-  function ckaSwap(B, h, ld) { const el = B.querySelector(".cka"); if (el._h === h && !el._pend) return;
+  // the radar loop flips its frame and time label every 0.5 s (Steven video 2026-12-12: that read as new content and the cover flashed): ignore loop state when comparing
+  const rdK = s => typeof s === "string" && s.indexOf("data-rdc") >= 0 ? s.replace(/class="fr on"/g, 'class="fr"').replace(/<span class="rt">[^<]*<\/span>/g, '<span class="rt"></span>') : s;
+  function ckaSwap(B, h, ld) { const el = B.querySelector(".cka"); if ((el._h === h || rdK(el._h) === rdK(h)) && !el._pend) return;
     if (ld && el._h && el._h.indexOf("Loading…") < 0) { if (!el._lw) el._lw = Date.now(); if (Date.now() - el._lw < 1500) { clearTimeout(el._lt); el._lt = setTimeout(sync, 1550 - (Date.now() - el._lw)); return; } }
-    if (!ld) el._lw = 0; if (el._h === h) return;
+    if (!ld) el._lw = 0; if (el._h === h || rdK(el._h) === rdK(h)) return;
     const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, shown = B.offsetParent && B.getBoundingClientRect().height > 0;
     if (rm || !shown || el._h == null || el._h === "" || B._sw) { setH(el, h); return; }
     if (!B._hold) { B._hold = B.offsetHeight; B.style.minHeight = B.style.maxHeight = B._hold + "px"; B.style.overflow = "hidden"; B.style.transition = ""; }
@@ -6826,7 +6828,7 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
       if (Math.abs(nh - hh) < 2) { B.style.overflow = ""; B._hold = 0; return; }
       B.style.minHeight = B.style.maxHeight = hh + "px"; void B.offsetHeight; B.style.transition = `min-height ${MD}ms ${ME}, max-height ${MD}ms ${ME}`;
       B.style.minHeight = B.style.maxHeight = nh + "px"; clearTimeout(B._rel); B._rel = setTimeout(() => { B.style.transition = B.style.minHeight = B.style.maxHeight = B.style.overflow = ""; B._hold = 0; }, MD + 40); } }
-  let q = 0; new MutationObserver(ms => { if (ms.every(m => { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return t && t.closest(".rgb"); })) return; if (!q) q = requestAnimationFrame(() => { q = 0; sync(); }); }).observe(CK, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"], characterData: true });
+  let q = 0; new MutationObserver(ms => { if (ms.every(m => { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return t && t.closest(".rgb, .rdc"); })) return; if (!q) q = requestAnimationFrame(() => { q = 0; sync(); }); }).observe(CK, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"], characterData: true });
   window.rgSync = sync; sync();
   CK.addEventListener("click", e => { const B = e.target.closest("[data-rg]"); if (!B) return; e.stopPropagation(); const G = RGRP.find(z => z.id === B.dataset.rg), V = rgVis(G); if (!V.length) return;
     const t = e.target.closest("[data-rgt]");
