@@ -1202,27 +1202,48 @@ def trauma_get(url):
         print("  NASA direct failed (", e, ") -> via Worker", wu[:90])
         return urllib.request.urlopen(urllib.request.Request(wu, headers={**UA, "Origin": "https://code450com.github.io"}), timeout=120).read()
 
-def add_trauma():
-    get = trauma_get
-    lay = json.loads(get(TRAUMA_URL + "/layers?f=json").decode("utf-8", "ignore"))
-    hid = next((l["id"] for l in lay.get("layers", []) if "HOSPITAL" in l.get("name", "").upper()), 0)
+# Second source (2026-12-12): NASA's mirror fails from GitHub's runners and from the Worker (502), so fall back to a public
+# ArcGIS Online copy of the same HIFLD Hospitals layer (same fields, upper case, 2,000 rows a page).
+TRAUMA_ALT = "https://services.arcgis.com/XG15cJAlne2vxtgt/ArcGIS/rest/services/Hospitals_hifld/FeatureServer/0"
+
+def trauma_rows(get, base, page):
     out, off = [], 0
     while True:
-        q = urllib.parse.urlencode({"where": "TRAUMA LIKE 'LEVEL I%' OR TRAUMA LIKE 'LEVEL II%'", "outFields": "NAME,CITY,STATE,TELEPHONE,TRAUMA,HELIPAD,STATUS",
-                                    "returnGeometry": "true", "outSR": "4326", "f": "json", "resultOffset": off, "resultRecordCount": 1000})
-        j = json.loads(get(f"{TRAUMA_URL}/{hid}/query?{q}").decode("utf-8", "ignore")); F = j.get("features", [])
+        q = urllib.parse.urlencode({"where": "TRAUMA LIKE 'LEVEL I%' OR TRAUMA LIKE 'LEVEL II%'", "outFields": "NAME,CITY,STATE,TELEPHONE,TRAUMA,HELIPAD,STATUS,LATITUDE,LONGITUDE",
+                                    "returnGeometry": "true", "outSR": "4326", "f": "json", "resultOffset": off, "resultRecordCount": page})
+        j = json.loads(get(f"{base}/query?{q}").decode("utf-8", "ignore"))
+        if j.get("error"): raise ValueError(f"ArcGIS error {j['error']}")
+        F = j.get("features", [])
         for f in F:
-            a, g = f.get("attributes", {}), f.get("geometry") or {}
-            if str(a.get("STATUS", "OPEN")).upper() == "CLOSED" or g.get("x") is None: continue
-            t = str(a.get("TRAUMA", "")).upper(); lv = 1 if re.match(r"LEVEL I\b", t) else 2 if re.match(r"LEVEL II\b", t) else 0
+            # NASA's copy names fields in lower case, the ArcGIS Online copy in upper case
+            a, g = {str(k).upper(): v for k, v in (f.get("attributes") or {}).items()}, f.get("geometry") or {}
+            y, x = g.get("y", a.get("LATITUDE")), g.get("x", a.get("LONGITUDE"))
+            if str(a.get("STATUS") or "OPEN").upper() == "CLOSED" or x is None or y is None: continue
+            t = str(a.get("TRAUMA") or "").upper(); lv = 1 if re.match(r"LEVEL I\b", t) else 2 if re.match(r"LEVEL II\b", t) else 0
             if not lv: continue
-            out.append([round(g["y"], 4), round(g["x"], 4), lv, 1 if "PED" in t else 0, str(a.get("NAME", "")).title(), str(a.get("CITY", "")).title(), a.get("STATE", ""), a.get("TELEPHONE", "") or "", 1 if str(a.get("HELIPAD", "")).upper() == "Y" else 0])
-        if len(F) < 1000: break
-        off += 1000
-    if len(out) < 50: raise ValueError(f"only {len(out)} trauma centers; keeping the old file")
+            out.append([round(float(y), 4), round(float(x), 4), lv, 1 if "PED" in t else 0, str(a.get("NAME") or "").title(), str(a.get("CITY") or "").title(), a.get("STATE") or "", a.get("TELEPHONE") or "", 1 if str(a.get("HELIPAD") or "").upper() == "Y" else 0])
+        if len(F) < page and not j.get("exceededTransferLimit"): break
+        off += len(F) or page
+    return out
+
+def add_trauma():
+    tries = []
+    def nasa():
+        lay = json.loads(trauma_get(TRAUMA_URL + "/layers?f=json").decode("utf-8", "ignore"))
+        hid = next((l["id"] for l in lay.get("layers", []) if "HOSPITAL" in l.get("name", "").upper()), 0)
+        return trauma_rows(trauma_get, f"{TRAUMA_URL}/{hid}", 1000), "HIFLD Open hospitals (archived copy, NASA NCCS mirror)"
+    def alt(): return trauma_rows(get4, TRAUMA_ALT, 2000), "HIFLD hospitals (copy on ArcGIS Online)"
+    for fn in (nasa, alt):
+        try:
+            out, src = fn()
+            if len(out) >= 50: break
+            tries.append(f"{fn.__name__}: only {len(out)} rows")
+        except Exception as e: tries.append(f"{fn.__name__}: {e}")
+    else: raise ValueError("; ".join(tries) + " (keeping the old file)")
+    if tries: print("  trauma sources skipped:", "; ".join(tries))
     with open(os.path.join(HERE, "trauma.js"), "w") as f:
-        f.write("window.G5T=" + json.dumps({"src": "HIFLD Open Hospitals (archived copy, NASA NCCS mirror)", "at": datetime.date.today().isoformat(), "h": out}, separators=(",", ":")) + ";\n")
-    print(f"trauma.js: {len(out)} Level I/II trauma centers")
+        f.write("window.G5T=" + json.dumps({"src": src, "at": datetime.date.today().isoformat(), "h": out}, separators=(",", ":")) + ";\n")
+    print(f"trauma.js: {len(out)} Level I/II trauma centers ({src})")
 
 if __name__ == "__main__":
     if "--zip" in sys.argv:
