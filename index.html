@@ -6459,7 +6459,7 @@ function toggleCheck(k) {
   if (!inp.value.trim()) { inp.reportValidity(); inp.focus(); return; }
   if (openK === k) { smoothClose(); return; }
   if (k === "hsp") { try { const l = lidOf(inp.value), hp = hsPdf(D.apts[l], l); if (hp) window.open(hp.u, "_blank", "noopener"); } catch (e) {} }
-  closePanel(); openK = k;
+  closePanel(); openK = k; if (window.useNote) window.useNote(k);
   { // open the details right under the tapped tile's row, so they're in view on a phone
     const b0 = rgBtn(k) || document.querySelector(`[data-check="${k}"]`), grid = b0 && b0.closest(".ckgrid");
     if (grid && grid.contains(b0) && b0.parentElement === grid) { const tiles = [...grid.children].filter(c => c !== insEl && c.offsetParent !== null), top = b0.offsetTop, row = tiles.filter(c => Math.abs(c.offsetTop - top) < 4), last = row[row.length - 1] || b0;
@@ -10197,7 +10197,7 @@ CFG_SECTIONS.forEach(S => { if (["tiles", "units", "view", "fmt"].includes(S.id)
 { const i = CFG_SECTIONS.findIndex(S => S.id === "ac"); const sec = { id: "prof", title: "Airplane, kind and equipment", html: () => profFormHtml(false) + cfgRow("Approach category", cfgSeg("cat", [["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"]]), PREF.catEst && PREF.cat === PREF.catEst && !PREF.catHand ? `Guessed ${catWhyTxt()}: tap to change` : "Used for the lowest minimums and alternate minimums"),
     wire: P => { cfgWireSeg(P, () => profSync()); profFormWire(P, (k, reg) => { if (k === "redraw" || k === "redraw-keep") { const cp = document.getElementById("cfgP"), sc = cp.scrollTop; cfgOpen("prof", true); cp.scrollTop = sc; if (reg) { const o = cp.querySelector(".pfreg"); if (o) o.outerHTML = reg; } } }); } };
   if (i >= 0) CFG_SECTIONS.splice(i, 1, sec); else CFG_SECTIONS.unshift(sec); }
-const CFG_ORDER = ["prof", "lim", "trip", "tbs", "ntf", "units", "view", "fmt", "tiles", "conn", "dsp", "bdg", "clr"];
+const CFG_ORDER = ["prof", "lim", "trip", "tbs", "ntf", "units", "view", "fmt", "tiles", "conn", "dsp", "bdg", "use", "clr"];
 window.cfgSorted = () => [...CFG_SECTIONS].sort((a, b) => (CFG_ORDER.indexOf(a.id) + 99) % 99 - (CFG_ORDER.indexOf(b.id) + 99) % 99);
 window.cfgSumAir = id => { try {
   if (id === "prof") { const eq = PREF.eq || {}, E = PROF_EQ.filter(([k]) => eq[k]).map(([k, l]) => ({ rnav: "RNAV", rf: "RF", rnpar: "RNP AR", cat2: "CAT II", cat3: "CAT III", efvs: "EFVS", gls: "GLS", vor: "VOR" })[k] || l); return `${profType(profCur())} · Cat ${PREF.cat || "C"}${E.length ? " · " + E.join(", ") : ""}`; }
@@ -10336,7 +10336,7 @@ const TOOL_KEYS = ["tim", "calc", "rtk", "rfp"];
     g.insertAdjacentHTML("beforeend", tb("crc", "Circling radii", "Your circle to land: speed, wind, density altitude, 30° bank, stable by 500 ft, leg times"));
     g.insertAdjacentHTML("beforeend", tb("crd", "Coordinates", "Convert lat/long formats, ARINC 424 names, distance and bearing"));
     g.insertAdjacentHTML("beforeend", tb("nck", "NOTAM check", "Departure, route and arrival NOTAMs in one strip (experimental)") + tb("prt", "Print trip brief", "Every trip airport, one page each"));
-    g.addEventListener("click", e => { const b = e.target.closest("[data-tool]"); if (!b) return; e.preventDefault(); const k = b.dataset.tool;
+    g.addEventListener("click", e => { const b = e.target.closest("[data-tool]"); if (!b) return; e.preventDefault(); const k = b.dataset.tool; if (window.useNote) window.useNote(k);
       if (k === "prt") { if (hasTrip()) { tlClose(); tripBrief(); } else tlNote(b); return; }
       if (k === "nck") { if (hasTrip()) { tlClose(); ncOpen(); } else tlNote(b); return; }
       if (k === "emg") { tlClose(); emgOpen("qk"); return; } if (k === "hld") { tlClose(); hldOpen(); return; } if (k === "crd") { tlClose(); window.crdOpen(); return; } if (k === "crc") { tlClose(); crToolOpen(); return; }
@@ -10703,12 +10703,97 @@ function rsDraw() { const P = document.getElementById("rsp"); if (!P) return; co
   P.querySelector(".rstabs").innerHTML = T.map(([l, k]) => `<button type="button" data-rst="${l}"${l === RS.tab ? ' class="on"' : ""}>${l === "@rt" ? "Route" : l === "@ref" ? "Reference" : esc(icaoOfA(D.apts[l]))}${k && l[0] !== "@" ? ` <small>${k}</small>` : ""}</button>`).join("");
   P.querySelector(".rsb").innerHTML = RS.tab === "@rt" ? rsRoute() : RS.tab === "@ref" ? rsRef() : rsAirport(RS.tab); if (RS.tab === "@ref") { rfWire(P); if (RF.card === "ct") rfCtDraw(P); } }
 function rsOpen() { let P = document.getElementById("rsp"); if (P && !P.hidden) { rsClose(); return; }
-  if (!P) { document.body.insertAdjacentHTML("beforeend", `<div id="rsp" class="dgp rsp" role="dialog" aria-label="Resources" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">RESOURCES</b><span style="flex:1"></span><button type="button" class="xcl" data-rsx aria-label="Close">${XCL}</button></div><div class="rstabs"></div><div class="rsb"></div><p class="meta" style="margin:10px 0 0">Outside websites; each opens in a new tab.</p></div></div>`); P = document.getElementById("rsp");
+  if (!P) { document.body.insertAdjacentHTML("beforeend", `<div id="rsp" class="dgp rsp" role="dialog" aria-label="Resources" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">RESOURCES</b><span style="flex:1"></span><button type="button" class="xcl" data-rsx aria-label="Close">${XCL}</button></div><div class="rstabs"></div><div class="rsb"></div><div class="rspop"><p class="meta" style="margin:0">Outside websites; each opens in a new tab.</p></div></div></div>`); P = document.getElementById("rsp"); usePopWire(P);
     P.addEventListener("click", e => { if (e.target === P || e.target.closest("[data-rsx]")) { rsClose(); return; } const t = e.target.closest("[data-rst]"); if (t) { RS.tab = t.dataset.rst; rsDraw(); } });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !P.hidden) rsClose(); }); }
-  rsDraw(); P.hidden = false; document.body.style.overflow = "hidden"; const b = document.getElementById("rsBtn"); if (b) b.classList.add("on"); }
+  rsDraw(); usePopDraw(P); usePop().then(() => usePopDraw(P)); P.hidden = false; document.body.style.overflow = "hidden"; const b = document.getElementById("rsBtn"); if (b) b.classList.add("on"); }
 function rsClose() { const P = document.getElementById("rsp"); if (P) P.hidden = true; document.body.style.overflow = ""; const b = document.getElementById("rsBtn"); if (b) b.classList.remove("on"); }
 window.rsOpen = rsOpen;
+function useHelper() { return typeof HELPER_URL === "string" && !!HELPER_URL; }
+var USE = { pend: new Set(), sent: new Set(), v: 0, pop: null, popAt: 0, popReq: null, more: false };
+function useOff() { try { if (navigator.globalPrivacyControl === true) return true; return localStorage.getItem("useOff") === "1"; } catch (e) { return true; } }
+function useNote(k) { if (!USE || !k || !/^[a-z0-9]{2,8}$/.test(k) || USE.sent.has(k) || useOff()) return; USE.pend.add(k); }
+function useFlush() { if (!USE.pend.size || !useHelper() || useOff() || !navigator.sendBeacon) return; const k = [...USE.pend], body = { k }; if (!USE.v) body.v = 1;
+  try { if (navigator.sendBeacon(HELPER_URL + "/use", new Blob([JSON.stringify(body)], { type: "text/plain" }))) { USE.v = 1; k.forEach(x => { USE.sent.add(x); USE.pend.delete(x); }); } } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") useFlush(); });
+addEventListener("pagehide", useFlush);
+// a tile or tool's name as the page shows it; null when it isn't on this page or the user switched it off
+function useName(k) { if (k === "_v") return null; const t = document.querySelector(`[data-tool="${k}"]`); if (t) return ((t.querySelector(".ckt") || t).textContent || "").trim();
+  const b = document.querySelector(`[data-check="${k}"]`); if (!b) return null; if (tileOff(k)) return null; return ((CHK[k] && CHK[k][0]) || ((b.querySelector(".ckt") || b).textContent || "")).trim() || null; }
+function useGo(k) { const t = document.querySelector(`#tlp [data-tool="${k}"]`); rsClose();
+  setTimeout(() => { if (t) { tlOpen(); t.click(); return; } if (TOOL_KEYS.includes(k)) { tlOpen(k); return; } tjGo(k); }, 80); }
+function usePop() { if (!useHelper()) return Promise.resolve(null); if (USE.pop && Date.now() - USE.popAt < 36e5) return Promise.resolve(USE.pop); if (USE.popReq) return USE.popReq;
+  try { const c = JSON.parse(sessionStorage.getItem("usePop") || "null"); if (c && Date.now() - c.at < 36e5) { USE.pop = c.d; USE.popAt = c.at; return Promise.resolve(c.d); } } catch (e) {}
+  USE.popReq = fetch(HELPER_URL + "/popular").then(r => r.json()).then(d => { USE.popReq = null; if (!d || !Array.isArray(d.top)) return null; USE.pop = d; USE.popAt = Date.now(); try { sessionStorage.setItem("usePop", JSON.stringify({ at: USE.popAt, d })); } catch (e) {} return d; }).catch(() => { USE.popReq = null; return null; });
+  return USE.popReq; }
+// R1: the footer of the Resources window. Until there are enough counts it keeps the old "Outside websites" line.
+function usePopDraw(P) { const f = P && P.querySelector(".rspop"); if (!f) return; const plain = "Outside websites; each opens in a new tab.";
+  const L = ((USE.pop && USE.pop.top) || []).map(([k, p]) => ({ k, p, n: useName(k) })).filter(x => x.n).slice(0, 5);
+  if (L.length < 3) { f.innerHTML = `<p class="meta" style="margin:0">${plain}</p>`; return; }
+  const a = x => `<button type="button" class="upn" data-upk="${esc(x.k)}">${esc(x.n)}</button>`;
+  f.innerHTML = `<p class="meta" style="margin:0">Pilots this week: ${L.slice(0, 3).map(a).join(" · ")} <button type="button" class="upm" data-upmore>${USE.more ? "less" : "more ›"}</button></p>
+    <div class="upw${USE.more ? " on" : ""}"><div><div class="upl">${L.map(x => `<button type="button" class="upr" data-upk="${esc(x.k)}"><span>${esc(x.n)}</span><i><b style="width:${x.p}%"></b></i></button>`).join("")}</div>
+    <p class="meta" style="margin:4px 0 0">Anonymous counts of what pilots opened in the last 7 days. ${plain}</p></div></div>`; }
+function usePopWire(P) { P.addEventListener("click", e => { const m = e.target.closest("[data-upmore]"); if (m) { USE.more = !USE.more; const w = P.querySelector(".upw"); if (w) w.classList.toggle("on", USE.more); m.textContent = USE.more ? "less" : "more ›"; return; }
+  const k = e.target.closest("[data-upk]"); if (k) useGo(k.dataset.upk); }); }
+// ---- private Stats window
+var USTAT = { days: 7, d: null, open: null, busy: false };
+function stKey() { try { return localStorage.getItem("stK") || ""; } catch (e) { return ""; } }
+async function stLoad() { const P = document.getElementById("stp"); if (!P) return; const b = P.querySelector(".stb"); if (!stKey()) { stAsk(b); return; }
+  USTAT.busy = true; b.classList.add("stbusy");
+  let d; try { d = await (await fetch(`${HELPER_URL}/stats?days=${USTAT.days}`, { headers: { "X-Stats-Key": stKey() }, cache: "no-store" })).json(); } catch (e) { d = { err: "The helper didn't answer." }; }
+  USTAT.busy = false; b.classList.remove("stbusy");
+  if (d && d.denied) { try { localStorage.removeItem("stK"); } catch (e) {} stAsk(b, "That key didn't match."); return; }
+  if (!d || d.err || d.notConfigured) { b.innerHTML = `<p class="meta">${esc(d && d.notConfigured ? "The helper's DISPATCH database isn't set up yet." : (d && d.err) || "No answer.")}</p>`; return; }
+  USTAT.d = d; stDraw(); }
+function stAsk(b, why) { b.innerHTML = `<form class="stk"><label>Stats key<small>The STATS_KEY secret on the helper. Saved on this device only.</small><input type="password" autocomplete="off" name="stk-search" required></label><button type="submit" class="cfgbtn">Open</button>${why ? `<p class="meta" style="color:#b3261e">${why}</p>` : ""}</form>`;
+  const f = b.querySelector("form"); f.addEventListener("submit", e => { e.preventDefault(); const v = f.querySelector("input").value.trim(); if (!v) return; try { localStorage.setItem("stK", v); } catch (x) {} stLoad(); }); setTimeout(() => f.querySelector("input").focus(), 50); }
+function stDraw() { const P = document.getElementById("stp"), d = USTAT.d; if (!P || !d) return; const b = P.querySelector(".stb");
+  const V = (d.rows.find(r => r.k === "_v") || { n: 0, p: null }), R = d.rows.filter(r => r.k !== "_v"), tot = R.reduce((a, r) => a + r.n, 0), top = R.length ? R[0].n : 1;
+  const ch = (n, p) => p == null ? "" : !p ? (n ? "new" : "") : `${n >= p ? "+" : "−"}${Math.abs(Math.round((n - p) * 100 / p))}%`;
+  const nm = k => useName(k) || (CHK[k] && CHK[k][0]) || k;
+  const per = { 1: "today (UTC)", 7: "the last 7 days", 30: "the last 30 days", 0: `all time${d.since ? ` (since ${d.since})` : ""}` }[USTAT.days];
+  const days = [...new Set(d.daily.map(x => x[0]))].sort(), dmax = k => Math.max(1, ...d.daily.filter(x => x[1] === k).map(x => x[2]));
+  const spark = k => { const m = dmax(k), by = Object.fromEntries(d.daily.filter(x => x[1] === k).map(x => [x[0], x[2]])); return `<div class="stsp">${days.map(dy => `<i title="${dy}: ${by[dy] || 0}" style="height:${Math.round(((by[dy] || 0) / m) * 100)}%"></i>`).join("")}</div><div class="stspx"><span>${days[0] || ""}</span><span>${days[days.length - 1] || ""}</span></div>`; };
+  b.innerHTML = `<p class="stsum"><b>${V.n.toLocaleString()}</b> visits that opened something · <b>${tot.toLocaleString()}</b> opens · ${per}${V.p != null && USTAT.days ? ` <span class="meta">(visits ${ch(V.n, V.p) || "same"} vs the ${USTAT.days === 1 ? "day" : USTAT.days + " days"} before)</span>` : ""}</p>
+    ${R.length ? `<div class="stl">${R.map(r => `<div class="str${USTAT.open === r.k ? " on" : ""}" data-stk="${esc(r.k)}"><button type="button" class="sth"><span class="stn">${esc(nm(r.k))}</span><span class="stc"><b>${r.n.toLocaleString()}</b> <small>${ch(r.n, r.p)}</small></span><i class="stbar"><b style="width:${Math.max(1, Math.round(r.n * 100 / top))}%"></b></i></button><div class="stdw"><div>${spark(r.k)}</div></div></div>`).join("")}</div>` : `<p class="meta">No counts yet for this period.</p>`}
+    <div class="stft"><button type="button" class="cfgbtn" data-stcsv>Copy as CSV</button><span class="meta" data-stmsg></span><span style="flex:1"></span><button type="button" class="upm" data-stout>Forget key on this device</button></div>
+    <p class="meta">Change compares with the same number of days just before. Daily bars cover up to the last 90 days. Counts are once per visit per tile; nothing identifies a pilot.</p>`; }
+function stOpen() { let P = document.getElementById("stp"); if (!useHelper()) return;
+  if (!P) { document.body.insertAdjacentHTML("beforeend", `<div id="stp" class="dgp stp" role="dialog" aria-label="Feature use" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">FEATURE USE</b><span style="flex:1"></span><button type="button" class="xcl" data-stx aria-label="Close">${XCL}</button></div>
+    <div class="stseg" role="group" aria-label="Period">${[[1, "Today"], [7, "7 days"], [30, "30 days"], [0, "All"]].map(([v, l]) => `<button type="button" data-std="${v}" aria-pressed="${v === USTAT.days}">${l}</button>`).join("")}</div><div class="stb"></div></div></div>`); P = document.getElementById("stp");
+    P.addEventListener("click", e => { if (e.target === P || e.target.closest("[data-stx]")) { stClose(); return; }
+      const s = e.target.closest("[data-std]"); if (s) { USTAT.days = +s.dataset.std; P.querySelectorAll("[data-std]").forEach(x => x.setAttribute("aria-pressed", String(x === s))); stLoad(); return; }
+      const h = e.target.closest(".sth"); if (h) { const r = h.parentElement, on = !r.classList.contains("on"); P.querySelectorAll(".str.on").forEach(x => { if (x !== r) { x.classList.remove("on"); } }); r.classList.toggle("on", on); USTAT.open = on ? r.dataset.stk : null; return; }
+      if (e.target.closest("[data-stout]")) { try { localStorage.removeItem("stK"); } catch (x) {} USTAT.d = null; stLoad(); return; }
+      if (e.target.closest("[data-stcsv]") && USTAT.d) { const rows = [["day", "feature", "key", "opens"], ...USTAT.d.daily.map(([dy, k, n]) => [dy, k === "_v" ? "visits" : (useName(k) || k), k, n])];
+        const csv = rows.map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(",")).join("\n"), m = P.querySelector("[data-stmsg]");
+        (navigator.clipboard ? navigator.clipboard.writeText(csv) : Promise.reject()).then(() => { if (m) m.textContent = "Copied"; }, () => { if (m) m.textContent = "Couldn't copy here"; }); } });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !P.hidden) stClose(); }); }
+  P.hidden = false; document.body.style.overflow = "hidden"; stLoad(); }
+function stClose() { const P = document.getElementById("stp"); if (P) P.hidden = true; document.body.style.overflow = ""; }
+window.stOpen = stOpen; window.useNote = useNote;
+{ const q = new URLSearchParams(location.search); if (q.has("stats")) { try { const u = new URL(location.href); u.searchParams.delete("stats"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) {} setTimeout(stOpen, 900); } }
+CFG_SECTIONS.push({ id: "use", title: "Feature counts", grp: "you",
+  html: () => `<label class="cfgsw"><span>Share anonymous feature counts<small>Which tiles and tools you open, once per visit, with no ID, airport or location. Adds to the "Pilots this week" line in Resources.${navigator.globalPrivacyControl === true ? " Off: your browser sends Global Privacy Control." : ""}</small></span><input type="checkbox" data-useon${useOff() ? "" : " checked"}${navigator.globalPrivacyControl === true ? " disabled" : ""}><i></i></label>${stKey() ? `<button type="button" class="cfgbtn" data-stopen style="margin-top:8px">Open my stats</button>` : ""}`,
+  wire: P => { if (!P) return; const c = P.querySelector("[data-useon]"); if (c) c.addEventListener("change", () => { try { localStorage.setItem("useOff", c.checked ? "0" : "1"); } catch (e) {} if (!c.checked) USE.pend.clear(); });
+    const o = P.querySelector("[data-stopen]"); if (o) o.addEventListener("click", () => { cfgClose(); stOpen(); }); } });
+document.head.insertAdjacentHTML("beforeend", `<style id="usecss">
+.rspop{margin:10px 0 0}.rspop .upn,.upm{font:inherit;font-size:inherit;line-height:inherit;color:inherit;background:none;border:0;padding:2px 0;min-height:0;min-width:0;display:inline;text-decoration:underline;text-decoration-color:#c3cbd3;text-underline-offset:2px;cursor:pointer}
+.rspop .upn:hover,.upm:hover{color:var(--navy);text-decoration-color:currentColor}.upm{white-space:nowrap}
+.upw{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .26s cubic-bezier(.2,.7,.3,1),opacity .2s ease}.upw.on{grid-template-rows:1fr;opacity:1}.upw>div{overflow:hidden}
+.upl{display:grid;gap:2px;margin-top:6px;max-width:420px}.upr{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:10px;align-items:center;font:inherit;font-size:.8125rem;color:var(--mute,#5b6b7b);background:none;border:0;padding:5px 0;min-height:0;line-height:1.3;text-align:left;cursor:pointer}
+.upr:hover span{color:var(--navy)}.upr i{height:4px;border-radius:2px;background:#e6ebf0;overflow:hidden}.upr i b{display:block;height:100%;background:#a9bdd2;border-radius:2px}
+.stp .dgpc{max-width:720px}.stseg{display:flex;border:1.5px solid var(--navy);border-radius:8px;overflow:hidden;max-width:420px;margin:8px 0 10px}.stseg button{flex:1 1 0;font:inherit;font-size:.8125rem;font-weight:700;border:0;background:#fff;color:var(--navy);padding:8px 4px;min-height:36px;cursor:pointer;transition:background-color .15s ease,color .15s ease}.stseg button+button{border-left:1px solid var(--navy)}.stseg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+.stb{transition:opacity .15s ease}.stb.stbusy{opacity:.55}.stsum{margin:0 0 8px;font-size:.875rem}
+.str{border-top:1px solid #eef1f4}.sth{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;width:100%;font:inherit;background:none;border:0;padding:7px 0;text-align:left;cursor:pointer;color:inherit}
+.stn{font-weight:700;font-size:.875rem}.stc{font-size:.875rem;white-space:nowrap}.stc small{color:var(--mute,#5b6b7b);margin-left:4px}.stbar{grid-column:1/-1;height:5px;border-radius:3px;background:#eef1f4;overflow:hidden}.stbar b{display:block;height:100%;background:#7f9cbc;border-radius:3px}
+.stdw{display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s cubic-bezier(.2,.7,.3,1)}.str.on .stdw{grid-template-rows:1fr}.stdw>div{overflow:hidden}
+.stsp{display:flex;align-items:flex-end;gap:3px;height:56px;padding:6px 0 2px}.stsp i{flex:1 1 0;min-width:2px;max-width:22px;background:#7f9cbc;border-radius:2px 2px 0 0;min-height:1px}.stspx{display:flex;justify-content:space-between;font-size:.6875rem;color:var(--mute,#5b6b7b);padding-bottom:8px}
+.stft{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 4px}.stk{display:grid;gap:8px;max-width:360px}.stk label{display:grid;gap:4px;font-weight:700;font-size:.875rem}.stk small{font-weight:400;color:var(--mute,#5b6b7b)}.stk input{font-size:16px;padding:8px 10px;border:1.5px solid #c3cbd3;border-radius:8px}
+@media (prefers-reduced-motion:reduce){.upw,.stdw,.stseg button,.stb{transition:none}}
+</style>`);
+setTimeout(() => { if (useHelper()) usePop(); }, 4000);
 // ---- Reference tab in Resources (Steven picked P1, 2026-12-11): quick cards (NOTAM contractions, METAR/TAF key, light gun signals), Holding tool, FAA books.
 // Contractions: cnt.js from the daily FAA job (JO 7340.2 Decode table); until it exists, a short list checked against JO 7340.2P Chg 3 (A–C) and the FAA NOTAM contractions list.
 const RF = { card: null, q: "" };
@@ -11974,7 +12059,7 @@ async function clrAll() {
 CFG_ROW.clr = ["Clear my data on this device", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"];
 // Backup (Steven 2026-12-12): one JSON file of everything saved here except sign-in keys (Dispatch device key, FlightAware key, alert state) and
 // map/lookup caches, which rebuild themselves. Restore writes the keys back and reloads.
-const CLR_SKIP = ["dspK", "dspS", "dspSubE", "faKey", "pushOn", "bdgSeen"], CLR_CACHE = [OSM_LS, "ff:", "fboOsm:", "pbgt:"];
+const CLR_SKIP = ["dspK", "dspS", "dspSubE", "faKey", "pushOn", "bdgSeen", "stK"], CLR_CACHE = [OSM_LS, "ff:", "fboOsm:", "pbgt:"];
 function clrBackup() { const keys = {}; try { Object.keys(localStorage).forEach(k => { if (!CLR_SKIP.includes(k) && !CLR_CACHE.some(p => k.startsWith(p))) keys[k] = localStorage.getItem(k); }); } catch (e) {}
   try { profSync(); } catch (e) {} const a = document.createElement("a"), d = new Date();
   a.href = URL.createObjectURL(new Blob([JSON.stringify({ kind: "airport-eval-backup", v: 1, at: d.toISOString(), keys }, null, 1)], { type: "application/json" }));
@@ -12199,6 +12284,11 @@ let APX_SWD = 0;
   const scan = () => document.querySelectorAll(".dgp,.anx,.cfgp,.txfs").forEach(pdOn); new MutationObserver(scan).observe(document.body, { childList: true }); scan(); }
 })();
 
+// ---- Feature use counts (Steven 2026-12-12, picked R1 + a private Stats window): anonymous counts of which tiles and tools pilots open.
+// The page notes each tile/tool's short name once per visit and sends the names in one small beacon when the page is hidden (no user ID,
+// no airport, nothing stored on the device). The helper adds them up per day. Off: Customize › Feature counts, or the browser's Global
+// Privacy Control signal. Public: a muted "Pilots this week" line at the foot of Resources (top names as % bars, hidden below 25 opens).
+// Private: ?stats opens the owner's Stats window, unlocked with the helper's STATS_KEY (kept in localStorage "stK" on that device only).
 }
 </script>
 <style id="swgest">
