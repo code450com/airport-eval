@@ -39,6 +39,15 @@ html:not(.boot):not(.bootin) #bootsk { display: none; }
 i.dot.ld { border-color: #14324f; animation: ldpl 1s ease-in-out infinite; } @keyframes ldpl { 50% { background: #9fb6cc; } }
 .ldf { color: #8a2a1f; font-size: .8125rem; font-weight: 700; } .ldr { color: #14324f; text-decoration: underline; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .ldsp, i.dot.ld { animation: none; } #ldbar, #ldbar i { transition: none; } }
+/* Desktop arrows wherever a swipe works (Steven 2026-12-12, A1 style) */
+.swar{display:none}@media (hover:hover) and (pointer:fine){.swar{display:grid;place-items:center;position:absolute;z-index:6;top:50%;width:30px;height:30px;margin-top:-15px;border-radius:50%;cursor:pointer;color:var(--navy);border:1px solid rgba(20,50,79,.2);background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.82));box-shadow:0 3px 10px rgba(20,50,79,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease,background-color .15s,border-color .15s}.swar svg{width:13px;height:13px}.swar:hover{background:#fff;border-color:rgba(20,50,79,.42)}
+.swar.p{left:6px;transform:translateX(-4px)}.swar.n{right:6px;transform:translateX(4px)}
+html body #checks .ckins:hover>.swar:not(.off),.apxpop:hover>.swar:not(.off),#anx>.swar:not(.off),#kpp>.swar:not(.off){opacity:1;pointer-events:auto;transform:none}
+html body #checks .ckins{position:relative}html body #checks .ckins>.swar{top:min(50%,220px)}html body #checks .ckins>.swar.p{left:3px}html body #checks .ckins>.swar.n{right:3px}.apxpop{position:relative}.apxpop>.swar{top:min(50%,120px)}
+#anx>.swar{position:fixed;top:50vh}#anx>.swar.p{left:max(8px,calc(50% - min(450px,50% - 10px) - 44px))}#anx>.swar.n{right:max(8px,calc(50% - min(450px,50% - 10px) - 44px))}
+#kpp>.swar{position:fixed;top:50vh;width:40px;height:40px;margin-top:-20px}#kpp>.swar svg{width:16px;height:16px}}
+@media (hover:hover) and (pointer:fine){#swh .swdots{align-items:center}#swh .swdots>.swar{position:static;margin:0 2px;width:22px;height:22px;opacity:1;pointer-events:auto;transform:none;box-shadow:none;border-color:rgba(20,50,79,.16)}#swh .swdots>.swar svg{width:11px;height:11px}#swh .swdots>.swar.off{visibility:hidden}#swh .swhint{display:none}}
+@media (prefers-reduced-motion:reduce){.swar{transition:none}}
 </style>
 <style>
 /* VOICE: a dispatcher's briefing sheet. IDEA: the airport page of a flight-planning package.
@@ -7119,6 +7128,7 @@ function show(k) { if (TR.tab && TR.tab !== k) swSave(TR.tab); TR.tab = k; const
 // S1 swipe between trip airports (Steven, 2026-12-11): swipe the airport header to move DEP > DEST > ALT > ALT 2; each airport keeps its open tile (and, on the stand-alone site, its scroll spot)
 var SWM = {}, SWE = "transform .28s cubic-bezier(.2,.8,.2,1)", swEmb = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 var SWL = [], swCur = 0, swT = null;
+const SWSV = d => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d < 0 ? "M10 3 5 8l5 5" : "m6 3 5 5-5 5"}"/></svg>`;
 const swEl = () => document.getElementById("swh");
 const swTopOf = () => { const h = swEl(); if (!h || h.hidden) return null; const p = h.previousElementSibling; return p ? p.getBoundingClientRect().bottom + window.scrollY : null; };
 function swSave(k) { if (!SWM) return; const t = swTopOf(); SWM[k] = { k: openK && !RKEYS.includes(openK) ? openK : null, y: t != null && !swEmb && window.scrollY > t ? window.scrollY - t : null }; }
@@ -7129,7 +7139,7 @@ function swScroll(SM) { if (swEmb) return; const t = swTopOf(); if (t == null) r
   requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(() => { if (!moved) go(); ["wheel", "touchstart", "keydown"].forEach(e => window.removeEventListener(e, um)); }, 450); }
 function swPlace(dx, anim) { const h = swEl(), tr = h && h.querySelector(".swtr"); if (!tr) return; const w = h.querySelector(".swhd").clientWidth;
   tr.style.transition = anim ? SWE : "none"; tr.style.transform = `translateX(${-swCur * w + dx}px)`; }
-function swMark() { const h = swEl(); if (!h) return; h.querySelectorAll(".swsl").forEach((e, i) => e.setAttribute("aria-hidden", String(i !== swCur)));
+function swMark() { const h = swEl(); if (!h) return; h.querySelectorAll(".swdots .swar").forEach(a => { const j = swCur + +a.dataset.swd; a.classList.toggle("off", j < 0 || j >= SWL.length); }); h.querySelectorAll(".swsl").forEach((e, i) => e.setAttribute("aria-hidden", String(i !== swCur)));
   h.querySelectorAll(".swdots button").forEach((b, i) => b.setAttribute("aria-current", String(i === swCur)));
   const hd = h.querySelector(".swhd"); if (hd && SWL[swCur]) hd.setAttribute("aria-label", `${SWL[swCur][2]} ${SWL[swCur][0] === "rt" ? TR.dep + " to " + TR.dest : TR[SWL[swCur][0]]}. Swipe or use the arrow keys for the other trip pages.`);
   const lid = SWL[swCur] && lidOf(String(TR[SWL[swCur][0]] || "").toUpperCase()); document.body.classList.toggle("swus", !!(SWL[swCur] && SWL[swCur][0] === "rt") || !!(lid && D.apts[lid])); }
@@ -7148,7 +7158,7 @@ function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.fi
   Object.keys(SWM).forEach(k => { if (!L.some(r => r[0] === k)) delete SWM[k]; }); SWL = L; h.dataset.key = key;
   let hc = 0; try { hc = +localStorage.getItem("swHint") || 0; } catch (e) {}
   const sl = ([k, , n]) => { if (k === "rt") return `<div class="swsl swrt"><div class="swro">ROUTING</div><div class="swid"><span class="swc">${esc(TR.dep.toUpperCase())} → ${esc(TR.dest.toUpperCase())}</span><span>Runways · SID · route · STAR · approach</span></div></div>`; const c = String(TR[k] || "").toUpperCase(), lid = lidOf(c), A = lid && D.apts[lid]; return `<div class="swsl"><div class="swro">${esc(n.toUpperCase())}</div><div class="swid"><span class="swc">${esc(c)}</span>${A ? `<span>${esc(A.n)} · ${esc(A.c)}, ${esc(A.s)}</span>` : ""}</div></div>`; };
-  h.innerHTML = `<div class="swhd" tabindex="0" role="group" aria-roledescription="carousel"><div class="swtr">${L.map(sl).join("")}</div>${hc < 2 ? `<span class="swhint">Swipe ‹ ›</span>` : ""}</div><div class="swdots">${L.map(([k, , n], i) => `<button type="button" data-i="${i}" aria-label="${esc(n)} ${esc(TR[k])}"><span></span></button>`).join("")}</div>`;
+  h.innerHTML = `<div class="swhd" tabindex="0" role="group" aria-roledescription="carousel"><div class="swtr">${L.map(sl).join("")}</div>${hc < 2 ? `<span class="swhint">Swipe ‹ ›</span>` : ""}</div><div class="swdots"><span class="swar p" data-swd="-1" role="button" aria-label="Previous" title="Previous">${SWSV(-1)}</span>${L.map(([k, , n], i) => `<button type="button" data-i="${i}" aria-label="${esc(n)} ${esc(TR[k])}"><span></span></button>`).join("")}<span class="swar n" data-swd="1" role="button" aria-label="Next" title="Next">${SWSV(1)}</span></div>`;
   if (hc < 2 && !h.dataset.hc) { h.dataset.hc = "1"; try { localStorage.setItem("swHint", String(hc + 1)); } catch (e) {} }
   swMark(); swPlace(0, false); }
 { const h = swEl(); let sx = 0, sy = 0, dx = 0, lock = 0, t0 = 0, pid = null;
@@ -7193,8 +7203,8 @@ function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.fi
   /* header-only (Steven, 2026-12-12): sideways swipes on the tiles flip a tile's views, so airports change only from the swipe header (#swh) */ [].forEach(el => { el.addEventListener("touchstart", start, { passive: true }); el.addEventListener("touchmove", move, { passive: true });
     el.addEventListener("touchend", end, { passive: true }); el.addEventListener("touchcancel", () => { S = null; CKE().style.transform = ""; }, { passive: true }); });
   document.addEventListener("keydown", e => { if (!can() || e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
-    const a = document.activeElement; if (a && a.closest && a.closest("input, textarea, select, [contenteditable], .leaflet-container, [role=slider], [role=tablist], #swh")) return;
-    if (document.querySelector(".anx:not([hidden]), .dgp:not([hidden]), #wlp:not([hidden])")) return;
+    const a = document.activeElement; if (a && a.closest && a.closest("input, textarea, select, [contenteditable], .leaflet-container, [role=slider], [role=tablist], #swh, .rgb, .ckins, .apxpop, #kpp")) return;
+    if (document.querySelector(".anx:not([hidden]), .dgp:not([hidden]), #wlp:not([hidden]), #kpp:not([hidden])")) return;
     if (go(e.key === "ArrowRight" ? 1 : -1)) e.preventDefault(); });
   // fetch each trip airport's small data file ahead of a swipe
   const pre = () => { if (!hasTrip()) return; order().forEach(k => { const l = lidOf(TR[k] || ""); if (l) shardGet(l).catch(() => {}); }); };
@@ -7247,12 +7257,16 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
     const go = !cancel && has && (Math.abs(dx) > s.w * 0.25 || (Math.abs(dx) > 40 && v > 0.35)) && !(window.getSelection && String(window.getSelection()).length);
     const b1 = btn(s.T.V[s.T.i]);
     if (!go) { if (b1) window.rgThumbPos(b1); ease("translateX(0)", "1", MD * 0.6); setTimeout(clear, MD * 0.6 + 40); return; }
-    const k = s.T.V[j], b2 = btn(k), dir = dx < 0 ? -1 : 1; if (b2) window.rgThumbPos(b2);
-    if (RM()) { clear(); rgSwitch(k, rgTabs); return; }
-    ease(`translateX(${dir * s.w * 0.35}px)`, "0", 170);
-    setTimeout(() => { outEl.style.transition = "none"; outEl.style.transform = `translateX(${-dir * s.w * 0.2}px)`; outEl.style.opacity = "";
+    slide(s.T.V[j], dx < 0 ? -1 : 1, s.w); };
+  let busy = 0;
+  const slide = (k, dir, w) => { const b2 = btn(k); if (b2) window.rgThumbPos(b2);
+    if (RM()) { clear(); rgSwitch(k, rgTabs); return; } busy = 1; setTimeout(() => { busy = 0; }, 170 + MD + 50);
+    ease(`translateX(${dir * w * 0.35}px)`, "0", 170);
+    setTimeout(() => { outEl.style.transition = "none"; outEl.style.transform = `translateX(${-dir * w * 0.2}px)`; outEl.style.opacity = "";
       rgSwitch(k, rgTabs); void outEl.offsetWidth; outEl.style.transition = `transform ${MD}ms ${ME}`; outEl.style.transform = "translateX(0)"; setTimeout(clear, MD + 40);
       const b = rgTabs.querySelector('[aria-selected="true"]'); if (b && rgTabs.scrollWidth > rgTabs.clientWidth) rgTabs.scrollTo({ left: Math.max(0, b.offsetLeft - (rgTabs.clientWidth - b.offsetWidth) / 2), behavior: "smooth" }); }, 170); };
+  // desktop arrows (Steven 2026-12-12): the same step as a swipe; d = 1 next, -1 previous; dry = only ask whether there is one
+  window.tabStep = (d, dry) => { if (!openK) return false; const T = tabsOf(); if (!T) return false; const j = T.i + d; if (j < 0 || j >= T.V.length) return false; if (dry) return true; if (busy) return true; slide(T.V[j], d > 0 ? -1 : 1, outEl.clientWidth || 300); return true; };
   outEl.addEventListener("touchend", e => end(e, false), { passive: true }); outEl.addEventListener("touchcancel", e => end(e, true), { passive: true }); }
 // R1 + A1: group covers; the tiles stay in the DOM, hidden by class (not [hidden], so Analysis still reads their dots)
 { const grid = $("#rtsec .ckgrid"), CK = checksEl, cov = G => `<button type="button" class="ckb rgb${G.id[0] === "a" ? " agb" : ""}" data-rg="${G.id}" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(G.n)}</span><span class="cks">${esc(G.s)}</span><span class="rgch"></span><span class="cka"></span><span class="ckx">Show ▾</span><span class="rgar p" data-rgd="-1" aria-hidden="true" title="Previous"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></span><span class="rgar n" data-rgd="1" aria-hidden="true" title="Next"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span></button>`;
@@ -12476,6 +12490,35 @@ let APX_SWD = 0;
 // Privacy Control signal. Public: a muted "Pilots this week" line at the foot of Resources (top names as % bars, hidden below 25 opens).
 // Private: ?stats opens the owner's Stats window, unlocked with the helper's STATS_KEY (kept in localStorage "stK" on that device only).
 }
+
+// ---- Desktop arrows wherever a swipe works on iPhone / iPad (Steven 2026-12-12, A1 style): round arrows fade in on hover and do the same step
+// as the swipe; arrow keys too. Trip header (DEP / ROUTING / DEST), opened tiles (tab to tab, then the next tile), approach details,
+// Airport Analysis sections and Cockpit mode. Covers have their own (.rgar). The NOTAM table and Circle paths already have ‹ › buttons.
+{ const fine = matchMedia("(hover: hover) and (pointer: fine)");
+  const SV = d => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d < 0 ? "M10 3 5 8l5 5" : "m6 3 5 5-5 5"}"/></svg>`;
+    // each place: its buttons in order and which one is on, so a step is the same click a person would make
+  const seq = (L, on) => { const i = L.findIndex(on); return { L, i }; }, stepOf = (S, d) => S.i >= 0 && S.L.length > 1 ? S.L[S.i + d] : null;
+  const R = [
+    { q: "#swh .swdots", fixed: 1, S: el => seq([...el.querySelectorAll("button[data-i]")], b => b.getAttribute("aria-current") === "true"), after: () => { const hi = document.querySelector("#swh .swhint"); if (hi) hi.classList.add("gone"); } },
+    { q: ".apxpop", S: el => seq([...el.querySelectorAll("[data-apxp]")], b => b.getAttribute("aria-pressed") === "true"), pre: d => { try { APX_SWD = d; } catch (x) {} } },
+    { q: "#checks .ckins", ok: el => { const o = document.getElementById("out"); return !!o && el.contains(o) && !o.hidden; }, can: (el, d) => !!(window.tabStep && window.tabStep(d, true)), step: (el, d) => window.tabStep(d) },
+    { q: "#anx", ok: el => !el.hidden && !document.body.classList.contains("anxtrip"), S: () => seq([...document.querySelectorAll("#anx .anxt [data-tab]")], b => b.classList.contains("on")) },
+    { q: "#kpp", ok: el => !el.hidden, S: el => seq([...el.querySelectorAll("[data-kpr]")], b => b.classList.contains("on")) }];
+  R.forEach(r => { if (!r.S) return; r.can = (el, d) => !!stepOf(r.S(el), d); r.step = (el, d) => { const b = stepOf(r.S(el), d); if (!b) return; if (r.pre) r.pre(d); b.click(); if (r.after) r.after(); }; });
+  const hostOf = t => { for (const r of R) { const el = t.closest && t.closest(r.q); if (el && (!r.ok || r.ok(el))) return [r, el]; } return null; };
+  const mark = (r, el) => { if (!el.isConnected || r.fixed) return; let A = el.querySelectorAll(":scope > .swar"); if (A.length !== 2) { A.forEach(a => a.remove());
+      el.insertAdjacentHTML("beforeend", [-1, 1].map(d => `<span class="swar ${d < 0 ? "p" : "n"}" data-swd="${d}" role="button" aria-label="${d < 0 ? "Previous" : "Next"}" title="${d < 0 ? "Previous" : "Next"}">${SV(d)}</span>`).join("")); A = el.querySelectorAll(":scope > .swar"); }
+    A.forEach(a => { const off = !r.can(el, +a.dataset.swd); if (a.classList.contains("off") !== off) a.classList.toggle("off", off); }); };
+  const later = (r, el) => [60, 260, 700].forEach(ms => setTimeout(() => { const h = el.isConnected ? el : document.querySelector(r.q); if (h && (!r.ok || r.ok(h))) mark(r, h); }, ms));
+  document.addEventListener("pointerover", e => { if (!fine.matches || e.pointerType !== "mouse") return; const h = hostOf(e.target); if (h) mark(h[0], h[1]); }, { passive: true });
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest(".swar"); if (!a) return; e.preventDefault(); e.stopPropagation(); const el = a.parentElement, r = R.find(x => el.matches(x.q)); if (r && r.fixed) setTimeout(() => el.isConnected && el.querySelectorAll(".swar").forEach(x => x.blur()), 0);
+    if (!r || !r.can(el, +a.dataset.swd)) return; r.step(el, +a.dataset.swd); later(r, el); }, true);
+  // block the swipe engines from treating a press on an arrow as the start of a drag
+  ["pointerdown", "mousedown"].forEach(t => document.addEventListener(t, e => { if (e.target.closest && e.target.closest(".swar")) e.stopPropagation(); }, true));
+  document.addEventListener("keydown", e => { if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+    const a = document.activeElement; if (a && a.closest && a.closest("input, textarea, select, [contenteditable], .leaflet-container, [role=slider], #swh, .rgb, .ntpv, .crme, .frseg, .apxpick")) return;
+    const d = e.key === "ArrowRight" ? 1 : -1, ov = ["#kpp", "#anx"].map(q => document.querySelector(q)).find(o => o && !o.hidden), cand = ov ? [ov] : a && a !== document.body ? [a.closest(".apxpop"), a.closest("#checks .ckins")].filter(Boolean) : [];
+    for (const el of cand) { const r = R.find(x => el.matches(x.q)); if (r && (!r.ok || r.ok(el)) && r.can(el, d)) { e.preventDefault(); r.step(el, d); later(r, el); return; } } }); }
 </script>
 <style id="swgest">
 /* swipe gestures (swipe thread): keep this block when merging; the airport header swipe has its own block */
