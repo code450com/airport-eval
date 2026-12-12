@@ -125,6 +125,19 @@ body.swon.swus #aptnote { display: none; }
 body.fr1 #swh { display: none !important; }
 @media print { #swh { display: none !important; } }
 
+/* Map airport card M2 (2026-12-12) */
+.leaflet-container .mcard{position:absolute;z-index:1001;left:8px;right:8px;bottom:8px;max-width:370px;margin-left:auto;background:#fff;border:1px solid #c3cbd3;border-radius:14px;box-shadow:0 8px 24px rgba(20,50,79,.22);padding:10px 12px 8px;font:13px/1.35 system-ui,-apple-system,sans-serif;color:#1d2a36;visibility:hidden;transform:translateY(calc(100% + 16px));opacity:0;transition:transform var(--md,.46s) var(--me,ease),opacity var(--md,.46s) var(--me,ease),height var(--md,.46s) var(--me,ease);overflow:hidden;cursor:default}
+.leaflet-container .mcard.on{transform:none;opacity:1}
+.leaflet-container .mcard>*{transition:opacity .16s ease}.leaflet-container .mcard.mcfo>*,.leaflet-container .mcard.mcfi>*{opacity:0}
+.mcard .mch{display:flex;align-items:center;gap:8px;min-height:38px}.mcard .mch b{font-size:17px;color:var(--navy,#14324f)}.mcard .mcn{flex:1;min-width:0;color:#55626e;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mcard .mcx{margin:-6px -6px -6px auto;flex:none}
+.mcard .mct{font-size:11px;font-weight:800;padding:1px 7px;border-radius:9px;color:#fff;background:#2e8b57}.mcard .mct.c1{background:#2563eb}.mcard .mct.c2{background:#d92d20}.mcard .mct.c3{background:#b42ad4}
+.mcard .mcw{margin:2px 0 6px;font-weight:600}.mcard .mcld{color:#8492a0;font-weight:500}
+.mcard .mcfl{display:flex;flex-wrap:wrap;gap:5px}.mcard .mcf{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:10px;background:#eef1f4;color:#3a4652}.mcard .mcf.g{background:#e3f3e8;color:#1e6b3a}.mcard .mcf.a{background:#fdf0d5;color:#8a5a00}.mcard .mcf.r{background:#fde4e2;color:#a3261b}
+.mcard .mcmw{height:0;overflow:hidden;transition:height var(--md,.46s) var(--me,ease)}.mcard .mcm{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:8px 0 2px}.mcard .mcm div{min-width:0}.mcard .mcm span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#7a8794}.mcard .mcm b{font-weight:600;font-size:12.5px}
+.mcard .mcft{display:flex;align-items:center;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid #edf0f3}.mcard .mcft .meta{flex:1;min-width:0;font-size:11.5px}
+.mcard .mcmo{border:0;background:none;padding:4px 6px;font:700 13px system-ui,-apple-system,sans-serif;color:var(--navy,#14324f);min-height:36px;cursor:pointer}
+.leaflet-container path.mcsel{stroke:#f59e0b!important;stroke-width:5px!important}
+@media (max-width:480px){.leaflet-container .mcard{max-width:none}.mcard .mcm{grid-template-columns:1fr}}
 /* Snapshot button P4 (2026-12-12): close-button disc + airport diagram + glass dome */
 html body button.snb{flex:none;display:inline-grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:0;margin:-6px 0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent}
 html body .snb .xci,html body .obsn .xci{position:relative;display:grid;place-items:center;width:38px;height:38px;box-sizing:border-box;border-radius:50%;overflow:hidden;background:linear-gradient(#fff,#f3f4f6);border:1px solid #d9dde2;box-shadow:inset 0 1px 0 #fff,0 2px 4px rgba(16,32,48,.10),0 6px 14px rgba(16,32,48,.10);transition:transform .12s ease,box-shadow .12s ease,background .12s ease}
@@ -7427,11 +7440,53 @@ function snapHookL() { const L = window.L; if (!L || L._snapHook) return; L._sna
     const t = (tt ? txt(tt.getContent()) : "").replace(/<[^>]+>/g, " ").trim(); if (!t) return null; const w = t.split(/\s+/).filter(x => /^[A-Z0-9]{3,4}$/.test(x)).pop(); const l = w && lidOf(w); return l && D.apts[l] ? l : null; };
   L.circleMarker = function () { const m = orig.apply(this, arguments);
     m.on("add", () => setTimeout(() => { if (!m._map) return; const id = idOf(m); if (!id || !window.snapOpen) return; m._snapId = id; if (m.getPopup && m.getPopup()) m.unbindPopup();
-      if (!m._snapW) { m._snapW = 1; m.on("click", e => { if (e.originalEvent) L.DomEvent.stop(e.originalEvent); snapOpen(m._snapId); }); }
+      if (!m._snapW) { m._snapW = 1; m.on("click", e => { if (e.originalEvent) L.DomEvent.stop(e.originalEvent); mcShow(m); }); }
       const el = m.getElement && m.getElement(); if (el) el.classList.add("snapmk");
-      const tt = m.getTooltip && m.getTooltip(), te = tt && tt.getElement && tt.getElement(); if (te && !te._snapW) { te._snapW = 1; te.classList.add("lfl-tap"); te.addEventListener("click", ev => { ev.stopPropagation(); snapOpen(m._snapId); }); }
-      const map = m._map; if (map && !map._snapHint) { map._snapHint = 1; const C = L.control({ position: "bottomleft" }); C.onAdd = () => { const d = L.DomUtil.create("div", "snaphint"); d.innerHTML = (window.SNI || "") + "Tap an airport for its Snapshot"; return d; }; C.addTo(map); } }, 0));
+      const tt = m.getTooltip && m.getTooltip(), te = tt && tt.getElement && tt.getElement(); if (te && !te._snapW) { te._snapW = 1; te.classList.add("lfl-tap"); te.addEventListener("click", ev => { ev.stopPropagation(); mcShow(m); }); }
+      const map = m._map; if (map && !map._snapHint) { map._snapHint = 1; const C = L.control({ position: "bottomleft" }); C.onAdd = () => { const d = L.DomUtil.create("div", "snaphint"); d.innerHTML = (window.SNI || "") + "Tap an airport for a quick look"; return d; }; C.addTo(map); } }, 0));
     return m; }; }
+// ---- Map airport card (Steven picked M2, 2026-12-12): tap a dot -> slide-up card; P4 button opens the full Snapshot ----
+const MC = { tok: 0 };
+function mcFlag(c, t) { return `<span class="mcf ${c}">${esc(t)}</span>`; }
+function mcBase(lid) { const A = D.apts[lid], E = snEta(lid), ln = Math.max(0, ...(A.r || []).map(r => +r[1] || 0)), jet = /\bA\b/.test(A.f || ""), cu = A.cu === "Y" || A.lr === "Y";
+  return { A, E, ln, jet, cu }; }
+function mcHtml(lid, S) { const { A, E, ln, jet, cu } = mcBase(lid), g = S && S.g, ct = g ? catName(catOf(g)) : null, at = E && E.how !== "now";
+  const wx = !S ? `<span class="mcld">Loading weather…</span>` : g ? `${esc(KTW(g.wd, g.ws, g.wg))} · ${esc(kpSky(g))} · ${esc(dVis(g))}<span class="meta"> · ${at ? "at your ETA " + esc(tmZ(new Date(S.t))) : "now"}</span>` : `<span class="meta">No weather for ${at ? "your ETA" : "now"}</span>`;
+  const fl = []; if (S) { const cl = S.act.filter(x => x.k === "stop").length, lm = S.act.filter(x => x.k === "lim").length; if (cl) fl.push(mcFlag("r", `${cl} closure NOTAM${cl > 1 ? "s" : ""}`)); if (lm) fl.push(mcFlag("a", `${lm} limiting NOTAM${lm > 1 ? "s" : ""}`)); }
+  fl.push(mcFlag(ln >= (+PREF.divRw || 5000) ? "g" : "a", `${fmt(ln)} ft`)); fl.push(mcFlag(jet ? "g" : "r", jet ? "Jet A" : "No Jet A")); if (cu) fl.push(mcFlag("g", "Customs"));
+  const best = S && (S.ap.find(x => S.bw && x.e === S.bw.nm) || S.ap[0]);
+  const more = [];
+  if (S && S.bw) more.push(["Best runway for wind", `RWY ${esc(S.bw.nm)} · ${esc(S.bw.txt)}`]);
+  if (best) more.push(["Lowest approach", `<span class="mcf ${best.ok ? "g" : "r"}">${best.ok ? "Above" : "Below"}</span> ${esc(apShort(best.b.n))} ${esc(best.e)} ${fmt(best.b.h.hat)}-${esc(fmtV(best.b.h.v))}`]);
+  (A.r || []).slice(0, 4).forEach(r => more.push([`RWY ${esc(r[0])}`, `${fmt(+r[1] || 0)}${+r[2] ? " × " + fmt(+r[2]) : ""} ft`]));
+  if (S) S.svc.filter(i => /^[ar]$/.test(i.lv)).slice(0, 3).forEach(i => more.push([esc(i.tag || "Note"), esc(String(i.txt || "").replace(/<[^>]+>/g, ""))]));
+  if (S) S.svc.filter(i => i.tag === "Tower").slice(0, 1).forEach(i => more.push(["Tower", esc(String(i.txt || "").replace(/<[^>]+>/g, ""))]));
+  return `<div class="mch"><b>${esc(icaoOfA(A))}</b>${ct ? `<span class="mct c${catOf(g)}">${ct}</span>` : ""}<span class="mcn">${esc(A.n || "")}${A.c ? ", " + esc(A.c) : ""}</span><button type="button" class="xcl mcx" aria-label="Close airport card">${XCL}</button></div>`
+    + `<div class="mcw">${wx}</div><div class="mcfl">${fl.join("")}</div>`
+    + `<div class="mcmw" data-noswipe><div class="mcm">${more.length ? more.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("") : `<p class="meta">Loading…</p>`}</div></div>`
+    + `<div class="mcft"><span class="meta">${E && E.how !== "now" ? esc(E.how) : "Not on your route"}</span><button type="button" class="mcmo" aria-expanded="${MC.more ? "true" : "false"}">More</button>${snBtn(lid)}</div>`; }
+function mcClose(map, quick) { const c = map && map._mc; if (!c || !c._on) return; c._on = 0; c.classList.remove("on"); if (map._mcSel) { map._mcSel.classList.remove("mcsel"); map._mcSel = null; }
+  if (quick) c.style.transition = "none"; setTimeout(() => { if (!c._on) c.style.visibility = "hidden"; c.style.transition = ""; }, quick ? 0 : MD); }
+function mcMoreSet(c, on, anim) { const w = c.querySelector(".mcmw"), b = c.querySelector(".mcmo"); if (!w) return; if (b) b.setAttribute("aria-expanded", on ? "true" : "false");
+  if (!anim) { w.style.transition = "none"; w.style.height = on ? "auto" : "0px"; void w.offsetHeight; w.style.transition = ""; return; }
+  const h0 = w.offsetHeight; w.style.height = "auto"; const h1 = on ? w.scrollHeight : 0; w.style.height = h0 + "px"; void w.offsetHeight; w.style.height = h1 + "px";
+  clearTimeout(w._t); w._t = setTimeout(() => { if (on) w.style.height = "auto"; }, MD + 30); }
+function mcKeepDot(map, m) { try { const c = map._mc, p = map.latLngToContainerPoint(m.getLatLng()), H = map.getSize(), r = c.getBoundingClientRect(), mr = map.getContainer().getBoundingClientRect();
+  const top = r.top - mr.top, left = r.left - mr.left, covered = p.y > top - 16 && p.x > left - 16 && p.x < left + r.width + 16; if (!covered) return;
+  const dy = p.y - Math.max(40, (top - 16) / 2); map.panBy([0, dy], { animate: true, duration: MD / 1000, easeLinearity: .4 }); } catch (e) {} }
+function mcShow(m) { const map = m._map, lid = m._snapId, L = window.L; if (!map || !lid || !D.apts[lid]) return;
+  let c = map._mc; if (!c) { c = map._mc = document.createElement("div"); c.className = "mcard"; c.setAttribute("role", "dialog"); map.getContainer().appendChild(c);
+    L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c);
+    c.addEventListener("click", e => { if (e.target.closest(".mcx")) { mcClose(map); return; } const mo = e.target.closest(".mcmo"); if (mo) { MC.more = mo.getAttribute("aria-expanded") !== "true"; mcMoreSet(c, MC.more, 1); setTimeout(() => mcKeepDot(map, c._m), MD + 40); } });
+    map.on("click", () => mcClose(map)); }
+  if (c._on && c._lid === lid) return mcKeepDot(map, m);
+  const tok = ++MC.tok, swap = c._on; c._lid = lid; c._m = m; c.setAttribute("aria-label", `${icaoOfA(D.apts[lid])} airport card`);
+  if (map._mcSel) map._mcSel.classList.remove("mcsel"); const el = m.getElement && m.getElement(); if (el) { el.classList.add("mcsel"); map._mcSel = el; }
+  const put = S => { const h0 = c.offsetHeight; c.innerHTML = mcHtml(lid, S); mcMoreSet(c, !!MC.more, 0);
+    if (c._on && h0) { const h1 = c.offsetHeight; if (h1 !== h0) { c.style.transition = "none"; c.style.height = h0 + "px"; void c.offsetHeight; c.style.transition = ""; c.style.height = h1 + "px"; setTimeout(() => { c.style.height = ""; }, MD + 30); } } };
+  const go = () => { put(SN.C[lid] && Date.now() - SN.C[lid].at < 5 * 6e4 ? SN.C[lid] : null); c.style.visibility = "visible"; c._on = 1; requestAnimationFrame(() => { c.classList.add("on"); c.classList.remove("mcfo"); setTimeout(() => mcKeepDot(map, m), 60); }); };
+  if (swap) { c.classList.add("mcfo"); setTimeout(() => { if (tok === MC.tok) go(); }, 160); } else go();
+  snData(lid).then(S => { if (tok !== MC.tok || !c._on) return; c.classList.add("mcfi"); put(S); requestAnimationFrame(() => c.classList.remove("mcfi")); }).catch(() => {}); }
 const needAS = () => window.G5AIRSPACE ? Promise.resolve() : needJs("airspace.js");
 const FAAT = s => `https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/${s}/MapServer/tile/{z}/{y}/{x}`;
 const BASES = { light: ["Streets", CARTO_KEY ? `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}` : "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", CARTO_KEY ? { subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap contributors © CARTO" } : { maxZoom: 19, attribution: "Map © Esri, HERE, Garmin, © OpenStreetMap contributors" }],
