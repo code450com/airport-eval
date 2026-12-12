@@ -6595,15 +6595,29 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
     else first.insertAdjacentHTML("beforebegin", cov(G));
     G.k.forEach(([x]) => { const b = CK.querySelector(`[data-check="${x}"]`); if (b) b.classList.add("rgsub"); }); });
   const RANK = { r: 4, a: 3, i: 2, g: 1, n: 0 }, dotOf = x => { const d = CK.querySelector(`[data-check="${x}"] .dot`), m = d && /\bdot\s+(\w)\b/.exec(d.className); return m ? m[1] : d && /\bld\b/.test(d.className) ? "ld" : ""; };
-  const sync = () => RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (!B) return; const V = rgVis(G); B.classList.toggle("tile-off", !V.length); let worst = null, wr = -1;
+  const sync = () => RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (!B) return; if (B._sw === 1) return; /* finger on the cover: don't replace what's under it */ const V = rgVis(G); B.classList.toggle("tile-off", !V.length); let worst = null, wr = -1;
     if (openK && rgOf(openK) === G && V.some(v => v[0] === openK)) RGSEL[G.id] = openK;
     const sel = RGSEL[G.id] && V.some(v => v[0] === RGSEL[G.id]) ? RGSEL[G.id] : G.cov && V.some(v => v[0] === G.cov) ? G.cov : null;
     const chH = V.length > 1 ? V.map(([x, l]) => { const c = dotOf(x); if ((RANK[c] ?? -1) > wr) { wr = RANK[c] ?? -1; worst = x; } return `<span data-rgt="${x}"${c === "a" || c === "r" ? ' class="hot"' : ""}><i class="dot${c ? " " + c : ""}"></i>${esc(l)}</span>`; }).join("") : "";
     setH(B.querySelector(".rgch"), chH); if (V.length === 1) worst = V[0][0]; const c = worst ? dotOf(worst) : ""; const dc = "dot" + (c ? " " + c : ""), dd = B.querySelector(".ckt .dot"); if (dd.className !== dc) dd.className = dc;
-    const cv = sel && document.getElementById("ans-" + sel), a = cv || (worst && document.getElementById("ans-" + worst)); B._cur = cv ? sel : worst; B._V = V.map(v => v[0]); if (!B._sw) B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === B._cur)); const ld = !!(a && !a.innerHTML.trim() && cv); if (B._sw === 1) return; /* finger on the cover: don't replace what's under it */ ckaSwap(B, a ? (a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : cv ? `<span class="ldl"><i class="ldsp" aria-hidden="true"></i>Loading…</span>` : "") : "", ld); });
+    const cv = sel && document.getElementById("ans-" + sel), a = cv || (worst && document.getElementById("ans-" + worst)); B._cur = cv ? sel : worst; B._V = V.map(v => v[0]); if (!B._sw) { B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === B._cur)); rgPill(B, B._V.indexOf(B._cur), -1, 0, B._pk != null && B._pk !== B._cur); B._pk = B._cur; } const ld = !!(a && !a.innerHTML.trim() && cv); ckaSwap(B, a ? (a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : cv ? `<span class="ldl"><i class="ldsp" aria-hidden="true"></i>Loading…</span>` : "") : "", ld); });
   function setH(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; } }
   // a closed cover can show another sub-view (Steven 2026-12-12: swipe the Weather Now cover without opening the tile); the swipe lives in the swipe engine
   window.rgCovSet = (B, k) => { RGSEL[B.dataset.rg] = k; sync(); };
+  // sliding pill behind the status word that the cover shows (Steven 2026-12-12 picked it): a = from, b = to (-1 none), t = 0..1 between them.
+  // Between the last and first word (wrap-around) it fades out and back in rather than crossing the row.
+  function rgPill(B, a, b, t, anim) { const ch = B.querySelector(".rgch"); if (!ch) return; const S = ch.querySelectorAll("[data-rgt]"); let m = ch.querySelector(".rgpill");
+    if (!m) { m = document.createElement("b"); m.className = "rgpill"; m.setAttribute("aria-hidden", "true"); ch.prepend(m); }
+    if (!S[a] || S.length < 2 || !ch.offsetWidth) { m.style.opacity = "0"; return; } const A = S[a], Z = S[b] || A, adj = b < 0 || Math.abs(a - b) === 1, q = adj ? t : 0;
+    const box = e => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight], P = box(A), Q = box(adj ? Z : (t < .5 ? A : Z)), L = (i) => P[i] + (Q[i] - P[i]) * q;
+    m.style.transition = anim ? `transform ${MD}ms ${ME}, width ${MD}ms ${ME}, height ${MD}ms ${ME}, opacity .2s` : "opacity .2s";
+    m.style.transform = `translate(${(L(0) - 9).toFixed(1)}px, ${(L(1) - 3).toFixed(1)}px)`; m.style.width = (L(2) + 18).toFixed(1) + "px"; m.style.height = (L(3) + 6).toFixed(1) + "px";
+    m.style.opacity = adj ? "1" : String(Math.abs(t - .5) * 2); }
+  window.rgPill = rgPill;
+  // the cover keeps one height while you swipe through it (Steven 2026-12-12): the tallest of its sub-views, measured off screen
+  window.rgCovLock = B => { const c = B.querySelector(".cka"); if (!c || !B._V) return; const M = document.createElement("span"); M.className = c.className; M.style.cssText = `position:absolute;left:-9999px;top:0;visibility:hidden;display:block;width:${c.clientWidth}px`;
+    document.body.appendChild(M); let mx = c.offsetHeight; B._V.forEach(k => { const a = document.getElementById("ans-" + k); if (a && a.innerHTML.trim()) { M.innerHTML = a.innerHTML.replace(/\sid="[^"]*"/g, ""); mx = Math.max(mx, M.offsetHeight); } }); M.remove();
+    const cur = parseFloat(c.style.minHeight) || 0; if (mx > cur) c.style.minHeight = mx + "px"; };
   // smooth cover swap (Steven video 2026-12-11: the tile changed size mid-transition): hold the cover's size, fade the answer out,
   // keep the old answer while the new tab is still loading (up to 1.5 s), fade the new one in, then ease the height once it stops changing
   function ckaSwap(B, h, ld) { const el = B.querySelector(".cka"); if (el._h === h && !el._pend) return;
@@ -10413,15 +10427,16 @@ let APX_SWD = 0;
     start: S => { const B = S.el; S.cka = B.querySelector(".cka"); S.V = B._V; S.i = S.V.indexOf(B._cur); S.w = B.clientWidth || 300; S.j = S.i; B._sw = 1; B.style.overflowX = "clip"; S.cka.style.transition = "none"; },
     move: (S, dx) => { const n = S.V.length, j = (S.i + (dx < 0 ? 1 : -1) + n) % n, has = true, d = dx, f = Math.min(1, Math.abs(d) / S.w); /* wraps around (Steven 2026-12-12) */
       const tj = has && Math.abs(dx) > S.w * .25 ? j : S.i; if (tj !== S.j) { S.j = tj; S.el.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === S.V[tj])); }
+      if (window.rgPill) rgPill(S.el, S.i, j, Math.min(1, Math.abs(dx) / (S.w * .6)), false);
       if (swRM()) return; S.cka.style.transform = `translateX(${d * .6}px)`; S.cka.style.opacity = String(1 - f * .6); },
     end: (S, dx, dy, vx, vy, cancel) => { const B = S.el, c = S.cka, dir = dx < 0 ? -1 : 1, n = S.V.length, j = (S.i - dir + n) % n, has = true;
       const blk = ev => { ev.preventDefault(); ev.stopPropagation(); }; B.addEventListener("click", blk, true); setTimeout(() => B.removeEventListener("click", blk, true), 450);
       const mark = k => B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === k));
-      if (cancel || !has || !swGo(vx, S.w, dx)) { mark(S.V[S.i]); ease(c, Math.round(MD * .6), ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; }); c.style.transform = ""; c.style.opacity = ""; return; }
-      mark(S.V[j]);
+      if (cancel || !has || !swGo(vx, S.w, dx)) { mark(S.V[S.i]); if (window.rgPill) rgPill(B, S.i, -1, 0, true); ease(c, Math.round(MD * .6), ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; }); c.style.transform = ""; c.style.opacity = ""; return; }
+      mark(S.V[j]); B._pk = S.V[j]; if (window.rgPill) rgPill(B, j, -1, 0, true);
       B._sw = 2; if (swRM()) { c.style.transform = c.style.opacity = ""; B._sw = 0; B.style.overflowX = ""; window.rgCovSet(B, S.V[j]); return; }
       ease(c, 170, ["transform", "opacity"]); c.style.transform = `translateX(${dir * S.w * .35}px)`; c.style.opacity = "0";
-      setTimeout(() => { B._sw = 2; c.style.transition = "none"; c.style.transform = `translateX(${-dir * S.w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, S.V[j]); const h1 = B.offsetHeight;
+      setTimeout(() => { B._sw = 2; c.style.transition = "none"; c.style.transform = `translateX(${-dir * S.w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, S.V[j]); window.rgCovLock(B); const h1 = B.offsetHeight;
         if (Math.abs(h1 - h0) > 1) { const ov = B.style.overflow; B.style.overflow = "hidden"; B.style.height = h0 + "px"; void B.offsetWidth; B.style.transition = `height ${MD}ms ${ME}`; B.style.height = h1 + "px"; setTimeout(() => { B.style.height = B.style.transition = ""; B.style.overflow = ov; }, MD + 40); } void c.offsetWidth;
         ease(c, MD, ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; }); c.style.transform = ""; c.style.opacity = ""; }, 170); } });
 
@@ -10473,6 +10488,53 @@ let APX_SWD = 0;
 
 }
 </script>
+<style id="swgest">
+/* swipe gestures (swipe thread): keep this block when merging; the airport header swipe has its own block */
+.rgch .rgpill{display:none;position:absolute;z-index:0;left:0;top:0;background:#e3ebf5;border-radius:999px;pointer-events:none;opacity:0}@media (pointer: coarse){html body #checks .ckb.rgb .rgch{position:relative}html body #checks .ckb.rgb .rgch span{position:relative;z-index:1}html body #checks .ckb.rgb .rgch span.cur{color:var(--navy)}.rgch .rgpill{display:block}}.rgb .rgch span{transition:color .2s}
+.tplk.rqwait .rqb:not(.on),.tplk.rqwait .rqdet .ncok{opacity:.5;transition:opacity .2s}.tplk .rqb{transition:opacity .25s}
+.tfhint{position:absolute;left:50%;top:50%;z-index:900;transform:translate(-50%,-50%);background:rgba(20,32,46,.78);color:#fff;font-size:0.875rem;font-weight:700;border-radius:999px;padding:8px 14px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .35s ease}
+.tfhint.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.tfhint{transition:none}}
+/* Swipes (Steven 2026-12-11: A2, R1, C1, T2, N2, D1) */
+.tnb,.wxas,.rfs,.ntn[data-k],.ntn2[data-k]{touch-action:pan-y}
+.apxpop,.anxin{touch-action:pan-y pinch-zoom}
+.tnb{position:relative;cursor:ew-resize;-webkit-user-select:none;user-select:none}
+.tnb .tbar{position:relative}
+.tcur{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--navy);box-shadow:0 0 0 1.5px #fff;border-radius:2px;pointer-events:none;z-index:2;transition:left 90ms linear}
+.tnb.scr .tcur{transition:none}
+.tro{margin:6px 0 4px;border:1px solid #dfe5ec;border-radius:10px;padding:6px 10px;font-size:0.8125rem;line-height:1.4}
+.tro.on{border-color:var(--navy)}
+.troh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.7188rem;color:var(--mute);margin-bottom:2px}
+.tron{white-space:nowrap;font:inherit;font-size:0.75rem;font-weight:700;color:var(--navy);background:#e8eef4;border:0;border-radius:999px;padding:3px 10px;min-height:28px;cursor:pointer}
+.tron[hidden]{display:none}
+.trob b{color:var(--navy)}
+.trob .wxcat{font-size:0.6875rem;vertical-align:1px}
+.trk{display:inline-block;min-width:3.4em;font-size:0.6875rem;font-weight:800;color:var(--navy)}
+.trk.n{color:#6b4fa0}
+.wxas[data-noswipe]{cursor:ew-resize;-webkit-user-select:none;user-select:none}
+.wxas div{transition:box-shadow .2s,transform .2s}
+.wxas div.sel{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--navy);transform:translateY(-1px)}
+.wxro{font-size:0.8125rem;line-height:1.4;border:1px solid #dfe5ec;border-radius:10px;padding:6px 10px;margin:0 0 8px;min-height:2.2em}
+.wxro b{color:var(--navy)}
+.rfs{flex:1 1 110px;min-width:100px;height:34px;display:flex;align-items:center;cursor:ew-resize;-webkit-user-select:none;user-select:none;border-radius:8px}
+.rfs i{flex:1;display:flex;justify-content:center;height:100%;align-items:center}
+.rfs i::before{content:"";display:block;width:4px;height:14px;border-radius:2px;background:#c4ccd5;transition:height .15s,background .15s}
+.rfs i.on::before{height:24px;background:var(--navy)}
+.nsw{position:relative;overflow:hidden}
+.nsw>[data-k]{position:relative;z-index:1}.nsw>.ntn2{background:#fff}
+.nswa{position:absolute;top:0;right:0;bottom:0;display:flex;z-index:0}
+.nswa button{font:inherit;font-size:0.8125rem;font-weight:800;color:#fff;border:0;width:78px;cursor:pointer}
+.nswa .nsr{background:#1f7a4d}.nswa .nsh{background:#5b6b7a}
+.ntn.rd{opacity:.55}
+.nswt{position:fixed;left:50%;bottom:16px;z-index:9500;display:flex;align-items:center;gap:12px;background:#1d2733;color:#fff;border-radius:12px;padding:8px 8px 8px 14px;font-size:0.875rem;box-shadow:0 6px 20px rgba(0,0,0,.25);transform:translate(-50%,160%);transition:transform var(--md,.46s) var(--me,ease)}
+.nswt.on{transform:translate(-50%,0)}
+.nswt button{font:inherit;font-weight:800;color:#ffcf8a;background:none;border:0;cursor:pointer;min-height:36px;padding:0 8px}
+.anxin{position:relative;overflow-x:hidden}
+.anxg{position:absolute;pointer-events:none;background:#fff}
+@media (pointer:coarse){.dgp>.dgpc::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:#c9d1d9;margin:-4px auto 6px}}
+@media (prefers-reduced-motion:reduce){.tcur,.wxas div,.rfs i::before,.nswt{transition:none}}
+.mmbot [data-play]{width:10em;text-align:center;white-space:nowrap}
+</style>
 <style id="rccss">
 .ralst{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:0 0 8px}.ralk{font-size:0.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6b7a;margin-right:4px}
 .ra{font:inherit;font-size:0.75rem;font-weight:800;border-radius:8px;padding:3px 9px;border:1.5px solid;cursor:pointer;background:#fff;display:inline-block}.ra.r{color:#a61b1b;border-color:#e08a8a;background:#fdf1f1}.ra.a{color:#9a5212;border-color:#e3b07e;background:#fdf6ee}.ra.b{color:#1e4f8a;border-color:#9bbbe6;background:#eef4fc}.ra.g{color:#1f6b45;border-color:#9fd1b3;background:#eef8f2}
