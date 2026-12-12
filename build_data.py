@@ -1206,6 +1206,12 @@ def trauma_get(url):
 # ArcGIS Online copy of the same HIFLD Hospitals layer (same fields, upper case, 2,000 rows a page).
 TRAUMA_ALT = "https://services.arcgis.com/XG15cJAlne2vxtgt/ArcGIS/rest/services/Hospitals_hifld/FeatureServer/0"
 
+def tcase(v):
+    """Title case without Python's "St. Mary'S" / "Children'S" quirk."""
+    return re.sub(r"(\w)'(\w)\b", lambda m: m.group(1) + "'" + m.group(2).lower(), str(v or "").strip().title())
+
+CERT_NAME = {"JOINT": "Joint Commission", "TJC": "Joint Commission", "DNVGL": "DNV", "DNV": "DNV", "HFAP": "HFAP", "ACHC": "ACHC", "STATE": "State program"}
+
 def trauma_level(t):
     """HIFLD's TRAUMA field is written ~60 ways ("1", "I", "LEVEL 1", "LEVEL I, PEDIATRIC II", "I , II PEDIATRICS", "PEDIATRIC LEVEL I",
     "LEVEL II / PEDIATRIC", "LEVEL I ADULT & PEDIATRIC"...). Returns (level 1|2 or 0, pediatric 0 none | 1 also | 2 pediatric only)."""
@@ -1236,7 +1242,7 @@ def trauma_rows(get, base, page):
             if str(a.get("STATUS") or "OPEN").upper() == "CLOSED" or x is None or y is None: continue
             lv, ped = trauma_level(a.get("TRAUMA"))
             if not lv: continue
-            out.append([round(float(y), 4), round(float(x), 4), lv, ped, str(a.get("NAME") or "").title(), str(a.get("CITY") or "").title(), a.get("STATE") or "", a.get("TELEPHONE") or "", 1 if str(a.get("HELIPAD") or "").upper() == "Y" else 0])
+            out.append([round(float(y), 4), round(float(x), 4), lv, ped, tcase(a.get("NAME")), tcase(a.get("CITY")), a.get("STATE") or "", a.get("TELEPHONE") or "", 1 if str(a.get("HELIPAD") or "").upper() == "Y" else 0])
         if len(F) < page and not j.get("exceededTransferLimit"): break
         off += len(F) or page
     return out
@@ -1283,7 +1289,7 @@ def add_stroke():
                 if a.get("YEAR"): yr.add(str(a["YEAR"]))
                 k = (round(y, 3), round(x, 3))
                 if k in seen and out[seen[k]][2] <= lv: continue  # same site on two lists: keep the higher level
-                row = [round(y, 4), round(x, 4), lv, str(a.get("SITE_NAME") or "").strip().title(), str(a.get("CITY") or "").strip().title(), str(a.get("STATE") or "").strip(), str(a.get("CERTIFIER") or "").strip()]
+                row = [round(y, 4), round(x, 4), lv, tcase(a.get("SITE_NAME")), tcase(a.get("CITY")), str(a.get("STATE") or "").strip(), CERT_NAME.get(str(a.get("CERTIFIER") or "").strip().upper(), str(a.get("CERTIFIER") or "").strip())]
                 if k in seen: out[seen[k]] = row
                 else: seen[k] = len(out); out.append(row)
             if len(F) < 1000 and not j.get("exceededTransferLimit"): break
