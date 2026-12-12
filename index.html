@@ -658,6 +658,23 @@ body.kpon #fbBtn { display: none; } @media print { #fbBtn { display: none; } }
 .apnr { font: 12px/1.45 ui-monospace, Menlo, monospace; background: #f3f5f8; border-radius: 6px; padding: 5px 7px; margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
 tr.apnrow td { background: #fffaf0; } tr.apnrow.r td { background: #fff3f2; } .apnv { color: #8a5a0c; font-weight: 700; } .apnv.r { color: #b3261e; }
 .apnb { font: inherit; background: none; border: 0; padding: 0; min-height: 0; cursor: pointer; }
+.fdgt{font:inherit;font-size:0.75rem;font-weight:800;letter-spacing:0;color:var(--navy);background:none;border:0;padding:4px 2px;margin-left:4px;cursor:pointer;min-height:0;-webkit-tap-highlight-color:transparent}
+button.hspfaa{width:100%;font:inherit;text-align:left;cursor:pointer}
+.fdgx{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s cubic-bezier(.2,.7,.2,1)}
+.fdgx>div{overflow:hidden;min-height:0}
+.fdgx.on{grid-template-rows:1fr}
+.fdgin{opacity:0;transition:opacity .22s ease .06s;padding:6px 0 4px}
+.fdgx.on .fdgin{opacity:1}
+.fdgbar:empty{display:none}.fdgbar{margin:0 0 6px}
+.fdgv{position:relative;overflow:hidden;aspect-ratio:396/612;max-width:520px;margin:0 auto;border:1px solid #d6dbe1;border-radius:10px;background:#fff;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.fdgv canvas{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;will-change:transform}
+.fdgld{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:0.7812rem;color:var(--mute)}
+.fdgcap{font-size:0.7188rem;color:var(--mute);margin-top:6px;text-align:center}
+.fdgcap a{color:#3b4f8a;font-weight:700}
+.fdgw{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fafbfc;font-size:0.8125rem}
+.fdgw>div{display:grid;grid-template-columns:44px 1fr;gap:6px;padding:3px 0;border-top:1px solid #e9ecef}
+.fdgfb p{margin:0 0 6px}
+@media (prefers-reduced-motion: reduce){.fdgx,.fdgin,.fdgv canvas{transition:none!important}}
 .hspfaa { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border: 1.5px solid var(--navy); border-radius: 10px; padding: 7px 10px; margin-top: 8px; background: #f7f9fc; text-decoration: none; color: inherit; }
 .hspfaa b { color: var(--navy); } .hspfaa .go { margin-left: auto; background: var(--navy); color: #fff; font-weight: 800; font-size: 0.7812rem; border-radius: 8px; padding: 3px 10px; }
 .snl { cursor: pointer; border-bottom: 1.5px dotted currentColor; } .snl:hover { color: #1f6feb; } .kp .snl, .kpid.snl { border-bottom-color: rgba(255,255,255,.5); }
@@ -5039,17 +5056,18 @@ function masterDraw() {
   const lays = MLAY.concat([["clo", "Closures"]], hsL.length ? [["hs", "Hot spots"]] : [], rs.on ? [["rwsl", "Runway status lights"]] : []);
   if (!mBox) { const bw = mState && mState.wind && mState.wind.g && !lightWind(mState.wind.g) ? rwyWindBest(A, mState.wind.g) : null; setAns("dgm", { t: "Diagram", c: (bw && bw.lv) || "n", h: dgmCover(A, svgC, on, ap) }); }
   if (!box) return;
-  const apxKeep = box.querySelector(".apxbox"), apxK = apxKeep && apxKeep.dataset.k;
+  const apxKeep = box.querySelector(".apxbox"), apxK = apxKeep && apxKeep.dataset.k, fdgK = fdgKeep(box);
   box.innerHTML = `<div class="mhead"><div><b>${esc(A.n)}</b> <span class="meta">${esc(!NOAC && PREF.ac && MODELS[PREF.ac] ? M.name : (PREF.acdm || ""))}</span></div><div class="mlay">${lays.map(([k, t]) => `<button type="button" data-lay="${k}" aria-pressed="${on(k)}">${t}</button>`).join("")}</div></div>`
     + `<div class="mzm"><span class="meta">${mState.zoom ? `Zoomed ${mState.zoom.f}× · tap to zoom more` : "Tap the diagram to zoom in"}</span>${mState.zoom ? `<button type="button" data-mz="out">−</button><button type="button" data-mz="all">Whole airport</button>` : ""}</div><div class="diag"><div class="mzsvg">${svg}${ap ? circBox(ap) : ""}</div><div class="legend">${leg.join("")}</div>`
     + `<div class="cap">${on("wb") ? `Runway colors compare ${esc(M.name)} MTOW with the published rating; taxiways with a published weight limit are colored too. ` : ""}${ap && ap.circ.length ? `Circling only: ${esc(ap.circ.join(", "))}. ` : ""}${on("app") && !ap ? "Approach minimums are loading… " : ""}Drawn from FAA runway-end coordinates, true north up${osm && osm.length ? '; taxiways and ramps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' : ""}. Guidance only; verify on the charts. Not for navigation.</div></div>`
     + `<div class="apxbox"></div><div class="rwdbox">${mState.rwd ? rwdHtml(A, lid, mState.rwd.rid, mState.rwd.end) : ""}</div>`
     + (rsOn ? `<div class="rwn"><b>Runway status lights at ${esc(icaoOfA(A))}.</b> Red in-pavement lights turn on by themselves when it isn't safe: entrance lights (REL) where taxiways enter the runway, takeoff hold lights (THL) in the takeoff area, intersection lights (RIL) where runways cross. Stop at red lights even with a clearance, and tell ATC. Lights off doesn't mean cleared (AIM 2-1-6).<div class="meta">The FAA lists RWSL by airport, not light by light, so the layer marks where they can be: ${rs.rws.size ? `runway${rs.rws.size > 1 ? "s" : ""} ${esc([...rs.rws].join(", "))} from the Chart Supplement remark` : "every runway entrance, takeoff area and runway crossing"}. Approximate.</div>${rs.rm.length ? `<div class="meta">${rs.rm.map(esc).join("<br>")}</div>` : ""}</div>` : "")
-    + (on("hs") && hsP.length ? `<div class="hsl"><div class="hsh">Hot spots <span class="meta">${hsP.length} · FAA hot spot list${D.tpp ? ", d-TPP " + esc(D.tpp) : ""}</span>${(() => { const hp = hsPdf(A, lid); return hp ? ` <a class="lk" href="${esc(hp.u)}" target="_blank" rel="noopener">FAA hot spot page ›</a>` : ""; })()}</div>${hsP.map(h => `<div class="hsi${sel === h.n ? " sel" : ""}" data-hs="${h.n}"><span class="hsn">${h.n}</span><span>${esc(h.t)}${h.ll ? "" : ` <em class="meta">(not placed on the map)</em>`}</span></div>`).join("")}<div class="cap">Each circle is placed where the taxiways and runways its description names meet, from OpenStreetMap and FAA data, so it's approximate. The FAA airport diagram shows the exact area.</div></div>` : "")
+    + (on("hs") && hsP.length ? `<div class="hsl"><div class="hsh">Hot spots <span class="meta">${hsP.length} · FAA hot spot list${D.tpp ? ", d-TPP " + esc(D.tpp) : ""}</span>${fdgPill(A)}</div>${fdgBox(A, lid)}${hsP.map(h => `<div class="hsi${sel === h.n ? " sel" : ""}" data-hs="${h.n}"><span class="hsn">${h.n}</span><span>${esc(h.t)}${h.ll ? "" : ` <em class="meta">(not placed on the map)</em>`}</span></div>`).join("")}<div class="cap">Each circle is placed where the taxiways and runways its description names meet, from OpenStreetMap and FAA data, so it's approximate. The FAA airport diagram shows the exact area.</div></div>` : "")
     + (maL && on("ma") ? (maL && maL.I && maL.I.length ? `<div class="masel"><label>Missed approach for <select data-masel>${maL.I.map(([n, p]) => `<option value="${esc(p)}"${maL.pick && maL.pick[1] === p ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label> <span class="meta">Purple dashed line; most of it leaves the airport drawing. Open the approach in the Approaches tile for the full track and climb.</span></div>` : `<p class="meta">${maL && maL.none ? "Missed approach tracks arrive with the next daily data update (procedure file)." : "Loading missed approaches…"}</p>`) : "")
     + rcBars(lid, rcT) + apNtmList(AN, lid);
   circPlace(box);
   if (apxKeep && apxK) { const ph = box.querySelector(".apxbox"); if (ph) { ph.replaceWith(apxKeep); if (window.apxMark) window.apxMark(apxKeep, apxK); } }
+  { const fx = fdgWire(box, fdgK); if (fx && fdgK === fx && fx._hs) fdgZoom(fx, sel && fx._hs[sel] ? sel : null); }
   apNtmWire(box); if (!box._rwdw) { box._rwdw = 1; rwdWire(box); } if (mState.rwd) box.querySelectorAll(".rwyhit").forEach(l => l.classList.toggle("on", l.dataset.rwy === mState.rwd.rid));
   box.querySelectorAll("[data-masel]").forEach(se => se.addEventListener("change", () => { (window.maSel = window.maSel || {})[lid] = se.value; masterDraw(); }));
   // tap-to-zoom on the master diagram: 3x, 9x, 27x around the tapped point (in feet); − steps back, Whole airport resets
@@ -5359,6 +5377,76 @@ async function loadHsp(A, sum) {
 // else the FAA airport diagram PDF, which marks the hot spots too.
 function hsPdf(A, lid) { let v = null; try { v = X(lid).hsv; } catch (e) {} if (v && D.tpp) return { u: `https://aeronav.faa.gov/d-tpp/${D.tpp}/${encodeURIComponent(v[0])}HOTSPOT.PDF#page=${+v[1] || 1}`, t: "FAA hot spot page" };
   return A && A.ad && D.tpp ? { u: `https://aeronav.faa.gov/d-tpp/${D.tpp}/${encodeURIComponent(A.ad)}`, t: "FAA airport diagram" } : null; }
+// ---- FAA airport diagram drawn in place (hot spots, 2026-12-12): the pill expands the real d-TPP diagram PDF under it, through the Worker's /tpp route
+// (aeronav has no CORS), drawn by PDF.js (pdfjs/, loaded on first tap). "HS n" labels found in the PDF's text give zoom buttons. Falls back to the FAA wording + links.
+function fdgPill(A) { return A && A.ad && D.tpp ? `<button type="button" class="fdgt" data-fdg aria-expanded="false">FAA diagram</button>` : ""; }
+function fdgBox(A, lid) { return A && A.ad && D.tpp ? `<div class="fdgx" data-f="${esc(A.ad)}" data-lid="${esc(lid)}"><div><div class="fdgin"></div></div></div>` : ""; }
+let PDFJS_P = null;
+function pdfjsLoad() { if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib); if (PDFJS_P) return PDFJS_P;
+  return (PDFJS_P = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "pdfjs/pdf.min.js"; s.async = true;
+    s.onload = () => { try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = "pdfjs/pdf.worker.min.js"; ok(window.pdfjsLib); } catch (e) { no(e); } };
+    s.onerror = () => { PDFJS_P = null; no(new Error("PDF reader didn't load")); }; document.head.appendChild(s); })); }
+// keep an open diagram across re-renders of its tile (same pattern as .apxbox)
+function fdgKeep(root) { return (root && root.querySelector(".fdgx.on")) || null; }
+function fdgWire(root, kept) {
+  const x = root.querySelector(".fdgx"), b = root.querySelector("[data-fdg]"); if (!x || !b) return;
+  let cur = x; if (kept && kept.dataset.f === x.dataset.f) { x.replaceWith(kept); cur = kept; b.setAttribute("aria-expanded", "true"); }
+  b.addEventListener("click", () => { const on = !cur.classList.contains("on"); cur.classList.toggle("on", on); b.setAttribute("aria-expanded", String(on)); if (on && !cur.dataset.ld) fdgLoad(cur); });
+  return cur; }
+function fdgFallback(x, why) { const lid = x.dataset.lid, A = D.apts[lid]; let H = []; try { H = X(lid).hs || []; } catch (e) {} const hp = hsPdf(A, lid);
+  x.querySelector(".fdgin").innerHTML = `<div class="fdgfb"><p class="meta">${esc(why)}</p>${H.length ? `<div class="fdgw"><b>${esc(A.n)}</b>${H.map(h => `<div><b>HS ${esc(String(h[0]))}</b><span>${esc(h[1])}</span></div>`).join("")}</div>` : ""}
+    <div class="fdgcap"><a href="https://aeronav.faa.gov/d-tpp/${esc(D.tpp)}/${encodeURIComponent(A.ad)}" target="_blank" rel="noopener">FAA airport diagram ↗</a>${hp && hp.t === "FAA hot spot page" ? ` · <a href="${esc(hp.u)}" target="_blank" rel="noopener">FAA hot spot page ↗</a>` : ""}</div></div>`; }
+async function fdgLoad(x) {
+  x.dataset.ld = "1"; const f = x.dataset.f, inn = x.querySelector(".fdgin");
+  inn.innerHTML = `<div class="mlay fdgbar"></div><div class="fdgv"><div class="fdgld">Loading the FAA diagram…</div></div>
+    <div class="fdgcap">FAA airport diagram, d-TPP ${esc(D.tpp)} · official; hot spots outlined · pinch or double-tap to zoom · <a href="https://aeronav.faa.gov/d-tpp/${esc(D.tpp)}/${encodeURIComponent(f)}" target="_blank" rel="noopener">open PDF ↗</a></div>`;
+  if (typeof HELPER_URL !== "string" || !HELPER_URL) return fdgFallback(x, "The diagram can't be drawn here.");
+  try {
+    const lib = await pdfjsLoad();
+    const doc = await lib.getDocument({ url: `${HELPER_URL}/tpp?c=${encodeURIComponent(D.tpp)}&f=${encodeURIComponent(f)}`, isEvalSupported: false, disableRange: true, disableAutoFetch: true }).promise;
+    const pg = await doc.getPage(1), v1 = pg.getViewport({ scale: 1 }), V = x.querySelector(".fdgv");
+    V.style.aspectRatio = `${v1.width} / ${v1.height}`;
+    // sharp enough for 4x zoom on a phone, capped at ~6 M pixels (iPhone canvas memory)
+    const cw = V.clientWidth || 360, dpr = Math.min(window.devicePixelRatio || 1, 3);
+    let sc = cw * dpr * 2 / v1.width; sc = Math.min(sc, Math.sqrt(6e6 / (v1.width * v1.height)));
+    const vp = pg.getViewport({ scale: sc }), cv = document.createElement("canvas"); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+    await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+    // "HS 1" or "HS" + "1" labels -> spot centers in 0..1 page units
+    const HS = {}; try { const tc = await pg.getTextContent(), it = tc.items.filter(t => t.str && t.str.trim());
+      it.forEach((t, i) => { let m = t.str.trim().match(/^HS\s*-?\s*(\d{1,2})$/i), w = t.width || 0;
+        if (!m && /^HS$/i.test(t.str.trim()) && it[i + 1] && /^\d{1,2}$/.test(it[i + 1].str.trim())) { m = [0, it[i + 1].str.trim()]; w += it[i + 1].width || 0; }
+        if (!m || HS[+m[1]]) return; const [px, py] = v1.convertToViewportPoint(t.transform[4] + w / 2, t.transform[5] + Math.abs(t.transform[3] || 6) / 2); HS[+m[1]] = [px / v1.width, py / v1.height]; }); } catch (e) {}
+    cv.className = "fdgc"; V.innerHTML = ""; V.appendChild(cv); x._hs = HS; fdgView(x);
+    const ks = Object.keys(HS).map(Number).sort((a, b) => a - b);
+    x.querySelector(".fdgbar").innerHTML = ks.length ? `<button type="button" data-fz="" aria-pressed="true">Whole airport</button>${ks.map(n => `<button type="button" data-fz="${n}" aria-pressed="false">HS ${n}</button>`).join("")}` : "";
+    x.querySelectorAll("[data-fz]").forEach(b => b.addEventListener("click", () => fdgZoom(x, +b.dataset.fz || null)));
+  } catch (e) { delete x.dataset.ld; fdgFallback(x, "The FAA diagram didn't load, so here is the FAA wording."); }
+}
+// zoom/pan: transform on the canvas; buttons and double-tap animate, fingers move it directly. Unzoomed, one finger scrolls the page.
+function fdgSet(x, s, tx, ty, anim) { const V = x.querySelector(".fdgv"), c = V && V.querySelector("canvas"); if (!c) return;
+  const w = V.clientWidth, h = V.clientHeight; s = Math.max(1, Math.min(6, s)); tx = Math.min(0, Math.max(w - w * s, tx)); ty = Math.min(0, Math.max(h - h * s, ty));
+  x._z = { s, tx, ty }; c.style.transition = anim ? "transform .35s cubic-bezier(.2,.7,.2,1)" : "none"; c.style.transform = `translate(${tx}px,${ty}px) scale(${s})`;
+  V.style.touchAction = s > 1.01 ? "none" : "pan-y"; }
+function fdgZoom(x, n) { const V = x.querySelector(".fdgv"), p = n && x._hs && x._hs[n]; if (!V) return;
+  x.querySelectorAll("[data-fz]").forEach(b => b.setAttribute("aria-pressed", String((+b.dataset.fz || null) === (p ? n : null))));
+  if (!p) return fdgSet(x, 1, 0, 0, true); const w = V.clientWidth, h = V.clientHeight, s = 3.2; fdgSet(x, s, w / 2 - p[0] * w * s, h / 2 - p[1] * h * s, true); }
+function fdgView(x) { const V = x.querySelector(".fdgv"); x._z = { s: 1, tx: 0, ty: 0 }; fdgSet(x, 1, 0, 0);
+  const P = new Map(); let g = null, lastTap = 0;
+  const rel = e => { const r = V.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const start = () => { const z = x._z, pts = [...P.values()];
+    if (pts.length === 1) g = { k: 1, p: pts[0], z: { ...z } };
+    else if (pts.length >= 2) { const [a, b] = pts; g = { k: 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z: { ...z } }; } };
+  V.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button) return; P.set(e.pointerId, rel(e)); if (P.size === 2 || x._z.s > 1.01) { try { V.setPointerCapture(e.pointerId); } catch (er) {} } start(); });
+  V.addEventListener("pointermove", e => { if (!P.has(e.pointerId)) return; P.set(e.pointerId, rel(e)); if (!g) return; const pts = [...P.values()];
+    if (g.k === 2 && pts.length >= 2) { const [a, b] = pts, d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], s = Math.max(1, Math.min(6, g.z.s * d / g.d)), f = s / g.z.s;
+      fdgSet(x, s, m[0] - (g.m[0] - g.z.tx) * f, m[1] - (g.m[1] - g.z.ty) * f); e.preventDefault(); }
+    else if (g.k === 1 && g.z.s > 1.01) { fdgSet(x, g.z.s, g.z.tx + pts[0][0] - g.p[0], g.z.ty + pts[0][1] - g.p[1]); e.preventDefault(); } });
+  const end = e => { if (!P.has(e.pointerId)) return; const p = P.get(e.pointerId), moved = g && g.k === 1 && Math.hypot(p[0] - g.p[0], p[1] - g.p[1]) > 8; P.delete(e.pointerId);
+    if (e.type === "pointerup" && !moved && P.size === 0 && g && g.k === 1) { const t = Date.now(); if (t - lastTap < 320) { lastTap = 0; const z = x._z;
+      if (z.s > 1.01) fdgZoom(x, null); else { const s = 3; fdgSet(x, s, p[0] - p[0] * s, p[1] - p[1] * s, true); x.querySelectorAll("[data-fz]").forEach(b => b.setAttribute("aria-pressed", "false")); } } else lastTap = t; }
+    g = null; if (P.size) start(); };
+  ["pointerup", "pointercancel", "pointerleave"].forEach(k => V.addEventListener(k, end));
+  V.addEventListener("wheel", e => { if (!e.ctrlKey && x._z.s <= 1.01) return; e.preventDefault(); const [mx, my] = rel(e), z = x._z, s = Math.max(1, Math.min(6, z.s * Math.exp(-e.deltaY / 300))), f = s / z.s; fdgSet(x, s, mx - (mx - z.tx) * f, my - (my - z.ty) * f); }, { passive: false }); }
 function hspOpen(A, lid) {
   const box = document.getElementById("hspbox"); if (!box) return;
   hspData(A, lid).then(D0 => {
@@ -5376,10 +5464,10 @@ function hspOpen(A, lid) {
     let best = null; try { best = mState && mState.lid === lid && mState.wind && mState.wind.g ? rwyWindBest(A, mState.wind.g) : null; } catch (e) {}
     const bR = best && best.nm ? R.find(r => r.ends.some(e => rwN1(e) === rwN1(best.nm))) : null;
     box.innerHTML = `<div class="mlay" style="margin:6px 0"><button type="button" data-hrw="" aria-pressed="true">All</button>${R.map(r => `<button type="button" data-hrw="${esc(r.id)}" aria-pressed="false">${esc(r.id)}${bR && bR.id === r.id ? " · wind" : ""}</button>`).join("")}</div>
-      <div class="hspo"><div><div class="mlay hspz" style="margin:0 0 6px"></div><div class="hspd"></div></div><div><div class="hspl"></div>${(() => { const hp = hsPdf(A, lid); return hp && hp.t === "FAA hot spot page" ? `<a class="hspfaa" href="${esc(hp.u)}" target="_blank" rel="noopener"><b>FAA hot spot page ›</b></a>` : ""; })()}${A.ad && D.tpp ? `<a class="hspfaa" href="https://aeronav.faa.gov/d-tpp/${D.tpp}/${encodeURIComponent(A.ad)}" target="_blank" rel="noopener"><b>FAA airport diagram</b><span class="meta">official, exact · hot spots outlined</span><span class="go">Open ›</span></a>` : ""}</div></div>
+      <div class="hspo"><div><div class="mlay hspz" style="margin:0 0 6px"></div><div class="hspd"></div></div><div><div class="hspl"></div>${A.ad && D.tpp ? `<button type="button" class="hspfaa" data-fdg aria-expanded="false"><b>FAA airport diagram</b><span class="meta">official, exact · hot spots outlined · shows here</span></button>${fdgBox(A, lid)}` : ""}</div></div>
       <div class="cap">From the FAA hot spot list${D.tpp ? ", d-TPP " + esc(D.tpp) : ""}. Tap a hot spot to zoom to it. Each circle is placed where the taxiways and runways its description names meet${D0.osm ? " (taxiways, ramps and letters © OpenStreetMap contributors; runways and hold-short bars from FAA data, bars approximate)" : " (FAA runways only; the taxiway map didn't load)"}, so it's approximate. The FAA airport diagram shows the exact area. Pick a runway to see the hot spots on or next to it${bR ? "; “wind” marks the runway favored by the METAR wind" : ""}.</div>`;
     box.querySelectorAll("[data-hrw]").forEach(b => b.addEventListener("click", () => { st.rw = b.dataset.hrw || null; draw(); }));
-    draw();
+    fdgWire(box); draw();
   }).catch(() => { box.innerHTML = `<p class="meta">The hot spots didn't load. Try again in a moment.</p>`; });
 }
 
