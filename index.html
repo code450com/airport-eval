@@ -151,8 +151,9 @@ html body #tp-tabs button.tpstb{padding:4px 12px!important;min-height:32px}
 html body #tp-trips button.tltp{display:grid;grid-template-columns:14px 1fr auto;gap:2px 8px;align-items:center;text-align:left;background:#fff;border:1px solid #d5dde6;border-radius:12px;padding:8px 10px;min-height:44px;color:#1d2a36;font:inherit}
 #tp-trips .tltp.on{border-color:var(--navy,#14324f);box-shadow:0 0 0 1px var(--navy,#14324f) inset}#tp-trips .tltp .d{width:10px;height:10px;border-radius:50%;background:#9aa6b2}#tp-trips .tltp .d.r{background:#d92d20}#tp-trips .tltp .d.a{background:#f59e0b}#tp-trips .tltp .d.g{background:#2e8b57}
 #tp-trips .tltp span{grid-column:2/4;font-size:.78rem;color:#55626e}#tp-trips .tltp .tlnxs{color:var(--navy,#14324f);font-weight:700}#tp-trips .tltp em{grid-row:1;grid-column:3;font-style:normal;font-size:.62rem;font-weight:800;color:var(--navy,#14324f);letter-spacing:.05em}
-#tp-trips .tlpush{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border:1px solid #e1e8f0;border-radius:12px;background:#f6f8fb;font-size:.82rem;color:#3a4652}#tp-trips .tlpush span{flex:1;min-width:200px}#tp-trips .tlpi{font-style:normal}
-html body #tp-trips button.tlpb{background:var(--navy,#14324f)!important;color:#fff!important;border:0!important;border-radius:18px!important;padding:6px 14px!important;font-weight:800;min-height:36px}html body #tp-trips button.tlpb.off{background:#fff!important;color:var(--navy,#14324f)!important;border:1px solid #c3cbd3!important}
+.tlpush{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border:1px solid #e1e8f0;border-radius:12px;background:#f6f8fb;font-size:.82rem;color:#3a4652}.tlpush span{flex:1;min-width:200px}.tlpi{font-style:normal}
+html body button.tlpb{background:var(--navy,#14324f)!important;color:#fff!important;border:0!important;border-radius:18px!important;padding:6px 14px!important;font-weight:800;min-height:36px}html body button.tlpb.off{background:#fff!important;color:var(--navy,#14324f)!important;border:1px solid #c3cbd3!important}
+#nvbar{white-space:nowrap;position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translate(-50%,140%);z-index:10050;display:flex;align-items:center;gap:12px;background:var(--navy,#14324f);color:#fff;border-radius:22px;padding:6px 6px 6px 16px;font:700 14px system-ui,-apple-system,sans-serif;box-shadow:0 6px 20px rgba(20,50,79,.3);transition:transform var(--md,.46s) var(--me,ease)}#nvbar.on{transform:translate(-50%,0)}html body #nvbar button{background:#fff!important;color:var(--navy,#14324f)!important;border:0!important;border-radius:16px!important;padding:6px 14px!important;font-weight:800;min-height:34px}
 /* Snapshot button P4 (2026-12-12): close-button disc + airport diagram + glass dome */
 html body button.snb{flex:none;display:inline-grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:0;margin:-6px 0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent}
 html body .snb .xci,html body .obsn .xci{position:relative;display:grid;place-items:center;width:38px;height:38px;box-sizing:border-box;border-radius:50%;overflow:hidden;background:linear-gradient(#fff,#f3f4f6);border:1px solid #d9dde2;box-shadow:inset 0 1px 0 #fff,0 2px 4px rgba(16,32,48,.10),0 6px 14px rgba(16,32,48,.10);transition:transform .12s ease,box-shadow .12s ease,background .12s ease}
@@ -9692,7 +9693,7 @@ window.tlOpen = tlOpen;
 const WL_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1 };
 const wlGet = () => { let o = {}; try { o = JSON.parse(localStorage.getItem("watch") || "{}") || {}; } catch (e) {} const s0 = o.s || {}; if (!s0.d2 && +s0.gust === 45 && +s0.snow === 2) { s0.gust = 35; s0.snow = 0; } s0.d2 = 1; o.s = s0;
   return { L: Array.isArray(o.L) ? o.L.filter(l => D.apts[l] || /^[A-Z0-9]{4}$/.test(l)) : [], s: Object.assign({}, WL_DEF, o.s || {}) }; };
-const wlPut = W => { try { localStorage.setItem("watch", JSON.stringify(W)); } catch (e) {} };
+const wlPut = W => { try { localStorage.setItem("watch", JSON.stringify(W)); } catch (e) {} if (window.PUREADY) puSyncSoon(); };
 const WLC = {}, WL = { lid: null, span: 72 };
 const wlW = l => !D.apts[l], wlA = l => D.apts[l] || (window.G5W && G5W.apts[l] ? worldA(l) : null);
 const wlIcao = l => wlW(l) ? l : (typeof icaoOfA === "function" ? icaoOfA(D.apts[l]) : null) || l;
@@ -9906,7 +9907,7 @@ async function wlDraw(keepSet) { const box = document.getElementById("wlin"); if
     return; }
   box.innerHTML = `<div class="dgph"><b class="wlt">WATCH LIST</b><span class="meta" style="margin-left:8px">${W.L.length ? W.L.length + " airport" + (W.L.length > 1 ? "s" : "") : ""}</span><span style="flex:1"></span><button type="button" class="wlb" data-wlset>Triggers ▾</button>${x}</div>${wlSetHtml(S)}
     <div id="wllist">${W.L.length ? W.L.map(l => `<div class="wlcard" data-wlcard="${l}"><div class="wlsw" data-sw="${l}"><button type="button" class="wlsdel" data-wlrm="${l}" tabindex="-1">Remove</button><button type="button" class="wlt1" data-wlo="${l}" id="wl-${l}"><span class="wlh1"><i class="dot"></i><b>${esc(wlIcao(l))}</b> <span>${esc(wlNm(l))}</span></span><span class="wtgs"><span class="meta">Loading…</span></span></button></div>${wlCatHtml(l)}</div>`).join("") : `<div class="meta" style="margin:10px 0">Add airports where your airplane sits overnight, anywhere in the world. Each one shows whether a hangar, a water purge, frost removal or deicing looks needed in the next 3 days, from the NWS forecast and alerts (outside the U.S., the Open-Meteo model forecast).</div>`}</div>
-    <div class="wladd"><input id="wlq" placeholder="Add an airport (ICAO, IATA, or a name)" autocomplete="off"><button type="button" class="wlb p" data-wladd>Add</button></div><div class="meta">Strip = next 3 days in 6-hour blocks: red hangar, amber frost or deice, blue at or below your purge temperature. Tap an airport for the chart and details${matchMedia("(pointer: coarse)").matches ? "; swipe left to remove" : ""}.</div>`;
+    <div class="wladd"><input id="wlq" placeholder="Add an airport (ICAO, IATA, or a name)" autocomplete="off"><button type="button" class="wlb p" data-wladd>Add</button></div><div class="meta">Strip = next 3 days in 6-hour blocks: red hangar, amber frost or deice, blue at or below your purge temperature. Tap an airport for the chart and details${matchMedia("(pointer: coarse)").matches ? "; swipe left to remove" : ""}.</div><div class="tlpush wlpush"></div>`; if (window.PUREADY) puDraw();
   if (setOpen) box.querySelector(".wlset").hidden = false;
   W.L.forEach(async l => { const el = document.getElementById("wl-" + l); try { const d = wlJudge(await wlData(l), S), A = wlActs(d, S, 72); WL[l] = wlDot(A); if (!el.isConnected) return;
       el.className = "wlt1 " + WL[l]; el.querySelector(".dot").className = "dot " + WL[l]; const first = A[0]; wlCatDots(l, A); { const cd = el.closest(".wlcard"); if (cd) cd.dataset.lc = WL[l]; }
@@ -10588,29 +10589,43 @@ function puHash(T) { const t = T.trip || {}, p = n => String(n).padStart(2, "0")
 function puTrips() { const base = "https://code450com.github.io/airport-eval/"; return tlTripsList().filter(x => x.T.etd).map(x => { const done = new Set((x.T.L || []).map(b => b.k)), L = x.T.L || [], last = L[L.length - 1];
   const c = last ? Object.values(last.it).map(v => v[0]) : [], r = c.filter(v => v === "r").length, a = c.filter(v => v === "a").length;
   return { k: x.k, label: `${x.dep} → ${x.dest}`, url: base + "?al=1#" + puHash(x.T), sum: last ? ([r && `${r} red`, a && `${a} amber`].filter(Boolean).join(", ") || "nothing flagged") + "." : "", slots: tlSched(x.T).filter(s => !s.skip && !done.has(s.k) && s.at > Date.now()).map(s => ({ n: s.n, at: s.at })) }; }).filter(t => t.slots.length); }
+async function puWl() { const W = wlGet(); if (!W.L.length) return null; if (W.L.some(wlW)) await needW().catch(() => {});
+  const L = W.L.map(l => { const A = wlA(l), c = A && aptLL(A); return c ? { l, id: wlIcao(l), lat: +c[0].toFixed(4), lon: +c[1].toFixed(4), us: !wlW(l), url: "https://code450com.github.io/airport-eval/?wl=" + encodeURIComponent(l) } : null; }).filter(Boolean);
+  return L.length ? { L, s: W.s } : null; }
 async function puSub() { const reg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready; return { reg, sub: await reg.pushManager.getSubscription() }; }
 async function puSync() { if (!puOn() || !hasHelper()) return; const E = puEnv(); if (!E.sup || E.perm !== "granted") return;
-  try { const { sub } = await puSub(); if (!sub) { localStorage.removeItem("pushOn"); puDraw(); return; } await puPost("/push/sub", { sub: sub.toJSON(), trips: puTrips() }); } catch (e) {} }
+  try { const { sub } = await puSub(); if (!sub) { localStorage.removeItem("pushOn"); puDraw(); return; } await puPost("/push/sub", { sub: sub.toJSON(), trips: puTrips(), wl: await puWl() }); } catch (e) {} }
 const puSyncSoon = () => { clearTimeout(PU.t); PU.t = setTimeout(puSync, 1500); };
 async function puTurnOn() { if (PU.busy) return; PU.busy = true; puDraw("Turning on…");
   try { const p = await Notification.requestPermission(); if (p !== "granted") throw new Error(p === "denied" ? "blocked" : "not allowed");
     const k = await (await fetch(HELPER_URL + "/push/key")).json(); if (k.notConfigured) throw new Error("helper");
     const { reg } = await puSub(); let sub = await reg.pushManager.getSubscription();
     if (!sub) { const raw = atob(k.key.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((k.key.length + 3) % 4)); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) }); }
-    const r = await puPost("/push/sub", { sub: sub.toJSON(), trips: puTrips(), test: true }); if (r.err) throw new Error(r.err);
+    const r = await puPost("/push/sub", { sub: sub.toJSON(), trips: puTrips(), wl: await puWl(), test: true }); if (r.err) throw new Error(r.err);
     localStorage.setItem("pushOn", "1"); PU.busy = false; puDraw(); }
   catch (e) { PU.busy = false; puDraw(e.message === "blocked" ? "Notifications are blocked for this site. Allow them in Settings › Notifications, then try again." : e.message === "helper" ? "Alerts aren't set up on the helper yet." : "Couldn't turn alerts on. Try again in a minute."); } }
 async function puTurnOff() { localStorage.removeItem("pushOn"); try { const { sub } = await puSub(); if (sub) { await puPost("/push/off", { endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch (e) {} puDraw(); }
-function puDraw(msg) { const box = document.querySelector("#tp-trips .tlpush"); if (!box) return; const E = puEnv(), n = puTrips().length;
+function puDraw(msg) { const bx = document.querySelectorAll(".tlpush"); if (!bx.length) return; const E = puEnv(), n = puTrips().length, m = wlGet().L.length;
   let h; if (!hasHelper()) h = `<span>Alerts need the site's helper.</span>`;
   else if (!E.top) h = `<span>Briefing alerts work on the stand-alone site. <a href="https://code450com.github.io/airport-eval/" target="_blank" rel="noopener">Open it ›</a></span>`;
   else if (E.ios && !E.sa) h = `<span><b>Briefing alerts on iPhone and iPad:</b> in Safari tap Share › Add to Home Screen, open Airport Eval from the Home Screen, then turn alerts on here.</span>`;
   else if (!E.sup) h = `<span>This browser can't show briefing alerts.</span>`;
-  else if (puOn() && E.perm === "granted") h = `<span><b>Alerts on.</b> ${n ? `You'll get a note when each scheduled briefing is ready (${n} trip${n > 1 ? "s" : ""}).` : "Start a briefing on a trip with a departure time to get notes."}</span><button type="button" class="tlpb off" data-pu="off">Turn off</button>`;
-  else h = `<span>${msg ? esc(msg) : "Get a note on this device when each scheduled briefing is ready."}</span>${PU.busy ? "" : `<button type="button" class="tlpb" data-pu="on">Turn on alerts</button>`}`;
-  if (msg && puOn()) h = `<span>${esc(msg)}</span>`; box.innerHTML = `<i class="tlpi" aria-hidden="true">🔔</i>` + h; }
-document.getElementById("tp-trips").addEventListener("click", e => { const b = e.target.closest("[data-pu]"); if (!b) return; if (b.dataset.pu === "on") puTurnOn(); else puTurnOff(); });
-if (puOn()) setTimeout(puSync, 4000); window.PUREADY = 1;
+  else if (puOn() && E.perm === "granted") h = `<span><b>Alerts on.</b> ${[n && `trip briefings (${n} trip${n > 1 ? "s" : ""})`, m && `Watch List triggers (${m} airport${m > 1 ? "s" : ""})`].filter(Boolean).join(" and ").replace(/^./, c => c.toUpperCase()) || "Nothing to watch yet: start a briefing on a trip with a departure time, or add Watch List airports."}${n || m ? "." : ""}</span><button type="button" class="tlpb off" data-pu="off">Turn off</button>`;
+  else h = `<span>${msg ? esc(msg) : "Get a note on this device when a scheduled trip briefing is ready or a Watch List trigger trips."}</span>${PU.busy ? "" : `<button type="button" class="tlpb" data-pu="on">Turn on alerts</button>`}`;
+  if (msg && puOn()) h = `<span>${esc(msg)}</span>`; bx.forEach(b => { b.innerHTML = `<i class="tlpi" aria-hidden="true">🔔</i>` + h; }); }
+document.addEventListener("click", e => { const b = e.target.closest("[data-pu]"); if (!b) return; if (b.dataset.pu === "on") puTurnOn(); else puTurnOff(); });
+if (puOn()) setTimeout(puSync, 4000);
+// New version bar (Steven 2026-12-12): sw.js never caches the page (it has no fetch handler), but a Home Screen app or a long-open tab can sit on an
+// old copy. On return to the page (and every 30 min) ask the server for index.html's ETag/Last-Modified; if it changed since load, show a slim bar.
+{ const page = location.pathname.replace(/[^/]*$/, "") + "index.html", tag = r => r.headers.get("ETag") || r.headers.get("Last-Modified") || ""; let v0 = "", last = 0;
+  const look = async () => { if (Date.now() - last < 6e4 || document.getElementById("nvbar")) return; last = Date.now();
+    try { const r = await fetch(page, { method: "HEAD", cache: "no-store" }); const v = tag(r); if (!r.ok || !v) return; if (!v0) { v0 = v; return; } if (v === v0) return;
+      try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) reg.update(); } catch (e) {}
+      document.body.insertAdjacentHTML("beforeend", `<div id="nvbar" role="status"><span>New version available</span><button type="button" data-nvr>Refresh</button></div>`);
+      requestAnimationFrame(() => requestAnimationFrame(() => { const b = document.getElementById("nvbar"); if (b) b.classList.add("on"); })); } catch (e) {} };
+  setTimeout(look, 3000); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") look(); }); setInterval(look, 30 * 6e4);
+  document.addEventListener("click", e => { if (e.target.closest("[data-nvr]")) location.reload(); }); }
+{ const q = new URLSearchParams(location.search).get("wl"); if (q && /^[A-Z0-9]{3,5}$/i.test(q)) setTimeout(() => { try { wlOpen(q.toUpperCase()); } catch (e) {} }, 1200); } window.PUREADY = 1;
 
 inp("tbr").addEventListener("click", e => { const b = e.target.closest("button"); const el = inp("tbr"); if (!b) return;
   if (b.dataset.tb) { e.preventDefault(); if (b.dataset.tb === "print") { tripBrief(); return; } if (b.dataset.tb === "hide") { try { localStorage.setItem("tbrHide", "1"); } catch (x) {} tbrShow(); tabsDraw(); return; }
