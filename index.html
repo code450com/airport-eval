@@ -6362,7 +6362,7 @@ function show(k) { TR.tab = k; const v = TR[k] || ""; const ko = openK && !RKEYS
 // The tiles follow the finger a little and slide in from the side (transform and opacity only, so nothing jumps). Desktop: ← → keys.
 // Each trip airport's small data file (shards) is fetched ahead, so the switch is quick.
 { const CKE = () => document.getElementById("checks"), order = () => ROLES.map(([k]) => k).filter(k => TR[k]), can = () => hasTrip() && VIEW === "apt" && order().length > 1 && !document.body.classList.contains("fr1");
-  const NOSW = "input, textarea, select, .leaflet-container, .mm, .ckins, #out, .anx, .dgp, [data-noswipe], .rgtabs, .xp, dialog";
+  const NOSW = "input, textarea, select, .leaflet-container, .mm, .ckins, #out, .anx, .dgp, [data-noswipe], .rgtabs, .xp, dialog, .rgb[aria-expanded=\"false\"]";
   const scrollsX = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2) { const o = getComputedStyle(e).overflowX; if (o === "auto" || o === "scroll") return true; } } return false; };
   const go = (dir, pane) => { const L = order(), i = L.indexOf(TR.tab), j = i + dir; if (i < 0 || j < 0 || j >= L.length) return false;
     const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, P = pane || CKE();
@@ -6453,15 +6453,17 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
     const sel = RGSEL[G.id] && V.some(v => v[0] === RGSEL[G.id]) ? RGSEL[G.id] : G.cov && V.some(v => v[0] === G.cov) ? G.cov : null;
     const chH = V.length > 1 ? V.map(([x, l]) => { const c = dotOf(x); if ((RANK[c] ?? -1) > wr) { wr = RANK[c] ?? -1; worst = x; } return `<span data-rgt="${x}"${c === "a" || c === "r" ? ' class="hot"' : ""}><i class="dot${c ? " " + c : ""}"></i>${esc(l)}</span>`; }).join("") : "";
     setH(B.querySelector(".rgch"), chH); if (V.length === 1) worst = V[0][0]; const c = worst ? dotOf(worst) : ""; const dc = "dot" + (c ? " " + c : ""), dd = B.querySelector(".ckt .dot"); if (dd.className !== dc) dd.className = dc;
-    const cv = sel && document.getElementById("ans-" + sel), a = cv || (worst && document.getElementById("ans-" + worst)); const ld = !!(a && !a.innerHTML.trim() && cv); ckaSwap(B, a ? (a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : cv ? `<span class="ldl"><i class="ldsp" aria-hidden="true"></i>Loading…</span>` : "") : "", ld); });
+    const cv = sel && document.getElementById("ans-" + sel), a = cv || (worst && document.getElementById("ans-" + worst)); B._cur = cv ? sel : worst; B._V = V.map(v => v[0]); if (!B._sw) B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === B._cur)); const ld = !!(a && !a.innerHTML.trim() && cv); if (B._sw === 1) return; /* finger on the cover: don't replace what's under it */ ckaSwap(B, a ? (a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : cv ? `<span class="ldl"><i class="ldsp" aria-hidden="true"></i>Loading…</span>` : "") : "", ld); });
   function setH(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; } }
+  // a closed cover can show another sub-view (Steven 2026-12-12: swipe the Weather Now cover without opening the tile); the swipe lives in the swipe engine
+  window.rgCovSet = (B, k) => { RGSEL[B.dataset.rg] = k; sync(); };
   // smooth cover swap (Steven video 2026-12-11: the tile changed size mid-transition): hold the cover's size, fade the answer out,
   // keep the old answer while the new tab is still loading (up to 1.5 s), fade the new one in, then ease the height once it stops changing
   function ckaSwap(B, h, ld) { const el = B.querySelector(".cka"); if (el._h === h && !el._pend) return;
     if (ld && el._h && el._h.indexOf("Loading…") < 0) { if (!el._lw) el._lw = Date.now(); if (Date.now() - el._lw < 1500) { clearTimeout(el._lt); el._lt = setTimeout(sync, 1550 - (Date.now() - el._lw)); return; } }
     if (!ld) el._lw = 0; if (el._h === h) return;
     const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, shown = B.offsetParent && B.getBoundingClientRect().height > 0;
-    if (rm || !shown || el._h == null || el._h === "") { setH(el, h); return; }
+    if (rm || !shown || el._h == null || el._h === "" || B._sw) { setH(el, h); return; }
     if (!B._hold) { B._hold = B.offsetHeight; B.style.minHeight = B.style.maxHeight = B._hold + "px"; B.style.overflow = "hidden"; B.style.transition = ""; }
     el._pend = h; clearTimeout(el._sw); clearTimeout(B._rel);
     if (!el.classList.contains("swf")) { el.classList.add("swf"); el._sw = setTimeout(() => put(), 200); } else el._sw = setTimeout(() => put(), 60);
@@ -10144,12 +10146,15 @@ let APX_SWD = 0;
   document.addEventListener("touchstart", e => { if (S && S.lock === 1) fin(true); S = null; if (e.touches.length !== 1) return; const t = e.target, p = e.touches[0]; if (!t || !t.closest) return;
     const edge = p.clientX < 20 || p.clientX > innerWidth - 20, K = [];
     for (const o of G) { if (o.axis === "x" && K.some(k => k.o.axis === "x")) continue; if (o.axis === "y" && K.some(k => k.o.axis === "y")) continue; const c = o.find(t, p); if (!c || (o.axis === "x" && !o.edge && edge)) continue; K.push({ o, c }); if (o.pd) pdOn(c.el); }
-    if (K.length) S = { K, o: null, c: null, el: null, x: p.clientX, y: p.clientY, lock: 0, dx: 0, dy: 0, h: [[p.clientX, p.clientY, e.timeStamp]] }; }, { passive: true, capture: true });
-  document.addEventListener("touchmove", e => { if (!S) return; const p = e.touches[0], dx = p.clientX - S.x, dy = p.clientY - S.y;
+    if (K.length) { S = { K, o: null, c: null, el: null, x: p.clientX, y: p.clientY, lock: 0, dx: 0, dy: 0, h: [[p.clientX, p.clientY, e.timeStamp]] };
+      // if a redraw takes the touched element out of the page, its touch events stop reaching the document: hear them on the element itself then
+      if (!t._swf) { t._swf = 1; const off = () => !t.isConnected; t.addEventListener("touchmove", e => { if (off()) swMv(e); }, { passive: true });
+        t.addEventListener("touchend", e => { if (off()) fin(false, e.timeStamp); }, { passive: true }); t.addEventListener("touchcancel", () => { if (off()) fin(true); }, { passive: true }); } } }, { passive: true, capture: true });
+  const swMv = e => { if (!S) return; const p = e.touches[0], dx = p.clientX - S.x, dy = p.clientY - S.y;
     if (!S.lock) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; const side = Math.abs(dx) > Math.abs(dy) * 1.4, down = dy > 0 && dy > Math.abs(dx);
       const k = S.K.find(k => (k.o.axis === "x" ? side : down) && (!k.o.lockOk || k.o.lockOk({ c: k.c }, dx, dy))); if (!k) { S = null; return; }
       S.lock = 1; S.o = k.o; S.c = k.c; S.el = k.c.el; if (S.o.start) S.o.start(S, dx, dy); }
-    S.dx = dx; S.dy = dy; S.h.push([p.clientX, p.clientY, e.timeStamp]); while (S.h.length > 2 && e.timeStamp - S.h[0][2] > 100) S.h.shift(); S.o.move(S, dx, dy); }, { passive: true, capture: true });
+    S.dx = dx; S.dy = dy; S.h.push([p.clientX, p.clientY, e.timeStamp]); while (S.h.length > 2 && e.timeStamp - S.h[0][2] > 100) S.h.shift(); S.o.move(S, dx, dy); }; document.addEventListener("touchmove", swMv, { passive: true, capture: true });
   document.addEventListener("touchend", e => fin(false, e.timeStamp), { passive: true, capture: true }); document.addEventListener("touchcancel", () => fin(true), { passive: true, capture: true });
   // swipe-down needs to hold the touch (no rubber band behind it): a non-passive listener on the pop-up itself
   const pdOn = el => { if (el._swpd) return; el._swpd = 1; el.addEventListener("touchmove", e => { if (!S) return; const dy = e.touches[0].clientY - S.y, dx = e.touches[0].clientX - S.x;
@@ -10190,6 +10195,25 @@ let APX_SWD = 0;
     if (a === "hide" && !swRM()) { const gq = w.closest(".ntg"), c = gq && gq.querySelectorAll(".ntn[data-k]").length === 1 ? gq : w; c.style.overflow = "hidden"; c.style.height = c.offsetHeight + "px"; c.getBoundingClientRect(); ease(c, MD, ["height", "opacity", "margin", "padding"]); c.style.height = "0px"; c.style.opacity = "0"; c.style.margin = "0"; c.style.paddingTop = c.style.paddingBottom = "0";
       setTimeout(() => { nOpen = null; const y0 = scrollY; go(); scrollTo(scrollX, y0); nToast("NOTAM hidden", () => { const h = ntLS("ntmHide", {}); delete h[k]; ntLSs("ntmHide", h); if (ntfLast) { const y = scrollY; ntmView(...ntfLast); scrollTo(scrollX, y); } }); }, MD + 20); return; }
     nShut(r, Math.round(MD * .5)); setTimeout(() => { nOpen = null; go(); if (a === "hide") nToast("NOTAM hidden", () => { const h = ntLS("ntmHide", {}); delete h[k]; ntLSs("ntmHide", h); if (ntfLast) ntmView(...ntfLast); }); }, Math.round(MD * .5) + 20); }, true);
+
+  // ---- Cover swipe (Steven 2026-12-12: "swipe where it says weather now without expanding the tile"): on a closed group cover, a sideways swipe
+  // shows the next or previous sub-view in the cover; the status-line word under the finger's target lights up. A tap still opens the tile.
+  // Changing trip airports by swipe stays on the trip tabs (header) and plain tiles.
+  G.push({ axis: "x", find: t => { const B = t.closest('.rgb[aria-expanded="false"]'); if (!B || !window.rgCovSet || !B._V || B._V.length < 2 || B._V.indexOf(B._cur) < 0) return null; if (sX(t, B)) return null; return { el: B }; },
+    start: S => { const B = S.el; S.cka = B.querySelector(".cka"); S.V = B._V; S.i = S.V.indexOf(B._cur); S.w = B.clientWidth || 300; S.j = S.i; B._sw = 1; B.style.overflowX = "clip"; S.cka.style.transition = "none"; },
+    move: (S, dx) => { const j = S.i + (dx < 0 ? 1 : -1), has = j >= 0 && j < S.V.length, d = has ? dx : dx * .25, f = Math.min(1, Math.abs(d) / S.w);
+      const tj = has && Math.abs(dx) > S.w * .25 ? j : S.i; if (tj !== S.j) { S.j = tj; S.el.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === S.V[tj])); }
+      if (swRM()) return; S.cka.style.transform = `translateX(${d * .6}px)`; S.cka.style.opacity = String(1 - f * .6); },
+    end: (S, dx, dy, vx, vy, cancel) => { const B = S.el, c = S.cka, dir = dx < 0 ? -1 : 1, j = S.i - dir, has = j >= 0 && j < S.V.length;
+      const blk = ev => { ev.preventDefault(); ev.stopPropagation(); }; B.addEventListener("click", blk, true); setTimeout(() => B.removeEventListener("click", blk, true), 450);
+      const mark = k => B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === k));
+      if (cancel || !has || !swGo(vx, S.w, dx)) { mark(S.V[S.i]); ease(c, Math.round(MD * .6), ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; }); c.style.transform = ""; c.style.opacity = ""; return; }
+      mark(S.V[j]);
+      B._sw = 2; if (swRM()) { c.style.transform = c.style.opacity = ""; B._sw = 0; B.style.overflowX = ""; window.rgCovSet(B, S.V[j]); return; }
+      ease(c, 170, ["transform", "opacity"]); c.style.transform = `translateX(${dir * S.w * .35}px)`; c.style.opacity = "0";
+      setTimeout(() => { B._sw = 2; c.style.transition = "none"; c.style.transform = `translateX(${-dir * S.w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, S.V[j]); const h1 = B.offsetHeight;
+        if (Math.abs(h1 - h0) > 1) { const ov = B.style.overflow; B.style.overflow = "hidden"; B.style.height = h0 + "px"; void B.offsetWidth; B.style.transition = `height ${MD}ms ${ME}`; B.style.height = h1 + "px"; setTimeout(() => { B.style.height = B.style.transition = ""; B.style.overflow = ov; }, MD + 40); } void c.offsetWidth;
+        ease(c, MD, ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; }); c.style.transform = ""; c.style.opacity = ""; }, 170); } });
 
   // ---- A2: in the approach details with several approaches at that runway, swipe to the next one (the view stays) ----
   G.push({ axis: "x", find: t => { const p = t.closest(".apxpop"); if (!p || p.querySelectorAll("[data-apxp]").length < 2) return null; if (t.closest(".apxpick," + (CO ? "" : ".cirmap,") + SWX) || sX(t, p)) return null; return { el: p }; },
@@ -10240,6 +10264,7 @@ let APX_SWD = 0;
 }
 </script>
 <style id="swcss">
+@media (pointer: coarse){.rgb .rgch span.cur{color:var(--navy);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}}.rgb .rgch span{transition:color .2s}
 .tplk.rqwait .rqb:not(.on),.tplk.rqwait .rqdet .ncok{opacity:.5;transition:opacity .2s}.tplk .rqb{transition:opacity .25s}
 .tfhint{position:absolute;left:50%;top:50%;z-index:900;transform:translate(-50%,-50%);background:rgba(20,32,46,.78);color:#fff;font-size:0.875rem;font-weight:700;border-radius:999px;padding:8px 14px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .35s ease}
 .tfhint.on{opacity:1}
