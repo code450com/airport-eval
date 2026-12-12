@@ -10881,7 +10881,7 @@ function tlBar() { const el = inp("tbr"), T = tlGet(); if (!el || !RT) return; c
   fg.style.strokeDashoffset = (119.4 * Math.min(1, left / span)).toFixed(1); rt.textContent = left > 36e5 ? Math.round(left / 36e5) + "h" : Math.ceil(left / 6e4) + "m";
   el.querySelectorAll(".tlch.fut .tlw").forEach(w => { const s = S.find(x => x.k === w.dataset.k); if (s) w.textContent = `${tlLoc(s.at)} · in ${tlDur(s.at - Date.now())}`; }); }
 function tlDrawAll(anim) { const el = inp("tbr"), box = el && el.querySelector(".tltl"), T = tlGet(); if (!box) return; if (!T) { box.innerHTML = `<p class="meta">Writing the first briefing…</p>`; return; }
-  const S = tlSched(T), done = new Set(T.L.map(x => x.k)), nx = S.find(s => !s.skip && !done.has(s.k)), last = T.L.length - 1; if (TLV.open < 0 || TLV.open > last) TLV.open = last;
+  const S = tlSched(T), done = new Set(T.L.map(x => x.k)), nx = S.find(s => !s.skip && !done.has(s.k)), last = T.L.length - 1; if (TLV.open === -1 || TLV.open > last) TLV.open = last; // -2 = every chapter closed
   const iss = T.L.map((B, i) => ({ B, i, at: B.iss }));
   const fut = S.filter(s => !done.has(s.k)).map(s => ({ s, at: s.skip ? 0 : s.at }));
   const rows = [...iss.map(x => ({ ...x, o: x.at })), ...fut.map(x => ({ ...x, o: x.s.skip ? T.made - 1 : x.at }))].sort((a, b) => a.o - b.o);
@@ -10892,7 +10892,8 @@ function tlDrawAll(anim) { const el = inp("tbr"), box = el && el.querySelector("
   tlBar(); }
 function tlGlide(el, on) { const RMv = matchMedia("(prefers-reduced-motion: reduce)").matches, f = el.offsetHeight; if (RMv) { el.style.height = on ? "" : "0"; return; }
   el.style.transition = "none"; el.style.height = f + "px"; el.offsetHeight; const t = on ? el.scrollHeight : 0; el.style.transition = `height ${MD || 300}ms ${ME || "ease"}`; el.style.height = t + "px"; clearTimeout(el._t); el._t = setTimeout(() => { el.style.transition = ""; if (on) el.style.height = ""; }, (MD || 300) + 40); }
-function tlOpenCh(i) { const el = inp("tbr"), T = tlGet(); if (!T || i === TLV.open) return; const o = el.querySelector(`.tlch[data-i="${TLV.open}"]`), n = el.querySelector(`.tlch[data-i="${i}"]`); if (!n) return;
+function tlOpenCh(i) { const el = inp("tbr"), T = tlGet(); if (!T) return;
+  if (i === TLV.open) { const o = el.querySelector(`.tlch[data-i="${i}"]`); if (!o) return; const b = o.querySelector(".tlbd"); TLV.open = -2; tlGlide(b, 0); setTimeout(() => { if (TLV.open !== i) b.innerHTML = ""; }, (MD || 300) + 60); o.querySelector(".tlsm").hidden = false; o.querySelector(".tlh").setAttribute("aria-expanded", "false"); return; } const o = el.querySelector(`.tlch[data-i="${TLV.open}"]`), n = el.querySelector(`.tlch[data-i="${i}"]`); if (!n) return;
   if (o) { const b = o.querySelector(".tlbd"); tlGlide(b, 0); setTimeout(() => { if (TLV.open !== +o.dataset.i) b.innerHTML = ""; }, (MD || 300) + 60); o.querySelector(".tlsm").hidden = false; o.querySelector(".tlh").setAttribute("aria-expanded", "false"); }
   TLV.open = i; const B = T.L[i], b = n.querySelector(".tlbd"); b.innerHTML = tlBody(B, i ? T.L[i - 1] : null, i === T.L.length - 1 ? TLV.live : null); n.querySelector(".tlsm").hidden = true; n.querySelector(".tlh").setAttribute("aria-expanded", "true"); b.style.height = "0px"; tlGlide(b, 1); }
 function tlStart() { const el = inp("tbr"); if (!el || !RT || tlLive() || TLV.busy) return; el.classList.remove("tlnew"); const st = el.querySelector(".tlst"); if (st) tlGlide(st, 0);
