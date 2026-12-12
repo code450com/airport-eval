@@ -205,24 +205,27 @@ html body #tp-tbr button.tldt{font:inherit;font-size:.78rem;font-weight:800;colo
 @media (max-width:520px){.tlnx{flex-wrap:wrap}html body #tp-tbr button.tlgen{width:100%;justify-content:center}}
 @media (prefers-reduced-motion:reduce){.tlfg{transition:none}.tlgen.busy svg{animation:none}}
 </style>
-<style>/* R4 Routing tile (Steven, 2026-12-12): one leg per page, swipe or tap a leg name */
-.tplk.rql1{padding:0;background:none;border:0}
-.rqt{background:#fff;border:1.5px solid #dfe5ec;border-radius:12px;overflow:hidden}
-.rqth{display:flex;align-items:center;gap:8px;padding:9px 12px 3px}.rqtk{font-size:0.6875rem;font-weight:800;letter-spacing:.09em;color:#5b6b7b}.rqtn{margin-left:auto;font-size:0.75rem;color:#5b6b7b}
+<style>/* P3 route ribbon (Steven, 2026-12-12): Routing page of the header swipe, steps on one vertical line */
+.tplk.rql1{display:block;padding:0;background:none;border:0;margin:0 0 12px}
+.rrb{background:#fff;border:1px solid #e2e7ec;border-radius:14px;padding:11px 12px 9px}
+.rrh{display:flex;align-items:center;gap:8px;margin-bottom:4px}.rrh b{color:var(--navy);font-size:0.9375rem}.rrh .rqnb{margin-left:auto}
 .rqnb{font-size:0.6875rem;font-weight:800;border-radius:9px;padding:1px 7px;color:#8a4a00;background:#fbecd7}.rqnb.r{color:#a61b1b;background:#fdeceb}
-.rqsw{display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;transition:height .3s cubic-bezier(.2,.7,.2,1);outline:none}.rqsw::-webkit-scrollbar{display:none}
-.rqsw:focus-visible{box-shadow:inset 0 0 0 2px #1f5fbf}
-.rqpg{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;padding:6px 12px 10px}
-.rqpg>.rqb,.rqpg>.rqb+.rqb{display:flex;flex-direction:column;cursor:default;border:1.5px solid #d6dde4;border-top-width:4px;border-radius:9px!important;padding:8px 11px 9px;opacity:1!important;box-shadow:none}
-.rqpg>.rqb.g{border-top-color:#1f7a4d}.rqpg>.rqb.a{border-top-color:#b25e00}.rqpg>.rqb.r{border-top-color:#c62828}
-.rqpg>.rqb.en{flex-direction:column;align-items:stretch;gap:1px}
-.rqpg>.rqb b{font-size:1.125rem;white-space:normal}.rqpg>.rqb small{font-size:0.78rem;white-space:normal}
-.rqpg>.rqdet{margin-top:6px}
-.rqlegs{display:flex;gap:4px;padding:4px 12px 2px;overflow-x:auto;scrollbar-width:none}.rqlegs::-webkit-scrollbar{display:none}
-.rqleg{font:inherit;font-size:0.6875rem!important;font-weight:800;letter-spacing:.04em;border:0!important;border-radius:8px!important;padding:4px 8px!important;min-height:0!important;height:auto!important;background:#eef2f6!important;color:#5b6b7b!important;cursor:pointer;white-space:nowrap;flex:none;box-shadow:none;transition:background .2s ease,color .2s ease}
-.rqleg.a{box-shadow:inset 0 -2px 0 #b25e00}.rqleg.r{box-shadow:inset 0 -2px 0 #c62828}.rqleg.on{background:var(--navy)!important;color:#fff!important}
-.tplk .rqft{margin-top:6px}
-@media (prefers-reduced-motion:reduce){.rqsw{transition:none;scroll-behavior:auto}.rqleg{transition:none}}
+.rrl{position:relative}.rrl::before{content:"";position:absolute;left:10px;top:16px;bottom:16px;width:2px;background:#d6dde4;border-radius:1px}
+.rrs{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:0 9px;align-items:start;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:9px;padding:6px 6px 6px 0;margin:1px 0;cursor:pointer;min-height:0;height:auto;box-shadow:none;position:relative;transition:background .2s ease,opacity .25s}
+.rrs:hover{background:#f6f8fa}.rrs.on{background:#f1f5f9}
+.rrd{width:15px;height:15px;border-radius:50%;border:3px solid #c3cbd3;background:#fff;margin:3px 0 0 3px;position:relative;z-index:1}
+.rrs.g .rrd{border-color:#1f7a4d}.rrs.a .rrd{border-color:#b25e00}.rrs.r .rrd{border-color:#c62828;background:#fdeceb}
+.rrt{display:flex;flex-direction:column;min-width:0}.rrk{font-size:0.625rem;font-weight:800;letter-spacing:.08em;color:#5b6b7b}
+.rrt b{font-size:0.9688rem;color:var(--navy);overflow-wrap:anywhere;text-decoration:underline dashed #9fb3c8;text-underline-offset:3px;align-self:flex-start}
+.rrs.sa b{text-decoration-style:solid;text-decoration-color:var(--navy)}.rrs.su b{text-decoration:none;background:#e8eef5;border-radius:4px;padding:0 3px;margin-left:-3px}.rrs[data-rpbx="en"] b{text-decoration:none}
+.rrt small{font-size:0.7188rem;color:#5b6b7b}
+.rrst{font-size:0.7188rem;font-weight:700;white-space:nowrap;color:#8a97a3;margin-top:14px}.rrs.g .rrst{color:#1f7a4d}.rrs.a .rrst{color:#b25e00}.rrs.r .rrst{color:#c62828}
+.rrl>.rqdet{margin:2px 0 6px 31px;position:relative;z-index:1}
+.rrhint{font-size:0.7188rem;color:#8a97a3;margin-top:4px}
+.tplk.rqwait .rrs:not(.on){opacity:.5}
+.rqmore{justify-content:space-between;color:#1f5fbf!important;font-weight:700;background:#fafbfc!important}.rqmore .rqmc{width:9px;height:6px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231f5fbf' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center/9px 6px no-repeat;transition:transform .22s}.rqmore.all .rqmc{transform:rotate(180deg)}
+.swsl.swrt{background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.06))}
+@media (prefers-reduced-motion:reduce){.rrs,.rqmore .rqmc{transition:none}}
 </style>
 </head>
 <body>
@@ -6631,7 +6634,7 @@ async function fcatOf(q) { const r = await resolve(q); if (!r) return null; if (
 // Airport | Route switch (Steven picked L1, Dec 2026): with a trip, show either the airport tiles or the route tiles, never both
 let VIEW = (() => { try { return localStorage.getItem("tripView") === "rt" ? "rt" : "apt"; } catch (e) { return "apt"; } })();
 const viewApply = () => { document.body.classList.toggle("rtview", hasTrip() && VIEW === "rt"); document.body.classList.toggle("tlview", hasTrip() && VIEW === "tl"); };
-function viewSet(v) { if (v === VIEW) return; VIEW = v; try { localStorage.setItem("tripView", v); } catch (e) {} if (openK) closePanel(); tabsDraw(); const t = inp("tabs"); if (t) t.scrollIntoView({ block: "nearest" }); }
+function viewSet(v, quiet) { if (v === VIEW) return; VIEW = v; try { localStorage.setItem("tripView", v); } catch (e) {} if (openK) closePanel(); tabsDraw(); const t = inp("tabs"); if (t && !quiet) t.scrollIntoView({ block: "nearest" }); }
 const rdotUpd = () => { if (typeof RC === "undefined") return; const d = document.querySelector("#tp-tabs .rdot"); if (d) d.hidden = !Object.values(RC).some(x => x && x.c === "r"); };
 function tabsDraw() { const T = inp("tabs"), on = hasTrip(), cb = document.getElementById("cfgBtn"); if (cb) cb.remove(); T.hidden = !on;
   try { tabsDrawIn(T, on); } finally { try { swDraw(); } catch (e) {} { const c0 = document.getElementById("tp-clr0"); if (c0) c0.hidden = on || !TR.dep; } const kb = kpBtn(); kpBtnUpd(); const tlb = tlBtn(), rsb = rsBtn(); if (cb) hbarPlace(cb, [kb, tlb, rsb, fbBtn()]); } }
@@ -6661,20 +6664,22 @@ function swPlace(dx, anim) { const h = swEl(), tr = h && h.querySelector(".swtr"
   tr.style.transition = anim ? SWE : "none"; tr.style.transform = `translateX(${-swCur * w + dx}px)`; }
 function swMark() { const h = swEl(); if (!h) return; h.querySelectorAll(".swsl").forEach((e, i) => e.setAttribute("aria-hidden", String(i !== swCur)));
   h.querySelectorAll(".swdots button").forEach((b, i) => b.setAttribute("aria-current", String(i === swCur)));
-  const hd = h.querySelector(".swhd"); if (hd && SWL[swCur]) hd.setAttribute("aria-label", `${SWL[swCur][2]} ${TR[SWL[swCur][0]]}. Swipe or use the arrow keys for the other trip airports.`);
+  const hd = h.querySelector(".swhd"); if (hd && SWL[swCur]) hd.setAttribute("aria-label", `${SWL[swCur][2]} ${SWL[swCur][0] === "rt" ? TR.dep + " to " + TR.dest : TR[SWL[swCur][0]]}. Swipe or use the arrow keys for the other trip pages.`);
   const lid = SWL[swCur] && lidOf(String(TR[SWL[swCur][0]] || "").toUpperCase()); document.body.classList.toggle("swus", !!(lid && D.apts[lid])); }
-function swSync() { const h = swEl(); if (!h || h.hidden || !SWL) return; const i = SWL.findIndex(r => r[0] === TR.tab); if (i < 0 || i === swCur) { swMark(); return; } swCur = i; swMark(); swPlace(0, true); }
+function swSync() { const h = swEl(); if (!h || h.hidden || !SWL) return; const i = SWL.findIndex(r => r[0] === (VIEW === "rt" ? "rt" : TR.tab)); if (i < 0 || i === swCur) { swMark(); return; } swCur = i; swMark(); swPlace(0, true); }
 function swGo(i) { if (i < 0 || i >= SWL.length) { swPlace(0, true); return; } const ch = i !== swCur; swCur = i; swMark(); swPlace(0, true);
-  if (!ch) return; clearTimeout(swT); const k = SWL[i][0]; swT = setTimeout(() => { if (VIEW !== "apt") viewSet("apt"); show(k); }, 290); }
+  if (!ch) return; clearTimeout(swT); const k = SWL[i][0];
+  // Routing page (Steven, 2026-12-12: "adding routing into the swipe between dept and dest"): the ROUTING slide shows the Route page (route ribbon + route tiles)
+  swT = setTimeout(() => { if (k === "rt") { if (VIEW !== "rt") { viewSet("rt", true); try { swScroll(); } catch (e) {} } return; } if (VIEW !== "apt") { show(k); viewSet("apt", true); try { swScroll(); } catch (e) {} } else show(k); }, 290); }
 document.getElementById("tp-clr0").addEventListener("click", e => { e.preventDefault(); const c = document.getElementById("tp-clr"); if (c) c.click(); });
-function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.filter(([k]) => TR[k]), on = hasTrip() && VIEW === "apt" && L.length >= 2;
+function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.filter(([k]) => TR[k]), on = hasTrip() && (VIEW === "apt" || VIEW === "rt") && L.length >= 2; if (on && TR.dep && TR.dest) L.splice(L.findIndex(r => r[0] === "dep") + 1, 0, ["rt", "ROUTE", "Routing"]);
   document.body.classList.toggle("swon", on); h.hidden = !on; h.classList.toggle("swst", !swEmb);
   if (!on) { SWL = []; h.innerHTML = ""; return; }
-  const key = L.map(r => r[0] + ":" + TR[r[0]]).join(), ni = Math.max(0, L.findIndex(r => r[0] === TR.tab));
+  const key = L.map(r => r[0] + ":" + TR[r[0]]).join(), ni = Math.max(0, L.findIndex(r => r[0] === (VIEW === "rt" ? "rt" : TR.tab)));
   if (h.dataset.key === key) { SWL = L; const ch = ni !== swCur; swCur = ni; swMark(); if (ch) swPlace(0, true); return; } swCur = ni;
   Object.keys(SWM).forEach(k => { if (!L.some(r => r[0] === k)) delete SWM[k]; }); SWL = L; h.dataset.key = key;
   let hc = 0; try { hc = +localStorage.getItem("swHint") || 0; } catch (e) {}
-  const sl = ([k, , n]) => { const c = String(TR[k] || "").toUpperCase(), lid = lidOf(c), A = lid && D.apts[lid]; return `<div class="swsl"><div class="swro">${esc(n.toUpperCase())}</div><div class="swid"><span class="swc">${esc(c)}</span>${A ? `<span>${esc(A.n)} · ${esc(A.c)}, ${esc(A.s)}</span>` : ""}</div></div>`; };
+  const sl = ([k, , n]) => { if (k === "rt") return `<div class="swsl swrt"><div class="swro">ROUTING</div><div class="swid"><span class="swc">${esc(TR.dep.toUpperCase())} → ${esc(TR.dest.toUpperCase())}</span><span>Runways · SID · route · STAR · approach</span></div></div>`; const c = String(TR[k] || "").toUpperCase(), lid = lidOf(c), A = lid && D.apts[lid]; return `<div class="swsl"><div class="swro">${esc(n.toUpperCase())}</div><div class="swid"><span class="swc">${esc(c)}</span>${A ? `<span>${esc(A.n)} · ${esc(A.c)}, ${esc(A.s)}</span>` : ""}</div></div>`; };
   h.innerHTML = `<div class="swhd" tabindex="0" role="group" aria-roledescription="carousel"><div class="swtr">${L.map(sl).join("")}</div>${hc < 2 ? `<span class="swhint">Swipe ‹ ›</span>` : ""}</div><div class="swdots">${L.map(([k, , n], i) => `<button type="button" data-i="${i}" aria-label="${esc(n)} ${esc(TR[k])}"><span></span></button>`).join("")}</div>`;
   if (hc < 2 && !h.dataset.hc) { h.dataset.hc = "1"; try { localStorage.setItem("swHint", String(hc + 1)); } catch (e) {} }
   swMark(); swPlace(0, false); }
@@ -9256,10 +9261,12 @@ async function rpCompute() { const dl = lidOf(TR.dep || ""), al = lidOf(TR.dest 
 const rpSel = () => { const R = RP.cur; return R ? { drw: R.drw, sid: R.sid, sidt: R.sidt, star: R.star, start: R.start, arw: R.arw, ap: R.ap } : {}; };
 window.rpSel = rpSel;
 window.rpCur = () => RP.cur;
-function rpEl() { let e = document.getElementById("tplk"); if (!e) { const o = document.getElementById("tp-opt"); if (!o) return null; o.insertAdjacentHTML("afterend", `<div id="tplk" class="tplk" hidden></div>`); e = document.getElementById("tplk");
+function rpEl() { let e = document.getElementById("tplk"); if (!e) { const rs = document.getElementById("rtsec"), o = document.getElementById("tp-opt"); if (!rs && !o) return null; const H = `<div id="tplk" class="tplk" hidden></div>`; if (rs) { const h = rs.querySelector(".ckcath"); (h || rs.firstChild).insertAdjacentHTML(h ? "afterend" : "beforebegin", H); } else o.insertAdjacentHTML("afterend", H); e = document.getElementById("tplk");
     e.addEventListener("change", ev => { const s = ev.target.closest("[data-rp]"); if (!s) return; const k = s.dataset.rp, O = TR.rp || (TR.rp = {}); if (k === "sid" || k === "star") { const [p, t] = s.value.split("|"); O[k] = p; O[k === "sid" ? "sidt" : "start"] = t || ""; } else O[k] = s.value;
       if (k === "drw") { delete O.sid; delete O.sidt; } if (k === "arw") { delete O.ap; delete O.star; delete O.start; } tripSave(); rpQuick(k === "sid" || k === "star" ? { [k]: O[k], [k === "sid" ? "sidt" : "start"]: O[k === "sid" ? "sidt" : "start"] } : { [k]: O[k] }); rpDraw(); });
-    e.addEventListener("click", ev => { const ro = ev.target.closest("[data-rqo]"); if (ro) { const O = TR.rp || (TR.rp = {}), kk = ro.dataset.rqo; O[kk] = ro.dataset.p; O[kk === "sid" ? "sidt" : "start"] = ro.dataset.t; tripSave(); rpQuick({ [kk]: O[kk], [kk === "sid" ? "sidt" : "start"]: O[kk === "sid" ? "sidt" : "start"] }); rpDraw(); return; }
+    e.addEventListener("click", ev => { const ma = ev.target.closest("[data-rqall]"); if (ma) { const kk = ma.dataset.rqall, d0 = e.querySelector(".rqdet"), h0 = d0 ? d0.offsetHeight : 0; RP.all = RP.all || {}; RP.all[kk] = !RP.all[kk]; rqRender(e, RP.cur);
+        const d = e.querySelector(".rqdet"); if (d && h0 && !matchMedia("(prefers-reduced-motion: reduce)").matches) { const h1 = d.offsetHeight; d.style.overflow = "hidden"; d.style.height = h0 + "px"; d.getBoundingClientRect(); d.style.transition = `height ${MD}ms ${ME}`; d.style.height = h1 + "px"; setTimeout(() => { d.style.transition = d.style.height = d.style.overflow = ""; }, MD + 20); } return; }
+      const ro = ev.target.closest("[data-rqo]"); if (ro) { const O = TR.rp || (TR.rp = {}), kk = ro.dataset.rqo; O[kk] = ro.dataset.p; O[kk === "sid" ? "sidt" : "start"] = ro.dataset.t; tripSave(); rpQuick({ [kk]: O[kk], [kk === "sid" ? "sidt" : "start"]: O[kk === "sid" ? "sidt" : "start"] }); rpDraw(); return; }
       { const mo = ev.target.closest(".rqmap [data-rpo]"); if (mo) { const O = TR.rp || (TR.rp = {}), [pp, tt] = mo.dataset.v.split("|"); if (mo.dataset.rpo === "D") { O.sid = pp; O.sidt = tt || ""; } else { O.star = pp; O.start = tt || ""; } tripSave(); rpQuick(mo.dataset.rpo === "D" ? { sid: O.sid, sidt: O.sidt } : { star: O.star, start: O.start }); rpDraw(); return; } }
       if (ev.target.closest("[data-rqmap]")) { RP.map = !RP.map; rqRender(e, RP.cur); return; } { const u = ev.target.closest("[data-lruse]"); if (u && LR.cur) { const L = LR.cur, v = u.dataset.lruse, B = v === "cur" ? L : L.build(L.opts.filter(x => x !== L.o)[+v]); if (B && B.str) window.lrUse(B.str); return; }
         if (ev.target.closest("[data-lralt]")) { LR.alt = !LR.alt; rqRender(e, RP.cur); return; }
@@ -9326,9 +9333,10 @@ function rqTap(e, k) { const rm = matchMedia("(prefers-reduced-motion: reduce)")
     d.style.transition = `height ${MD}ms ${ME}, opacity ${Math.round(MD * .7)}ms ease`; d.style.height = h1 + "px"; d.style.opacity = "1";
     setTimeout(() => { d.style.transition = d.style.height = d.style.overflow = d.style.opacity = ""; document.body.style.paddingBottom = pb; }, MD + 20); }
   // glide so the tapped box and its details are in view: box near the top if the details run off the bottom
-  const want = () => { const r = bx.getBoundingClientRect(); return r.top < 8 || r.top + Math.min(innerHeight * .8, bx.offsetHeight + d.scrollHeight + 16) > innerHeight ? scrollY + r.top - 12 : scrollY; };
-  if (Math.abs(want() - scrollY) > 8) { if (rm || !window.glideTo) bx.scrollIntoView({ block: "start" }); else glideTo(() => bx.getBoundingClientRect().top + scrollY - 12); } }
-function rqRender(e, R) { if (e._swBusy && e._swBusy()) { e._pend = R; return; } e._pend = null; const O = TR.rp || {}, NB = RP.nb, op = (v, l, cur, dis) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}${dis ? " disabled" : ""}>${esc(l)}</option>`;
+  const sh = document.getElementById("swh"), top = 12 + (sh && !sh.hidden && sh.classList.contains("swst") ? sh.offsetHeight : 0); // clear the sticky trip header
+  const want = () => { const r = bx.getBoundingClientRect(); return r.top < top - 4 || r.top + Math.min(innerHeight * .8, bx.offsetHeight + d.scrollHeight + 16) > innerHeight ? scrollY + r.top - top : scrollY; };
+  if (Math.abs(want() - scrollY) > 8) { if (rm || !window.glideTo) window.scrollTo(0, bx.getBoundingClientRect().top + scrollY - top); else glideTo(() => bx.getBoundingClientRect().top + scrollY - top); } }
+function rqRender(e, R) { const O = TR.rp || {}, NB = RP.nb, op = (v, l, cur, dis) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}${dis ? " disabled" : ""}>${esc(l)}</option>`;
   const src = { drw: R.drwSrc, sid: O.sid != null ? "you" : "d", en: "d", star: O.star != null ? "you" : "d", ap: R.apSrc, arw: R.arwSrc };
   const apN = R.ap ? ((R.aps.find(a => a.id === R.ap) || {}).n || R.ap).replace(/ RWY /, " ") : "Visual / none";
   const val = { drw: R.drw, sid: R.sid ? ncPN(R.sid) + (R.sidt ? " · " + R.sidt : "") : "None", en: LR.cur ? (LR.cur.o && LR.cur.o.k === "p" ? "Preferred route" : LR.cur.o && LR.cur.o.k === "c" ? "CDR " + LR.cur.o.code : LR.cur.you ? "Your route" : "Direct") : RT ? fmt(RT.dist) + " NM" : "—", star: R.star ? (R.start ? R.start + " · " : "") + ncPN(R.star) : "None", ap: apN, arw: R.arw };
@@ -9351,50 +9359,28 @@ function rqRender(e, R) { if (e._swBusy && e._swBusy()) { e._pend = R; return; }
     const row = x => { const on = x.p === curP && x.t === curT, ot = x.off == null ? "—" : x.off < 3 ? "on course" : `${Math.round(x.off)}° ${x.so > 0 ? "right" : "left"}`, oc = x.off == null ? "" : x.off < 15 ? "g" : x.off < 45 ? "a" : "x";
       return `<button type="button" class="rqo${on ? " on" : ""}${x.no ? " no" : ""}" data-rqo="${kk}" data-p="${esc(x.p)}" data-t="${esc(x.t)}"${x.no ? " disabled" : ""}>${x.so != null ? `<svg viewBox="0 0 20 20" class="rqar" aria-hidden="true"><g transform="rotate(${Math.round(x.so)} 10 10)"><path d="M10 3 14 11h-3v6H9v-6H6z" fill="currentColor"/></g></svg>` : `<span class="rqar"></span>`}<b>${esc(dep ? ncPN(x.p) + (x.t ? " · " + x.t : "") : (x.t ? x.t + " · " : "") + ncPN(x.p))}</b><span class="rqof ${oc}">${x.no ? esc(x.no) : ot}</span><span class="rqnm">${x.d ? Math.round(x.d) + " NM" : ""}</span>${x === best && x.off != null ? `<span class="rqbest">BEST</span>` : ""}${on ? `<span class="rqin">✓ in route</span>` : ""}</button>`; };
     const none = `<button type="button" class="rqo${!curP ? " on" : ""}" data-rqo="${kk}" data-p="" data-t=""><span class="rqar"></span><b>${dep ? "No SID (vectors / ODP)" : "No STAR (vectors)"}</b>${!curP ? `<span class="rqin">✓ in route</span>` : ""}</button>`;
-    return `<div class="rqol" role="list">${L.map(row).join("")}${none}</div><div class="rqof2 meta">${noPos ? "Direction and distance show once the daily FAA data job adds fix positions. " : `Ranked by how well each ${dep ? "ends up heading toward" : "starts from the direction of"} ${esc(other)}. Arrow = which way it heads compared with your course. `}<button type="button" class="rqmapb" data-rqmap>${RP.map ? "Hide map" : "Map ›"}</button></div>${RP.map && !noPos ? `<div class="rqmap">${rpMap(dep ? "D" : "E", R)}</div>` : ""}`; };
+    // short list (Steven, 2026-12-12: "I don't like how long the STAR list is"): your pick + the 3 best fits, then "Show all"
+    const all = RP.all && RP.all[kk], cP = L.find(x => x.p === curP && x.t === curT), T3 = L.slice(0, 3), sh = !all && L.length > 4, SL = sh ? (cP && !T3.includes(cP) ? [cP, ...T3] : T3) : L;
+    const more = L.length > 4 ? `<button type="button" class="rqo rqmore${all ? " all" : ""}" data-rqall="${kk}" aria-expanded="${!!all}">${all ? "Show fewer" : `Show all ${L.length} ${dep ? "SIDs" : "STARs"}`}<span class="rqmc"></span></button>` : "";
+    return `<div class="rqol" role="list">${SL.map(row).join("")}${!sh || !curP ? none : ""}${more}</div><div class="rqof2 meta">${noPos ? "Direction and distance show once the daily FAA data job adds fix positions. " : `Ranked by how well each ${dep ? "ends up heading toward" : "starts from the direction of"} ${esc(other)}. Arrow = which way it heads compared with your course. `}<button type="button" class="rqmapb" data-rqmap>${RP.map ? "Hide map" : "Map ›"}</button></div>${RP.map && !noPos ? `<div class="rqmap">${rpMap(dep ? "D" : "E", R)}</div>` : ""}`; };
   const detOf = k => { const b = NB && NB[k], pick = k === "en" ? "" : (k === "sid" || k === "star") ? rqList(k) : `<label class="rqsel"><span>${{ drw: "Departure runway", sid: "SID", star: "STAR", ap: "Approach", arw: "Landing runway" }[k]}</span><select data-rp="${k}">${sel[k]}</select></label>`;
     const why = R.why[k] && !pick.includes(esc(R.why[k])) ? `<div class="meta rqwhy">${esc(R.why[k])}</div>` : "";
     const list = !NB ? `<p class="meta">Checking NOTAMs…</p>` : !b || b.err ? `<p class="meta">${k === "en" ? "TFRs didn't load here." : "NOTAMs didn't load. Use the NOTAMs tile."}</p>`
       : k === "en" ? (b.T.length ? b.T.map(x => `<div class="ncn a"><b>${esc(x.t)}</b> · ${Math.round(x.d)} NM from the route · ${esc(x.sub)}</div>`).join("") : `<div class="ncok">No TFRs within 25 NM of the route</div>`)
       : b.L.length ? b.L.map(n => nH(n, b.A)).join("") : `<div class="ncok">${esc(b.ok || "No NOTAMs for this pick")}</div>`;
     return k === "en" ? `<div class="rqdet">${lrCard(R)}<div class="lrtfr"><b>TFRs near the route</b>${list}</div></div>` : `<div class="rqdet">${pick}${why}${list}</div>`; }
-  // R4 Routing tile (Steven, 2026-12-12: "R4"): one page per leg, swipe sideways or tap a leg name (leg names sit above the pages so they stay in reach when a page is long). Each page = the leg's box + its picks and NOTAMs.
+  // P3 route ribbon (Steven, 2026-12-12: "P3"): on the Routing page of the header swipe, the route as one vertical line of steps from departure
+  // runway to landing runway, each dot colored by its worst NOTAM. Tap a step to open its picks and NOTAMs in place; tap again to close.
   const nTot = NB ? RQ_K.filter(x => x !== "en").reduce((t, x) => t + ((NB[x] && NB[x].n) || 0), 0) : 0, worst = NB && RQ_K.some(x => x !== "en" && (NB[x] || {}).lv === "r") ? "r" : "a";
-  const tabL = { drw: "RWY " + R.drw, sid: "SID", en: "ENROUTE", star: "STAR", ap: "APPR", arw: "RWY " + R.arw };
-  const pgOf = kk => `<section class="rqpg" data-rqk="${kk}" aria-label="${esc(lab[kk])}">${box(kk).replace('<button type="button" class="rqb', '<div class="rqb').replace(/<\/button>$/, "</div>").replace(/ data-rpbx="[^"]*" aria-expanded="[^"]*"/, "")}${detOf(kk)}</section>`;
-  const ci = Math.max(0, RQ_K.indexOf(RP.pg));
-  const tile = `<div class="rqt"><div class="rqth"><span class="rqtk">ROUTING</span>${nTot ? `<span class="rqnb ${worst}">${nTot} NOTAM${nTot > 1 ? "s" : ""}</span>` : ""}<span class="rqtn">${ci + 1} of ${RQ_K.length}</span></div>`
-    + `<div class="rqlegs" role="tablist">${RQ_K.map((kk, i) => `<button type="button" role="tab" class="rqleg ${lvOf(kk)}${i === ci ? " on" : ""}" data-rqpg="${i}" aria-selected="${i === ci}">${esc(tabL[kk])}</button>`).join("")}</div>`
-    + `<div class="rqsw" tabindex="0" aria-label="Route legs: swipe or use the arrow keys">${RQ_K.map(pgOf).join("")}</div></div>`;
+  const rLab = { drw: "DEPARTURE RUNWAY · " + icaoOfA(R.DA0), sid: "SID", en: "ENROUTE", star: "STAR", ap: "APPROACH", arw: "LANDING RUNWAY · " + icaoOfA(R.AA) };
+  const rVal = { ...val, drw: "RWY " + R.drw, arw: "RWY " + R.arw, en: val.en + (RT && RT.dist && LR.cur && !/NM$/.test(val.en) ? ` · ${fmt(RT.dist)} NM` : "") };
+  const rSt = kk => { if (!NB) return "checking…"; const b = NB[kk]; if (!b || b.err) return kk === "en" ? "TFRs n/a" : "NOTAMs n/a"; if (kk === "en") return b.n ? `${b.n} TFR${b.n > 1 ? "s" : ""}` : "clear"; return b.n ? `${b.n} NOTAM${b.n > 1 ? "s" : ""}` : "clear"; };
+  const rSub = kk => kk === "en" && LR.cur ? `<small>${esc(lrConf(LR.cur, LR.cur.S, LR.cur.F).sh)}</small>` : "";
+  const step = kk => `<button type="button" class="rrs ${lvOf(kk)} s${src[kk] === "atis" ? "a" : src[kk] === "you" ? "u" : "d"}${RP.open === kk ? " on" : ""}" data-rpbx="${kk}" aria-expanded="${RP.open === kk}"><span class="rrd" aria-hidden="true"></span><span class="rrt"><span class="rrk">${esc(rLab[kk])}</span><b>${esc(rVal[kk])}</b>${rSub(kk)}</span><span class="rrst">${esc(rSt(kk))}</span></button>${RP.open === kk ? detOf(kk) : ""}`;
+  const tile = `<div class="rrb"><div class="rrh"><b>Your route</b>${nTot ? `<span class="rqnb ${worst}">${nTot} NOTAM${nTot > 1 ? "s" : ""}</span>` : ""}</div><div class="rrl">${RQ_K.map(step).join("")}</div><div class="rrhint">Tap a step to see or change it</div></div>`;
   const over = Object.keys(O).some(x => x !== "key");
   e.innerHTML = tile + `<div class="rqft"><span class="rqlg"><span class="rqlk"><i class="g"></i>clear</span> <span class="rqlk"><i class="a"></i>check</span> <span class="rqlk"><i class="r"></i>stop</span>${NB && NB.rest ? ` <span>· ${NB.rest} other NOTAM${NB.rest > 1 ? "s" : ""} didn't match a pick</span>` : ""}</span><span class="rpbt"><button type="button" data-rpa="why"${RP.why ? ' class="on"' : ""}>Why these?</button><button type="button" data-rpa="opt">Other options ›</button>${over ? `<button type="button" data-rpa="auto">Auto</button>` : ""}<button type="button" data-rpa="nc">Full NOTAM check ›</button></span></div>`
-    + (RP.why ? `<div class="rpwhy">${[["drw", "Departure runway"], ["sid", "SID"], ["star", "STAR"], ["ap", "Approach"], ["arw", "Landing runway"]].map(([k, l]) => `<div><b>${l}:</b> ${esc(R.why[k] || "")}</div>`).join("")}<div class="meta">Solid underline: from the D-ATIS. Dashed: worked out from the wind and the route. Navy: your pick. Box color = worst NOTAM for that pick at your trip time. Equipment from your airplane profile. Your clearance governs.</div></div>` : ""); rqSwInit(e, ci); }
-// Swipe tile wiring: native scroll-snap pager; the strip's height follows the page in view (smooth, no jump); tabs, counter and arrow keys stay in step.
-function rqSwInit(e, ci) { const sw = e.querySelector(".rqsw"); if (!sw) return; const P = [...sw.children], T = [...e.querySelectorAll(".rqleg")], n = e.querySelector(".rqtn");
-  // Smooth swipe (Steven, 2026-12-12: "swipe is jumpy"): the strip height changes only once a swipe has settled, never mid-gesture; tabs and the
-  // counter follow live; a tap on a leg name glides there without flicking through the legs in between; and a re-check that lands mid-swipe waits
-  // until the swipe settles instead of redrawing under the finger.
-  const rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fit = (i, anim) => { const h = P[i] ? P[i].offsetHeight : 0; if (!h || sw.style.height === h + "px") return; if (!anim) { sw.style.transition = "none"; sw.style.height = h + "px"; sw.getBoundingClientRect(); sw.style.transition = ""; } else sw.style.height = h + "px"; };
-  const mark = i => { T.forEach((t, j) => { t.classList.toggle("on", i === j); t.setAttribute("aria-selected", i === j); }); if (n) n.textContent = `${i + 1} of ${P.length}`; RP.pg = RQ_K[i]; };
-  const tabIn = i => { const t = T[i]; if (!t) return; const L = t.parentNode; if (t.offsetLeft < L.scrollLeft || t.offsetLeft + t.offsetWidth > L.scrollLeft + L.clientWidth) L.scrollTo({ left: t.offsetLeft - 12, behavior: rm ? "auto" : "smooth" }); };
-  let cur = ci, tch = false, prog = -1, st = 0, moving = false;
-  const idx = () => Math.max(0, Math.min(P.length - 1, Math.round(sw.scrollLeft / Math.max(1, sw.clientWidth))));
-  const settle = () => { clearTimeout(st); moving = false; if (tch) return; const i = idx(); prog = -1; cur = i; mark(i); tabIn(i); fit(i, !rm);
-    if (e._pend) { const r = e._pend; e._pend = null; rqRender(e, r); } };
-  e._swBusy = () => tch || moving;
-  sw.style.scrollBehavior = "auto"; sw.scrollLeft = ci * sw.clientWidth; sw.style.scrollBehavior = ""; fit(ci, false);
-  sw.addEventListener("scroll", () => { moving = true; if (prog < 0) { const i = idx(); if (i !== cur) { cur = i; mark(i); } } clearTimeout(st); st = setTimeout(settle, 140); }, { passive: true });
-  if ("onscrollend" in window) sw.addEventListener("scrollend", settle);
-  sw.addEventListener("touchstart", () => { tch = true; }, { passive: true });
-  const up = () => { tch = false; clearTimeout(st); st = setTimeout(settle, 140); }; sw.addEventListener("touchend", up, { passive: true }); sw.addEventListener("touchcancel", up, { passive: true });
-  const go = i => { i = Math.max(0, Math.min(P.length - 1, i)); if (i === idx()) return; prog = i; cur = i; mark(i); tabIn(i); fit(i, !rm); moving = true; sw.scrollTo({ left: i * sw.clientWidth, behavior: rm ? "auto" : "smooth" }); clearTimeout(st); st = setTimeout(settle, rm ? 60 : 700); };
-  T.forEach((t, i) => t.addEventListener("click", () => go(i)));
-  sw.addEventListener("keydown", ev => { if (ev.target !== sw) return; if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") { ev.preventDefault(); go(cur + (ev.key === "ArrowRight" ? 1 : -1)); } });
-  // a page's content can grow after render (maps, lists): keep the strip height in step with the page in view, but not mid-swipe
-  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!tch && !moving) fit(cur, false); }); P.forEach(p => ro.observe(p)); }
-  if (!rqSwInit.rz) { rqSwInit.rz = 1; addEventListener("resize", () => { const t = document.querySelector("#tplk .rqsw"); if (!t) return; const i = Math.max(0, RQ_K.indexOf(RP.pg)); t.style.scrollBehavior = "auto"; t.scrollLeft = i * t.clientWidth; t.style.scrollBehavior = ""; }); } }
-/* R4 swipe tile CSS is in the "R4 Routing tile" style block */
+    + (RP.why ? `<div class="rpwhy">${[["drw", "Departure runway"], ["sid", "SID"], ["star", "STAR"], ["ap", "Approach"], ["arw", "Landing runway"]].map(([k, l]) => `<div><b>${l}:</b> ${esc(R.why[k] || "")}</div>`).join("")}<div class="meta">Solid underline: from the D-ATIS. Dashed: worked out from the wind and the route. Navy: your pick. Box color = worst NOTAM for that pick at your trip time. Equipment from your airplane profile. Your clearance governs.</div></div>` : ""); }
 window.rpDraw = rpDraw;
 // ---- L1 likely route (Steven, 2026-12-11): FAA preferred route (or CDR) + the SID/STAR for the flow, checked against flights actually flown (OpenSky, via the Worker) ----
 const LR = { pr: {}, fl: {}, cur: null, key: "", alt: false };
@@ -11250,7 +11236,7 @@ html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 
 <style>.nfn{font-size:.6875rem;color:#7a8794;text-align:right;margin:2px 2px 4px;letter-spacing:.02em}.nfnl{position:absolute;left:6px;bottom:4px;z-index:800;pointer-events:none;font-size:.625rem;color:#4a5866;background:rgba(255,255,255,.75);border-radius:4px;padding:1px 5px}@media print{.nfn{color:#555}}</style>
 <script>
 // One standard "opens to more" tab (Steven, 2026-12-11): every control that expands gets the tile's ⌄ tab; it flips to ⌃ (navy) when open.
-(() => { const SEL = 'button[aria-expanded],[role="button"][aria-expanded],summary,[data-brief],[data-ral]', SKIP = '.ckb,.ckx,.apx,#hbar,#hmenu,.ttl,.rgtabs,svg,.tour,#tour';
+(() => { const SEL = 'button[aria-expanded],[role="button"][aria-expanded],summary,[data-brief],[data-ral]', SKIP = '.ckb,.ckx,.apx,.rrs,.rqmore,#hbar,#hmenu,.ttl,.rgtabs,svg,.tour,#tour';
   const strip = h => { let o = null; [...h.childNodes].forEach(n => { if (n.nodeType === 3 && /\s*[▾▴▼▲]\s*$/.test(n.nodeValue)) { o = /[▴▲]\s*$/.test(n.nodeValue); n.nodeValue = n.nodeValue.replace(/\s*[▾▴▼▲]\s*$/, ""); } }); return o; };
   const one = h => { if (h.closest(SKIP) || h.matches(SKIP)) return; const o = strip(h); if (o != null) h.dataset.xo = o ? "1" : "0";
     if (!h.classList.contains("xt")) { const cs = getComputedStyle(h), boxy = (parseFloat(cs.borderBottomWidth) > 0 || !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor)); h.classList.add("xt"); if (!boxy) h.classList.add("xti"); }
