@@ -210,7 +210,7 @@ html body #tp-tbr button.tldt{font:inherit;font-size:.78rem;font-weight:800;colo
 .rqt{background:#fff;border:1.5px solid #dfe5ec;border-radius:12px;overflow:hidden}
 .rqth{display:flex;align-items:center;gap:8px;padding:9px 12px 3px}.rqtk{font-size:0.6875rem;font-weight:800;letter-spacing:.09em;color:#5b6b7b}.rqtn{margin-left:auto;font-size:0.75rem;color:#5b6b7b}
 .rqnb{font-size:0.6875rem;font-weight:800;border-radius:9px;padding:1px 7px;color:#8a4a00;background:#fbecd7}.rqnb.r{color:#a61b1b;background:#fdeceb}
-.rqsw{display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;transition:height .3s cubic-bezier(.2,.7,.2,1);outline:none}.rqsw::-webkit-scrollbar{display:none}
+.rqsw{display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;transition:height .3s cubic-bezier(.2,.7,.2,1);outline:none}.rqsw::-webkit-scrollbar{display:none}
 .rqsw:focus-visible{box-shadow:inset 0 0 0 2px #1f5fbf}
 .rqpg{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;padding:6px 12px 10px}
 .rqpg>.rqb,.rqpg>.rqb+.rqb{display:flex;flex-direction:column;cursor:default;border:1.5px solid #d6dde4;border-top-width:4px;border-radius:9px!important;padding:8px 11px 9px;opacity:1!important;box-shadow:none}
@@ -9328,7 +9328,7 @@ function rqTap(e, k) { const rm = matchMedia("(prefers-reduced-motion: reduce)")
   // glide so the tapped box and its details are in view: box near the top if the details run off the bottom
   const want = () => { const r = bx.getBoundingClientRect(); return r.top < 8 || r.top + Math.min(innerHeight * .8, bx.offsetHeight + d.scrollHeight + 16) > innerHeight ? scrollY + r.top - 12 : scrollY; };
   if (Math.abs(want() - scrollY) > 8) { if (rm || !window.glideTo) bx.scrollIntoView({ block: "start" }); else glideTo(() => bx.getBoundingClientRect().top + scrollY - 12); } }
-function rqRender(e, R) { const O = TR.rp || {}, NB = RP.nb, op = (v, l, cur, dis) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}${dis ? " disabled" : ""}>${esc(l)}</option>`;
+function rqRender(e, R) { if (e._swBusy && e._swBusy()) { e._pend = R; return; } e._pend = null; const O = TR.rp || {}, NB = RP.nb, op = (v, l, cur, dis) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}${dis ? " disabled" : ""}>${esc(l)}</option>`;
   const src = { drw: R.drwSrc, sid: O.sid != null ? "you" : "d", en: "d", star: O.star != null ? "you" : "d", ap: R.apSrc, arw: R.arwSrc };
   const apN = R.ap ? ((R.aps.find(a => a.id === R.ap) || {}).n || R.ap).replace(/ RWY /, " ") : "Visual / none";
   const val = { drw: R.drw, sid: R.sid ? ncPN(R.sid) + (R.sidt ? " · " + R.sidt : "") : "None", en: LR.cur ? (LR.cur.o && LR.cur.o.k === "p" ? "Preferred route" : LR.cur.o && LR.cur.o.k === "c" ? "CDR " + LR.cur.o.code : LR.cur.you ? "Your route" : "Direct") : RT ? fmt(RT.dist) + " NM" : "—", star: R.star ? (R.start ? R.start + " · " : "") + ncPN(R.star) : "None", ap: apN, arw: R.arw };
@@ -9371,17 +9371,28 @@ function rqRender(e, R) { const O = TR.rp || {}, NB = RP.nb, op = (v, l, cur, di
     + (RP.why ? `<div class="rpwhy">${[["drw", "Departure runway"], ["sid", "SID"], ["star", "STAR"], ["ap", "Approach"], ["arw", "Landing runway"]].map(([k, l]) => `<div><b>${l}:</b> ${esc(R.why[k] || "")}</div>`).join("")}<div class="meta">Solid underline: from the D-ATIS. Dashed: worked out from the wind and the route. Navy: your pick. Box color = worst NOTAM for that pick at your trip time. Equipment from your airplane profile. Your clearance governs.</div></div>` : ""); rqSwInit(e, ci); }
 // Swipe tile wiring: native scroll-snap pager; the strip's height follows the page in view (smooth, no jump); tabs, counter and arrow keys stay in step.
 function rqSwInit(e, ci) { const sw = e.querySelector(".rqsw"); if (!sw) return; const P = [...sw.children], T = [...e.querySelectorAll(".rqleg")], n = e.querySelector(".rqtn");
+  // Smooth swipe (Steven, 2026-12-12: "swipe is jumpy"): the strip height changes only once a swipe has settled, never mid-gesture; tabs and the
+  // counter follow live; a tap on a leg name glides there without flicking through the legs in between; and a re-check that lands mid-swipe waits
+  // until the swipe settles instead of redrawing under the finger.
   const rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fit = (i, anim) => { const h = P[i] ? P[i].offsetHeight : 0; if (!h) return; if (!anim) { sw.style.transition = "none"; sw.style.height = h + "px"; sw.getBoundingClientRect(); sw.style.transition = ""; } else sw.style.height = h + "px"; };
-  const mark = i => { T.forEach((t, j) => { t.classList.toggle("on", i === j); t.setAttribute("aria-selected", i === j); }); if (n) n.textContent = `${i + 1} of ${P.length}`; RP.pg = RQ_K[i];
-    const t = T[i]; if (t) { const L = t.parentNode; if (t.offsetLeft < L.scrollLeft || t.offsetLeft + t.offsetWidth > L.scrollLeft + L.clientWidth) L.scrollTo({ left: t.offsetLeft - 12, behavior: rm ? "auto" : "smooth" }); } };
-  const go = i => { i = Math.max(0, Math.min(P.length - 1, i)); sw.scrollTo({ left: i * sw.clientWidth, behavior: rm ? "auto" : "smooth" }); mark(i); fit(i, !rm); };
+  const fit = (i, anim) => { const h = P[i] ? P[i].offsetHeight : 0; if (!h || sw.style.height === h + "px") return; if (!anim) { sw.style.transition = "none"; sw.style.height = h + "px"; sw.getBoundingClientRect(); sw.style.transition = ""; } else sw.style.height = h + "px"; };
+  const mark = i => { T.forEach((t, j) => { t.classList.toggle("on", i === j); t.setAttribute("aria-selected", i === j); }); if (n) n.textContent = `${i + 1} of ${P.length}`; RP.pg = RQ_K[i]; };
+  const tabIn = i => { const t = T[i]; if (!t) return; const L = t.parentNode; if (t.offsetLeft < L.scrollLeft || t.offsetLeft + t.offsetWidth > L.scrollLeft + L.clientWidth) L.scrollTo({ left: t.offsetLeft - 12, behavior: rm ? "auto" : "smooth" }); };
+  let cur = ci, tch = false, prog = -1, st = 0, moving = false;
+  const idx = () => Math.max(0, Math.min(P.length - 1, Math.round(sw.scrollLeft / Math.max(1, sw.clientWidth))));
+  const settle = () => { clearTimeout(st); moving = false; if (tch) return; const i = idx(); prog = -1; cur = i; mark(i); tabIn(i); fit(i, !rm);
+    if (e._pend) { const r = e._pend; e._pend = null; rqRender(e, r); } };
+  e._swBusy = () => tch || moving;
   sw.style.scrollBehavior = "auto"; sw.scrollLeft = ci * sw.clientWidth; sw.style.scrollBehavior = ""; fit(ci, false);
-  let cur = ci; sw.addEventListener("scroll", () => { const i = Math.round(sw.scrollLeft / Math.max(1, sw.clientWidth)); if (i !== cur && P[i]) { cur = i; mark(i); fit(i, !rm); } }, { passive: true });
-  T.forEach((t, i) => t.addEventListener("click", () => { cur = i; go(i); }));
-  sw.addEventListener("keydown", ev => { if (ev.target !== sw) return; if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") { ev.preventDefault(); cur = Math.max(0, Math.min(P.length - 1, cur + (ev.key === "ArrowRight" ? 1 : -1))); go(cur); } });
-  // a page's content can grow after render (maps, lists): keep the strip height in step with the page in view
-  if (window.ResizeObserver) { const ro = new ResizeObserver(() => fit(cur, false)); P.forEach(p => ro.observe(p)); }
+  sw.addEventListener("scroll", () => { moving = true; if (prog < 0) { const i = idx(); if (i !== cur) { cur = i; mark(i); } } clearTimeout(st); st = setTimeout(settle, 140); }, { passive: true });
+  if ("onscrollend" in window) sw.addEventListener("scrollend", settle);
+  sw.addEventListener("touchstart", () => { tch = true; }, { passive: true });
+  const up = () => { tch = false; clearTimeout(st); st = setTimeout(settle, 140); }; sw.addEventListener("touchend", up, { passive: true }); sw.addEventListener("touchcancel", up, { passive: true });
+  const go = i => { i = Math.max(0, Math.min(P.length - 1, i)); if (i === idx()) return; prog = i; cur = i; mark(i); tabIn(i); fit(i, !rm); moving = true; sw.scrollTo({ left: i * sw.clientWidth, behavior: rm ? "auto" : "smooth" }); clearTimeout(st); st = setTimeout(settle, rm ? 60 : 700); };
+  T.forEach((t, i) => t.addEventListener("click", () => go(i)));
+  sw.addEventListener("keydown", ev => { if (ev.target !== sw) return; if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") { ev.preventDefault(); go(cur + (ev.key === "ArrowRight" ? 1 : -1)); } });
+  // a page's content can grow after render (maps, lists): keep the strip height in step with the page in view, but not mid-swipe
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!tch && !moving) fit(cur, false); }); P.forEach(p => ro.observe(p)); }
   if (!rqSwInit.rz) { rqSwInit.rz = 1; addEventListener("resize", () => { const t = document.querySelector("#tplk .rqsw"); if (!t) return; const i = Math.max(0, RQ_K.indexOf(RP.pg)); t.style.scrollBehavior = "auto"; t.scrollLeft = i * t.clientWidth; t.style.scrollBehavior = ""; }); } }
 /* R4 swipe tile CSS is in the "R4 Routing tile" style block */
 window.rpDraw = rpDraw;
