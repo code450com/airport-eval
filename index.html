@@ -10411,10 +10411,10 @@ let APX_SWD = 0;
   // Changing trip airports by swipe stays on the trip tabs (header) and plain tiles.
   G.push({ axis: "x", find: t => { const B = t.closest('.rgb[aria-expanded="false"]'); if (!B || !window.rgCovSet || !B._V || B._V.length < 2 || B._V.indexOf(B._cur) < 0) return null; if (sX(t, B)) return null; return { el: B }; },
     start: S => { const B = S.el; S.cka = B.querySelector(".cka"); S.V = B._V; S.i = S.V.indexOf(B._cur); S.w = B.clientWidth || 300; S.j = S.i; B._sw = 1; B.style.overflowX = "clip"; S.cka.style.transition = "none"; },
-    move: (S, dx) => { const j = S.i + (dx < 0 ? 1 : -1), has = j >= 0 && j < S.V.length, d = has ? dx : dx * .25, f = Math.min(1, Math.abs(d) / S.w);
+    move: (S, dx) => { const n = S.V.length, j = (S.i + (dx < 0 ? 1 : -1) + n) % n, has = true, d = dx, f = Math.min(1, Math.abs(d) / S.w); /* wraps around (Steven 2026-12-12) */
       const tj = has && Math.abs(dx) > S.w * .25 ? j : S.i; if (tj !== S.j) { S.j = tj; S.el.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === S.V[tj])); }
       if (swRM()) return; S.cka.style.transform = `translateX(${d * .6}px)`; S.cka.style.opacity = String(1 - f * .6); },
-    end: (S, dx, dy, vx, vy, cancel) => { const B = S.el, c = S.cka, dir = dx < 0 ? -1 : 1, j = S.i - dir, has = j >= 0 && j < S.V.length;
+    end: (S, dx, dy, vx, vy, cancel) => { const B = S.el, c = S.cka, dir = dx < 0 ? -1 : 1, n = S.V.length, j = (S.i - dir + n) % n, has = true;
       const blk = ev => { ev.preventDefault(); ev.stopPropagation(); }; B.addEventListener("click", blk, true); setTimeout(() => B.removeEventListener("click", blk, true), 450);
       const mark = k => B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === k));
       if (cancel || !has || !swGo(vx, S.w, dx)) { mark(S.V[S.i]); ease(c, Math.round(MD * .6), ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; }); c.style.transform = ""; c.style.opacity = ""; return; }
