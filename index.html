@@ -12889,6 +12889,11 @@ html body .tpbd .tpbdx{position:absolute;top:4px;right:4px}
 html body #tpw .tpbar label>.tpob,html body #tpw .tpbar label>.msab,html body #tpw .tpbar label.tpm>.tpob{display:none!important}
 html body #tpw .tpbar label>.tptg{grid-column:2!important;grid-row:1!important;justify-self:end;align-self:center;display:inline-flex;gap:4px;margin:0!important;pointer-events:auto}
 html body #tpw .tpbar label>.tptg>.evt{margin:-3px 0!important}
+/* Trip entry: departure label stays on one line so all three boxes line up */
+html body #tpw .tpbar label>.tplt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body #tpw .tpbar label:has(>.tptg>.evt:not([hidden]))>.tplt>.tpl0{display:none}
+/* Trip options: date, time, cruise and TAS boxes match the 46px Depart/Arrive, local/Z and IFR/VFR switches */
+html body .tpopt .tpdt,html body .tpopt #tp-etd,html body .tpopt #tp-fl,html body .tpopt #tp-tas{height:46px;border-radius:10px}
 html body #tpw .tpbar label>input,html body #tpw .tpbar label.tpm>input,html body #tp-dep{padding-right:50px!important}
 html body #tpw .tpbar label>.apx{grid-column:1/-1;grid-row:2;justify-self:end;align-self:center;position:relative;display:grid;place-items:center;width:44px;height:44px;margin:0 3px 0 0;padding:0;border:0;background:none;min-height:0;box-shadow:none;cursor:pointer;color:var(--navy);-webkit-tap-highlight-color:transparent}
 .apx .k{position:relative;display:grid;place-items:center;width:30px;height:20px;border-radius:10px;background:#eef2f6;color:#6b7a89;transition:background .18s ease,color .18s ease,opacity .2s}
