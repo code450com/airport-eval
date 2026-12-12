@@ -6189,6 +6189,7 @@ const TINFO = {
   rhz: { w: "SIGMETs, G-AIRMETs, PIREPs and TFRs near the route.", s: "aviationweather.gov · FAA TFR list (live)", l: "Awareness only. Not a weather briefing." },
   rwd: { w: "Wind and temperature along the route at your altitude.", s: "Open-Meteo model winds · hourly" },
   rci: { w: "Clouds, freezing level, icing and turbulence along the route.", s: "Open-Meteo model · hourly", l: "Model forecast, not a graphical forecast product." },
+  rua: { w: "Side view of the troposphere along your route: tropopause, jet stream, ISA deviation, CAT shear and storm echo tops against your altitude.", s: "Open-Meteo model levels · NOAA GFS tropopause and jet · NOAA MRMS echo tops", l: "Awareness only. Model shear is smoothed; GTG turbulence and PIREPs outrank it. Echo tops are radar now, not forecast." },
   rmea: { w: "Highest MEA or terrain along your route, and the Center frequencies you'll likely talk to.", s: "FAA NASR airways and ARTCC (28-day) · Open-Meteo terrain", c: [["g", "Clears by 1,000 ft+"], ["a", "Within 1,000 ft"], ["r", "Below"]], l: "Direct legs use terrain +2,000 ft (unofficial, not an MEA or OROCA). Frequencies are likely, not assigned." },
   retp: { w: "Equal time points: all engines, one engine out, depressurized.", s: "Open-Meteo winds by altitude · your settings", l: "Planning aid, not an approved ETP or fuel plan. Blank settings use labeled assumptions." },
   ral: { w: "Whether you need an alternate, and whether yours is legal.", s: "TAF at your times · alternate minimums · your operating rule", l: "Check your OpSpecs and the plate." },
@@ -6511,7 +6512,7 @@ function tjGo(k) { cfgClose(); const G = typeof rgOf === "function" ? rgOf(k) : 
     toggleCheck(k); setTimeout(ring, 650); }); }
 // ---- R1 route groups (Steven, 2026-12-10): 12 route tiles shown as 6 covers with tabs; the tiles themselves stay (Customize, Analysis, cockpit, briefing use them) ----
 const RGRP = [{ id: "rg1", n: "Map & Hazards", s: "Radar, SIGMETs, G-AIRMETs, PIREPs, TFRs", k: [["rmap", "Map"], ["rhz", "Hazards"]] },
-  { id: "rg2", n: "Weather Aloft", s: "Winds, clouds, icing, turbulence", k: [["rwd", "Winds"], ["rci", "Clouds & icing"]] },
+  { id: "rg2", n: "Weather Aloft", s: "Winds, clouds, icing, turbulence, tropopause, jet", k: [["rwd", "Winds"], ["rci", "Clouds & icing"], ["rua", "Upper air"]] },
   { id: "rg3", n: "Altitudes & Centers", s: "MEA steps, terrain, Center frequencies", k: [["rmea", "MEA & Center"]] },
   { id: "rg4", n: "Time, Fuel & ETP", s: "Distance, time, burn, equal-time points", k: [["rtf", "Time & fuel"], ["retp", "ETP"]] },
   { id: "rg5", n: "Airports", s: "Alternate check, diversions, compare", k: [["ral", "Alternate"], ["rdv", "Diversions"], ["rcmp", "Compare"]] },
@@ -6782,6 +6783,7 @@ body.has-trip:not(.rtview) #rtsec{display:none}body.swon.rtview #wnew{display:no
 .rtnote{font-size:0.75rem;color:var(--mute);margin:-4px 0 8px}
 .tpk{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:8px 0}.tpk div{background:#f4f7fa;border-radius:8px;padding:6px 9px;font-size:0.7188rem;color:var(--mute);font-weight:700}.tpk b{display:block;font-size:1.0625rem;color:var(--navy)}
 .tpt{border-collapse:collapse;width:100%;font-size:0.8125rem}.tpt th,.tpt td{border-bottom:1px solid var(--line);padding:6px 7px;text-align:left;vertical-align:top}.tpt th{font-size:0.6875rem;color:var(--mute);letter-spacing:.4px}.tpt td.n{text-align:right;font-variant-numeric:tabular-nums}.tpt tr.sel td{background:#f0f5fb}.tpt tr[data-go]{cursor:pointer}
+.uabar{margin:10px 0 6px}.uawrap{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.uacv{display:block;width:100%;touch-action:pan-y;cursor:crosshair}.uakey{min-height:2.6em}.uard{min-height:4.4em;font-size:0.8125rem;line-height:1.45;padding:6px 2px;color:var(--navy)}.uard b{color:#b25e00}.uamn{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:6px}.uamn div{border-left:3px solid #d9822b;padding:2px 0 2px 10px}.uamn b{display:block;font-size:0.875rem;color:var(--navy)}.uamn p{margin:2px 0 0;font-size:0.8125rem;color:var(--mute)}.uatd{margin-top:10px}.uatd summary{cursor:pointer;font-weight:700;color:var(--navy)}.uarl{display:grid;grid-template-columns:6.5em minmax(0,1fr) 6.2em;gap:8px;align-items:center;margin:4px 0;font-size:0.8125rem}.uarb{display:flex;height:18px;border-radius:5px;overflow:hidden;border:1px solid var(--line);background:#fff}.uarb i{flex:1}.uarv{font-size:0.75rem;color:var(--mute);text-align:right}
 .tpwb{display:flex;height:30px;border-radius:6px;overflow:hidden;margin:6px 0 2px}.tpwb i{flex:1;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:0.6562rem;font-weight:800;color:#fff}
 .tpmini svg{display:block;width:100%;height:auto;border-radius:7px;margin:3px 0}
 .rdc{position:relative;height:118px;border-radius:7px;overflow:hidden;background:#e9eef3;margin:4px 0}.rdc .rdm{position:absolute;left:0;top:0;transform-origin:0 0}.rdc img{position:absolute;width:256px;height:256px;max-width:none}.rdc .fr{position:absolute;left:0;top:0;opacity:0;transition:opacity .35s ease}.rdc .fr.on{opacity:1}
@@ -7296,11 +7298,11 @@ function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.fi
   setTimeout(pre, 4000); fields.forEach(k => inp(k).addEventListener("change", () => setTimeout(pre, 1500))); }
 
 // ============================== tiles ==============================
-const RKEYS = ["rfp", "rtk", "rmap", "rhz", "rwd", "rci", "rmea", "rtf", "ral", "rdv", "retp", "rcmp", "rtw", "rsn"];
+const RKEYS = ["rfp", "rtk", "rmap", "rhz", "rwd", "rci", "rua", "rmea", "rtf", "ral", "rdv", "retp", "rcmp", "rtw", "rsn"];
 const NEWT = {
   rfp: ["Flight Planner", "Distance · course · TAS · times", "rt"], rtk: ["Tankering", "Does carrying fuel pay?", "rt"],
   rmap: ["Route Map", "Radar · hazards · winds · airspace", "rt"], rhz: ["Route Hazards", "SIGMETs · G-AIRMETs · PIREPs · TFRs", "rt"],
-  rwd: ["Winds at Cruise", "Wind and temp along the route", "rt"], rci: ["Clouds & Icing", "Clouds · FZLVL · icing · turb", "rt"], rmea: ["MEA & Center", "MEA · terrain · Center freqs", "rt"], retp: ["ETP", "AEO · OEI · depress", "rt"], rtf: ["Distance, Time & Fuel", "Great circle, time and burn, with the alternate", "rt"],
+  rwd: ["Winds at Cruise", "Wind and temp along the route", "rt"], rci: ["Clouds & Icing", "Clouds · FZLVL · icing · turb", "rt"], rua: ["Upper Air", "Tropopause · jet · ISA · storm tops", "rt"], rmea: ["MEA & Center", "MEA · terrain · Center freqs", "rt"], retp: ["ETP", "AEO · OEI · depress", "rt"], rtf: ["Distance, Time & Fuel", "Great circle, time and burn, with the alternate", "rt"],
   ral: ["Alternate Check", "Required? Legal?", "rt"], rdv: ["Diversion Airports", "Along the route", "rt"],
   rcmp: ["Compare Airports", "Side by side", "rt"], rtw: ["Weather at Your Times", "Each TAF at your times", "rt"],
   rsn: ["Day & Night", "Your times vs. sunset", "rt"],
@@ -7707,7 +7709,7 @@ async function covers(R) {
   // winds
   routeWinds(R).then(W => { if (!live(R)) return; const a = Math.round(W.avg); rtAns("rwd", { t: "", c: a < -60 ? "a" : "i", h: sunb(`<span class="chip ${a < -60 ? "a" : a >= 0 ? "g" : "i"}">${a >= 0 ? "+" + a + " kt tailwind" : -a + " kt headwind"}</span>`, `${flLbl(R.fl)} average · ISA ${W.isa >= 0 ? "+" : "−"}${Math.abs(Math.round(W.isa))}°C`, `worst ${Math.round(Math.abs(W.worst.comp))} kt ${W.worst.comp < 0 ? "head" : "tail"} near ${fmt(W.worst.along)} NM`) }); R.AC = null; dtf(); sunCover(R); times(R); alt(R); })
     .catch(() => { if (live(R)) rtAns("rwd", { t: "Winds didn't load · tap for details", c: "n" }); times(R); alt(R); });
-  profCover(R); try { meaCover(R); } catch (e) {} try { etpCover(R); } catch (e) {} try { raCompute(R); } catch (e) {}
+  profCover(R); try { uaCover(R); } catch (e) {} try { meaCover(R); } catch (e) {} try { etpCover(R); } catch (e) {} try { raCompute(R); } catch (e) {}
   // hazards
   routeHazards(R).then(Z => { if (!live(R)) return; const H = Z.H, nC = H.filter(h => h.k === "sig" && h.lv === "r").length, nS = H.filter(h => h.k === "sig").length - nC, nG = H.filter(h => h.k === "gair").length, nP = H.filter(h => h.k === "pir").length, nT = H.filter(h => h.k === "tfr").length;
     const ch = [nC && `<span class="chip r">${nC} conv SIGMET</span>`, nS && `<span class="chip a">${nS} SIGMET</span>`, nG && `<span class="chip a">${nG} G-AIRMET</span>`, nP && `<span class="chip a">${nP} PIREP</span>`, nT && `<span class="chip n">${nT} TFR</span>`].filter(Boolean).join(" ");
@@ -7779,7 +7781,7 @@ function tankCover(R) { let S = {}; try { S = JSON.parse(localStorage.getItem(TK
   rtAns("rtk", { t: "", c: ok ? "g" : "i", h: sunb(`<span class="chip ${ok ? "g" : "i"}">${ok ? "Worth carrying" : "Not worth carrying"}</span>`, `Break-even at ${esc(R.dest.id)}: $${be.toFixed(2)}/gal`, `Your prices: $${(+pd).toFixed(2)} here, $${(+pa).toFixed(2)} there · ${durTxt(R.ete)} flight`) }); }
 async function routeOpen(k) { const R = RT, b = box(); if (!b) return;
   if (!R) { b.innerHTML = SB("n", "ENTER A DESTINATION", "Type a departure and a destination above to see the route checks."); return; }
-  try { await ({ rfp: openPlan, rtk: openTank, rmap: openMap, rhz: openHz, rwd: openWind, rci: openClouds, rmea: openMea, retp: openEtp, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun })[k](R, b); }
+  try { await ({ rfp: openPlan, rtk: openTank, rmap: openMap, rhz: openHz, rwd: openWind, rci: openClouds, rua: openUA, rmea: openMea, retp: openEtp, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun })[k](R, b); }
   catch (e) { if (box()) box().innerHTML = SB("n", "DIDN'T LOAD", "Part of the data for this check didn't load. Try again in a moment.") ; console.warn(e); } }
 
 // ---- MEA & Center (Steven 2026-12-10, picked M1 + M3 + C1 + M4 + C2): airway MEA/MOCA steps, terrain, likely Center frequency by altitude ----
@@ -7942,10 +7944,11 @@ async function openHz(R, b) { b.innerHTML = `<p class="meta">Checking SIGMETs, G
     + capNote(["The route is the great circle from departure to destination. Your actual route will differ, so check a band wider than this.", "SIGMETs: NWS (api.weather.gov), kept when the area comes within 50 NM of the line. G-AIRMETs: the snapshot closest to when you pass that point. PIREPs: moderate or worse in the last 3 hours, within 50 NM. TFRs: within 25 NM; most are far below cruise, so read the NOTAM.", "Times assume a constant ground speed from the winds at cruise."]);
   b.querySelector("[data-open]").addEventListener("click", () => toggleCheck("rmap")); }
 
-async function openWind(R, b) { b.innerHTML = `<p class="meta">Loading winds aloft along the route…</p>`; const W = await routeWinds(R); if (box() !== b) return;
+async function openWind(R, b) { b.innerHTML = `<p class="meta">Loading winds aloft along the route…</p>`; const [W, U] = await Promise.all([routeWinds(R), routeUA(R).catch(() => null)]); if (box() !== b) return;
   const col = c => c == null ? "#b8c1ca" : c <= -80 ? "#b3261e" : c <= -50 ? "#d9534f" : c < -20 ? "#e8857c" : c < 0 ? "#f0b4ad" : c < 30 ? "#7cc49a" : "#2f9e64";
   b.innerHTML = SB(W.avg < -60 ? "a" : "i", `${W.avg >= 0 ? Math.round(W.avg) + " KT TAILWIND" : Math.round(-W.avg) + " KT HEADWIND"} ON AVERAGE AT ${flLbl(R.fl)}`, `Temperature ISA ${W.isa >= 0 ? "+" : "−"}${Math.abs(W.isa).toFixed(0)}°C on average. Worst: ${Math.round(Math.abs(W.worst.comp))} kt ${W.worst.comp < 0 ? "headwind" : "tailwind"} near ${fmt(W.worst.along)} NM. Ground speed about ${fmt(R.gs)} kt at ${R.p.tas} KTAS.`)
     + `<div class="tpwb">${W.rows.map(r => `<i style="background:${col(r.comp)}" title="${fmt(r.along)} NM">${r.comp == null ? "?" : (r.comp > 0 ? "+" : "") + Math.round(r.comp)}</i>`).join("")}</div><div class="meta" style="display:flex;justify-content:space-between"><span>${esc(R.dep.id)}</span><span>wind component along the route, kt (+ tailwind)</span><span>${esc(R.dest.id)}</span></div>`
+    + (U ? uaRails(R, U) : "")
     + `<table class="tpt" style="margin-top:8px"><thead><tr><th>Along</th><th>Time</th><th>Wind</th><th>Component</th><th>Temp</th><th>ISA</th></tr></thead><tbody>${W.rows.map(r => r.w ? `<tr><td class="n">${fmt(r.along)} NM</td><td>${hhmm(r.t)}</td><td>${KTW(r.w.dir, r.w.spd, null, 1)}</td><td class="n">${r.comp > 0 ? "+" : ""}${Math.round(r.comp)}</td><td class="n">${Math.round(r.w.t)}°C</td><td class="n">${r.isa >= 0 ? "+" : ""}${Math.round(r.isa)}</td></tr>` : `<tr><td class="n">${fmt(r.along)} NM</td><td colspan="5" class="meta">no data</td></tr>`).join("")}</tbody></table>`
     + `<div class="meta" style="margin-top:6px">Change the cruise level in the trip bar (now ${flLbl(R.fl)}).</div>`
     + capNote(["Model winds and temperatures (Open-Meteo, from NOAA GFS and other models) at 12 points on the great circle, for the hour you'd pass each point, at the pressure level for your flight level (interpolated between standard levels).", "Component is the wind along the route's direction there: negative is a headwind.", "Not the official winds aloft forecast (FB). Your flight planning service's winds are better for fuel."]); }
@@ -8019,6 +8022,147 @@ async function openClouds(R, b) { b.innerHTML = `<p class="meta">Loading clouds,
     + `<div class="xkey"><span><i style="background:#8e9bab"></i>Cloud (darker = more)</span><span><i style="background:#2a7ab8;height:3px"></i>0°C level</span><span><i style="background:#14324f;height:3px"></i>Your path (${flLbl(R.fl)})</span>${F.GI ? WXG_KEY.ice.map(([c, t]) => `<span><i style="background:${c}"></i>${t} icing</span>`).join("") : `<span><i style="border:2px solid #3d8fd6;border-radius:50%;background:none"></i>Icing possible (rule of thumb)</span>`}${F.GT ? WXG_KEY.turb.map(([c, t]) => `<span><i style="background:${c}"></i>${t} turb</span>`).join("") : ""}</div>`
     + (F.GI || F.GT ? "" : `<div class="cap" style="color:#8a4f0d">NOAA icing and turbulence grids aren't available yet (the airport-eval-layers job isn't set up, or its forecast doesn't reach your time). Icing here is only a rule of thumb.</div>`) + aw
     + capNote(["Clouds and the 0°C level: Open-Meteo model data (NOAA GFS/HRRR and others) at 18 points on the great circle, for the hour you'd pass each point. Cloud cover is shown per pressure level.", "Your path climbs and descends at about 300 ft per NM, up to a third of the trip each way, at your cruise level from the trip bar.", "Icing and turbulence: NOAA's 3 km DAFS products (IFI icing severity, GTG turbulence as EDR: light 0.15, moderate 0.22, severe 0.34), drawn hourly by your airport-eval-layers job for the middle of your flight time. Without them, icing is marked where the model has cloud at -20 to 0°C.", "Not the GFA and not a weather briefing. Check G-AIRMETs, SIGMETs, PIREPs and aviationweather.gov."]); }
+
+// ---- Upper Air (Steven 2026-12-12, "as recommended": X1 side view, U2 cover, M1 map layers, S1 strips in Winds at Cruise) ----
+// Winds and temperatures: Open-Meteo pressure levels (700-100 hPa) at the hour you'd pass each point. Tropopause and jet core: GFS's own
+// tropopause and max-wind fields; storm echo tops: NOAA MRMS. Both come from the airport-eval-layers job (upper.py: ua_fNNN.json, tops.json).
+// Without that job the tropopause is estimated from the model levels (WMO lapse rate), which missed GFS by 1,000-2,000 ft in testing.
+const UAL = [700, 600, 500, 400, 300, 250, 200, 150, 100];
+const paFt = p => p >= 226.32 ? (1 - Math.pow(p / 1013.25, 1 / 5.2559)) / 6.8756e-6 : 36089 + 20806 * Math.log(226.32 / p);
+const UAH = UAL.map(paFt), isaFt = h => Math.max(-56.5, 15 - 1.98 * h / 1000), flOf = h => "FL" + String(Math.round(h / 100)).padStart(3, "0");
+const UAG = {};
+const uaB64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+function uaFile(name) { if (!UAG[name]) UAG[name] = fetch(`${WXG_URL}/${name}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null)
+    .then(j => { if (!j) return null; ["tp", "mf", "ms", "md", "v"].forEach(k => { if (typeof j[k] === "string") j[k] = uaB64(j[k]); }); return j; }).catch(() => { delete UAG[name]; return null; });
+  return UAG[name]; }
+async function uaGridAt(t) { let M; try { M = await wxMan(); } catch (e) { return null; } const P = M.ua; if (!P || !(P.hours || []).length) return null;
+  const h = P.hours.reduce((b, x) => Math.abs(Date.parse(x.valid) - +t) < Math.abs(Date.parse(b.valid) - +t) ? x : b, P.hours[0]);
+  if (Math.abs(Date.parse(h.valid) - +t) > 2 * 36e5) return null; const g = await uaFile(h.grid); if (g) g.valid = h.valid; return g; }
+async function uaTops() { let M; try { M = await wxMan(); } catch (e) { return null; } const T = M.tops; if (!T || !T.grid) return null; const g = await uaFile(T.grid); if (g) g.time = T.time; return g; }
+const uaGv = (g, k, c) => { if (!g) return null; let lo = ((c[1] + 180) % 360 + 360) % 360 - 180; const i = Math.round((g.lat0 - c[0]) / g.d), j = Math.round((lo - g.lon0) / g.d);
+  if (i < 0 || j < 0 || i >= g.ny || j >= g.nx) return null; const v = g[k][i * g.nx + j]; return v === 255 ? null : v; };
+function uaTopNear(g, c, nm) { if (!g) return 0; const dl = nm / 60, dn = dl / Math.max(.2, Math.cos(c[0] * D2R)); let m = 0;
+  for (let la = c[0] - dl; la <= c[0] + dl + 1e-9; la += g.d) for (let lo = c[1] - dn; lo <= c[1] + dn + 1e-9; lo += g.d) { const v = uaGv(g, "v", [la, lo]); if (v && v > m) m = v; } return m * 1000; }
+// WMO tropopause from the model levels (fallback only): lowest level above 15,000 ft where the lapse rate drops to 2°C/km and stays there 2 km
+function uaWmo(L) { for (let i = 0; i < L.length - 1; i++) { const a = L[i], b = L[i + 1]; if (a.h < 15000 || a.t == null || b.t == null) continue; const lr = -(b.t - a.t) / ((b.h - a.h) * .0003048); if (lr > 2) continue;
+    let j = i + 1; while (j < L.length - 1 && L[j].h - a.h < 6562) j++; if (L[j].t != null && -(L[j].t - a.t) / ((L[j].h - a.h) * .0003048) > 2) continue;
+    if (i > 0 && L[i - 1].t != null) { const lp = -(a.t - L[i - 1].t) / ((a.h - L[i - 1].h) * .0003048); if (lp > 2) { const f = (lp - 2) / (lp - lr); return L[i - 1].h + (a.h - L[i - 1].h) * Math.max(0, Math.min(1, .5 + .5 * f)); } }
+    return a.h; } return null; }
+function uaPath(R) { const eD = (D.apts[R.dep.lid] || {}).e || 0, eA = (D.apts[R.dest.lid] || {}).e || 0, top = R.fl * 100, cl = Math.min(R.dist / 3, (top - eD) / 330), ds = Math.min(R.dist / 3, (top - eA) / 300);
+  return a => a < cl ? eD + (top - eD) * a / cl : a > R.dist - ds ? eA + (top - eA) * (R.dist - a) / ds : top; }
+async function routeUA(R) { if (R.UA) return R.UA; if (R.UAp) return R.UAp;
+  return (R.UAp = (async () => {
+    const k = 24, P = [...Array(k).keys()].map(i => { const f = i / (k - 1), along = f * R.dist, c = rAt(R, Math.min(.999, Math.max(.001, f))); return { f, along, c, crs: brgOf(rAt(R, Math.max(0, f - .02)), rAt(R, Math.min(1, f + .02))), t: R.at(along) }; });
+    const vars = UAL.flatMap(p => [`temperature_${p}hPa`, `wind_speed_${p}hPa`, `wind_direction_${p}hPa`]).join(",");
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${P.map(p => p.c[0].toFixed(2)).join(",")}&longitude=${P.map(p => p.c[1].toFixed(2)).join(",")}&hourly=${vars}&wind_speed_unit=kn&forecast_days=7&timezone=UTC`;
+    const r = await fetch(u); if (!r.ok) throw new Error("open-meteo " + r.status); let j = await r.json(); if (!Array.isArray(j)) j = [j];
+    const [TG, ...GG] = await Promise.all([uaTops(), ...P.map(p => uaGridAt(p.t))]);
+    P.forEach((p, i) => { const H = j[i] && j[i].hourly; p.L = null; if (H) { const ts = H.time.map(s => Date.parse(s + "Z")); let x = 0; ts.forEach((v, n) => { if (Math.abs(v - +p.t) < Math.abs(ts[x] - +p.t)) x = n; });
+        if (Math.abs(ts[x] - +p.t) <= 3 * 36e5) p.L = UAL.map((lv, n) => { const s = (H[`wind_speed_${lv}hPa`] || [])[x], d = (H[`wind_direction_${lv}hPa`] || [])[x], t = (H[`temperature_${lv}hPa`] || [])[x];
+          return { h: UAH[n], t: t == null ? null : t, u: s == null || d == null ? null : -s * Math.sin(d * D2R), v: s == null || d == null ? null : -s * Math.cos(d * D2R) }; }); }
+      const g = GG[i], tp = uaGv(g, "tp", p.c), mf = uaGv(g, "mf", p.c), ms = uaGv(g, "ms", p.c), md = uaGv(g, "md", p.c);
+      if (tp != null) { p.tp = tp * 200; p.tpE = false; } else { p.tp = p.L ? uaWmo(p.L) : null; p.tpE = true; }
+      if (mf != null && ms != null) p.mw = { h: mf * 200, s: ms, d: (md || 0) * 2 };
+      else if (p.L) { let b = null; p.L.forEach(q => { if (q.u == null || q.h < 20000) return; const s = Math.hypot(q.u, q.v); if (!b || s > b.s) b = { h: q.h, s, d: (Math.atan2(-q.u, -q.v) * R2D + 360) % 360 }; }); p.mw = b; }
+      p.et = TG ? uaTopNear(TG, p.c, 20) : null; });
+    if (!P.some(p => p.L)) throw new Error("no upper-air data");
+    const alt = uaPath(R); P.forEach(p => p.alt = alt(p.along));
+    R.UA = { P, alt, top: R.fl * 100, gfs: GG.some(Boolean), gfsT: (GG.find(Boolean) || {}).valid, tops: TG ? TG.time : null }; return R.UA; })().catch(e => { R.UAp = null; throw e; })); }
+// wind, temperature, ISA deviation and shear at a point and pressure altitude
+function uaAt(p, h) { const L = (p.L || []).filter(q => q.t != null && q.u != null); if (L.length < 2) return null; let i = 0; while (i < L.length - 2 && L[i + 1].h < h) i++;
+  const a = L[i], b = L[i + 1], f = Math.max(0, Math.min(1, (h - a.h) / (b.h - a.h))), u = a.u + (b.u - a.u) * f, v = a.v + (b.v - a.v) * f, t = a.t + (b.t - a.t) * f, c = p.crs * D2R;
+  return { u, v, t, spd: Math.hypot(u, v), dir: (Math.atan2(-u, -v) * R2D + 360) % 360, comp: u * Math.sin(c) + v * Math.cos(c), isa: t - isaFt(h), vs: Math.hypot(b.u - a.u, b.v - a.v) / ((b.h - a.h) / 1000) }; }
+function uaSum(R, U) { const a = U.P.map(p => ({ p, x: uaAt(p, p.alt) })), cr = a.filter(r => Math.abs(r.p.alt - U.top) < 1 && r.x), top = U.top;
+  const avg = f => cr.length ? cr.reduce((s, r) => s + f(r), 0) / cr.length : 0, tps = U.P.filter(p => p.tp != null);
+  const crT = cr.filter(r => r.p.tp != null), strat = crT.length ? crT.filter(r => top > r.p.tp).length / crT.length : 0, near = crT.length ? crT.filter(r => top <= r.p.tp && r.p.tp - top <= 2000).length / crT.length : 0;
+  const jet = U.P.reduce((b, p) => p.mw && (!b || p.mw.s > b.mw.s) ? p : b, null), cat = cr.filter(r => r.x.vs >= 5), tops = U.P.filter(p => p.et && p.et >= 20000), mt = tops.reduce((m, p) => !m || p.et > m.et ? p : m, null);
+  return { a, cr, top, strat, near, jet, cat, mt, isa: avg(r => r.x.isa), isaMx: cr.reduce((m, r) => Math.abs(r.x.isa) > Math.abs(m) ? r.x.isa : m, 0), comp: avg(r => r.x.comp), T: avg(r => r.x.t),
+    tpMin: tps.length ? Math.min(...tps.map(p => p.tp)) : null, tpMax: tps.length ? Math.max(...tps.map(p => p.tp)) : null, mar: crT.length ? Math.min(...crT.map(r => r.p.tp - top)) : null, est: U.P.some(p => p.tpE) }; }
+const uaSg = v => (v >= 0 ? "+" : "−") + Math.abs(Math.round(v)), uaHw = v => v >= 0 ? `${Math.round(v)} kt tailwind` : `${Math.round(-v)} kt headwind`;
+function uaSegs(L) { if (!L.length) return ""; const o = []; let s = L[0], q = L[0]; L.slice(1).forEach(r => { if (r.p.f - q.p.f > 1.5 / 23) { o.push([s, q]); s = r; } q = r; }); o.push([s, q]);
+  return o.map(([s, q]) => s === q ? `${fmt(s.p.along)} NM` : `${fmt(s.p.along)}–${fmt(q.p.along)} NM`).join(", "); }
+function uaCover(R) { routeUA(R).then(U => { if (!live(R)) return; const S = uaSum(R, U), j = S.jet;
+    const ch = [`<span class="chip ${Math.abs(S.isa) >= 10 ? "a" : "i"}">ISA ${uaSg(S.isa)}°C</span>`, j ? `<span class="chip ${j.mw.s >= 110 ? "a" : "i"}">Jet ${Math.round(j.mw.s)} kt</span>` : "",
+      `<span class="chip ${S.cat.length ? "a" : "g"}">${S.cat.length ? "CAT shear" : "No CAT shear"}</span>`, S.mt ? `<span class="chip ${S.mt.et >= S.top - 5000 ? "r" : "i"}">Tops ${flOf(S.mt.et)}</span>` : ""].join(" ");
+    const big = S.mar == null ? "—" : S.mar >= 0 ? `${fmt(Math.round(S.mar / 100) * 100)} ft` : `${Math.round(S.strat * 100)}%`;
+    const sm = S.mar == null ? "tropopause unknown" : S.mar >= 0 ? `under the tropopause` : `above the tropopause`;
+    const l2 = S.tpMin == null ? "" : S.mar >= 0 ? `Lowest tropopause ${flOf(S.top + S.mar)} · you're at ${flLbl(R.fl)}` : `Tropopause dips to ${flOf(S.tpMin)}, under your ${flLbl(R.fl)}`;
+    rtAns("rua", { t: "", c: S.mt && S.mt.et >= S.top - 5000 ? "r" : S.cat.length ? "a" : "i", h: `<div class="sunb"><div class="xbig">${big}<small>${sm}</small></div><div class="sbl">${esc(l2)}${S.est ? " (estimated)" : ""}</div><div style="margin-top:4px">${ch}</div></div>` }); })
+  .catch(() => { if (live(R)) rtAns("rua", { t: "Didn't load · tap for details", c: "n" }); }); }
+// side view on a canvas: shading by wind speed / ISA deviation / shear, tropopause, path, jet core, echo tops
+const UAW = [[50, "#cfe3f5"], [70, "#9cc6ea"], [90, "#5d9fd6"], [110, "#3a6fc0"], [130, "#6a4bb5"], [150, "#9b2f8f"]], UAV = [[3, "#f6e7a1"], [5, "#f0b25a"], [7, "#d4553a"]];
+const uaStep = (L, v) => { let c = null; L.forEach(([t, k]) => { if (v >= t) c = k; }); return c; };
+const uaIsaC = d => { const x = Math.max(-15, Math.min(15, d)) / 15; return Math.abs(x) < .13 ? null : x > 0 ? `rgba(200,70,50,${(.15 + .6 * x).toFixed(2)})` : `rgba(40,100,200,${(.15 - .6 * x).toFixed(2)})`; };
+const UAC = { wind: x => uaStep(UAW, x.spd), isa: x => uaIsaC(x.isa), cat: x => uaStep(UAV, x.vs) };
+function uaDraw(cv, R, U, mode, ks) { const w = cv.parentNode.clientWidth || 600, H = w < 560 ? 270 : 330, dp = window.devicePixelRatio || 1; cv.width = w * dp; cv.height = H * dp; cv.style.height = H + "px"; cv._w = w;
+  const x = cv.getContext("2d"); x.setTransform(dp, 0, 0, dp, 0, 0); x.clearRect(0, 0, w, H);
+  const S = uaSum(R, U), Y0 = 10000, Y1 = Math.min(53000, Math.max(45000, (S.tpMax || 0) + 4000, U.top + 6000)), Lm = 46, Rm = 10, T = 12, B = 26, pw = w - Lm - Rm, ph = H - T - B, P = U.P, N = P.length;
+  const X = d => Lm + d / R.dist * pw, Y = f => T + ph - (Math.max(Y0, Math.min(Y1, f)) - Y0) / (Y1 - Y0) * ph, cw = pw / (N - 1), nr = 60;
+  x.fillStyle = "#fff"; x.fillRect(Lm, T, pw, ph);
+  P.forEach(p => { for (let r = 0; r < nr; r++) { const f0 = Y0 + (Y1 - Y0) * r / nr, f1 = Y0 + (Y1 - Y0) * (r + 1) / nr, q = uaAt(p, (f0 + f1) / 2); if (!q) continue; const c = UAC[mode](q); if (!c) continue; x.fillStyle = c; x.fillRect(X(p.along) - cw / 2, Y(f1), cw + .7, Y(f0) - Y(f1) + .7); } });
+  x.font = "11px system-ui,-apple-system,sans-serif"; x.lineWidth = 1; x.strokeStyle = "rgba(20,50,79,.13)"; x.fillStyle = "#5b6b7c"; x.textAlign = "right";
+  for (let f = 10000; f <= Y1; f += 5000) { x.beginPath(); x.moveTo(Lm, Y(f)); x.lineTo(Lm + pw, Y(f)); x.stroke(); x.fillText(f >= 18000 ? flOf(f) : fmt(f / 1000) + "k", Lm - 5, Y(f) + 4); }
+  const st = [50, 100, 200, 250, 500, 1000, 2000].find(v => pw / (R.dist / v) >= 70) || 2000; x.textAlign = "center"; for (let d = st; d < R.dist; d += st) if (X(d) > Lm + 44 && X(d) < Lm + pw - 52) x.fillText(fmt(d), X(d), T + ph + 15);
+  x.textAlign = "left"; x.fillStyle = "#14324f"; x.font = "bold 11px system-ui,-apple-system,sans-serif"; x.fillText(R.dep.id, Lm, T + ph + 15); x.textAlign = "right"; x.fillText(R.dest.id, Lm + pw, T + ph + 15);
+  // echo tops (radar now)
+  P.forEach(p => { if (!p.et || p.et < 15000) return; x.fillStyle = "rgba(205,40,40,.5)"; x.fillRect(X(p.along) - cw * .35, Y(p.et), cw * .7, Y(Y0) - Y(p.et)); });
+  // tropopause
+  const tp = P.filter(p => p.tp != null); if (tp.length > 1) { x.setLineDash(U.gfs ? [9, 5] : [3, 4]); x.lineWidth = 3; x.strokeStyle = "#14324f"; x.beginPath(); tp.forEach((p, i) => i ? x.lineTo(X(p.along), Y(p.tp)) : x.moveTo(X(p.along), Y(p.tp))); x.stroke(); x.setLineDash([]);
+    const q = tp[Math.min(tp.length - 1, Math.round(tp.length * .1))]; x.font = "bold 12px system-ui,-apple-system,sans-serif"; x.fillStyle = "#14324f"; x.textAlign = "left"; x.fillText(`Tropopause ${flOf(q.tp)}${U.gfs ? "" : " (est.)"}`, Math.max(Lm + 4, X(q.along)), Y(q.tp) - 7); }
+  // path
+  x.lineWidth = 3; x.strokeStyle = "#d9822b"; x.beginPath(); for (let i = 0; i <= 120; i++) { const d = R.dist * i / 120; i ? x.lineTo(X(d), Y(U.alt(d))) : x.moveTo(X(d), Y(U.alt(d))); } x.stroke();
+  // jet core
+  const j = S.jet; if (j && j.mw.s >= 60) { const jx = X(j.along), jy = Y(j.mw.h); x.fillStyle = "#fff"; x.strokeStyle = "#14324f"; x.lineWidth = 2; x.beginPath(); x.arc(jx, jy, 6, 0, 7); x.fill(); x.stroke();
+    x.font = "bold 12px system-ui,-apple-system,sans-serif"; x.fillStyle = "#14324f"; const lab = `Jet ${Math.round(j.mw.s)} kt ${flOf(j.mw.h)}`, tw = x.measureText(lab).width, rt = jx + 10 + tw > Lm + pw; x.textAlign = rt ? "right" : "left"; const pY = Y(U.top), ly = Math.abs(jy - 8 - pY) < 16 || jy - 8 < T + 12 ? jy + 18 : jy - 8; x.fillText(lab, rt ? jx - 10 : jx + 10, ly); }
+  x.font = "11px system-ui,-apple-system,sans-serif"; x.fillStyle = "#5b6b7c"; x.textAlign = "left"; x.fillText("Stratosphere", Lm + 5, T + 13); x.fillText("Troposphere", Lm + pw * .22, Y(Y0) - 6);
+  if (ks != null && P[ks]) { const xx = X(P[ks].along); x.strokeStyle = "#14324f"; x.lineWidth = 1; x.beginPath(); x.moveTo(xx, T); x.lineTo(xx, T + ph); x.stroke(); }
+  cv._X = { Lm, pw }; }
+function uaKey(mode, U) { const L = mode === "wind" ? UAW.map(([s, c]) => [c, `${s}+ kt`]) : mode === "isa" ? [[-12, "−12°C"], [-6, "−6"], [6, "+6"], [12, "+12°C"]].map(([d, l]) => [uaIsaC(d), l]) : [[UAV[0][1], "3–5 kt/1,000 ft"], [UAV[1][1], "5+ moderate CAT likely"], [UAV[2][1], "7+"]];
+  return L.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join("") + `<span><i style="background:#14324f;height:3px"></i>Tropopause</span><span><i style="background:#d9822b;height:3px"></i>Your path</span>${U.tops ? `<span><i style="background:rgba(205,40,40,.5)"></i>Echo tops (radar ${hhmm(new Date(U.tops))})</span>` : ""}`; }
+function uaRead(R, U, k) { const p = U.P[k], q = uaAt(p, p.alt), m = p.mw; if (!q) return `<b>${fmt(p.along)} NM</b> · no model data at this point`;
+  return `<b>${fmt(p.along)} NM · ${hhmm(p.t)}</b> · ${p.alt >= 18000 ? flOf(p.alt) : fmt(Math.round(p.alt / 100) * 100) + " ft"}: wind ${KTW(q.dir, q.spd, null, 1)} (${uaHw(q.comp)}) · ISA ${uaSg(q.isa)}°C (${Math.round(q.t)}°C)`
+    + (p.tp != null ? ` · tropopause ${flOf(p.tp)}${p.tpE ? " est." : ""} (${p.tp >= p.alt ? fmt(Math.round((p.tp - p.alt) / 100) * 100) + " ft above you" : fmt(Math.round((p.alt - p.tp) / 100) * 100) + " ft below you"})` : "")
+    + ` · shear ${q.vs.toFixed(1)} kt/1,000 ft${m ? ` · max wind ${Math.round(m.s)} kt ${flOf(m.h)}` : ""}${p.et && p.et >= 15000 ? ` · echo top ${flOf(p.et)}` : ""}`; }
+async function openUA(R, b) { b.innerHTML = `<p class="meta">Loading the upper air along the route…</p>`; const U = await routeUA(R); if (box() !== b) return; const S = uaSum(R, U), j = S.jet;
+  const lv = S.mt && S.mt.et >= S.top - 5000 ? "r" : S.cat.length ? "a" : "i";
+  const head = S.mar == null ? "TROPOPAUSE UNKNOWN" : S.mar >= 0 ? `${fmt(Math.round(S.mar / 100) * 100)} FT UNDER THE TROPOPAUSE AT ${flLbl(R.fl)}` : `ABOVE THE TROPOPAUSE FOR ${Math.round(S.strat * 100)}% OF CRUISE AT ${flLbl(R.fl)}`;
+  const tasI = R.p.tas, mach = tasI / (38.967854 * Math.sqrt(isaFt(U.top) + 273.15)), tasA = mach * 38.967854 * Math.sqrt(S.T + 273.15);
+  const M = [[S.strat > 0 ? `${Math.round(S.strat * 100)}% of cruise above the tropopause` : "Under the tropopause all the way", S.strat > 0 ? "Above it the temperature stops falling, the air is usually smoother and cloud tops rarely reach. Where the tropopause slopes down over a strong jet, the bumps are close by (AC 00-30C §6.4)." : `Lowest ${S.mar != null ? flOf(S.top + S.mar) : "—"} while you cruise. ${S.near > 0 ? `Within 2,000 ft under it for ${Math.round(S.near * 100)}% of cruise, where jet-stream CAT is most common.` : "Good margin under it."}`],
+    [`ISA ${uaSg(S.isa)}°C average at ${flLbl(R.fl)} (extreme ${uaSg(S.isaMx)})`, `Your ${tasI} KTAS planning speed is about M${mach.toFixed(2)} on a standard day; at the forecast temperature the same Mach is about ${Math.round(tasA)} KTAS (about 1 kt per °C). Warmer than ISA also cuts thrust, so the highest level you can reach and hold comes down: check your FMS or AFM.`],
+    [j ? `Jet ${Math.round(j.mw.s)} kt at ${flOf(j.mw.h)}, ${fmt(j.along)} NM out` : "No jet core found", `${j ? `From ${String(Math.round(j.mw.d / 10) * 10 % 360).padStart(3, "0")}°. ` : ""}Average ${uaHw(S.comp)} at your level. ${j && j.mw.s >= 110 ? "Over 110 kt: AC 00-30C §6.7 calls that the usual threshold for jet-stream CAT, worst near the sloping tropopause above the core and on its poleward (cold) side." : "Under the 110 kt AC 00-30C threshold for jet-stream CAT."}`],
+    [S.cat.length ? `Moderate-CAT shear near ${uaSegs(S.cat)}` : "No moderate-CAT shear at your level", "Vertical wind shear of 5 kt per 1,000 ft or more makes moderate CAT likely (AC 00-30C §6.7.1). Model shear between standard levels is smoothed; GTG turbulence in Clouds & Icing and PIREPs outrank it."],
+    [S.mt ? `Echo tops to ${flOf(S.mt.et)} near ${fmt(S.mt.along)} NM` : U.tops ? "No echo tops at FL200+ within 20 NM" : "Echo tops not available", S.mt ? `Radar echo tops (NOAA MRMS, 18 dBZ) within 20 NM of the line, as of ${hhmm(new Date(U.tops))}. ${S.mt.et >= S.top - 5000 ? "Close to or above your level: plan to go around, not over." : "Well below your level."} This is radar now, not a forecast for when you pass; check convective SIGMETs.` : U.tops ? `Radar (NOAA MRMS, ${hhmm(new Date(U.tops))}) shows nothing tall near the line. Convective SIGMETs and PIREPs can still add tops later.` : "The layers job hasn't published radar echo tops yet (U.S. only)."]];
+  b.innerHTML = SB(lv, esc(head), `Tropopause ${S.tpMin != null ? `${flOf(S.tpMin)}${S.tpMax - S.tpMin >= 1000 ? " to " + flOf(S.tpMax) : ""}` : "unknown"}${S.est ? " (estimated)" : ""} · ISA ${uaSg(S.isa)}°C · ${uaHw(S.comp)} average${j ? ` · jet ${Math.round(j.mw.s)} kt` : ""}.`)
+    + `<div class="uabar"><span class="cfgseg" role="group" aria-label="Shading">${[["wind", "Wind"], ["isa", "ISA dev"], ["cat", "CAT shear"]].map(([m, t], i) => `<button type="button" data-uam="${m}" aria-pressed="${!i}">${t}</button>`).join("")}</span></div>`
+    + `<div class="uawrap"><canvas class="uacv" role="img" aria-label="Side view of the route: tropopause, your path, jet core and wind"></canvas></div><div class="xkey uakey"></div><div class="uard" aria-live="polite">Tap or drag on the side view to read any point.</div>`
+    + `<div class="uamn">${M.map(([t, p]) => `<div><b>${esc(t)}</b><p>${esc(p)}</p></div>`).join("")}</div>`
+    + `<details class="uatd"><summary>Every point</summary><div class="tw"><table class="tpt"><thead><tr><th>Along</th><th>Time</th><th>Tropopause</th><th>Jet core</th><th>At your altitude</th><th>ISA</th><th>Shear</th><th>Tops</th></tr></thead><tbody>${S.a.map(({ p, x: q }) => `<tr><td class="n">${fmt(p.along)} NM</td><td>${hhmm(p.t)}</td><td>${p.tp != null ? flOf(p.tp) : "—"}</td><td>${p.mw ? `${Math.round(p.mw.s)} kt ${flOf(p.mw.h)}` : "—"}</td><td>${q ? KTW(q.dir, q.spd, null, 1) : "—"}</td><td class="n">${q ? uaSg(q.isa) : "—"}</td><td class="n">${q ? q.vs.toFixed(1) : "—"}</td><td>${p.et && p.et >= 15000 ? flOf(p.et) : ""}</td></tr>`).join("")}</tbody></table></div></details>`
+    + `<div class="meta" style="margin-top:6px">Change the cruise level in the trip bar (now ${flLbl(R.fl)}).</div>`
+    + capNote(["Winds and temperatures: Open-Meteo model data (NOAA GFS and others) at 24 points on the great circle and 9 pressure levels (700 to 100 hPa), for the hour you'd pass each point. Altitudes are pressure altitudes (flight levels).",
+      U.gfs ? `Tropopause and jet core: NOAA GFS's own tropopause and maximum-wind fields (1° grid, every 3 h), from the airport-eval-layers job${U.gfsT ? `, nearest ${hhmm(new Date(U.gfsT))}` : ""}.` : "Tropopause: estimated from the model levels by the WMO lapse-rate rule (dotted line), because the layers job's GFS tropopause isn't available for your time. Expect it to be off by 1,000–2,000 ft.",
+      "ISA deviation is the forecast temperature minus the standard temperature at that pressure altitude. Shear is the wind change between the two standard levels around your altitude, per 1,000 ft. Climb and descent at about 300 ft per NM, like Clouds & Icing.",
+      "Echo tops: NOAA MRMS radar mosaic (18 dBZ echo tops, U.S. and southern Canada), the tallest within 20 NM of each point, from the layers job (hourly). Radar tops run higher than visual cloud tops.",
+      "Awareness only, not a weather briefing. AC 00-30C (Atmospheric Turbulence Avoidance) gives the 5 kt per 1,000 ft and 110 kt rules of thumb."]) + aw;
+  const cv = b.querySelector(".uacv"), key = b.querySelector(".uakey"), rd = b.querySelector(".uard"); let mode = "wind", ks = null;
+  const draw = () => { uaDraw(cv, R, U, mode, ks); key.innerHTML = uaKey(mode, U); }; draw();
+  b.querySelectorAll("[data-uam]").forEach(x => x.addEventListener("click", () => { mode = x.dataset.uam; b.querySelectorAll("[data-uam]").forEach(y => y.setAttribute("aria-pressed", y === x)); draw(); }));
+  const pick = e => { const r = cv.getBoundingClientRect(), X0 = cv._X; if (!X0) return; const d = Math.max(0, Math.min(1, (e.clientX - r.left - X0.Lm) / X0.pw)); ks = Math.round(d * (U.P.length - 1)); uaDraw(cv, R, U, mode, ks); rd.innerHTML = uaRead(R, U, ks); };
+  cv.addEventListener("pointerdown", pick); cv.addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "mouse") pick(e); });
+  const ro = new ResizeObserver(() => { if (!document.body.contains(cv)) return ro.disconnect(); if (Math.abs((cv.parentNode.clientWidth || 0) - (cv._w || 0)) > 2) uaDraw(cv, R, U, mode, ks); }); ro.observe(cv.parentNode); }
+// S1: color rails along the route at your altitude (opened Winds at Cruise tile)
+function uaRails(R, U) { const S = uaSum(R, U), cell = c => `<i style="background:${c || "transparent"}"></i>`;
+  const rows = [["Tropopause", r => r.p.tp == null ? "#eef1f4" : r.p.alt > r.p.tp ? "#5d9fd6" : r.p.tp - r.p.alt <= 2000 ? "#f0b25a" : "#d5dde5", S.mar == null ? "—" : S.strat > 0 ? `above ${Math.round(S.strat * 100)}%` : S.near > 0 ? `near ${Math.round(S.near * 100)}%` : "under it"],
+    ["ISA", r => r.x ? uaIsaC(r.x.isa) : "#eef1f4", `avg ${uaSg(S.isa)}°C`],
+    ["CAT shear", r => r.x ? uaStep(UAV, r.x.vs) : "#eef1f4", S.cat.length ? "5+ kt/1,000" : "none"]].concat(U.tops ? [["Storm tops", r => !r.p.et || r.p.et < 15000 ? null : r.p.et >= r.p.alt - 5000 ? "#d4553a" : r.p.et >= 25000 ? "#f0b25a" : "#f6e7a1", S.mt ? flOf(S.mt.et) : "none"]] : []);
+  return `<div class="wxsec" style="margin-top:12px">AT YOUR ALTITUDE · UPPER AIR</div>` + rows.map(([n, f, v]) => `<div class="uarl"><span>${n}</span><span class="uarb">${S.a.map(r => cell(f(r))).join("")}</span><span class="uarv">${esc(v)}</span></div>`).join("")
+    + `<div class="meta">Tropopause: blue above it, amber within 2,000 ft under it. ISA: red warm, blue cold. CAT: amber at 5+ kt per 1,000 ft. Tops: red within 5,000 ft of your altitude. Side view in Weather Aloft › Upper air.</div>`; }
+// M1: map layers from the layers job
+async function jetLayer(c) { const M = await wxMan(), P = M.ua; if (!P || !(P.hours || []).length) throw new Error("no ua"); const want = +(c.when || new Date());
+  const h = P.hours.reduce((b, x) => Math.abs(Date.parse(x.valid) - want) < Math.abs(Date.parse(b.valid) - want) ? x : b, P.hours[0]);
+  const G = L.imageOverlay(`${WXG_URL}/${h.png}`, P.bounds, { opacity: .65, interactive: false, attribution: "Jet stream: NOAA GFS" }); G.valid = h.valid; return G; }
+async function topsLayer() { const M = await wxMan(), T = M.tops; if (!T || !T.png) throw new Error("no tops");
+  const G = L.imageOverlay(`${WXG_URL}/${T.png}`, T.bounds, { opacity: .85, interactive: false, attribution: "Echo tops: NOAA MRMS" }); G.valid = T.time; return G; }
+const UA_KEY = { jet: [["#cfe3f5", "50"], ["#9cc6ea", "70"], ["#5d9fd6", "90"], ["#3a6fc0", "110"], ["#6a4bb5", "130"], ["#9b2f8f", "150+ kt"]], etop: [["#f3d38a", "FL200"], ["#e08a2b", "FL300"], ["#b3261e", "FL400"], ["#6e145a", "FL500+"]] };
 
 function openDtf(R, b) { const p = R.p, f = R.ete * p.burn, L = R.alts.map(a => ({ a, f: a.ete * p.burn })), af = L.length ? Math.max(...L.map(x => x.f)) : 0, rs = .75 * p.burn, tot = f + af + rs;
   b.innerHTML = SB("i", `${fmt(R.dist)} NM · ${durTxt(R.ete)} · ABOUT ${fmt(Math.round(f / 100) * 100)} LB`, `At ${p.tas} KTAS${R.W ? ` with a ${Math.round(R.comp) >= 0 ? Math.round(R.comp) + " kt tailwind" : -Math.round(R.comp) + " kt headwind"} on average` : " in still air (winds didn't load)"} and ${fmt(p.burn)} lb/h. Departs ${hhmm(R.etd)}, arrives ${hhmm(R.eta)}.`)
@@ -8253,6 +8397,8 @@ function layerDefs(ctx) { const R = ctx.R, D0 = [];
   (ctx.extra || []).forEach(x => D0.push(x));
   add("ice", "Weather", "Icing by altitude (NOAA IFI)", "d", "#3d8fd6", c => gridLayer(c, "ice"), "NOAA 3 km icing severity, drawn hourly by your airport-eval-layers job. Pick the altitude below");
   add("turb", "Weather", "Turbulence by altitude (NOAA GTG)", "d", "#e08a2b", c => gridLayer(c, "turb"), "NOAA 3 km turbulence (EDR), drawn hourly by your airport-eval-layers job. Pick the altitude below");
+  add("jet", "Weather", "Jet stream (GFS max wind)", "d", "#3a6fc0", c => jetLayer(c), "NOAA GFS maximum wind (the jet cores) with arrows, every 3 h, for the middle of your flight; made by your airport-eval-layers job");
+  add("etop", "Weather", "Storm echo tops (MRMS)", "d", "#b3261e", () => topsLayer(), "NOAA MRMS radar echo tops (18 dBZ), FL150 and up, latest hour; made by your airport-eval-layers job. U.S. only");
   add("cwa", "Weather", "CWAs (center weather advisories)", "w", "#b3261e", () => cwaLayer(), "AWC through your helper");
   add("isig", "Weather", "International SIGMETs", "w", "#7a1f6c", () => isigLayer(), "AWC through your helper");
   add("prog", "Weather", "Prog charts (WPC, 12–48 h)", "d", "#5b6b7a", () => progLayer(), "Surface forecast charts in a panel on the map");
@@ -8345,7 +8491,8 @@ async function mapUI(b, ctx) {
     bot.innerHTML = (r ? `<button type="button" class="pill${tm ? " on" : ""}" data-play>${tm ? "❚❚ Pause" : "▶ Loop last hour"}</button><div class="rfs" data-fr role="slider" tabindex="0" aria-label="Radar frame" aria-valuemin="0" aria-valuemax="${RDR_FR.length - 1}" aria-valuenow="${LY.radar.ix}" aria-valuetext="${hhmm(rdrTime(LY.radar.ix))}">${RDR_FR.map((_, i) => `<i${i === LY.radar.ix ? ' class="on"' : ""}></i>`).join("")}</div>` : "")
       + (g && LY.gair.times && LY.gair.times.length ? `<span class="lb" style="font-weight:800;color:var(--mute)">G-AIRMET</span><select data-ga style="font:inherit;font-size:0.75rem">${LY.gair.times.map(t => `<option value="${t}"${t === LY.gair.pick ? " selected" : ""}>${hhmm(new Date(t))}</option>`).join("")}</select>` : "")
       + ["ice", "turb"].map(k => { const l = LY[k]; if (!l || !map.hasLayer(l) || !l.P) return ""; return `<span class="lb" style="font-weight:800;color:var(--mute)">${WXG_LBL[k]}</span><select data-gb="${k}" style="font:inherit;font-size:0.75rem">${l.P.bands.map((b, i) => `<option value="${i}"${i === l.bi ? " selected" : ""}>${esc(b)}</option>`).join("")}</select><select data-gh="${k}" style="font:inherit;font-size:0.75rem">${l.P.hours.map((h, i) => `<option value="${i}"${i === l.hi ? " selected" : ""}>${hhmm(new Date(h.valid))}</option>`).join("")}</select><span class="wxgk">${WXG_KEY[k].map(([c, t]) => `<i style="background:${c}"></i>${t}`).join(" ")}</span>`; }).join("")
-      + (!r && !g && !["ice", "turb"].some(k => LY[k] && map.hasLayer(LY[k])) ? `<span class="meta">Turn on Radar for the loop.</span>` : "");
+      + ["jet", "etop"].map(k => { const l = LY[k]; if (!l || !map.hasLayer(l)) return ""; return `<span class="lb" style="font-weight:800;color:var(--mute)">${k === "jet" ? "JET" : "ECHO TOPS"} ${l.valid ? hhmm(new Date(l.valid)) : ""}</span><span class="wxgk">${UA_KEY[k].map(([c, t]) => `<i style="background:${c}"></i>${t}`).join(" ")}</span>`; }).join("")
+      + (!r && !g && !["ice", "turb", "jet", "etop"].some(k => LY[k] && map.hasLayer(LY[k])) ? `<span class="meta">Turn on Radar for the loop.</span>` : "");
     const p = bot.querySelector("[data-play]"); if (p) p.addEventListener("click", () => tm ? loopStop() : loopPlay());
     const f = bot.querySelector("[data-fr]"); if (f) { f._set = i => { i = Math.max(0, Math.min(RDR_FR.length - 1, i)); if (tm) { clearInterval(tm); tm = null; const pb = bot.querySelector("[data-play]"); if (pb) { pb.classList.remove("on"); pb.textContent = "▶ Loop last hour"; } } if (LY.radar) LY.radar.setFrame(i); }; f._at = x => { const r = (bot.querySelector("[data-fr]") || f).getBoundingClientRect(); if (!r.width) return LY.radar ? LY.radar.ix : 0; return Math.floor((x - r.left) / r.width * RDR_FR.length); };
       f.addEventListener("click", e => f._set(f._at(e.clientX))); f.addEventListener("keydown", e => { const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (k && LY.radar) { e.preventDefault(); f._set(LY.radar.ix + k); } }); }
