@@ -11390,6 +11390,37 @@ document.head.insertAdjacentHTML("beforeend", `<style id="dspcss">
 setTimeout(() => { dBtnPlace(); dLegsSync(); wlBtnBadge(); if (DSP.join) { DSP.view = "join"; dOpen("join"); dDo("/d/peek", { code: DSP.join.code }, r => { DSP.join.peek = r; dDraw(true); }); } if (DSP.k) { dRefresh(); setTimeout(() => dSubSync(), 6000); } }, 900);
 setInterval(() => { if (DSP.k && document.visibilityState === "visible") dRefresh(); }, 3 * 6e4);
 document.addEventListener("visibilitychange", () => { if (DSP.k && document.visibilityState === "visible") dRefresh(); });
+// ---- Home Screen icon badge: red number on the app icon (Steven picked B2 "Needs you", 2026-12-12) ----
+// Works only where the browser has the Badging API: iPhone/iPad Home Screen app (iOS 16.4+, alerts allowed), installed Chrome/Edge apps.
+// localStorage "iconBadge" = need (default) | all | wl | off. "bdgSeen" = { watchKey: "a"|"r" } Watch List alerts already looked at.
+// need: Dispatch trips to accept/confirm + Watch List / parked airports alerting that you haven't opened in My Trips. all: every alert, cleared on open. wl: airports alerting now.
+// sw.js adds one per new alert while the page is closed; the page sends it the exact count and the tags already counted (a new alert for an airport already seen counts again).
+const BDG = { t: 0 }, BDG_M = ["need", "all", "wl", "off"];
+const bdgMode = () => { const m = localStorage.getItem("iconBadge"); return BDG_M.includes(m) ? m : "need"; };
+const bdgSeenGet = () => { try { return JSON.parse(localStorage.getItem("bdgSeen") || "{}") || {}; } catch (e) { return {}; } };
+function bdgNow() { const W = wlGet(), ST = window.TLREADY ? tlStops() : [], S = bdgSeenGet(), wlOpenNow = (() => { const p = document.getElementById("wlp"); return !!(p && !p.hidden); })();
+  const K = [...W.L.map(l => [l, l]), ...ST.map(s => ["st:" + s.l + "@" + s.a, s.l + "@" + Math.round(s.a / 6e4)])], A = []; let ch = 0;
+  K.forEach(([k, tg]) => { const v = WL[k]; if (v === "r" || v === "a") { if (wlOpenNow && S[k] !== "r" && S[k] !== v) { S[k] = v; ch = 1; }
+      const unseen = !S[k] || (S[k] === "a" && v === "r"); A.push({ k, unseen, tg: "wl-" + tg }); }
+    else if (v && S[k]) { delete S[k]; ch = 1; } });
+  Object.keys(S).forEach(k => { if (!K.some(x => x[0] === k)) { delete S[k]; ch = 1; } });
+  if (ch) try { localStorage.setItem("bdgSeen", JSON.stringify(S)); } catch (e) {}
+  let D = []; try { if (DSP.k) D = dMine().filter(x => ["sent", "seen", "chg"].includes(x.s.st) && x.T.st === "sent"); } catch (e) {}
+  return { A, D }; }
+function bdgUpd() { const m = bdgMode(), N = bdgNow();
+  const n = m === "need" ? N.A.filter(a => a.unseen).length + N.D.length : m === "wl" ? N.A.length : 0;
+  try { if ("setAppBadge" in navigator) { if (n) navigator.setAppBadge(n).catch(() => {}); else navigator.clearAppBadge().catch(() => {}); } } catch (e) {}
+  try { if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => { const w = r && (r.active || r.waiting); if (w) w.postMessage({ bdg: { m, n, t: m === "all" ? [] : m === "wl" ? N.A.map(a => a.tg) : N.A.filter(a => a.unseen).map(a => a.tg).concat(N.D.map(x => "d-" + x.T.id)) } }); }).catch(() => {}); } catch (e) {} }
+const bdgSoon = () => { clearTimeout(BDG.t); BDG.t = setTimeout(bdgUpd, 400); };
+{ const u = wlBtnUpd; wlBtnUpd = function () { const r = u.apply(this, arguments); bdgSoon(); return r; }; const b = wlBtnBadge; wlBtnBadge = function () { const r = b.apply(this, arguments); bdgSoon(); return r; };
+  const o = wlOpen; wlOpen = function () { const r = o.apply(this, arguments); bdgSoon(); return r; }; }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") bdgSoon(); });
+setTimeout(bdgUpd, 2500);
+const BDG_TXT = { need: "Dispatch trips waiting for you to accept, plus Watch List and parked-airplane alerts you haven't opened in My Trips. Each drops off once you've seen it.", all: "Every alert adds one. Clears when you open the page.", wl: "Watch List and parked-airplane airports alerting now. Drops when the weather clears.", off: "No number. Alerts still arrive as usual." };
+CFG_SECTIONS.push({ id: "bdg", title: "Icon badge", grp: "you",
+  html: () => `<div class="bdgrow"><span class="bdgl">Number on the Home Screen icon</span><div class="bdgseg" role="group" aria-label="Icon badge">${[["need", "Needs you"], ["all", "Everything"], ["wl", "Watch List"], ["off", "Off"]].map(([v, l]) => `<button type="button" data-bdg="${v}" aria-pressed="${bdgMode() === v}">${l}</button>`).join("")}</div><div class="meta" data-bdgtxt>${BDG_TXT[bdgMode()]}</div><div class="meta">Shows on the Home Screen app with alerts on (iPhone and iPad, iOS 16.4 or later).</div></div>`,
+  wire: P => { if (!P) return; P.addEventListener("click", e => { const b = e.target.closest("[data-bdg]"); if (!b) return; try { localStorage.setItem("iconBadge", b.dataset.bdg); } catch (x) {} P.querySelectorAll("[data-bdg]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); const t = P.querySelector("[data-bdgtxt]"); if (t) t.textContent = BDG_TXT[b.dataset.bdg]; bdgUpd(); }); } });
+document.head.insertAdjacentHTML("beforeend", `<style id="bdgcss">.bdgrow{display:grid;gap:6px}.bdgl{font-weight:700}.bdgseg{display:flex;border:1.5px solid var(--navy);border-radius:8px;overflow:hidden;max-width:420px}.bdgseg button{flex:1 1 0;font:inherit;font-size:.7812rem;font-weight:700;border:0;background:#fff;color:var(--navy);padding:8px 4px;min-height:36px;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}.bdgseg button+button{border-left:1px solid var(--navy)}.bdgseg button[aria-pressed="true"]{background:var(--navy);color:#fff}@media (prefers-reduced-motion:reduce){.bdgseg button{transition:none}}</style>`);
 { const q = new URLSearchParams(location.search).get("dsp"); if (q && /^[a-z0-9]{8,20}$/.test(q)) { try { const u = new URL(location.href); u.searchParams.delete("dsp"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) {}
   setTimeout(async () => { await dRefresh(); if (dIsD()) dOpen("edit", q); else { try { WL.lid = null; WL.tile = null; wlOpen(); } catch (e) {} } }, 1500); } }
 { const hp = hbarPlace; hbarPlace = function () { hp.apply(this, arguments); dBtnPlace(); }; }
