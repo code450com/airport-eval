@@ -1260,6 +1260,40 @@ def add_trauma():
         f.write("window.G5T=" + json.dumps({"src": src, "at": datetime.date.today().isoformat(), "h": out}, separators=(",", ":")) + ";\n")
     print(f"trauma.js: {len(out)} Level I/II trauma centers ({src})")
 
+# Stroke centers (2026-12-12, Steven): CDC Atlas of Heart Disease and Stroke overlay layers (certifications from The Joint Commission,
+# DNV, ACHC and state programs, 2022). Layer 11 Comprehensive, 12 Thrombectomy-capable / Primary Plus, 13 Primary, 14 Acute Stroke Ready.
+STROKE_URL = "https://onemap.cdc.gov/onemapservices/rest/services/NCCDPHP/CDC_hospitals/MapServer"
+STROKE_LAYERS = [(11, 1), (12, 2), (13, 3), (14, 4)]
+
+def add_stroke():
+    seen, out, yr = {}, [], set()
+    for lid, lv in STROKE_LAYERS:
+        off = 0
+        while True:
+            q = urllib.parse.urlencode({"where": "1=1", "outFields": "Year,Certifier,CertificationProgram,Site_Name,City,State,LAT,LONG",
+                                        "returnGeometry": "true", "outSR": "4326", "f": "json", "resultOffset": off, "resultRecordCount": 1000})
+            j = json.loads(get4(f"{STROKE_URL}/{lid}/query?{q}").decode("utf-8", "ignore"))
+            if j.get("error"): raise ValueError(f"layer {lid}: ArcGIS error {j['error']}")
+            F = j.get("features", [])
+            for f in F:
+                a, g = {str(k).upper(): v for k, v in (f.get("attributes") or {}).items()}, f.get("geometry") or {}
+                y, x = g.get("y", a.get("LAT")), g.get("x", a.get("LONG"))
+                try: y, x = float(y), float(x)
+                except (TypeError, ValueError): continue
+                if a.get("YEAR"): yr.add(str(a["YEAR"]))
+                k = (round(y, 3), round(x, 3))
+                if k in seen and out[seen[k]][2] <= lv: continue  # same site on two lists: keep the higher level
+                row = [round(y, 4), round(x, 4), lv, str(a.get("SITE_NAME") or "").strip().title(), str(a.get("CITY") or "").strip().title(), str(a.get("STATE") or "").strip(), str(a.get("CERTIFIER") or "").strip()]
+                if k in seen: out[seen[k]] = row
+                else: seen[k] = len(out); out.append(row)
+            if len(F) < 1000 and not j.get("exceededTransferLimit"): break
+            off += len(F) or 1000
+    if len(out) < 200: raise ValueError(f"only {len(out)} stroke centers; keeping the old file")
+    with open(os.path.join(HERE, "stroke.js"), "w") as f:
+        f.write("window.G5S=" + json.dumps({"src": "CDC Atlas of Heart Disease and Stroke (certifications from The Joint Commission, DNV, ACHC and state programs)",
+                                            "yr": "/".join(sorted(yr)) or "2022", "at": datetime.date.today().isoformat(), "h": out}, separators=(",", ":")) + ";\n")
+    print(f"stroke.js: {len(out)} certified stroke centers")
+
 if __name__ == "__main__":
     if "--zip" in sys.argv:
         zp = sys.argv[sys.argv.index("--zip") + 1]
@@ -1289,6 +1323,8 @@ if __name__ == "__main__":
     except Exception as e: print("enroute.js not rebuilt:", e)
     try: add_trauma()
     except Exception as e: print("trauma.js not rebuilt:", e)
+    try: add_stroke()
+    except Exception as e: print("stroke.js not rebuilt:", e)
     try: add_prefroutes()
     except Exception as e: print("routes/ not rebuilt:", e)
     try: add_events(data["apts"])
