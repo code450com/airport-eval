@@ -31,14 +31,18 @@ html.bootin .wrap > :not(.ttl):not(#bootsk) { animation: bootin .22s ease-out bo
 @keyframes bootsh { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { #bootsk i, html.bootin .wrap > * { animation: none; } #bootsk { transition: none; } }
 html:not(.boot):not(.bootin) #bootsk { display: none; }
-#ldbar { position: fixed; left: 0; top: 0; right: 0; height: 3px; z-index: 5000; pointer-events: none; opacity: 0; transition: opacity .3s ease; }
-#ldbar.on { opacity: 1; } #ldbar i { display: block; height: 100%; width: 0; background: #d9822b; border-radius: 0 3px 3px 0; transition: width .45s ease; }
+#ldbar { position: fixed; left: 0; top: 0; right: 0; height: 36px; z-index: 5000; pointer-events: none; opacity: 0; transition: opacity .35s ease; overflow: hidden; }
+#ldbar.on { opacity: 1; } #ldbar i { position: absolute; left: 0; top: 8px; width: 100%; height: 3px; transform-origin: 0 0; transform: scaleX(0); background: linear-gradient(90deg, rgba(217,130,43,0) 0, rgba(217,130,43,.35) 30%, #d9822b 100%); border-radius: 0 3px 3px 0; will-change: transform; }
+/* J1 + hold (Steven, 2026-12-12): the logo jet, filled in, flies the front of the bar; stalls fly a right-hand racetrack hold */
+#ldbar .ldjet { position: absolute; left: 0; top: 0; width: 18px; height: 17px; background: #14324f; -webkit-mask: var(--aejet) center / contain no-repeat; mask: var(--aejet) center / contain no-repeat; will-change: transform; }
+#ldbar svg { position: absolute; inset: 0; width: 100%; height: 100%; color: #14324f; opacity: 0; transition: opacity .4s ease; } #ldbar svg.on { opacity: .4; }
+:root { --aejet: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABdCAYAAABafGNLAAAJbUlEQVR4nO2dXaxcVRXH/2tm7qUptKigJCJaExBLNKQxxCoJiVrlQ3lsGhMjJIbEwJMaEhUfjAbjxwtEo4lRMCWCWl7USBvTCG1Dan1QEiJpBYxSShAUqUo/7sf8fNhrcfY9d2bu3Nu595yZe/7J5JyZs8+Zfdbae33vc0yrBKBlZl3gQ5J2SXpFUts/e8zsSLntavVlXQIwoA1cAhxiIWaAB4Hbgcuq7uvEArDYArcAjzgD5jNmdIEveZupqvs8cQgm+P55wD4n/FlgLmPEVm/Trq63EwzgPN9uAU77LOg6E+aAp/1YG2hV3d+JBNDx7fd91McMmPXtT/14I4pWAyFegA+UGJAz4aveplNpZycRrmhbwCbgKRdBoZBjvwu8y9tPvD5YU1lrZqSN/VfSAUkmiTjs266k/WGeNvpgxPAZYMA7gZezUV8WRfd5+0YfjBoxqikctFwX5Ey429s1+mCUADo+C3aSvOLZEgPCPH0NeE+cU3W/JwrOAAP+6kSfLzEhRNOLwHv9nIYJowKFSXpPHzGUM+UfGRMapTwKUDhlO3ykl8VQYC5jwnYaT3l0yMTQHwbMAkh6AuBOP68RRaNAJoY+DpwZMAtCKT8HXEMyZSfeSVtTACdKcr8XEwBeBTY7E8ZeFFV+AySTtCXpYf9pvk9T82MXSrrXM2hGFu5usAJQKOPrXQz10wOBEFP3+3nthgnnAIqsWYtk6eTiph9CKd+fndswYaVwMdQG7i6N8mGYcF+cX/V9jC2yWXAxKUDXHWIWhGV0mkKMVa7TlotadNjMAKbM7J+Sfq6kcOeWOs23bUm7gWnfb7ASUPgEHyOZov3M0TJCXN3h509XeydjCgqveCPwLyfqMEzokvTBSeAjfq1mJqwEwBTJornLiT+MMg4mQNIHO/xa48EEv+F29qnMnKNI1Fw6JOFzRPj6NHCFX2c8mFBGVUwgiaAOsAHYT2HpDIto+2uKpE8tDI2+AO4ADgCPAp8HNvvvVTEhlPG1TsylzNF+TPjlWDAB+F7pBg6TCmorE0dOuBawt0TUYRFO2q+AaWdCLT3llqQzSkGus/7ZLulqM5uXVFnc3YNtL/lXBrXtgSlJs5JulvSQpI2qic9TRkvp5kzJiZlSYsbXgEvNbHY1Rg5FgVaUqHRIFtAUhQhqS/qxn7ISZdpWupf3SeqY2Tx1LHEBrihN8ZC5/yaVlK84+UFh28dagWWnE12MrEQMQeFH/JaiOLhWosiADZL2S7pWacS0labvlKSbzGwvKUwwO+xF/SbbZtYznOBMuFrSjKTnJX1a0mY/fEjSM5Iul/R7Se+XdDDr23IR5z0q6Vu+navLipwIgn1F0tdVED4694Skm83sBVawjAjYpETkN0j6sKQb/T+3StqmRJwzkjaVTj2lJLeP+f4279NK5fickj47JekC7wNeKlktXDxcRkr19Zq+R4G3U2SuhrnmJuA7wN+BP5ISLYMwS7JcZpZody6YIS0K2eV9rEdiH1dMwAMsLg8JgvwibzvgWhEWvq0HASK0MEvhtfYKO+e/LycotxRyp+66Ye5nLdBSIW72qLCGAmHO7QS+7FbRoE6Hwm4pTfsZvz7+W8c/Lf+v+OTIf29pdOZj/A+Svg1s9Pup1DzNHZSLJD0l6c0qTFNpYfn4u83sGD30AWAhU4FPSXpAhU6pE0IpH5J0g5md8pnb1eLBcE5wX2ppZKLjQXpXqc379H0GeAelkhCKjNZ20orHx7Lz6oi4v4PABaMkeomuEejs0Mf8fT0h7ouqb5L0G/W2OMKS2G1mtwDTZjZDocyukfS4RjyKVhExE56V9KIKp/RcrvW4pMd8/z9mdiBvRBLP3dz6stJB/CLb1dvunpE0LemTZvYzoBO2PikZst/bhJyvO87FtB0Gf1Kqd/qLpN+Z2StxIGZEboqZu+t7lRjQCx0lxnwTeELSMdJSoqskXanEwFDC44AwQkbpD8S12kr+yzb/fgL4rqQfSno1ZsGCGeAMuFLSUfUfHaGgX5P0spIH+6YB7dcz5lUwJAb7C0pS4rCk20L5WtpwkaSfLHHRWFh3vn+kwsxssBC5CO/6563+fYukZ4Mr5kp4i5L4WYqgll0w7PXcdG2wGOHTzCuZ521JFwaRIZmVf1MKgAWB+yF3rILLDfEHo6tkSbYlbVDyj042OmB1MZwOcAQzdvm2l2UQFsPzkm5Qila+TYUVdI+3GadqhNW0gnI6nJC0yArKGRBi6MYBF59T8gO+aGZH3Q84Luk4MKeihj/0Qt1RDz/APeF594S3q/coDuLvdies7AmfUuL+uJQGVuoJL8hFsP5iQRGWrj4WxPqMhraUrL0dVUdDO5JC/HxQi4kvJdEzJekuJ37P/LCXmE8r3eD5fh4qbqwOZmo+mL4QxO+Xu14LdJSSKEja6R3M64FiBO8xs2/0I36GrjOzq8U1ReG4SUVCJpDv02N/FIoSFbGqXWZ2uGrip16lnPAbSWUoOSYxJ3yGmuWEQ3lGHiC0+aRXRbRUistXhagLOqiUUAkGxHYS6oKC+LWsC4rKuJj63Wy6zgC3Mt6VcXHOfmpaGSeSrM5XowQzHvbjIw8rsERtKMWy1etKA2MlxH+S9MBYoyZyP0dHRXw/AkdTko5I+qx3eLjM/jLgsjeXvwtEFck6mQc+4z8tt1I7zN8ZSXea2VnqYPH0QEcpNJoHjo5Iut7MTpI5V2sNkqh6i39drtiYVQqJ/MjM9rFMHbamoP8KmUqCaYx2hcxGBoQBaouqOgyjXSNW5b0MDZpVkpWiUxt7OKENSNKtKkIXwyjfSJGeUXIcn8YzfKvV0YkDzUr5agHNsyIqBcU6hVg2O0xgbo7ifTTT1KDefyxB87ygytEmiaDPSbpYRWJ/EKLG5iHp9bKaOhkU44Fs9DfPjKsCmfhonppYBSieC3FvaXT3QjCnIf6oQfPk3LUH2bOjlcpi5vr0KcLLxyV9VNL/5BXda9TVyQTN09OrAzTvD5AqfB6QiozYJ9S/cCtqVF9SqmJ7kubVt6NBJn6ad8isNWjeolQtoHmPWGWgeZNetaCw/X/QY/THOoTnSM8wmiiLp3LQvE21WmSjv3mfcBWA5o3alYHmnfLVgCxcTCqS3eej/WxJBG31No3cHxUosl1GegjsI5m1E+iSVlZaI3pGCIo1AZdQOFyBqGS4HX91+XrFaloa8QCoqyT9WWnlS1Rh7zGzI9GQdRxg+z+OnOcdQRgkFwAAAABJRU5ErkJggg==); }
 .ldl { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; vertical-align: top; color: #6b7785; font-size: .8125rem; line-height: 1.2; white-space: nowrap; }
 .ldsp { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #d4dbe3; border-top-color: #14324f; animation: ldsp .8s linear infinite; }
 @keyframes ldsp { to { transform: rotate(360deg); } }
 i.dot.ld { border-color: #14324f; animation: ldpl 1s ease-in-out infinite; } @keyframes ldpl { 50% { background: #9fb6cc; } }
 .ldf { color: #8a2a1f; font-size: .8125rem; font-weight: 700; } .ldr { color: #14324f; text-decoration: underline; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .ldsp, i.dot.ld { animation: none; } #ldbar, #ldbar i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ldsp, i.dot.ld { animation: none; } #ldbar, #ldbar svg { transition: none; } }
 /* Desktop arrows wherever a swipe works (Steven 2026-12-12, A1 style) */
 .swar{display:none}@media (hover:hover) and (pointer:fine){.swar{display:grid;place-items:center;position:absolute;z-index:6;top:50%;width:30px;height:30px;margin-top:-15px;border-radius:50%;cursor:pointer;color:var(--navy);border:1px solid rgba(20,50,79,.2);background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.82));box-shadow:0 3px 10px rgba(20,50,79,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease,background-color .15s,border-color .15s}.swar svg{width:13px;height:13px}.swar:hover{background:#fff;border-color:rgba(20,50,79,.42)}
 .swar.p{left:6px;transform:translateX(-4px)}.swar.n{right:6px;transform:translateX(4px)}
@@ -6230,13 +6234,42 @@ function faceStart() { faceEnd(); FACE.open = true; FACE.cap = setTimeout(faceEn
 function faceEnd() { clearTimeout(FACE.cap); FACE.open = false; const W = FACE.wait; FACE.wait = []; W.forEach(r => r()); }
 const faceReady = () => FACE.open ? new Promise(r => FACE.wait.push(r)) : Promise.resolve();
 const faceCheck = () => { if (FACE.open && ![...LDS.on.keys()].some(k => !FACE.sec.has(k))) faceEnd(); };
-function ldBar() { LDS.q = 0; faceCheck(); let b = document.getElementById("ldbar"); const n = LDS.on.size;
-  if (!b) { if (!n) return; document.body.insertAdjacentHTML("beforeend", '<div id="ldbar" role="progressbar" aria-label="Loading airport data"><i></i></div>'); b = document.getElementById("ldbar"); }
-  const i = b.firstElementChild;
-  if (n) { clearTimeout(LDS.hide); if (!b.classList.contains("on")) { LDS.peak = 0; i.style.transition = "none"; i.style.width = "6%"; void i.offsetWidth; i.style.transition = ""; b.classList.add("on"); }
-    LDS.peak = Math.max(LDS.peak, n); i.style.width = (6 + 88 * (1 - n / LDS.peak)) + "%"; b.setAttribute("aria-valuenow", Math.round(100 * (1 - n / LDS.peak)));
+function ldBar() { LDS.q = 0; faceCheck(); let b = document.getElementById("ldbar"); const n = LDS.on.size, J = LDJ;
+  if (!b) { if (!n) return; document.body.insertAdjacentHTML("beforeend", '<div id="ldbar" role="progressbar" aria-label="Loading airport data"><svg aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 3"/></svg><i></i><b class="ldjet"></b></div>'); b = document.getElementById("ldbar"); }
+  if (n) { clearTimeout(LDS.hide); if (!b.classList.contains("on") || J.done) { LDS.peak = 0; Object.assign(J, { x: .06, tgt: .06, g: .06, fly: 0, done: false, hold: null, step: performance.now() }); ldHoldOff(b); b.classList.add("on"); }
+    LDS.peak = Math.max(LDS.peak, n); const t = .06 + .88 * (1 - n / LDS.peak); if (t > J.tgt + 1e-4) { J.tgt = t; J.step = performance.now(); }
+    b.setAttribute("aria-valuenow", Math.round(100 * (1 - n / LDS.peak))); ldJetGo();
     if (!LDS.t) LDS.t = setInterval(ldStale, 1000); }
-  else if (b.classList.contains("on")) { i.style.width = "100%"; clearTimeout(LDS.hide); LDS.hide = setTimeout(() => b.classList.remove("on"), 320); clearInterval(LDS.t); LDS.t = 0; } }
+  else if (b.classList.contains("on") && !J.done) { J.tgt = 1; J.done = true; J.step = performance.now(); clearInterval(LDS.t); LDS.t = 0; ldJetGo(); } }
+// The jet eases toward the real progress (never jumps), creeps a little so it never sits dead still, and after ~1 s with nothing
+// new it flies a right-hand racetrack hold where its contrail ends; it leaves the hold at the fix once more data is in. Done: it
+// flies off the right edge and the bar fades. Reduced motion: no flying or holding; the jet stays parked and the bar fills.
+const LDJ = { x: 0, tgt: 0, g: 0, fly: 0, done: false, hold: null, step: 0, raf: 0, last: 0 };
+const ldRM = matchMedia("(prefers-reduced-motion: reduce)");
+function ldJetGo() { if (!LDJ.raf) { LDJ.last = performance.now(); LDJ.raf = requestAnimationFrame(ldJet); } }
+function ldHoldOff(b) { const h = b.querySelector("svg"); if (h) h.classList.remove("on"); }
+function ldJet(now) { const J = LDJ, b = document.getElementById("ldbar"); J.raf = 0; if (!b || !b.classList.contains("on")) return;
+  const dt = Math.min(.05, (now - J.last) / 1000); J.last = now; const RM = ldRM.matches, w = b.clientWidth || innerWidth, bar = b.querySelector("i"), jet = b.querySelector(".ldjet");
+  const cy = 9.5, r = 5, v = 44; let X, Y, A = 0;
+  if (RM) { J.x = J.tgt; J.hold = null; }
+  else if (!J.hold) { const cap = J.done ? 1 : Math.min(J.tgt + .035, .94); J.g = Math.min(cap, Math.max(J.g, J.tgt) + (J.done ? 0 : .006 * dt));
+    J.x += (Math.max(J.tgt, J.g) - J.x) * (1 - Math.exp(-dt / .38));
+    if (!J.done && now - J.step > 1000) { const ax = J.x * w - 2, L = Math.max(14, Math.min(40, ax - 10));
+      J.hold = { ax, L, s: 0, P: 2 * L + 2 * Math.PI * r, leave: false }; const h = b.querySelector("svg");
+      h.firstElementChild.setAttribute("d", `M${ax},${cy} A${r},${r} 0 0 1 ${ax},${cy + 2 * r} L${ax - L},${cy + 2 * r} A${r},${r} 0 0 1 ${ax - L},${cy} Z`); h.classList.add("on"); } }
+  if (J.hold) { const h = J.hold, L = h.L, q = Math.PI * r; h.s += v * dt; if (J.tgt > J.x + .004 || J.done) h.leave = true;
+    if (h.leave && h.s >= h.P) { J.hold = null; ldHoldOff(b); J.step = now; X = h.ax; Y = cy; }
+    else { const u = h.s % h.P;
+      if (u < q) { const t = u / r; X = h.ax + r * Math.sin(t); Y = cy + r - r * Math.cos(t); A = t * 180 / Math.PI; }
+      else if (u < q + L) { X = h.ax - (u - q); Y = cy + 2 * r; A = 180; }
+      else if (u < 2 * q + L) { const t = (u - q - L) / r; X = h.ax - L - r * Math.sin(t); Y = cy + r + r * Math.cos(t); A = 180 + t * 180 / Math.PI; }
+      else { X = h.ax - L + (u - 2 * q - L); Y = cy; }
+      bar.style.transform = `scaleX(${((h.ax + 2) / w).toFixed(4)})`; } }
+  if (!J.hold) { const p = Math.min(1, J.x); bar.style.transform = `scaleX(${p.toFixed(4)})`;
+    if (J.done && p > .985 && !RM) J.fly += dt; X = p * w - 2 + 520 * J.fly * J.fly; Y = cy; }
+  jet.style.transform = RM ? "translate3d(4px,2px,0)" : `translate3d(${(X - 9).toFixed(2)}px,${(Y - 8.5).toFixed(2)}px,0) rotate(${A.toFixed(1)}deg)`;
+  if (J.done && (RM ? J.x >= 1 : J.fly > .55)) { clearTimeout(LDS.hide); LDS.hide = setTimeout(() => b.classList.remove("on"), RM ? 320 : 0); return; }
+  J.raf = requestAnimationFrame(ldJet); }
 function ldStale() { const now = Date.now(); [...LDS.on].forEach(([k, t0]) => { if (now - t0 < 20000) return;
   const el = document.getElementById("ans-" + k); if (el) el.innerHTML = `<span class="ldf">Didn't load · <span class="ldr" role="button" tabindex="0" data-ldretry="${k}">Try again</span></span>`;
   const d = document.querySelector(`[data-check="${k}"] .dot`); if (d) d.className = "dot"; ldTrack(k, false); }); }
