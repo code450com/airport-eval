@@ -608,11 +608,11 @@ tr.apnrow td { background: #fffaf0; } tr.apnrow.r td { background: #fff3f2; } .a
 .mnch { display: inline-flex; align-items: center; gap: 6px; } .mnsv { flex: none; vertical-align: middle; } .mnph { white-space: nowrap; } .mnph .mnsv { vertical-align: -3px; }
 .mnpic { display: flex; align-items: center; gap: 14px; } .mnpic b { display: block; font-size: 1.1875rem; color: var(--navy); } .mnpic span { font-size: 0.7812rem; color: var(--mute); }
 .sbl { font-size: 0.7812rem; font-weight: 500; color: var(--mute); line-height: 1.35; margin-top: 4px; } .sbg { color: #8a4f0d; }
-.sunhd { display: grid; grid-template-columns: minmax(200px, 320px) 1fr; gap: 14px; align-items: center; margin-top: 8px; } .sunkv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.sunhd { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 8px; } .sunhd > :first-child { flex: 1 1 200px; max-width: 320px; min-width: 0; } .sunhd > .sunkv { flex: 999 1 260px; min-width: 0; } .sunhd > .mnpic { flex-basis: 250px; } html.v-dark .mnsv { filter: invert(1) hue-rotate(180deg); } .sunkv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .sunkv div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; } .sunkv b { display: block; font-size: 1.1875rem; color: var(--navy); } .sunkv span { font-size: 0.7188rem; color: var(--mute); }
 .flag { border-left: 4px solid var(--amb); background: #fbf3e8; border-radius: 6px; padding: 7px 10px; margin-top: 6px; font-size: 0.875rem; } .flag.b { border-color: #4a86c8; background: #eef4fb; }
 tr.today td { background: #f1f6fc; font-weight: 700; }
-@media (max-width: 560px) { .sunhd { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .sunhd > :first-child { flex-basis: 100%; } }
 
 .chip.lf { background: #f6e4f3; color: #7a1f6c; } .wxcat { display: inline-block; font-size: 0.75rem; font-weight: 800; padding: 2px 7px; border-radius: 6px; color: #fff; } .wxcat.c0 { background: #2e8b3e; } .wxcat.c1 { background: #2f6fb8; } .wxcat.c2 { background: #c0392b; } .wxcat.c3 { background: #a52a8f; }
 .rawx { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8125rem; background: #f4f6f8; border-radius: 8px; padding: 8px 10px; margin-top: 8px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
