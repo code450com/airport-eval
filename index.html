@@ -139,6 +139,30 @@ html body li.snli{display:flex;align-items:center;gap:8px;list-style:none;margin
 @media (prefers-reduced-motion:reduce){html body .snb .xci,html body .obsn .xci{transition:none}}
 html body .snaphint{display:flex;align-items:center;gap:6px;padding:2px 10px 2px 3px!important;border-radius:22px!important}html body .snaphint .xci{position:relative;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;overflow:hidden;background:linear-gradient(#fff,#f3f4f6);border:1px solid #d9dde2}html body .snaphint .xci svg{width:24px;height:24px}
 html body .tpbar .tpob button.obsn:not(.evt),html body .tpbar .tpob button.obsn:not(.evt):hover{border:0!important;background:none!important;box-shadow:none!important;padding:0 2px!important;min-width:44px;flex:none}html body .tpob .obsn .xci{width:34px;height:34px}html body .tpob .obsn .xci svg{width:31px;height:31px}
+
+/* Trip briefing timeline (N2, 2026-12-12) */
+.tlnx{display:flex;align-items:center;gap:12px;background:linear-gradient(#f4f7fb,#eef3f8);border:1px solid #e1e8f0;border-radius:14px;padding:10px 12px;margin:0 0 12px}
+.tlring{position:relative;width:46px;height:46px;flex:none}.tlring svg{width:46px;height:46px;transform:rotate(-90deg)}.tlring circle{fill:none;stroke-width:4}.tlbg{stroke:#d6dee7}.tlfg{stroke:var(--navy);stroke-linecap:round;stroke-dasharray:119.4;stroke-dashoffset:119.4;transition:stroke-dashoffset 1s linear}
+.tlrt{position:absolute;inset:0;display:grid;place-items:center;font-size:.62rem;font-weight:800;color:var(--navy)}
+.tlnxt{flex:1;min-width:0}.tlk{font-size:.7rem;font-weight:800;letter-spacing:.08em;color:var(--mute)}.tlnt{font-weight:800;color:var(--navy);font-size:.98rem}.tlcd{font-variant-numeric:tabular-nums}.tlns{font-size:.76rem;color:var(--mute)}
+html body #tp-tbr button.tlgen{font:inherit;font-size:.84rem;font-weight:800;color:#fff;background:var(--navy);border:0;border-radius:20px;padding:0 16px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;box-shadow:0 2px 6px rgba(20,50,79,.25);transition:transform .12s;flex:none}
+html body #tp-tbr button.tlgen:active{transform:scale(.96)}.tlgen svg{width:16px;height:16px}.tlgen.busy svg{animation:tlsp 1s linear infinite}@keyframes tlsp{to{transform:rotate(360deg)}}
+.tltl{position:relative;padding-left:24px}.tltl::before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:2px;background:#d6dee7}
+.tlch{position:relative;margin-bottom:4px}.tlch::before{content:"";position:absolute;left:-20px;top:13px;width:12px;height:12px;box-sizing:border-box;border-radius:50%;background:#fff;border:2.5px solid #b9c6d3}
+.tlch.iss::before{border-color:var(--navy);background:var(--navy)}.tlch.upd::before{border-color:#1f6feb;background:#1f6feb}.tlch.skip::before{border-style:dashed}
+.tlch.next::before{border-color:var(--navy);box-shadow:0 0 0 4px rgba(20,50,79,.14)}
+html body #tp-tbr .tlh{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;width:100%;padding:8px 0;border:0;background:none;font:inherit;text-align:left;color:var(--navy);min-height:40px}
+html body #tp-tbr button.tlh{cursor:pointer}.tlh b{font-size:.95rem}.tlw{font-size:.76rem;color:var(--mute);font-weight:400}.tlch.fut .tlh b,.tlch.skip .tlh b{color:#5b6b7a}
+.tltg{margin-left:auto;font-size:.66rem;font-weight:800;letter-spacing:.04em;border-radius:8px;padding:1px 7px}.tltg.now{background:var(--navy);color:#fff}.tltg.sch{background:#eef1f5;color:var(--mute)}.tltg.up{background:#e7f0fd;color:#1e4f8a}.tltg.sk{background:#f3f5f8;color:#8a96a3}
+.tlsm{font-size:.84rem;color:#33414f;padding:0 0 6px}.tlbd{overflow:hidden}
+.tlpp{background:#fbfcfd;border:1px solid #e1e8f0;border-radius:14px;padding:10px 14px;margin:2px 0 8px}.tlpp h4{margin:6px 0 3px;font-size:.74rem;letter-spacing:.08em;color:#2f6fb5;text-transform:uppercase}.tlpp h4:first-child{margin-top:0}
+.tlpp .tlp{margin:0 0 6px;font-size:.95rem;line-height:1.6}
+html body #tp-tbr button.tlm{font:inherit;font-weight:700;border:0;border-radius:4px;padding:0 3px;cursor:pointer;min-height:0;height:auto;width:auto;margin:0}.tlm.r{background:#fdecea;color:#a61b1b}.tlm.a{background:#fdf3e6;color:#9a5212}
+html body #tp-tbr button.tldt{font:inherit;font-size:.78rem;font-weight:800;color:#1f6feb;background:none;border:0;padding:0 2px;cursor:pointer;min-height:0;height:auto;width:auto;margin:0}
+.tldb{display:block;background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:8px 10px;margin:4px 0 8px;font-size:.84rem;line-height:1.45}.tldb[hidden]{display:none}.tlok{color:#1f6b45}.tls{display:block;margin:2px 0 4px}
+.tlchg{background:#fffbea;border:1px solid #f1e3a6;border-radius:10px;padding:6px 10px;margin:2px 0 8px;font-size:.84rem}.tlchg>b{color:#7a5d00;font-size:.72rem;letter-spacing:.06em}.tlchg ul{margin:2px 0 0;padding-left:4px;list-style:none}.tlchg li{margin:2px 0}.tlchg .d{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#a8b3be}.tlchg .d.r{background:#b3261e}.tlchg .d.a{background:#b7791f}.tlchg .d.g{background:#2e7d4f}
+@media (max-width:520px){.tlnx{flex-wrap:wrap}html body #tp-tbr button.tlgen{width:100%;justify-content:center}}
+@media (prefers-reduced-motion:reduce){.tlfg{transition:none}.tlgen.busy svg{animation:none}}
 </style>
 </head>
 <body>
@@ -10372,16 +10396,87 @@ function tbrShow() { const el = inp("tbr"); if (el) el.classList.toggle("tqoff",
 function tbrCount() { const el = inp("tbr"); if (!el) return; const c = [...el.querySelectorAll(".tqi")].map(x => x.dataset.c), r = c.filter(x => x === "r").length, a = c.filter(x => x === "a").length;
   el.dataset.cnt = c.includes(undefined) ? "" : [r && `${r} red`, a && `${a} amber`].filter(Boolean).join(" · "); const bc = document.querySelector("#tp-tabs .tpbrc"); if (bc) bc.textContent = el.dataset.cnt;
   el.querySelector(".tqcnt").textContent = c.includes(undefined) ? "Loading…" : [r && `${r} red`, a && `${a} amber`].filter(Boolean).join(" · ") || "Nothing flagged"; }
-function tbrDraw() { const el = inp("tbr"); if (!el) return; const tok = ++tbrTok;
-  if (!hasTrip()) { el.hidden = true; el.innerHTML = ""; return; } el.hidden = false; const hid = false; el.classList.toggle("tqoff", localStorage.getItem("tbrHide") !== "0");
-  el.innerHTML = `<div class="tqhd"><b>✈ TRIP BRIEFING</b><span class="tqcnt">Loading…</span><span class="tqbt"><button type="button" data-tb="all"${hid ? " hidden" : ""}>Expand all</button><button type="button" data-tb="none"${hid ? " hidden" : ""}>Fold all</button><button type="button" class="xcl" data-tb="hide" aria-label="Close">${XCL}</button></span></div>`
-    + `<div class="tqcols"${hid ? " hidden" : ""}>${TBR.map(([role, h, L]) => `<div class="tqcol"><div class="tqch">${h}<span>${role === "rt" ? (RT && RT.eta ? esc(durTxt((RT.eta - RT.etd) / 36e5)) : "") : esc(TR[role]) + (role !== "rt" && RT ? " " + esc(hhmm(role === "dep" ? RT.etd : RT.eta || RT.etd)) : "")}</span></div>${L.map(it => tbrCard(h, it, role)).join("")}</div>`).join("")}</div>`
-    + `<div class="cap"${hid ? " hidden" : ""}>Each line comes from the tile it opens. Awareness only, not an official briefing.</div>`;
-  TBR.forEach(([role, , L]) => L.forEach(it => tbrFill(el.querySelector(`[data-tbi="${it[0]}"]`), it, role, tok))); }
+// ---- Trip briefing timeline (Steven picked N2, 2026-12-12): an initial briefing when the trip is made, then briefings issued on a schedule
+// (Day before T-18 h, 2 hr out, At the airplane T-15 min, Enroute takeoff + 30 min) with a countdown ring, plus "Generate now".
+// Each briefing is written per phase from the same loaders as the tiles (TBR), red/amber first, with "Changed since" against the last one.
+// Kept per trip in this browser (localStorage "tbrTL"); a slot that came due while the page was closed is issued when it's next open.
+const TL_SLOTS = [["day", "Day before", -18 * 60], ["t2", "2 hr out", -120], ["air", "At the airplane", -15], ["enr", "Enroute", 30]];
+const TL_FOCUS = { air: ["tx", "hs", "obs", "wx", "ntm", "tal"], enr: ["dv", "rala", "wx2", "ntm2", "fal"], t2: ["ntm", "ntm2", "wx", "wx2", "rala"] };
+let TLV = { key: "", live: {}, open: -1, busy: false, iv: 0 };
+const tlKey = () => RT && RT.etd ? `${TR.dep}>${TR.dest}@${Math.round(+RT.etd / 6e4)}` : "";
+const tlAll = () => { try { return JSON.parse(localStorage.getItem("tbrTL") || "{}"); } catch (e) { return {}; } };
+const tlGet = () => tlAll()[TLV.key] || null;
+const tlPut = T => { const A = tlAll(); A[TLV.key] = T; const ks = Object.keys(A).sort((a, b) => (A[b].made || 0) - (A[a].made || 0)); ks.slice(10).forEach(k => delete A[k]); try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (e) {} };
+const tlLoc = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const tlDur = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4), s = Math.floor(ms % 6e4 / 1e3); return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`; };
+const tlSched = T => TL_SLOTS.map(([k, n, mn]) => ({ k, n, at: +RT.etd + mn * 6e4 })).map(s => ({ ...s, skip: s.at < T.made - 6e4 }));
+async function tlCollect() { const out = {}; await Promise.all(TBR.map(([role, h, L]) => Promise.all(L.map(async it => { let r; try { r = await Promise.race([it[3](), new Promise((_, no) => setTimeout(() => no(0), 15000))]); } catch (e) { r = { c: "n", s: "Didn't load", m: "" }; } out[it[0]] = { c: tbrDot(r.c), s: r.s || "", m: r.m || "", t: it[1], k: it[2], role }; }))));
+  return out; }
+async function tlIssue(kind, name, at) { if (TLV.busy) return; TLV.busy = true; const key = TLV.key; tlBar(); let R;
+  try { R = await tlCollect(); } finally { TLV.busy = false; } if (key !== TLV.key) return; TLV.live = R;
+  const T = tlGet() || { made: Date.now(), L: [] }; T.L.push({ k: kind, n: name, at: at || Date.now(), iss: Date.now(), it: Object.fromEntries(Object.entries(R).map(([id, x]) => [id, [x.c, x.s]])) }); tlPut(T);
+  TLV.open = T.L.length - 1; tlDrawAll(true); tbrCountTL(); }
+function tbrCountTL() { const el = inp("tbr"), T = tlGet(); if (!el || !T || !T.L.length) return; const it = T.L[T.L.length - 1].it, c = Object.values(it).map(x => x[0]), r = c.filter(x => x === "r").length, a = c.filter(x => x === "a").length;
+  el.dataset.cnt = [r && `${r} red`, a && `${a} amber`].filter(Boolean).join(" · "); const bc = document.querySelector("#tp-tabs .tpbrc"); if (bc) bc.textContent = el.dataset.cnt; const q = el.querySelector(".tqcnt"); if (q) q.textContent = el.dataset.cnt || "Nothing flagged"; }
+// one briefing written out: a paragraph per phase, red and amber first, the rest named in one line
+function tlBody(B, prev, live) { const PH = B.k === "enr" ? ["rt", "dest", "dep"] : ["dep", "rt", "dest"], foc = TL_FOCUS[B.k] || [], rk = { r: 0, a: 1, n: 2, g: 3 };
+  const head = { dep: `Departure · ${esc(TR.dep)}${RT ? " " + esc(hhmm(RT.etd)) : ""}`, rt: `Route${RT ? " · " + esc(fmt(Math.round(RT.dist))) + " NM" : ""}`, dest: `Arrival · ${esc(TR.dest)}${RT && RT.eta ? " " + esc(hhmm(RT.eta)) : ""}` };
+  let chg = "";
+  if (prev) { const L = []; Object.entries(B.it).forEach(([id, [c, s]]) => { const p = prev.it[id], t = TBR.flatMap(x => x[2].map(i => [i[0], x[0], i[1]])).find(x => x[0] === id); if (!p || !t || (p[0] === c && p[1] === s)) return;
+      L.push(`<li><i class="d ${c}"></i><b>${esc((t[1] === "dep" ? TR.dep : t[1] === "dest" ? TR.dest : "Route") + " " + t[2].toLowerCase())}</b>: ${esc(s)}${p[0] !== c ? ` <span class="meta">(was ${p[0] === "r" ? "red" : p[0] === "a" ? "amber" : p[0] === "g" ? "clear" : "not loaded"})</span>` : ""}</li>`); });
+    chg = `<div class="tlchg"><b>CHANGED SINCE ${esc(prev.n.toUpperCase())}</b>${L.length ? `<ul>${L.join("")}</ul>` : `<div class="meta">Nothing changed.</div>`}</div>`; }
+  const paras = PH.map(ph => { const L = TBR.find(x => x[0] === ph)[2].map(it => ({ id: it[0], t: it[1], k: it[2], c: (B.it[it[0]] || ["n", ""])[0], s: (B.it[it[0]] || ["n", ""])[1] }));
+    if (B.k === "enr" && ph === "dep") return `<h4>${head[ph]}</h4><p class="meta">Departure done.</p>`;
+    const fl = L.filter(x => x.c === "r" || x.c === "a").sort((a, b) => (rk[a.c] - rk[b.c]) || ((foc.indexOf(a.id) + 1 || 99) - (foc.indexOf(b.id) + 1 || 99)));
+    const ok = L.filter(x => x.c === "g").map(x => x.t), nl = L.filter(x => x.c === "n").map(x => x.t);
+    const sen = fl.map(x => { const m = live && live[x.id] && live[x.id].m; return `<span class="tls"><button type="button" class="tlm ${x.c}" data-op="${ph}:${x.k}">${esc(x.t)}</button> ${esc(String(x.s).replace(/[.…\s]+$/, ""))}.${m ? ` <button type="button" class="tldt" data-tld="${x.id}" aria-expanded="false">Details</button><div class="tldb" data-tlb="${x.id}" hidden>${m}<button type="button" class="tqo" data-op="${ph}:${x.k}">Open the full tile ›</button></div>` : ""}</span>`; }).join(" ");
+    return `<h4>${head[ph]}</h4><div class="tlp">${sen || `<span class="tlok">Nothing flagged.</span>`}${ok.length ? ` <span class="tlok">Clear: ${esc(ok.join(", "))}.</span>` : ""}${nl.length ? ` <span class="meta">Not loaded: ${esc(nl.join(", "))}.</span>` : ""}</div>`; }).join("");
+  return chg + `<div class="tlpp">${paras}</div>`; }
+function tlSum(B) { const all = TBR.flatMap(([ph, , L]) => L.map(it => [it, ph])), fl = all.filter(([it]) => B.it[it[0]] && /[ra]/.test(B.it[it[0]][0])).sort((a, b) => (B.it[a[0][0]][0] > B.it[b[0][0]][0] ? -1 : 1));
+  const r = fl.filter(([it]) => B.it[it[0]][0] === "r").length, a = fl.length - r;
+  return (fl.length ? `${[r && r + " red", a && a + " amber"].filter(Boolean).join(", ")}: ` + fl.slice(0, 3).map(([it, ph]) => `${ph === "dep" ? TR.dep : ph === "dest" ? TR.dest : "route"} ${it[1].toLowerCase()}`).join(", ") + (fl.length > 3 ? " and more" : "") : "Nothing flagged") + "."; }
+function tlBar() { const el = inp("tbr"), T = tlGet(); if (!el || !RT) return; const bar = el.querySelector(".tlnx"); if (!bar) return; const g = bar.querySelector("[data-tb=gen]");
+  if (g) { g.classList.toggle("busy", TLV.busy); g.lastChild.textContent = TLV.busy ? "Generating…" : "Generate now"; }
+  if (!T) { bar.querySelector(".tlnt").textContent = "Writing the first briefing…"; bar.querySelector(".tlns").textContent = ""; return; }
+  const S = tlSched(T), done = new Set(T.L.map(x => x.k)), nx = S.find(s => !s.skip && !done.has(s.k)), fg = bar.querySelector(".tlfg"), rt = bar.querySelector(".tlrt");
+  if (!nx) { bar.querySelector(".tlnt").textContent = "All scheduled briefings issued"; bar.querySelector(".tlns").textContent = "Generate now still works."; fg.style.strokeDashoffset = "0"; rt.textContent = "✓"; return; }
+  const left = nx.at - Date.now(); if (left <= 0 && !TLV.busy) { tlIssue(nx.k, nx.n, nx.at); return; }
+  const prevAt = Math.max(T.made, ...T.L.map(x => x.iss)), span = Math.max(6e4, nx.at - prevAt);
+  bar.querySelector(".tlnt").innerHTML = `${esc(nx.n)} in <span class="tlcd">${tlDur(left)}</span>`; bar.querySelector(".tlns").textContent = `Issued at ${tlLoc(nx.at)} (${hhmmZ(nx.at)})`;
+  fg.style.strokeDashoffset = (119.4 * Math.min(1, left / span)).toFixed(1); rt.textContent = left > 36e5 ? Math.round(left / 36e5) + "h" : Math.ceil(left / 6e4) + "m";
+  el.querySelectorAll(".tlch.fut .tlw").forEach(w => { const s = S.find(x => x.k === w.dataset.k); if (s) w.textContent = `${tlLoc(s.at)} · in ${tlDur(s.at - Date.now())}`; }); }
+function tlDrawAll(anim) { const el = inp("tbr"), box = el && el.querySelector(".tltl"), T = tlGet(); if (!box) return; if (!T) { box.innerHTML = `<p class="meta">Writing the first briefing…</p>`; return; }
+  const S = tlSched(T), done = new Set(T.L.map(x => x.k)), nx = S.find(s => !s.skip && !done.has(s.k)), last = T.L.length - 1; if (TLV.open < 0 || TLV.open > last) TLV.open = last;
+  const iss = T.L.map((B, i) => ({ B, i, at: B.iss }));
+  const fut = S.filter(s => !done.has(s.k)).map(s => ({ s, at: s.skip ? 0 : s.at }));
+  const rows = [...iss.map(x => ({ ...x, o: x.at })), ...fut.map(x => ({ ...x, o: x.s.skip ? T.made - 1 : x.at }))].sort((a, b) => a.o - b.o);
+  box.innerHTML = rows.map(x => { if (x.B) { const B = x.B, i = x.i, prev = i ? T.L[i - 1] : null, op = i === TLV.open;
+      return `<div class="tlch iss${B.k === "up" ? " upd" : ""}" data-i="${i}"><button type="button" class="tlh" aria-expanded="${op}"><b>${esc(B.n)}</b><span class="tlw">issued ${tlLoc(B.iss)}</span>${i === last ? `<span class="tltg now">LATEST</span>` : B.k === "up" ? `<span class="tltg up">UPDATE</span>` : ""}</button><div class="tlsm"${op ? " hidden" : ""}>${esc(tlSum(B))}</div><div class="tlbd"${op ? "" : ' style="height:0"'}>${op ? tlBody(B, prev, i === last ? TLV.live : null) : ""}</div></div>`; }
+    const s = x.s; return `<div class="tlch ${s.skip ? "skip" : "fut"}${nx && s.k === nx.k ? " next" : ""}"><div class="tlh"><b>${esc(s.n)}</b><span class="tlw" data-k="${s.k}">${s.skip ? "already past when the trip was made" : `${tlLoc(s.at)} · in ${tlDur(s.at - Date.now())}`}</span><span class="tltg ${s.skip ? "sk" : "sch"}">${s.skip ? "SKIPPED" : nx && s.k === nx.k ? "NEXT" : "SCHEDULED"}</span></div></div>`; }).join("");
+  if (anim) { const b = box.querySelector(`.tlch[data-i="${TLV.open}"] .tlbd`); if (b) { b.style.height = "0px"; tlGlide(b, 1); } }
+  tlBar(); }
+function tlGlide(el, on) { const RMv = matchMedia("(prefers-reduced-motion: reduce)").matches, f = el.offsetHeight; if (RMv) { el.style.height = on ? "" : "0"; return; }
+  el.style.transition = "none"; el.style.height = f + "px"; el.offsetHeight; const t = on ? el.scrollHeight : 0; el.style.transition = `height ${MD || 300}ms ${ME || "ease"}`; el.style.height = t + "px"; clearTimeout(el._t); el._t = setTimeout(() => { el.style.transition = ""; if (on) el.style.height = ""; }, (MD || 300) + 40); }
+function tlOpenCh(i) { const el = inp("tbr"), T = tlGet(); if (!T || i === TLV.open) return; const o = el.querySelector(`.tlch[data-i="${TLV.open}"]`), n = el.querySelector(`.tlch[data-i="${i}"]`); if (!n) return;
+  if (o) { const b = o.querySelector(".tlbd"); tlGlide(b, 0); setTimeout(() => { if (TLV.open !== +o.dataset.i) b.innerHTML = ""; }, (MD || 300) + 60); o.querySelector(".tlsm").hidden = false; o.querySelector(".tlh").setAttribute("aria-expanded", "false"); }
+  TLV.open = i; const B = T.L[i], b = n.querySelector(".tlbd"); b.innerHTML = tlBody(B, i ? T.L[i - 1] : null, i === T.L.length - 1 ? TLV.live : null); n.querySelector(".tlsm").hidden = true; n.querySelector(".tlh").setAttribute("aria-expanded", "true"); b.style.height = "0px"; tlGlide(b, 1); }
+function tbrDraw() { const el = inp("tbr"); if (!el) return; ++tbrTok;
+  if (!hasTrip() || !RT) { el.hidden = true; el.innerHTML = ""; clearInterval(TLV.iv); TLV.iv = 0; return; } el.hidden = false; el.classList.toggle("tqoff", localStorage.getItem("tbrHide") !== "0");
+  const key = tlKey(), same = key === TLV.key && el.querySelector(".tltl"); TLV.key = key;
+  if (!same) { TLV.open = -1; TLV.live = {};
+    el.innerHTML = `<div class="tqhd"><b>✈ TRIP BRIEFING</b><span class="tqcnt"></span><span class="tqbt"><button type="button" class="xcl" data-tb="hide" aria-label="Close">${XCL}</button></span></div>`
+      + `<div class="tlnx"><div class="tlring"><svg viewBox="0 0 46 46" aria-hidden="true"><circle class="tlbg" cx="23" cy="23" r="19"/><circle class="tlfg" cx="23" cy="23" r="19"/></svg><span class="tlrt"></span></div><div class="tlnxt"><div class="tlk">NEXT BRIEFING</div><div class="tlnt"></div><div class="tlns"></div></div>`
+      + `<button type="button" class="tlgen" data-tb="gen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>Generate now</button></div>`
+      + `<div class="tltl"></div><div class="cap">Written from the tiles each briefing opens. Awareness only, not an official briefing.</div>`; }
+  const T = tlGet(); if (!T || !T.L.length) { tlDrawAll(); tlIssue("init", "Initial briefing"); }
+  else { tlDrawAll(); tbrCountTL(); if (!Object.keys(TLV.live).length) tlCollect().then(R => { if (key === TLV.key) { TLV.live = R; const o = el.querySelector(`.tlch[data-i="${T.L.length - 1}"] .tlbd`); if (o && TLV.open === T.L.length - 1) o.innerHTML = tlBody(T.L[T.L.length - 1], T.L[T.L.length - 2] || null, R); } }); }
+  if (!TLV.iv) TLV.iv = setInterval(() => { const e = inp("tbr"); if (!e || e.hidden || !RT) return; tlBar(); }, 1000); }
 inp("tbr") || document.getElementById("tp-tabs").insertAdjacentHTML("afterend", `<section class="tqr" id="tp-tbr" hidden></section>`);
 inp("tbr").addEventListener("click", e => { const b = e.target.closest("button"); const el = inp("tbr"); if (!b) return;
   if (b.dataset.tb) { e.preventDefault(); if (b.dataset.tb === "print") { tripBrief(); return; } if (b.dataset.tb === "hide") { try { localStorage.setItem("tbrHide", "1"); } catch (x) {} tbrShow(); tabsDraw(); return; }
-    el.querySelectorAll("details.tqi").forEach(d => d.open = b.dataset.tb === "all"); return; }
+    if (b.dataset.tb === "gen") { tlIssue("up", "Update"); return; } return; }
+  if (b.classList.contains("tlh") && b.closest(".tlch.iss")) { tlOpenCh(+b.closest(".tlch").dataset.i); return; }
+  if (b.dataset.tld) { const s = el.querySelector(`[data-tlb="${b.dataset.tld}"]`); if (s) { s.hidden = !s.hidden; b.setAttribute("aria-expanded", String(!s.hidden)); } return; }
   if (b.dataset.op) { const [w, k] = b.dataset.op.split(":"); tbrOpen(w === "rt" ? "dep" : w, k); } });
 
 // ============================== start ==============================
