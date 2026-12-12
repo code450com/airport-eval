@@ -6333,7 +6333,7 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
 
 // N1 swipe (Steven 2026-12-11): in an opened group tile, swipe left/right to move to the next/previous tab. The slider and the
 // content follow the finger, then ease into place (or back). Not on maps, diagrams, charts, plates, inputs or sideways scrollers.
-{ const NOSW = '.leaflet-container,svg,canvas,iframe,input,textarea,select,video,.mzsvg,.mm,.dgm,.rgtabs,[data-noswipe]';
+{ const NOSW = matchMedia("(pointer: coarse)").matches ? 'canvas:not(.leaflet-pane canvas),iframe,input,textarea,select,video,.rgtabs,[data-noswipe],[data-hhand],.mmbot,.mmside,.leaflet-control-container,.leaflet-popup,.rfs' : '.leaflet-container,svg,canvas,iframe,input,textarea,select,video,.mzsvg,.mm,.dgm,.rgtabs,[data-noswipe]';
   const scrollsX = el => { for (let e = el; e && e !== outEl; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2) { const ox = getComputedStyle(e).overflowX; if (ox === "auto" || ox === "scroll") return true; } } return false; };
   const RM = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   let S = null;
@@ -7109,7 +7109,16 @@ function g5FullWire(W, btn, after) {
 const LCDN = "https://unpkg.com/leaflet@1.9.4/dist/";
 const needL = () => (window.L ? Promise.resolve() : needJs("leaflet/leaflet.js", "leaflet/leaflet.css")
   .catch(() => needJs("leaflet.js", "leaflet.css"))
-  .catch(() => needJs(LCDN + "leaflet.js", LCDN + "leaflet.css"))).then(() => { snapHookL(); });
+  .catch(() => needJs(LCDN + "leaflet.js", LCDN + "leaflet.css"))).then(() => { snapHookL(); tfHookL(); });
+// Two fingers move the map (Steven 2026-12-11): on touch screens one finger on a map scrolls the page and swipes tabs like anywhere
+// else; two fingers pan and pinch (Leaflet's pinch also moves the map). A short hint shows when one finger drags on a map. Mouse unchanged.
+function tfHookL() { const L = window.L; if (!L || L._tfHook) return; L._tfHook = 1; if (!matchMedia("(pointer: coarse)").matches) return;
+  L.Map.addInitHook(function () { const m = this, c = m.getContainer(); if (!m.dragging || !m.options.touchZoom) return; m.dragging.disable(); c.classList.add("tf1");
+    const h = document.createElement("div"); h.className = "tfhint"; h.setAttribute("aria-hidden", "true"); h.textContent = "Use two fingers to move the map"; c.append(h);
+    let x0 = 0, y0 = 0, one = false, tm = null; const hide = () => { clearTimeout(tm); tm = setTimeout(() => h.classList.remove("on"), 1100); };
+    c.addEventListener("touchstart", e => { one = e.touches.length === 1; if (!one) { clearTimeout(tm); h.classList.remove("on"); return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    c.addEventListener("touchmove", e => { if (!one || e.touches.length !== 1) { one = false; h.classList.remove("on"); return; } if (!h.classList.contains("on") && Math.hypot(e.touches[0].clientX - x0, e.touches[0].clientY - y0) > 14) { h.classList.add("on"); clearTimeout(tm); } }, { passive: true });
+    c.addEventListener("touchend", e => { if (!e.touches.length) hide(); }, { passive: true }); c.addEventListener("touchcancel", hide, { passive: true }); }); }
 // Tap an airport on any map -> its Snapshot (Steven 2026-12-11). Every airport dot whose label or popup names a U.S. airport we have
 // opens the Snapshot instead of a popup; its label is tappable too, and each map gets a small "Tap an airport for its Snapshot" hint.
 function snapHookL() { const L = window.L; if (!L || L._snapHook) return; L._snapHook = 1; const orig = L.circleMarker;
@@ -9987,7 +9996,7 @@ inp("tbr").addEventListener("click", e => { const b = e.target.closest("button")
 let APX_SWD = 0;
 { const swRM = () => matchMedia("(prefers-reduced-motion: reduce)").matches, rub = d => d * .3, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const swGo = (vx, w, dx) => Math.abs(dx) > w * .25 || (Math.abs(dx) > 30 && Math.abs(vx) > .35);
-  const SWX = "input,textarea,select,video,canvas,iframe,.leaflet-container,.mzsvg,.mm,.dgm";
+  const CO = matchMedia("(pointer: coarse)").matches, SWX = "input,textarea,select,video,iframe" + (CO ? ",canvas:not(.leaflet-pane canvas)" : ",canvas") + (CO ? ",.mmbot,.mmside,.leaflet-control-container,.leaflet-popup,[data-hhand]" : ",.leaflet-container,.mzsvg,.mm,.dgm");
   const sX = (el, top) => { for (let e = el; e && e !== top; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2) { const ox = getComputedStyle(e).overflowX; if (ox === "auto" || ox === "scroll") return true; } } return false; };
   const sel = () => !!(window.getSelection && String(window.getSelection()).length);
   const G = []; let S = null;
@@ -10044,7 +10053,7 @@ let APX_SWD = 0;
     nShut(r, Math.round(MD * .5)); setTimeout(() => { nOpen = null; go(); if (a === "hide") nToast("NOTAM hidden", () => { const h = ntLS("ntmHide", {}); delete h[k]; ntLSs("ntmHide", h); if (ntfLast) ntmView(...ntfLast); }); }, Math.round(MD * .5) + 20); }, true);
 
   // ---- A2: in the approach details with several approaches at that runway, swipe to the next one (the view stays) ----
-  G.push({ axis: "x", find: t => { const p = t.closest(".apxpop"); if (!p || p.querySelectorAll("[data-apxp]").length < 2) return null; if (t.closest(".apxpick,.cirmap," + SWX) || sX(t, p)) return null; return { el: p }; },
+  G.push({ axis: "x", find: t => { const p = t.closest(".apxpop"); if (!p || p.querySelectorAll("[data-apxp]").length < 2) return null; if (t.closest(".apxpick," + (CO ? "" : ".cirmap,") + SWX) || sX(t, p)) return null; return { el: p }; },
     start: S => { const C = [...S.el.querySelectorAll("[data-apxp]")]; S.C = C; S.i = C.findIndex(b => b.getAttribute("aria-pressed") === "true"); S.w = S.el.clientWidth || 300; S.el.style.transition = "none"; },
     move: (S, dx) => { const j = S.i + (dx < 0 ? 1 : -1), has = j >= 0 && j < S.C.length, d = has ? dx : dx * .25; if (swRM()) return; S.el.style.transform = `translateX(${d * .6}px)`; S.el.style.opacity = String(1 - Math.min(1, Math.abs(d) / S.w) * .55); },
     end: (S, dx, dy, vx, vy, cancel) => { const p = S.el, dir = dx < 0 ? -1 : 1, j = S.i - dir, has = j >= 0 && j < S.C.length;
@@ -10055,7 +10064,7 @@ let APX_SWD = 0;
   // ---- R1: Airport Analysis: swipe between its sections; the next section slides in beside the current one ----
   const anTabs = o => [...o.querySelectorAll(".anxt [data-tab]")].map(b => b.dataset.tab);
   G.push({ axis: "x", find: t => { const o = t.closest("#anx"); if (!o || o.hidden || document.body.classList.contains("anxtrip") || !AN.R) return null; const inn = o.querySelector(".anxin");
-      if (!inn || !inn.contains(t) || t.closest(".anxh,.anxt,svg,[data-noswipe]," + SWX) || sX(t, inn)) return null; return { el: o }; },
+      if (!inn || !inn.contains(t) || t.closest(".anxh,.anxt,[data-noswipe]," + SWX) || sX(t, inn)) return null; return { el: o }; },
     start: S => { const o = S.el; S.inn = o.querySelector(".anxin"); S.b = document.getElementById("anxb"); S.T = anTabs(o); S.i = S.T.indexOf(AN.tab); S.W = S.b.offsetWidth; S.gap = 24;
       const hh = (o.querySelector(".anxh") || {}).offsetHeight || 0, th = (o.querySelector(".anxt") || {}).offsetHeight || 0; S.st = S.inn.scrollTop; S.gTop = Math.max(S.b.offsetTop, S.st + hh + th); S.b.style.transition = "none"; S.b.style.willChange = "transform"; },
     move: (S, dx) => { const dir = dx < 0 ? 1 : -1, j = S.i + dir, has = j >= 0 && j < S.T.length;
@@ -10074,7 +10083,7 @@ let APX_SWD = 0;
     [".dgp", o => o.firstElementChild, o => o, o => o.click(), ".dgph"]];
   const atTop = (t, stop) => { for (let e = t; e && e !== stop; e = e.parentElement) if (e.scrollTop > 0 && e.scrollHeight > e.clientHeight + 2) return false; return true; };
   G.push({ axis: "y", pd: 1, find: t => { for (const [q, sh, sc, cl, hq] of POPS) { const o = t.closest(q); if (!o || o.hidden) continue; const s = sh(o); if (!s || !s.contains(t)) return null;
-      const bar = !!t.closest(hq + ",.nswgrab"); if (!bar && t.closest(SWX + ",.rfs,.tnb,.wxas")) return null; const scr = sc(o);
+      const bar = !!t.closest(hq + ",.nswgrab"); if (!bar && t.closest(SWX + ",.leaflet-container,.mm,.rfs,.tnb,.wxas")) return null; const scr = sc(o);
       return { el: o, s, cl, top: bar || ((scr.scrollTop || 0) <= 0 && atTop(t, scr)) }; } return null; },
     lockOk: S => S.c.top,
     start: S => { const s = S.c.s, o = S.el, m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(o).backgroundColor), v = m ? m[1].split(",").map(Number) : [20, 50, 79, .35];
@@ -10092,6 +10101,9 @@ let APX_SWD = 0;
 }
 </script>
 <style id="swcss">
+.tfhint{position:absolute;left:50%;top:50%;z-index:900;transform:translate(-50%,-50%);background:rgba(20,32,46,.78);color:#fff;font-size:0.875rem;font-weight:700;border-radius:999px;padding:8px 14px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .35s ease}
+.tfhint.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.tfhint{transition:none}}
 /* Swipes (Steven 2026-12-11: A2, R1, C1, T2, N2, D1) */
 .tnb,.wxas,.rfs,.ntn[data-k],.ntn2[data-k]{touch-action:pan-y}
 .apxpop,.anxin{touch-action:pan-y pinch-zoom}
