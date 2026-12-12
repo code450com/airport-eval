@@ -11080,7 +11080,7 @@ if (puOn()) setTimeout(puSync, 4000);
       requestAnimationFrame(() => requestAnimationFrame(() => { const b = document.getElementById("nvbar"); if (b) b.classList.add("on"); })); } catch (e) {} };
   setTimeout(look, 3000); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") look(); }); setInterval(look, 30 * 6e4);
   document.addEventListener("click", e => { if (e.target.closest("[data-nvr]")) location.reload(); }); }
-{ const q = new URLSearchParams(location.search).get("wl"); if (q && /^[A-Z0-9]{3,5}$/i.test(q)) setTimeout(() => { try { wlOpen(q.toUpperCase()); } catch (e) {} }, 1200); } window.PUREADY = 1;
+{ const q = new URLSearchParams(location.search).get("wl"); if (q) { try { const u = new URL(location.href); u.searchParams.delete("wl"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) {} } if (q && /^[A-Z0-9]{3,5}$/i.test(q)) setTimeout(() => { try { wlOpen(q.toUpperCase()); } catch (e) {} }, 1200); } window.PUREADY = 1;
 // ============================== Dispatch (Steven 2026-12-12: D1 trip board + C1 crew card) ==============================
 // A dispatcher builds a trip (legs, aircraft, PIC/SIC/FA, Trip #, notes) and sends it; crew see it at the top of My Trips with Accept / Decline.
 // Sign-in is a one-time invite link (#join=CODE) that links this device to a roster name; the device keeps a random key (localStorage "dspK").
