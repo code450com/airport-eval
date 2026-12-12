@@ -4188,7 +4188,7 @@ const txCounts = C => ({ r: C.filter(c => c.k === "tw" && (c.st === "r" || c.st 
 function txFull(A, v, sel, key) {
   const svg0 = txSvg(A, v, false, sel); if (!svg0) return;
   const O = document.createElement("div"); O.className = "txfs"; O.setAttribute("role", "dialog"); O.setAttribute("aria-label", "Taxiway closures map, full screen");
-  O.innerHTML = `<div class="txfsh"><b>${esc(icaoOfA(A))} taxiway closures <span class="xpb">Experimental</span></b><span><button type="button" class="tmb" data-z="1">+</button> <button type="button" class="tmb" data-z="-1">−</button> <button type="button" class="tmb" data-z="0">Reset</button> <button type="button" class="tmb p xcl" data-x aria-label="Close">${XCL}</button></span></div><div class="txfsm">${svg0}</div><div class="txfsf">${key}<span class="meta">Drag to move, pinch or scroll to zoom. Taxiways from OpenStreetMap; not for navigation.</span></div>`;
+  O.innerHTML = `<div class="swgrab" aria-hidden="true"></div><div class="txfsh"><b>${esc(icaoOfA(A))} taxiway closures <span class="xpb">Experimental</span></b><span><button type="button" class="tmb" data-z="1">+</button> <button type="button" class="tmb" data-z="-1">−</button> <button type="button" class="tmb" data-z="0">Reset</button> <button type="button" class="tmb p xcl" data-x aria-label="Close">${XCL}</button></span></div><div class="txfsm">${svg0}</div><div class="txfsf">${key}<span class="meta">Drag to move, pinch or scroll to zoom. Taxiways from OpenStreetMap; not for navigation.</span></div>`;
   document.body.appendChild(O); document.body.classList.add("cfg-open");
   const S = O.querySelector("svg"), vb0 = S.getAttribute("viewBox").split(" ").map(Number); let vb = vb0.slice();
   S.setAttribute("preserveAspectRatio", "xMidYMid meet"); S.style.height = "100%";
@@ -7728,7 +7728,7 @@ function divLayer(R) { const G = L.layerGroup(); routeDiv(R).forEach(a => L.circ
 // the map panel: side list of layers, map, bottom bar (radar loop and G-AIRMET time)
 async function mapUI(b, ctx) {
   // L3 (Steven 2026-12-11): one floating "Layers" button on the map opens a pop-over with base map + layers; sources moved to one tip
-  b.innerHTML = `<div class="mm"><div class="mmb"><div class="mmfl"><button type="button" class="pill mmlb" data-lyb aria-expanded="false">◧ Layers <b class="mmn"></b></button><button type="button" class="pill mmfs" data-fs aria-label="Full screen" title="Full screen">⤢</button></div>
+  b.innerHTML = `<div class="mm"><div class="swgrab" aria-hidden="true"></div><div class="mmb"><div class="mmfl"><button type="button" class="pill mmlb" data-lyb aria-expanded="false">◧ Layers <b class="mmn"></b></button><button type="button" class="pill mmfs" data-fs aria-label="Full screen" title="Full screen">⤢</button></div>
     <div class="mmside" hidden><h5>BASE MAP</h5><div class="mmbase">${Object.entries(BASES).map(([k, [n]]) => `<button type="button" class="pill" data-base="${k}">${n}</button>`).join("")}</div><div class="mmlys"></div></div><div class="mmap"><div class="mmst" hidden></div></div></div><div class="mmbot"></div><div class="mmmsg"></div></div>`;
   const W = b.querySelector(".mm"), side = W.querySelector(".mmside"), mapEl = W.querySelector(".mmap"), bot = W.querySelector(".mmbot"), msg = W.querySelector(".mmmsg"), stx = W.querySelector(".mmst");
   try { await needL(); } catch (e) { mapEl.innerHTML = SB("n", "THE MAP DIDN'T LOAD", "The map library (leaflet/) is missing from the site. Check that the leaflet folder was uploaded."); return null; }
@@ -10969,30 +10969,46 @@ let APX_SWD = 0;
       setTimeout(() => { AN.tab = S.T[j]; b.style.transition = "none"; anDraw(); b.style.transform = ""; b.style.willChange = ""; S.inn.scrollTop = Math.max(0, S.st + b.offsetTop - S.gTop); g.remove(); requestAnimationFrame(() => { b.style.transition = ""; }); }, ms + 20); } });
 
   // ---- C1: swipe a pop-up or panel down to close it (from its title bar any time, from its content once that is scrolled to the top) ----
-  const POPS = [[".anx", o => o.querySelector(".anxin"), o => o.querySelector(".anxin"), () => anClose(), ".anxh"],
-    [".cfgp", o => o.querySelector(".cfgin"), o => o.querySelector(".cfgin"), () => cfgClose(), ".cfgh"],
+  // [window, sheet that moves, scroller, close, title bar, grabber only (maps: dragging the map must not close it)]
+  // Steven 2026-12-12: every slide-up window swipes down to close. Each one closes through its own close button, so its own clean-up runs.
+  const xb = (o, q) => { const b = o.querySelector(q); if (b) b.click(); };
+  const POPS = [[".mm.fs", o => o, o => o, o => xb(o, "[data-fs]"), ".swgrab", 1],
+    [".txfs", o => o, o => o, o => xb(o, "[data-x]"), ".swgrab", 1],
+    [".anx", o => o.querySelector(".anxin"), o => o.querySelector(".anxin"), o => o.id === "anx" ? anClose() : xb(o, ".anxh .xcl"), ".anxh"],
+    [".cfgp", o => o.querySelector(".cfgin"), o => o.querySelector(".cfgin"), () => cfgClose(), ".cfgtop,.cfgh"],
     [".dgp", o => o.firstElementChild, o => o, o => o.click(), ".dgph"]];
   const atTop = (t, stop) => { for (let e = t; e && e !== stop; e = e.parentElement) if (e.scrollTop > 0 && e.scrollHeight > e.clientHeight + 2) return false; return true; };
-  G.push({ axis: "y", pd: 1, find: t => { for (const [q, sh, sc, cl, hq] of POPS) { const o = t.closest(q); if (!o || o.hidden) continue; const s = sh(o); if (!s || !s.contains(t)) return null;
-      const bar = !!t.closest(hq + ",.nswgrab"); if (!bar && t.closest(SWX + ",.leaflet-container,.mm,.rfs,.tnb,.wxas")) return null; const scr = sc(o);
-      return { el: o, s, cl, top: bar || ((scr.scrollTop || 0) <= 0 && atTop(t, scr)) }; } return null; },
+  G.push({ axis: "y", pd: 1, find: t => { for (const [q, sh, sc, cl, hq, ho] of POPS) { const o = t.closest(q); if (!o || o.hidden) continue; const s = sh(o); if (!s || !s.contains(t)) return null;
+      const bar = !!t.closest(hq + ",.nswgrab,.swgrab"); if (ho && !bar) return null; if (!bar && t.closest(SWX + ",.leaflet-container,.mm,.rfs,.tnb,.wxas,.mmap,.txfsm")) return null; const scr = sc(o);
+      return { el: o, s, cl, ho, top: bar || ((scr.scrollTop || 0) <= 0 && atTop(t, scr)) }; } return null; },
     lockOk: S => S.c.top,
     start: S => { const s = S.c.s, o = S.el, m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(o).backgroundColor), v = m ? m[1].split(",").map(Number) : [20, 50, 79, .35];
       S.bg = v.length > 3 ? v : v.concat(1); S.H = Math.min(s.getBoundingClientRect().height, innerHeight); s.style.transition = o.style.transition = "none"; s.style.willChange = "transform"; },
-    move: (S, dx, dy) => { const y = dy > 0 ? dy : rub(dy) * .5, f = clamp(y / S.H, 0, 1); S.c.s.style.transform = `translateY(${y}px)`; S.el.style.backgroundColor = `rgba(${S.bg[0]},${S.bg[1]},${S.bg[2]},${(S.bg[3] * (1 - f)).toFixed(3)})`; },
+    move: (S, dx, dy) => { const y = dy > 0 ? dy : rub(dy) * .5, f = clamp(y / S.H, 0, 1); S.c.s.style.transform = `translateY(${y}px)`; if (S.c.ho) return; S.el.style.backgroundColor = `rgba(${S.bg[0]},${S.bg[1]},${S.bg[2]},${(S.bg[3] * (1 - f)).toFixed(3)})`; },
     end: (S, dx, dy, vx, vy, cancel) => { const s = S.c.s, o = S.el, clear = () => { s.style.transition = s.style.transform = s.style.willChange = ""; o.style.transition = o.style.backgroundColor = ""; };
       if (!cancel && (dy > Math.min(S.H * .25, 200) || (vy > .5 && dy > 30))) { const ms = Math.round(swRM() ? 0 : clamp((innerHeight - dy) / Math.max(.9, vy), 200, MD));
-        s.style.transition = `transform ${ms}ms cubic-bezier(.2,.7,.3,1)`; o.style.transition = `background-color ${ms}ms linear`; s.style.transform = `translateY(${innerHeight}px)`; o.style.backgroundColor = `rgba(${S.bg[0]},${S.bg[1]},${S.bg[2]},0)`;
-        setTimeout(() => { S.c.cl(o); requestAnimationFrame(clear); }, ms + 10); return; }
-      const ms = Math.round(MD * .6); s.style.transition = `transform ${ms}ms ${ME}`; o.style.transition = `background-color ${ms}ms ${ME}`; s.style.transform = ""; o.style.backgroundColor = ""; setTimeout(clear, ms + 30); } });
+        s.style.transition = `transform ${ms}ms cubic-bezier(.2,.7,.3,1)`; s.style.transform = `translateY(${innerHeight}px)`; if (!S.c.ho) { o.style.transition = `background-color ${ms}ms linear`; o.style.backgroundColor = `rgba(${S.bg[0]},${S.bg[1]},${S.bg[2]},0)`; }
+        setTimeout(() => { if (S.c.ho) { o.style.opacity = "0"; S.c.cl(o); clear(); requestAnimationFrame(() => { o.style.transition = "opacity 200ms ease"; o.style.opacity = ""; setTimeout(() => { o.style.transition = ""; }, 230); }); } else { S.c.cl(o); requestAnimationFrame(clear); } }, ms + 10); return; }
+      const ms = Math.round(MD * .6); s.style.transition = `transform ${ms}ms ${ME}`; if (!S.c.ho) o.style.transition = `background-color ${ms}ms ${ME}`; s.style.transform = ""; o.style.backgroundColor = ""; setTimeout(clear, ms + 30); } });
   // attach the touch hold to pop-ups as they appear, so the first swipe already can't rubber-band
-  const scan = () => document.querySelectorAll(".dgp,.anx,.cfgp").forEach(pdOn); new MutationObserver(scan).observe(document.body, { childList: true }); scan(); }
+  const scan = () => document.querySelectorAll(".dgp,.anx,.cfgp,.txfs").forEach(pdOn); new MutationObserver(scan).observe(document.body, { childList: true }); scan(); }
 })();
 
 }
 </script>
 <style id="swgest">
 /* swipe gestures (swipe thread): keep this block when merging; the airport header swipe has its own block */
+/* bottom sheets everywhere (Steven 2026-12-12): grabber bar on every window that swipes down to close; Analysis, Alternates, NOTAM check and Customize open like the others */
+.swgrab{display:none}
+@media (pointer:coarse){.anx .anxh{padding-top:17px}.anx .anxh::before{content:"";position:absolute;left:50%;top:6px;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:rgba(255,255,255,.5);pointer-events:none}
+.mm.fs>.swgrab,.txfs>.swgrab{display:block;flex:none;position:relative;height:26px;padding-top:env(safe-area-inset-top);background:#fff;touch-action:none;cursor:grab}
+.mm.fs>.swgrab::after,.txfs>.swgrab::after{content:"";position:absolute;left:50%;bottom:10px;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:#c9d1d9}
+.txfs>.swgrab+.txfsh{padding-top:2px}}
+@media (pointer:coarse) and (max-width:600px){.cfgp{padding-top:max(10px,env(safe-area-inset-top))}.cfgin{border-radius:14px 14px 0 0;box-shadow:0 -6px 30px rgba(20,50,79,.2)}.cfgin::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:#c9d1d9;margin:-6px auto 8px}
+.cfgp:not([hidden]){animation:dgpIn calc(var(--md) * .7) ease backwards}.cfgp:not([hidden])>.cfgin{animation:dgpUp var(--md) var(--me) backwards}}
+.anx:not([hidden]){animation:dgpIn calc(var(--md) * .7) ease backwards}.anx:not([hidden])>.anxin{animation:dgpUp var(--md) var(--me) backwards}
+@media (prefers-reduced-motion:reduce){.anx:not([hidden]),.anx:not([hidden])>.anxin,.cfgp:not([hidden]),.cfgp:not([hidden])>.cfgin{animation:none}}
+@media print{.anx:not([hidden]),.anx:not([hidden])>.anxin{animation:none}.anx .anxh::before{display:none}}
 .rgch .rgpill{display:none;position:absolute;z-index:0;left:0;top:0;background:#e3ebf5;border-radius:999px;pointer-events:none;opacity:0}@media (pointer: coarse){html body #checks .ckb.rgb .rgch{position:relative}html body #checks .ckb.rgb .rgch span{position:relative;z-index:1}html body #checks .ckb.rgb .rgch span.cur{color:var(--navy)}.rgch .rgpill{display:block}}.rgb .rgch span{transition:color .2s}
 .tplk.rqwait .rqb:not(.on),.tplk.rqwait .rqdet .ncok{opacity:.5;transition:opacity .2s}.tplk .rqb{transition:opacity .25s}
 .tfhint{position:absolute;left:50%;top:50%;z-index:900;transform:translate(-50%,-50%);background:rgba(20,32,46,.78);color:#fff;font-size:0.875rem;font-weight:700;border-radius:999px;padding:8px 14px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .35s ease}
