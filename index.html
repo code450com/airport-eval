@@ -11145,21 +11145,18 @@ html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 
   run(); })();
 </script>
 <style>
-/* V2 raised disc tab (Steven, 2026-12-12: "standardize that throughout"): every expand tab is the close button's disc with a chevron. Open = pressed in, chevron up. */
-html body .xt>.xtab,html body #checks .ckb .ckx,html body .wlchev{width:28px!important;height:28px!important;border-radius:50%!important;border:1px solid #d9dde2!important;background:linear-gradient(#fff,#f3f4f6)!important;box-shadow:inset 0 1px 0 #fff,0 2px 4px rgba(16,32,48,.10),0 4px 10px rgba(16,32,48,.08)!important;bottom:5px!important;transition:box-shadow .18s ease,background .18s ease!important}
-html body .xt>.xtab::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2314324f' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center 55%/11px 7px no-repeat;transition:transform .22s ease}
-html body .xt[aria-expanded="true"]>.xtab,html body .xt[data-xo="1"]>.xtab,html body .xt.open>.xtab,html body details[open]>summary.xt>.xtab,html body #checks .ckb[aria-expanded="true"] .ckx,html body .wac.open .wlchev{background:linear-gradient(#f1f2f4,#fafafa)!important;border-color:#d0d5db!important;box-shadow:inset 0 1px 2px rgba(16,32,48,.14),0 1px 2px rgba(16,32,48,.06)!important}
-html body .xt[aria-expanded="true"]>.xtab::after,html body .xt[data-xo="1"]>.xtab::after,html body .xt.open>.xtab::after,html body details[open]>summary.xt>.xtab::after{transform:rotate(180deg)}
-html body #checks .ckb .ckx::after,html body .wlchev::after{border-color:var(--navy)!important}
-html body #checks .ckb[aria-expanded="true"] .ckx::after,html body .wac.open .wlchev::after{border-color:var(--navy)!important;transform:translateY(2px) rotate(-135deg)}
-html body #checks .ckb:hover .ckx,html body .wlchev:hover{background:linear-gradient(#fff,#eceff3)!important}
-html body .xt:active>.xtab,html body #checks .ckb:active .ckx,html body .wlchev:active{box-shadow:inset 0 1px 2px rgba(16,32,48,.14),0 1px 2px rgba(16,32,48,.06)!important}
-html body .xt:not(.xti){padding-bottom:36px!important}
-html body #checks .ckb{padding-bottom:40px!important}
-html body .xt.xti>.xtab{position:relative!important;bottom:auto!important;left:auto!important;transform:none!important;display:inline-block;vertical-align:middle;width:26px!important;height:26px!important;margin:-4px 0 -4px 6px}
-html body .wlchev{bottom:5px!important}
+/* Q5 tinted pill tab (Steven, 2026-12-12: "Q5, standardize throughout"): every expand tab is a small light blue-grey pill with a chevron, no border or shadow. Open = slightly darker, chevron up. */
+html body .xt>.xtab,html body #checks .ckb .ckx,html body .wlchev{width:34px!important;height:16px!important;border-radius:8px!important;border:0!important;background:#eef2f6!important;box-shadow:none!important;bottom:12px!important;transition:background .18s ease!important}
+html body .xt>.xtab::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236b7a89' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/9px 6px no-repeat;transition:transform .22s ease}
+html body .xt[aria-expanded="true"]>.xtab,html body .xt[data-xo="1"]>.xtab,html body .xt.open>.xtab,html body details[open]>summary.xt>.xtab,html body #checks .ckb[aria-expanded="true"] .ckx,html body .wac.open .wlchev{background:#dfe7ef!important}
+html body .xt[aria-expanded="true"]>.xtab::after,html body .xt[data-xo="1"]>.xtab::after,html body .xt.open>.xtab::after,html body details[open]>summary.xt>.xtab::after{transform:rotate(180deg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2314324f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+html body #checks .ckb .ckx::after,html body .wlchev::after{width:6px!important;height:6px!important;border-right:1.8px solid #6b7a89!important;border-bottom:1.8px solid #6b7a89!important;border-top:0!important;border-left:0!important;transform:translateY(-1.5px) rotate(45deg)}
+html body #checks .ckb[aria-expanded="true"] .ckx::after,html body .wac.open .wlchev::after{border-color:var(--navy)!important;transform:translateY(1.5px) rotate(-135deg)}
+html body #checks .ckb:hover .ckx,html body .wlchev:hover,html body .xt:hover>.xtab{background:#e6ecf2!important}
+html body .xt:not(.xti){padding-bottom:32px!important}
+html body #checks .ckb{padding-bottom:36px!important}
+html body .xt.xti>.xtab{position:relative!important;bottom:auto!important;left:auto!important;transform:none!important;display:inline-block;vertical-align:middle;width:30px!important;height:18px!important;border-radius:9px!important;margin:-2px 0 0 6px}
 @media (prefers-reduced-motion:reduce){html body .xt>.xtab::after{transition:none}}
-
 /* Flight time breakdown pop-over */
 html body .tpbd{position:absolute;z-index:1200;display:block;box-sizing:border-box;background:#fff;border:1px solid #dfe5ec;border-radius:14px;box-shadow:0 10px 30px rgba(16,32,48,.18),0 2px 6px rgba(16,32,48,.08);padding:12px 16px 12px;font-size:.84rem;color:#33414f;opacity:0;transform:translateY(-6px) scale(.98);transform-origin:var(--ax,40px) 0;pointer-events:none;transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1)}
 html body .tpbd.on{opacity:1;transform:none;pointer-events:auto}html body .tpbd[hidden]{display:none}
@@ -11172,16 +11169,16 @@ html body .tpbd .tpbdx{position:absolute;top:4px;right:4px}
 html body #tpw .tpbar label>.tpob,html body #tpw .tpbar label>.msab,html body #tpw .tpbar label.tpm>.tpob{display:none!important}
 html body #tpw .tpbar label>.tptg{grid-column:2!important;grid-row:1!important;justify-self:end;align-self:center;display:inline-flex;gap:4px;margin:0!important;pointer-events:auto}
 html body #tpw .tpbar label>.tptg>.evt{margin:-3px 0!important}
-html body #tpw .tpbar label>input,html body #tpw .tpbar label.tpm>input,html body #tp-dep{padding-right:54px!important}
+html body #tpw .tpbar label>input,html body #tpw .tpbar label.tpm>input,html body #tp-dep{padding-right:50px!important}
 html body #tpw .tpbar label>.apx{grid-column:1/-1;grid-row:2;justify-self:end;align-self:center;position:relative;display:grid;place-items:center;width:44px;height:44px;margin:0 3px 0 0;padding:0;border:0;background:none;min-height:0;box-shadow:none;cursor:pointer;color:var(--navy);-webkit-tap-highlight-color:transparent}
-.apx .k{position:relative;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:linear-gradient(#fff,#f3f4f6);border:1px solid #d9dde2;box-shadow:inset 0 1px 0 #fff,0 2px 4px rgba(16,32,48,.10),0 4px 10px rgba(16,32,48,.08);transition:box-shadow .18s ease,background .18s ease,transform .12s ease,opacity .2s}
-.apx svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .22s ease}
-.apx.on .k,.apx:active .k{background:linear-gradient(#f1f2f4,#fafafa);box-shadow:inset 0 1px 2px rgba(16,32,48,.14),0 1px 2px rgba(16,32,48,.06)}
+.apx .k{position:relative;display:grid;place-items:center;width:30px;height:20px;border-radius:10px;background:#eef2f6;color:#6b7a89;transition:background .18s ease,color .18s ease,opacity .2s}
+.apx svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .22s ease}
+.apx.on .k,.apx:active .k{background:#dfe7ef;color:var(--navy)}.apx:hover .k{background:#e6ecf2}
 .apx.on svg{transform:rotate(180deg)}
-.apx:disabled{cursor:default}.apx:disabled .k{opacity:.35;box-shadow:none}
-.apx i.bd,.apmr i.bd{position:absolute;top:-2px;right:-2px;width:10px;height:10px;border-radius:50%;border:2px solid #fff}
+.apx:disabled{cursor:default}.apx:disabled .k{opacity:.45}
+.apx i.bd,.apmr i.bd{position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;border:2px solid #fff}
 .apx i.r,.apmr i.r{background:#c0392b}.apx i.a,.apmr i.a{background:#d68a1c}.apx i.g,.apmr i.g{background:#2f9e64}
-.apx:focus-visible{outline:2px solid #2f6fb0;outline-offset:-2px;border-radius:50%}
+.apx:focus-visible{outline:2px solid #2f6fb0;outline-offset:-6px;border-radius:12px}
 .apm{position:absolute;z-index:1200;background:#fff;border-radius:14px;border:1px solid #dfe5ec;box-shadow:0 10px 30px rgba(16,32,48,.18),0 2px 6px rgba(16,32,48,.08);padding:8px;box-sizing:border-box;opacity:0;transform:translateY(-6px) scale(.98);transform-origin:var(--ax,40px) 0;pointer-events:none;transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1);font-size:15px;text-align:left}
 .apm.on{opacity:1;transform:none;pointer-events:auto}.apm[hidden]{display:none}
 .apm::before{content:"";position:absolute;top:-7px;left:calc(var(--ax,40px) - 7px);width:12px;height:12px;background:#fff;border-left:1px solid #dfe5ec;border-top:1px solid #dfe5ec;transform:rotate(45deg)}
@@ -11191,7 +11188,7 @@ html body .apmr:hover,html body .apmr:active{background:#f1f4f8}
 .apmr .ii{position:relative;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#eef2f7;color:var(--navy);flex:none}
 .apmr .apmi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 html body .apmr .ii .xci{width:32px;height:32px;box-shadow:inset 0 1px 0 #fff,0 1px 3px rgba(16,32,48,.12)}html body .apmr .ii .xci svg{width:30px;height:30px}.apmr .ii:has(.xci){background:none}
-.apmr .msac{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;border:1.5px solid var(--navy);font-size:.44rem;font-weight:900;letter-spacing:0;color:var(--navy)}
+.apmr .msac{display:flex;align-items:center;justify-content:center;width:32px;height:32px;box-sizing:border-box;padding:0;border-radius:50%;background:#fff;border:1.5px solid var(--navy);font-size:7px;font-weight:900;letter-spacing:-.02em;line-height:1;white-space:nowrap;color:var(--navy);text-indent:0}.apmr .ii:has(.msac){background:none}
 .apmr .tx{flex:1;min-width:0}.apmr b{display:block;font-size:.88rem;color:var(--navy)}.apmr small{display:block;font-size:.72rem;color:var(--mute);line-height:1.3}
 .apmr .chev{color:#a3afbb;font-size:1.1rem}.apmr .big{font-size:1rem;font-weight:800;color:var(--navy);white-space:nowrap}
 .apms{height:1px;background:#edf0f4;margin:4px 6px}
