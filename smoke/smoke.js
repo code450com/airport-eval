@@ -29,13 +29,13 @@ async function scene(browser, [dname, dev], sc) {
   const tag = `${dname} · ${sc.name}`, F = m => fails.push(`${tag}: ${m}`), W = m => warns.push(`${tag}: ${m}`), P = m => passes.push(`${tag}: ${m}`);
   const ctx = await browser.newContext({ ...dev });
   if (!sc.firstRun) await ctx.addInitScript(() => { try { localStorage.setItem("profSeen", "1"); } catch (e) {} });
-  const page = await ctx.newPage(), origin = new URL(BASE).origin, pageErrs = [], ownBad = [], extBad = new Set(), shards = [];
-  page.on("pageerror", e => pageErrs.push(e.message));
+  const page = await ctx.newPage(), origin = new URL(BASE).origin + new URL(BASE).pathname.replace(/\/$/, ""), pageErrs = [], ownBad = [], extBad = new Set(), shards = [];
+  page.on("pageerror", e => { const m = e.message, o = m.match(/frame with origin "([^"]+)"/); if (o && !origin.startsWith(o[1])) return; pageErrs.push(m); }); // errors inside outside sites' frames (e.g. the traffic map) are theirs
   page.on("dialog", d => d.dismiss().catch(() => {}));
   page.on("popup", p => p.close().catch(() => {}));
-  page.on("requestfailed", r => { const u = r.url(); if (u.startsWith(origin)) ownBad.push(`${u.slice(origin.length)} (${r.failure() && r.failure().errorText})`); else extBad.add(new URL(u).host); });
+  page.on("requestfailed", r => { const u = r.url(); if (u.startsWith(origin)) ownBad.push(`${u.slice(origin.length)} (${r.failure() && r.failure().errorText})`); else if (/^https?:/.test(u)) extBad.add(new URL(u).host); });
   page.on("response", r => { const u = r.url(); if (u.startsWith(origin)) { if (r.status() >= 400) ownBad.push(`${u.slice(origin.length)} (HTTP ${r.status()})`); if (/\/shards\/\d+\.json/.test(u)) shards.push(r.status()); }
-    else if (r.status() >= 500) extBad.add(new URL(u).host); });
+    else if (r.status() >= 500 && /^https?:/.test(u)) extBad.add(new URL(u).host); });
   const shot = async n => { const f = `${slug(dname)}--${slug(sc.name)}--${slug(n)}.png`; try { await page.screenshot({ path: path.join(OUT, f), fullPage: false }); shots.push(f); } catch (e) {} return f; };
   const overflow = async where => { const o = await page.evaluate(() => { const w = document.documentElement.clientWidth, sw = document.documentElement.scrollWidth;
       if (sw <= w + 1) return null; const wide = [...document.querySelectorAll("body *")].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > w + 1 && getComputedStyle(e).position !== "fixed"; })
