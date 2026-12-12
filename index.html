@@ -3601,7 +3601,9 @@ function ntmParse(j) {
   return out.map(n => { const t = String(n.text || "").toUpperCase().replace(/\s+/g, " ").trim(), raw = (n.formattedText || n.text || "").trim();
     const kw = (t.match(/^(?:!\S+ \S+ \S+ )?(RWY|TWY|APRON|AD|OBST|NAV|COM|SVC|IAP|SID|STAR|ODP|CHART|DATA|AIRSPACE|ROUTE|SPECIAL|SECURITY|VFP)\b/) || [])[1] || (t.match(/\b(RWY|TWY|APRON|OBST|NAV|IAP)\b/) || [])[1] || "";
     const lit = /\b(ALS|ALSF[12]?|MALSR|MALSF|MALS|SSALR|SSALF|ODALS|REIL|PAPI|VASI|HIRL|MIRL|LIRL|RCLL|TDZL|CL LGT|EDGE LGT|LGT|LIGHTS?)\b/.test(t) && /\b(U\/S|OTS|UNSERVICEABLE|INOP)\b/.test(t);
-    const c = (kw === "RWY" && /\bCLSD\b/.test(t)) ? "rw" : lit ? "lt" : kw === "RWY" ? "rw" : (kw === "TWY" || kw === "APRON") ? "tw" : (kw === "NAV" || kw === "IAP" || /\b(ILS|LOC|GP|GS|GLIDESLOPE|DME|VOR|NDB|LPV|RNAV)\b/.test(t) && /\b(U\/S|OTS|UNSERVICEABLE|NA)\b/.test(t)) ? "nv" : (kw === "OBST" && /CRANE/.test(t)) || /\bCRANE\b/.test(t) ? "cr" : kw === "OBST" ? "cr" : "ot";
+    // obstacle light outages (OBST TOWER LGT U/S) are obstacles, not airport lights (Steven 2026-12-12: "I thought all these tower lit NOTAMs were getting grouped and mapped?")
+    const obl = kw === "OBST" || (!/^(RWY|TWY|APRON|NAV|IAP)$/.test(kw) && /\b(TOWERS?|ANTENNAS?|STACKS?|WIND TURBINES?|CRANES?|POLES?|BLDG)\b(?:(?!\bRWY\b).)*\bLGT\b/.test(t));
+    const c = (kw === "RWY" && /\bCLSD\b/.test(t)) ? "rw" : obl ? "cr" : lit ? "lt" : kw === "RWY" ? "rw" : (kw === "TWY" || kw === "APRON") ? "tw" : (kw === "NAV" || kw === "IAP" || /\b(ILS|LOC|GP|GS|GLIDESLOPE|DME|VOR|NDB|LPV|RNAV)\b/.test(t) && /\b(U\/S|OTS|UNSERVICEABLE|NA)\b/.test(t)) ? "nv" : (kw === "OBST" && /CRANE/.test(t)) || /\bCRANE\b/.test(t) ? "cr" : kw === "OBST" ? "cr" : "ot";
     const ps = v => { if (!v || /PERM/i.test(v)) return null; const d = new Date(v); return isNaN(d) ? null : d; };
     let head = t.replace(/^!\S+ \S+ \S+ /, "").replace(/\s\d{10}(EST)?-(\d{10}(EST)?|PERM)\.?\s*$/, "").replace(/\(ASN[^)]*\)\s*/, "").replace(/^(NAV|OBST|AD AP|AD|SVC|COM|APRON) /, "");
     const body = head; NT_WORDS.forEach(([r, w]) => { head = head.replace(r, w); });
@@ -4002,7 +4004,7 @@ function crMap(L, A) { L = L.filter(x => x.g && x.g.d <= 12); if (!L.length) ret
   L.forEach(({ n, g, k }) => { const [x, y] = g.o, col = g.on ? "#b3261e" : "#b7791f";
     s += `<g class="crpin" data-crk="${esc(k)}" style="cursor:pointer"><circle cx="${F(x)}" cy="${F(y)}" r="${F(f * 1.6)}" fill="transparent"/><path d="M${F(x)},${F(y - f * 1.3)} L${F(x - f * 0.5)},${F(y)} L${F(x + f * 0.5)},${F(y)}Z" fill="${col}" stroke="#fff" stroke-width="${F(f / 8)}"/>`
       + `<circle cx="${F(x + f * 1.05)}" cy="${F(y - f * 0.9)}" r="${F(f * 0.62)}" fill="${col}"/><text x="${F(x + f * 1.05)}" y="${F(y - f * 0.6)}" font-size="${F(f * 0.85)}" font-weight="800" text-anchor="middle" fill="#fff">${n}</text></g>`; });
-  const far = L.length; return `<div class="crmap"><div class="crlg"><i></i>Climb-out zone (0.5 NM either side, 2 NM past each end) · rings 1, 2, 3 NM · red = on a climb-out. Tap a crane for its NOTAM.</div>`
+  const far = L.length; return `<div class="crmap"><div class="crlg"><i></i>Climb-out zone (0.5 NM either side, 2 NM past each end) · rings 1, 2, 3 NM · red = on a climb-out. Tap a mark for its NOTAM.</div>`
     + `<svg viewBox="${F(x0)} ${F(y0)} ${F(sp)} ${F(sp)}" role="img" aria-label="Map of ${far} crane NOTAM${far > 1 ? "s" : ""} around the runways">${s}</svg></div>`; }
 // side profile: crane height against the 40:1 departure climb surface and a 3° path from the nearest runway end
 function crProf(g) { if (!g || !g.b || g.b.al > 8) return ""; const al = g.b.al, mx = Math.max(4, Math.ceil(al + 0.6)), W = 340, H = 132, X = d => 34 + d / mx * (W - 44);
@@ -9389,15 +9391,28 @@ async function ncPicks(A, lid, phase) { let P = null; try { await needP(); P = (
 function ncSidsFor(P, rw) { const S = (P && P.D) || {}; return Object.keys(S).filter(p => { const T = Object.keys(S[p]).filter(t => /^RW/.test(t)); if (!T.length) return true; const n = rw.replace(/^0/, ""); return T.some(t => { const r = t.slice(2); return r === rw || r === n || r === "ALL" || (/B$/.test(r) && r.slice(0, -1).replace(/^0/, "") === n.replace(/[LRC]$/, "")); }); }).sort(); }
 function ncApsFor(P, rw) { const F = (P && P.F) || {}; return Object.keys(F).map(id => ({ id, ...ncApName(id) })).filter(a => !rw || !a.rw || a.rw === rw).sort((a, b) => "IRHLGJPXDVNQSUB".indexOf(a.t) - "IRHLGJPXDVNQSUB".indexOf(b.t)); }
 // which NOTAMs touch an item
-function ncMatch(NL, A, it, own) { const fx = (it.fx || []).filter(f => f && !own.includes(f) && !/^RW/.test(f) && f.length >= 2);
-  const fxRe = fx.length ? new RegExp(`\\b(${fx.map(f => f.replace(/[^A-Z0-9]/g, "")).join("|")})\\b`) : null;
+// fixes come from procs.js with a "*" on navaids (*MEM): strip it before the own-airport check, or every NOTAM saying "(6.9NM W MEM)" matched the approach.
+// A navaid named like the airport (MEM VOR) still matches, but only when the NOTAM is about that navaid.
+function ncMatch(NL, A, it, own) { const F0 = [...new Set((it.fx || []).map(f => String(f || "").replace(/[^A-Z0-9]/gi, "").toUpperCase()))].filter(f => f.length >= 2 && !/^RW/.test(f));
+  const fx = F0.filter(f => !own.includes(f)), oN = F0.filter(f => own.includes(f));
+  const fxRe = fx.length ? new RegExp(`\\b(${fx.join("|")})\\b`) : null, oRe = oN.length ? new RegExp(`\\b(${oN.join("|")}) (VOR|VORTAC|VOR/DME|DME|TACAN|NDB)\\b`) : null;
   return NL.filter(n => { const t = n.raw.toUpperCase().replace(/\s+/g, " ").replace(/^!?\S+ \S+ \S+ /, " ");
     if (it.k === "rw") return it.re.test(t) && !/\bIAP\b|\bILS\b|\bLOC\b|\b(GP|GS|GLIDE ?SLOPE|DME|OM|MM)\b/.test(t) && (it.dep ? true : !/\bTAKEOFF MINIMUMS|\bODP\b|\bDEP PROC/.test(t));
     if (it.k === "proc") { const b = it.p.replace(/\d$/, ""), d = (it.p.match(/\d$/) || [""])[0]; return (d && new RegExp(`\\b${b}\\s*(${d}|${NCW[+d]})\\b`).test(t)) || (!d && new RegExp(`\\b${b}\\b`).test(t)) || (fxRe && fxRe.test(t)); }
     if (it.k === "ap") { const rw = it.rw, rr = rw ? ncRwRe(rw) : null; if (/\bIAP\b/.test(t)) return rr ? rr.test(t) && (!it.word || it.word.some(w => t.includes(w))) : t.includes(it.n.split(" ")[0]);
       if (rr && rr.test(t) && /\b(ILS|LOC|LOCALIZER|GP|GS|GLIDE ?SLOPE|GLIDEPATH|DME|OM|MM|ALS|ALSF\d?|MALSR?|MALSF|SSALR|ODALS|REIL|PAPI|VASI|TDZ|RCLL|CL LGT|RVR|LPV|LNAV|WAAS)\b/.test(t)) return true;
-      return !!(fxRe && fxRe.test(t)); }
+      return !!(fxRe && fxRe.test(t)) || !!(oRe && oRe.test(t)); }
     return false; }); }
+// obstacles that matter for one runway pick: "ap" = under the final approach (to 10 NM out, 0.5 NM either side widening to 1.5 NM) or beside the runway;
+// "dep" = on that runway's climb-out (same 0.5 NM / 2 NM zone as the cranes map). Needs coordinates in the NOTAM.
+function crPath(n, A, rw, mode) { if (n.c !== "cr" || !rw) return false; const g = crGeo(n.raw, A); if (!g || !g.rw.length) return false;
+  const nr = x => String(x).replace(/^0/, ""), R = g.rw.find(r => r.e.some(e => nr(e[0]) === nr(rw))); if (!R) return false;
+  const i = R.e.findIndex(e => nr(e[0]) === nr(rw)), th = R.e[i][1], ot = R.e[1 - i][1], dx = th[0] - ot[0], dy = th[1] - ot[1], L = Math.hypot(dx, dy) || 1e-6;
+  const ux = mode === "ap" ? dx / L : -dx / L, uy = mode === "ap" ? dy / L : -dy / L, p0 = mode === "ap" ? th : ot, al = (g.o[0] - p0[0]) * ux + (g.o[1] - p0[1]) * uy, lat = Math.abs(-(g.o[0] - p0[0]) * uy + (g.o[1] - p0[1]) * ux);
+  return mode === "ap" ? al >= -L && al <= 10 && lat <= 0.5 + Math.max(0, al) * 0.1 : al >= -L && al <= CR_CLIMB.out && lat <= CR_CLIMB.lat; }
+// one NOTAM list for a NOTAM-check / Routing pick: obstacles in the folded numbered-map group, the rest as rows
+function ncList(L, A, nH) { const cr = A ? L.filter(n => n.c === "cr") : [], o = cr.length ? L.filter(n => n.c !== "cr") : L;
+  return o.map(n => nH(n, A)).join("") + (cr.length ? crGroup(cr, A, n => `<code>${esc(n.raw)}</code>`, n => n.b ? ["until " + ncUntil(n.b), "now"] : n.perm ? ["permanent", "now"] : null) : ""); }
 const ncUntil = d => (Math.abs(d - Date.now()) > 18 * 36e5 ? d.toUTCString().slice(5, 11) + " " : "") + tmZ(d);
 const ncAct = (NL, t) => NL.filter(n => (!n.a || +n.a <= t + 36e5) && (!n.b || +n.b >= t - 36e5));
 function ncEnsure() { let o = document.getElementById("ncx"); if (o) return o;
@@ -9438,12 +9453,12 @@ async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) ret
   const fxOf = (T, tr, rw) => { if (!T) return []; const L = []; Object.entries(T).forEach(([t, v]) => { if (t === "" || t === tr || (rw && /^RW/.test(t) && t.slice(2).replace(/^0/, "").startsWith(rw.replace(/^0/, "").replace(/[LRC]$/, "")))) L.push(...v.split(" ")); }); return [...new Set(L)]; };
   // V2 route strip (Steven, 2026-12-10): departure-to-landing as a chain of boxes colored by their worst NOTAM; tap a box for its NOTAMs
   const B = [], nH = (n, A) => { const im = ntmImpact(n, A); return `<div class="ncn ${im === "stop" ? "r" : "a"}"><b>${esc(n.head)}</b>${n.b ? ` <span class="meta">until ${esc(ncUntil(n.b))}</span>` : n.perm ? ` <span class="meta">permanent</span>` : ""}<code>${esc(n.raw)}</code></div>`; };
-  const box = (g, nm, sub, L, A, ok) => B.push({ g, nm, sub, n: L.length, lv: L.length ? (L.some(n => ntmImpact(n, A) === "stop") ? "r" : "a") : "g", h: L.length ? L.map(n => nH(n, A)).join("") : `<div class="ncok">${esc(ok || "No NOTAMs")}</div>` });
+  const box = (g, nm, sub, L, A, ok) => B.push({ g, nm, sub, n: L.length, lv: L.length ? (L.some(n => ntmImpact(n, A) === "stop") ? "r" : "a") : "g", h: L.length ? ncList(L, A, nH) : `<div class="ncok">${esc(ok || "No NOTAMs")}</div>` });
   let out = "", used = new Set();
   const take = L => L.filter(n => !used.has(n.key) && used.add(n.key));
   const gD = `DEPARTURE · ${icaoOfA(DA0)} · ${tmZ(new Date(td))}`;
   if (NLd) { const N = ncAct(NLd, td);
-    box(gD, "RWY " + S.drw, "runway, lights, takeoff minimums", take(ncMatch(N, DA0, { k: "rw", re: ncRwRe(S.drw), dep: 1 }, own(DA0))), DA0);
+    box(gD, "RWY " + S.drw, "runway, lights, takeoff minimums, obstacles on the climb-out", take(ncMatch(N, DA0, { k: "rw", re: ncRwRe(S.drw), dep: 1 }, own(DA0)).concat(N.filter(n => crPath(n, DA0, S.drw, "dep")))), DA0);
     if (S.sid) { box(gD, ncPN(S.sid), "SID", take(ncMatch(N, DA0, { k: "proc", p: S.sid, fx: fxOf(pd.P.D[S.sid], "", S.drw) }, own(DA0))), DA0);
       if (S.sidt) box(gD, S.sidt, "SID transition", take(ncMatch(N, DA0, { k: "proc", p: "~~", fx: (pd.P.D[S.sid][S.sidt] || "").split(" ") }, own(DA0))), DA0); }
     { const G = take(gpsNtm(NLd, td)); if (G.length) box(gD, "GPS / WAAS", "RNAV departures and routes", G, DA0); } }
@@ -9456,8 +9471,9 @@ async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) ret
   if (AA && NLa) { const N = ncAct(NLa, ta), ap = S.ap ? ncApName(S.ap) : null;
     if (S.star) { if (S.start) box(gA, S.start, "STAR transition", take(ncMatch(N, AA, { k: "proc", p: "~~", fx: (pa.P.E[S.star][S.start] || "").split(" ") }, own(AA))), AA);
       box(gA, ncPN(S.star), "STAR", take(ncMatch(N, AA, { k: "proc", p: S.star, fx: fxOf(pa.P.E[S.star], "") }, own(AA))), AA); }
-    if (ap) box(gA, ap.n.replace(/ RWY /, " "), "approach", take(ncMatch(N, AA, { k: "ap", rw: ap.rw || S.arw, n: ap.n, word: ({ I: ["ILS"], L: ["LOC"], R: ["RNAV", "GPS"], H: ["RNP"], V: ["VOR"], D: ["VOR"], N: ["NDB"], Q: ["NDB"], X: ["LDA"], J: ["GLS"] })[ap.t], fx: pa.P && pa.P.F[S.ap] ? fxOf(pa.P.F[S.ap]) : [] }, own(AA))), AA);
-    else box(gA, `RWY ${S.arw} approaches`, "any approach", take(ncMatch(N, AA, { k: "ap", rw: S.arw, n: "" }, own(AA))), AA);
+    const onF = N.filter(n => crPath(n, AA, (ap && ap.rw) || S.arw, "ap"));
+    if (ap) box(gA, ap.n.replace(/ RWY /, " "), "approach, obstacles under the final", take(ncMatch(N, AA, { k: "ap", rw: ap.rw || S.arw, n: ap.n, word: ({ I: ["ILS"], L: ["LOC"], R: ["RNAV", "GPS"], H: ["RNP"], V: ["VOR"], D: ["VOR"], N: ["NDB"], Q: ["NDB"], X: ["LDA"], J: ["GLS"] })[ap.t], fx: pa.P && pa.P.F[S.ap] ? fxOf(pa.P.F[S.ap]) : [] }, own(AA)).concat(onF)), AA);
+    else box(gA, `RWY ${S.arw} approaches`, "any approach, obstacles under the final", take(ncMatch(N, AA, { k: "ap", rw: S.arw, n: "" }, own(AA)).concat(onF)), AA);
     if (!ap || /^[RHP]$/.test(ap.t)) box(gA, "GPS / WAAS", ap ? "your approach uses GPS" : "RNAV (GPS) approaches", take(gpsNtm(NLa, ta)), AA, "No GPS or WAAS outage NOTAMs. Check RAIM (FAA SAPT) if your receiver has no WAAS.");
     box(gA, "RWY " + S.arw, "runway, condition, lights", take(ncMatch(N, AA, { k: "rw", re: ncRwRe(S.arw) }, own(AA))), AA);
     restA = N.filter(n => !used.has(n.key)); }
@@ -9469,7 +9485,7 @@ async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) ret
     return `${gh && k ? `<span class="ncsx" aria-hidden="true"></span>` : ""}<div class="ncsc">${gh}<button type="button" role="tab" class="ncsb ${b.lv}${k === NC.pick ? " on" : ""}" data-ncb="${k}" aria-selected="${k === NC.pick}"><b>${esc(b.nm)}</b><small>${esc(b.sub)}</small><span>${b.lv === "n" ? "—" : b.n ? `${b.n} NOTAM${b.n > 1 ? "s" : ""}` : "clear"}</span></button></div>`; }).join(`<span class="ncsa" aria-hidden="true">›</span>`) + `</div>`;
   out += `<div id="ncdet" class="ncdet">${ncDet(NC.pick)}</div>`;
   out += `<div class="gpsr" style="margin-top:12px"><a class="gpsb" href="https://sapt.faa.gov/" target="_blank" rel="noopener">Check RAIM (FAA SAPT) ›</a><span class="meta">for ${esc(icaoOfA(DA0))} at ${esc(gpsDay(td))}${AA ? ` and ${esc(icaoOfA(AA))} at ${esc(gpsDay(ta))}` : ""}, ±1 hour (receivers without WAAS)</span></div>`;
-  [[restD, DA0], [restA, AA]].forEach(([rest, A]) => { if (A && rest.length) out += `<details class="ncrest"><summary>${rest.length} other ${esc(icaoOfA(A))} NOTAMs didn't match anything you picked</summary>${rest.map(n => `<div class="ncn"><b>${esc(n.head)}</b><code>${esc(n.raw)}</code></div>`).join("")}</details>`; });
+  [[restD, DA0], [restA, AA]].forEach(([rest, A]) => { if (A && rest.length) out += `<details class="ncrest"><summary>${rest.length} other ${esc(icaoOfA(A))} NOTAMs didn't match anything you picked</summary>${ncList(rest, A, n => `<div class="ncn"><b>${esc(n.head)}</b><code>${esc(n.raw)}</code></div>`)}</details>`; });
   const r = document.getElementById("ncres"); if (r) r.innerHTML = out + `<div class="cap">Experimental. Matched by procedure name (FDC), the fixes and navaids on the procedure and transition you picked${G5P ? ` (FAA CIFP ${esc(G5P.cifp)})` : ""}, runway number, ILS parts and approach lights. Only NOTAMs in effect within an hour of your ETD (departure) or ETA (arrival). NOTAMs filed under a navaid's or center's own identifier (for example a VOR out of service, or enroute airspace) aren't in this feed yet. Always read the full NOTAM list and your official briefing.</div>`; }
 
 // ---- Fun facts (Steven picked F4 trip pair, 2026-12-10: "only a small icon that opens to show more; not obtrusive"). Free: Wikidata finds the articles, Wikipedia text (CC BY-SA), sentences picked by simple rules, rotated by day. ----
@@ -9915,7 +9931,7 @@ async function rqNotams(R) { try { await needX(); } catch (e) {}
   let used = new Set(); const take = L => L.filter(n => !used.has(n.key) && used.add(n.key));
   let rest = 0;
   if (NLd) { const N = ncAct(NLd, td);
-    put("drw", take(ncMatch(N, DA0, { k: "rw", re: ncRwRe(S.drw), dep: 1 }, own(DA0))), DA0);
+    put("drw", take(ncMatch(N, DA0, { k: "rw", re: ncRwRe(S.drw), dep: 1 }, own(DA0)).concat(N.filter(n => crPath(n, DA0, S.drw, "dep")))), DA0);
     if (S.sid && pd.P && pd.P.D && pd.P.D[S.sid]) { const L = take(ncMatch(N, DA0, { k: "proc", p: S.sid, fx: fxOf(pd.P.D[S.sid], "", S.drw) }, own(DA0)));
       const T = S.sidt ? take(ncMatch(N, DA0, { k: "proc", p: "~~", fx: (pd.P.D[S.sid][S.sidt] || "").split(" ") }, own(DA0))) : []; put("sid", L.concat(T), DA0); }
     else put("sid", [], DA0, S.sid ? "" : "No SID picked");
@@ -9930,6 +9946,7 @@ async function rqNotams(R) { try { await needX(); } catch (e) {}
     else put("star", [], AA, S.star ? "" : "No STAR picked");
     let L = ap ? take(ncMatch(N, AA, { k: "ap", rw: ap.rw || S.arw, n: ap.n, word: ({ I: ["ILS"], L: ["LOC"], R: ["RNAV", "GPS"], H: ["RNP"], V: ["VOR"], D: ["VOR"], N: ["NDB"], Q: ["NDB"], X: ["LDA"], J: ["GLS"] })[ap.t], fx: pa.P && pa.P.F && pa.P.F[S.ap] ? fxOf(pa.P.F[S.ap]) : [] }, own(AA)))
       : take(ncMatch(N, AA, { k: "ap", rw: S.arw, n: "" }, own(AA)));
+    L = L.concat(take(N.filter(n => crPath(n, AA, (ap && ap.rw) || S.arw, "ap"))));
     if (!ap || /^[RHP]$/.test(ap.t)) L = L.concat(take(gpsNtm(NLa, ta)));
     put("ap", L, AA); put("arw", take(ncMatch(N, AA, { k: "rw", re: ncRwRe(S.arw) }, own(AA))), AA);
     rest += N.filter(n => !used.has(n.key)).length; }
@@ -9983,7 +10000,7 @@ function rqRender(e, R) { const O = TR.rp || {}, NB = RP.nb, op = (v, l, cur, di
     const why = R.why[k] && !pick.includes(esc(R.why[k])) ? `<div class="meta rqwhy">${esc(R.why[k])}</div>` : "";
     const list = !NB ? `<p class="meta">Checking NOTAMs…</p>` : !b || b.err ? `<p class="meta">${k === "en" ? "TFRs didn't load here." : "NOTAMs didn't load. Use the NOTAMs tile."}</p>`
       : k === "en" ? (b.T.length ? b.T.map(x => `<div class="ncn a"><b>${esc(x.t)}</b> · ${Math.round(x.d)} NM from the route · ${esc(x.sub)}</div>`).join("") : `<div class="ncok">No TFRs within 25 NM of the route</div>`)
-      : b.L.length ? b.L.map(n => nH(n, b.A)).join("") : `<div class="ncok">${esc(b.ok || "No NOTAMs for this pick")}</div>`;
+      : b.L.length ? ncList(b.L, b.A, nH) : `<div class="ncok">${esc(b.ok || "No NOTAMs for this pick")}</div>`;
     return k === "en" ? `<div class="rqdet">${lrCard(R)}<div class="lrtfr"><b>TFRs near the route</b>${list}</div></div>` : `<div class="rqdet">${pick}${why}${list}</div>`; }
   // P3 route ribbon (Steven, 2026-12-12: "P3"): on the Routing page of the header swipe, the route as one vertical line of steps from departure
   // runway to landing runway, each dot colored by its worst NOTAM. Tap a step to open its picks and NOTAMs in place; tap again to close.
