@@ -29,6 +29,9 @@ jobs:
       - name: Build data.js, checks.js, mins.js, msa.js, procs.js, events.js, c7700.js and world.js
         run: python3 build_data.py
 
+      - name: Build cnt.js (FAA contractions, JO 7340.2)
+        run: python3 contractions.py || echo "contractions step failed; keeping old cnt.js"
+
       - name: Split checks, minimums and MSA into small per-airport files (faster first load)
         run: python3 make_shards.py
 
@@ -36,7 +39,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          for f in data.js checks.js mins.js msa.js procs.js events.js c7700.js enroute.js trauma.js acd.json world.js mins_cache.json; do [ -f "$f" ] && git add "$f"; done
+          for f in data.js checks.js mins.js msa.js procs.js events.js c7700.js enroute.js trauma.js acd.json world.js mins_cache.json cnt.js; do [ -f "$f" ] && git add "$f"; done
           [ -d reg ] && git add -A reg
           [ -d wreg ] && git add -A wreg
           [ -d routes ] && git add -A routes
