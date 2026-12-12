@@ -6248,7 +6248,7 @@ const css = document.createElement("style"); css.textContent = `
 #tp-ac .acs{color:#33414f}#tp-acx button.acp,#tp-ac button.acp{font:inherit;font-size:0.7812rem;font-weight:800;line-height:1.3;min-height:0;height:auto;width:auto;margin:0;border:1.5px solid var(--navy);color:var(--navy);background:#fff;border-radius:12px;padding:3px 10px;box-shadow:none;flex:none}
 #tp-ac button.acm{font:inherit;font-size:0.7812rem;font-weight:700;min-height:0;height:auto;width:auto;margin:0;border:0;background:none;color:var(--navy);text-decoration:underline;padding:3px 2px;box-shadow:none;flex:none}#tp-ac .acc{align-self:start}
 .tprt{align-self:center;font-size:0.8125rem;font-weight:800;color:var(--mute)}
-body.has-trip:not(.rtview) #rtsec{display:none}body.rtview #checks>:not(#rtsec):not(.ckins){display:none}
+body.has-trip:not(.rtview) #rtsec{display:none}body.swon.rtview #wnew{display:none}body.rtview #checks>:not(#rtsec):not(.ckins){display:none}
 .tptabs{align-items:center;margin:8px 0 6px}.tptabs .tpsl{font-size:0.6562rem;font-weight:800;letter-spacing:.06em;color:var(--mut)}.tptabs .tprtb{border-style:dashed}.tptabs .tprtb.on{border-style:solid}.tptabs .tprtb small{font-weight:600;opacity:.75}.tptabs .rdot{width:8px;height:8px;border-radius:50%;background:#c0392b;display:inline-block}.tptabs .rdot[hidden]{display:none}
 .tptabs .tpbrb{margin-left:4px}.tptabs .tpbrb small{font-weight:700;color:#b3261e;opacity:1}.tptabs .tpbrb.on small{color:#ffd6d2}#tp-tbr.tqoff{display:none}
 .tptabs i.VFR{background:#2f9e64}.tptabs i.MVFR{background:#4a86c8}.tptabs i.IFR{background:#c0392b}.tptabs i.LIFR{background:#a03fa0}
@@ -6641,7 +6641,7 @@ function tabsDraw() { const T = inp("tabs"), on = hasTrip(), cb = document.getEl
 function tabsDrawIn(T, on) { inp("opt").hidden = !on; document.body.classList.toggle("has-trip", on); viewApply();
   if (!on) { T.innerHTML = ""; return; }
   // V1 (Steven, 2026-12-10): one row in flight order, DEP · ROUTE · DEST · ALT, right under the trip bar
-  const tb = ([k, sh, n]) => `<button type="button" data-t="${k}" role="tab" aria-selected="${VIEW === "apt" && TR.tab === k}" class="${VIEW === "apt" && TR.tab === k ? "on" : ""}" title="${n}: show the tiles for ${esc(TR[k])}"><i data-fc="${k}"></i><span class="tg">${sh}</span>${esc(TR[k])}</button>`;
+  const tb = ([k, sh, n]) => `<button type="button" data-t="${k}" role="tab" aria-selected="${VIEW === "apt" && TR.tab === k}" class="${VIEW === "apt" && TR.tab === k ? "on" : ""}" title="${n}: show the tiles for ${esc(TR[k])}"><i data-fc="${k}"${FC[TR[k]] && FC[TR[k]].v ? ` class="${FC[TR[k]].v}" title="${FC[TR[k]].v} now"` : ""}></i><span class="tg">${sh}</span>${esc(TR[k])}</button>`;
   const L = ROLES.filter(([k]) => TR[k]);
   T.innerHTML = `<span class="tpsl">SHOW</span>` + L.map((r, i) => tb(r) + (i === 0 && TR.dest ? `<button type="button" data-v="rt" role="tab" aria-selected="${VIEW === "rt"}" class="tprtb${VIEW === "rt" ? " on" : ""}" title="Route tiles for ${esc(TR.dep)} → ${esc(TR.dest)}"><span class="tg">ROUTE</span>${esc(TR.dep)} → ${esc(TR.dest)} <small>· ${document.querySelectorAll("#rtsec [data-check]").length}</small><i class="rdot" hidden title="A route tile needs a look"></i></button>` : "")).join("") + `<button type="button" class="tpbrb${localStorage.getItem("tbrHide") === "0" ? " on" : ""}" data-brief title="Trip briefing: every trip airport and the route on one page">Briefing <small class="tpbrc">${esc((inp("tbr") && inp("tbr").dataset.cnt) || "")}</small> ${localStorage.getItem("tbrHide") === "0" ? "▴" : "▾"}</button>` + (window.TLREADY && tlKey() && !tlGet() ? `<button type="button" class="tpstb" data-tbstart title="Save this trip to My trips and write its first briefing">Generate trip</button>` : "") + (window.TLREADY && Object.keys(tlAll()).length ? `<button type="button" class="tptrb" data-tltrips title="Your trips and where the airplane is parked between them">My trips <small>${Object.keys(tlAll()).length}</small></button>` : ""); rdotUpd();
   ROLES.forEach(([k]) => { if (TR[k]) fcatOf(TR[k]).then(c => { const i = T.querySelector(`[data-fc="${k}"]`); if (i && c) { i.className = c; i.title = c + " now"; } }); }); }
@@ -6665,7 +6665,7 @@ function swPlace(dx, anim) { const h = swEl(), tr = h && h.querySelector(".swtr"
 function swMark() { const h = swEl(); if (!h) return; h.querySelectorAll(".swsl").forEach((e, i) => e.setAttribute("aria-hidden", String(i !== swCur)));
   h.querySelectorAll(".swdots button").forEach((b, i) => b.setAttribute("aria-current", String(i === swCur)));
   const hd = h.querySelector(".swhd"); if (hd && SWL[swCur]) hd.setAttribute("aria-label", `${SWL[swCur][2]} ${SWL[swCur][0] === "rt" ? TR.dep + " to " + TR.dest : TR[SWL[swCur][0]]}. Swipe or use the arrow keys for the other trip pages.`);
-  const lid = SWL[swCur] && lidOf(String(TR[SWL[swCur][0]] || "").toUpperCase()); document.body.classList.toggle("swus", !!(lid && D.apts[lid])); }
+  const lid = SWL[swCur] && lidOf(String(TR[SWL[swCur][0]] || "").toUpperCase()); document.body.classList.toggle("swus", !!(SWL[swCur] && SWL[swCur][0] === "rt") || !!(lid && D.apts[lid])); }
 function swSync() { const h = swEl(); if (!h || h.hidden || !SWL) return; const i = SWL.findIndex(r => r[0] === (VIEW === "rt" ? "rt" : TR.tab)); if (i < 0 || i === swCur) { swMark(); return; } swCur = i; swMark(); swPlace(0, true); }
 function swGo(i) { if (i < 0 || i >= SWL.length) { swPlace(0, true); return; } const ch = i !== swCur; swCur = i; swMark(); swPlace(0, true);
   if (!ch) return; clearTimeout(swT); const k = SWL[i][0];
@@ -6674,6 +6674,7 @@ function swGo(i) { if (i < 0 || i >= SWL.length) { swPlace(0, true); return; } c
 document.getElementById("tp-clr0").addEventListener("click", e => { e.preventDefault(); const c = document.getElementById("tp-clr"); if (c) c.click(); });
 function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.filter(([k]) => TR[k]), on = hasTrip() && (VIEW === "apt" || VIEW === "rt") && L.length >= 2; if (on && TR.dep && TR.dest) L.splice(L.findIndex(r => r[0] === "dep") + 1, 0, ["rt", "ROUTE", "Routing"]);
   document.body.classList.toggle("swon", on); h.hidden = !on; h.classList.toggle("swst", !swEmb);
+  { const w = document.getElementById("wnew"), an = document.getElementById("aptnote"); if (w && an) { if (on && w.previousElementSibling !== h) h.after(w); else if (!on && w.previousElementSibling !== an) an.after(w); } }
   if (!on) { SWL = []; h.innerHTML = ""; return; }
   const key = L.map(r => r[0] + ":" + TR[r[0]]).join(), ni = Math.max(0, L.findIndex(r => r[0] === (VIEW === "rt" ? "rt" : TR.tab)));
   if (h.dataset.key === key) { SWL = L; const ch = ni !== swCur; swCur = ni; swMark(); if (ch) swPlace(0, true); return; } swCur = ni;
@@ -8448,6 +8449,9 @@ async function whatsNew(A, lid, tok) {
   if (cur.atis && P.atis && cur.atis !== P.atis) out.push(`<b>ATIS ${esc(cur.atis)}</b> (was ${esc(P.atis)})`);
   const ag = Math.round((now - P.at) / 6e4), agT = ag < 60 ? `${ag} min ago` : ag < 2880 ? `${Math.round(ag / 60)} hr ago` : `${Math.round(ag / 1440)} days ago`;
   el.innerHTML = `<b>Since you last looked at ${esc(icaoOfA(A))}</b> (${agT}): ${out.length ? out.join(" · ") : "no new TAF, NOTAMs or ATIS letter."}`; el.className = "wnew" + (out.length ? " on" : ""); el.hidden = false;
+  // Steven 2026-12-12 ("This is jumpy"): open smoothly rather than popping in a moment after the page changes
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && el.offsetParent) { const cs = getComputedStyle(el), h = el.offsetHeight, mt = cs.marginTop, mb = cs.marginBottom;
+    el.animate([{ height: "0px", marginTop: "0px", marginBottom: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0, overflow: "hidden" }, { height: h + "px", marginTop: mt, marginBottom: mb, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, opacity: 1, overflow: "hidden" }], { duration: MD, easing: ME }); }
 }
 
 // ---- Favorites and recent airports in the search box (idea 5), kept in this browser ----
@@ -11261,8 +11265,9 @@ html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 
   const one = h => { if (h.closest(SKIP) || h.matches(SKIP)) return; const o = strip(h); if (o != null) h.dataset.xo = o ? "1" : "0";
     if (!h.classList.contains("xt")) { const cs = getComputedStyle(h), boxy = (parseFloat(cs.borderBottomWidth) > 0 || !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor)); h.classList.add("xt"); if (!boxy) h.classList.add("xti"); }
     if (!h.querySelector(":scope > .xtab")) h.insertAdjacentHTML("beforeend", '<span class="xtab" aria-hidden="true"></span>'); };
+  // runs before the next paint (not a frame later), so a rebuilt button never shows for one frame without its tab (Steven 2026-12-12 "This is jumpy": the trip tab row shrank 11 px on every swipe)
   let q = 0; const run = () => { q = 0; document.querySelectorAll(SEL).forEach(one); };
-  new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length || m.type === "characterData")) run(); }).observe(document.body, { childList: true, subtree: true, characterData: true });
   run(); })();
 </script>
 <style>
