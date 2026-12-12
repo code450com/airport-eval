@@ -8,6 +8,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Airport Eval">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <script>
 // Fast, smooth first load (2026-12-11): until the page's scripts have built the real layout, the content under the logo stays
 // hidden and a light placeholder shows in its place; then the content fades in. Nothing moves on screen while it loads.
@@ -148,6 +151,8 @@ html body #tp-tabs button.tpstb{padding:4px 12px!important;min-height:32px}
 html body #tp-trips button.tltp{display:grid;grid-template-columns:14px 1fr auto;gap:2px 8px;align-items:center;text-align:left;background:#fff;border:1px solid #d5dde6;border-radius:12px;padding:8px 10px;min-height:44px;color:#1d2a36;font:inherit}
 #tp-trips .tltp.on{border-color:var(--navy,#14324f);box-shadow:0 0 0 1px var(--navy,#14324f) inset}#tp-trips .tltp .d{width:10px;height:10px;border-radius:50%;background:#9aa6b2}#tp-trips .tltp .d.r{background:#d92d20}#tp-trips .tltp .d.a{background:#f59e0b}#tp-trips .tltp .d.g{background:#2e8b57}
 #tp-trips .tltp span{grid-column:2/4;font-size:.78rem;color:#55626e}#tp-trips .tltp .tlnxs{color:var(--navy,#14324f);font-weight:700}#tp-trips .tltp em{grid-row:1;grid-column:3;font-style:normal;font-size:.62rem;font-weight:800;color:var(--navy,#14324f);letter-spacing:.05em}
+#tp-trips .tlpush{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border:1px solid #e1e8f0;border-radius:12px;background:#f6f8fb;font-size:.82rem;color:#3a4652}#tp-trips .tlpush span{flex:1;min-width:200px}#tp-trips .tlpi{font-style:normal}
+html body #tp-trips button.tlpb{background:var(--navy,#14324f)!important;color:#fff!important;border:0!important;border-radius:18px!important;padding:6px 14px!important;font-weight:800;min-height:36px}html body #tp-trips button.tlpb.off{background:#fff!important;color:var(--navy,#14324f)!important;border:1px solid #c3cbd3!important}
 /* Snapshot button P4 (2026-12-12): close-button disc + airport diagram + glass dome */
 html body button.snb{flex:none;display:inline-grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:0;margin:-6px 0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent}
 html body .snb .xci,html body .obsn .xci{position:relative;display:grid;place-items:center;width:38px;height:38px;box-sizing:border-box;border-radius:50%;overflow:hidden;background:linear-gradient(#fff,#f3f4f6);border:1px solid #d9dde2;box-shadow:inset 0 1px 0 #fff,0 2px 4px rgba(16,32,48,.10),0 6px 14px rgba(16,32,48,.10);transition:transform .12s ease,box-shadow .12s ease,background .12s ease}
@@ -10476,7 +10481,7 @@ const tlAll = () => { let A = {}; try { A = JSON.parse(localStorage.getItem("tbr
   Object.keys(A).forEach(k => { const T = A[k], end = T.eta ? T.eta + 864e5 : T.etd ? T.etd + 864e5 * 1.5 : (Math.max(T.made || 0, ...(T.L || []).map(x => x.iss || 0)) + 2 * 864e5); if (!T.L || now > end) { delete A[k]; ch = 1; } });
   if (ch) try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (e) {} return A; };
 const tlGet = () => tlAll()[TLV.key] || null;
-const tlPut = T => { const A = tlAll(); if (TLV.key === tlKey()) { T.trip = { dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, eta: TR.eta, tm: TR.tm, fl: TR.fl, fr: TR.fr, rp: TR.rp, rs: TR.rs }; T.etd = tlHasEtd() && RT && RT.etd ? +RT.etd : null; T.eta = T.etd && RT.eta ? +RT.eta : null; } A[TLV.key] = T; const ks = Object.keys(A).sort((a, b) => (A[b].made || 0) - (A[a].made || 0)); ks.slice(10).forEach(k => delete A[k]); try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (e) {} };
+const tlPut = T => { const A = tlAll(); if (TLV.key === tlKey()) { T.trip = { dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, eta: TR.eta, tm: TR.tm, fl: TR.fl, fr: TR.fr, rp: TR.rp, rs: TR.rs }; T.etd = tlHasEtd() && RT && RT.etd ? +RT.etd : null; T.eta = T.etd && RT.eta ? +RT.eta : null; } A[TLV.key] = T; const ks = Object.keys(A).sort((a, b) => (A[b].made || 0) - (A[a].made || 0)); ks.slice(10).forEach(k => delete A[k]); try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (e) {} if (window.PUREADY) puSyncSoon(); };
 const tlLoc = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const tlDur = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4), s = Math.floor(ms % 6e4 / 1e3); return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`; };
 const tlSched = T => !T || !T.etd ? [] : TL_SLOTS.map(([k, n, mn]) => ({ k, n, at: T.etd + mn * 6e4 })).map(s => ({ ...s, skip: s.at < T.made - 6e4 }));
@@ -10544,13 +10549,13 @@ function tlTripInfo(k, T) { const L = T.L || [], it = L.length ? L[L.length - 1]
   return { k, T, dot, nx, dep: t.dep || dep, dest: t.dest || dest }; }
 function tlTripsList() { const A = tlAll(); return Object.entries(A).map(([k, T]) => tlTripInfo(k, T)).sort((a, b) => (a.T.etd || 9e15) - (b.T.etd || 9e15) || (b.T.made || 0) - (a.T.made || 0)); }
 function tlTripsDraw() { const box = document.getElementById("tp-trips"); if (!box || box.hidden && !box._open) return; const L = tlTripsList(), now = Date.now(), cur = tlKey();
-  box.querySelector(".tltrl").innerHTML = L.length ? L.map(x => `<button type="button" class="tltp${x.k === cur ? " on" : ""}" data-tlk="${esc(x.k)}"><i class="d ${x.dot}"></i><b>${esc(x.dep)} → ${esc(x.dest)}</b><span>${x.T.etd ? esc(new Date(x.T.etd).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })) + " · " + esc(hhmmZ(x.T.etd)) : "No departure time"}</span><span class="tlnxs">${!x.T.etd ? "Generate now only" : x.nx ? (x.nx.at <= now ? `${esc(x.nx.n)} ready, opens when you load it` : `${esc(x.nx.n)} in ${tlDur(x.nx.at - now)}`) : "All briefings issued"}</span>${x.k === cur ? `<em>ON SCREEN</em>` : ""}</button>`).join("") : `<p class="meta">No trips yet. Tap Start briefing on a trip to keep it here.</p>`; }
+  box.querySelector(".tltrl").innerHTML = L.length ? L.map(x => `<button type="button" class="tltp${x.k === cur ? " on" : ""}" data-tlk="${esc(x.k)}"><i class="d ${x.dot}"></i><b>${esc(x.dep)} → ${esc(x.dest)}</b><span>${x.T.etd ? esc(new Date(x.T.etd).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })) + " · " + esc(hhmmZ(x.T.etd)) : "No departure time"}</span><span class="tlnxs">${!x.T.etd ? "Generate now only" : x.nx ? (x.nx.at <= now ? `${esc(x.nx.n)} ready, opens when you load it` : `${esc(x.nx.n)} in ${tlDur(x.nx.at - now)}`) : "All briefings issued"}</span>${x.k === cur ? `<em>ON SCREEN</em>` : ""}</button>`).join("") : `<p class="meta">No trips yet. Tap Start briefing on a trip to keep it here.</p>`; if (window.PUREADY && !PU.busy && !box._pud) { box._pud = 1; puDraw(); } }
 function tlTripLoad(k) { const T = tlAll()[k]; if (!T || !T.trip || k === tlKey()) return; const t = T.trip;
   ["dep", "dest", "alt", "alt2", "tal", "etd", "eta", "tm", "fl", "fr", "rp", "rs"].forEach(f => { if (t[f] !== undefined) TR[f] = t[f]; }); flEast = null; tripSave();
   fields.forEach(f => { inp(f).value = TR[f] || ""; }); try { etdDraw(); } catch (e) { inp("etd").value = TR.etd || ""; } flDraw(); inp("a2row").hidden = !TR.alt2;
   try { localStorage.setItem("tbrHide", "0"); } catch (e) {} tbrShow(); TR.tab = "dep"; tabsDraw(); if (apt.value.trim().toUpperCase() !== TR.dep) { apt.value = TR.dep; updateAnswers(); } hashSet(); routeRefresh(); tlTripsToggle(false); }
 function tlTripsToggle(on) { let box = document.getElementById("tp-trips"); if (!box) return; const b = document.querySelector("#tp-tabs [data-tltrips]"); on = on == null ? !box._open : on; if (on === !!box._open) return; box._open = on;
-  if (b) b.setAttribute("aria-expanded", String(on)); if (on) { box.hidden = false; tlTripsDraw(); box.style.height = "0px"; tlGlide(box, 1); } else { tlGlide(box, 0); setTimeout(() => { if (!box._open) box.hidden = true; }, (MD || 300) + 60); } }
+  if (b) b.setAttribute("aria-expanded", String(on)); if (on) { box.hidden = false; box._pud = 0; tlTripsDraw(); box.style.height = "0px"; tlGlide(box, 1); } else { tlGlide(box, 0); setTimeout(() => { if (!box._open) box.hidden = true; }, (MD || 300) + 60); } }
 window.TLREADY = 1;
 function tbrDraw() { const el = inp("tbr"); if (!el) return; ++tbrTok;
   if (!hasTrip() || !RT) { el.hidden = true; el.innerHTML = ""; clearInterval(TLV.iv); TLV.iv = 0; return; } el.hidden = false; el.classList.toggle("tqoff", localStorage.getItem("tbrHide") !== "0");
@@ -10566,8 +10571,47 @@ function tbrDraw() { const el = inp("tbr"); if (!el) return; ++tbrTok;
   else { tlDrawAll(); tbrCountTL(); if (!Object.keys(TLV.live).length) tlCollect().then(R => { if (key === TLV.key) { TLV.live = R; const o = el.querySelector(`.tlch[data-i="${T.L.length - 1}"] .tlbd`); if (o && TLV.open === T.L.length - 1) o.innerHTML = tlBody(T.L[T.L.length - 1], T.L[T.L.length - 2] || null, R); } }); }
   if (!TLV.iv) TLV.iv = setInterval(() => { const e = inp("tbr"); const tb = document.getElementById("tp-trips"); if (tb && tb._open) tlTripsDraw(); if (!e || e.hidden || !RT) return; if (tlGet()) tlBar(); }, 1000); }
 inp("tbr") || document.getElementById("tp-tabs").insertAdjacentHTML("afterend", `<section class="tqr" id="tp-tbr" hidden></section>`);
-document.getElementById("tp-trips") || document.getElementById("tp-tabs").insertAdjacentHTML("afterend", `<section id="tp-trips" hidden><div class="tltrh"><b>MY TRIPS</b><span class="meta">Tap one to load it. Scheduled briefings are written when the page is open.</span></div><div class="tltrl"></div></section>`);
+document.getElementById("tp-trips") || document.getElementById("tp-tabs").insertAdjacentHTML("afterend", `<section id="tp-trips" hidden><div class="tltrh"><b>MY TRIPS</b><span class="meta">Tap one to load it. Scheduled briefings are written when the page is open.</span></div><div class="tltrl"></div><div class="tlpush"></div></section>`);
 document.getElementById("tp-trips").addEventListener("click", e => { const b = e.target.closest("[data-tlk]"); if (b) tlTripLoad(b.dataset.tlk); });
+// ---- Briefing alerts (web push, Steven 2026-12-12): the Worker keeps each phone's push address + its trips' scheduled briefing times
+// and sends a short alert when one comes due; tapping it opens the trip here, which writes the briefing with fresh data.
+// iPhone/iPad: only from the Home Screen app (Safari › Share › Add to Home Screen), iOS 16.4+. Not inside the Squarespace frame.
+const PU = { busy: false, t: 0 };
+const puOn = () => localStorage.getItem("pushOn") === "1";
+function puEnv() { let top = true; try { top = window.top === window; } catch (e) { top = false; }
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), sa = !!navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  const sup = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && window.isSecureContext;
+  return { top, ios, sa, sup, perm: "Notification" in window ? Notification.permission : "default" }; }
+async function puPost(path, b) { const r = await fetch(HELPER_URL + path, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(b) }); return r.json(); }
+function puHash(T) { const t = T.trip || {}, p = n => String(n).padStart(2, "0"), d = x => { const D = new Date(x); return `${D.getUTCFullYear()}${p(D.getUTCMonth() + 1)}${p(D.getUTCDate())}-${p(D.getUTCHours())}${p(D.getUTCMinutes())}Z`; };
+  const L = [t.dep, t.dest, t.alt, t.alt2].filter(Boolean); if (t.tm === "a" && T.eta) { const s = d(T.eta).split("-"); L.push(s[0], "ARR" + s[1]); } else if (T.etd) L.push(d(T.etd)); if (t.fl) L.push("FL" + t.fl); if (t.fr === "vfr") L.push("VFR"); return L.join("-"); }
+function puTrips() { const base = "https://code450com.github.io/airport-eval/"; return tlTripsList().filter(x => x.T.etd).map(x => { const done = new Set((x.T.L || []).map(b => b.k)), L = x.T.L || [], last = L[L.length - 1];
+  const c = last ? Object.values(last.it).map(v => v[0]) : [], r = c.filter(v => v === "r").length, a = c.filter(v => v === "a").length;
+  return { k: x.k, label: `${x.dep} → ${x.dest}`, url: base + "?al=1#" + puHash(x.T), sum: last ? ([r && `${r} red`, a && `${a} amber`].filter(Boolean).join(", ") || "nothing flagged") + "." : "", slots: tlSched(x.T).filter(s => !s.skip && !done.has(s.k) && s.at > Date.now()).map(s => ({ n: s.n, at: s.at })) }; }).filter(t => t.slots.length); }
+async function puSub() { const reg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready; return { reg, sub: await reg.pushManager.getSubscription() }; }
+async function puSync() { if (!puOn() || !hasHelper()) return; const E = puEnv(); if (!E.sup || E.perm !== "granted") return;
+  try { const { sub } = await puSub(); if (!sub) { localStorage.removeItem("pushOn"); puDraw(); return; } await puPost("/push/sub", { sub: sub.toJSON(), trips: puTrips() }); } catch (e) {} }
+const puSyncSoon = () => { clearTimeout(PU.t); PU.t = setTimeout(puSync, 1500); };
+async function puTurnOn() { if (PU.busy) return; PU.busy = true; puDraw("Turning on…");
+  try { const p = await Notification.requestPermission(); if (p !== "granted") throw new Error(p === "denied" ? "blocked" : "not allowed");
+    const k = await (await fetch(HELPER_URL + "/push/key")).json(); if (k.notConfigured) throw new Error("helper");
+    const { reg } = await puSub(); let sub = await reg.pushManager.getSubscription();
+    if (!sub) { const raw = atob(k.key.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((k.key.length + 3) % 4)); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) }); }
+    const r = await puPost("/push/sub", { sub: sub.toJSON(), trips: puTrips(), test: true }); if (r.err) throw new Error(r.err);
+    localStorage.setItem("pushOn", "1"); PU.busy = false; puDraw(); }
+  catch (e) { PU.busy = false; puDraw(e.message === "blocked" ? "Notifications are blocked for this site. Allow them in Settings › Notifications, then try again." : e.message === "helper" ? "Alerts aren't set up on the helper yet." : "Couldn't turn alerts on. Try again in a minute."); } }
+async function puTurnOff() { localStorage.removeItem("pushOn"); try { const { sub } = await puSub(); if (sub) { await puPost("/push/off", { endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch (e) {} puDraw(); }
+function puDraw(msg) { const box = document.querySelector("#tp-trips .tlpush"); if (!box) return; const E = puEnv(), n = puTrips().length;
+  let h; if (!hasHelper()) h = `<span>Alerts need the site's helper.</span>`;
+  else if (!E.top) h = `<span>Briefing alerts work on the stand-alone site. <a href="https://code450com.github.io/airport-eval/" target="_blank" rel="noopener">Open it ›</a></span>`;
+  else if (E.ios && !E.sa) h = `<span><b>Briefing alerts on iPhone and iPad:</b> in Safari tap Share › Add to Home Screen, open Airport Eval from the Home Screen, then turn alerts on here.</span>`;
+  else if (!E.sup) h = `<span>This browser can't show briefing alerts.</span>`;
+  else if (puOn() && E.perm === "granted") h = `<span><b>Alerts on.</b> ${n ? `You'll get a note when each scheduled briefing is ready (${n} trip${n > 1 ? "s" : ""}).` : "Start a briefing on a trip with a departure time to get notes."}</span><button type="button" class="tlpb off" data-pu="off">Turn off</button>`;
+  else h = `<span>${msg ? esc(msg) : "Get a note on this device when each scheduled briefing is ready."}</span>${PU.busy ? "" : `<button type="button" class="tlpb" data-pu="on">Turn on alerts</button>`}`;
+  if (msg && puOn()) h = `<span>${esc(msg)}</span>`; box.innerHTML = `<i class="tlpi" aria-hidden="true">🔔</i>` + h; }
+document.getElementById("tp-trips").addEventListener("click", e => { const b = e.target.closest("[data-pu]"); if (!b) return; if (b.dataset.pu === "on") puTurnOn(); else puTurnOff(); });
+if (puOn()) setTimeout(puSync, 4000); window.PUREADY = 1;
+
 inp("tbr").addEventListener("click", e => { const b = e.target.closest("button"); const el = inp("tbr"); if (!b) return;
   if (b.dataset.tb) { e.preventDefault(); if (b.dataset.tb === "print") { tripBrief(); return; } if (b.dataset.tb === "hide") { try { localStorage.setItem("tbrHide", "1"); } catch (x) {} tbrShow(); tabsDraw(); return; }
     if (b.dataset.tb === "gen") { tlIssue("up", "Update"); return; } if (b.dataset.tb === "start") { tlStart(); return; } return; }
