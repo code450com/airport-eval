@@ -1298,11 +1298,13 @@ function osmSave(key, els) {
   } catch (x) {}
 }
 // Automatic cleanup on each page load (Steven, 2026-12-10): expired lookups go, small caches keep the newest 20 airports,
-// NOTAM read/hide marks and "new" tracking older than 30 days go. Settings, profiles, trips, notes and your FBOs are never touched.
+// NOTAM read/hide marks and "new" tracking older than 30 days go, and a trip bar dated more than 30 days ago. Settings, profiles, notes and your FBOs are never touched.
 (function lsClean() { try { const now = Date.now(), D30 = 30 * 864e5, keys = Object.keys(localStorage), J = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const cap = (pre, maxAge, keep) => { const L = keys.filter(k => k.startsWith(pre)).map(k => { const o = J(k); return [k, (o && +o.t) || 0]; });
     L.forEach(([k, t]) => { if (now - t > maxAge) localStorage.removeItem(k); }); L.filter(([, t]) => now - t <= maxAge).sort((a, b) => b[1] - a[1]).slice(keep).forEach(([k]) => localStorage.removeItem(k)); };
-  cap(OSM_LS, D30, 12); cap("ff:", 7 * 864e5, 20); cap("fboOsm:", 7 * 864e5, 20);
+  cap(OSM_LS, D30, 12); cap("ff:", 7 * 864e5, 20); cap("fboOsm:", 7 * 864e5, 20); cap("pbgt:", D30, 20);
+  // 2026-12-12: a saved trip bar whose date is more than 30 days past is dropped (My Trips entries already go a day after arrival)
+  { const t = J("trip"), d = t && String(t.eta || t.etd || "").match(/^(\d{4})(\d{2})(\d{2})/); if (d && now - Date.UTC(+d[1], d[2] - 1, +d[3]) > D30 + 864e5) localStorage.removeItem("trip"); }
   ["ntmRead", "ntmHide"].forEach(k => { const o = J(k); if (!o || typeof o !== "object") return; let ch = false; Object.keys(o).forEach(x => { if (o[x] === 1 || o[x] === true) { o[x] = now; ch = true; } else if (now - +o[x] > D30) { delete o[x]; ch = true; } }); if (ch) localStorage.setItem(k, JSON.stringify(o)); });
   const S = J("ntmSeen"), T = J("ntmSeenT") || {}; if (S && typeof S === "object") { let ch = false; Object.keys(S).forEach(ap => { if (!T[ap]) { T[ap] = now; ch = true; } else if (now - T[ap] > D30) { delete S[ap]; delete T[ap]; ch = true; } }); if (ch) { localStorage.setItem("ntmSeen", JSON.stringify(S)); localStorage.setItem("ntmSeenT", JSON.stringify(T)); } }
 } catch (e) {} })();
@@ -10119,7 +10121,7 @@ CFG_SECTIONS.forEach(S => { if (["tiles", "units", "view", "fmt"].includes(S.id)
 { const i = CFG_SECTIONS.findIndex(S => S.id === "ac"); const sec = { id: "prof", title: "Airplane, kind and equipment", html: () => profFormHtml(false) + cfgRow("Approach category", cfgSeg("cat", [["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"]]), PREF.catEst && PREF.cat === PREF.catEst && !PREF.catHand ? `Guessed ${catWhyTxt()}: tap to change` : "Used for the lowest minimums and alternate minimums"),
     wire: P => { cfgWireSeg(P, () => profSync()); profFormWire(P, (k, reg) => { if (k === "redraw" || k === "redraw-keep") { const cp = document.getElementById("cfgP"), sc = cp.scrollTop; cfgOpen("prof", true); cp.scrollTop = sc; if (reg) { const o = cp.querySelector(".pfreg"); if (o) o.outerHTML = reg; } } }); } };
   if (i >= 0) CFG_SECTIONS.splice(i, 1, sec); else CFG_SECTIONS.unshift(sec); }
-const CFG_ORDER = ["prof", "lim", "trip", "ntf", "units", "view", "fmt", "tiles", "conn"];
+const CFG_ORDER = ["prof", "lim", "trip", "tbs", "ntf", "units", "view", "fmt", "tiles", "conn", "dsp", "bdg", "clr"];
 window.cfgSorted = () => [...CFG_SECTIONS].sort((a, b) => (CFG_ORDER.indexOf(a.id) + 99) % 99 - (CFG_ORDER.indexOf(b.id) + 99) % 99);
 window.cfgSumAir = id => { try {
   if (id === "prof") { const eq = PREF.eq || {}, E = PROF_EQ.filter(([k]) => eq[k]).map(([k, l]) => ({ rnav: "RNAV", rf: "RF", rnpar: "RNP AR", cat2: "CAT II", cat3: "CAT III", efvs: "EFVS", gls: "GLS", vor: "VOR" })[k] || l); return `${profType(profCur())} · Cat ${PREF.cat || "C"}${E.length ? " · " + E.join(", ") : ""}`; }
@@ -11765,7 +11767,7 @@ async function dSubSync(force) { if (!DSP.k || !hasHelper()) return; let ep = ""
   try { if (puOn() && Notification.permission === "granted") { const r = await puSub(); sub = r.sub; ep = sub ? sub.endpoint : ""; } } catch (e) {}
   if (!force && ep === (localStorage.getItem("dspSubE") || "")) return; try { await dPost("/d/sub", { sub: sub ? sub.toJSON() : null }); localStorage.setItem("dspSubE", ep); } catch (e) {} }
 document.addEventListener("click", e => { if (e.target.closest("[data-pu]")) setTimeout(() => dSubSync(), 5000); });
-CFG_SECTIONS.push({ id: "dsp", title: "Dispatch",
+CFG_SECTIONS.push({ id: "dsp", title: "Dispatch", grp: "you",
   html: () => `<label class="cfgsw"><span>Show Dispatch<small>A Dispatch button in the header to build trips and assign crew. You can set up your own operator; no invite needed.</small></span><input type="checkbox" data-dspshow${dShow() ? " checked" : ""}><i></i></label><div class="meta" style="margin-top:6px">${DSP.k && DSP.S ? `Linked to <b>${esc(DSP.S.op.name)}</b> as ${esc(DSP.S.me.name)} (${esc(DSP.S.me.roles.map(r => D_ROLEN[r] || r).join(", "))}).` : "Not linked to an operator. Turn this on, then tap Dispatch to set one up, or join from an invite link."}</div>`,
   wire: P => { const c = P && P.querySelector("[data-dspshow]"); if (c) c.addEventListener("change", () => { localStorage.setItem("dspShow", c.checked ? "1" : "0"); dBtnPlace(); }); } });
 // styles
@@ -11844,6 +11846,69 @@ document.head.insertAdjacentHTML("beforeend", `<style id="bdgcss">.bdgrow{displa
 { const q = new URLSearchParams(location.search).get("dsp"); if (q && /^[a-z0-9]{8,20}$/.test(q)) { try { const u = new URL(location.href); u.searchParams.delete("dsp"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) {}
   setTimeout(async () => { await dRefresh(); if (dIsD()) dOpen("edit", q); else { try { WL.lid = null; WL.tile = null; wlOpen(); } catch (e) {} } }, 1500); } }
 { const hp = hbarPlace; hbarPlace = function () { hp.apply(this, arguments); dBtnPlace(); }; }
+// Clear my data on this device (Steven 2026-12-12, for public computers). There's no sign-in: everything lives in this browser. One tap + an in-panel
+// confirm wipes it all: localStorage and sessionStorage (trips, prefs, tiles, airplane profiles, Watch List, Dispatch link, keys), alerts (helper told to
+// drop the push subscription, then unsubscribed), Dispatch device link (helper /d/signout), icon badge, Cache Storage, IndexedDB and this site's service
+// worker. Then it reloads to a clean first-run page with no trip in the address.
+async function clrAll() {
+  const wait = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise(r => setTimeout(r, ms))]);
+  try { if (DSP.k && hasHelper()) await wait(dPost("/d/signout"), 4000); } catch (e) {}
+  try { if ("serviceWorker" in navigator) { const R = await wait(navigator.serviceWorker.getRegistrations(), 3000) || [], here = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
+    for (const reg of R) { if (!here.startsWith(reg.scope)) continue; try { const sub = await wait(reg.pushManager.getSubscription(), 3000);
+      if (sub) { if (hasHelper()) await wait(puPost("/push/off", { endpoint: sub.endpoint }), 4000); await wait(sub.unsubscribe(), 3000); } } catch (e) {}
+      await wait(reg.unregister(), 3000); } } } catch (e) {}
+  try { if ("clearAppBadge" in navigator) await wait(navigator.clearAppBadge(), 1500); } catch (e) {}
+  try { if (window.caches) { const K = await wait(caches.keys(), 3000) || []; await wait(Promise.all(K.map(k => caches.delete(k))), 3000); } } catch (e) {}
+  try { if (window.indexedDB && indexedDB.databases) { const D = await wait(indexedDB.databases(), 3000) || []; D.forEach(d => { try { if (d.name) indexedDB.deleteDatabase(d.name); } catch (e) {} }); } } catch (e) {}
+  try { localStorage.clear(); } catch (e) {} try { sessionStorage.clear(); } catch (e) {}
+  try { document.cookie.split(";").forEach(c => { const n = c.split("=")[0].trim(); if (n) document.cookie = n + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/"; }); } catch (e) {}
+  window.__clrDone = true; location.replace(location.pathname); }
+CFG_ROW.clr = ["Clear my data on this device", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"];
+// Backup (Steven 2026-12-12): one JSON file of everything saved here except sign-in keys (Dispatch device key, FlightAware key, alert state) and
+// map/lookup caches, which rebuild themselves. Restore writes the keys back and reloads.
+const CLR_SKIP = ["dspK", "dspS", "dspSubE", "faKey", "pushOn", "bdgSeen"], CLR_CACHE = [OSM_LS, "ff:", "fboOsm:", "pbgt:"];
+function clrBackup() { const keys = {}; try { Object.keys(localStorage).forEach(k => { if (!CLR_SKIP.includes(k) && !CLR_CACHE.some(p => k.startsWith(p))) keys[k] = localStorage.getItem(k); }); } catch (e) {}
+  try { profSync(); } catch (e) {} const a = document.createElement("a"), d = new Date();
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ kind: "airport-eval-backup", v: 1, at: d.toISOString(), keys }, null, 1)], { type: "application/json" }));
+  a.download = `airport-eval-backup-${d.toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return Object.keys(keys).length; }
+function clrRestore() { const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json";
+  i.addEventListener("change", async () => { let J; try { J = JSON.parse(await i.files[0].text()); } catch (e) { alertLite("That file isn't an Airport Eval backup"); return; }
+    if (J && J.kind === "airport-eval-profiles") { alertLite("That's a profiles file: use Import in the airplane menu"); return; }
+    if (!J || J.kind !== "airport-eval-backup" || !J.keys || typeof J.keys !== "object") { alertLite("That file isn't an Airport Eval backup"); return; }
+    let n = 0; Object.entries(J.keys).forEach(([k, v]) => { if (typeof v !== "string" || CLR_SKIP.includes(k)) return; try { localStorage.setItem(k, v); n++; } catch (e) {} });
+    alertLite(`Backup restored (${n} item${n === 1 ? "" : "s"}). Reloading…`); setTimeout(() => location.replace(location.pathname), 900); }); i.click(); }
+// partial clears
+const clrPastTrips = () => { const A = tlAll(), now = Date.now(); return Object.keys(A).filter(k => { const T = A[k], t = T.eta || T.etd; return t && t < now; }); };
+function clrPastDo() { const A = tlAll(), K = clrPastTrips(); K.forEach(k => delete A[k]); try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (e) {}
+  try { tlTripsDraw(); } catch (e) {} try { if (window.PUREADY) puSyncSoon(); } catch (e) {} try { bdgSoon(); } catch (e) {} return K.length; }
+const clrRecN = () => { try { return (JSON.parse(localStorage.getItem("recentApts") || "[]") || []).length; } catch (e) { return 0; } };
+function clrCustomize() { cfgNeedReload = true; tilesOff = new Set(); cfgSave(); cfgApply(); PREF = { ...PREF_DEF }; prefSave(); prefApply(); }
+CFG_SECTIONS.push({ id: "clr", title: "Clear my data on this device", grp: "you",
+  html: () => { const nP = clrPastTrips().length, nR = clrRecN(), s = n => n === 1 ? "" : "s";
+    return `<div class="cfgr clru" title="Clear, erase, delete or wipe my data; back up, export, save or restore; sign out or log out; public or shared computer; privacy; recent airports; past trips; reset settings">`
+    + `<div class="meta">Using a shared or public computer? Airport Eval has no accounts, so there's nothing to sign out of. Everything you enter is saved only in this browser, and you can clear it here.</div>`
+    + `<div class="clrh">BACK UP</div><div class="clrbr"><button type="button" class="clrb clrno" data-clr="bak">Save a backup</button><button type="button" class="clrb clrno" data-clr="res">Restore a backup</button></div>`
+    + `<div class="meta clrs">A file with your trips, airplane profiles, Watch List and settings. Sign-in keys aren't in it. On a public computer it lands in that computer's Downloads: move it to your own device, then delete it.</div>`
+    + `<div class="clrh">CLEAR PART OF IT</div>`
+    + `<div class="clrr"><span><b>Past trips</b><small>${nP ? `${nP} trip${s(nP)} in My Trips already flown` : "None right now"}</small></span><button type="button" class="clrb clrsm" data-clr="past"${nP ? "" : " disabled"}>Clear</button></div>`
+    + `<div class="clrr"><span><b>Recent airports</b><small>${nR ? `${nR} airport${s(nR)} you looked up` : "None saved"}</small></span><button type="button" class="clrb clrsm" data-clr="rec"${nR ? "" : " disabled"}>Clear</button></div>`
+    + `<div class="clrr"><span><b>Customize settings</b><small>Tiles, units, view, limits and formats back to default. Trips and profiles stay.</small></span><button type="button" class="clrb clrsm" data-clr="cz">Reset</button></div>`
+    + `<div class="clrh">CLEAR EVERYTHING</div><ul class="clrl"><li>Trips, My Trips and the Watch List</li><li>Airplane profiles, limits and every Customize setting</li><li>Briefing alerts and the icon badge on this device</li><li>Dispatch link (this device is signed out), FlightAware key, saved FBOs and timers</li></ul>`
+    + `<div class="clrbx"><button type="button" class="clrb" data-clr="ask">Clear my data on this device</button>`
+    + `<div class="clrc" hidden><p><b>Clear everything on this device?</b> This can't be undone.</p><p>Want to keep it? <button type="button" class="clrlk" data-clr="bak">Save a backup first</button></p><p class="clrw">If you use Dispatch, save your <b>recovery code</b> (or have another admin ready to send you an invite) before you clear. Crew can rejoin from a new invite link.</p><p class="meta">Browser history isn't cleared by the page. On a public computer, also close the window when you're done.</p>`
+    + `<div class="clrbr"><button type="button" class="clrb clrgo" data-clr="go">Clear everything</button><button type="button" class="clrb clrno" data-clr="no">Cancel</button></div></div><div class="meta clrm" aria-live="polite"></div></div></div>`; },
+  wire: P => { if (!P) return; const bx = P.querySelector(".clrbx"), ask = bx.querySelector('[data-clr="ask"]'), c = bx.querySelector(".clrc"), m = bx.querySelector(".clrm");
+    const redo = t => { const cp = document.getElementById("cfgP"), sc = cp ? cp.scrollTop : 0; cfgOpen("clr", true); if (cp) cp.scrollTop = sc; if (t) alertLite(t); };
+    P.addEventListener("click", async e => { const b = e.target.closest("[data-clr]"); if (!b || b.disabled) return; const a = b.dataset.clr;
+      if (a === "bak") { const n = clrBackup(); alertLite(`Backup saved (${n} item${n === 1 ? "" : "s"})`); }
+      else if (a === "res") clrRestore();
+      else if (a === "past") { const n = clrPastDo(); redo(`Cleared ${n} past trip${n === 1 ? "" : "s"}`); }
+      else if (a === "rec") { try { localStorage.removeItem("recentApts"); } catch (x) {} redo("Recent airports cleared"); }
+      else if (a === "cz") { clrCustomize(); redo("Customize settings reset to default"); }
+      else if (a === "ask") { ask.hidden = true; c.hidden = false; c.querySelector(".clrgo").focus({ preventScroll: true }); c.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+      else if (a === "no") { c.hidden = true; ask.hidden = false; ask.focus({ preventScroll: true }); }
+      else if (a === "go") { bx.querySelectorAll("button").forEach(x => x.disabled = true); m.textContent = "Clearing…"; await clrAll(); } }); } });
+document.head.insertAdjacentHTML("beforeend", `<style id="clrcss">.cfgr.clru{display:block;border:0;padding:0}.clrh{font-size:.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6876;margin:16px 0 6px}.clrs{margin-top:6px}.clrr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f4}.clrr span{display:grid;gap:2px;font-size:.8438rem}.clrr small{color:#6b7784;font-size:.75rem}.clrsm{min-height:38px;padding:6px 12px;flex:none}.clrlk{font:inherit;font-weight:700;color:var(--navy);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}.clrl{margin:4px 0 12px;padding-left:20px;font-size:.8125rem;line-height:1.5}.clrb{font:inherit;font-weight:800;font-size:.8438rem;color:#b3261e;background:#fff;border:1.5px solid #b3261e;border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}.clrb:hover{background:#fdf1f0}.clrgo{color:#fff;background:#b3261e}.clrgo:hover{background:#951f19}.clrno{color:var(--navy);border-color:#c3cbd3}.clrno:hover{background:#f7f9fb}.clrb:disabled{opacity:.45;cursor:default}.clrb:disabled:hover{background:#fff}.clrc{border:1.5px solid #e9b4b0;background:#fdf6f5;border-radius:10px;padding:10px 12px;animation:clrin .18s ease-out}.clrc p{margin:0 0 8px;font-size:.8125rem;line-height:1.45}.clrw{color:#7a1f18}.clrbr{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.clrm{margin-top:8px}@keyframes clrin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.clrc{animation:none}}</style>`);
 
 inp("tbr").addEventListener("click", e => { const b = e.target.closest("button"); const el = inp("tbr"); if (!b) return;
   if (b.dataset.tb) { e.preventDefault(); if (b.dataset.tb === "print") { tripBrief(); return; } if (b.dataset.tb === "hide") { try { localStorage.setItem("tbrHide", "1"); } catch (x) {} tbrShow(); tabsDraw(); return; }
