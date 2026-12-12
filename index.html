@@ -86,6 +86,17 @@ table.ckt td.n, table.ckt th.n { text-align: right; white-space: nowrap; } table
 .ftaf .pr { background: #fbf7f0; } .ftaf .pr .w { color: #8a4f0d; }
 @media (max-width: 560px) { .ftaf .ln { grid-template-columns: minmax(0, 1fr) auto; } .ftaf .ln > .w { grid-column: 1 / -1; } }
 </style>
+<style>
+/* One close button everywhere (Steven, 2026-12-12: his white circle style, D1 "soft lift"): white circle, thin grey rim, thin black X, soft shadow, sinks in on tap */
+html body button.xcl{flex:none;display:inline-grid!important;place-items:center;width:48px!important;height:48px!important;min-width:48px!important;min-height:0!important;margin-top:-6px!important;margin-bottom:-6px!important;padding:0!important;border:0!important;border-radius:50%!important;background:none!important;box-shadow:none!important;font-size:0!important;line-height:0!important;color:#111!important;cursor:pointer;-webkit-tap-highlight-color:transparent;vertical-align:middle}
+html body button.xcl .xci{display:grid;place-items:center;width:38px;height:38px;box-sizing:border-box;border-radius:50%;background:linear-gradient(#fff,#f3f4f6);border:1px solid #d9dde2;box-shadow:inset 0 1px 0 #fff,0 2px 4px rgba(16,32,48,.10),0 6px 14px rgba(16,32,48,.10);transition:transform .12s ease,box-shadow .12s ease,background .12s ease}
+html body button.xcl:active .xci{transform:scale(.94) translateY(1px);background:linear-gradient(#f1f2f4,#fafafa);box-shadow:inset 0 1px 2px rgba(16,32,48,.12),0 1px 2px rgba(16,32,48,.08)}
+html body button.xcl svg{width:14px;height:14px;stroke:#111;stroke-width:1.7;stroke-linecap:round;fill:none}
+html body button.xcl:focus-visible{outline:2px solid #2f6fb0;outline-offset:1px;border-radius:14px!important}
+html body #anxc.xcl .xci,html body #ncxc.xcl .xci,html body #acwc.xcl .xci{border-color:rgba(255,255,255,.6)}
+html body button.xcl[hidden],html body .acw .acxh button[data-acxclose].xcl{display:none!important}
+@media (prefers-reduced-motion:reduce){html body button.xcl .xci{transition:none}}
+</style>
 <style id="wrapfix">/* phones: long pill/banner/value text wraps instead of running off the screen (Steven 2026-12-12) */
 .chip,.pill{max-width:100%}.rqlg .rqlk{white-space:nowrap;margin-right:6px}.rqlg .rqlk>i{margin-right:4px}.gpsh .chip{white-space:normal}
 .lowc,.frc,.tsc,.snc{min-width:0;overflow-wrap:anywhere}.lowc .lns,.frc .lns,.tsc .lns,.snc .lns{display:none}@media (max-width:480px){.lowc .lnf,.frc .lnf,.tsc .lnf,.snc .lnf{display:none}.lowc .lns,.frc .lns,.tsc .lns,.snc .lns{display:inline}.lowc{padding:8px 3px}.lowc .pg{padding-left:2px;padding-right:2px}}
@@ -782,6 +793,7 @@ table.ref tbody td:nth-child(5), table.ref thead tr:nth-child(2) th:nth-child(4)
 .cslcap { font-size: 0.75rem; color: var(--mute); margin-bottom: 4px; }
 </style>
 <script src="data.js"></script>
+<script>var XCL = '<i class="xci" aria-hidden="true"><svg viewBox="0 0 14 14"><path d="M1.5 1.5l11 11M12.5 1.5l-11 11"/></svg></i>';</script>
 <script>
 {
 "use strict";
@@ -3938,7 +3950,7 @@ const txCounts = C => ({ r: C.filter(c => c.k === "tw" && (c.st === "r" || c.st 
 function txFull(A, v, sel, key) {
   const svg0 = txSvg(A, v, false, sel); if (!svg0) return;
   const O = document.createElement("div"); O.className = "txfs"; O.setAttribute("role", "dialog"); O.setAttribute("aria-label", "Taxiway closures map, full screen");
-  O.innerHTML = `<div class="txfsh"><b>${esc(icaoOfA(A))} taxiway closures <span class="xpb">Experimental</span></b><span><button type="button" class="tmb" data-z="1">+</button> <button type="button" class="tmb" data-z="-1">−</button> <button type="button" class="tmb" data-z="0">Reset</button> <button type="button" class="tmb p" data-x>Close ✕</button></span></div><div class="txfsm">${svg0}</div><div class="txfsf">${key}<span class="meta">Drag to move, pinch or scroll to zoom. Taxiways from OpenStreetMap; not for navigation.</span></div>`;
+  O.innerHTML = `<div class="txfsh"><b>${esc(icaoOfA(A))} taxiway closures <span class="xpb">Experimental</span></b><span><button type="button" class="tmb" data-z="1">+</button> <button type="button" class="tmb" data-z="-1">−</button> <button type="button" class="tmb" data-z="0">Reset</button> <button type="button" class="tmb p xcl" data-x aria-label="Close">${XCL}</button></span></div><div class="txfsm">${svg0}</div><div class="txfsf">${key}<span class="meta">Drag to move, pinch or scroll to zoom. Taxiways from OpenStreetMap; not for navigation.</span></div>`;
   document.body.appendChild(O); document.body.classList.add("cfg-open");
   const S = O.querySelector("svg"), vb0 = S.getAttribute("viewBox").split(" ").map(Number); let vb = vb0.slice();
   S.setAttribute("preserveAspectRatio", "xMidYMid meet"); S.style.height = "100%";
@@ -4651,7 +4663,7 @@ function rwdHtml(A, lid, rid, endId) { const r = (A.r || []).find(q => q[0] === 
   const ob = xe[9] ? `${String(xe[9]).toLowerCase()}${xe[11] != null ? ` ${xe[11]} ft` : ""}${xe[12] != null ? `, ${fmt(xe[12])} ft out` : ""}${xe[13] != null ? `, ${xe[13]} ft ${xe[14] === "L" ? "left" : xe[14] === "R" ? "right" : ""}`.trimEnd() : ""}` : xe[16] ? `${xe[16]}:1 clear` : "";
   const per = [["Threshold elev", e[3] != null ? `${fmt(+e[3])} ft` : "—"], ["TDZE", e[11] != null ? `${fmt(+e[11])} ft` : has ? "Not published" : na, 1], ["Displaced", +e[6] ? `${fmt(+e[6])} ft` : "None"], ["Slope", g || "—"], ["Glide path lights", vg], ["Approach lights", xe[1] || "None"], ["LAHSO", e[12] != null ? `${fmt(+e[12])} ft available` : has ? "None" : na, 1]].concat(ob ? [["Obstacle", ob]] : [], [["Traffic", xe[17] === "Y" ? "Right" : "Left"]]);
   const cell = ([k, v, raw]) => `<div><span>${esc(k)}</span><b>${raw ? v : esc(v)}</b></div>`;
-  return `<div class="rwd" data-rwdr="${esc(rid)}"><div class="rwdh"><b>RWY ${esc(rid)}</b><button type="button" class="rwdx" data-rwdx aria-label="Close runway details">✕</button></div><div class="apxf">${com.map(cell).join("")}</div>`
+  return `<div class="rwd" data-rwdr="${esc(rid)}"><div class="rwdh"><b>RWY ${esc(rid)}</b><button type="button" class="rwdx xcl" data-rwdx aria-label="Close runway details">${XCL}</button></div><div class="apxf">${com.map(cell).join("")}</div>`
     + `<div class="apxsw rwdsw" role="tablist" aria-label="Direction">${E.map(q => `<button type="button" role="tab" data-rwde="${esc(q[0])}" aria-selected="${q === e}">Using ${esc(q[0])}</button>`).join("")}</div>`
     + `<div class="rwdbody"><div class="odkk2">Using RWY ${esc(e[0])} →</div>${rwdBar(A, r, e, o)}<div class="apxf">${per.map(cell).join("")}</div></div>`
     + `<div class="cap">From the FAA runway data. TORA, TODA, ASDA and LDA show only where the FAA publishes declared distances; stopway and clearway are ASDA and TODA beyond TORA. Verify on the Chart Supplement.</div></div>`; }
@@ -4941,7 +4953,7 @@ function dgmPop(lid, list) { const A = D.apts[lid]; if (!A) return;
     o.addEventListener("click", e => { if (e.target === o || e.target.closest(".dgpx")) { dgpClose(); return; } const t = e.target.closest("[data-dgt]"); if (t) dgmPop(t.dataset.dgt, o._list); }); }
   o._list = list || o._list || [];
   const tabs = (o._list.some(x => x[1] === lid) ? o._list : []).map(([r, l]) => `<button type="button" data-dgt="${esc(l)}"${l === lid ? ' class="on"' : ""}><small>${esc(r)}</small> ${esc(icaoOfA(D.apts[l]))}</button>`).join("");
-  o.innerHTML = `<div class="dgpc" role="dialog" aria-label="Airport diagram"><div class="dgph"><b>${esc(icaoOfA(A))}</b><span class="meta">${esc(A.n)}, ${esc(A.c)}</span><button type="button" class="dgpx">Close ✕</button></div>${tabs ? `<div class="dgptabs">${tabs}</div>` : ""}<section class="master" id="dgpm"></section></div>`;
+  o.innerHTML = `<div class="dgpc" role="dialog" aria-label="Airport diagram"><div class="dgph"><b>${esc(icaoOfA(A))}</b><span class="meta">${esc(A.n)}, ${esc(A.c)}</span><button type="button" class="dgpx xcl" aria-label="Close">${XCL}</button></div>${tabs ? `<div class="dgptabs">${tabs}</div>` : ""}<section class="master" id="dgpm"></section></div>`;
   o.hidden = false; document.body.classList.add("dgpon");
   if (!mBox) dgpPrev = mState; mBox = o.querySelector("#dgpm"); dgmLoad(A, lid); }
 function dgmLoad(A, lid) {
@@ -5483,7 +5495,7 @@ const C77 = { wb: [["ACN versus PCN", "acn_v_pcn"]], arf: [["ARFF Codes", "arff"
   rdv: [["Divert!", "divert"]], rfp: [["Trip Planning", "trip_planning"], ["Flight Plan", "flight_plan"]] };
 const c77Html = k => (C77[k] || []).length ? `<div class="ti77">Learn more on Code7700 › ${C77[k].map(([t, u]) => `<a href="https://code7700.com/${u}.htm" target="_blank" rel="noopener">${esc(t)}</a>`).join(" · ")}</div>` : "";
 function tiHtml(k) { const I = TINFO[k] || {}, n = (CHK[k] || [k])[0], C = I.c || IC0;
-  return `<div class="tic" role="dialog" aria-label="About ${esc(n)}"><div class="tich"><b>${esc(n)}</b><button type="button" class="tix" aria-label="Close">×</button></div>`
+  return `<div class="tic" role="dialog" aria-label="About ${esc(n)}"><div class="tich"><b>${esc(n)}</b><button type="button" class="tix xcl" aria-label="Close">${XCL}</button></div>`
     + `<p class="tiw">${esc(I.w || (CHK[k] || ["", ""])[1])}</p>${I.s ? `<div class="tir"><span>SOURCE</span><div>${esc(I.s)}</div></div>` : ""}`
     + `<details class="timore"><summary>More: colors${I.l ? ", limits" : ""} ▾</summary><div class="tir"><span>COLORS</span><div>${tiDots(C)}</div></div>${I.l ? `<div class="tir"><span>LIMITS</span><div>${esc(I.l)}</div></div>` : ""}</details>${c77Html(k)}</div>`; }
 function tiClose() { const p = document.getElementById("tinfo"); if (p) p.remove(); const b = document.querySelector(".clbar .clinfo"); if (b) b.classList.remove("on"); }
@@ -5633,7 +5645,7 @@ function cfgOpen(focus, keep) {
   if (!P) { P = document.createElement("div"); P.id = "cfgP"; P.className = "cfgp"; P.setAttribute("role", "dialog"); P.setAttribute("aria-label", "Customize"); document.body.appendChild(P); }
   const L = window.cfgSorted ? cfgSorted() : CFG_SECTIONS, sec = keep ? (P.dataset.sec || "") : (focus && L.some(S => S.id === focus) ? focus : "");
   const row = S => { const R = CFG_ROW[S.id] || [S.title, "M5 12h14"]; return `<button type="button" class="cfgrw" data-go="${S.id}"><span class="cfgri" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="${R[1]}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="cfgrt"><b>${esc(R[0])}</b><small data-sum="${S.id}">${esc(cfgSum(S.id))}</small></span><span class="cfgchev" aria-hidden="true">›</span></button>`; };
-  P.innerHTML = `<div class="cfgin"><div class="cfgtop"><b>Customize</b><button type="button" class="cfgx" aria-label="Close">Done</button></div>`
+  P.innerHTML = `<div class="cfgin"><div class="cfgtop"><b>Customize</b><button type="button" class="cfgx xcl" aria-label="Close">${XCL}</button></div>`
     + `<div class="cfgq"><input type="search" id="cfgQ" placeholder="Search settings" aria-label="Search settings" autocomplete="off"><span class="cfgqn" aria-live="polite"></span></div>`
     + `<div class="cfghome">${(() => { let g0 = null; return L.map(S => { const g = S.grp || "air", h = window.cfgGroupHead && g !== g0 ? cfgGroupHead(g) : ""; g0 = g; return h + row(S); }).join(""); })()}<div class="meta cfghm">Saved in this browser on this device. "This airplane" settings switch with your profile.</div><div class="cfgfoot"><button type="button" class="cfgreset">Reset everything to default</button></div></div>`
     + L.map(S => `<section class="cfgs" data-cfg="${S.id}" hidden><button type="button" class="cfgback" data-back>‹ Customize</button><h4>${esc((CFG_ROW[S.id] || [S.title])[0])}</h4>${S.html()}</section>`).join("")
@@ -6161,8 +6173,8 @@ async function acxDraw() { const el = inp("acx"); if (!el) return; if (!ACX) { e
   try { await needX(lid); } catch (e) {}
   if (k === "msa") { try { await needS(lid); } catch (e) {} }
   const title = { tal: "Takeoff alternates", fal: "Alternates near " + icaoOfA(A), altm: "Alternate minimums · " + icaoOfA(A), msa: "MSA · " + icaoOfA(A), ntm: "NOTAMs · " + icaoOfA(A) }[k];
-  if (k === "ntm") { el.hidden = false; el.innerHTML = `<div class="acxh"><b>${esc(title)}</b><button type="button" class="acp" data-acxclose>Close ✕</button></div><div class="acxb"><p class="meta">Loading…</p></div>`; el.querySelector("[data-acxclose]").addEventListener("click", () => { ACX = null; acxDraw(); }); acxMark(); const h = await ntmTripBody(lid); if (ACX === "ntm:" + lid) el.querySelector(".acxb").innerHTML = h; return; }
-  el.hidden = false; el.innerHTML = `<div class="acxh"><b>${esc(title)}</b><button type="button" class="acp" data-acxclose>Close ✕</button></div><div class="acxb">${k === "tal" ? CHECKS.tal(A, lid) : k === "fal" ? CHECKS.fal(A, lid) : k === "msa" ? CHECKS.msa(A, lid) : CHECKS.alt(A, lid)}</div>`;
+  if (k === "ntm") { el.hidden = false; el.innerHTML = `<div class="acxh"><b>${esc(title)}</b><button type="button" class="acp xcl" data-acxclose aria-label="Close">${XCL}</button></div><div class="acxb"><p class="meta">Loading…</p></div>`; el.querySelector("[data-acxclose]").addEventListener("click", () => { ACX = null; acxDraw(); }); acxMark(); const h = await ntmTripBody(lid); if (ACX === "ntm:" + lid) el.querySelector(".acxb").innerHTML = h; return; }
+  el.hidden = false; el.innerHTML = `<div class="acxh"><b>${esc(title)}</b><button type="button" class="acp xcl" data-acxclose aria-label="Close">${XCL}</button></div><div class="acxb">${k === "tal" ? CHECKS.tal(A, lid) : k === "fal" ? CHECKS.fal(A, lid) : k === "msa" ? CHECKS.msa(A, lid) : CHECKS.alt(A, lid)}</div>`;
   el.querySelector("[data-acxclose]").addEventListener("click", () => { ACX = null; acxDraw(); msaBadges(); }); acxMark(); }
 // MSA badge in each airport box (Steven picked M2 with "MSA" in the circle, Dec 2026): highest MSA sector; tap to open the MSA view here
 const DG_ROLES = [["dep", "DEP"], ["tal", "T/O ALT"], ["dest", "DEST"], ["alt", "ALT"], ["alt2", "ALT 2"]];
@@ -6207,7 +6219,7 @@ const acxMark = () => { document.querySelectorAll("#tp-ac [data-acx]").forEach(b
 // alternates (and MSA / alternate minimums) open in their own window like Airport Analysis (Steven, 2026-12-10), not further down the page
 function acwClose() { ACS = null; ACX = null; acxDraw(); obDraw(); msaBadges(); }
 function acwSync() { const ac = inp("ac"), ax = inp("acx"); if (!ac || !ax) return; let w = document.getElementById("acw");
-  if (!w) { document.body.insertAdjacentHTML("beforeend", `<div id="acw" class="anx acw" role="dialog" aria-label="Alternates" hidden><div class="anxin"><div class="anxh"><b></b><span><button type="button" id="acwc">Close ×</button></span></div><div class="acwb"></div></div></div>`);
+  if (!w) { document.body.insertAdjacentHTML("beforeend", `<div id="acw" class="anx acw" role="dialog" aria-label="Alternates" hidden><div class="anxin"><div class="anxh"><b></b><span><button type="button" id="acwc" class="xcl" aria-label="Close">${XCL}</button></span></div><div class="acwb"></div></div></div>`);
     w = document.getElementById("acw"); w.addEventListener("click", e => { if (e.target === w || e.target.closest("#acwc")) acwClose(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !w.hidden && !document.body.classList.contains("dgpon")) acwClose(); }); }
   const b = w.querySelector(".acwb"); if (ac.parentElement !== b) b.append(ac, ax);
@@ -7908,7 +7920,7 @@ function anDraw() {
   const mb = AN.tab === "dgm" && document.getElementById("anxm"); if (mb) { if (!mBox) dgpPrev = mState; mBox = mb; dgmLoad(R.A, AN.lid); } }
 function anEnsure() {
   let o = document.getElementById("anx");
-  if (!o) { document.body.insertAdjacentHTML("beforeend", `<div id="anx" class="anx" role="dialog" aria-label="Airport Analysis"><div class="anxin"><div class="anxh"><b>AIRPORT ANALYSIS</b><span><button type="button" id="anxp">Print</button><button type="button" id="anxc">Close ×</button></span></div>
+  if (!o) { document.body.insertAdjacentHTML("beforeend", `<div id="anx" class="anx" role="dialog" aria-label="Airport Analysis"><div class="anxin"><div class="anxh"><b>AIRPORT ANALYSIS</b><span><button type="button" id="anxp">Print</button><button type="button" id="anxc" class="xcl" aria-label="Close">${XCL}</button></span></div>
       <div class="anxt"><button type="button" data-tab="sum">Summary</button><button type="button" data-tab="dgm">Diagram</button>${AN_SECS.map(([s, n]) => `<button type="button" data-tab="${s}">${esc(n.replace(" · next 7 days", " 7 days"))}</button>`).join("")}</div><div id="anxb"></div></div></div>`);
     o = document.getElementById("anx");
     o.addEventListener("click", e => { const t = e.target.closest("[data-tab],[data-ant]"); if (t) { e.preventDefault(); AN.tab = t.dataset.tab || t.dataset.ant; anDraw(); o.querySelector(".anxin").scrollTop = 0; return; } if (e.target === o) anClose(); });
@@ -8046,7 +8058,7 @@ function fbUpd() { const P = document.getElementById("fbp"); if (!P) return; con
   const sub = "Airport Eval · " + FBK, body = (m || "") + (inc ? "\n\n---\nWhat I was looking at:\n" + cx : "");
   P.querySelector("[data-fbgo]").href = `mailto:${FB_TO}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`; }
 function fbOpen() { let P = document.getElementById("fbp");
-  if (!P) { document.body.insertAdjacentHTML("beforeend", `<div id="fbp" class="dgp fbp" role="dialog" aria-label="Let's improve this thing" hidden><div class="dgpc"><div class="dgph"><b>Let's improve this thing</b><button type="button" class="dgpx" data-fbx aria-label="Close" style="font-size:1.375rem;border:0;background:none;cursor:pointer;color:var(--navy)">×</button></div>
+  if (!P) { document.body.insertAdjacentHTML("beforeend", `<div id="fbp" class="dgp fbp" role="dialog" aria-label="Let's improve this thing" hidden><div class="dgpc"><div class="dgph"><b>Let's improve this thing</b><button type="button" class="dgpx xcl" data-fbx aria-label="Close">${XCL}</button></div>
 <div class="fbsub">Bug, idea, or something that looks wrong? Steven reads every one.</div>
 <div class="fbkind">${[["Bug","#c62828"],["Idea","#1e4f8a"],["Wrong data","#b25e00"],["Kudos","#1f7a4d"]].map(([k, c]) => `<button type="button" data-fbk="${k}"><i class="fbdot" style="background:${c}"></i>${k}</button>`).join("")}</div>
 <textarea rows="4" placeholder="What happened, or what would make it better?"></textarea>
@@ -8092,7 +8104,7 @@ async function kpDraw(refresh) { const o = document.getElementById("kpp"); if (!
   const lid = lidOf(r[2]), A = D.apts[lid], W = window.tripWin ? window.tripWin(lid) : null, t = W ? W.t : Date.now(), th = kpTheme();
   const phase = r[0] === "dep" ? "departure" : r[0] === "cur" ? "now" : "arrival", tl = W ? `${W.k} ${tmZ(new Date(W.t))}` : "Now";
   o.className = "kpp kp-" + th;
-  o.innerHTML = `<div class="kph"><span class="kpid">${esc(icaoOfA(A))}</span><span class="kpm">${esc(A.n)} · ${esc(tl)}</span>${/^alt/.test(r[0]) ? `<button type="button" class="kpsnap" data-snap="${esc(lid)}">Snapshot ›</button>` : ""}<span class="kpsp">${R0.length > 1 ? `<span class="kpseg">${R0.map(x => `<button type="button" data-kpr="${x[0]}"${x[0] === r[0] ? ' class="on"' : ""}>${esc(x[1])}</button>`).join("")}</span>` : ""}<span class="kpseg kpth">${[["dk", "Dark"], ["nt", "Red night"], ["dy", "Day"]].map(([k, n]) => `<button type="button" data-kpt="${k}"${k === th ? ' class="on"' : ""}>${n}</button>`).join("")}</span><button type="button" class="kpx" data-kpe>Edit cards</button><button type="button" class="kpx" data-kpx>Close</button></span></div><div class="kpb"><p class="kpmu" style="padding:16px">Loading…</p></div>`;
+  o.innerHTML = `<div class="kph"><span class="kpid">${esc(icaoOfA(A))}</span><span class="kpm">${esc(A.n)} · ${esc(tl)}</span>${/^alt/.test(r[0]) ? `<button type="button" class="kpsnap" data-snap="${esc(lid)}">Snapshot ›</button>` : ""}<span class="kpsp">${R0.length > 1 ? `<span class="kpseg">${R0.map(x => `<button type="button" data-kpr="${x[0]}"${x[0] === r[0] ? ' class="on"' : ""}>${esc(x[1])}</button>`).join("")}</span>` : ""}<span class="kpseg kpth">${[["dk", "Dark"], ["nt", "Red night"], ["dy", "Day"]].map(([k, n]) => `<button type="button" data-kpt="${k}"${k === th ? ' class="on"' : ""}>${n}</button>`).join("")}</span><button type="button" class="kpx" data-kpe>Edit cards</button><button type="button" class="kpx xcl" data-kpx aria-label="Close">${XCL}</button></span></div><div class="kpb"><p class="kpmu" style="padding:16px">Loading…</p></div>`;
   try { await needX(lid); } catch (e) {}
   const [w, DA, NL] = await Promise.all([kpWx(A, t), datisGet(A).catch(() => null), ntmGet(A).catch(() => null)]); if (tok !== CK.tok) return;
   const g = w.g, bw = g ? rwyWindBest(A, g) : null, va0 = g ? vrefAdd(g) : null, va = va0 && va0.n > 5 ? va0 : null;
@@ -8365,7 +8377,7 @@ function ncMatch(NL, A, it, own) { const fx = (it.fx || []).filter(f => f && !ow
 const ncUntil = d => (Math.abs(d - Date.now()) > 18 * 36e5 ? d.toUTCString().slice(5, 11) + " " : "") + tmZ(d);
 const ncAct = (NL, t) => NL.filter(n => (!n.a || +n.a <= t + 36e5) && (!n.b || +n.b >= t - 36e5));
 function ncEnsure() { let o = document.getElementById("ncx"); if (o) return o;
-  document.body.insertAdjacentHTML("beforeend", `<div id="ncx" class="anx ncx" role="dialog" aria-label="NOTAM check" hidden><div class="anxin"><div class="anxh"><b>NOTAM CHECK <span class="xpb" style="vertical-align:1px">Experimental</span></b><span><button type="button" id="ncxc">Close ×</button></span></div><div id="ncxb"></div></div></div>`);
+  document.body.insertAdjacentHTML("beforeend", `<div id="ncx" class="anx ncx" role="dialog" aria-label="NOTAM check" hidden><div class="anxin"><div class="anxh"><b>NOTAM CHECK <span class="xpb" style="vertical-align:1px">Experimental</span></b><span><button type="button" id="ncxc" class="xcl" aria-label="Close">${XCL}</button></span></div><div id="ncxb"></div></div></div>`);
   o = document.getElementById("ncx"); o.addEventListener("click", e => { if (e.target === o || e.target.closest("#ncxc")) { o.hidden = true; document.body.classList.remove("anxon"); } });
   o.addEventListener("click", e => { const t = e.target.closest("[data-ncb]"); if (!t) return; NC.pick = +t.dataset.ncb; o.querySelectorAll("[data-ncb]").forEach(x => { const on = x === t; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); }); const d = document.getElementById("ncdet"); if (d) d.innerHTML = ncDet(NC.pick); });
   o.addEventListener("change", e => { const s = e.target.closest("[data-ncs]"); if (!s) return; NC.sel[s.dataset.ncs] = s.value; NC.pick = null; if (s.dataset.ncs === "drw") delete NC.sel.sid; if (s.dataset.ncs === "arw") delete NC.sel.ap; if (s.dataset.ncs === "sid") delete NC.sel.sidt; if (s.dataset.ncs === "star") delete NC.sel.start; ncDraw(); });
@@ -8470,7 +8482,7 @@ async function ffDraw() { const p = document.getElementById("ffp"); if (!p) retu
   const R = await Promise.all(legs.map(([r]) => ffFacts(lidOf(TR[r])).catch(() => null))); if (tok !== FF.tok) return; const src = new Set();
   const cells = legs.map(([r, l], i) => { const lid = lidOf(TR[r]), A = D.apts[lid], F = R[i], f = F && ffToday(F, FF.off + (r === "dest" ? 1 : 0)); if (f && f.src) src.add(f.src);
     return `<div class="ffc"><small>${l} · ${esc(icaoOfA(A))}</small>${f ? `<div>${esc(f.s)}</div>` : `<div class="meta">${F ? "No fun facts found for " + esc(ffTc(A.n)) + "." : "Fun facts didn't load (Wikipedia)."}</div>`}</div>`; }).join("");
-  p.innerHTML = `<div class="ffh"><b>FUN FACTS · YOUR TRIP</b><span><button type="button" data-ffn="-1" title="Previous">‹</button><button type="button" data-ffn="1">Another ›</button><button type="button" data-ffx aria-label="Close">×</button></span></div><div class="ffg">${cells}</div>`
+  p.innerHTML = `<div class="ffh"><b>FUN FACTS · YOUR TRIP</b><span><button type="button" data-ffn="-1" title="Previous">‹</button><button type="button" data-ffn="1">Another ›</button><button type="button" class="xcl" data-ffx aria-label="Close">${XCL}</button></span></div><div class="ffg">${cells}</div>`
     + `<div class="ffs">${src.size ? "From Wikipedia: " + [...src].map(ffLink).join(", ") + " · CC BY-SA" : "From Wikipedia · CC BY-SA"}</div>`; }
 function ffToggle(b) { let p = document.getElementById("ffp");
   if (p && !p.hidden) { p.hidden = true; b.setAttribute("aria-expanded", "false"); return; }
@@ -8547,7 +8559,7 @@ document.addEventListener("click", async e => { const b = e.target.closest(".evt
     p.addEventListener("click", x => { if (x.target.closest("[data-pprx]")) p.hidden = true; }); document.addEventListener("click", x => { if (!p.hidden && !p.contains(x.target) && !x.target.closest(".evt[data-ppr]")) p.hidden = true; }); }
   const r = b.getBoundingClientRect(), w = Math.min(480, innerWidth - 16); p.style.width = w + "px"; p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left - 20)) + "px"; p.style.top = (r.bottom + scrollY + 6) + "px";
   const v = await pprCheck(l); if (!v) return;
-  p.innerHTML = `<div class="ffh"><b>PRIOR PERMISSION · ${esc(icaoOfA(A))}</b><span><button type="button" data-pprx aria-label="Close">×</button></span></div>` + pprBody(v, b.dataset.ppr);
+  p.innerHTML = `<div class="ffh"><b>PRIOR PERMISSION · ${esc(icaoOfA(A))}</b><span><button type="button" class="xcl" data-pprx aria-label="Close">${XCL}</button></span></div>` + pprBody(v, b.dataset.ppr);
   p.hidden = false; });
 function pprBody(v, rl) { const role = rl === "dep" ? "departure" : rl === "dest" ? "arrival" : "visit";
   const one = x => `<div class="ppi"><b>${x.c === "y" ? `Needed for your ${role}` : "May apply"}</b><div class="meta">${esc(x.why.charAt(0).toUpperCase() + x.why.slice(1))}.${x.notice ? ` ${x.notice} hours' notice.` : ""}</div>${x.by ? `<span class="ppdl${x.by < Date.now() ? " late" : ""}">${x.by < Date.now() ? "Deadline passed: " : "Ask by "}${esc(pprFmt(x.by, v.tz))}</span>` : ""}<div class="snraw">${esc(x.s).replace(/\b(\d{3})[-. ](\d{3})[-. ](\d{4})\b/g, '<a href="tel:+1$1$2$3">$1-$2-$3</a>')}</div><div class="meta">${esc(x.src)}</div></div>`;
@@ -8568,7 +8580,7 @@ document.addEventListener("click", async e => { const b = e.target.closest(".evt
   let p = document.getElementById("evp"); if (!p) { document.body.insertAdjacentHTML("beforeend", `<div id="evp" class="ffp evp" role="dialog" aria-label="Special events and traffic" hidden></div>`); p = document.getElementById("evp");
     p.addEventListener("click", x => { if (x.target.closest("[data-evx]")) p.hidden = true; }); document.addEventListener("click", x => { if (!p.hidden && !p.contains(x.target) && !x.target.closest(".evt")) p.hidden = true; }); }
   const r = b.getBoundingClientRect(), w = Math.min(480, innerWidth - 16); p.style.width = w + "px"; p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left - 20)) + "px"; p.style.top = (r.bottom + scrollY + 6) + "px";
-  const V = await evCheck(l); p.innerHTML = `<div class="ffh"><b>SPECIAL EVENTS AND TRAFFIC · ${esc(icaoOfA(A))}</b><span><button type="button" data-evx aria-label="Close">×</button></span></div>${evBody(V, A)}`; p.hidden = false; }, true);
+  const V = await evCheck(l); p.innerHTML = `<div class="ffh"><b>SPECIAL EVENTS AND TRAFFIC · ${esc(icaoOfA(A))}</b><span><button type="button" class="xcl" data-evx aria-label="Close">${XCL}</button></span></div>${evBody(V, A)}`; p.hidden = false; }, true);
 async function tbrEv(role) { const lid = lidOf(TR[role]), A = D.apts[lid]; if (!A) return { c: "n", s: "Airport not found", m: "" };
   const L = [[role, lid, A]]; if (role === "dest") [TR.alt, TR.alt2].forEach(x => { const l = lidOf(x || ""); if (l && D.apts[l]) L.push(["alt", l, D.apts[l]]); });
   const V = await Promise.all(L.map(([, l]) => evCheck(l).catch(() => null))), main = V[0];
@@ -8589,7 +8601,7 @@ const C7 = { off: 0 };
 function needA() { if (window.G5A) return Promise.resolve(window.G5A); if (needA.p) return needA.p; return (needA.p = new Promise(ok => { const s = document.createElement("script"); s.src = "c7700.js"; s.onload = () => ok(window.G5A || null); s.onerror = () => { needA.p = null; ok(null); }; document.head.appendChild(s); })); }
 async function c77Draw() { const p = document.getElementById("c7p"); if (!p) return; const G = await needA(), L = G && G.a || [];
   const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), n = L.length, i = n ? (((day * 7919) % n) + C7.off % n + n) % n : 0, a = L[i];
-  p.innerHTML = `<div class="ffh"><b>TODAY ON CODE7700.COM</b><span>${n ? `<button type="button" data-c7n="-1" title="Previous">‹</button><button type="button" data-c7n="1">Another ›</button>` : ""}<button type="button" data-c7x aria-label="Close">×</button></span></div>`
+  p.innerHTML = `<div class="ffh"><b>TODAY ON CODE7700.COM</b><span>${n ? `<button type="button" data-c7n="-1" title="Previous">‹</button><button type="button" data-c7n="1">Another ›</button>` : ""}<button type="button" class="xcl" data-c7x aria-label="Close">${XCL}</button></span></div>`
     + (a ? `<div class="c7t">${esc(a[0])}</div>${a[2] ? `<div class="meta">${esc(a[2])}</div>` : ""}<a class="gpsb" style="margin-top:8px" href="https://www.code7700.com/${esc(a[1])}" target="_blank" rel="noopener">Open on code7700.com ›</a><div class="ffs">Picked from ${fmt(n)} code7700.com articles · a new one each day</div>`
       : `<p class="meta" style="margin:4px 0">The article list isn't built yet; the daily data job makes it. Meanwhile, <a href="https://www.code7700.com/" target="_blank" rel="noopener">visit code7700.com ›</a></p>`); }
 function c77Toggle(b) { let p = document.getElementById("c7p");
@@ -8671,7 +8683,7 @@ async function snapOpen(lid, list) { const A = D.apts[lid]; if (!A) return; SN.l
   { const fs = document.fullscreenElement || document.webkitFullscreenElement, host = fs && fs !== document.documentElement ? fs : document.body; if (o.parentElement !== host) host.append(o); } // cockpit in full screen: show on top of it
   if (mBox) { dgpClose(true); }
   const S0 = SN.C[lid], isAlt = lidOf(TR.alt || "") === lid;
-  o.innerHTML = `<div class="dgpc" role="dialog" aria-label="Airport snapshot"><div class="dgph"><b>${esc(icaoOfA(A))}</b><span class="meta">${esc(A.n)}, ${esc(A.c)}<span class="sneta"></span></span><button type="button" class="dgpb snuse" data-snuse${isAlt ? " disabled" : ""}>${isAlt ? "Your alternate ✓" : "Use as alternate"}</button><button type="button" class="dgpx">Close ✕</button></div>`
+  o.innerHTML = `<div class="dgpc" role="dialog" aria-label="Airport snapshot"><div class="dgph"><b>${esc(icaoOfA(A))}</b><span class="meta">${esc(A.n)}, ${esc(A.c)}<span class="sneta"></span></span><button type="button" class="dgpb snuse" data-snuse${isAlt ? " disabled" : ""}>${isAlt ? "Your alternate ✓" : "Use as alternate"}</button><button type="button" class="dgpx xcl" aria-label="Close">${XCL}</button></div>`
     + (SN.list.length > 1 ? `<div class="dgptabs">${SN.list.map(l => `<button type="button" data-snc="${esc(l)}"${l === lid ? ' class="on"' : ""}>${esc(icaoOfA(D.apts[l]))}</button>`).join("")}</div>` : "")
     + `<div class="snvw">${S0 ? snVerd(S0) : `<div class="snv"><span class="snc n">Loading…</span></div>`}</div><div class="sntb">${SN_TABS.map(([k, n]) => `<button type="button" data-snt="${k}"${k === SN.tab ? ' class="on"' : ""}>${n}${k === "ntm" && S0 && S0.act.length ? ` <b>${S0.act.length}</b>` : ""}</button>`).join("")}</div>`
     + (SN.tab === "dgm" ? `<section class="master" id="snm"></section>` : `<div class="snb">${S0 ? snBody(S0, SN.tab) : `<p class="meta">Loading…</p>`}</div>`) + `<div class="meta snft"></div></div>`;
@@ -8927,7 +8939,7 @@ function rpOptDraw() { const o = document.getElementById("rpo"), R = RP.cur; if 
     <div class="rpos"><div class="rpoh"><b>ARRIVAL · ${esc(icaoOfA(R.AA))} RWY ${esc(R.arw)}</b><span class="meta">STARs and their transitions. Tap a line or a row to use it.</span></div>${rpMap("E", R)}${rpList("E", R)}</div>
     <p class="meta">Lines join the fixes in order; legs that aren't fix to fix (headings, altitudes, vectors) are drawn straight. Greyed options need equipment your airplane profile doesn't have. Not for navigation: use the charts.</p>`; }
 function rpOptOpen() { let o = document.getElementById("rpo");
-  if (!o) { document.body.insertAdjacentHTML("beforeend", `<div id="rpo" class="dgp rpo" role="dialog" aria-label="SID and STAR options" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">SID AND STAR OPTIONS</b><span style="flex:1"></span><button type="button" data-rpx aria-label="Close" style="font-size:1.375rem;border:0;background:none;cursor:pointer;color:var(--navy)">×</button></div><div class="rpob"></div></div></div>`); o = document.getElementById("rpo");
+  if (!o) { document.body.insertAdjacentHTML("beforeend", `<div id="rpo" class="dgp rpo" role="dialog" aria-label="SID and STAR options" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">SID AND STAR OPTIONS</b><span style="flex:1"></span><button type="button" class="xcl" data-rpx aria-label="Close">${XCL}</button></div><div class="rpob"></div></div></div>`); o = document.getElementById("rpo");
     o.addEventListener("click", e => { if (e.target === o || e.target.closest("[data-rpx]")) { o.hidden = true; document.body.style.overflow = ""; return; }
       const t = e.target.closest("[data-rpo]"); if (!t || t.classList.contains("no")) return; const [p, tr] = t.dataset.v.split("|"), O = TR.rp || (TR.rp = {});
       if (t.dataset.rpo === "D") { O.sid = p; O.sidt = tr || ""; } else { O.star = p; O.start = tr || ""; } tripSave(); rpDraw().then(rpOptDraw); });
@@ -9166,7 +9178,7 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
 function xpShow(title, html, wire, red) { let P = document.getElementById("xpp"); if (!P) { P = document.createElement("div"); P.id = "xpp"; P.className = "dgp xpp"; P.hidden = true; document.body.append(P);
     P.addEventListener("click", e => { if (e.target === P || e.target.closest("[data-xpx]")) xpClose(); }); document.addEventListener("keydown", e => { if (e.key === "Escape" && !P.hidden) xpClose(); }); }
   { const fs = document.fullscreenElement || document.webkitFullscreenElement, host = fs && fs !== document.documentElement ? fs : document.body; if (P.parentElement !== host) host.append(P); }
-  P.innerHTML = `<div class="dgpc" role="dialog" aria-label="${esc(title)}"><div class="dgph"><b style="color:${red ? "#c62828" : "var(--navy)"};font-size:1.0625rem;letter-spacing:.04em">${esc(title)}</b><span style="flex:1"></span><button type="button" class="dgpx" data-xpx aria-label="Close" style="font-size:1.375rem;border:0;background:none;cursor:pointer;color:var(--navy)">✕</button></div><div class="xpbody">${html}</div></div>`;
+  P.innerHTML = `<div class="dgpc" role="dialog" aria-label="${esc(title)}"><div class="dgph"><b style="color:${red ? "#c62828" : "var(--navy)"};font-size:1.0625rem;letter-spacing:.04em">${esc(title)}</b><span style="flex:1"></span><button type="button" class="dgpx xcl" data-xpx aria-label="Close">${XCL}</button></div><div class="xpbody">${html}</div></div>`;
   P.hidden = false; document.body.classList.add("dgpon"); if (wire) wire(P.querySelector(".xpbody")); }
 function xpClose() { const P = document.getElementById("xpp"); if (P) { P.hidden = true; P.innerHTML = ""; } if (!document.querySelector(".dgp:not([hidden])")) document.body.classList.remove("dgpon"); clearInterval(XP.iv); }
 window.xpShow = xpShow; window.xOpen = k => { const [a, b] = String(k).split(":"); if (a === "hld") hldOpen(); else emgOpen(b || a.replace(/^emg$/, "qk")); };
@@ -9286,7 +9298,7 @@ const TOOL_KEYS = ["tim", "calc", "rtk", "rfp"];
       if (k === "emg") { tlClose(); emgOpen("qk"); return; } if (k === "hld") { tlClose(); hldOpen(); return; } if (k === "crd") { tlClose(); window.crdOpen(); return; }
     });
     // Tools open in their own pop-up from the Tools button (Steven, 2026-12-10); no Tools section down the page
-    document.body.insertAdjacentHTML("beforeend", `<div id="tlp" class="dgp tlp" role="dialog" aria-label="Tools" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">TOOLS</b><span style="flex:1"></span><button type="button" class="dgpx" data-tlx aria-label="Close" style="font-size:1.375rem;border:0;background:none;cursor:pointer;color:var(--navy)">×</button></div></div></div>`);
+    document.body.insertAdjacentHTML("beforeend", `<div id="tlp" class="dgp tlp" role="dialog" aria-label="Tools" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">TOOLS</b><span style="flex:1"></span><button type="button" class="dgpx xcl" data-tlx aria-label="Close">${XCL}</button></div></div></div>`);
     const P = document.getElementById("tlp"); P.querySelector(".dgpc").append(document.getElementById("tlsec"));
     P.addEventListener("click", e => { if (e.target === P || e.target.closest("[data-tlx]")) { tlClose(); return; }
       const c = e.target.closest("[data-check]"); if (c && !document.getElementById("apt").value.trim()) { e.stopImmediatePropagation(); e.preventDefault(); tlNote(c, "Enter an airport first"); } }, true);
@@ -9468,7 +9480,7 @@ function wlClose() { const P = document.getElementById("wlp"); if (P) P.hidden =
 async function wlAdd() { const q = document.getElementById("wlq"); if (!q) return; let l = lidOf(q.value); if (!l) { try { await needW(); l = wOf(q.value); } catch (e) {} } const W = wlGet(); if (!l) { q.setCustomValidity("Airport not found. Try its ICAO code."); q.reportValidity(); setTimeout(() => q.setCustomValidity(""), 2500); return; }
   if (!W.L.includes(l)) W.L.push(l); wlPut(W); q.value = ""; wlDraw(); wlScan(); }
 function wlTile(lid, k) { WL.lid = lid; WL.tile = k; wlDraw(); const P = document.getElementById("wlp"); if (P) P.scrollTop = 0; }
-async function wlTileDraw(box, l, k) { const A = wlA(l), x = `<button type="button" class="dgpx" data-wlx aria-label="Close">×</button>`;
+async function wlTileDraw(box, l, k) { const A = wlA(l), x = `<button type="button" class="dgpx xcl" data-wlx aria-label="Close">${XCL}</button>`;
   box.innerHTML = `<div class="dgph"><button type="button" class="wlbk" data-wltback>‹ ${esc(wlIcao(l))}</button><span style="flex:1"></span>${x}</div><div id="wltv"><div class="meta">Loading…</div></div>`;
   if (!A || !CHECKS[k]) { document.getElementById("wltv").innerHTML = `<div class="meta">This tile isn't available for this airport.</div>`; return; }
   if (typeof openK !== "undefined" && openK === k) closePanel(); // the page's own copy of this tile uses the same element ids
@@ -9503,7 +9515,7 @@ function wlSetHtml(S) { const st = k => `<span class="wlstp"><button type="butto
     + grp("", "", row("NWS warnings, watches, advisories", "U.S. airports only", sw("alerts")))
     + `<div class="meta wlsft">Planning flags only. Your AFM and maintenance program govern.</div></div>`; }
 async function wlDraw(keepSet) { const box = document.getElementById("wlin"); if (!box) return; const W = wlGet(), S = W.s, setOpen = keepSet && box.querySelector(".wlset") && !box.querySelector(".wlset").hidden;
-  const x = `<button type="button" class="dgpx" data-wlx aria-label="Close">×</button>`;
+  const x = `<button type="button" class="dgpx xcl" data-wlx aria-label="Close">${XCL}</button>`;
   if (WL.lid && WL.tile) return wlTileDraw(box, WL.lid, WL.tile);
   if (WL.lid) { const l = WL.lid; box.innerHTML = `<div class="dgph"><button type="button" class="wlbk" data-wlback>‹ Watch list</button><span style="flex:1"></span>${x}</div><h3 class="wlh">${esc(wlIcao(l))} <span>${esc(wlNm(l))}</span></h3><div id="wldet"><div class="meta">Loading the NWS forecast…</div></div>`;
     try { const d = wlJudge(await wlData(l), S), A = wlActs(d, S, WL.span); if (WL.lid !== l) return; const el = document.getElementById("wldet"); if (!el) return;
@@ -9643,7 +9655,7 @@ function rsDraw() { const P = document.getElementById("rsp"); if (!P) return; co
   P.querySelector(".rstabs").innerHTML = T.map(([l, k]) => `<button type="button" data-rst="${l}"${l === RS.tab ? ' class="on"' : ""}>${l === "@rt" ? "Route" : esc(icaoOfA(D.apts[l]))}${k && l !== "@rt" ? ` <small>${k}</small>` : ""}</button>`).join("");
   P.querySelector(".rsb").innerHTML = RS.tab === "@rt" ? rsRoute() : rsAirport(RS.tab); }
 function rsOpen() { let P = document.getElementById("rsp"); if (P && !P.hidden) { rsClose(); return; }
-  if (!P) { document.body.insertAdjacentHTML("beforeend", `<div id="rsp" class="dgp rsp" role="dialog" aria-label="Resources" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">RESOURCES</b><span style="flex:1"></span><button type="button" data-rsx aria-label="Close" style="font-size:1.375rem;border:0;background:none;cursor:pointer;color:var(--navy)">×</button></div><div class="rstabs"></div><div class="rsb"></div><p class="meta" style="margin:10px 0 0">Outside websites; each opens in a new tab.</p></div></div>`); P = document.getElementById("rsp");
+  if (!P) { document.body.insertAdjacentHTML("beforeend", `<div id="rsp" class="dgp rsp" role="dialog" aria-label="Resources" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">RESOURCES</b><span style="flex:1"></span><button type="button" class="xcl" data-rsx aria-label="Close">${XCL}</button></div><div class="rstabs"></div><div class="rsb"></div><p class="meta" style="margin:10px 0 0">Outside websites; each opens in a new tab.</p></div></div>`); P = document.getElementById("rsp");
     P.addEventListener("click", e => { if (e.target === P || e.target.closest("[data-rsx]")) { rsClose(); return; } const t = e.target.closest("[data-rst]"); if (t) { RS.tab = t.dataset.rst; rsDraw(); } });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !P.hidden) rsClose(); }); }
   rsDraw(); P.hidden = false; document.body.style.overflow = "hidden"; const b = document.getElementById("rsBtn"); if (b) b.classList.add("on"); }
@@ -9861,7 +9873,7 @@ async function apxEndOpen(lid, end, I0, ttl, into) { const A = D.apts[lid]; if (
   const html = await body(pick0); if (!into) { xpShow(ttl || `RWY ${end} approaches`, html, P => wire(P, pick0)); return; }
   // in place under the diagram (Steven 2026-12-11): same motion as the tiles, FAA chart showing below the details
   const key = end ? "e:" + end : "circ"; into.dataset.k = key; apxMark(into, key);
-  into.innerHTML = `<div class="apxin"><div class="apxih"><b>${esc(ttl || `RWY ${end} approaches`)}</b><button type="button" class="apxx" data-apxx aria-label="Close">✕</button></div>${html}</div>`;
+  into.innerHTML = `<div class="apxin"><div class="apxih"><b>${esc(ttl || `RWY ${end} approaches`)}</b><button type="button" class="apxx xcl" data-apxx aria-label="Close">${XCL}</button></div>${html}</div>`;
   apxPlateIn(into); wire(into, pick0); apxGrow(into); }
 // FAA chart inline under the approach details; switches with the approach chips
 // circling protected area over a topo map (Steven 2026-12-11: A1 + "mapping behind that shows landmarks")
@@ -10007,7 +10019,7 @@ function tbrCount() { const el = inp("tbr"); if (!el) return; const c = [...el.q
   el.querySelector(".tqcnt").textContent = c.includes(undefined) ? "Loading…" : [r && `${r} red`, a && `${a} amber`].filter(Boolean).join(" · ") || "Nothing flagged"; }
 function tbrDraw() { const el = inp("tbr"); if (!el) return; const tok = ++tbrTok;
   if (!hasTrip()) { el.hidden = true; el.innerHTML = ""; return; } el.hidden = false; const hid = false; el.classList.toggle("tqoff", localStorage.getItem("tbrHide") !== "0");
-  el.innerHTML = `<div class="tqhd"><b>✈ TRIP BRIEFING</b><span class="tqcnt">Loading…</span><span class="tqbt"><button type="button" data-tb="all"${hid ? " hidden" : ""}>Expand all</button><button type="button" data-tb="none"${hid ? " hidden" : ""}>Fold all</button><button type="button" data-tb="hide">Close ✕</button></span></div>`
+  el.innerHTML = `<div class="tqhd"><b>✈ TRIP BRIEFING</b><span class="tqcnt">Loading…</span><span class="tqbt"><button type="button" data-tb="all"${hid ? " hidden" : ""}>Expand all</button><button type="button" data-tb="none"${hid ? " hidden" : ""}>Fold all</button><button type="button" class="xcl" data-tb="hide" aria-label="Close">${XCL}</button></span></div>`
     + `<div class="tqcols"${hid ? " hidden" : ""}>${TBR.map(([role, h, L]) => `<div class="tqcol"><div class="tqch">${h}<span>${role === "rt" ? (RT && RT.eta ? esc(durTxt((RT.eta - RT.etd) / 36e5)) : "") : esc(TR[role]) + (role !== "rt" && RT ? " " + esc(hhmm(role === "dep" ? RT.etd : RT.eta || RT.etd)) : "")}</span></div>${L.map(it => tbrCard(h, it, role)).join("")}</div>`).join("")}</div>`
     + `<div class="cap"${hid ? " hidden" : ""}>Each line comes from the tile it opens. Awareness only, not an official briefing.</div>`;
   TBR.forEach(([role, , L]) => L.forEach(it => tbrFill(el.querySelector(`[data-tbi="${it[0]}"]`), it, role, tok))); }
@@ -10397,6 +10409,18 @@ html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 
   run(); })();
 </script>
 
+<style>
+/* Every expand tab the same size as the tile tab, 64 x 22 (Steven, 2026-12-11: "Make expand equal size, the larger") */
+html body .xt{padding-bottom:24px!important}html body .xt.xti{padding-bottom:0!important}
+html body .xtab{width:64px!important;height:22px!important;border-radius:11px 11px 0 0!important;background-size:12px 7px!important;background-position:center 7px!important}
+html body .xti>.xtab{width:64px!important;height:22px!important;border-radius:11px!important;background-position:center!important;margin-left:8px}
+html body .capc::after,html body .obaw.clp::after{width:64px!important;height:22px!important;border-radius:11px!important;background-size:12px 7px!important}
+html body .capc:not(.open),html body .obaw.clp:not(.open){padding-right:74px!important}
+/* One arrow per control (Steven, 2026-12-12: "Double arrows?"): Trip Briefing rows drop the small ▾ and get the centered bottom tab like the tiles */
+html body .tqi .tqx{display:none!important}
+html body .tqi>summary.xt{position:relative;padding-bottom:28px!important}
+html body .tqi>summary.xt>.xtab{position:absolute!important;left:50%!important;bottom:0!important;transform:translateX(-50%)!important;margin:0!important;border-bottom:0!important;border-radius:11px 11px 0 0!important;background-position:center 7px!important}
+</style>
 <script>
 // Badges (Steven, 2026-12-11): NOTAM filtering = "Experimental" (static .xpb in the NOTAM code + XN), flight planning = "In development" (this list). Same purple.
 // One list here; the observer re-adds badges when a part redraws.
