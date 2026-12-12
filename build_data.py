@@ -1206,10 +1206,25 @@ def trauma_get(url):
 # ArcGIS Online copy of the same HIFLD Hospitals layer (same fields, upper case, 2,000 rows a page).
 TRAUMA_ALT = "https://services.arcgis.com/XG15cJAlne2vxtgt/ArcGIS/rest/services/Hospitals_hifld/FeatureServer/0"
 
+def trauma_level(t):
+    """HIFLD's TRAUMA field is written ~60 ways ("1", "I", "LEVEL 1", "LEVEL I, PEDIATRIC II", "I , II PEDIATRICS", "PEDIATRIC LEVEL I",
+    "LEVEL II / PEDIATRIC", "LEVEL I ADULT & PEDIATRIC"...). Returns (level 1|2 or 0, pediatric 0 none | 1 also | 2 pediatric only)."""
+    t = str(t or "").upper().replace("PROVISIONAL", "")
+    adult, kid = [], []
+    for part in re.split(r"[,/&;]| AND ", t):
+        m = re.search(r"(?<![A-Z])(IV|V|III|II|I|[1-5])(?![A-Z0-9])", part)
+        n = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5}.get(m.group(1), int(m.group(1)) if m and m.group(1).isdigit() else 0) if m else 0
+        if re.search(r"PED|PAED", part): kid.append(n or (adult[-1] if adult else 0))
+        elif n: adult.append(n)
+    a = min(adult) if adult else 0; k = min([x for x in kid if x] or [0])
+    if a and a <= 2: return a, 1 if k and k <= 2 else 0
+    if k and k <= 2: return k, 2
+    return 0, 0
+
 def trauma_rows(get, base, page):
     out, off = [], 0
     while True:
-        q = urllib.parse.urlencode({"where": "TRAUMA LIKE 'LEVEL I%' OR TRAUMA LIKE 'LEVEL II%'", "outFields": "NAME,CITY,STATE,TELEPHONE,TRAUMA,HELIPAD,STATUS,LATITUDE,LONGITUDE",
+        q = urllib.parse.urlencode({"where": "TRAUMA IS NOT NULL", "outFields": "NAME,CITY,STATE,TELEPHONE,TRAUMA,HELIPAD,STATUS,LATITUDE,LONGITUDE",
                                     "returnGeometry": "true", "outSR": "4326", "f": "json", "resultOffset": off, "resultRecordCount": page})
         j = json.loads(get(f"{base}/query?{q}").decode("utf-8", "ignore"))
         if j.get("error"): raise ValueError(f"ArcGIS error {j['error']}")
@@ -1219,9 +1234,9 @@ def trauma_rows(get, base, page):
             a, g = {str(k).upper(): v for k, v in (f.get("attributes") or {}).items()}, f.get("geometry") or {}
             y, x = g.get("y", a.get("LATITUDE")), g.get("x", a.get("LONGITUDE"))
             if str(a.get("STATUS") or "OPEN").upper() == "CLOSED" or x is None or y is None: continue
-            t = str(a.get("TRAUMA") or "").upper(); lv = 1 if re.match(r"LEVEL I\b", t) else 2 if re.match(r"LEVEL II\b", t) else 0
+            lv, ped = trauma_level(a.get("TRAUMA"))
             if not lv: continue
-            out.append([round(float(y), 4), round(float(x), 4), lv, 1 if "PED" in t else 0, str(a.get("NAME") or "").title(), str(a.get("CITY") or "").title(), a.get("STATE") or "", a.get("TELEPHONE") or "", 1 if str(a.get("HELIPAD") or "").upper() == "Y" else 0])
+            out.append([round(float(y), 4), round(float(x), 4), lv, ped, str(a.get("NAME") or "").title(), str(a.get("CITY") or "").title(), a.get("STATE") or "", a.get("TELEPHONE") or "", 1 if str(a.get("HELIPAD") or "").upper() == "Y" else 0])
         if len(F) < page and not j.get("exceededTransferLimit"): break
         off += len(F) or page
     return out

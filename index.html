@@ -9131,8 +9131,10 @@ function snList(lid) { let L = []; try { if (RT) L = routeDiv(RT).map(a => a.lid
 // Straight-line distance only. Your medical advisory service makes the call: this list only helps the conversation.
 function needT() { if (window.G5T) return Promise.resolve(window.G5T); if (needT.p) return needT.p; return (needT.p = new Promise(ok => { const s = document.createElement("script"); s.src = "trauma.js"; s.onload = () => ok(window.G5T || null); s.onerror = () => { needT.p = null; ok(null); }; document.head.appendChild(s); })); }
 function trNear(c, r, n) { const G = window.G5T; if (!G || !c) return []; const out = []; G.h.forEach(h => { if (Math.abs(h[0] - c[0]) > r / 55 || Math.abs(h[1] - c[1]) > r / 30) return; const d = nmTo(c, [h[0], h[1]]); if (d <= r) out.push({ h, d }); });
-  return out.sort((a, b) => a.h[2] - b.h[2] || a.d - b.d).sort((a, b) => (a.h[2] === 1 && a.d <= 25 ? 0 : 1) - (b.h[2] === 1 && b.d <= 25 ? 0 : 1) || a.d - b.d).slice(0, n || 5); }
-const trLv = h => `Level ${h[2] === 1 ? "I" : "II"}${h[3] ? " · pediatric" : ""}`;
+  // h[3]: 0 adult, 1 adult + pediatric, 2 pediatric only (ranked after adult centers)
+  const rk = h => h[2] + (h[3] === 2 ? 2 : 0);
+  return out.sort((a, b) => rk(a.h) - rk(b.h) || a.d - b.d).sort((a, b) => (rk(a.h) === 1 && a.d <= 25 ? 0 : 1) - (rk(b.h) === 1 && b.d <= 25 ? 0 : 1) || a.d - b.d).slice(0, n || 5); }
+const trLv = h => h[3] === 2 ? `Pediatric Level ${h[2] === 1 ? "I" : "II"}` : `Level ${h[2] === 1 ? "I" : "II"}${h[3] ? " · pediatric" : ""}`;
 const trChip = c => { const L = trNear(c, 40, 1); if (!window.G5T) return ""; if (!L.length) return `<span class="trc n">No Level I/II trauma within 40 NM</span>`; const x = L[0]; return `<span class="trc ${x.h[2] === 1 ? "l1" : "l2"}" title="${esc(x.h[4])}, ${esc(x.h[5])}">✚ ${trLv(x.h).replace(" · pediatric", "")} trauma ${fmt(Math.max(1, Math.round(x.d)))} NM</span>`; };
 const trTel = p => { const d = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return d.length === 10 ? `<a href="tel:+1${d}">${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}</a>` : ""; };
 const trAsOf = () => { const G = window.G5T; return `Trauma levels from the archived HIFLD Open hospitals layer${G && G.at ? ` (copied ${esc(G.at)})` : ""}, 2024–25 data · confirm with EMS or your medical advisory service`; };
