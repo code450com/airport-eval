@@ -11705,6 +11705,20 @@ let APX_SWD = 0;
         if (Math.abs(h1 - h0) > 1) { const ov = B.style.overflow; B.style.overflow = "hidden"; B.style.height = h0 + "px"; void B.offsetWidth; B.style.transition = `height ${MD}ms ${ME}`; B.style.height = h1 + "px"; setTimeout(() => { B.style.height = B.style.transition = ""; B.style.overflow = ov; }, MD + 40); } void c.offsetWidth;
         ease(c, MD, ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; }); c.style.transform = ""; c.style.opacity = ""; }, 170); } });
 
+  // ---- Cover word click (Steven 2026-12-12: "On desktop can I click on TAF and have it show the TAF info without expanding the window?"): with a mouse,
+  // a word in a closed group cover's status line (METAR & ATIS · TAF · Radar ...) switches the cover to that sub-view in place, same slide as the swipe;
+  // anywhere else on the cover still opens the tile. Touch keeps tap = open, swipe = switch.
+  const covFine = matchMedia("(hover: hover) and (pointer: fine)");
+  document.addEventListener("click", e => { if (!covFine.matches || !e.target.closest) return; const s = e.target.closest(".rgch [data-rgt]"), B = s && s.closest('.rgb[aria-expanded="false"]');
+    if (!B || !window.rgCovSet || !B._V) return; e.preventDefault(); e.stopPropagation(); const k = s.dataset.rgt, V = B._V, i = V.indexOf(B._cur), j = V.indexOf(k);
+    if (j < 0 || k === B._cur || B._sw) return; const c = B.querySelector(".cka"), w = B.clientWidth || 300, dir = i < 0 || j > i ? -1 : 1;
+    B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x === s)); B._pk = k; if (window.rgPill) rgPill(B, j, -1, 0, true);
+    B._sw = 2; if (swRM() || !c) { window.rgCovSet(B, k); B._sw = 0; return; } B.style.overflowX = "clip";
+    ease(c, 170, ["transform", "opacity"]); c.style.transform = `translateX(${dir * w * .35}px)`; c.style.opacity = "0";
+    setTimeout(() => { c.style.transition = "none"; c.style.transform = `translateX(${-dir * w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, k); window.rgCovLock(B); const h1 = B.offsetHeight;
+      if (Math.abs(h1 - h0) > 1) { const ov = B.style.overflow; B.style.overflow = "hidden"; B.style.height = h0 + "px"; void B.offsetWidth; B.style.transition = `height ${MD}ms ${ME}`; B.style.height = h1 + "px"; setTimeout(() => { B.style.height = B.style.transition = ""; B.style.overflow = ov; }, MD + 40); } void c.offsetWidth;
+      ease(c, MD, ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; }); c.style.transform = ""; c.style.opacity = ""; }, 170); }, true);
+
   // ---- A2: in the approach details with several approaches at that runway, swipe to the next one (the view stays) ----
   G.push({ axis: "x", find: t => { const p = t.closest(".apxpop"); if (!p || p.querySelectorAll("[data-apxp]").length < 2) return null; if (t.closest(".apxpick," + (CO ? "" : ".cirmap,") + SWX) || sX(t, p)) return null; return { el: p }; },
     start: S => { const C = [...S.el.querySelectorAll("[data-apxp]")]; S.C = C; S.i = C.findIndex(b => b.getAttribute("aria-pressed") === "true"); S.w = S.el.clientWidth || 300; S.el.style.transition = "none"; },
@@ -11874,6 +11888,8 @@ html body #checks .ckb.rgb .rgch span,html body #checks .ckb.rgb .rgch span.on{p
 html body #checks .ckb.rgb .rgch span::after{content:none}
 html body #checks .ckb.rgb .rgch .dot{width:8px;height:8px;box-shadow:none!important}
 html body #checks .ckb.rgb .rgch span.hot{color:#14202e;font-weight:700}
+/* Mouse: the cover's status words switch the closed cover in place (Steven 2026-12-12); the sliding pill marks the one showing */
+@media (hover:hover) and (pointer:fine){html body #checks .ckb.rgb[aria-expanded="false"] .rgch{position:relative}html body #checks .ckb.rgb[aria-expanded="false"] .rgch span{position:relative;z-index:1;pointer-events:auto;cursor:pointer}html body #checks .ckb.rgb[aria-expanded="false"] .rgch span:hover,html body #checks .ckb.rgb[aria-expanded="false"] .rgch span.cur{color:var(--navy)}html body #checks .ckb.rgb[aria-expanded="false"] .rgch .rgpill{display:block}}
 html body #checks .ckins>.rgtabs{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0 10px;padding:3px;background:rgba(20,50,79,.07);border-radius:12px}
 html body #checks .ckins>.rgtabs[hidden]{display:none}
 html body #checks .ckins>.rgtabs button{flex:1 1 auto;justify-content:center;gap:6px;min-height:40px;padding:4px 10px;font-size:.8125rem;font-weight:700;color:var(--navy);background:none;border:0;border-radius:9px;box-shadow:none;transition:background-color var(--md) var(--me),box-shadow var(--md) var(--me)}
