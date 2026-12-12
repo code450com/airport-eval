@@ -7600,12 +7600,24 @@ const depWxGood = lid => { const A = D.apts[lid]; if (!A) return false; const t 
   return ok === true; };
 window.depWxGood = depWxGood;
 const NTR_NUM = "(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|\\d)", NTR_SID = new RegExp(`\\bSID\\b|\\b[A-Z]{3,6} ?${NTR_NUM} DEPARTURE\\b|\\bRNAV DEPARTURE`), NTR_STAR = new RegExp(`\\bSTAR\\b|\\b[A-Z]{3,6} ?${NTR_NUM} ARRIVAL\\b|\\bRNAV ARRIVAL`);
+// crane/obstacle on a climb-out (Steven 2026-12-12 ask): within 0.5 NM of a runway, or within 0.5 NM of the extended centerline out to 2 NM past either end; no position = keep
+const NTM_CLIMB = { lat: 0.5, out: 2 };
+function ntmOnClimb(t, A) { const m = t.match(/(\d{2})(\d{2})(\d{2}(?:\.\d+)?)([NS])\s?(\d{3})(\d{2})(\d{2}(?:\.\d+)?)([EW])/), c = aptLL(A); if (!m || !c) return true;
+  const la = (+m[1] + m[2] / 60 + m[3] / 3600) * (m[4] === "S" ? -1 : 1), lo = (+m[5] + m[6] / 60 + m[7] / 3600) * (m[8] === "W" ? -1 : 1), k = Math.cos(c[0] * Math.PI / 180), P = q => [(q[1] - c[1]) * 60 * k, (q[0] - c[0]) * 60], o = P([la, lo]);
+  let on = false, any = false; (A.r || []).forEach(r => { const e = (r[14] || []).filter(x => x[1] != null && x[2] != null); if (e.length !== 2) return; any = true; const a = P([e[0][1], e[0][2]]), b = P([e[1][1], e[1][2]]);
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1e-6, ux = dx / L, uy = dy / L, al = (o[0] - a[0]) * ux + (o[1] - a[1]) * uy, lat = Math.abs(-(o[0] - a[0]) * uy + (o[1] - a[1]) * ux);
+    if (lat <= NTM_CLIMB.lat && al >= -NTM_CLIMB.out && al <= L + NTM_CLIMB.out) on = true; });
+  return any ? on : nmTo(c, [la, lo]) <= 2; }
 window.ntmRoleFold = (n, A) => { if (!hasTrip()) return null; const lid = lidOfA(A), R = ["dep", "dest", "alt", "alt2", "tal"].filter(k => TR[k] && lidOf(TR[k]) === lid); if (!R.length) return null;
   const dep = R.includes("dep"), arr = R.some(k => k !== "dep"); if (dep && arr) return null;
   const t = n.raw.toUpperCase().replace(/\s+/g, " "), odp = /\bODP\b|OBSTACLE DEPARTURE|TAKEOFF MINIMUMS|\bDEP PROC|\bDVA\b|DIVERSE VECTOR/.test(t), sid = !odp && NTR_SID.test(t), star = NTR_STAR.test(t);
   if (dep && star && !sid) return "Departure: STAR not used";
   if (arr && (sid || odp) && !star) return `${R.includes("dest") ? "Arrival" : "Alternate"}: ${odp ? "departure procedure" : "SID"} not used`;
-  if (dep && !sid && !star && !odp) { const tg = ntmTags(n, A), apr = tg.some(k => ["ils", "rnav", "rnpar", "vor", "gls", "cat2", "cat3"].includes(k)) || /\bIAP\b/.test(t)
+  if (dep && !sid && !star && !odp) { const tg = ntmTags(n, A);
+    // Steven 2026-12-12: no approach (IAP) or crane/obstacle NOTAMs on the departure; runway, taxiway, SID and ODP NOTAMs stay
+    if (/\bIAP\b/.test(t) || (tg.some(k => ["ils", "rnav", "rnpar", "vor", "gls", "cat2", "cat3"].includes(k)) && /^!FDC\b/.test(t))) return "Departure: approach procedure not used";
+    if (n.c !== "rw" && !/\bCLSD\b/.test(t) && /\b(OBST|OBSTN|CRANE|CRANES|TOWER|ANTENNA|STACK|WIND ?TURBINES?|BLDG|BUILDING|POLE|STRUCTURE|WATER TANK|SILO)\b/.test(t) && !ntmOnClimb(t, A)) return "Departure: crane or obstacle away from the climb-out";
+    const apr = tg.some(k => ["ils", "rnav", "rnpar", "vor", "gls", "cat2", "cat3"].includes(k))
       || (/\b(GP|GS|GLIDESLOPE|GLIDE SLOPE|GLIDEPATH|LOC|LOCALIZER|ILS|MALSR|MALSF|SSALR|SSALF|ALSF[12]?|ODALS|MALS|REIL)\b/.test(t) && !/\bCLSD\b/.test(t));
     if (apr && depWxGood(lid)) return "Departure: approach item, weather well above minimums at takeoff"; }
   return null; };
