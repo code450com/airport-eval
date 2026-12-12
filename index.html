@@ -6765,7 +6765,7 @@ function tafAt(T, t) { if (!T || !T.P) return null; const P = T.P, ms = +t; if (
   return { st, ceil: ceilOf(st), vis: st.vis, wceil: wc, wvis: wv, tk, c: catOf(st), wc: catOf({ cl: wc != null ? [{ c: "BKN", h: wc }] : [], vis: wv }) }; }
 const visTxt = v => v == null ? "—" : v >= 6 ? "6+ SM" : (v % 1 ? (Math.floor(v) ? Math.floor(v) + " " : "") + ({ .25: "¼", .5: "½", .75: "¾" }[Math.round(v % 1 * 4) / 4] || (v % 1).toFixed(2)) : v) + " SM";
 const ceilTxt = c => c == null ? "no ceiling" : fmt(c) + " ft";
-const wxLine = s => s ? `${s.wd != null && s.ws != null ? KTW(s.wd, s.ws, s.wg) + " · " : ""}${visTxt(s.vis)} · ${ceilTxt(ceilOf(s))}${s.wx && s.wx.length ? " · " + s.wx.map(w => w.t || w).join(" ") : ""}` : "—";
+const wxLine = s => s ? `${s.wd != null && s.ws != null ? KTW(s.wd, s.ws, s.wg) + " · " : ""}${visTxt(s.vis)} · ${ceilTxt(ceilOf(s))}${s.wx && s.wx.length ? " · " + s.wx.map(w => typeof w === "string" ? w : w.x || w.t || w.c || "").filter(Boolean).join(" ") : ""}` : "—";
 
 // alternate filing minimums for the set approach category, best of all approaches (from the FAA entry)
 function altMins(lid) { const x = X(lid), I = x.iap || []; if (!I.length) return { none: true, txt: "No instrument approach", cond: [] };
