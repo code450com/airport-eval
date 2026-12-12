@@ -101,6 +101,30 @@ html body button.xcl[hidden],html body .acw .acxh button[data-acxclose].xcl{disp
 .chip,.pill{max-width:100%}.rqlg .rqlk{white-space:nowrap;margin-right:6px}.rqlg .rqlk>i{margin-right:4px}.gpsh .chip{white-space:normal}
 .lowc,.frc,.tsc,.snc{min-width:0;overflow-wrap:anywhere}.lowc .lns,.frc .lns,.tsc .lns,.snc .lns{display:none}@media (max-width:480px){.lowc .lnf,.frc .lnf,.tsc .lnf,.snc .lnf{display:none}.lowc .lns,.frc .lns,.tsc .lns,.snc .lns{display:inline}.lowc{padding:8px 3px}.lowc .pg{padding-left:2px;padding-right:2px}}
 @media (max-width:600px){.chip,.pill,.c7s b,.brow b,.wlt{white-space:normal}.ln{white-space:normal}.ln>*{min-width:0}.rv{white-space:normal;overflow-wrap:anywhere}}</style>
+<style id="swcss">
+/* S1 swipe between trip airports (Steven picked S1, 2026-12-11): swipe the airport header, dots show where you are */
+#swh { margin: 14px 0 0; }
+#swh[hidden] { display: none; }
+#swh.swst { position: sticky; top: 0; z-index: 40; padding-top: 6px; margin-top: 8px; }
+.swhd { position: relative; overflow: hidden; border-radius: 14px; background: var(--navy); color: #fff; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+.swhd:active { cursor: grabbing; }
+.swhd:focus-visible, .swdots button:focus-visible { outline: 3px solid var(--or); outline-offset: 2px; }
+.swtr { display: flex; will-change: transform; }
+.swsl { flex: 0 0 100%; padding: 8px 14px 9px; }
+.swro { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.3px; opacity: 0.75; }
+.swid { display: flex; align-items: baseline; gap: 8px; margin-top: 1px; }
+.swid .swc { font-size: 1.375rem; font-weight: 800; line-height: 1.15; opacity: 1; flex: none; }
+.swid span:not(.swc) { font-size: 0.8125rem; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.swhint { position: absolute; right: 10px; top: 8px; font-size: 0.6875rem; font-weight: 700; background: rgba(255,255,255,.16); border-radius: 999px; padding: 2px 8px; transition: opacity .4s; pointer-events: none; }
+.swhint.gone { opacity: 0; }
+.swdots { display: flex; width: max-content; justify-content: center; gap: 2px; margin: 3px auto 0; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(20,50,79,.12); }
+.swdots button { border: 0; background: none; padding: 7px 4px; cursor: pointer; display: flex; align-items: center; min-height: 24px; }
+.swdots button span { display: block; height: 7px; width: 7px; border-radius: 4px; background: #b9c4cf; transition: width .28s cubic-bezier(.2,.8,.2,1), background .28s; }
+.swdots button[aria-current="true"] span { width: 20px; background: var(--navy); }
+body.swon.swus #aptnote { display: none; }
+body.fr1 #swh { display: none !important; }
+@media print { #swh { display: none !important; } }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -209,6 +233,7 @@ body.fr1 #tp-dep { font-size: 1.125rem !important; padding: 14px !important; min
     <div class="favrow" id="favrow" hidden></div><div class="aptnote meta" id="aptnote">Type an airport to see a quick answer on each check. Tap a check to open its details.</div><div class="wnew" id="wnew" hidden></div>
     <div class="cfgrow"><button type="button" class="cfgbtn" id="cfgBtn">⚙ Customize</button></div>
   </form>
+  <div id="swh" hidden></div>
   <div id="checks">
     <section class="ckcat" data-cat="now"><h3 class="ckcath">Current conditions</h3><div class="ckgrid"><button type="button" class="ckb" data-check="met" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>METAR &amp; ATIS</span><span class="cks">Weather now · ATIS</span><span class="cka" id="ans-met"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="taf" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>TAF &amp; NWS</span><span class="cks">TAF · NWS to 48 h</span><span class="cka" id="ans-taf"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="wal" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Weather Alerts</span><span class="cks">NWS warnings · SIGMETs</span><span class="cka" id="ans-wal"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="alm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Altimeter</span><span class="cks">Now and 48 h</span><span class="cka" id="ans-alm"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="dna" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Density Altitude</span><span class="cks">Now and 48 h</span><span class="cka" id="ans-dna"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="wsh" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Wind Shear</span><span class="cks">SFC–2,000 ft · 48 h</span><span class="cka" id="ans-wsh"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="pir" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>PIREPs</span><span class="cks">50 NM · last 3 h</span><span class="cka" id="ans-pir"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="tfr" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>TFRs</span><span class="cks">Within 50 NM</span><span class="cka" id="ans-tfr"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="nas" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>FAA Airport Status</span><span class="cks">Ground stops · delays · closures</span><span class="cka" id="ans-nas"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="ntm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>NOTAMs</span><span class="cks"></span><span class="cka" id="ans-ntm"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="trf" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Live Traffic Map</span><span class="cks">ADS-B around the airport</span><span class="cka" id="ans-trf"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="tim" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Time</span><span class="cks">Zulu · local · timers · block</span><span class="cka" id="ans-tim"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="now"></div></section>
     <section class="ckcat" data-cat="rw"><h3 class="ckcath">Runway &amp; pavement</h3><div class="ckgrid"><button type="button" class="ckb" data-check="pbb" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Pushback Brief</span><span class="cks">Gate · runway · SID · taxi · delays</span><span class="cka" id="ans-pbb"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb dgmt" data-check="dgm" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Airport Diagram</span><span class="cks">Runways · lights · hot spots · wind</span><span class="cka" id="ans-dgm"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="hsp" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Hot Spots</span><span class="cks">FAA list on a map</span><span class="cka" id="ans-hsp"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="rcc" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Runway Condition</span><span class="cks">RwyCC · braking</span><span class="cka" id="ans-rcc"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="tpt" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Traffic Pattern</span><span class="cks">Direction · altitude</span><span class="cka" id="ans-tpt"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="txc" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Taxiway Closures</span><span class="cks"><span class="xpb">Experimental</span> D-ATIS and NOTAMs on the taxi map</span><span class="cka" id="ans-txc"></span><span class="ckx">Show ▾</span></button><div class="ckb wbt" data-check="wb" role="button" tabindex="0" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Weight Bearing</span><span class="cks">Pavement rating vs. <label class="acl" for="acSel">aircraft</label><select id="acSel"><option value="none">None</option><optgroup label="GIV-X"><option value="G450">G450</option></optgroup><optgroup label="GV-SP"><option value="G550">G550</option></optgroup><optgroup label="GVII"><option value="G500">G500</option><option value="G600">G600</option></optgroup><optgroup label="GVI"><option value="G650">G650</option><option value="G650ER">G650ER</option></optgroup><optgroup label="GVIII"><option value="G700">G700</option><option value="G800">G800</option></optgroup></select></span><span class="cka" id="ans-wb"></span><span class="acs" id="acSpec" hidden></span><span class="ckx">Show ▾</span></div><button type="button" class="ckb" data-check="grv" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Grooved Runway</span><span class="cks">Grooved / PFC by runway</span><span class="cka" id="ans-grv"></span><span class="ckx">Show ▾</span></button><button type="button" class="ckb" data-check="obs" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>Obstacles &amp; Departure</span><span class="cks">T/O mins · ODP · obstacles</span><span class="cka" id="ans-obs"></span><span class="ckx">Show ▾</span></button></div><div class="ckpanel" data-panel="rw"></div></section>
@@ -509,7 +534,7 @@ div.ckb { cursor: pointer; } .xpb { font-size: 0.625rem; font-weight: 800; lette
 .tpbar label.hasob .msab { bottom: 34px; } .tpbar label.hasob .dgb { bottom: 33px; }
 .tpbar .tplh { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; } .tpbar .tpadd2 { font: inherit; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: #1f5fbf; background: none; border: 0; padding: 0; min-height: 0; height: auto; width: auto; margin: 0; cursor: pointer; box-shadow: none; } .tpbar .tpadd2[hidden], .tpbar .tpadd { display: none; }
 #tp-ac:not(.acsel) { display: none; } #tp-ac.acsel { grid-template-columns: 1fr; } #tp-ac.acsel .acc { display: none; } #tp-ac[data-show="t"] .acc[data-acc="t"], #tp-ac[data-show="d"] .acc[data-acc="d"] { display: block; border-color: var(--navy); background: #fff; }
-#tp-link, #tp-clr { border: 0; background: none; color: #1f5fbf; font-weight: 700; padding: 0 3px; min-height: 0; height: auto; box-shadow: none; } .tpopt .tplk { margin-left: auto; white-space: nowrap; color: #66737f; }
+label:has(> .tpc0) { position: relative; } .tpc0 { position: absolute; right: 0; top: 100%; display: flex; justify-content: flex-end; } @media (max-width: 600px) { .tpc0 { position: static; order: 99; } } #tp-clr0[hidden] { display: none; } #tp-clr0 { margin-top: 6px; font-size: 0.875rem; padding: 6px 4px !important; } #tp-link, #tp-clr, #tp-clr0 { border: 0; background: none; color: #1f5fbf; font-weight: 700; padding: 0 3px; min-height: 0; height: auto; box-shadow: none; } .tpopt .tplk { margin-left: auto; white-space: nowrap; color: #66737f; }
 .tpbar label.hasdgb .msab { right: 72px; } .tpbar label.hasdgb input { padding-right: 76px; } .tpbar label.hasdgb.hasmsa input { padding-right: 160px; }
 .pfcatw { font-weight: 600; letter-spacing: 0; text-transform: none; color: #8a5a00; } .pfcrowd { display: inline-block; font-size: .72rem; font-weight: 800; color: #8a5a00; background: #fdf3e1; border-radius: 8px; padding: 0 6px; margin-left: 4px; } .fbp .dgpc { width: min(460px, 100%); } .fbsub { color: #5b6b7a; font-size: 0.8438rem; margin: 2px 0 8px; }
 .fbkind .fbdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; } .fbkind button.on .fbdot { box-shadow: 0 0 0 1.5px #fff; } .fbkind { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; } .fbkind button { font: inherit; font-size: 0.8125rem; font-weight: 700; border: 1px solid #d6dde4; border-radius: 16px; padding: 5px 11px; background: #fff; color: var(--navy); cursor: pointer; min-height: 0; } .fbkind button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
@@ -6212,7 +6237,7 @@ const form = $("#f"), aBox = form.querySelector(".a"), apt = $("#apt");
 aBox.style.display = "none";
 aBox.insertAdjacentHTML("beforebegin", `<div id="tpw">
 <div class="tpbar"><label><span class="tplt"><span class="tpl0">AIRPORT / </span>DEPARTURE</span><input id="tp-dep" autocomplete="off" spellcheck="false" placeholder="ICAO, IATA, or a name"><button type="button" class="msab" data-msa="dep" hidden></button><button type="button" class="dgb" data-dgb="dep" hidden title="Airport diagram"></button><span class="tpob" data-ob="dep" hidden><button type="button" class="anb" data-anb="dep" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="dep" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">Snapshot</button><button type="button" class="obalt" data-oba="dep" data-obk="t"><i></i>T/O Alt</button></span></label><div class="arr">→</div>
-<label>DESTINATION<input id="tp-dest" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="dest" hidden></button><button type="button" class="dgb" data-dgb="dest" hidden title="Airport diagram"></button><span class="tpob" data-ob="dest" hidden><button type="button" class="anb" data-anb="dest" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="dest" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">Snapshot</button><button type="button" class="obalt" data-oba="dest" data-obk="d"><i></i>Alternate</button></span></label><label><span class="tplh">ALTERNATE<button type="button" class="tpadd2" id="tp-add2" hidden>+ 2nd alternate</button></span><input id="tp-alt" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="alt" hidden></button><button type="button" class="dgb" data-dgb="alt" hidden title="Airport diagram"></button><span class="tpob" data-ob="alt" hidden><button type="button" class="anb" data-anb="alt" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="alt" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">Snapshot</button><button type="button" class="obalt" data-oba="alt" data-obk="m"><i></i>Alt mins</button></span></label>
+<label>DESTINATION<input id="tp-dest" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="dest" hidden></button><button type="button" class="dgb" data-dgb="dest" hidden title="Airport diagram"></button><span class="tpob" data-ob="dest" hidden><button type="button" class="anb" data-anb="dest" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="dest" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">Snapshot</button><button type="button" class="obalt" data-oba="dest" data-obk="d"><i></i>Alternate</button></span></label><label><span class="tplh">ALTERNATE<button type="button" class="tpadd2" id="tp-add2" hidden>+ 2nd alternate</button></span><input id="tp-alt" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="alt" hidden></button><button type="button" class="dgb" data-dgb="alt" hidden title="Airport diagram"></button><span class="tpob" data-ob="alt" hidden><button type="button" class="anb" data-anb="alt" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="alt" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">Snapshot</button><button type="button" class="obalt" data-oba="alt" data-obk="m"><i></i>Alt mins</button></span><span class="tpc0"><button type="button" id="tp-clr0" class="tplb" hidden title="Clear the airport">Clear</button></span></label>
 <button type="button" class="tpadd" id="tp-add">+ 2nd alternate</button></div>
 <div class="tpbar" id="tp-a2row" hidden style="grid-template-columns:1fr 18px 1fr 1fr auto"><span></span><span></span><span></span><label>2ND ALTERNATE<input id="tp-alt2" autocomplete="off" spellcheck="false"><button type="button" class="msab" data-msa="alt2" hidden></button><button type="button" class="dgb" data-dgb="alt2" hidden title="Airport diagram"></button><span class="tpob" data-ob="alt2" hidden><button type="button" class="anb" data-anb="alt2" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="alt2" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">Snapshot</button><button type="button" class="obalt" data-oba="alt2" data-obk="m"><i></i>Alt mins</button></span></label><span></span></div>
 <div class="tpopt" id="tp-opt" hidden><span class="tpo1"><span class="tpseg tptm" title="Type when you leave, or when you need to be there"><button type="button" data-tm="d">Depart</button><button type="button" data-tm="a">Arrive</button></span><label class="tpdt" title="Date (blank = next time it comes up)"><span id="tp-dtl">Today</span><input type="date" id="tp-dt" aria-label="Date"></label><input id="tp-etd" placeholder="now" title="HHMM in the clock picked next to it. Blank means now."> <span class="tpseg tpez"><button type="button" data-ez="l">Local</button><button type="button" data-ez="z">Z</button></span></span><span id="tp-etdx" class="tpx"></span><span class="tpo2"><span class="tpseg tpfr" title="IFR or VFR cruising altitudes"><button type="button" data-fr="ifr">IFR</button><button type="button" data-fr="vfr">VFR</button></span>Cruise <select id="tp-fl">${flOpts()}</select> <span class="tpnw">TAS <input id="tp-tas" type="number" min="100" max="700" inputmode="numeric" style="width:64px" title="True airspeed in knots. Blank uses the typical value for the aircraft."> kt</span></span>
@@ -6421,7 +6446,7 @@ const viewApply = () => { document.body.classList.toggle("rtview", hasTrip() && 
 function viewSet(v) { if (v === VIEW) return; VIEW = v; try { localStorage.setItem("tripView", v); } catch (e) {} if (openK) closePanel(); tabsDraw(); const t = inp("tabs"); if (t) t.scrollIntoView({ block: "nearest" }); }
 const rdotUpd = () => { if (typeof RC === "undefined") return; const d = document.querySelector("#tp-tabs .rdot"); if (d) d.hidden = !Object.values(RC).some(x => x && x.c === "r"); };
 function tabsDraw() { const T = inp("tabs"), on = hasTrip(), cb = document.getElementById("cfgBtn"); if (cb) cb.remove(); T.hidden = !on;
-  try { tabsDrawIn(T, on); } finally { const kb = kpBtn(); kpBtnUpd(); const tlb = tlBtn(), rsb = rsBtn(); if (cb) hbarPlace(cb, [kb, tlb, rsb, fbBtn()]); } }
+  try { tabsDrawIn(T, on); } finally { try { swDraw(); } catch (e) {} { const c0 = document.getElementById("tp-clr0"); if (c0) c0.hidden = on || !TR.dep; } const kb = kpBtn(); kpBtnUpd(); const tlb = tlBtn(), rsb = rsBtn(); if (cb) hbarPlace(cb, [kb, tlb, rsb, fbBtn()]); } }
 function tabsDrawIn(T, on) { inp("opt").hidden = !on; document.body.classList.toggle("has-trip", on); viewApply();
   if (!on) { T.innerHTML = ""; return; }
   // V1 (Steven, 2026-12-10): one row in flight order, DEP · ROUTE · DEST · ALT, right under the trip bar
@@ -6430,9 +6455,54 @@ function tabsDrawIn(T, on) { inp("opt").hidden = !on; document.body.classList.to
   T.innerHTML = `<span class="tpsl">SHOW</span>` + L.map((r, i) => tb(r) + (i === 0 && TR.dest ? `<button type="button" data-v="rt" role="tab" aria-selected="${VIEW === "rt"}" class="tprtb${VIEW === "rt" ? " on" : ""}" title="Route tiles for ${esc(TR.dep)} → ${esc(TR.dest)}"><span class="tg">ROUTE</span>${esc(TR.dep)} → ${esc(TR.dest)} <small>· ${document.querySelectorAll("#rtsec [data-check]").length}</small><i class="rdot" hidden title="A route tile needs a look"></i></button>` : "")).join("") + `<button type="button" class="tpbrb${localStorage.getItem("tbrHide") === "0" ? " on" : ""}" data-brief title="Trip briefing: every trip airport and the route on one page">Briefing <small class="tpbrc">${esc((inp("tbr") && inp("tbr").dataset.cnt) || "")}</small> ${localStorage.getItem("tbrHide") === "0" ? "▴" : "▾"}</button>`; rdotUpd();
   ROLES.forEach(([k]) => { if (TR[k]) fcatOf(TR[k]).then(c => { const i = T.querySelector(`[data-fc="${k}"]`); if (i && c) { i.className = c; i.title = c + " now"; } }); }); }
 inp("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.id === "cfgBtn" || b.id === "kpBtn") return; if (b.hasAttribute("data-ncheck")) { e.preventDefault(); ncOpen(); return; } if (b.hasAttribute("data-ffact")) { e.preventDefault(); ffToggle(b); return; } if (b.hasAttribute("data-c77")) { e.preventDefault(); c77Toggle(b); return; } if (b.hasAttribute("data-brief")) { const h = localStorage.getItem("tbrHide") !== "0"; try { localStorage.setItem("tbrHide", h ? "0" : "1"); } catch (x) {} tbrShow(); tabsDraw(); return; } if (b.dataset.v) { viewSet(b.dataset.v); return; } if (VIEW !== "apt") { TR.tab = b.dataset.t; viewSet("apt"); } show(b.dataset.t); tabsDraw(); });
-function show(k) { TR.tab = k; const v = TR[k] || ""; const ko = openK && !RKEYS.includes(openK) ? openK : null;
+function show(k) { if (TR.tab && TR.tab !== k) swSave(TR.tab); TR.tab = k; const v = TR[k] || ""; const SM = SWM && SWM[k]; const ko = SM ? SM.k : (openK && !RKEYS.includes(openK) ? openK : null); swSync();
   inp("tabs").querySelectorAll("button[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === k));
-  if (apt.value.trim().toUpperCase() === v) return; apt.value = v; clearTimeout(ansT); updateAnswers(); if (ko && v) setTimeout(() => toggleCheck(ko), 0); }
+  if (apt.value.trim().toUpperCase() === v) return; apt.value = v; clearTimeout(ansT); updateAnswers(); if (ko && v) setTimeout(() => toggleCheck(ko), 0); swScroll(SM); }
+// S1 swipe between trip airports (Steven, 2026-12-11): swipe the airport header to move DEP > DEST > ALT > ALT 2; each airport keeps its open tile (and, on the stand-alone site, its scroll spot)
+var SWM = {}, SWE = "transform .28s cubic-bezier(.2,.8,.2,1)", swEmb = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+var SWL = [], swCur = 0, swT = null;
+const swEl = () => document.getElementById("swh");
+const swTopOf = () => { const h = swEl(); if (!h || h.hidden) return null; const p = h.previousElementSibling; return p ? p.getBoundingClientRect().bottom + window.scrollY : null; };
+function swSave(k) { if (!SWM) return; const t = swTopOf(); SWM[k] = { k: openK && !RKEYS.includes(openK) ? openK : null, y: t != null && !swEmb && window.scrollY > t ? window.scrollY - t : null }; }
+function swScroll(SM) { if (swEmb) return; const t = swTopOf(); if (t == null) return; const stuck = window.scrollY > t;
+  const go = () => { const t2 = swTopOf(); if (t2 == null) return; if (SM && SM.y != null) window.scrollTo(0, t2 + SM.y); else if (stuck) window.scrollTo(0, t2); };
+  if (!stuck && !(SM && SM.y != null)) return; let moved = false; const um = () => { moved = true; };
+  ["wheel", "touchstart", "keydown"].forEach(e => window.addEventListener(e, um, { once: true, passive: true }));
+  requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(() => { if (!moved) go(); ["wheel", "touchstart", "keydown"].forEach(e => window.removeEventListener(e, um)); }, 450); }
+function swPlace(dx, anim) { const h = swEl(), tr = h && h.querySelector(".swtr"); if (!tr) return; const w = h.querySelector(".swhd").clientWidth;
+  tr.style.transition = anim ? SWE : "none"; tr.style.transform = `translateX(${-swCur * w + dx}px)`; }
+function swMark() { const h = swEl(); if (!h) return; h.querySelectorAll(".swsl").forEach((e, i) => e.setAttribute("aria-hidden", String(i !== swCur)));
+  h.querySelectorAll(".swdots button").forEach((b, i) => b.setAttribute("aria-current", String(i === swCur)));
+  const hd = h.querySelector(".swhd"); if (hd && SWL[swCur]) hd.setAttribute("aria-label", `${SWL[swCur][2]} ${TR[SWL[swCur][0]]}. Swipe or use the arrow keys for the other trip airports.`);
+  const lid = SWL[swCur] && lidOf(String(TR[SWL[swCur][0]] || "").toUpperCase()); document.body.classList.toggle("swus", !!(lid && D.apts[lid])); }
+function swSync() { const h = swEl(); if (!h || h.hidden || !SWL) return; const i = SWL.findIndex(r => r[0] === TR.tab); if (i < 0 || i === swCur) { swMark(); return; } swCur = i; swMark(); swPlace(0, true); }
+function swGo(i) { if (i < 0 || i >= SWL.length) { swPlace(0, true); return; } const ch = i !== swCur; swCur = i; swMark(); swPlace(0, true);
+  if (!ch) return; clearTimeout(swT); const k = SWL[i][0]; swT = setTimeout(() => { if (VIEW !== "apt") viewSet("apt"); show(k); }, 290); }
+document.getElementById("tp-clr0").addEventListener("click", e => { e.preventDefault(); const c = document.getElementById("tp-clr"); if (c) c.click(); });
+function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.filter(([k]) => TR[k]), on = hasTrip() && VIEW === "apt" && L.length >= 2;
+  document.body.classList.toggle("swon", on); h.hidden = !on; h.classList.toggle("swst", !swEmb);
+  if (!on) { SWL = []; h.innerHTML = ""; return; }
+  const key = L.map(r => r[0] + ":" + TR[r[0]]).join(), ni = Math.max(0, L.findIndex(r => r[0] === TR.tab));
+  if (h.dataset.key === key) { SWL = L; const ch = ni !== swCur; swCur = ni; swMark(); if (ch) swPlace(0, true); return; } swCur = ni;
+  Object.keys(SWM).forEach(k => { if (!L.some(r => r[0] === k)) delete SWM[k]; }); SWL = L; h.dataset.key = key;
+  let hc = 0; try { hc = +localStorage.getItem("swHint") || 0; } catch (e) {}
+  const sl = ([k, , n]) => { const c = String(TR[k] || "").toUpperCase(), lid = lidOf(c), A = lid && D.apts[lid]; return `<div class="swsl"><div class="swro">${esc(n.toUpperCase())}</div><div class="swid"><span class="swc">${esc(c)}</span>${A ? `<span>${esc(A.n)} · ${esc(A.c)}, ${esc(A.s)}</span>` : ""}</div></div>`; };
+  h.innerHTML = `<div class="swhd" tabindex="0" role="group" aria-roledescription="carousel"><div class="swtr">${L.map(sl).join("")}</div>${hc < 2 ? `<span class="swhint">Swipe ‹ ›</span>` : ""}</div><div class="swdots">${L.map(([k, , n], i) => `<button type="button" data-i="${i}" aria-label="${esc(n)} ${esc(TR[k])}"><span></span></button>`).join("")}</div>`;
+  if (hc < 2 && !h.dataset.hc) { h.dataset.hc = "1"; try { localStorage.setItem("swHint", String(hc + 1)); } catch (e) {} }
+  swMark(); swPlace(0, false); }
+{ const h = swEl(); let sx = 0, sy = 0, dx = 0, lock = 0, t0 = 0, pid = null;
+  h.addEventListener("pointerdown", e => { if (!e.target.closest(".swhd") || e.button > 0) return; pid = e.pointerId; sx = e.clientX; sy = e.clientY; dx = 0; lock = 0; t0 = performance.now(); });
+  h.addEventListener("pointermove", e => { if (e.pointerId !== pid) return; const x = e.clientX - sx, y = e.clientY - sy;
+    if (!lock) { if (Math.abs(x) < 6 && Math.abs(y) < 6) return; lock = Math.abs(x) > Math.abs(y) ? 1 : 2; if (lock === 1) try { h.querySelector(".swhd").setPointerCapture(pid); } catch (er) {} }
+    if (lock !== 1) return; dx = x; if ((swCur === 0 && dx > 0) || (swCur === SWL.length - 1 && dx < 0)) dx *= 0.3; swPlace(dx, false); });
+  const end = e => { if (e.pointerId !== pid) return; pid = null; if (lock !== 1) return; const w = h.querySelector(".swhd").clientWidth, v = dx / Math.max(1, performance.now() - t0);
+    let ni = swCur; if (dx < -w * 0.22 || v < -0.45) ni++; else if (dx > w * 0.22 || v > 0.45) ni--;
+    if (ni !== swCur && ni >= 0 && ni < SWL.length) { const hi = h.querySelector(".swhint"); if (hi) hi.classList.add("gone"); try { localStorage.setItem("swHint", "9"); } catch (er) {} }
+    swGo(Math.max(0, Math.min(SWL.length - 1, ni))); };
+  h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
+  h.addEventListener("keydown", e => { if (!e.target.closest(".swhd")) return; if (e.key === "ArrowRight") { e.preventDefault(); swGo(Math.min(SWL.length - 1, swCur + 1)); } else if (e.key === "ArrowLeft") { e.preventDefault(); swGo(Math.max(0, swCur - 1)); } else return; e.stopPropagation(); });
+  h.addEventListener("click", e => { const b = e.target.closest(".swdots button"); if (b) swGo(+b.dataset.i); });
+  const swRo = new ResizeObserver(() => swPlace(0, false)); swRo.observe(h); }
 // ---- Swipe between trip airports (Steven, 2026-12-11: "swipes as recommended but not watch list"). With a trip, in the airport view,
 // a sideways swipe on the trip tabs or on the tiles goes DEP → DEST → ALT → ALT 2 (and back); the highlighted tab shows where you are.
 // Not on opened tile panels, maps, drawings, inputs or rows that scroll sideways, so those keep working; the watch list has no swipe.
@@ -6459,10 +6529,10 @@ function show(k) { TR.tab = k; const v = TR[k] || ""; const ko = openK && !RKEYS
   const end = () => { if (!S) return; const s = S; S = null; if (!s.on) return;
     if (Math.abs(s.dx) > 60 && go(s.dx < 0 ? 1 : -1)) return;
     CKE().style.transition = "transform .2s ease-out"; CKE().style.transform = ""; setTimeout(() => { CKE().style.transition = ""; }, 220); };
-  [CKE(), inp("tabs")].forEach(el => { el.addEventListener("touchstart", start, { passive: true }); el.addEventListener("touchmove", move, { passive: true });
+  /* header-only (Steven, 2026-12-12): sideways swipes on the tiles flip a tile's views, so airports change only from the swipe header (#swh) */ [].forEach(el => { el.addEventListener("touchstart", start, { passive: true }); el.addEventListener("touchmove", move, { passive: true });
     el.addEventListener("touchend", end, { passive: true }); el.addEventListener("touchcancel", () => { S = null; CKE().style.transform = ""; }, { passive: true }); });
   document.addEventListener("keydown", e => { if (!can() || e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
-    const a = document.activeElement; if (a && a.closest && a.closest("input, textarea, select, [contenteditable], .leaflet-container, [role=slider], [role=tablist]")) return;
+    const a = document.activeElement; if (a && a.closest && a.closest("input, textarea, select, [contenteditable], .leaflet-container, [role=slider], [role=tablist], #swh")) return;
     if (document.querySelector(".anx:not([hidden]), .dgp:not([hidden]), #wlp:not([hidden])")) return;
     if (go(e.key === "ArrowRight" ? 1 : -1)) e.preventDefault(); });
   // fetch each trip airport's small data file ahead of a swipe
@@ -10403,52 +10473,6 @@ let APX_SWD = 0;
 
 }
 </script>
-<style id="swcss">
-@media (pointer: coarse){.rgb .rgch span.cur{color:var(--navy);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}}.rgb .rgch span{transition:color .2s}
-.tplk.rqwait .rqb:not(.on),.tplk.rqwait .rqdet .ncok{opacity:.5;transition:opacity .2s}.tplk .rqb{transition:opacity .25s}
-.tfhint{position:absolute;left:50%;top:50%;z-index:900;transform:translate(-50%,-50%);background:rgba(20,32,46,.78);color:#fff;font-size:0.875rem;font-weight:700;border-radius:999px;padding:8px 14px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .35s ease}
-.tfhint.on{opacity:1}
-@media (prefers-reduced-motion:reduce){.tfhint{transition:none}}
-/* Swipes (Steven 2026-12-11: A2, R1, C1, T2, N2, D1) */
-.tnb,.wxas,.rfs,.ntn[data-k],.ntn2[data-k]{touch-action:pan-y}
-.apxpop,.anxin{touch-action:pan-y pinch-zoom}
-.tnb{position:relative;cursor:ew-resize;-webkit-user-select:none;user-select:none}
-.tnb .tbar{position:relative}
-.tcur{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--navy);box-shadow:0 0 0 1.5px #fff;border-radius:2px;pointer-events:none;z-index:2;transition:left 90ms linear}
-.tnb.scr .tcur{transition:none}
-.tro{margin:6px 0 4px;border:1px solid #dfe5ec;border-radius:10px;padding:6px 10px;font-size:0.8125rem;line-height:1.4}
-.tro.on{border-color:var(--navy)}
-.troh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.7188rem;color:var(--mute);margin-bottom:2px}
-.tron{white-space:nowrap;font:inherit;font-size:0.75rem;font-weight:700;color:var(--navy);background:#e8eef4;border:0;border-radius:999px;padding:3px 10px;min-height:28px;cursor:pointer}
-.tron[hidden]{display:none}
-.trob b{color:var(--navy)}
-.trob .wxcat{font-size:0.6875rem;vertical-align:1px}
-.trk{display:inline-block;min-width:3.4em;font-size:0.6875rem;font-weight:800;color:var(--navy)}
-.trk.n{color:#6b4fa0}
-.wxas[data-noswipe]{cursor:ew-resize;-webkit-user-select:none;user-select:none}
-.wxas div{transition:box-shadow .2s,transform .2s}
-.wxas div.sel{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--navy);transform:translateY(-1px)}
-.wxro{font-size:0.8125rem;line-height:1.4;border:1px solid #dfe5ec;border-radius:10px;padding:6px 10px;margin:0 0 8px;min-height:2.2em}
-.wxro b{color:var(--navy)}
-.rfs{flex:1 1 110px;min-width:100px;height:34px;display:flex;align-items:center;cursor:ew-resize;-webkit-user-select:none;user-select:none;border-radius:8px}
-.rfs i{flex:1;display:flex;justify-content:center;height:100%;align-items:center}
-.rfs i::before{content:"";display:block;width:4px;height:14px;border-radius:2px;background:#c4ccd5;transition:height .15s,background .15s}
-.rfs i.on::before{height:24px;background:var(--navy)}
-.nsw{position:relative;overflow:hidden}
-.nsw>[data-k]{position:relative;z-index:1}.nsw>.ntn2{background:#fff}
-.nswa{position:absolute;top:0;right:0;bottom:0;display:flex;z-index:0}
-.nswa button{font:inherit;font-size:0.8125rem;font-weight:800;color:#fff;border:0;width:78px;cursor:pointer}
-.nswa .nsr{background:#1f7a4d}.nswa .nsh{background:#5b6b7a}
-.ntn.rd{opacity:.55}
-.nswt{position:fixed;left:50%;bottom:16px;z-index:9500;display:flex;align-items:center;gap:12px;background:#1d2733;color:#fff;border-radius:12px;padding:8px 8px 8px 14px;font-size:0.875rem;box-shadow:0 6px 20px rgba(0,0,0,.25);transform:translate(-50%,160%);transition:transform var(--md,.46s) var(--me,ease)}
-.nswt.on{transform:translate(-50%,0)}
-.nswt button{font:inherit;font-weight:800;color:#ffcf8a;background:none;border:0;cursor:pointer;min-height:36px;padding:0 8px}
-.anxin{position:relative;overflow-x:hidden}
-.anxg{position:absolute;pointer-events:none;background:#fff}
-@media (pointer:coarse){.dgp>.dgpc::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:#c9d1d9;margin:-4px auto 6px}}
-@media (prefers-reduced-motion:reduce){.tcur,.wxas div,.rfs i::before,.nswt{transition:none}}
-.mmbot [data-play]{width:10em;text-align:center;white-space:nowrap}
-</style>
 <style id="rccss">
 .ralst{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:0 0 8px}.ralk{font-size:0.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6b7a;margin-right:4px}
 .ra{font:inherit;font-size:0.75rem;font-weight:800;border-radius:8px;padding:3px 9px;border:1.5px solid;cursor:pointer;background:#fff;display:inline-block}.ra.r{color:#a61b1b;border-color:#e08a8a;background:#fdf1f1}.ra.a{color:#9a5212;border-color:#e3b07e;background:#fdf6ee}.ra.b{color:#1e4f8a;border-color:#9bbbe6;background:#eef4fc}.ra.g{color:#1f6b45;border-color:#9fd1b3;background:#eef8f2}
