@@ -527,7 +527,15 @@ def add_lighting(z, apts):
         if "lt" in a: a["lt"] = [[k, v[0], v[1]] for k, v in a["lt"].items()]
 
 # ---- approach minimums read from the plates (see plate_mins.py); cached by plate + amendment so only changed plates are re-read ----
-MINS_PV = "4"
+MINS_PV = "5"  # 5: also keeps the plate's missed approach descent note ("md"), so every plate is read again once
+MD_NOTES = {}  # LID -> plate -> note text, written into procs.js by add_procs
+_MD_RE = re.compile(r"[^.]{0,160}\b(?:MISSED APPROACH|MISSED APCH)\b[^.]{0,160}\bDESCEN[DT](?!\s*ANGLE)[^.]{0,120}\.?|[^.]{0,160}\bDESCEN[DT](?!\s*ANGLE)[^.]{0,160}\b(?:MISSED APPROACH|MISSED APCH)\b[^.]{0,120}\.?", re.I)
+def missed_descent_note(tx):
+    """The plate note that warns a missed approach may need a descent (e.g. "early missed approach may require descent"); "" if none.
+    Wording varies by plate, so any sentence with both "missed approach" and "descend/descent" counts (Steven picked T1 + T4, 2026-12-12)."""
+    t = re.sub(r"\s+", " ", tx or "")
+    m = _MD_RE.search(t)
+    return re.sub(r"^(?:\W|NOTES?\b:?)+", "", m.group(0), flags=re.I).strip()[:300] if m else ""
 def elev_map(z):
     """airport id -> elevations a plate's DA/MDA minus HAT can match: field, runway ends, displaced thresholds, touchdown zones"""
     E = {}
@@ -572,10 +580,11 @@ def add_mins(apts, tppcyc, keys, elevs, pdfdir=None):
                 return pdf, None
         try: r = parse(p, elevs.get(lid, ()))
         except Exception: r = None
-        alts, ctr = [], ""
+        alts, ctr, md = [], "", ""
         try:
             import pymupdf
             with pymupdf.open(p) as d: tx = " ".join(pg.get_text() for pg in d)
+            md = missed_descent_note(tx)
             alts = sorted({int(n) for n in re.findall(r"\b(\d{2,3}00)\b", tx) if 1000 <= int(n) <= 25000})
             cm = re.search(r"MSA([A-Z0-9]{2,5}?)\d{2}NM", re.sub(r"\s+", "", tx))
             ctr = cm.group(1) if cm else ""
@@ -584,7 +593,7 @@ def add_mins(apts, tppcyc, keys, elevs, pdfdir=None):
             try: os.remove(p)
             except Exception: pass
         rows_ = [{"l": x["l"], "v": [[v["c"], v["m"], v["h"], 1 if v["ok"] else 0] for v in x["v"]]} for x in (r or [])]
-        return pdf, {"k": key, "cy": tppcyc, "r": rows_, "a": alts, "z": ctr}
+        return pdf, {"k": key, "cy": tppcyc, "r": rows_, "a": alts, "z": ctr, "md": md}
     with concurrent.futures.ThreadPoolExecutor(8) as ex:
         for i, (pdf, res) in enumerate(ex.map(work, todo)):
             if res: new[pdf] = res
@@ -593,6 +602,9 @@ def add_mins(apts, tppcyc, keys, elevs, pdfdir=None):
     for lid, a in apts.items():
         m = {pdf: new[pdf]["r"] for _, pdf in a.get("iap", []) if pdf in new}
         if m: out[lid] = m
+        for _, pdf in a.get("iap", []):
+            if new.get(pdf, {}).get("md"): MD_NOTES.setdefault(lid, {})[pdf] = new[pdf]["md"]
+    print(f"early missed approach descent notes: {sum(len(v) for v in MD_NOTES.values())} plates")
     with open(os.path.join(HERE, "mins.js"), "w") as f:
         f.write("window.G5M=" + json.dumps({"tpp": tppcyc, "apts": out}, separators=(",", ":"), ensure_ascii=False) + ";\n")
     print(f"approach minimums: {sum(len(v) for v in out.values())} plates in mins.js")
@@ -625,6 +637,7 @@ def add_procs(apts, cyc):
     icao = {(a.get("i") or ("K" + lid)): lid for lid, a in apts.items()}
     P, FL, used = {}, {}, set()
     MA, mstate = {}, {}  # missed approach legs (after the MAP, waypoint description col 43 = "M"), Steven picked MA1/MA3 2026-12-10
+    FA, fstate = {}, {}  # highest final-segment altitude from the FAF (col 43 = "F") to the MAP, for the early missed approach check (Steven picked T1 + T4, 2026-12-12)
     for ln in io.TextIOWrapper(zf.open(name), encoding="latin-1"):
         if len(ln) < 60 or ln[0] != "S" or ln[4] != "P" or ln[12] not in "DEF" or ln[38] not in "01": continue
         lid = icao.get(ln[6:10].strip())
@@ -637,7 +650,12 @@ def add_procs(apts, cyc):
         if nv and "*" + nv not in L: L.append("*" + nv)  # recommended navaid: for NOTAM matching, not a point on the path
         if ln[12] == "F" and ln[38] in "01":
             k = (lid, proc, tr)
-            if ln[42] == "M": mstate[k] = True; MA.setdefault(lid, {})[proc] = [["MAP", fx]]; used.add(fx) if fx else None
+            if ln[42] == "F": fstate[k] = True
+            if fstate.get(k) and not mstate.get(k):  # FAF (or glide slope intercept) and step-down altitudes before the MAP
+                for v in (ln[84:89], ln[89:94]):
+                    v = v.strip(); a = int(v[2:]) * 100 if v.startswith("FL") and v[2:].isdigit() else int(v) if v.isdigit() else None
+                    if a and ln[42] != "M": FA.setdefault(lid, {})[proc] = max(a, FA.get(lid, {}).get(proc, 0))
+            if ln[42] == "M": fstate[k] = False; mstate[k] = True; MA.setdefault(lid, {})[proc] = [["MAP", fx]]; used.add(fx) if fx else None
             elif mstate.get(k):
                 def _alt(v):
                     v = v.strip(); return int(v[2:]) * 100 if v.startswith("FL") and v[2:].isdigit() else int(v) if v.isdigit() else None
@@ -665,7 +683,23 @@ def add_procs(apts, cyc):
     out = {lid: {k: {p: {t: " ".join(v) for t, v in T.items()} for p, T in S.items()} for k, S in A.items()} for lid, A in P.items()}
     fl = {lid: {k: {p: "".join(sorted(v)) for p, v in S.items() if v} for k, S in A.items()} for lid, A in FL.items()}
     with open(os.path.join(HERE, "procs.js"), "w") as f:
-        f.write("window.G5P=" + json.dumps({"cifp": yymmdd, "apts": out, "fl": fl, "fx": FX, "ma": MA}, separators=(",", ":")) + ";\n")
+        f.write("window.G5P=" + json.dumps({"cifp": yymmdd, "apts": out, "fl": fl, "fx": FX, "ma": MA, "fa": FA}, separators=(",", ":")) + ";\n")
+    # mat.js: small missed approach summary for the tricky missed approach tags (Steven picked T1 + T4, 2026-12-12), so the page needn't load procs.js for them.
+    # LID -> CIFP approach id -> final missed altitude, or [final, cap altitude, cap fix, 1 if "at or below", highest final approach altitude]; md = plate notes.
+    MT = {}
+    for lid, P_ in MA.items():
+        for proc, L in P_.items():
+            legs = L[1:]; al = [l[6] for l in legs if l[6]]
+            if not al: continue
+            top, cap = max(al), None
+            for i, l in enumerate(legs):
+                if l[6] and l[5] != "+" and l[6] < top:
+                    fx = l[1] or next((q[1] for q in legs[i + 1:] if q[1]), "")
+                    cap = [l[6], fx, 1 if l[5] == "-" else 0]; break
+            fa = FA.get(lid, {}).get(proc, 0)
+            MT.setdefault(lid, {})[proc] = [top] + (cap or [0, "", 0]) + [fa] if cap or fa > top or (fa and fa > (cap or [top])[0]) else top
+    with open(os.path.join(HERE, "mat.js"), "w") as f:
+        f.write("window.G5MT=" + json.dumps({"cifp": yymmdd, "a": MT, "md": MD_NOTES}, separators=(",", ":")) + ";\n")
     n = sum(len(S) for A in out.values() for S in A.values())
     print(f"procedures: {n} SIDs/STARs/approaches at {len(out)} airports, {len(FX)} fix positions in procs.js")
 
