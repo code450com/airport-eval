@@ -7124,14 +7124,14 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
       const b = rgTabs.querySelector('[aria-selected="true"]'); if (b && rgTabs.scrollWidth > rgTabs.clientWidth) rgTabs.scrollTo({ left: Math.max(0, b.offsetLeft - (rgTabs.clientWidth - b.offsetWidth) / 2), behavior: "smooth" }); }, 170); };
   outEl.addEventListener("touchend", e => end(e, false), { passive: true }); outEl.addEventListener("touchcancel", e => end(e, true), { passive: true }); }
 // R1 + A1: group covers; the tiles stay in the DOM, hidden by class (not [hidden], so Analysis still reads their dots)
-{ const grid = $("#rtsec .ckgrid"), CK = checksEl, cov = G => `<button type="button" class="ckb rgb${G.id[0] === "a" ? " agb" : ""}" data-rg="${G.id}" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(G.n)}</span><span class="cks">${esc(G.s)}</span><span class="rgch"></span><span class="cka"></span><span class="ckx">Show ▾</span></button>`;
+{ const grid = $("#rtsec .ckgrid"), CK = checksEl, cov = G => `<button type="button" class="ckb rgb${G.id[0] === "a" ? " agb" : ""}" data-rg="${G.id}" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(G.n)}</span><span class="cks">${esc(G.s)}</span><span class="rgch"></span><span class="cka"></span><span class="ckx">Show ▾</span><span class="rgar p" data-rgd="-1" aria-hidden="true" title="Previous"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></span><span class="rgar n" data-rgd="1" aria-hidden="true" title="Next"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span></button>`;
   const lastCov = new Map(), RGSEL = {};
   RGRP.forEach(G => { const first = G.id[0] === "a" ? G.k.map(([x]) => CK.querySelector(`.ckcat:not(#rtsec):not(#tlsec) [data-check="${x}"]`)).find(Boolean) : grid.querySelector(`[data-check="${G.k[0][0]}"]`); if (!first) return;
     if (G.id[0] === "a") { const g = first.closest(".ckgrid"), lc = lastCov.get(g); if (lc) lc.insertAdjacentHTML("afterend", cov(G)); else g.insertAdjacentHTML("afterbegin", cov(G)); lastCov.set(g, g.querySelector(`[data-rg="${G.id}"]`)); }
     else first.insertAdjacentHTML("beforebegin", cov(G));
     G.k.forEach(([x]) => { const b = CK.querySelector(`[data-check="${x}"]`); if (b) b.classList.add("rgsub"); }); });
   const RANK = { r: 4, a: 3, i: 2, g: 1, n: 0 }, dotOf = x => { const d = CK.querySelector(`[data-check="${x}"] .dot`), m = d && /\bdot\s+(\w)\b/.exec(d.className); return m ? m[1] : d && /\bld\b/.test(d.className) ? "ld" : ""; };
-  const sync = () => RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (!B) return; if (B._sw === 1) return; /* finger on the cover: don't replace what's under it */ const V = rgVis(G); B.classList.toggle("tile-off", !V.length); let worst = null, wr = -1;
+  const sync = () => RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (!B) return; if (B._sw === 1) return; /* finger on the cover: don't replace what's under it */ const V = rgVis(G); B.classList.toggle("tile-off", !V.length); if (B.classList.contains("rgm") !== V.length > 1) B.classList.toggle("rgm", V.length > 1); let worst = null, wr = -1;
     if (openK && rgOf(openK) === G && V.some(v => v[0] === openK)) RGSEL[G.id] = openK;
     const sel = RGSEL[G.id] && V.some(v => v[0] === RGSEL[G.id]) ? RGSEL[G.id] : G.cov && V.some(v => v[0] === G.cov) ? G.cov : null;
     const chH = V.length > 1 ? V.map(([x, l]) => { const c = dotOf(x); if ((RANK[c] ?? -1) > wr) { wr = RANK[c] ?? -1; worst = x; } return `<span data-rgt="${x}"${c === "a" || c === "r" ? ' class="hot"' : ""}><i class="dot${c ? " " + c : ""}"></i>${esc(l)}</span>`; }).join("") : "";
@@ -11921,15 +11921,22 @@ let APX_SWD = 0;
   // a word in a closed group cover's status line (METAR & ATIS · TAF · Radar ...) switches the cover to that sub-view in place, same slide as the swipe;
   // anywhere else on the cover still opens the tile. Touch keeps tap = open, swipe = switch.
   const covFine = matchMedia("(hover: hover) and (pointer: fine)");
-  document.addEventListener("click", e => { if (!covFine.matches || !e.target.closest) return; const s = e.target.closest(".rgch [data-rgt]"), B = s && s.closest('.rgb[aria-expanded="false"]');
-    if (!B || !window.rgCovSet || !B._V) return; e.preventDefault(); e.stopPropagation(); const k = s.dataset.rgt, V = B._V, i = V.indexOf(B._cur), j = V.indexOf(k);
-    if (j < 0 || k === B._cur || B._sw) return; const c = B.querySelector(".cka"), w = B.clientWidth || 300, dir = i < 0 || j > i ? -1 : 1;
-    B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x === s)); B._pk = k; if (window.rgPill) rgPill(B, j, -1, 0, true);
+  const covStep = (B, k, dir) => { const V = B._V, j = V.indexOf(k); if (B._sw) { if (B._sw === 2 && j >= 0) { B._q = [k, dir]; B._pk = k; B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === k)); if (window.rgPill) rgPill(B, j, -1, 0, true); } return; } /* a click mid-slide runs right after it */ if (j < 0 || k === B._cur) return; const c = B.querySelector(".cka"), w = B.clientWidth || 300;
+    B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === k)); B._pk = k; if (window.rgPill) rgPill(B, j, -1, 0, true);
     B._sw = 2; if (swRM() || !c) { window.rgCovSet(B, k); B._sw = 0; return; } B.style.overflowX = "clip";
     ease(c, 170, ["transform", "opacity"]); c.style.transform = `translateX(${dir * w * .35}px)`; c.style.opacity = "0";
     setTimeout(() => { c.style.transition = "none"; c.style.transform = `translateX(${-dir * w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, k); window.rgCovLock(B); const h1 = B.offsetHeight;
       if (Math.abs(h1 - h0) > 1) { const ov = B.style.overflow; B.style.overflow = "hidden"; B.style.height = h0 + "px"; void B.offsetWidth; B.style.transition = `height ${MD}ms ${ME}`; B.style.height = h1 + "px"; setTimeout(() => { B.style.height = B.style.transition = ""; B.style.overflow = ov; }, MD + 40); } void c.offsetWidth;
-      ease(c, MD, ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; }); c.style.transform = ""; c.style.opacity = ""; }, 170); }, true);
+      ease(c, MD, ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; const q = B._q; B._q = null; if (q && q[0] !== B._cur) covStep(B, q[0], q[1]); }); c.style.transform = ""; c.style.opacity = ""; }, 170); };
+  // next / previous sub-view, wrapping around (d = 1 next, -1 previous)
+  const covNext = (B, d) => { const V = B._V, n = V.length; if (n < 2) return; const i = Math.max(0, V.indexOf(B._sw === 2 && B._pk != null ? B._pk : B._cur)); covStep(B, V[(i + d + n) % n], -d); };
+  document.addEventListener("click", e => { if (!covFine.matches || !e.target.closest) return; const s = e.target.closest(".rgch [data-rgt], .rgar"), B = s && s.closest('.rgb[aria-expanded="false"]');
+    if (!B || !window.rgCovSet || !B._V) return; e.preventDefault(); e.stopPropagation();
+    if (s.classList.contains("rgar")) { covNext(B, +s.dataset.rgd); return; }
+    const V = B._V, i = V.indexOf(B._cur), j = V.indexOf(s.dataset.rgt); covStep(B, s.dataset.rgt, i < 0 || j > i ? -1 : 1); }, true);
+  // A1 (Steven 2026-12-12): left / right arrow keys on a focused closed group tile cycle its cover too
+  document.addEventListener("keydown", e => { if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return; const B = e.target.closest && e.target.closest('.rgb[aria-expanded="false"]');
+    if (!B || e.target !== B || !window.rgCovSet || !B._V || B._V.length < 2) return; e.preventDefault(); covNext(B, e.key === "ArrowRight" ? 1 : -1); });
 
   // ---- A2: in the approach details with several approaches at that runway, swipe to the next one (the view stays) ----
   G.push({ axis: "x", find: t => { const p = t.closest(".apxpop"); if (!p || p.querySelectorAll("[data-apxp]").length < 2) return null; if (t.closest(".apxpick," + (CO ? "" : ".cirmap,") + SWX) || sX(t, p)) return null; return { el: p }; },
@@ -12100,6 +12107,9 @@ html body #checks .ckb.rgb .rgch span,html body #checks .ckb.rgb .rgch span.on{p
 html body #checks .ckb.rgb .rgch span::after{content:none}
 html body #checks .ckb.rgb .rgch .dot{width:8px;height:8px;box-shadow:none!important}
 html body #checks .ckb.rgb .rgch span.hot{color:#14202e;font-weight:700}
+/* A1 (Steven 2026-12-12): round arrows fade in on the edges of a closed group tile under the mouse and cycle its cover; touch never shows them */
+.rgar{display:none}@media (hover:hover) and (pointer:fine){html body #checks .ckb.rgb .rgar{display:grid;place-items:center;position:absolute;z-index:4;top:calc(50% + 14px);width:28px;height:28px;margin-top:-14px;border-radius:50%;color:var(--navy);border:1px solid rgba(20,50,79,.2);background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.8));box-shadow:0 3px 10px rgba(20,50,79,.15);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease,background-color .15s,border-color .15s}html body #checks .ckb.rgb .rgar svg{width:13px;height:13px}html body #checks .ckb.rgb .rgar.p{left:5px;transform:translateX(-4px)}html body #checks .ckb.rgb .rgar.n{right:5px;transform:translateX(4px)}html body #checks .ckb.rgb.rgm[aria-expanded="false"]:hover .rgar,html body #checks .ckb.rgb.rgm[aria-expanded="false"]:focus-visible .rgar{opacity:1;pointer-events:auto;transform:none}html body #checks .ckb.rgb .rgar:hover{background:#fff;border-color:rgba(20,50,79,.42)}}
+@media (prefers-reduced-motion:reduce){html body #checks .ckb.rgb .rgar{transition:none}}
 /* Mouse: the cover's status words switch the closed cover in place (Steven 2026-12-12); the sliding pill marks the one showing */
 @media (hover:hover) and (pointer:fine){html body #checks .ckb.rgb[aria-expanded="false"] .rgch{position:relative}html body #checks .ckb.rgb[aria-expanded="false"] .rgch span{position:relative;z-index:1;pointer-events:auto;cursor:pointer}html body #checks .ckb.rgb[aria-expanded="false"] .rgch span:hover,html body #checks .ckb.rgb[aria-expanded="false"] .rgch span.cur{color:var(--navy)}html body #checks .ckb.rgb[aria-expanded="false"] .rgch .rgpill{display:block}}
 html body #checks .ckins>.rgtabs{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0 10px;padding:3px;background:rgba(20,50,79,.07);border-radius:12px}
