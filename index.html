@@ -8936,6 +8936,11 @@ window.pprTags = pprTags;
 async function evTags() { const roles = ["dep", "dest", "alt", "alt2"]; for (const r of roles) { const b = document.querySelector(`.evt[data-evt="${r}"]`); if (!b) continue; const l = lidOf(TR[r] || ""); if (!l || !D.apts[l]) { b.hidden = true; continue; }
     evCheck(l).then(V => { if (lidOf(TR[r] || "") !== l) return; b.hidden = !V || !V.it.length; if (V && V.it.length) { b.textContent = V.tag; b.className = "evt " + V.lv; b.title = `${V.it.length} item${V.it.length > 1 ? "s" : ""}: special events and traffic at ${icaoOfA(D.apts[l])}`; } }).catch(() => { b.hidden = true; }); } try { pprTags(); } catch (e) {} }
 document.querySelectorAll(".tpob").forEach(o => o.insertAdjacentHTML("afterbegin", `<button type="button" class="evt" data-evt="${o.dataset.ob}" hidden></button>`));
+// Time and TAS fields (Steven, 2026-12-12): tapping selects the whole value, so typing replaces it and tapping away without typing keeps it. setTimeout beats iOS putting the caret at the end.
+["tp-etd", "tp-tas"].forEach(id => { const el = document.getElementById(id); if (!el) return; let fresh = false;
+  el.addEventListener("focus", () => { fresh = true; setTimeout(() => { if (document.activeElement === el) try { el.select(); } catch (e) {} }, 0); });
+  el.addEventListener("mouseup", e => { if (fresh) { e.preventDefault(); fresh = false; } });
+  el.addEventListener("blur", () => { fresh = false; }); });
 // iPhone trip entry (Steven, 2026-12-12): PPR / event tags sit inside the field next to the MSA badge; Analysis · Snapshot · T/O Alt in one even row under the field.
 { const mq = matchMedia("(max-width:600px)"), RO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => { const t = e.target, l = t.parentElement; if (l) l.style.setProperty(t.classList.contains("msab") ? "--msaw" : "--tgw", (t.hidden ? 0 : t.offsetWidth) + "px"); })) : null;
   const place = () => document.querySelectorAll("#tpw .tpob").forEach(o => { const l = o.parentElement; let g = l.querySelector(":scope>.tptg"); if (!g) { g = document.createElement("span"); g.className = "tptg"; o.before(g); if (RO) { RO.observe(g); const m = l.querySelector(":scope>.msab"); if (m) RO.observe(m); } }
