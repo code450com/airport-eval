@@ -1123,8 +1123,8 @@ function osmLoadLocal(key) {
   try { const o = JSON.parse(localStorage.getItem(OSM_LS + key) || "null"); if (!o || Date.now() - o.t > 30 * 864e5) return null;
     return o.d.map(([a, r, g]) => ({ tags: r ? { aeroway: a, ref: r } : { aeroway: a }, geometry: g.map(([lat, lon]) => ({ lat, lon })) })); } catch (x) { return null; }
 }
-async function osmFetch(ep, q) {
-  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
+async function osmFetch(ep, q, stop) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000); if (stop) stop.addEventListener("abort", () => ctl.abort());
   try {
     const r = await fetch(ep, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal });
     if (!r.ok) throw new Error(ep + " " + r.status);
@@ -1142,7 +1142,7 @@ async function loadOSM(A, key) {
   // ask all servers at once and take the first good answer; one retry if they all fail
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const els = await Promise.any(OSM_EP.map(ep => osmFetch(ep, q)));
+      const stop = new AbortController(), els = await Promise.any(OSM_EP.map(ep => osmFetch(ep, q, stop.signal))); stop.abort();
       const out = els.filter(e => e.geometry && e.geometry.length > 1 && e.tags);
       osmSave(key, out);
       return (osmCache[key] = out);
@@ -5086,7 +5086,7 @@ function masterShow(A, lid, tok) {
   mState = { A, lid, osm: null, wind: undefined }; masterDraw();
   metGet(A).then(M0 => { if (tok === ansTok && mState && mState.lid === lid) { mState.wind = M0 && M0.now ? { g: M0.now.g, st: M0.st, dist: M0.dist } : null; masterDraw(); } }).catch(() => { if (tok === ansTok && mState && mState.lid === lid) { mState.wind = null; masterDraw(); } });
   needX(lid).then(() => { if (tok === ansTok) masterDraw(); if ((X(lid).iap || []).length) return needM(lid).then(() => { if (tok === ansTok) masterDraw(); }); }).catch(() => {});
-  loadOSM(A, lid).then(osm => { if (tok === ansTok && mState && mState.lid === lid && osm.length) { mState.osm = osm; masterDraw(); } }).catch(() => {});
+  (osmLoadLocal(lid) ? Promise.resolve() : faceReady()).then(() => tok === ansTok ? loadOSM(A, lid) : []).then(osm => { if (tok === ansTok && mState && mState.lid === lid && osm.length) { mState.osm = osm; masterDraw(); } }).catch(() => {});
   apNtmGet(A, lid).then(N => { if (N && tok === ansTok && mState && mState.lid === lid) { mState.ntm = N; masterDraw(); } });
 }
 
@@ -5675,7 +5675,16 @@ const ldLine = k => { const w = ldWhat(k); return `<span class="ldl"><i class="l
 const LDS = { on: new Map(), peak: 0, t: 0, hide: 0 };
 function ldTrack(k, on) { const M = LDS.on; if (on) { if (!M.has(k)) M.set(k, Date.now()); } else if (!M.has(k)) return; else M.delete(k);
   if (!LDS.q) LDS.q = requestAnimationFrame(ldBar); }
-function ldBar() { LDS.q = 0; let b = document.getElementById("ldbar"); const n = LDS.on.size;
+// ---- Face tiles first (Steven, 2026-12-12): when an airport opens, the data the tile faces need (METAR, TAF, NOTAMs, the airport's
+// small data file...) goes first. Secondary loads wait until every face has its answer (or 8 s at most): the alternates search
+// (Find an Alternate / Takeoff Alternate need the 2 MB whole-country files and TAFs for up to 40 nearby airports) and the taxiway
+// layer for the diagram face. Opened views, taps and other airports never wait.
+const FACE = { open: false, wait: [], cap: 0, sec: new Set(["fal", "tal"]) };
+function faceStart() { faceEnd(); FACE.open = true; FACE.cap = setTimeout(faceEnd, 8000); }
+function faceEnd() { clearTimeout(FACE.cap); FACE.open = false; const W = FACE.wait; FACE.wait = []; W.forEach(r => r()); }
+const faceReady = () => FACE.open ? new Promise(r => FACE.wait.push(r)) : Promise.resolve();
+const faceCheck = () => { if (FACE.open && ![...LDS.on.keys()].some(k => !FACE.sec.has(k))) faceEnd(); };
+function ldBar() { LDS.q = 0; faceCheck(); let b = document.getElementById("ldbar"); const n = LDS.on.size;
   if (!b) { if (!n) return; document.body.insertAdjacentHTML("beforeend", '<div id="ldbar" role="progressbar" aria-label="Loading airport data"><i></i></div>'); b = document.getElementById("ldbar"); }
   const i = b.firstElementChild;
   if (n) { clearTimeout(LDS.hide); if (!b.classList.contains("on")) { LDS.peak = 0; i.style.transition = "none"; i.style.width = "6%"; void i.offsetWidth; i.style.transition = ""; b.classList.add("on"); }
@@ -5947,7 +5956,7 @@ function updateAnswers() {
     }).catch(() => { note.textContent = "The airport list didn't load. Try again in a moment."; });
     return; }
   if (!lid) { note.textContent = q.length >= 3 ? `${q} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more). Tap a check for how to find the answer yourself.` : "Type an airport to see a quick answer on each check. Tap a check to open its details."; return; }
-  const A = D.apts[lid]; note.innerHTML = `<b>${esc(A.n)}</b> · ${esc(A.c)}, ${esc(A.s)}`;
+  const A = D.apts[lid]; note.innerHTML = `<b>${esc(A.n)}</b> · ${esc(A.c)}, ${esc(A.s)}`; faceStart();
   setAns("wb", wbAnswer(A)); masterShow(A, lid, tok); sunAnswers(A, lid, tok); try { window.recAdd && window.recAdd(A.i || q); window.whatsNew && window.whatsNew(A, lid, tok).catch(() => {}); } catch (e) {}
   ["met", "taf", "wal", "alm", "dna", "wsh", "pir", "tfr", "ntm", "trf", "fc", "dei", "low", "tsm", "snw", "frs", "wnd", "fog", "spr", "twr", "led", "grv", "cus", "noi", "app", "apa", "alt", "msa", "arf", "obs"].forEach(k => setAns(k, { t: "…", c: "n" }));
   needX(lid).then(() => { if (tok !== ansTok) return; const Q = quickAnswers(A, lid); Object.entries(Q).forEach(([k, v]) => setAns(k, v));
@@ -7612,7 +7621,7 @@ async function falData(lid) { const A = D.apts[lid] || (window.G5W && window.G5W
     L0.sort((a, b) => rank(a) - rank(b) || a.d - b.d); return { A, c, t0, L: L0, helper: hasHelper(), tafN: Object.keys(T).length }; })().catch(e => { delete FALC[key]; throw e; })); }
 const fChip = a => a.m.unk ? `<span class="chip n">approach unknown</span>` : a.m.none ? `<span class="chip a">no approach</span>` : a.m.na ? `<span class="chip r">NA</span>` : !a.w ? `<span class="chip n">no TAF</span>` : a.w.out ? `<span class="chip n">past the TAF</span>` : `<span class="chip ${a.ok ? (a.wok ? "g" : "a") : "r"}">${a.ok ? (a.wok ? "Meets" : "Meets, TEMPO below") : "Below"}</span>`;
 async function loadFal(A, sum) { if (!sum) return; const lid = curLid(); if (!lid || D.apts[lid] !== A) return { t: "U.S. only", c: "n" };
-  const F = await falData(lid), top = F.L.filter(a => a.ok).slice(0, 3);
+  await faceReady(); if (curLid() !== lid) return null; const F = await falData(lid), top = F.L.filter(a => a.ok).slice(0, 3);
   if (!F.L.length) return { t: `None within ${+PREF.altR || 150} NM that fit`, c: "a" };
   return { t: "", c: top.length ? "g" : "a", h: `<div class="sunb">${top.length ? top.map(a => `<div class="sbl" style="color:var(--navy)"><b>${esc(a.id)}</b> · ${fmt(a.d)} NM · files ${esc(a.m.txt)}${a.wok ? "" : " · TEMPO"}</div>`).join("") : `<span class="chip a">None meets at ${hhmm(F.t0)}</span>`}<div class="sbl">${F.L.length} airports within ${+PREF.altR || 150} NM · forecast at ${hhmm(F.t0)}${F.helper ? "" : " · 8 nearest TAFs only"}</div></div>` }; }
 WXL.push(["fal", loadFal]);
@@ -7645,7 +7654,7 @@ async function talData(lid) { const A = D.apts[lid], c = aptLL(A), t0 = whenAt(l
     return { A, c, t0, rule, spd, R0, lm, use, need, L: L0, first: L0.find(a => a.ok) }; })().catch(e => { delete TALC[key]; throw e; })); }
 const ruleTxt = r => r === "121" ? "Part 121 (§121.617): within 1 hour at one-engine-inoperative cruise speed in still air" : r === "91" ? "Part 91: no takeoff alternate rule; shown at 1 hour normal cruise for reference" : "Part 135 (§135.217): within 1 hour at normal cruise speed in still air";
 async function loadTal(A, sum) { if (!sum) return; const lid = curLid(); if (!lid || D.apts[lid] !== A) return { t: "U.S. only", c: "n" };
-  const T = await talData(lid), f = T.first;
+  await faceReady(); if (curLid() !== lid) return null; const T = await talData(lid), f = T.first;
   const chip = T.need === "yes" ? `<span class="chip r">Needed: below landing minimums</span>` : T.need === "tempo" ? `<span class="chip a">TEMPO below landing minimums</span>` : T.need === "no" ? `<span class="chip g">Not needed at ${hhmm(T.t0)}</span>` : `<span class="chip n">${T.lm ? "No forecast" : "No approach here"}</span>`;
   return { t: "", c: T.need === "yes" ? (f ? "a" : "r") : T.need === "tempo" ? "a" : T.need === "no" ? "g" : "n", h: `<div class="sunb">${chip}<div class="sbl" style="color:var(--navy);font-weight:700">${f ? `Nearest that meets: ${esc(f.id)} ${fmt(f.d)} NM` : `None meets within ${T.R0} NM`}</div><div class="sbl">${T.R0} NM = 1 hr at ${T.rule === "121" ? "OEI " : ""}${fmt(T.spd)} kt${T.lm ? ` · lowest here ${esc(T.lm.txt)}` : ""}</div></div>` }; }
 WXL.push(["tal", loadTal]);
