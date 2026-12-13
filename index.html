@@ -234,6 +234,23 @@ html body #tp-tbr button.tlh{cursor:pointer}.tlh b{font-size:.95rem}.tlw{font-si
 html body #tp-tbr button.tlm{font:inherit;font-weight:700;border:0;border-radius:4px;padding:0 3px;cursor:pointer;min-height:0;height:auto;width:auto;margin:0}.tlm.r{background:#fdecea;color:#a61b1b}.tlm.a{background:#fdf3e6;color:#9a5212}
 html body #tp-tbr button.tldt{font:inherit;font-size:.78rem;font-weight:800;color:#1f6feb;background:none;border:0;padding:0 2px;cursor:pointer;min-height:0;height:auto;width:auto;margin:0}
 .tldb{display:block;background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:8px 10px;margin:4px 0 8px;font-size:.84rem;line-height:1.45}.tldb[hidden]{display:none}.tlok{color:#1f6b45}.tls{display:block;margin:2px 0 4px}
+/* Listen to a trip briefing (Steven picked V1 device voice + P2 Follow along, 2026-12-13) */
+.aup{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f4f8fd;border:1px solid #dbe6f2;border-radius:14px;padding:7px 10px;margin:2px 0 8px}
+html body #tp-tbr .aup button{font:inherit;min-height:0;height:auto;width:auto;margin:0;cursor:pointer}
+html body #tp-tbr .aup .aub{width:34px;height:34px;border-radius:50%;border:1px solid #dbe6f2;background:#fff;display:grid;place-items:center;padding:0;flex:none;transition:background-color .2s ease}
+html body #tp-tbr .aup .aub.pl{background:#2f6fb5;border-color:#2f6fb5}
+.aup .aub svg{width:15px;height:15px;fill:#22384f}.aup .aub.pl svg{fill:#fff}
+html body #tp-tbr .aup .aur{border:1px solid #dbe6f2;background:#fff;color:#22384f;border-radius:999px;padding:3px 10px;font-size:.82rem;font-variant-numeric:tabular-nums;min-width:3.4em}
+.aup .aut{font-size:.82rem;color:#5b6b7b;font-variant-numeric:tabular-nums;white-space:nowrap}
+html body #tp-tbr .aup select{font:inherit;font-size:.8rem;height:28px;min-height:0;width:auto;max-width:110px;padding:0 6px;margin:0 0 0 auto;color:#22384f;border:1px solid #dbe6f2;border-radius:8px;background:#fff;flex:none}
+.aup .auw{flex-basis:100%;display:flex;align-items:center;gap:8px;min-height:28px}.aup select{font:inherit;font-size:.8rem;max-width:130px;border:1px solid #dbe6f2;border-radius:8px;padding:3px 6px;background:#fff;margin-left:auto;flex:none}
+.aup .aupg{flex-basis:100%;height:3px;background:#e1e8f0;border-radius:3px;overflow:hidden}.aup .aupg i{display:block;height:100%;width:0;background:#2f6fb5;transition:width .35s ease}
+.aup .auc{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.aup .auc::-webkit-scrollbar{display:none}html body #tp-tbr .aup .auc button{flex:none;white-space:nowrap}
+html body #tp-tbr .aup .auc button{border:1px solid #dbe6f2;background:#fff;border-radius:999px;padding:2px 10px;font-size:.8rem;color:#22384f;transition:background-color .2s ease,border-color .2s ease}
+html body #tp-tbr .aup .auc button.on{background:#e3eefb;border-color:#2f6fb5;color:#1f5596}
+.aus{border-radius:5px;transition:background-color .25s ease,box-shadow .25s ease}.aus.auon{background:rgba(255,206,64,.28);box-shadow:0 0 0 3px rgba(255,206,64,.28)}
+.v-dark .aup{background:#17222e;border-color:#2c3b4b}.v-dark .aup .aub,.v-dark .aup .aur,.v-dark .aup select,.v-dark .aup .auc button{background:#1e2b38!important;border-color:#2c3b4b!important;color:#dfe7ef!important}.v-dark .aup .aub svg{fill:#dfe7ef}.v-dark .aup .aub.pl{background:#2f6fb5!important}
+@media (prefers-reduced-motion:reduce){.aus,.aup .aupg i{transition:none}}
 .tlchg{background:#fffbea;border:1px solid #f1e3a6;border-radius:10px;padding:6px 10px;margin:2px 0 8px;font-size:.84rem}.tlchg>b{color:#7a5d00;font-size:.72rem;letter-spacing:.06em}.tlchg ul{margin:2px 0 0;padding-left:4px;list-style:none}.tlchg li{margin:2px 0}.tlchg .d{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#a8b3be}.tlchg .d.r{background:#b3261e}.tlchg .d.a{background:#b7791f}.tlchg .d.g{background:#2e7d4f}
 @media (max-width:520px){.tlnx{flex-wrap:wrap}html body #tp-tbr button.tlgen{width:100%;justify-content:center}}
 @media (prefers-reduced-motion:reduce){.tlfg{transition:none}.tlgen.busy svg{animation:none}}
@@ -12179,7 +12196,117 @@ function tlBody(B, prev, live) { const EN = B.en || B.k === "enr", PH = EN ? ["r
     const ok = L.filter(x => x.c === "g").map(x => x.t), nl = L.filter(x => x.c === "n").map(x => x.t);
     const sen = fl.map(x => { const m = live && live[x.id] && live[x.id].m; return `<span class="tls"><button type="button" class="tlm ${x.c}" data-op="${ph}:${x.k}">${esc(x.t)}</button> ${esc(String(x.s).replace(/[.…\s]+$/, ""))}.${m ? ` <button type="button" class="tldt" data-tld="${x.id}" aria-expanded="false">Details</button><div class="tldb" data-tlb="${x.id}" hidden>${m}<button type="button" class="tqo" data-op="${ph}:${x.k}">Open the full tile ›</button></div>` : ""}</span>`; }).join(" ");
     return `<h4>${head[ph]}</h4><div class="tlp">${sen || `<span class="tlok">Nothing flagged.</span>`}${ok.length ? ` <span class="tlok">Clear: ${esc(ok.join(", "))}.</span>` : ""}${nl.length ? ` <span class="meta">Not loaded: ${esc(nl.join(", "))}.</span>` : ""}</div>`; }).join("");
-  return chg + `<div class="tlpp">${paras}</div>`; }
+  return auBar(B) + chg + `<div class="tlpp">${paras}</div>`; }
+// ---- Listen to a briefing (Steven picked V1 device voice + P2 Follow along from mockups/audio-briefing-player.html, 2026-12-13) ----
+// The browser's own speech (Web Speech API): free, offline, nothing to download. Reads the briefing on screen one sentence at a time
+// (so long briefings never cut off), highlights the sentence being read, section chips, previous/next sentence, speed and voice.
+// Pause = cancel and remember the sentence (more reliable on iPhone than pause()). Text is rewritten for the ear by auEar() with fixed rules.
+const AU_SS = window.speechSynthesis || null;
+const AU = { key: "", box: null, L: [], i: 0, on: false, tok: 0, rate: (() => { const r = +localStorage.getItem("audRate"); return [0.9, 1, 1.15, 1.3, 1.5].includes(r) ? r : 1; })(), V: [], voice: null };
+const AU_IC = { play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>', pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>', prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>', next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5l11 7-11 7z"/></svg>' };
+const AU_DIG = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "niner"];
+const AU_ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const AU_TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const AU_NATO = { A: "Alpha", B: "Bravo", C: "Charlie", D: "Delta", E: "Echo", F: "Foxtrot", G: "Golf", H: "Hotel", I: "India", J: "Juliett", K: "Kilo", L: "Lima", M: "Mike", N: "November", O: "Oscar", P: "Papa", Q: "Quebec", R: "Romeo", S: "Sierra", T: "Tango", U: "Uniform", V: "Victor", W: "Whiskey", X: "X-ray", Y: "Yankee", Z: "Zulu" };
+const auDigs = s => String(s).split("").map(c => /\d/.test(c) ? AU_DIG[+c] : c).join(" ");
+function auNum(n) { n = Math.round(+n); if (!isFinite(n)) return ""; if (n < 0) return "minus " + auNum(-n); if (n < 20) return AU_ONES[n]; if (n < 100) return AU_TENS[Math.floor(n / 10)] + (n % 10 ? "-" + AU_ONES[n % 10] : "");
+  if (n < 1000) return AU_ONES[Math.floor(n / 100)] + " hundred" + (n % 100 ? " " + auNum(n % 100) : ""); if (n < 1e6) return auNum(Math.floor(n / 1000)) + " thousand" + (n % 1000 ? " " + auNum(n % 1000) : ""); return String(n); }
+const auHgt = h => { h = +h * 100; if (!h) return "at the surface"; const t = Math.floor(h / 1000), r = h % 1000; return (t ? auNum(t) + " thousand" : "") + (r ? (t ? " " : "") + auNum(r / 100) + " hundred" : ""); };
+const AU_COV = { SKC: "sky clear", CLR: "clear", FEW: "few", SCT: "scattered", BKN: "broken", OVC: "overcast", VV: "vertical visibility" };
+const AU_WX = { RA: "rain", SN: "snow", BR: "mist", FG: "fog", DZ: "drizzle", TS: "thunderstorm", FZRA: "freezing rain", FZDZ: "freezing drizzle", FZFG: "freezing fog", HZ: "haze", FU: "smoke", GR: "hail", GS: "small hail", PL: "ice pellets", SG: "snow grains", UP: "unknown precipitation", SHRA: "rain showers", SHSN: "snow showers", TSRA: "thunderstorm with rain", TSSN: "thunderstorm with snow", BLSN: "blowing snow", VCTS: "thunderstorm in the vicinity", VCSH: "showers in the vicinity" };
+const auFrac = (a, b) => b === "2" ? "half" : b === "4" ? (a === "1" ? "quarter" : "quarters") : b === "8" ? (a === "1" ? "eighth" : "eighths") : b === "16" ? "sixteenths" : "";
+const auRwy = (n, s) => "runway " + auDigs(n) + ({ L: " left", R: " right", C: " center" }[s] || "");
+// airport idents -> the name you'd say ("Centennial"); unknown idents in the phonetic alphabet
+function auApt(id) { const D = window.G5DATA, W = window.G5W; let n = "";
+  try { const A = D && D.apts && (D.apts[id] || (id.length === 4 && id[0] === "K" && D.apts[id.slice(1)])); if (A && A.n) n = A.n; else if (W && W.apts && W.apts[id] && W.apts[id].n) n = W.apts[id].n; } catch (e) {}
+  if (!n) return null; n = String(n).replace(/\bINTL\b/g, "INTERNATIONAL").replace(/\bMUNI\b/g, "MUNICIPAL").replace(/\bRGNL\b/g, "REGIONAL").replace(/\bARPT\b/g, "AIRPORT").replace(/\bCO\b/g, "COUNTY").replace(/\bMEML\b/g, "MEMORIAL").replace(/\/.*$/, "");
+  return n.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bIi\b/, "II").trim(); }
+function auEar(t) {
+  const met = /\b(\d{3}|VRB)\d{2,3}(G\d{2,3})?KT\b|\bA\d{4}\b/.test(t);
+  t = String(t).replace(/\bGS (U\/S|OTS)\b/g, "glide slope out of service").replace(/[→➝]/g, " to ").replace(/\s·\s/g, ", ").replace(/[…]/g, ".").replace(/≥/g, " at least ").replace(/≤/g, " at most ").replace(/~/g, "about ").replace(/°F\b/g, " degrees Fahrenheit").replace(/°C\b/g, " degrees Celsius").replace(/°/g, " degrees")
+   .replace(/\bD-ATIS\b/g, "D atis").replace(/\s\/\s/g, " and ").replace(/\bft\/NM\b/g, "feet per nautical mile").replace(/\s\+(?=[\s.,;]|$)/g, " or more")
+   .replace(/\bTAF (\d{2})?(\d{4})Z\b/g, (m, d, a) => "forecast at " + auDigs(a) + " Zulu:")
+   .replace(/\bFM(\d{2})?(\d{4})\b/g, (m, d, a) => "from " + auDigs(a) + " Zulu,").replace(/\bTEMPO\b/g, "temporarily").replace(/\bBECMG\b/g, "becoming").replace(/\bPROB(\d{2})\b/g, (m, p) => auNum(p) + " percent chance of")
+   .replace(/\b(?:RWY|Rwy|Runway|runway)s? (\d{1,2})([LRC]?)\/(\d{1,2})([LRC]?)\b/g, (m, a, b, c, d) => auRwy(a, b) + " " + auDigs(c) + ({ L: " left", R: " right", C: " center" }[d] || ""))
+   .replace(/\b(?:RWY|Rwy|Runway|runway) (\d{1,2})([LRC]?)\b/g, (m, a, b) => auRwy(a, b))
+   .replace(/\bTWYS? ([A-Z]{1,2})(\d?)\b/g, (m, a, b) => "taxiway " + a.split("").map(x => AU_NATO[x]).join(" ") + (b ? " " + auDigs(b) : ""))
+   .replace(/\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT\b/g, (m, d, s, g) => (+s === 0 && d !== "VRB" ? "wind calm" : "wind " + (d === "VRB" ? "variable" : auDigs(d)) + " at " + auDigs(+s) + (g ? ", gusting " + auDigs(+g) : "")) + ",")
+   .replace(/\bP6SM\b/g, "visibility more than six miles,").replace(/\bM1\/4SM\b/g, "visibility less than one quarter mile,")
+   .replace(/\b(\d{1,2}) (\d)\/(\d{1,2})SM\b/g, (m, w, a, b) => "visibility " + auNum(w) + " and " + auNum(a) + " " + auFrac(a, b) + " miles,")
+   .replace(/\b(\d)\/(\d{1,2})SM\b/g, (m, a, b) => "visibility " + auNum(a) + " " + auFrac(a, b) + " mile,")
+   .replace(/\b(\d{1,2})SM\b/g, (m, v) => "visibility " + auNum(v) + (+v === 1 ? " mile," : " miles,"))
+   .replace(/\b(FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?\b/g, (m, c, h, cb) => AU_COV[c] + " " + auHgt(h) + (cb === "CB" ? " cumulonimbus" : cb === "TCU" ? " towering cumulus" : "") + ",").replace(/\b(SKC|CLR)\b/g, (m, c) => AU_COV[c] + ",")
+   .replace(/\b(?:\d{2})?(\d{4})Z\b(?!\s*Zulu)/g, (m, a) => auDigs(a) + " Zulu")
+   .replace(/\b(\d{4})-(\d{4}) Zulu/g, (m, a, b) => "from " + auDigs(a) + " to " + auDigs(b) + " Zulu").replace(/\b(\d{4})[-–]((?:\w+ ){4}Zulu)/g, (m, a, b) => "from " + auDigs(a) + " to " + b)
+   .replace(/\bA(\d{4})\b/g, (m, a) => "altimeter " + auDigs(a) + ",")
+   .replace(/\b(M?)(\d{2})\/(M?)(\d{2})\b/g, (m, a, x, b, d) => met ? "temperature " + (a ? "minus " : "") + auNum(x) + ", dew point " + (b ? "minus " : "") + auNum(d) + "," : m)
+   .replace(/(^|\s)([-+]?)(VCTS|VCSH|FZRA|FZDZ|FZFG|SHRA|SHSN|TSRA|TSSN|BLSN|RA|SN|BR|FG|DZ|TS|HZ|FU|GR|GS|PL|SG|UP)\b(?=[\s,.;]|$)/g, (m, sp, i, w) => sp + (i === "-" ? "light " : i === "+" ? "heavy " : "") + AU_WX[w] + ",")
+   .replace(/\bFL(\d{3})\s?[-–]\s?(?:FL)?(\d{3})\b/g, (m, a, b) => "flight level " + auDigs(a) + " to " + auDigs(b)).replace(/\bFL\s?(\d{2,3})\b/g, (m, a) => "flight level " + auDigs(a))
+   .replace(/\bMOD\b/g, "moderate").replace(/\bSEV\b/g, "severe").replace(/\bTURB\b/g, "turbulence").replace(/\bICG\b/g, "icing")
+   .replace(/\bGS U\/S\b/g, "glide slope out of service").replace(/\b(U\/S|OTS)\b/g, "out of service").replace(/\bCLSD\b/g, "closed").replace(/\bUNMON\b/g, "unmonitored").replace(/\bUNLGTD\b/g, "unlighted")
+   .replace(/\bRNAV\b/g, "R-NAV").replace(/\b(ILS|LOC|VOR|DME|NDB|LPV|GPS|TFR|ETD|ETA|ETE|MDA|DH|FBO|NWS|AFD|MSA|MEA|ODP|IFR|VFR|ARFF|LLWS|RVR|ETP|EDR|PPR|OAT|ISA)\b/g, w => w.split("").join(" "))
+   .replace(/\bPAPI\b/g, "papi").replace(/\bREIL\b/g, "reil").replace(/\bNOTAM(s?)\b/gi, "NOTAM$1").replace(/\bPIREP(s?)\b/gi, "pilot report$1").replace(/\bSIGMET(s?)\b/g, "sigmet$1").replace(/\bAIRMET(s?)\b/g, "airmet$1")
+   .replace(/\b([\d,]+(?:\.\d+)?)\s?NM\b/g, (m, a) => (/\./.test(a) ? a : auNum(a.replace(/,/g, ""))) + " nautical miles").replace(/\b([\d,]+)\s?(?:ft|feet)\b/g, (m, a) => auNum(a.replace(/,/g, "")) + " feet").replace(/\b(\d+)\s?kts?\b/g, (m, a) => auNum(a) + " knots").replace(/\b(\d+)\s?lb\b/g, "$1 pounds").replace(/\b(\d+)\s?fpm\b/g, "$1 feet per minute").replace(/\b(\d+)\s?mi\b/g, (m, a) => a + (a === "1" ? " mile" : " miles"))
+   .replace(/\b(\d{3,4})-(\d(?:\/\d)?)\b/g, (m, a, b) => auNum(a) + " and " + (b.includes("/") ? b.replace(/(\d)\/(\d)/, (x, p, q) => auNum(p) + " " + auFrac(p, q)) : auNum(b)))
+   .replace(/\b([A-Z][A-Z0-9]{3})\b/g, (m, a) => /^[KPC][A-Z]{3}$/.test(a) || /\d/.test(a) ? (auApt(a) || (/^[A-Z0-9]+$/.test(a) && /\d/.test(a) ? a.split("").map(x => AU_NATO[x] || AU_DIG[+x] || x).join(" ") : m)) : m)
+   .replace(/\b(\d{1,2})([LRC])\b/g, (m, a, b) => auDigs(a) + ({ L: " left", R: " right", C: " center" })[b])
+   .replace(/\b([A-Z0-9]{3})\b/g, (m, a) => /^[A-Z]\d|^\d[A-Z]|^[A-Z]{2}\d$/.test(a) ? (auApt(a) || a.split("").map(x => AU_NATO[x] || AU_DIG[+x]).join(" ")) : (/^[A-Z]{3}$/.test(a) && [TR.dep, TR.dest, TR.alt, TR.alt2, TR.tal].includes(a) && auApt(a)) || m);
+  return t.replace(/;\s*/g, ". ").replace(/\s+/g, " ").replace(/,(\s*,)+/g, ",").replace(/,\s*([.;:!?)]|$)/g, "$1").replace(/(^|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase()).trim(); }
+window.auEar = auEar; // for checks from the console
+// the bar at the top of a briefing; it reads the briefing it sits on, from the page itself
+function auBar(B) { if (!AU_SS) return ""; const k = "b" + (B.iss || B.at || 0);
+  Promise.resolve().then(auDraw);
+  return `<div class="aup" data-aup="${esc(k)}" data-n="${esc(B.n || "Briefing")}" data-iss="${esc(String(B.iss || ""))}" data-sum="${esc(tlSum(B))}"><button type="button" class="aub" data-au="prev" aria-label="Previous sentence">${AU_IC.prev}</button><button type="button" class="aub pl" data-au="play" aria-label="Listen to this briefing">${AU_IC.play}</button><button type="button" class="aub" data-au="next" aria-label="Next sentence">${AU_IC.next}</button><button type="button" class="aur" data-au="rate" aria-label="Speed">${AU.rate}×</button><span class="aut">Listen</span><span class="aupg"><i></i></span><span class="auw"><span class="auc"></span><select data-au="voice" aria-label="Voice" hidden></select></span></div>`; }
+function auUnits(box) { const bar = box.querySelector("[data-aup]"), L = [], top = auApt(TR.dep) || TR.dep, to = auApt(TR.dest) || TR.dest, iss = +bar.dataset.iss;
+  L.push({ el: null, sec: "sum", t: `Trip briefing, ${top || ""} to ${to || ""}. ${bar.dataset.n}${iss ? ", issued " + auDigs(hhmmZ(iss).replace(/\D/g, "").slice(-4)) + " Zulu" : ""}. ` + auEar(bar.dataset.sum) });
+  let sec = "sum"; box.querySelectorAll(".tlchg > b, .tlchg li, .tlchg > .meta, .tlpp h4, .tlpp .tls, .tlpp .tlp > .tlok, .tlpp .tlp > .meta, .tlpp > p.meta").forEach(el => {
+    if (el.closest(".tldb")) return; const c = el.cloneNode(true); c.querySelectorAll(".tldt,.tldb,svg").forEach(x => x.remove()); const m = c.querySelector(".tlm"); if (m) m.textContent = m.textContent.trim() + ":"; let s = c.textContent.replace(/\s+/g, " ").trim(); if (!s) return;
+    if (el.closest(".tlchg")) { sec = "chg"; if (el.tagName === "B") s = s.charAt(0) + s.slice(1).toLowerCase() + "."; }
+    else if (el.tagName === "H4") { sec = "h" + L.length; s = s.replace(/^(\w+) · ([A-Z0-9]{3,4})\b ?/, (m, a, b) => a + ", " + b + ", ") + "."; }
+    el.classList.add("aus"); L.push({ el, sec, t: auEar(s), h: el.tagName === "H4" ? el.textContent.split("·")[0].trim() : "" }); });
+  L.push({ el: null, sec: "end", t: "End of briefing. Planning aid only. Verify with official sources." }); return L; }
+const auSecs = L => Math.round(L.reduce((a, x) => a + x.t.split(" ").length, 0) / 2.6 / AU.rate);
+const auMmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+function auBox() { if (AU.box && AU.box.isConnected && AU.box.querySelector(`[data-aup="${AU.key}"]`)) return AU.box; const b = document.querySelector(`[data-aup="${AU.key}"]`); if (!b) return null; AU.box = b.parentElement; const i = AU.i; AU.L = auUnits(AU.box); AU.i = Math.min(i, AU.L.length - 1); return AU.box; }
+function auDraw() { document.querySelectorAll("[data-aup]").forEach(bar => { const me = bar.dataset.aup === AU.key, on = me && AU.on, box = bar.parentElement;
+    const p = bar.querySelector('[data-au="play"]'); p.innerHTML = on ? AU_IC.pause : AU_IC.play; p.setAttribute("aria-label", on ? "Pause" : "Listen to this briefing"); bar.querySelector('[data-au="rate"]').textContent = AU.rate + "×";
+    const L = me && AU.L.length ? AU.L : (bar._L || (bar._L = auUnits(box))), i = me ? AU.i : 0, tot = auSecs(L);
+    bar.querySelector(".aut").textContent = me && (AU.on || AU.i) ? `${auMmss(Math.round(tot * (1 - i / L.length)))} left` : `Listen · about ${auMmss(tot)}`;
+    bar.querySelector(".aupg i").style.width = (me ? Math.round(i / Math.max(1, L.length - 1) * 100) : 0) + "%";
+    const C = bar.querySelector(".auc"), ch = [["sum", "Summary"]].concat(L.some(x => x.sec === "chg") ? [["chg", "Changed"]] : [], L.filter(x => x.h).map(x => [x.sec, x.h]));
+    const sig = ch.map(x => x.join(":")).join("|"); if (C.dataset.sig !== sig) { C.dataset.sig = sig; C.innerHTML = ch.map(([s, n]) => `<button type="button" data-au="sec" data-s="${esc(s)}">${esc(n)}</button>`).join(""); }
+    const cur = me && (AU.on || AU.i) ? L[i].sec : ""; C.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.s === cur)); const cb = C.querySelector("button.on"); if (cb && C.dataset.cur !== cur) { C.dataset.cur = cur; const x = cb.offsetLeft - C.offsetLeft - 8; if (x < C.scrollLeft || cb.offsetLeft - C.offsetLeft + cb.offsetWidth > C.scrollLeft + C.clientWidth) try { C.scrollTo({ left: Math.max(0, x), behavior: "smooth" }); } catch (e) { C.scrollLeft = x; } }
+    box.querySelectorAll(".aus").forEach(e => e.classList.toggle("auon", on && L[i] && L[i].el === e));
+    const sel = bar.querySelector('[data-au="voice"]'); if (AU.V.length > 1) { if (sel.options.length !== AU.V.length) sel.innerHTML = AU.V.map((v, j) => `<option value="${j}">${esc(v.name.replace(/\s*\(.*\)$/, ""))}</option>`).join(""); sel.value = String(AU.V.indexOf(AU.voice)); sel.hidden = false; } }); }
+function auVoices() { if (!AU_SS) return; const V = AU_SS.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang)); if (!V.length) return;
+  const bad = /compact|eloquence|bad news|bells|bubbles|cellos|jester|organ|trinoids|whisper|zarvox|albert|bahh|boing|fred|junior|ralph|superstar|wobble|good news|grandma|grandpa|rocko|shelley|reed|sandy|flo\b|eddy/i;
+  const sc = v => (/premium|enhanced|natural|neural/i.test(v.name) ? 3 : 0) + (/en[-_]US/i.test(v.lang) ? 1 : 0) + (/samantha|ava|evan|zoe|nathan|daniel|google us english|aria|guy|jenny|allison|tom/i.test(v.name) ? 1 : 0) - (bad.test(v.name) ? 9 : 0);
+  AU.V = V.filter(v => !bad.test(v.name)).sort((a, b) => sc(b) - sc(a)); if (!AU.V.length) AU.V = V; const keep = localStorage.getItem("audVoice2"); AU.voice = AU.V.find(v => v.name === keep) || AU.V[0]; auDraw(); }
+if (AU_SS) { auVoices(); try { AU_SS.addEventListener("voiceschanged", auVoices); } catch (e) { AU_SS.onvoiceschanged = auVoices; } }
+function auSay() { if (!auBox()) { auPause(); return; } AU_SS.cancel(); const tok = ++AU.tok, x = AU.L[AU.i], u = new SpeechSynthesisUtterance(x.t);
+  if (AU.voice) { u.voice = AU.voice; u.lang = AU.voice.lang; } else u.lang = "en-US"; u.rate = AU.rate;
+  u.onend = () => { if (tok !== AU.tok || !AU.on) return; if (AU.i >= AU.L.length - 1) { AU.on = false; AU.i = 0; auDraw(); return; } AU.i++; auDraw(); auSeen(); setTimeout(() => { if (AU.on && tok === AU.tok) auSay(); }, 160); };
+  u.onerror = e => { if (tok !== AU.tok || (e && /interrupted|canceled/.test(e.error))) return; AU.on = false; auDraw(); };
+  AU_SS.speak(u); auDraw(); auSeen(); }
+// keep the sentence being read in view, gently, only when it's off screen
+function auSeen() { const x = AU.L[AU.i], el = x && x.el; if (!el || !AU.on) return; const r = el.getBoundingClientRect(), H = innerHeight; if (r.top >= 60 && r.bottom <= H - 40) return; try { el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } catch (e) {} }
+function auPlay(bar, i) { if (AU.key !== bar.dataset.aup) { AU_SS.cancel(); AU.key = bar.dataset.aup; AU.box = bar.parentElement; AU.L = auUnits(AU.box); AU.i = 0; }
+  else if (!AU.box || !AU.box.isConnected) { AU.box = null; auBox(); } else if (!AU.on) { const j = AU.i; AU.L = auUnits(AU.box); AU.i = Math.min(j, AU.L.length - 1); }
+  if (i != null) AU.i = Math.max(0, Math.min(AU.L.length - 1, i)); AU.on = true; auSay(); }
+function auPause() { AU.on = false; AU.tok++; if (AU_SS) AU_SS.cancel(); auDraw(); }
+function auStop() { AU.on = false; AU.tok++; if (AU_SS) AU_SS.cancel(); AU.i = 0; auDraw(); }
+document.addEventListener("click", e => { const b = e.target.closest("[data-au]"), bar = b && b.closest("[data-aup]");
+  if (b && bar && AU_SS) { const a = b.dataset.au; if (a === "voice") return; e.preventDefault(); e.stopPropagation(); const me = AU.key === bar.dataset.aup;
+    if (a === "play") { me && AU.on ? auPause() : auPlay(bar); }
+    else if (a === "prev" || a === "next") { if (!me) { auPlay(bar, a === "next" ? 1 : 0); return; } AU.i = Math.max(0, Math.min(AU.L.length - 1, AU.i + (a === "next" ? 1 : -1))); AU.on ? auSay() : auDraw(); }
+    else if (a === "rate") { const R = [0.9, 1, 1.15, 1.3, 1.5]; AU.rate = R[(R.indexOf(AU.rate) + 1) % R.length]; try { localStorage.setItem("audRate", AU.rate); } catch (x) {} if (AU.on) auSay(); else auDraw(); }
+    else if (a === "sec") { if (!me) { AU_SS.cancel(); AU.key = bar.dataset.aup; AU.box = bar.parentElement; AU.L = auUnits(AU.box); } const j = AU.L.findIndex(x => x.sec === b.dataset.s); auPlay(bar, j < 0 ? 0 : j); }
+    return; }
+  // while listening, a tap on a sentence's text (not its buttons) reads from there
+  const s = e.target.closest(".aus"); if (s && AU.key && (AU.on || AU.i) && !e.target.closest("button,a,.tldb") && AU.box && AU.box.contains(s)) { const j = AU.L.findIndex(x => x.el === s); if (j >= 0) { const bar2 = AU.box.querySelector("[data-aup]"); if (bar2) auPlay(bar2, j); } } }, true);
+document.addEventListener("change", e => { const s = e.target.closest('[data-au="voice"]'); if (!s) return; AU.voice = AU.V[+s.value] || AU.voice; try { localStorage.setItem("audVoice2", AU.voice.name); } catch (x) {} if (AU.on) auSay(); else auDraw(); });
+// iPhone stops speech when the screen locks or you switch apps: show it as paused, and Play picks up at that sentence
+document.addEventListener("visibilitychange", () => { if (document.hidden && AU.on) { AU.on = false; AU.tok++; auDraw(); } });
 function tlSum(B) { const all = TBR.flatMap(([ph, , L]) => L.map(it => [it, ph])), fl = all.filter(([it]) => B.it[it[0]] && /[ra]/.test(B.it[it[0]][0])).sort((a, b) => (B.it[a[0][0]][0] > B.it[b[0][0]][0] ? -1 : 1));
   const r = fl.filter(([it]) => B.it[it[0]][0] === "r").length, a = fl.length - r;
   return (fl.length ? `${[r && r + " red", a && a + " amber"].filter(Boolean).join(", ")}: ` + fl.slice(0, 3).map(([it, ph]) => `${ph === "dep" ? TR.dep : ph === "dest" ? TR.dest : "route"} ${it[1].toLowerCase()}`).join(", ") + (fl.length > 3 ? " and more" : "") : "Nothing flagged") + "."; }
