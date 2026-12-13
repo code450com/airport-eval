@@ -6606,17 +6606,15 @@ function tjGo(k) { cfgClose(); const G = typeof rgOf === "function" ? rgOf(k) : 
   requestAnimationFrame(() => { if (openK === k) { const e = el(); if (e) glideTo(() => e.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(e).scrollMarginTop) || 0), ring); return; }
     toggleCheck(k); setTimeout(ring, 650); }); }
 // ---- R1 route groups (Steven, 2026-12-10): 12 route tiles shown as 6 covers with tabs; the tiles themselves stay (Customize, Analysis, cockpit, briefing use them) ----
-const RGRP = [{ id: "rg1", n: "Map & Hazards", s: "Radar, SIGMETs, G-AIRMETs, PIREPs, TFRs", k: [["rmap", "Map"], ["rhz", "Hazards"]] },
-  { id: "rg2", n: "Weather Aloft", s: "Winds, clouds, icing, turbulence, tropopause, jet", k: [["rwd", "Winds"], ["rci", "Clouds & icing"], ["rua", "Upper air"]] },
-  { id: "rg3", n: "Altitudes & Centers", s: "MEA steps, terrain, Center frequencies", k: [["rmea", "MEA & Center"]] },
-  { id: "rg4", n: "Time, Fuel & ETP", s: "Distance, time, burn, equal-time points", k: [["rtf", "Time & fuel"], ["retp", "ETP"]] },
-  { id: "rg5", n: "Airports", s: "Alternate check, diversions, compare", k: [["ral", "Alternate"], ["rdv", "Diversions"], ["rcmp", "Compare"]] },
-  { id: "rg6", n: "Your Times", s: "Each TAF at your times, daylight", k: [["rtw", "Weather"], ["rsn", "Day & night"]] }];
+// R3 (Steven 2026-12-13): route tiles in one row of three; merged chips (PAIR) open both parts, one under the other
+const RGRP = [{ id: "rg1", n: "Weather & Hazards", s: "Your times, hazard map, icing & turbulence", k: [["rtw", "Your times"], ["rmap", "Hazard map"], ["rci", "Icing & turbulence"]] },
+  { id: "rg2", n: "Fuel & Altitudes", s: "Fuel & winds, ETP, MEA & Center", k: [["rtf", "Fuel & winds"], ["retp", "ETP"], ["rmea", "MEA & Center"]] },
+  { id: "rg3", n: "Alternates & Diversions", s: "Alternate check, diversions, compare", k: [["ral", "Alternate"], ["rdv", "Diversions"], ["rcmp", "Compare"]] }];
 // A1: airport tiles grouped the same way (cover in the section of the group's first tile)
 // Steven 2026-12-13 (A5, three tiles across in every row, rows in preflight priority): 12 group tiles in 4 rows.
 // Merged chips: one chip opens both parts, the second part shown under the first (PAIR: primary -> partner).
-const PAIR = { alm: "dna", sr: "ss", fog: "spr", low: "frs" }, PRIM = Object.fromEntries(Object.entries(PAIR).map(([a, b]) => [b, a]));
-function pairHtml(a, A, lid) { const b = PAIR[a], fb = b && CHECKS[b]; if (!fb || tileOff(b)) return ""; let hb = ""; try { hb = fb(A, lid); } catch (e) { return ""; } if (b === "ss") hb = hb.replace('id="sunbox"', 'id="sunbox2"');
+const PAIR = { alm: "dna", sr: "ss", fog: "spr", low: "frs", rtw: "rsn", rmap: "rhz", rci: "rua", rtf: "rwd" }, PRIM = Object.fromEntries(Object.entries(PAIR).map(([a, b]) => [b, a]));
+function pairHtml(a, A, lid) { const b = PAIR[a], fb = b && CHECKS[b]; if (!fb || tileOff(b) || ["rsn", "rhz", "rua", "rwd"].includes(b)) return ""; /* route pairs: the route card holds its own second box */ let hb = ""; try { hb = fb(A, lid); } catch (e) { return ""; } if (b === "ss") hb = hb.replace('id="sunbox"', 'id="sunbox2"');
   else setTimeout(() => { const f = (WXL.find(w => w[0] === b) || [])[1]; if (f) try { Promise.resolve(f(A)).catch(() => {}); } catch (e) {} }, 0);
   return `<div class="pair2">${hb}</div>`; }
 const AGRP = [{ id: "ag1", cov: "met", n: "METAR & ATIS", s: "METAR, ATIS, radar", k: [["met", "METAR & ATIS"], ["rad", "Radar"]] },
@@ -7489,8 +7487,7 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
 { const grid = $("#rtsec .ckgrid"), CK = checksEl, cov = G => `<button type="button" class="ckb rgb${G.id[0] === "a" ? " agb" : ""}" data-rg="${G.id}" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(G.n)}</span><span class="ndt"></span><span class="cks">${esc(G.s)}</span><span class="rgch"></span><span class="cka"></span><span class="ckx">Show ▾</span><span class="rgar p" data-rgd="-1" aria-hidden="true" title="Previous"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></span><span class="rgar n" data-rgd="1" aria-hidden="true" title="Next"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span></button>`;
   const lastCov = new Map(), RGSEL = {};
   RGRP.forEach(G => { const first = G.id[0] === "a" ? G.k.map(([x]) => CK.querySelector(`.ckcat:not(#rtsec):not(#tlsec) [data-check="${x}"]`)).find(Boolean) : grid.querySelector(`[data-check="${G.k[0][0]}"]`); if (!first) return;
-    if (G.id[0] === "a") { const g = first.closest(".ckgrid"), lc = lastCov.get(g); if (lc) lc.insertAdjacentHTML("afterend", cov(G)); else g.insertAdjacentHTML("afterbegin", cov(G)); lastCov.set(g, g.querySelector(`[data-rg="${G.id}"]`)); }
-    else first.insertAdjacentHTML("beforebegin", cov(G));
+    { const g = first.closest(".ckgrid"), lc = lastCov.get(g); if (lc) lc.insertAdjacentHTML("afterend", cov(G)); else g.insertAdjacentHTML("afterbegin", cov(G)); lastCov.set(g, g.querySelector(`[data-rg="${G.id}"]`)); } /* covers in RGRP order (route R3 too) */
     G.k.forEach(([x]) => [x, PAIR[x]].forEach(y => { const b = y && CK.querySelector(`[data-check="${y}"]`); if (b) b.classList.add("rgsub"); })); });
   const RANK = { r: 4, a: 3, i: 2, g: 1, n: 0 }, dot1 = x => { const d = CK.querySelector(`[data-check="${x}"] .dot`), m = d && /\bdot\s+(\w)\b/.exec(d.className); return m ? m[1] : d && /\bld\b/.test(d.className) ? "ld" : ""; },
     dotOf = x => { const a = dot1(x), p = PAIR[x] && !tileOff(PAIR[x]) ? dot1(PAIR[x]) : ""; return (RANK[p] ?? -1) > (RANK[a] ?? -1) ? p : a; };
@@ -7585,7 +7582,8 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
 WX_KEYS.push("rad", "wxa", ...RKEYS);
 const card = (kick, body) => `<div class="card"><div class="kick">${esc(kick)}</div>${body}</div>`;
 const tripTitle = () => [TR.dep, TR.dest].filter(Boolean).join(" → ") + (TR.alt ? ` · alternate ${TR.alt}` : "") + (TR.alt2 ? `, ${TR.alt2}` : "");
-RKEYS.forEach(k => { CHECKS[k] = () => { setTimeout(() => routeOpen(k), 0); return card(`ROUTE · ${tripTitle()}`, `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(NEWT[k][0])}</h2><div id="rtbox"><p class="meta">Loading…</p></div>`); }; });
+RKEYS.forEach(k => { CHECKS[k] = () => { setTimeout(() => routeOpen(k), 0); const p = typeof PAIR !== "undefined" && PAIR[k] && RKEYS.includes(PAIR[k]) && !tileOff(PAIR[k]) ? PAIR[k] : null;
+  return card(`ROUTE · ${tripTitle()}`, `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(NEWT[k][0])}</h2><div id="rtbox"><p class="meta">Loading…</p></div>`) + (p ? `<div class="pair2"><div class="card"><div class="kick">${esc(NEWT[p][0].toUpperCase())}</div><div id="rtbox2" data-k="${p}"><p class="meta">Loading…</p></div></div></div>` : ""); }; });
 
 
 // ============================== Flight Planner (route tile rfp; Steven picked layout P1, Dec 2026) ==============================
@@ -7947,7 +7945,9 @@ function tankCover(R) { let S = {}; try { S = JSON.parse(localStorage.getItem(TK
   rtAns("rtk", { t: "", c: ok ? "g" : "i", h: sunb(`<span class="chip ${ok ? "g" : "i"}">${ok ? "Worth carrying" : "Not worth carrying"}</span>`, `Break-even at ${esc(R.dest.id)}: $${be.toFixed(2)}/gal`, `Your prices: $${(+pd).toFixed(2)} here, $${(+pa).toFixed(2)} there · ${durTxt(R.ete)} flight`) }); }
 async function routeOpen(k) { const R = RT, b = box(); if (!b) return;
   if (!R) { b.innerHTML = SB("n", "ENTER A DESTINATION", "Type a departure and a destination above to see the route checks."); return; }
-  try { await ({ rfp: openPlan, rtk: openTank, rmap: openMap, rhz: openHz, rwd: openWind, rci: openClouds, rua: openUA, rmea: openMea, retp: openEtp, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun })[k](R, b); }
+  const OPN = { rfp: openPlan, rtk: openTank, rmap: openMap, rhz: openHz, rwd: openWind, rci: openClouds, rua: openUA, rmea: openMea, retp: openEtp, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun };
+  const b2 = document.getElementById("rtbox2"); if (b2 && OPN[b2.dataset.k]) Promise.resolve().then(() => OPN[b2.dataset.k](R, b2)).catch(e => { if (b2.isConnected) b2.innerHTML = SB("n", "DIDN'T LOAD", "Part of the data for this check didn't load. Try again in a moment."); console.warn(e); });
+  try { await OPN[k](R, b); }
   catch (e) { if (box()) box().innerHTML = SB("n", "DIDN'T LOAD", "Part of the data for this check didn't load. Try again in a moment.") ; console.warn(e); } }
 
 // ---- MEA & Center (Steven 2026-12-10, picked M1 + M3 + C1 + M4 + C2): airway MEA/MOCA steps, terrain, likely Center frequency by altitude ----
@@ -8003,7 +8003,7 @@ const meaHead = (R, M) => { if (!M.hi) return { lv: "n", t: "No MEA or terrain d
 function meaCover(R) { meaData(R).then(M => { if (!live(R)) return; const h = meaHead(R, M), c0 = M.C[0], c1 = M.C[1];
     rtAns("rmea", { t: "", c: h.lv, h: sunb(`<span class="chip ${h.lv === "n" ? "n" : h.lv}">${esc(h.t)}</span>`, c0 ? `Likely ${esc(c0.nm)} Center ${esc(c0.f)}${c1 ? ` → ${esc(c1.nm)} ${esc(c1.f)}` : ""}${M.C.length > 2 ? ` +${M.C.length - 2}` : ""}` : (TR.rs ? "" : "Direct route: add your route for airway MEAs")) }); })
   .catch(() => { if (live(R)) rtAns("rmea", { t: "Didn't load · tap for details", c: "n" }); }); }
-async function openMea(R, b) { b.innerHTML = `<p class="meta">Reading airways, terrain and Center sites…</p>`; const M = await meaData(R); if (box() !== b) return; const h = meaHead(R, M);
+async function openMea(R, b) { b.innerHTML = `<p class="meta">Reading airways, terrain and Center sites…</p>`; const M = await meaData(R); if (!b.isConnected) return; const h = meaHead(R, M);
   b.innerHTML = SB(h.lv === "n" ? "n" : h.lv, esc(h.t.toUpperCase()), `${M.G ? "" : "Airway and Center data aren't in this data build yet (the daily job adds enroute.js). "}${M.bad.length ? `Not found: ${esc(M.bad.join(", "))}. ` : ""}${fmt(Math.round(M.dist))} NM along this route.`)
     + `<div class="row" style="gap:6px;margin:8px 0;align-items:center"><label class="f" style="flex:1;min-width:220px">Your route (from your flight plan)<input id="mears" value="${esc(TR.rs || "")}" placeholder="like KAPA V81 FQF V81 ALS V611 TAS KSAF, or blank for direct" style="width:100%"></label><button type="button" class="tmb" id="measet">Use this route</button></div>`
     + meaSvg(R, M) + `<div class="legend" style="display:flex;flex-wrap:wrap;gap:12px;font-size:0.75rem"><span><i style="display:inline-block;width:18px;border-top:3px solid #1e5fb3;vertical-align:middle"></i> MEA</span><span><i style="display:inline-block;width:18px;border-top:2px dashed #1e5fb3;vertical-align:middle"></i> MOCA</span><span><i style="display:inline-block;width:18px;border-top:2px dashed #d9822b;vertical-align:middle"></i> Terrain on the line +2,000 (unofficial)</span><span><i style="display:inline-block;width:18px;border-top:3px solid #14324f;vertical-align:middle"></i> You</span></div>`
@@ -8091,7 +8091,7 @@ function etpSvg(E) { const W = 720, X = d => 70 + d / (E.D || 1) * 580; let g = 
   [[0, E.a.id], [E.D, E.b.id]].forEach(([d, id]) => g += `<circle cx="${X(d)}" cy="84" r="7" fill="#14324f"/><text x="${X(d)}" y="108" font-size="12.5" font-weight="800" text-anchor="middle" fill="#14324f">${esc(id)}</text>`);
   return g + `<g id="etpsl"></g></svg>`; }
 const etpM = m => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")}`;
-async function openEtp(R, b, aId, bId) { b.innerHTML = `<p class="meta">Working out the equal time points (winds aloft at each altitude)…</p>`; const E = await etpData(R, aId, bId); if (box() !== b) return; const opt = sel => E.all.map(x => `<option${x.id === sel ? " selected" : ""}>${esc(x.id)}</option>`).join("");
+async function openEtp(R, b, aId, bId) { b.innerHTML = `<p class="meta">Working out the equal time points (winds aloft at each altitude)…</p>`; const E = await etpData(R, aId, bId); if (!b.isConnected) return; const opt = sel => E.all.map(x => `<option${x.id === sel ? " selected" : ""}>${esc(x.id)}</option>`).join("");
   b.innerHTML = `<div class="row" style="gap:8px;align-items:center;margin-bottom:8px"><label>From <select id="etpa">${opt(E.a.id)}</select></label><label>To <select id="etpb">${opt(E.b.id)}</select></label><span class="meta">Auto: the airports on each side of the ${E.O && E.O.sB ? "overwater stretch" : "longest stretch with no divert airport"}. ${fmt(Math.round(E.D))} NM, course ${z3(E.crs)}° true.</span></div>`
     + etpSvg(E) + `<table class="tpt" style="margin-top:8px"><thead><tr><th>Case</th><th>ETP</th><th>Time to either</th><th>Fuel to either</th></tr></thead><tbody>${E.C.map(c => `<tr><td><b style="color:${c.col}">${c.n}</b><div class="meta">${esc(flLbl(c.fl))} · TAS ${fmt(c.tas)}${c.w ? ` · wind ${esc(KTW(c.w[0], c.w[1]))} → ${c.hw >= 0 ? "head" : "tail"} ${fmt(Math.abs(Math.round(c.hw)))} kt toward ${esc(E.b.id)}` : " · no wind data"}${c.asm ? ` · <b>assumed: set yours in Customize › Trip and planning</b>` : ""}</div></td><td>${fmt(Math.round(c.d))} NM from ${esc(E.a.id)} · ${fmt(Math.round(E.D - c.d))} from ${esc(E.b.id)}</td><td>${etpM(c.mn)}</td><td>${c.fuel ? fmt(Math.round(c.fuel / 10) * 10) + " lb" : `<span class="meta">set a burn in Customize</span>`}</td></tr>`).join("")}</tbody></table>`
     + `<div style="margin-top:10px"><div class="xpk">WHAT IF IT HAPPENS HERE</div><input type="range" id="etpr" min="0" max="${Math.round(E.D)}" value="${Math.round(E.C[0].d)}" style="width:100%"><div id="etpo" style="font-weight:700;color:var(--navy)"></div></div>`
@@ -8101,7 +8101,7 @@ async function openEtp(R, b, aId, bId) { b.innerHTML = `<p class="meta">Working 
   const re = () => openEtp(R, b, b.querySelector("#etpa").value, b.querySelector("#etpb").value); b.querySelector("#etpa").addEventListener("change", re); b.querySelector("#etpb").addEventListener("change", re); }
 function etpCover(R) { etpData(R).then(E => { if (!live(R)) return; const c = E.C[0]; rtAns("retp", { t: "", c: "g", h: sunb(`<span class="chip g">ETP ${esc(E.a.id)}–${esc(E.b.id)}</span>`, `${fmt(Math.round(c.d))} NM from ${esc(E.a.id)} · ${etpM(c.mn)} to either`, `1 engine ${fmt(Math.round(E.C[1].d))} NM · depressurized ${fmt(Math.round(E.C[2].d))} NM`) }); }).catch(() => { if (live(R)) rtAns("retp", { t: "Didn't load · tap for details", c: "n" }); }); }
 window.etpGet = () => ETPV;
-async function openHz(R, b) { b.innerHTML = `<p class="meta">Checking SIGMETs, G-AIRMETs, PIREPs and TFRs along the route…</p>`; const Z = await routeHazards(R); if (box() !== b) return;
+async function openHz(R, b) { b.innerHTML = `<p class="meta">Checking SIGMETs, G-AIRMETs, PIREPs and TFRs along the route…</p>`; const Z = await routeHazards(R); if (!b.isConnected) return;
   const H = Z.H, top = H.find(h => h.lv === "r") || H[0];
   b.innerHTML = (top ? SB(top.lv === "r" ? "r" : "a", `${H.length} NEAR THE ROUTE · FIRST: ${esc(top.t.toUpperCase())}`, `${esc(top.t)} at ${fmt(top.at)} NM from ${esc(R.dep.id)}, about ${hhmm(R.at(top.at))}. ${esc(top.sub || "")}`) : SB("g", "NOTHING WITHIN 50 NM OF THE ROUTE", "No SIGMETs, G-AIRMETs (at your time), moderate or worse PIREPs, or TFRs found near the great-circle line."))
     + aw + (Z.errs.length ? `<div class="cap" style="color:#8a4f0d">Not checked: ${esc(Z.errs.join(", "))}.</div>` : "")
@@ -8110,7 +8110,7 @@ async function openHz(R, b) { b.innerHTML = `<p class="meta">Checking SIGMETs, G
     + capNote(["The route is the great circle from departure to destination. Your actual route will differ, so check a band wider than this.", "SIGMETs: NWS (api.weather.gov), kept when the area comes within 50 NM of the line. G-AIRMETs: the snapshot closest to when you pass that point. PIREPs: moderate or worse in the last 3 hours, within 50 NM. TFRs: within 25 NM; most are far below cruise, so read the NOTAM.", "Times assume a constant ground speed from the winds at cruise."]);
   b.querySelector("[data-open]").addEventListener("click", () => toggleCheck("rmap")); }
 
-async function openWind(R, b) { b.innerHTML = `<p class="meta">Loading winds aloft along the route…</p>`; const [W, U] = await Promise.all([routeWinds(R), routeUA(R).catch(() => null)]); if (box() !== b) return;
+async function openWind(R, b) { b.innerHTML = `<p class="meta">Loading winds aloft along the route…</p>`; const [W, U] = await Promise.all([routeWinds(R), routeUA(R).catch(() => null)]); if (!b.isConnected) return;
   const col = c => c == null ? "#b8c1ca" : c <= -80 ? "#b3261e" : c <= -50 ? "#d9534f" : c < -20 ? "#e8857c" : c < 0 ? "#f0b4ad" : c < 30 ? "#7cc49a" : "#2f9e64";
   b.innerHTML = SB(W.avg < -60 ? "a" : "i", `${W.avg >= 0 ? Math.round(W.avg) + " KT TAILWIND" : Math.round(-W.avg) + " KT HEADWIND"} ON AVERAGE AT ${flLbl(R.fl)}`, `Temperature ISA ${W.isa >= 0 ? "+" : "−"}${Math.abs(W.isa).toFixed(0)}°C on average. Worst: ${Math.round(Math.abs(W.worst.comp))} kt ${W.worst.comp < 0 ? "headwind" : "tailwind"} near ${fmt(W.worst.along)} NM. Ground speed about ${fmt(R.gs)} kt at ${R.p.tas} KTAS.`)
     + `<div class="tpwb">${W.rows.map(r => `<i style="background:${col(r.comp)}" title="${fmt(r.along)} NM">${r.comp == null ? "?" : (r.comp > 0 ? "+" : "") + Math.round(r.comp)}</i>`).join("")}</div><div class="meta" style="display:flex;justify-content:space-between"><span>${esc(R.dep.id)}</span><span>wind component along the route, kt (+ tailwind)</span><span>${esc(R.dest.id)}</span></div>`
@@ -8180,7 +8180,7 @@ function profCover(R) { routeProfile(R).then(F => { if (!live(R)) return; const 
     const ch = `<span class="chip ${iceC}">${S.ice.v === -1 ? "Icing possible" : S.ice.v ? ICEN[S.ice.v] + " icing" : "No icing on path"}</span>${S.turb ? ` <span class="chip ${tuC}">${S.turb.v ? TURN[S.turb.v] + " turb" : "Smooth"}</span>` : ""}`;
     rtAns("rci", { t: "", c: iceC === "r" || tuC === "r" ? "r" : iceC === "a" || tuC === "a" ? "a" : "g", h: sunb(ch, S.fz ? `0°C at ${fmt(Math.round(S.fz[0] / 500) * 500)}${S.fz[1] - S.fz[0] > 1000 ? "–" + fmt(Math.round(S.fz[1] / 500) * 500) : ""} ft` : "", S.cl ? `In cloud between about ${fmt(Math.round(S.cl[0] / 1000) * 1000)} and ${fmt(Math.round(S.cl[1] / 1000) * 1000)} ft` : "Mostly clear of cloud on the path") }); })
   .catch(() => { if (live(R)) rtAns("rci", { t: "Didn't load · tap for details", c: "n" }); }); }
-async function openClouds(R, b) { b.innerHTML = `<p class="meta">Loading clouds, freezing level, icing and turbulence along the route…</p>`; const F = await routeProfile(R); if (box() !== b) return; const S = profSum(R, F);
+async function openClouds(R, b) { b.innerHTML = `<p class="meta">Loading clouds, freezing level, icing and turbulence along the route…</p>`; const F = await routeProfile(R); if (!b.isConnected) return; const S = profSum(R, F);
   const lv = S.ice.v >= 3 || (S.turb && S.turb.v >= 3) ? "r" : S.ice.v >= 2 || S.ice.v === -1 || (S.turb && S.turb.v >= 2) ? "a" : "g";
   const head = [S.ice.v === -1 ? `Icing possible near ${fmt(S.ice.at.along)} NM (in cloud, ${Math.round(S.ice.at.tc)}°C)` : S.ice.v ? `${ICEN[S.ice.v]} icing on the path near ${fmt(S.ice.at.along)} NM` : "No icing on the path", S.turb ? (S.turb.v ? `${TURN[S.turb.v].toLowerCase()} turbulence near ${fmt(S.turb.at.along)} NM` : "smooth") : ""].filter(Boolean).join(" · ");
   b.innerHTML = SB(lv, esc(head.toUpperCase()), `${S.fz ? `Freezing level ${fmt(Math.round(S.fz[0] / 500) * 500)}${S.fz[1] - S.fz[0] > 1000 ? " to " + fmt(Math.round(S.fz[1] / 500) * 500) : ""} ft. ` : ""}${S.cl ? `In cloud between about ${fmt(Math.round(S.cl[0] / 1000) * 1000)} and ${fmt(Math.round(S.cl[1] / 1000) * 1000)} ft on the climb, cruise or descent.` : "Mostly clear of cloud on the path."}`)
@@ -8289,7 +8289,7 @@ function uaRead(R, U, k) { const p = U.P[k], q = uaAt(p, p.alt), m = p.mw; if (!
   return `<b>${fmt(p.along)} NM · ${hhmm(p.t)}</b> · ${p.alt >= 18000 ? flOf(p.alt) : fmt(Math.round(p.alt / 100) * 100) + " ft"}: wind ${KTW(q.dir, q.spd, null, 1)} (${uaHw(q.comp)}) · ISA ${uaSg(q.isa)}°C (${Math.round(q.t)}°C)`
     + (p.tp != null ? ` · tropopause ${flOf(p.tp)}${p.tpE ? " est." : ""} (${p.tp >= p.alt ? fmt(Math.round((p.tp - p.alt) / 100) * 100) + " ft above you" : fmt(Math.round((p.alt - p.tp) / 100) * 100) + " ft below you"})` : "")
     + ` · shear ${q.vs.toFixed(1)} kt/1,000 ft${m ? ` · max wind ${Math.round(m.s)} kt ${flOf(m.h)}` : ""}${p.et && p.et >= 15000 ? ` · echo top ${flOf(p.et)}` : ""}`; }
-async function openUA(R, b) { b.innerHTML = `<p class="meta">Loading the upper air along the route…</p>`; const U = await routeUA(R); if (box() !== b) return; const S = uaSum(R, U), j = S.jet;
+async function openUA(R, b) { b.innerHTML = `<p class="meta">Loading the upper air along the route…</p>`; const U = await routeUA(R); if (!b.isConnected) return; const S = uaSum(R, U), j = S.jet;
   const lv = S.mt && S.mt.et >= S.top - 5000 ? "r" : S.cat.length ? "a" : "i";
   const head = S.mar == null ? "TROPOPAUSE UNKNOWN" : S.mar >= 0 ? `${fmt(Math.round(S.mar / 100) * 100)} FT UNDER THE TROPOPAUSE AT ${flLbl(R.fl)}` : `ABOVE THE TROPOPAUSE FOR ${Math.round(S.strat * 100)}% OF CRUISE AT ${flLbl(R.fl)}`;
   const tasI = R.p.tas, mach = tasI / (38.967854 * Math.sqrt(isaFt(U.top) + 273.15)), tasA = mach * 38.967854 * Math.sqrt(S.T + 273.15);
@@ -8336,7 +8336,7 @@ function openDtf(R, b) { const p = R.p, f = R.ete * p.burn, L = R.alts.map(a => 
     + `<div class="meta">${esc(p.ac)} numbers: ${p.tas} KTAS${p.own.tas ? "" : " (typical)"}, ${fmt(p.burn)} lb/h${p.own.burn ? "" : " (typical)"}. Set your own in Customize › Trip and planning.</div>` + aw
     + capNote(["Distance is the great circle; airways and SIDs/STARs add distance.", "Time uses one average ground speed: true airspeed plus the average wind component at cruise. No climb, descent, taxi or holding allowance.", "Fuel is time × one burn rate. The 45-minute reserve is the §91.167 IFR reserve at normal cruise. Use your flight planning service or AFM for real numbers."]); }
 
-async function openAlt(R, b) { b.innerHTML = `<p class="meta">Reading the TAFs…</p>`; R.AC = null; const A = await altCheck(R); if (box() !== b) return;
+async function openAlt(R, b) { b.innerHTML = `<p class="meta">Reading the TAFs…</p>`; R.AC = null; const A = await altCheck(R); if (!b.isConnected) return;
   const req = A.req == null ? SB("n", "DESTINATION FORECAST NOT FOUND", esc(A.why)) : A.req ? SB("a", `ALTERNATE REQUIRED AT ${esc(R.dest.id)}`, `${esc(A.why)} §91.169: needed unless, from 1 hour before to 1 hour after arrival, the ceiling is at least 2,000 ft and visibility at least 3 SM.`) : SB("g", `ALTERNATE NOT REQUIRED AT ${esc(R.dest.id)}`, `${esc(A.why)} That meets 2,000 ft and 3 SM (the 1-2-3 rule). You can still file one.`);
   const rows = A.alts.map(a => `<tr><td><b>${esc(a.r.id)}</b><div class="meta">${fmt(a.r.leg)} NM from ${esc(R.dest.id)} · ETA ${hhmm(a.r.eta)}</div></td><td>${a.m.none ? `<span class="chip a">No approach</span><div class="meta">needs basic VFR from the MEA (§91.169(c)(2))</div>` : a.m.na ? `<span class="chip r">NA</span>` : `<span class="chip ${a.m.std ? "g" : "a"}">${esc(a.m.kind || "")} ${esc(a.m.txt || "")}</span>${a.m.world ? `<div class="meta">outside the U.S.</div>` : `<div class="meta">${esc(a.m.app ? apShort(a.m.app) + " " + ((a.m.app.match(/RWY\s+(\S+)/i) || [])[1] || "") : "")} · Cat ${PCAT()}</div>`}`}${a.cond ? `<div class="meta" style="color:#8a4f0d">${a.cond.map(c => esc(c.t)).join("<br>")}</div>` : ""}</td>
     <td>${!a.w ? `<span class="chip n">no TAF</span>` : a.w.out ? `<span class="chip n">past the TAF</span>` : a.ok == null ? `${catChip(a.w.c)}<div class="meta">${esc(wxLine(a.w.st))}</div>` : `<span class="chip ${a.ok ? (a.wok ? "g" : "a") : "r"}">${a.ok ? (a.wok ? "Meets" : "Meets, TEMPO below") : "Below"}</span><div class="meta">${esc(wxLine(a.w.st))}</div>`}</td></tr>`).join("");
@@ -8347,7 +8347,7 @@ async function openAlt(R, b) { b.innerHTML = `<p class="meta">Reading the TAFs�
   const u = b.querySelector("[data-useal]"); if (u) u.addEventListener("click", e => { e.preventDefault(); useAlt(u.dataset.useal); }); }
 function useAlt(id) { const k = !TR.alt ? "alt" : !TR.alt2 ? "alt2" : "alt"; inp(k).value = id; if (k === "alt2") inp("a2row").hidden = false; commit(k); }
 
-async function openDiv(R, b) { await needTS(); if (box() !== b) return; const L = routeDiv(R), TG = !!window.G5T, SG = !!window.G5K;
+async function openDiv(R, b) { await needTS(); if (!b.isConnected) return; const L = routeDiv(R), TG = !!window.G5T, SG = !!window.G5K;
   b.innerHTML = SB(L.length >= 3 ? "g" : "a", `${L.length} DIVERSION AIRPORT${L.length === 1 ? "" : "S"} WITHIN ${+PREF.divW || 50} NM OF THE ROUTE`, `Paved runway ${fmt(+PREF.divRw || 5000)} ft or longer, an instrument approach${NOAC ? "" : `, and weight bearing that takes the ${esc(M.name)} at MLW`}. The best one in each 60 NM stretch.`) + aw
     + `<div id="divmap" style="margin-top:8px"></div>` + (TG ? medLine() + `<div class="trsrt">Sort <button type="button" class="on" data-trsrt="al">Along route</button><button type="button" data-trsrt="tr">Medical</button></div>` : "")
     + `<table class="tpt dvt" style="margin-top:8px"><thead><tr><th>Airport</th><th>Along / off route</th><th>Longest runway</th><th>Now</th>${TG || SG ? `<th>Nearest ${TG ? "trauma" : ""}${TG && SG ? " / " : ""}${SG ? "stroke" : ""} center</th>` : ""}</tr></thead><tbody>${L.map(a => { const T = TG ? trNear(a.c, 40, 1)[0] : null; return `<tr data-go="${esc(a.id)}" data-al="${Math.round(a.along)}" data-tr="${T ? (T.h[2] === 1 ? 0 : 1000) + Math.round(T.d) : 9999}"><td><b>${esc(a.id)}</b><div class="meta">${esc(a.A.n)}, ${esc(a.A.s)}</div>${a.world ? `<span class="chip n">outside the U.S. · approach and pavement unknown</span>` : ""}</td><td>${fmt(a.along)} NM · ${fmt(a.off)} NM ${a.side === "L" ? "left" : "right"}</td><td>${fmt(a.len)} ft</td><td data-wx="${esc(a.id)}"><span class="meta">…</span></td>${TG || SG ? `<td>${TG ? (T ? `<b class="${T.h[2] === 1 ? "l1" : "l2"}" style="font-size:0.75rem">${trLv(T.h)}</b> ${fmt(Math.max(1, Math.round(T.d)))} NM<div class="meta">${esc(T.h[4])}, ${esc(T.h[5])}</div>` : `<span class="meta">no trauma center within 40 NM</span>`) : ""}${SG ? stCell(a.c) : ""}</td>` : ""}</tr>`; }).join("")}</tbody></table>`
@@ -8376,7 +8376,7 @@ const await_ = p => p.catch(() => ({}));
 async function openCmp(R, b) { const L = [["DEP", R.dep, R.etd], ["DEST", R.dest, R.eta], ...R.alts.map((a, i) => [i ? "ALT 2" : "ALT", a, a.eta])];
   b.innerHTML = `<p class="meta">Loading each airport…</p>`; const tmo = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]); try { await tmo(needM(), 8000); } catch (e) {}
   const D0 = await Promise.all(L.map(async ([s, r, t]) => { const o = { s, r, t }; try { const H = hasHelper() ? await metarsFor([r.id]) : {}; if (H[r.id] && H[r.id].g) o.g = H[r.id].g; else { o.m = await tmo(metGet(r.A), 8000); o.g = o.m && o.m.now && o.m.now.g; } } catch (e) {} o.w = tafAt(await tmo(tafOne(r), 9000).catch(() => null), t);
-    if (r.us) { const x = X(r.lid); o.lm = landMins(r.lid); o.am = altMins(r.lid); o.wb = wbAnswer(r.A); o.tw = towerText(x); try { o.q = quickAnswers(r.A, r.lid); } catch (e) {} } return o; })); if (box() !== b) return;
+    if (r.us) { const x = X(r.lid); o.lm = landMins(r.lid); o.am = altMins(r.lid); o.wb = wbAnswer(r.A); o.tw = towerText(x); try { o.q = quickAnswers(r.A, r.lid); } catch (e) {} } return o; })); if (!b.isConnected) return;
   const cell = f => D0.map(o => `<td>${f(o)}</td>`).join("");
   const row = (n, f) => `<tr><td><b>${n}</b></td>${cell(f)}</tr>`;
   b.innerHTML = `<div style="overflow-x:auto"><table class="tpt"><thead><tr><th></th>${D0.map(o => `<th>${o.s} <b style="color:#fff;font-size:0.8125rem">${esc(o.r.id)}</b><div style="font-weight:600">${hhmm(o.t)}</div></th>`).join("")}</tr></thead><tbody>`
@@ -8392,7 +8392,7 @@ async function openCmp(R, b) { const L = [["DEP", R.dep, R.etd], ["DEST", R.dest
     + `</tbody></table></div>` + `<div class="meta" style="margin-top:6px">Tap a tab above (DEP, DEST, ALT) to open every check for that airport.</div>` + aw; }
 
 async function openTimes(R, b) { b.innerHTML = `<p class="meta">Reading the TAFs…</p>`; const L = [["DEP", R.dep, R.etd, "departure"], ["DEST", R.dest, R.eta, "arrival"], ...R.alts.map((a, i) => [i ? "ALT 2" : "ALT", a, a.eta, "arrival if you go on to the alternate"])];
-  const T = await Promise.all(L.map(([, r]) => tafOne(r).catch(() => null))); if (box() !== b) return;
+  const T = await Promise.all(L.map(([, r]) => tafOne(r).catch(() => null))); if (!b.isConnected) return;
   b.innerHTML = `<table class="tpt"><thead><tr><th>Airport</th><th>Your time</th><th>Prevailing</th><th>TEMPO / PROB</th></tr></thead><tbody>${L.map(([s, r, t, n], i) => { const w = tafAt(T[i], t);
       return `<tr><td>${s} <b>${esc(r.id)}</b></td><td>${hhmm(t)}<div class="meta">${n}</div></td><td>${!w ? `<span class="meta">no TAF${r.us ? "" : " (U.S. TAFs need the helper elsewhere)"}</span>` : w.out ? `<span class="meta">outside the TAF period</span>` : `${catChip(w.c)}<div class="meta">${esc(wxLine(w.st))}</div>`}</td><td>${w && !w.out && w.tk ? `<span class="chip a">${esc(w.tk)} ${catName(w.wc)}</span><div class="meta">${visTxt(w.wvis)} · ${ceilTxt(w.wceil)}</div>` : `<span class="meta">none</span>`}</td></tr>`; }).join("")}</tbody></table>`
     + `<div class="meta" style="margin-top:6px">Times from the trip bar's departure time${parseEtd(TR.etd) ? "" : " (now)"} and the estimated time en route.</div>`
@@ -13841,7 +13841,7 @@ html body .tqi>summary.xt>.xtab{position:absolute!important;left:50%!important;b
 <script>
 // Badges (Steven, 2026-12-11): NOTAM filtering = "Experimental" (static .xpb in the NOTAM code + XN), flight planning = "In development" (this list). Same purple.
 // One list here; the observer re-adds badges when a part redraws.
-(() => { const XT = ["pbb", "rmea", "retp", "ral", "rdv"], XN = ["txc"], XG = ["rg3", "rg4", "rg5"],
+(() => { const XT = ["pbb", "rmea", "retp", "ral", "rdv"], XN = ["txc"], XG = ["rg2", "rg3"],
     SPOTS = [".lrc .lrk", "#tplk .rqft", ".ralk", "#rpo .dgph > b"], B = '<span class="xpb xpa">In development</span>';
   const add = (el, where) => { if (!el || el.querySelector(":scope > .xpb")) return; el.insertAdjacentHTML(where, where === "afterbegin" ? B + " " : " " + B); };
   const run = () => { q = 0;
