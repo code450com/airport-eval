@@ -1199,7 +1199,7 @@ const yMax = (n, p, s) => { if (!ACRY) return undefined; const w = inv(YW, ACRY[
 
 const fmt = n => Math.round(n).toLocaleString("en-US");
 // ---- personal settings from the Customize panel, saved in this browser only (localStorage "prefs") ----
-const PREF_KEY = "prefs", PREF_DEF = { ac: "", home: "", tz: "local", len: "ft", alt: "inhg", xw: null, tw: null, rwmin: null, cat: "C", view: "std", layout: "grid", fmm: "dec", fmt: "dec", fmn: "dec" };
+const PREF_KEY = "prefs", PREF_DEF = { aud: "off", ac: "", home: "", tz: "local", len: "ft", alt: "inhg", xw: null, tw: null, rwmin: null, cat: "C", view: "std", layout: "grid", fmm: "dec", fmt: "dec", fmn: "dec" };
 let PREF = (() => { try { const v = JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); return { ...PREF_DEF, ...(v && typeof v === "object" ? v : {}) }; } catch (e) { return { ...PREF_DEF }; } })();
 function prefSave() { try { localStorage.setItem(PREF_KEY, JSON.stringify(PREF)); } catch (e) {} if (window.profSync) window.profSync(); }
 const PCAT = () => (/^[ABCD]$/.test(PREF.cat) ? PREF.cat : "C");
@@ -12465,7 +12465,8 @@ function auEar(t) {
   return t.replace(/;\s*/g, ". ").replace(/\s+/g, " ").replace(/,(\s*,)+/g, ",").replace(/,\s*([.;:!?)]|$)/g, "$1").replace(/(^|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase()).trim(); }
 window.auEar = auEar; window.tlSen = tlSen; // for checks from the console
 // the bar at the top of a briefing; it reads the briefing it sits on, from the page itself
-function auBar(B) { if (!AU_SS) return ""; const k = "b" + (B.iss || B.at || 0);
+// Customize › Trip briefing › Read aloud: off unless turned on (Steven 2026-12-13)
+function auBar(B) { if (!AU_SS || PREF.aud !== "on") return ""; const k = "b" + (B.iss || B.at || 0);
   Promise.resolve().then(auDraw);
   return `<div class="aup" data-aup="${esc(k)}" data-n="${esc(B.n || "Briefing")}" data-iss="${esc(String(B.iss || ""))}" data-sum="${esc(tlSum(B))}"><button type="button" class="aub" data-au="prev" aria-label="Previous sentence">${AU_IC.prev}</button><button type="button" class="aub pl" data-au="play" aria-label="Listen to this briefing">${AU_IC.play}</button><button type="button" class="aub" data-au="next" aria-label="Next sentence">${AU_IC.next}</button><button type="button" class="aur" data-au="rate" aria-label="Speed">${AU.rate}×</button><span class="aut">Listen</span><span class="aupg"><i></i></span><span class="auw"><span class="auc"></span><select data-au="voice" aria-label="Voice" hidden></select></span></div>`; }
 function auUnits(box) { const bar = box.querySelector("[data-aup]"), L = [], top = auApt(TR.dep) || TR.dep, to = auApt(TR.dest) || TR.dest, iss = +bar.dataset.iss;
@@ -12670,7 +12671,7 @@ function tlSchInput(L, t) { L = L.map(x => ({ ...x }));
 const tlCur = () => { const T = tlGet(); return (T && T.sched) || TLV.pend || tlSlots(); };
 function tlCurPut(L) { tlSort(L); const T = tlGet(); if (T) { T.sched = L; tlPut(T); } else TLV.pend = L; }
 function tlSchHtml() { const own = !!((tlGet() || {}).sched || TLV.pend);
-  return `<div class="tlsh"><b>THIS TRIP'S BRIEFINGS</b><span class="meta">${own ? "Changed for this trip" : "Your defaults"} · defaults are in Customize › Default briefing times</span><button type="button" class="tlsd" data-tsdone>Done</button></div>` + tlSchRows(tlCur(), tlPrev(), "trip"); }
+  return `<div class="tlsh"><b>THIS TRIP'S BRIEFINGS</b><span class="meta">${own ? "Changed for this trip" : "Your defaults"} · defaults are in Customize › Trip briefing</span><button type="button" class="tlsd" data-tsdone>Done</button></div>` + tlSchRows(tlCur(), tlPrev(), "trip"); }
 function tlSchToggle(on) { const el = inp("tbr"), sh = el && el.querySelector(".tlsch"); if (!sh) return; on = on == null ? sh.hidden : on; el.querySelectorAll("[data-tb=sch]").forEach(b => b.classList.toggle("on", on));
   if (on) { sh.innerHTML = tlSchHtml(); sh.hidden = false; sh.style.height = "0px"; tlGlide(sh, 1); } else { tlGlide(sh, 0); setTimeout(() => { if (sh.style.height === "0px") sh.hidden = true; }, (MD || 300) + 60); } }
 function tlSchAfter(redraw) { const sh = inp("tbr") && inp("tbr").querySelector(".tlsch");
@@ -12683,9 +12684,9 @@ function tlSchClick(b) {
   const L = tlSchEdit(tlCur(), b); if (L) { tlCurPut(L); tlSchAfter(1); } }
 document.addEventListener("change", e => { const t = e.target; if (!t.closest || !t.closest("#tp-tbr .tlsch")) return; const L = tlSchInput(tlCur(), t); if (L) { tlCurPut(L); tlSchAfter(t.dataset.tsv != null); } });
 // Customize › Default briefing times (your defaults for new trips)
-CFG_SECTIONS.push({ id: "tbs", title: "Default briefing times",
-  html: () => `<div class="meta" style="margin-bottom:8px">When each scheduled trip briefing is written: a time before or after ETD or ETA. New trips start with these. You can still change one trip from its briefing (Schedule).</div><div class="tlsch tlschc" data-tbsbox>${tlSchRows(tlSlots(), null, "def")}</div>`,
-  wire: P => { if (!P) return; const box = P.querySelector("[data-tbsbox]"), redo = () => { box.innerHTML = tlSchRows(tlSlots(), null, "def"); if (window.PUREADY) puSyncSoon(); try { if (inp("tbr") && !tlGet()) tlStartDraw(); } catch (e) {} };
+CFG_SECTIONS.push({ id: "tbs", title: "Trip briefing",
+  html: () => cfgRow("Read aloud", cfgSeg("aud", [["off", "Off"], ["on", "On"]]), "A Listen bar on each briefing, in this device's own voice. Free, works offline.") + `<div class="cfgr" style="display:block"><b>Default briefing times</b></div><div class="meta" style="margin-bottom:8px">When each scheduled trip briefing is written: a time before or after ETD or ETA. New trips start with these. You can still change one trip from its briefing (Schedule).</div><div class="tlsch tlschc" data-tbsbox>${tlSchRows(tlSlots(), null, "def")}</div>`,
+  wire: P => { if (!P) return; cfgWireSeg(P, k => { if (k !== "aud") return; cfgNeedReload = false; try { if (PREF.aud !== "on") auStop(); tlDrawAll(); } catch (e) {} }); const box = P.querySelector("[data-tbsbox]"), redo = () => { box.innerHTML = tlSchRows(tlSlots(), null, "def"); if (window.PUREADY) puSyncSoon(); try { if (inp("tbr") && !tlGet()) tlStartDraw(); } catch (e) {} };
     box.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; e.preventDefault(); if (b.dataset.tsreset != null) { tlSlotsPut(TL_DEF()); redo(); return; } const L = tlSchEdit(tlSlots(), b); if (L) { tlSlotsPut(tlSort(L)); redo(); } });
     box.addEventListener("change", e => { const L = tlSchInput(tlSlots(), e.target); if (L) { tlSlotsPut(tlSort(L)); if (e.target.dataset.tsv != null) redo(); } }); } });
 window.TLREADY = 1;
