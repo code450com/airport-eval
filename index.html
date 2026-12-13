@@ -6302,6 +6302,7 @@ const TINFO = {
   rcmp: { w: "Departure, destination and alternates side by side." },
   rtw: { w: "Each TAF read for your times.", s: "aviationweather.gov" },
   rsn: { w: "Your times against sunset and twilight.", s: "Computed from airport positions" },
+  rpg: { w: "WPC surface prog charts: fronts, pressure centers and forecast weather at 12, 24, 36 and 48 hours.", s: "NOAA Weather Prediction Center (wpc.ncep.noaa.gov)", l: "Big picture only. Not a weather briefing." },
   rad: { w: "Radar loop, last hour.", s: "Iowa Mesonet radar tiles (every 5 min)" },
   wxa: { w: "A written read of the week's weather.", s: "NWS forecast · the tool's rules of thumb", l: "Not an official briefing. Confidence drops each day out." },
   fal: { w: "Nearby airports you can file as an alternate, with weather.", s: "FAA NASR and d-TPP · TAFs", l: "Check the plate and your operating rules." },
@@ -6587,7 +6588,7 @@ const TJW = { met: "metar atis weather now wind crosswind ceiling visibility vre
   tal: "takeoff alternate", apa: "approaches ils rnav lpv loc vor gls minimums missed approach", app: "approach lights als lighting led efvs papi vasi reil", msa: "msa minimum safe altitude sector",
   alt: "alternate minimums", fal: "find an alternate divert diversion", twr: "tower hours", arf: "arff fire rescue index", cus: "customs cbp international", noi: "noise ppr curfew prior permission abatement",
   sr: "sunrise dawn", ss: "sunset dusk", mn: "moon phase moonrise moonset", wxa: "7-day weather analysis outlook", fc: "nws forecast 7-day", wnd: "wind 7-day", tsm: "thunderstorms storms lightning",
-  fog: "fog low visibility", spr: "temperature dewpoint spread", snw: "snow ice", low: "low temperature cold", frs: "frost", dei: "deice deicing anti-ice holdover", calc: "calculator", tim: "time zulu clock timers" };
+  fog: "fog low visibility", spr: "temperature dewpoint spread", snw: "snow ice", low: "low temperature cold", frs: "frost", dei: "deice deicing anti-ice holdover", calc: "calculator", tim: "time zulu clock timers", rpg: "prog charts surface prognostic fronts wpc forecast chart pressure" };
 function tjList() { const out = [], seen = new Set();
   document.querySelectorAll(".ckcat [data-check]").forEach(b => { const k = b.dataset.check; if (seen.has(k)) return; seen.add(k); const off = tileOff(k);
     const G = typeof rgOf === "function" ? rgOf(k) : null, cov = G && document.querySelector(`[data-rg="${G.id}"]`), el = cov || b; if (!el || (!off && el.offsetParent === null)) return;
@@ -6607,7 +6608,7 @@ function tjGo(k) { cfgClose(); const G = typeof rgOf === "function" ? rgOf(k) : 
     toggleCheck(k); setTimeout(ring, 650); }); }
 // ---- R1 route groups (Steven, 2026-12-10): 12 route tiles shown as 6 covers with tabs; the tiles themselves stay (Customize, Analysis, cockpit, briefing use them) ----
 // R3 (Steven 2026-12-13): route tiles in one row of three; merged chips (PAIR) open both parts, one under the other
-const RGRP = [{ id: "rg1", n: "Weather & Hazards", s: "Your times, hazard map, icing & turbulence", k: [["rtw", "Your times"], ["rmap", "Hazard map"], ["rci", "Icing & turbulence"]] },
+const RGRP = [{ id: "rg1", n: "Weather & Hazards", s: "Your times, hazard map, icing & turbulence, prog charts", k: [["rtw", "Your times"], ["rmap", "Hazard map"], ["rci", "Icing & turbulence"], ["rpg", "Prog charts"]] },
   { id: "rg2", n: "Fuel & Altitudes", s: "Fuel & winds, ETP, MEA & Center", k: [["rtf", "Fuel & winds"], ["retp", "ETP"], ["rmea", "MEA & Center"]] },
   { id: "rg3", n: "Alternates & Diversions", s: "Alternate check, diversions, compare", k: [["ral", "Alternate"], ["rdv", "Diversions"], ["rcmp", "Compare"]] }];
 // A1: airport tiles grouped the same way (cover in the section of the group's first tile)
@@ -6827,7 +6828,7 @@ const css = document.createElement("style"); css.textContent = `
 .favrow{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin:4px 0 2px}.favrow[hidden]{display:none}.favl{font-size:0.6562rem;font-weight:800;letter-spacing:.5px;color:var(--mute);margin-left:4px;text-transform:uppercase}.favp,.favst{font:inherit;font-size:0.7812rem;font-weight:700;border:1.5px solid var(--line);background:#fff;color:var(--navy);border-radius:14px;padding:1px 9px;cursor:pointer}.favst{border-color:#e2b93b;color:#8a6d0d}.favst.on{background:#fff6d6}
 .anbtn{margin-right:6px;background:var(--navy)!important;color:#fff!important}.anx{position:fixed;inset:0;z-index:9000;background:rgba(20,32,46,.45);display:flex;justify-content:center;align-items:flex-start;padding:2vh 10px}.anx[hidden]{display:none}.anxin{background:#fff;border-radius:12px;width:min(900px,100%);max-height:96vh;overflow:auto;padding:0 16px 20px}.anxh{position:sticky;top:0;background:var(--navy);color:#fff;margin:0 -16px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;z-index:2}.anxh button{font:inherit;font-size:0.8125rem;font-weight:800;border:0;border-radius:8px;padding:5px 11px;margin-left:6px;cursor:pointer;background:#fff;color:var(--navy)}.anxt{display:flex;gap:5px;flex-wrap:wrap;padding:10px 0 4px;position:sticky;top:44px;background:#fff;z-index:1}.anxt button{font:inherit;font-size:0.8125rem;color:var(--navy);min-height:0;width:auto;border:1px solid #dfe5ec;border-radius:16px;padding:4px 11px;background:#fff;cursor:pointer}.anxt button.on{background:var(--navy);color:#fff;border-color:var(--navy)}.anst td{vertical-align:middle}.anst a{color:var(--navy);font-weight:700}.wxap.n{background:#9aa5b0}.wxat.i{background:#6b7f95}
 @media print{body.anxon>*:not(#anx){display:none!important}body.anxon .anx{position:static;background:none;padding:0}body.anxon .anxin{max-height:none;overflow:visible;width:100%}body.anxon .anxh button,body.anxon .anxt{display:none}}
-.progp{position:absolute;right:10px;top:10px;z-index:800;background:#fff;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.25);width:min(440px,72%);padding:6px}.progp img{width:100%;display:block;margin-top:4px}.progh{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:0.6875rem}.progh b{margin-right:4px;color:var(--navy)}.progh button{font:inherit;font-size:0.7188rem;border:1px solid #dfe5ec;border-radius:10px;padding:1px 8px;background:#fff;cursor:pointer;min-height:0;width:auto;color:var(--navy)}.progh button.on{background:var(--navy);color:#fff}.wxgk{font-size:0.6875rem;color:var(--mute);white-space:nowrap}.wxgk i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 2px 0 6px;vertical-align:-1px}.pfsvg{background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.pgh{display:flex;gap:4px;padding:3px;background:#eef2f6;border-radius:10px;width:max-content;max-width:100%}.pgh button{font:inherit;font-size:0.8125rem;font-weight:600;border:0;border-radius:8px;padding:5px 14px;background:transparent;cursor:pointer;min-height:0;width:auto;color:var(--navy);transition:background .18s ease,color .18s ease}.pgh button.on{background:var(--navy);color:#fff}.pgy{margin:6px 0}.pgf{display:block;position:relative;aspect-ratio:10/7.4;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}.pgf img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .22s ease}.pgf img.on{opacity:1}.pgf img.bad{visibility:hidden}.pgx{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:0.8125rem;color:var(--mute)}.pgf img.on.bad~.pgx{display:flex}.wxgk{font-size:0.6875rem;color:var(--mute);white-space:nowrap}.wxgk i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 2px 0 6px;vertical-align:-1px}.pfsvg{background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:8px}
 .wxah1{font-weight:800;font-size:0.9375rem;margin-top:3px}.wxab ul{margin:6px 0;padding-left:18px}.wxab{background:#f5f7f9;border-radius:10px;padding:12px 14px;margin:10px 0}.wxab p{margin:6px 0}.wxak{font-size:0.6875rem;font-weight:800;letter-spacing:.06em;color:var(--mut,#5b6b7c)}.wxas{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:10px 0 6px}.wxas div{background:#2e7d4f;color:#fff;border-radius:7px;padding:6px 3px;text-align:center;font-size:0.7188rem;line-height:1.3}.wxas b{display:block;font-size:0.7812rem}
 .wxad{border:1px solid #dfe5ec;border-left:5px solid #2e7d4f;border-radius:9px;padding:10px 14px;margin:10px 0}.wxad.a{border-left-color:#b7791f}.wxad.r{border-left-color:#c0392b}.wxah{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.wxah h4{margin:0;font-size:1rem}.wxah small{color:#5b6b7c;font-weight:400}.wxap,.wxat{display:inline-block;color:#fff;background:#2e7d4f;border-radius:12px;padding:1px 8px;font-size:0.7188rem;font-weight:700}.wxat{border-radius:4px;padding:0 6px;font-size:0.6875rem;margin-right:3px}.wxad p{margin:6px 0}.wxad ul{margin:4px 0;padding-left:18px}.wxad li{margin:4px 0}.wxaa{display:block;color:#1b3a5c;font-size:0.8125rem}.wxac{font-size:0.75rem;color:#5b6b7c}.wxac details{margin-top:2px}.wxac details div{margin:3px 0;color:#14202e}
 .wxatb{border-collapse:collapse;width:100%;font-size:0.8438rem}.wxatb th,.wxatb td{text-align:left;padding:5px 7px;border-bottom:1px solid #dfe5ec;vertical-align:top}.wxatb th{font-size:0.7188rem;color:#5b6b7c}.wxax{margin:6px 0}.wxax summary{cursor:pointer;font-weight:700}.wxax p{font-size:0.8438rem}
@@ -7418,14 +7419,14 @@ function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.fi
   setTimeout(pre, 4000); fields.forEach(k => inp(k).addEventListener("change", () => setTimeout(pre, 1500))); }
 
 // ============================== tiles ==============================
-const RKEYS = ["rfp", "rtk", "rmap", "rhz", "rwd", "rci", "rua", "rmea", "rtf", "ral", "rdv", "retp", "rcmp", "rtw", "rsn"];
+const RKEYS = ["rfp", "rtk", "rmap", "rhz", "rwd", "rci", "rua", "rmea", "rtf", "ral", "rdv", "retp", "rcmp", "rtw", "rsn", "rpg"];
 const NEWT = {
   rfp: ["Flight Planner", "Distance · course · TAS · times", "rt"], rtk: ["Tankering", "Does carrying fuel pay?", "rt"],
   rmap: ["Route Map", "Radar · hazards · winds · airspace", "rt"], rhz: ["Route Hazards", "SIGMETs · G-AIRMETs · PIREPs · TFRs", "rt"],
   rwd: ["Winds at Cruise", "Wind and temp along the route", "rt"], rci: ["Clouds & Icing", "Clouds · FZLVL · icing · turb", "rt"], rua: ["Upper Air", "Tropopause · jet · ISA · storm tops", "rt"], rmea: ["MEA & Center", "MEA · terrain · Center freqs", "rt"], retp: ["ETP", "AEO · OEI · depress", "rt"], rtf: ["Distance, Time & Fuel", "Great circle, time and burn, with the alternate", "rt"],
   ral: ["Alternate Check", "Required? Legal?", "rt"], rdv: ["Diversion Airports", "Along the route", "rt"],
   rcmp: ["Compare Airports", "Side by side", "rt"], rtw: ["Weather at Your Times", "Each TAF at your times", "rt"],
-  rsn: ["Day & Night", "Your times vs. sunset", "rt"],
+  rsn: ["Day & Night", "Your times vs. sunset", "rt"], rpg: ["Prog Charts", "WPC surface forecast, 12–48 h", "rt"],
   rad: ["Radar", "Loop, last hour", "now"], wxa: ["7-Day Weather Analysis", "The week in words", "wx"], fal: ["Find an Alternate", "Nearby fileable, with weather", "ap"], tal: ["Takeoff Alternate", "If you can't land back here", "ap"] };
 Object.entries(NEWT).forEach(([k, [n, s, c]]) => { CHK[k] = [n, s]; CATOF[k] = c; });
 const tileHtml = k => `<button type="button" class="ckb" data-check="${k}" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(NEWT[k][0])}</span><span class="cks">${esc(NEWT[k][1])}</span><span class="cka" id="ans-${k}"></span><span class="ckx">Show ▾</span></button>`;
@@ -7888,7 +7889,7 @@ async function covers(R) {
   const all = [["DEP", R.dep], ["DEST", R.dest], ...R.alts.map((a, i) => [i ? "ALT 2" : "ALT", a])];
   Promise.all(all.map(([, r]) => fcatOf(r.q).catch(() => null))).then(C => { if (!live(R)) return; rtAns("rcmp", { t: "", c: C.some(c => c === "IFR" || c === "LIFR") ? "a" : "i", h: sunb(all.map(([s, r], i) => `<span class="chip ${({ VFR: "g", MVFR: "i", IFR: "r", LIFR: "r" })[C[i]] || "n"}" title="${s}">${esc(r.id)} ${C[i] || "?"}</span>`).join(" "), "", "Flight category now; tap for every check side by side") }); });
   // sun
-  sunCover(R);
+  sunCover(R); progCover(R);
   // Find an Alternate / Takeoff Alternate use the trip's times: redo them for the airport shown
   { const l = curLid(); if (l && (l === R.dep.lid || l === R.dest.lid)) [["fal", loadFal], ["tal", loadTal]].filter(([k]) => !tileOff(k)).forEach(([k, f]) => f(D.apts[l], true).then(v => { if (live(R) && curLid() === l) setAns(k, v); }).catch(() => {})); }
 }
@@ -7945,7 +7946,7 @@ function tankCover(R) { let S = {}; try { S = JSON.parse(localStorage.getItem(TK
   rtAns("rtk", { t: "", c: ok ? "g" : "i", h: sunb(`<span class="chip ${ok ? "g" : "i"}">${ok ? "Worth carrying" : "Not worth carrying"}</span>`, `Break-even at ${esc(R.dest.id)}: $${be.toFixed(2)}/gal`, `Your prices: $${(+pd).toFixed(2)} here, $${(+pa).toFixed(2)} there · ${durTxt(R.ete)} flight`) }); }
 async function routeOpen(k) { const R = RT, b = box(); if (!b) return;
   if (!R) { b.innerHTML = SB("n", "ENTER A DESTINATION", "Type a departure and a destination above to see the route checks."); return; }
-  const OPN = { rfp: openPlan, rtk: openTank, rmap: openMap, rhz: openHz, rwd: openWind, rci: openClouds, rua: openUA, rmea: openMea, retp: openEtp, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun };
+  const OPN = { rfp: openPlan, rtk: openTank, rmap: openMap, rhz: openHz, rwd: openWind, rci: openClouds, rua: openUA, rmea: openMea, retp: openEtp, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun, rpg: openProg };
   const b2 = document.getElementById("rtbox2"); if (b2 && OPN[b2.dataset.k]) Promise.resolve().then(() => OPN[b2.dataset.k](R, b2)).catch(e => { if (b2.isConnected) b2.innerHTML = SB("n", "DIDN'T LOAD", "Part of the data for this check didn't load. Try again in a moment."); console.warn(e); });
   try { await OPN[k](R, b); }
   catch (e) { if (box()) box().innerHTML = SB("n", "DIDN'T LOAD", "Part of the data for this check didn't load. Try again in a moment.") ; console.warn(e); } }
@@ -8539,12 +8540,21 @@ async function isigLayer() { const G = L.layerGroup();
   awList(await helper("/isigmet")).forEach(g => { const to = awT(g.validTimeTo); if (to && +to < Date.now()) return;
     awRings(g).forEach(r => { if (r.length < 2) return; L.polygon(toLL(r), { color: "#7a1f6c", weight: 1.6, fillOpacity: .1, dashArray: "6 3" }).bindPopup(`<b>Intl SIGMET ${esc(g.firName || g.firId || "")}</b> · ${esc([g.qualifier, g.hazard].filter(Boolean).join(" "))}${g.base != null || g.top != null ? ` · ${esc(String(g.base ?? "SFC"))}–${esc(String(g.top ?? "?"))}` : ""}${to ? " · until " + hhmm(to) : ""}<pre style="white-space:pre-wrap;font-size:0.6875rem;max-width:320px">${esc(g.rawSigmet || g.rawText || "")}</pre>`).addTo(G); }); });
   return G; }
-function progLayer() { const PR = [["12 h", "92fndfd.gif"], ["24 h", "94fndfd.gif"], ["36 h", "96fndfd.gif"], ["48 h", "98fndfd.gif"]]; let el = null;
-  const Ly = L.Layer.extend({ onAdd(m) { el = L.DomUtil.create("div", "progp", m.getContainer()); L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
-      const draw = i => { el.innerHTML = `<div class="progh"><b>WPC SURFACE PROG</b>${PR.map((p, j) => `<button type="button" data-pi="${j}" class="${j === i ? "on" : ""}">${p[0]}</button>`).join("")}</div><a href="https://www.wpc.ncep.noaa.gov/basicwx/basicwx_ndfd.php" target="_blank" rel="noopener"><img alt="WPC surface forecast chart, ${PR[i][0]}" src="https://www.wpc.ncep.noaa.gov/basicwx/${PR[i][1]}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'meta',textContent:'The chart didn\\'t load. Tap to open WPC.'}))"></a>`;
-        el.querySelectorAll("[data-pi]").forEach(b => b.onclick = () => draw(+b.dataset.pi)); }; draw(0); },
-    onRemove() { if (el) el.remove(); el = null; } });
-  return new Ly(); }
+// Prog charts in their own Route tile (Steven 2026-12-13: "move prog charts to its own dedicated area"): used to be a panel covering
+// most of the Route Map. Now the 4th tab of Weather & Hazards. The chart box keeps a fixed shape so switching hours never shifts the page.
+const PROG = [["12 h", "92fndfd.gif"], ["24 h", "94fndfd.gif"], ["36 h", "96fndfd.gif"], ["48 h", "98fndfd.gif"]], PROG_U = "https://www.wpc.ncep.noaa.gov/basicwx/";
+let progI = 0;
+const progDay = t => { const d = new Date(t); return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()] + " " + hhmm(d); };
+function progCover(R) { rtAns("rpg", { t: "", c: "i", h: sunb(`<span class="chip i">12 · 24 · 36 · 48 h</span>`, "Fronts, pressure centers and forecast weather", `WPC surface prog · your flight ${progDay(R.etd)}–${progDay(R.eta)}`) }); }
+function openProg(R, b) { b.innerHTML = `<div class="pgw"><div class="pgh" role="tablist" aria-label="Forecast hour">${PROG.map((p, j) => `<button type="button" role="tab" data-pi="${j}" aria-selected="${j === progI}" class="${j === progI ? "on" : ""}">${p[0]}</button>`).join("")}</div>`
+    + `<div class="meta pgy">Your flight: depart ${esc(R.dep.id)} ${progDay(R.etd)}, arrive ${esc(R.dest.id)} ${progDay(R.eta)}. Each chart prints its valid time at the bottom.</div>`
+    + `<a class="pgf" href="${PROG_U}${PROG[progI][1]}" target="_blank" rel="noopener" data-noswipe>${PROG.map((p, j) => `<img alt="WPC surface forecast chart, ${p[0]}" src="${PROG_U}${p[1]}" loading="${j === progI ? "eager" : "lazy"}" class="${j === progI ? "on" : ""}" onerror="this.classList.add('bad')">`).join("")}<span class="pgx">The chart didn't load. Tap to open it at WPC.</span></a>`
+    + `<div class="meta" style="margin-top:6px">Tap the chart for full size. From NOAA's Weather Prediction Center (<a href="https://www.wpc.ncep.noaa.gov/basicwx/basicwx_ndfd.php" target="_blank" rel="noopener">all charts</a>). Big picture only, not a weather briefing.</div></div>`;
+  const W = b.querySelector(".pgw"), F = W.querySelector(".pgf");
+  const show = i => { progI = i; W.querySelectorAll("[data-pi]").forEach(x => { const on = +x.dataset.pi === i; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); });
+    F.querySelectorAll("img").forEach((m, j) => { m.classList.toggle("on", j === i); if (j === i) m.loading = "eager"; }); F.href = PROG_U + PROG[i][1]; };
+  W.querySelectorAll("[data-pi]").forEach(x => x.onclick = e => { e.stopPropagation(); show(+x.dataset.pi); });
+  setTimeout(() => F.querySelectorAll("img").forEach(m => { m.loading = "eager"; }), 1200); /* fetch the other hours quietly so switching is instant */ }
 
 // Layer list. make(ctx) returns a Leaflet layer (or a promise of one). st: live / helper / key / coming / paid.
 function layerDefs(ctx) { const R = ctx.R, D0 = [];
@@ -8567,7 +8577,6 @@ function layerDefs(ctx) { const R = ctx.R, D0 = [];
   add("etop", "Weather", "Storm echo tops (MRMS)", "d", "#b3261e", () => topsLayer(), "NOAA MRMS radar echo tops (18 dBZ), FL150 and up, latest hour; made by your airport-eval-layers job. U.S. only");
   add("cwa", "Weather", "CWAs (center weather advisories)", "w", "#b3261e", () => cwaLayer(), "AWC through your helper");
   add("isig", "Weather", "International SIGMETs", "w", "#7a1f6c", () => isigLayer(), "AWC through your helper");
-  add("prog", "Weather", "Prog charts (WPC, 12–48 h)", "d", "#5b6b7a", () => progLayer(), "Surface forecast charts in a panel on the map");
   add("gfa", "Coming later", "GFA clouds", "l", "#4a86c8", null, "For your route, see Route › Clouds & Icing. AWC offers no map layer for the GFA");
   add("ltg", "Coming later", "Lightning", "x", "#e0a050", null, "No free live feed; needs a paid source");
   return D0; }
