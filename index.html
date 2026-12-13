@@ -5133,10 +5133,10 @@ function sunCover(k, S) {
 function sunAnswers(A, lid, tok) { sunCtx(A, lid).then(S => { if (!S || (tok != null && tok !== ansTok)) return; sunCover("sr", S); sunCover("ss", S); try { moonCover(moonAdd(S)); } catch (e) {} }).catch(() => {}); }
 function sunReport(k, A, lid) {
   sunCtx(A, lid).then(S => {
-    const box = document.getElementById("sunbox"); if (!box || !S) { if (box) box.innerHTML = SB("n", "NO POSITION", "No position is listed for this airport."); return; }
+    const box = document.getElementById(k === "ss" && document.getElementById("sunbox2") ? "sunbox2" : "sunbox"); if (!box || !S) { if (box) box.innerHTML = SB("n", "NO POSITION", "No position is listed for this airport."); return; }
     const rise = k === "sr", t = S.days[0], H = 36e5, main = rise ? t.rise : t.set, tw = rise ? t.cd : t.ce, az = rise ? S.azR : S.azS, g = rise ? S.gR : S.gS;
     const hr1 = main ? new Date(main.getTime() + (rise ? -H : H)) : null, dl = t.rise && t.set ? (t.set - t.rise) / 6e4 : null;
-    const sky = `<svg viewBox="0 0 300 112" width="100%" style="max-width:320px"><defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14324f"/><stop offset="1" stop-color="${rise ? "#f0a63a" : "#e0703a"}"/></linearGradient></defs><rect width="300" height="92" rx="10" fill="url(#skyg)" opacity=".92"/><path d="M20,92 Q150,-20 280,92" fill="none" stroke="#fff" stroke-dasharray="3 4" opacity=".7"/><circle cx="${rise ? 40 : 260}" cy="92" r="13" fill="#ffd36a"/><line x1="0" y1="92" x2="300" y2="92" stroke="#14324f" stroke-width="3"/><text x="150" y="107" font-size="10" text-anchor="middle" fill="#5b6b7a">${az != null ? `Sun ${rise ? "rises" : "sets"} at ${Math.round(az)}° true` : ""}</text></svg>`;
+    const sky = `<svg viewBox="0 0 300 112" width="100%" style="max-width:320px"><defs><linearGradient id="skyg${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14324f"/><stop offset="1" stop-color="${rise ? "#f0a63a" : "#e0703a"}"/></linearGradient></defs><rect width="300" height="92" rx="10" fill="url(#skyg${k})" opacity=".92"/><path d="M20,92 Q150,-20 280,92" fill="none" stroke="#fff" stroke-dasharray="3 4" opacity=".7"/><circle cx="${rise ? 40 : 260}" cy="92" r="13" fill="#ffd36a"/><line x1="0" y1="92" x2="300" y2="92" stroke="#14324f" stroke-width="3"/><text x="150" y="107" font-size="10" text-anchor="middle" fill="#5b6b7a">${az != null ? `Sun ${rise ? "rises" : "sets"} at ${Math.round(az)}° true` : ""}</text></svg>`;
     const kv = (b, s2) => `<div><b>${b}</b><span>${s2}</span></div>`;
     const boxes = rise ? [kv(S.fT(t.rise), "Sunrise today"), kv(S.fT(t.cd), "Morning civil twilight (night ends)"), kv(S.fT(hr1), "Last night-landing time (1 hr before sunrise)"), kv(dl != null ? hmS(dl) : "—", "Daylight")]
       : [kv(S.fT(t.set), "Sunset today"), kv(S.fT(t.ce), "Evening civil twilight (night begins)"), kv(S.fT(hr1), "First night-landing time (1 hr after sunset)"), kv(`${S.fT(t.noon)}`, `Solar noon · sun ${Math.round(sunElev(t.noon, S.c[0], S.c[1]))}° high`)];
@@ -5153,7 +5153,7 @@ function sunReport(k, A, lid) {
     const rows = S.days.map((d, i) => { const m = rise ? d.rise : d.set, tt = rise ? d.cd : d.ce, h1 = m ? new Date(m.getTime() + (rise ? -H : H)) : null;
       return `<tr${i ? "" : ' class="today"'}><td>${esc(S.fD(d.dd))}</td><td>${rise ? esc(S.fT(tt)) : `<b>${esc(S.fT(m))}</b>`}</td><td>${rise ? `<b>${esc(S.fT(m))}</b>` : esc(S.fT(tt))}</td><td>${esc(S.fT(h1))}</td></tr>`; }).join("");
     box.innerHTML = `<div class="sunhd">${sky}<div class="sunkv">${boxes.join("")}</div></div><h3 class="sech">What it means</h3>${F.join("")}<h3 class="sech">Next 7 days <span class="meta">local time (${esc(S.abbr)})</span></h3><div class="tw"><table class="ckt"><thead><tr><th>Day</th><th>${rise ? "First light (civil twilight)" : "Sunset"}</th><th>${rise ? "Sunrise" : "Night begins (civil twilight)"}</th><th>${rise ? "1 hr before sunrise" : "1 hr after sunset"}</th></tr></thead><tbody>${rows}</tbody></table></div><div class="cap">Computed in the page for the airport's position (NOAA solar method, sea-level horizon), in the airport's local time zone (${esc(S.tz.replace(/_/g, " "))}). Times are rounded to the minute. Glare compares true runway headings with the sun's direction at the horizon. Guidance only.</div>`;
-  }).catch(() => { const box = document.getElementById("sunbox"); if (box) box.innerHTML = SB("n", "COULDN'T COMPUTE", "Try again."); });
+  }).catch(() => { const box = document.getElementById(k === "ss" && document.getElementById("sunbox2") ? "sunbox2" : "sunbox"); if (box) box.innerHTML = SB("n", "COULDN'T COMPUTE", "Try again."); });
 }
 
 // ================= moon (Steven 2026-12-12): phase, % lit, moonrise/moonset, how dark the night is; computed in the page =================
@@ -6198,13 +6198,13 @@ function runCheck(k) {
   const lid = idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null);
   if (!lid) { o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p class="meta">Loading…</p></div>`;
     needW().then(() => { if (run.mode !== k) return; const w = wOf(q);
-      if (w && WX_KEYS.includes(k)) { const A = worldA(w); o.innerHTML = CHECKS[k](A, w); o.querySelectorAll("a").forEach(x => { if (/\/\/(\w+\.)?weather\.gov|wpc\.ncep|spc\.noaa/.test(x.href)) x.remove(); }); (({ low: loadLow, snw: loadSnow, frs: loadFrost, tsm: loadTs, wnd: loadWind, fog: loadFog, spr: loadSpr, fc: loadFc, alm: loadAltm, dna: loadDensAlt, dei: loadDeice, wsh: loadShear, wal: loadAlerts, tfr: loadTfr, pir: loadPirep, calc: loadCalc, tim: loadTime, met: loadMet, taf: loadTaf, ntm: loadNtm, trf: loadTrf, sr: () => {}, ss: () => {} })[k] || (() => {}))(A); return; }
+      if (w && WX_KEYS.includes(k)) { const A = worldA(w); o.innerHTML = CHECKS[k](A, w) + (typeof pairHtml === "function" ? pairHtml(k, A, w) : ""); o.querySelectorAll("a").forEach(x => { if (/\/\/(\w+\.)?weather\.gov|wpc\.ncep|spc\.noaa/.test(x.href)) x.remove(); }); (({ low: loadLow, snw: loadSnow, frs: loadFrost, tsm: loadTs, wnd: loadWind, fog: loadFog, spr: loadSpr, fc: loadFc, alm: loadAltm, dna: loadDensAlt, dei: loadDeice, wsh: loadShear, wal: loadAlerts, tfr: loadTfr, pir: loadPirep, calc: loadCalc, tim: loadTime, met: loadMet, taf: loadTaf, ntm: loadNtm, trf: loadTrf, sr: () => {}, ss: () => {} })[k] || (() => {}))(A); return; }
       if (w) { const A = worldA(w); o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + w : w)}</span></div><div class="meta">${esc(A.c)}${A.c ? ", " : ""}${esc(A.s)} · outside the U.S.</div>${SB("n", "U.S. AIRPORTS ONLY", "This check uses FAA data, which covers U.S. airports. For this airport, check the country's AIP and NOTAMs.")}</div>`; return; }
       o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p>${esc(q)} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more, or airports elsewhere with a 3,000 ft paved runway and a 4-letter ICAO code). The airport's AIP or the Chart Supplement can answer this one.</p></div>`; }).catch(() => { o.innerHTML = `<div class="card"><p>The airport list didn't load. Try again in a moment.</p></div>`; });
     return; }
   if (false) { o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p>${esc(q)} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more). The Chart Supplement, NOTAMs or the airport can answer this one.</p></div>`; return; }
   o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p class="meta">Loading…</p></div>`;
-  needX(lid).then(() => { if (run.mode === k) { o.innerHTML = CHECKS[k](D.apts[lid], lid); if (k === "dgm") masterDraw(); if (k === "tpt") patOpen(D.apts[lid], lid); if (k === "apa") apaCatWire(); if (k === "hsp") hspOpen(D.apts[lid], lid); if (k === "rcc") loadRcc(D.apts[lid]); if (k === "txc") loadTxc(D.apts[lid]); if (k === "calc") loadCalc(D.apts[lid]); if (k === "tim") loadTime(D.apts[lid]); if (k === "low") loadLow(D.apts[lid]); if (k === "tsm") loadTs(D.apts[lid]); if (k === "snw") loadSnow(D.apts[lid]); if (k === "frs") loadFrost(D.apts[lid]); if (k === "wnd") loadWind(D.apts[lid]); if (k === "spr") loadSpr(D.apts[lid]); if (k === "fog") loadFog(D.apts[lid]); if (k === "fc") loadFc(D.apts[lid]); if (k === "alm") loadAltm(D.apts[lid]); if (k === "dna") loadDensAlt(D.apts[lid]); if (k === "dei") loadDeice(D.apts[lid]); if (k === "wsh") loadShear(D.apts[lid]); if (k === "wal") loadAlerts(D.apts[lid]); if (k === "tfr") loadTfr(D.apts[lid]); if (k === "pir") loadPirep(D.apts[lid]); if (k === "nas") loadNas(D.apts[lid]); if (k === "met") loadMet(D.apts[lid]); if (k === "taf") loadTaf(D.apts[lid]); if (k === "ntm") loadNtm(D.apts[lid]); if (k === "trf") loadTrf(D.apts[lid]); } })
+  needX(lid).then(() => { if (run.mode === k) { o.innerHTML = CHECKS[k](D.apts[lid], lid) + (typeof pairHtml === "function" ? pairHtml(k, D.apts[lid], lid) : ""); if (k === "dgm") masterDraw(); if (k === "tpt") patOpen(D.apts[lid], lid); if (k === "apa") apaCatWire(); if (k === "hsp") hspOpen(D.apts[lid], lid); if (k === "rcc") loadRcc(D.apts[lid]); if (k === "txc") loadTxc(D.apts[lid]); if (k === "calc") loadCalc(D.apts[lid]); if (k === "tim") loadTime(D.apts[lid]); if (k === "low") loadLow(D.apts[lid]); if (k === "tsm") loadTs(D.apts[lid]); if (k === "snw") loadSnow(D.apts[lid]); if (k === "frs") loadFrost(D.apts[lid]); if (k === "wnd") loadWind(D.apts[lid]); if (k === "spr") loadSpr(D.apts[lid]); if (k === "fog") loadFog(D.apts[lid]); if (k === "fc") loadFc(D.apts[lid]); if (k === "alm") loadAltm(D.apts[lid]); if (k === "dna") loadDensAlt(D.apts[lid]); if (k === "dei") loadDeice(D.apts[lid]); if (k === "wsh") loadShear(D.apts[lid]); if (k === "wal") loadAlerts(D.apts[lid]); if (k === "tfr") loadTfr(D.apts[lid]); if (k === "pir") loadPirep(D.apts[lid]); if (k === "nas") loadNas(D.apts[lid]); if (k === "met") loadMet(D.apts[lid]); if (k === "taf") loadTaf(D.apts[lid]); if (k === "ntm") loadNtm(D.apts[lid]); if (k === "trf") loadTrf(D.apts[lid]); } })
     .catch(err => { console.error('ckfail', err && err.stack);  o.innerHTML = `<div class="card"><p>The check data didn't load. Try again in a moment.</p></div>`; });
 }
 function markCheck(k) { document.querySelectorAll("[data-check]").forEach(b => b.setAttribute("aria-pressed", b.dataset.check === k ? "true" : "false")); }
@@ -6613,21 +6613,24 @@ const RGRP = [{ id: "rg1", n: "Map & Hazards", s: "Radar, SIGMETs, G-AIRMETs, PI
   { id: "rg5", n: "Airports", s: "Alternate check, diversions, compare", k: [["ral", "Alternate"], ["rdv", "Diversions"], ["rcmp", "Compare"]] },
   { id: "rg6", n: "Your Times", s: "Each TAF at your times, daylight", k: [["rtw", "Weather"], ["rsn", "Day & night"]] }];
 // A1: airport tiles grouped the same way (cover in the section of the group's first tile)
-// Steven 2026-12-13 (option C, Airport Status third): Weather Now / Next 48 h / Airport Status / Hazards
-const AGRP = [{ id: "ag1", cov: "met", n: "Weather Now", s: "METAR, ATIS, radar", k: [["met", "METAR & ATIS"], ["rad", "Radar"]] },
-  { id: "ag2", cov: "taf", n: "Next 48 h", s: "TAF, altimeter, density altitude", k: [["taf", "TAF"], ["alm", "Altimeter"], ["dna", "Density alt"]] },
-  { id: "ag3", cov: "ntm", n: "Airport Status", s: "NOTAMs, FAA delays, live traffic", k: [["ntm", "NOTAMs"], ["nas", "FAA status"], ["trf", "Traffic"]] },
-  { id: "ag13", n: "Hazards", s: "SIGMETs & warnings, PIREPs, wind shear, TFRs", k: [["wal", "Alerts"], ["pir", "PIREPs"], ["wsh", "Wind shear"], ["tfr", "TFRs"]] },
-  { id: "ag0", n: "Pushback Brief", s: "Gate, runway, SID, taxi, delays", k: [["pbb", "Pushback"]] },
-  { id: "ag4", cov: "dgm", n: "Diagram & Taxi", s: "Diagram, hot spots, taxiways, pattern", k: [["dgm", "Diagram"], ["hsp", "Hot spots"], ["txc", "Taxiway closures"], ["tpt", "Pattern"]] },
+// Steven 2026-12-13 (A5, three tiles across in every row, rows in preflight priority): 12 group tiles in 4 rows.
+// Merged chips: one chip opens both parts, the second part shown under the first (PAIR: primary -> partner).
+const PAIR = { alm: "dna", sr: "ss", fog: "spr", low: "frs" }, PRIM = Object.fromEntries(Object.entries(PAIR).map(([a, b]) => [b, a]));
+function pairHtml(a, A, lid) { const b = PAIR[a], fb = b && CHECKS[b]; if (!fb || tileOff(b)) return ""; let hb = ""; try { hb = fb(A, lid); } catch (e) { return ""; } if (b === "ss") hb = hb.replace('id="sunbox"', 'id="sunbox2"');
+  else setTimeout(() => { const f = (WXL.find(w => w[0] === b) || [])[1]; if (f) try { Promise.resolve(f(A)).catch(() => {}); } catch (e) {} }, 0);
+  return `<div class="pair2">${hb}</div>`; }
+const AGRP = [{ id: "ag1", cov: "met", n: "METAR & ATIS", s: "METAR, ATIS, radar", k: [["met", "METAR & ATIS"], ["rad", "Radar"]] },
+  { id: "ag2", cov: "taf", n: "TAF", s: "TAF, 48 h pressure & density altitude", k: [["taf", "TAF"], ["alm", "Pressure & DA"]] },
+  { id: "ag3", cov: "ntm", n: "NOTAMs & Delays", s: "NOTAMs, TFRs, FAA ground stops and delays", k: [["ntm", "NOTAMs"], ["tfr", "TFRs"], ["nas", "FAA status"]] },
   { id: "ag5", n: "Runway", s: "Condition, weight bearing, grooving", k: [["rcc", "Condition"], ["wb", "Weight bearing"], ["grv", "Grooved"]] },
-  { id: "ag6", n: "Departure", s: "Takeoff mins, ODP, takeoff alternate", k: [["obs", "Obstacles & ODP"], ["tal", "Takeoff alternate"]] },
-  { id: "ag7", n: "Approaches", s: "Approaches, lights, MSA", k: [["apa", "Approaches"], ["app", "Lights"], ["msa", "MSA"]] },
-  { id: "ag8", n: "Alternates", s: "Alternate minimums, find an alternate", k: [["alt", "Alternate mins"], ["fal", "Find an alternate"]] },
-  { id: "ag9", n: "Services & Hours", s: "Tower, ARFF, customs, noise & PPR", k: [["twr", "Tower"], ["arf", "ARFF"], ["cus", "Customs"], ["noi", "Noise & PPR"]] },
-  { id: "ag10", n: "Daylight", s: "Sunrise, sunset and moon", k: [["sr", "Sunrise"], ["ss", "Sunset"], ["mn", "Moon"]] },
+  { id: "ag4", cov: "dgm", n: "Diagram & Taxi", s: "Diagram, hot spots, taxiways, pattern, traffic", k: [["dgm", "Diagram"], ["hsp", "Hot spots"], ["txc", "Taxiway closures"], ["tpt", "Pattern"], ["trf", "Traffic"]] },
+  { id: "ag13", n: "Hazards", s: "SIGMETs & warnings, PIREPs, wind shear", k: [["wal", "Alerts"], ["pir", "PIREPs"], ["wsh", "Wind shear"]] },
+  { id: "ag6", n: "Departure", s: "Takeoff mins, ODP, takeoff alternate, pushback", k: [["obs", "Obstacles & ODP"], ["tal", "Takeoff alternate"], ["pbb", "Pushback"]] },
+  { id: "ag7", n: "Approaches & Alternates", s: "Approaches, lights, MSA, alternate mins", k: [["apa", "Approaches"], ["app", "Lights"], ["msa", "MSA"], ["alt", "Alternate mins"], ["fal", "Find an alternate"]] },
+  { id: "ag9", n: "Hours & Services", s: "Tower, ARFF, customs, noise & PPR, sun, moon", k: [["twr", "Tower"], ["arf", "ARFF"], ["cus", "Customs"], ["noi", "Noise & PPR"], ["sr", "Sun"], ["mn", "Moon"]] },
   { id: "ag11", n: "7-Day Outlook", s: "Analysis, forecast, wind, storms", k: [["wxa", "Analysis"], ["fc", "Forecast"], ["wnd", "Wind"], ["tsm", "Storms"]] },
-  { id: "ag12", n: "Fog, Frost & Ice", s: "Fog, spread, snow, cold, frost, deice", k: [["fog", "Fog"], ["spr", "Spread"], ["snw", "Snow & ice"], ["low", "Low temp"], ["frs", "Frost"], ["dei", "Deice"]] }];
+  { id: "ag12", n: "Fog & Low Vis", s: "Fog and temp/dewpoint spread", k: [["fog", "Fog"]] },
+  { id: "ag14", n: "Snow, Frost & Deice", s: "Snow & ice, frost and lows, deice", k: [["snw", "Snow & ice"], ["low", "Frost"], ["dei", "Deice"]] }];
 RGRP.push(...AGRP);
 const rgOf = k => RGRP.find(G => G.k.some(([x]) => x === k)), rgBtn = k => { const G = rgOf(k); return G ? document.querySelector(`[data-rg="${G.id}"]`) : null; };
 const rgVis = G => G.k.filter(([x]) => { const b = document.querySelector(`[data-check="${x}"]`); return b && !tileOff(x); });
@@ -6658,6 +6661,7 @@ function rgFade() { clearTimeout(outEl._ft); clearTimeout(outEl._fm); outEl.clas
   outEl._mo = new MutationObserver(settle); outEl._mo.observe(outEl, { childList: true, subtree: true, characterData: true }); settle(); outEl._fm = setTimeout(done, 1200); }
 function closePanel() { tiClose(); rgTabs.hidden = true; if (!rgTabs.dataset.stay) outEl.style.minHeight = ""; document.querySelectorAll("[data-rg]").forEach(b => { b.setAttribute("aria-expanded", "false"); const x = b.querySelector(".ckx"); if (x) x.textContent = "Show ▾"; }); openK = null; outEl.hidden = true; insEl.hidden = true; clTop.hidden = true; clBot.hidden = true; document.querySelectorAll("[data-check]").forEach(b => { b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-pressed", "false"); const x = b.querySelector(".ckx"); if (x) x.textContent = "Show ▾"; }); }
 function toggleCheck(k) {
+  if (typeof PRIM !== "undefined" && PRIM[k] && CHECKS[PRIM[k]]) k = PRIM[k];
   const inp = document.getElementById("apt");
   if (!inp.value.trim()) { inp.reportValidity(); inp.focus(); return; }
   if (openK === k) { smoothClose(); return; }
@@ -7474,13 +7478,22 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
   window.tabStep = (d, dry) => { if (!openK) return false; const T = tabsOf(); if (!T) return false; const j = T.i + d; if (j < 0 || j >= T.V.length) return false; if (dry) return true; if (busy) return true; slide(T.V[j], d > 0 ? -1 : 1, outEl.clientWidth || 300); return true; };
   outEl.addEventListener("touchend", e => end(e, false), { passive: true }); outEl.addEventListener("touchcancel", e => end(e, true), { passive: true }); }
 // R1 + A1: group covers; the tiles stay in the DOM, hidden by class (not [hidden], so Analysis still reads their dots)
+// A5 (Steven 2026-12-13): tiles move into four rows of three; data-ocat keeps the old section for the Analysis report
+{ const SECMAP = { now: ["met", "rad", "taf", "alm", "dna", "ntm", "tfr", "nas"], rw: ["rcc", "wb", "grv", "dgm", "hsp", "txc", "tpt", "trf", "wal", "pir", "wsh"],
+    ap: ["obs", "tal", "pbb", "apa", "app", "msa", "alt", "fal", "twr", "arf", "cus", "noi", "sr", "ss", "mn"], wx: ["wxa", "fc", "wnd", "tsm", "fog", "spr", "snw", "low", "frs", "dei"] };
+  const HEAD = { now: "Weather & NOTAMs", rw: "Runway & hazards", ap: "Departure & arrival", wx: "Weather · next 7 days" };
+  checksEl.querySelectorAll(".ckcat:not(#rtsec) [data-check]").forEach(b => { if (!b.dataset.ocat) b.dataset.ocat = b.closest(".ckcat").dataset.cat; });
+  Object.entries(SECMAP).forEach(([c, K]) => { const sec = checksEl.querySelector(`.ckcat[data-cat="${c}"]`), g = sec && sec.querySelector(".ckgrid"); if (!g) return; const h = sec.querySelector(".ckcath"); if (h) h.textContent = HEAD[c];
+    K.forEach(k => { const b = checksEl.querySelector(`.ckcat:not(#rtsec) [data-check="${k}"]`); if (b) { g.append(b); CATOF[k] = c; } }); });
+  const op = checksEl.querySelector('.ckcat[data-cat="op"]'); if (op) op.hidden = true; }
 { const grid = $("#rtsec .ckgrid"), CK = checksEl, cov = G => `<button type="button" class="ckb rgb${G.id[0] === "a" ? " agb" : ""}" data-rg="${G.id}" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(G.n)}</span><span class="ndt"></span><span class="cks">${esc(G.s)}</span><span class="rgch"></span><span class="cka"></span><span class="ckx">Show ▾</span><span class="rgar p" data-rgd="-1" aria-hidden="true" title="Previous"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></span><span class="rgar n" data-rgd="1" aria-hidden="true" title="Next"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span></button>`;
   const lastCov = new Map(), RGSEL = {};
   RGRP.forEach(G => { const first = G.id[0] === "a" ? G.k.map(([x]) => CK.querySelector(`.ckcat:not(#rtsec):not(#tlsec) [data-check="${x}"]`)).find(Boolean) : grid.querySelector(`[data-check="${G.k[0][0]}"]`); if (!first) return;
     if (G.id[0] === "a") { const g = first.closest(".ckgrid"), lc = lastCov.get(g); if (lc) lc.insertAdjacentHTML("afterend", cov(G)); else g.insertAdjacentHTML("afterbegin", cov(G)); lastCov.set(g, g.querySelector(`[data-rg="${G.id}"]`)); }
     else first.insertAdjacentHTML("beforebegin", cov(G));
-    G.k.forEach(([x]) => { const b = CK.querySelector(`[data-check="${x}"]`); if (b) b.classList.add("rgsub"); }); });
-  const RANK = { r: 4, a: 3, i: 2, g: 1, n: 0 }, dotOf = x => { const d = CK.querySelector(`[data-check="${x}"] .dot`), m = d && /\bdot\s+(\w)\b/.exec(d.className); return m ? m[1] : d && /\bld\b/.test(d.className) ? "ld" : ""; };
+    G.k.forEach(([x]) => [x, PAIR[x]].forEach(y => { const b = y && CK.querySelector(`[data-check="${y}"]`); if (b) b.classList.add("rgsub"); })); });
+  const RANK = { r: 4, a: 3, i: 2, g: 1, n: 0 }, dot1 = x => { const d = CK.querySelector(`[data-check="${x}"] .dot`), m = d && /\bdot\s+(\w)\b/.exec(d.className); return m ? m[1] : d && /\bld\b/.test(d.className) ? "ld" : ""; },
+    dotOf = x => { const a = dot1(x), p = PAIR[x] && !tileOff(PAIR[x]) ? dot1(PAIR[x]) : ""; return (RANK[p] ?? -1) > (RANK[a] ?? -1) ? p : a; };
   const sync = () => RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (!B) return; if (B._sw === 1) return; /* finger on the cover: don't replace what's under it */ const V0 = rgVis(G), Vd = V0.filter(v => !ndOf(v[0])), V = Vd.length ? Vd : V0; B.classList.toggle("tile-off", !V0.length); ndSet(B, V0.length > 0 && !Vd.length, V0.length ? ndTxt(V0[0][0]) : ""); { const cs = B.querySelector(".cks"), dr = Vd.length ? V0.filter(v => !Vd.includes(v)) : [], st = dr.length ? `${Vd.map(v => v[1]).join(", ")} · ${dr.map(v => v[1]).join(", ")}: ${ndTxt(dr[0][0])}` : G.s; if (cs && cs.textContent !== st) cs.textContent = st; } if (B.classList.contains("rgm") !== V.length > 1) B.classList.toggle("rgm", V.length > 1); let worst = null, wr = -1;
     if (openK && rgOf(openK) === G && V.some(v => v[0] === openK)) RGSEL[G.id] = openK;
     const sel = RGSEL[G.id] && V.some(v => v[0] === RGSEL[G.id]) ? RGSEL[G.id] : G.cov && V.some(v => v[0] === G.cov) ? G.cov : null;
@@ -9216,7 +9229,7 @@ async function anBuild(A, lid, opt) {
     else cl.forEach(([r, S0]) => S.rw.push({ lv: "a", tag: "Runway closed", txt: `RWY ${rcName(r[0])} closed ${rcWin(S0.full[0])}.`, act: "Plan on the other runways." }));
     RC.filter(z => z[1].st === "s").forEach(([r]) => S.rw.push({ lv: "a", tag: "Runway shortened", txt: `RWY ${rcName(r[0])}: ${fmt(rcShort(lid, r, t) || 0)} ft available (published ${fmt(+r[1])}).`, act: "Check takeoff and landing distance with the shorter length." })); } catch (e) {}
   const own = { rw: ["wb", "grv", "obs", "tpt", "dgm", "hsp"], ap: ["app", "apa", "alt", "msa", "led"], op: ["twr", "noi", "cus", "arf", "calc"], now: [], wx: ["wxa"] };
-  const T = {}; AN_SECS.forEach(([s]) => { T[s] = opt && opt.dom === false ? [] : [...document.querySelectorAll(`section.ckcat[data-cat="${s}"] [data-check]`)].map(b => anDot(b.dataset.check)).filter(Boolean); });
+  const T = {}; AN_SECS.forEach(([s]) => { T[s] = opt && opt.dom === false ? [] : [...document.querySelectorAll("section.ckcat:not(#rtsec) [data-check]")].filter(b => (b.dataset.ocat || b.closest(".ckcat").dataset.cat) === s).map(b => anDot(b.dataset.check)).filter(Boolean); });
   // anything a tile flags that the rules above didn't cover
   const dot = t => t.replace(/[.\s·]+$/, "") + ".";
   AN_SECS.forEach(([s]) => T[s].forEach(d => { if (s === "wx" || own[s].includes(d.k) || /^(tim|trf|rad|fal|tal)$/.test(d.k) || !d.t || /^…$|^Tap for/.test(d.t)) return;
@@ -11154,7 +11167,7 @@ function wlBtnPlace() { const h = document.getElementById("hbar"); if (!h) retur
 async function wlScan() { const W = wlGet(), ST = window.TLREADY ? tlStops() : []; await Promise.all([...W.L.map(async l => { try { const d = wlJudge(await wlData(l), W.s); WL[l] = wlDot(wlActs(d, W.s, 72)); } catch (e) { WL[l] = "n"; } }),
   ...ST.map(async s => { try { const d = wlJudge(await wlData(s.l), W.s); WL["st:" + s.l + "@" + s.a] = wlDot(wlActs(d, W.s, 168).filter(a => wlInWin(d, a, s.a, s.b))); } catch (e) {} })]); wlBtnUpd(); }
 // C1 (Steven 2026-12-11): each watched airport shows the weather categories as chips; a chip opens that category in place, like the tiles
-const WLCAT = [["now", "Weather Now", [["met", "METAR & ATIS"], ["rad", "Radar"]]], ["alt", "Next 48 h", [["taf", "TAF"], ["alm", "Altimeter"], ["dna", "Density alt"]]], ["hz", "Hazards", [["wal", "Alerts"], ["pir", "PIREPs"], ["wsh", "Wind shear"]]],
+const WLCAT = [["now", "METAR & ATIS", [["met", "METAR & ATIS"], ["rad", "Radar"]]], ["alt", "TAF", [["taf", "TAF"], ["alm", "Altimeter"], ["dna", "Density alt"]]], ["hz", "Hazards", [["wal", "Alerts"], ["pir", "PIREPs"], ["wsh", "Wind shear"]]],
   ["7d", "7-Day", [["wxa", "Analysis"], ["fc", "Forecast"], ["wnd", "Wind"], ["tsm", "Storms"]]], ["ice", "Fog, Frost & Ice", [["fog", "Fog"], ["spr", "Spread"], ["snw", "Snow & ice"], ["low", "Low temp"], ["frs", "Frost"], ["dei", "Deice"]]], ["day", "Daylight", [["sr", "Sunrise"], ["ss", "Sunset"], ["mn", "Moon"]]]];
 const wlCatOf = k => (WLCAT.find(c => c[2].some(x => x[0] === k)) || [])[0];
 const wlCatSubs = (l, c) => { const C = WLCAT.find(x => x[0] === c); return C ? C[2].filter(([k]) => CHECKS[k] && (!wlW(l) || !["wal", "pir", "wsh", "fc", "wxa", "tsm"].includes(k))) : []; };
@@ -13667,6 +13680,7 @@ html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 
 @media (prefers-reduced-transparency:reduce){html body #checks .ckcat{background:#f7f9fb}}
 /* W1 uniform (Steven 2026-12-11): on iPad and wider, every section uses the same equal columns, as many as the fullest section needs and the width allows, so tiles widen and line up */
 @media (min-width:721px){html body #checks.cols-u .ckcat .ckgrid{grid-template-columns:repeat(var(--ucols,3),minmax(0,1fr))!important}}
+#out .pair2{margin-top:12px}#out .pair2>.card>.apthead,#out .pair2>.card>.apthead+.meta{display:none}
 </style>
 <script>
 (() => { const ck = document.getElementById("checks"); if (!ck) return; let q = 0;
@@ -13674,7 +13688,7 @@ html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 
     const G = [...ck.querySelectorAll(".ckcat .ckgrid")].filter(g => g.offsetParent && !g.closest("#tlsec") && !g.closest(".tlp"));
     let most = 0; G.forEach(g => { const n = [...g.children].filter(c => c.matches(".ckb") && c.offsetParent).length; if (n > most) most = n; });
     const g0 = G[0]; if (!g0 || !most) return; const W = g0.clientWidth, gap = parseFloat(getComputedStyle(g0).columnGap) || 8, can = Math.max(2, Math.floor((W + gap) / (230 + gap)));
-    const u = String(Math.max(2, Math.min(can, most))); /* only touch #checks when something changes: classList.add of a class it already has still fires the observer below, which looped every frame */ if (ck.style.getPropertyValue("--ucols") !== u) ck.style.setProperty("--ucols", u); if (!ck.classList.contains("cols-u")) ck.classList.add("cols-u"); };
+    const u = String(Math.max(2, Math.min(can, most, 3))); /* A5: three across everywhere */ /* only touch #checks when something changes: classList.add of a class it already has still fires the observer below, which looped every frame */ if (ck.style.getPropertyValue("--ucols") !== u) ck.style.setProperty("--ucols", u); if (!ck.classList.contains("cols-u")) ck.classList.add("cols-u"); };
   const later = () => { if (!q) q = requestAnimationFrame(fit); };
   addEventListener("resize", later); new MutationObserver(later).observe(ck, { subtree: true, attributes: true, attributeFilter: ["class", "hidden"], childList: true }); later(); })();
 </script>
