@@ -85,6 +85,7 @@ h3 { margin: 0 0 6px; font-size: 1rem; color: var(--navy); }
 .xbig { font-size: 1.3125rem; font-weight: 800; color: var(--navy); line-height: 1.05; white-space: nowrap; } .xbig small { font-size: 0.7812rem; font-weight: 700; margin-left: 4px; } .xbig.a { color: #8a4f0d; } .xbig.r { color: #a3271d; }
 .xln { font-size: 0.7812rem; font-weight: 700; color: var(--navy); margin-top: 4px; line-height: 1.3; } .xln small { display: block; font-weight: 500; color: var(--mute); font-size: 0.7188rem; }
 .xspk { width: 100%; height: 40px; display: block; margin-top: 4px; }
+.xpd .xspk { height: 30px; } .xpd .xpk { font-size: 0.6562rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin: 0 0 2px; } .xpd .xpk ~ .xpk { margin-top: 10px; } .xpd .xbig { font-size: 1.125rem; }
 .xstrip { display: flex; height: 12px; border-radius: 4px; overflow: hidden; margin-top: 6px; background: #eef1f4; } .xstrip i { flex: 1; } .xstrip.xl { height: 22px; border-radius: 6px; }
 .xi-n { background: #eef1f4; } .xi-c { background: #d6e4f3; } .xi-f { background: #a9c8ec; } .xi-g { background: #6fb0a8; } .xi-s { background: #4a86c8; } .xi-z { background: #a52a8f; }
 .xtk { position: relative; height: 14px; font-size: 0.6562rem; color: var(--mute); margin-top: 1px; } .xtk span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; } .xtk span:first-child { transform: none; }
@@ -3383,6 +3384,12 @@ const altSpark = (S, x, w = 196, h = 40) => { const mn = Math.min(x.lo, 29.9) - 
   g += `<line x1="0" x2="${w}" y1="${Y(29.92)}" y2="${Y(29.92)}" stroke="#c9d6e3" stroke-dasharray="2 3"/>`;
   g += `<polyline fill="none" stroke="#14324f" stroke-width="2" vector-effect="non-scaling-stroke" points="${x.p.map((v, i) => `${X_(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}"/>`;
   return `<svg class="xspk" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${g}</svg>`; };
+// small density altitude graph for covers: orange line, dashed field elevation, amber/red bands above the field
+const daSpark = (S, x, w = 196, h = 30) => { const e = S.e, mn = Math.min(x.mn, e) - 150, mx = Math.max(x.pk, e + 600) + 150, X_ = i => 2 + i / (x.D.length - 1) * (w - 4), Y = v => 3 + (mx - v) / (mx - mn) * (h - 6);
+  let g = ""; [[e + 1500, e + 3000, "#fdf0e1"], [e + 3000, mx, "#f9e3df"]].forEach(([a, b, c]) => { if (a < mx) g += `<rect x="0" y="${Y(Math.min(b, mx)).toFixed(1)}" width="${w}" height="${Math.max(0, Y(a) - Y(Math.min(b, mx))).toFixed(1)}" fill="${c}"/>`; });
+  g += `<line x1="0" x2="${w}" y1="${Y(e).toFixed(1)}" y2="${Y(e).toFixed(1)}" stroke="#c9d6e3" stroke-dasharray="2 3"/>`;
+  g += `<polyline fill="none" stroke="#d9822b" stroke-width="2" vector-effect="non-scaling-stroke" points="${x.D.map((v, i) => `${X_(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}"/>`;
+  return `<svg class="xspk xspd" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${g}</svg>`; };
 function altBanner(S, x) {
   const L = i => pxLab(S.tz, S.hrs[i].at), ft = Math.round(x.cf * 1000 / 10) * 10;
   if (x.flag === "hi") return ["a", `ABOVE 31.00 INHG ${pxRange(S.tz, x.hiF[0], x.hiF[1])}`.toUpperCase(), `Peak ${f2(x.hi)} ${L(x.hiI)}. High barometric pressure procedures may apply: check NOTAMs, the AIM and your AFM.${x.cf >= 0.1 ? " Very cold air too, so correct altitudes." : ""}`];
@@ -3411,7 +3418,9 @@ async function loadAltm(A, sum) {
   const x = altStats(S), L = i => pxLab(S.tz, S.hrs[i].at), Ls = i => L(i).replace(new RegExp("^" + pxDay(S.tz, S.hrs[0].at) + " "), "");
   if (sum) {
     const fl = x.flag === "hi" ? `Above 31.00 ${pxRange(S.tz, x.hiF[0], x.hiF[1])}` : x.flag === "lo" ? "Below 28.00" : x.flag === "fall" ? `Falling ${f2(-x.fall)} in 12 hr` : x.flag === "cold" ? `Cold: correct altitudes` : "";
-    return { t: `${altP(x.now, 1)} now · ${x.trend}`, c: x.c, h: `<div class="sunb"><div class="xbig">${altP(x.now, 1)}<small>${PREF.alt === "hpa" ? "hPa " : ""}now</small></div>${altSpark(S, x)}<div class="sbl">High ${altP(x.hi, 1)} ${esc(Ls(x.hiI))} · Low ${altP(x.lo, 1)} ${esc(Ls(x.loI))}</div>${fl ? `<div class="sbl sbg">${esc(fl)}</div>` : ""}</div>` };
+    // cover: density altitude first, then pressure, each with a small 48 h graph
+    const d = daStats(S), dc = d.lvl === "r" ? "r" : d.lvl === "a" ? "a" : "";
+    return { t: `${altP(x.now, 1)} now · ${x.trend}`, c: x.c === "g" && d.lvl !== "g" ? d.lvl : x.c, h: `<div class="sunb xpd"><div class="xpk">Density altitude</div><div class="xbig ${d.band(d.now)}">${fmtM(d.now)}<small>ft now</small></div>${daSpark(S, d)}<div class="sbl${dc ? " sbg" : ""}">Peak ${fmtM(d.pk)} ft ${esc(Ls(d.pkI))} · ${sgn(d.ab)} vs field</div><div class="xpk">Pressure</div><div class="xbig">${altP(x.now, 1)}<small>${PREF.alt === "hpa" ? "hPa " : ""}now</small></div>${altSpark(S, x, 196, 30)}<div class="sbl">High ${altP(x.hi, 1)} ${esc(Ls(x.hiI))} · Low ${altP(x.lo, 1)} ${esc(Ls(x.loI))}</div>${fl ? `<div class="sbl sbg">${esc(fl)}</div>` : ""}</div>` };
   }
   const box = document.getElementById("almbox"); if (!box) return;
   const [bc, bt, bs] = altBanner(S, x), ab = tzAbbr(S.tz);
