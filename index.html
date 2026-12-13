@@ -2012,6 +2012,7 @@ function run(ev) {
   const aom = aomCharts(A, an, dep, arr);
   if (aom) h += sec("AOM charts and tables", "This airport's numbers plotted on the AOM data", aom);
   h += sec("Runway data", "Strength line, declared distances, slope", runwayTable(A, an) + `<div class="cap">TORA = takeoff run available, LDA = landing distance available, where the FAA publishes them. Length and performance are not checked here.</div>`);
+  if (window.navLink) h += `<p class="meta" style="margin-top:10px">Another airplane, a registration or custom gear? ${navLink("wbx", lid, "Weight bearing tool in Tools", "", "span")}</p>`;
   out.innerHTML = h.replace(/G500/g, M.name);
   const tok = (run.tok = (run.tok || 0) + 1), mn = M.name;
   loadOSM(A, lid).then(osm => {
@@ -4998,6 +4999,7 @@ function wbNone(A, lid) {
   h += `<div class="cap">S, D, 2S and 2D are gear-type weights in thousands of lb (single, dual, dual tandem). PCN and PCR codes read value / pavement type / subgrade / tire pressure / method.</div>`;
   h += K.length ? `<div class="wxsec">WEIGHT REMARKS (${K.length})</div><ul class="rmk">${K.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : `<div class="cap">No airport remark mentions a weight limit.</div>`;
   h += `<div class="diag"><div id="dgm">${diagram(A, an, null, 0)}</div></div><div class="cap" id="dcap">Diagram drawn from FAA runway-end coordinates, true north up. Not for navigation.</div></div>`;
+  if (window.navLink) h += `<p class="meta" style="margin-top:10px">Check any airplane, a registration or custom gear: ${navLink("wbx", lid, "Weight bearing tool in Tools", "", "span")}</p>`;
   out.innerHTML = h; setTimeout(() => { if (!A.world) ntmGet(A).then(() => ficFill()).catch(() => {}); }, 0);
   const tok = (run.tok = (run.tok || 0) + 1);
   loadOSM(A, lid).then(osm => { if (tok !== run.tok || !osm.length) return; const el = document.getElementById("dgm"); if (el) el.innerHTML = diagram(A, an, osm, 0); const cp = document.getElementById("dcap"); if (cp) cp.innerHTML = 'Runways from FAA data, true north up. Taxiways, ramps and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Not for navigation.'; }).catch(() => {});
@@ -7252,7 +7254,7 @@ async function acxDraw() { const el = inp("acx"); if (!el) return; if (!ACX) { e
   if (k === "msa") { try { await needS(lid); } catch (e) {} }
   const title = { tal: "Takeoff alternates", fal: "Alternates near " + icaoOfA(A), altm: "Alternate minimums · " + icaoOfA(A), msa: "MSA · " + icaoOfA(A), ntm: "NOTAMs · " + icaoOfA(A) }[k];
   if (k === "ntm") { el.hidden = false; el.innerHTML = `<div class="acxh"><b>${esc(title)}</b><button type="button" class="acp xcl" data-acxclose aria-label="Close">${XCL}</button></div><div class="acxb"><p class="meta">Loading…</p></div>`; el.querySelector("[data-acxclose]").addEventListener("click", () => { ACX = null; acxDraw(); }); acxMark(); const h = await ntmTripBody(lid); if (ACX === "ntm:" + lid) el.querySelector(".acxb").innerHTML = h; return; }
-  el.hidden = false; el.innerHTML = `<div class="acxh"><b>${esc(title)}</b><button type="button" class="acp xcl" data-acxclose aria-label="Close">${XCL}</button></div><div class="acxb">${k === "tal" ? CHECKS.tal(A, lid) : k === "fal" ? CHECKS.fal(A, lid) : k === "msa" ? CHECKS.msa(A, lid) : CHECKS.alt(A, lid)}</div>`;
+  el.hidden = false; el.innerHTML = `<div class="acxh"><b>${esc(title)}</b><button type="button" class="acp xcl" data-acxclose aria-label="Close">${XCL}</button></div><div class="acxb">${k === "tal" ? CHECKS.tal(A, lid) : k === "fal" ? CHECKS.fal(A, lid) : k === "msa" ? CHECKS.msa(A, lid) + (window.navLink ? navLink("msa", lid, "Open the MSA tile") : "") : CHECKS.alt(A, lid)}</div>`;
   el.querySelector("[data-acxclose]").addEventListener("click", () => { ACX = null; acxDraw(); msaBadges(); }); acxMark(); }
 // MSA badge in each airport box (Steven picked M2 with "MSA" in the circle, Dec 2026): highest MSA sector; tap to open the MSA view here
 const DG_ROLES = [["dep", "DEP"], ["tal", "T/O ALT"], ["dest", "DEST"], ["alt", "ALT"], ["alt2", "ALT 2"]];
@@ -7318,7 +7320,7 @@ async function ntmTripBody(lid) { const A = D.apts[lid]; let NL = null; try { NL
   const tz = await tzOfA(A), f = d => d.toLocaleString("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit" }), F = ntmFilt(NL, A), G = { stop: [], lim: [], min: [] }, hid = ntLS("ntmHide", {}), rd = ntLS("ntmRead", {}), nh = F.show.filter(n => hid[n.key]).length; F.show.filter(n => !hid[n.key]).forEach(n => G[ntmImpact(n, A)].push(n));
   const tch = n => [(!n.a || +n.a <= Date.now() ? "Now" : "From " + f(n.a)) + (n.b ? " → " + f(n.b) : ""), !n.a || +n.a <= Date.now() ? "now" : "lat"], CR = ["stop", "lim", "min"].flatMap(k => G[k]).filter(n => n.c === "cr");
   ["stop", "lim", "min"].forEach(k => G[k] = G[k].filter(n => n.c !== "cr"));
-  return ["stop", "lim", "min"].map(k => G[k].length ? `<div class="ntgi"><span class="gh"><i style="background:${NTI[k][1]}"></i>${NTI[k][0]}<em>${G[k].length}</em></span>${G[k].map(n => `<div class="ntn2"><div class="h"><b>${esc(n.head)}</b><span class="wh ${!n.a || +n.a <= Date.now() ? "now" : "lat"}">${!n.a || +n.a <= Date.now() ? "Now" : "From " + esc(f(n.a))}${n.b ? " → " + esc(f(n.b)) : ""}</span></div><details><summary class="meta">NOTAM text</summary><code>${esc(n.raw)}</code></details></div>`).join("")}</div>` : "").join("") + crGroup(CR, A, null, tch)
+  return ["stop", "lim", "min"].map(k => G[k].length ? `<div class="ntgi"><button type="button" class="ghgo" data-ntmopen="${esc(lid)}" data-ntmk="${esc(G[k][0].key)}" title="Show these in the NOTAMs tile"><span class="gh"><i style="background:${NTI[k][1]}"></i>${NTI[k][0]}<em>${G[k].length}</em></span><span class="ghgt">NOTAMs tile ›</span></button>${G[k].map(n => `<div class="ntn2"><div class="h"><b>${esc(n.head)}</b><span class="wh ${!n.a || +n.a <= Date.now() ? "now" : "lat"}">${!n.a || +n.a <= Date.now() ? "Now" : "From " + esc(f(n.a))}${n.b ? " → " + esc(f(n.b)) : ""}</span></div><details><summary class="meta">NOTAM text</summary><code>${esc(n.raw)}</code></details></div>`).join("")}</div>` : "").join("") + crGroup(CR, A, null, tch)
     + `<div style="margin-top:6px"><button type="button" class="tmb" data-ntmopen="${esc(lid)}">Open in the NOTAMs view ›</button>${nh ? ` <span class="meta">${nh} you hid there</span>` : ""}</div>`
     + (F.fold.length ? `<div class="meta" style="margin-top:6px"><span class="xpb">Experimental</span> +${F.fold.length} filtered by your NOTAM settings${F.fold.some(n => n.rf && !n.lp) ? " and trip" : ""}${F.fold.some(n => n.lp) ? ", low priority" : ""} (${esc(ntfWhy(F.fold, A))}). Open the airport's NOTAMs tile to see them.</div>` : "") + (NL.test ? `<div class="meta" style="color:#b45309">TEST DATA from the FAA's NMS test system.</div>` : ""); }
 async function altCards() { const el = inp("ac"), tok = ++acTok; if (!el) return; const dl = lidOf(TR.dep), al = TR.dest ? (lidOf(TR.dest) || (window.G5W ? wOf(TR.dest) : null)) : null;
@@ -10356,7 +10358,8 @@ function snVerd(S) { const A = S.A, ch = []; const best = S.ap.find(x => S.bw &&
   const jet = /\bA\b/.test(A.f || ""), cu = A.cu === "Y" || A.lr === "Y"; ch.push([jet ? "g" : "r", `${jet ? "Jet A" : "No Jet A listed"}${cu ? " · customs" : ""}`]);
   if (window.G5T) { const T = trNear(aptLL(A), 40, 1)[0]; ch.push([T ? (T.h[2] === 1 ? "g" : "a") : "a", T ? `Level ${T.h[2] === 1 ? "I" : "II"} trauma ${fmt(Math.max(1, Math.round(T.d)))} NM` : "No Level I/II trauma within 40 NM"]); }
   return `<div class="snv">${ch.map(([c, t]) => `<span class="snc ${c}">${esc(t)}</span>`).join("")}</div>`; }
-function snBody(S, tab) { const A = S.A, tl = `${tmZ(new Date(S.t))}`;
+function snBody(S, tab) { return snBody0(S, tab) + (window.snGo ? snGo(tab) : ""); }
+function snBody0(S, tab) { const A = S.A, tl = `${tmZ(new Date(S.t))}`;
   if (tab === "met") { const M = S.w.M0, P = S.DA && !S.DA.err && S.DA.L ? S.DA.L : [];
     return `<h4>METAR${M && M.st && M.st !== icaoOfA(A) ? ` · from ${esc(M.st)} ${fmt(Math.round(M.dist || 0))} NM away` : ""}</h4>${M && M.obs && M.obs.length ? `<div class="snraw">${M.obs.slice(0, 3).map(o => esc(o.raw)).join("<br>")}</div>` : `<p class="meta">No METAR loaded.</p>`}`
       + `<h4>D-ATIS</h4>${P.length ? P.map(x => `<div class="snraw"><b>${esc(x.code || "?")}</b> ${x.at ? esc(tmZ(x.at)) + " · " : ""}${esc(x.t)}</div>`).join("") : `<p class="meta">No D-ATIS here. Frequencies are on the Services tab.</p>`}`; }
@@ -11849,7 +11852,7 @@ function ficOpen(el) { const [lid, end] = String(el.dataset.ficg || "").split("|
   let p = document.getElementById("ficp"); if (!p) { document.body.insertAdjacentHTML("beforeend", `<div id="ficp" class="ffp evp pprp ficp" role="dialog" aria-label="Field condition guide" hidden></div>`); p = document.getElementById("ficp");
     p.addEventListener("click", x => { if (x.target.closest("[data-ficx]")) p.hidden = true; }); document.addEventListener("click", x => { if (!p.hidden && !p.contains(x.target) && !x.target.closest("[data-ficg]")) p.hidden = true; }); document.addEventListener("keydown", x => { if (x.key === "Escape") p.hidden = true; }); }
   const r = el.getBoundingClientRect(), w = Math.min(560, innerWidth - 16); p.style.width = w + "px"; p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left - 20)) + "px"; p.style.top = (r.bottom + scrollY + 6) + "px";
-  p.innerHTML = `<div class="ffh"><b>FIELD CONDITION${f ? " · RWY " + esc(f.end) : ""}${A ? " · " + esc(icaoOfA(A)) : ""}</b><span><button type="button" class="xcl" data-ficx aria-label="Close">${XCL}</button></span></div>${ficGuide(f)}`; p.hidden = false; }
+  p.innerHTML = `<div class="ffh"><b>FIELD CONDITION${f ? " · RWY " + esc(f.end) : ""}${A ? " · " + esc(icaoOfA(A)) : ""}</b><span><button type="button" class="xcl" data-ficx aria-label="Close">${XCL}</button></span></div>${ficGuide(f)}${lid && window.navLink ? navLink("rcc", lid, "Open the Runway Condition tile", "#ficp") : ""}`; p.hidden = false; window.ficEl = el; }
 document.addEventListener("click", e => { const el = e.target.closest && e.target.closest("[data-ficg]"); if (!el) return; e.preventDefault(); e.stopPropagation(); ficOpen(el); }, true);
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".fict[data-ficg]")) { e.preventDefault(); e.stopPropagation(); ficOpen(e.target); } }, true);
 const RF_CARDS = {
@@ -11926,7 +11929,7 @@ function tbrOpen(role, k) {
   viewSet("apt"); show(role); setTimeout(() => { if (openK !== k) toggleCheck(k); }, 120); }
 // one NOTAM view everywhere (Steven 2026-12-10, overlaps): trip card, briefing and cockpit open the same NOTAMs tile view, with your view, filters and read/hide marks
 document.addEventListener("click", e => { const b = e.target.closest("[data-ntmopen]"); if (!b) return; e.preventDefault(); const lid = b.dataset.ntmopen, r = ["dep", "dest", "alt", "alt2", "tal"].find(k => TR[k] && lidOf(TR[k]) === lid);
-  if (r) tbrOpen(r, "ntm"); else { const i = document.getElementById("apt"); if (i) { i.value = lid; i.dispatchEvent(new Event("input", { bubbles: true })); } setTimeout(() => { if (openK !== "ntm") toggleCheck("ntm"); }, 400); } });
+  if (r) tbrOpen(r, "ntm"); else { const i = document.getElementById("apt"); if (i) { i.value = lid; i.dispatchEvent(new Event("input", { bubbles: true })); } setTimeout(() => { if (openK !== "ntm") toggleCheck("ntm"); }, 400); } if (b.dataset.ntmk && window.navFind) navFind(b.dataset.ntmk); });
 const tbrSeg = (id, cur) => `<span class="tqseg" data-tbs="${id}"><button type="button" data-w="dep"${cur === "dep" ? ' class="on"' : ""}>Dep</button><button type="button" data-w="dest"${cur === "dest" ? ' class="on"' : ""}>Dest</button></span>`;
 // ---- M1 (Steven picked, 2026-12-10): ceiling and visibility ladder, each approach's minimums vs the forecast at ETA ----
 const LADC = {}, ladFr = v => v == null ? "—" : v >= 6 ? "6+" : (Math.floor(v) ? Math.floor(v) + (v % 1 ? " " : "") : "") + (v % 1 ? ({ .125: "⅛", .25: "¼", .375: "⅜", .5: "½", .625: "⅝", .75: "¾", .875: "⅞" }[Math.round(v % 1 * 8) / 8] || (v % 1).toFixed(2)) : (Math.floor(v) ? "" : "0"));
@@ -12365,7 +12368,7 @@ async function circOpen(host, lid, L) { if (host.dataset.k === "circ") return ap
   const bw = mState && mState.wind && mState.wind.g ? rwyWindBest(A, mState.wind.g) : null, pickLand = nn => ok(sv.land, nn) ? sv.land : bw && ok(bw.n, nn) ? bw.n : (ends.find(e => ok(e.n, nn)) || {}).n || "";
   if (host._cirLid !== lid) { host._cirWx = null; host._cirWxU = null; } host._cirFit = ""; host._cirWxP = !host._cirWx;
   host._cirLid = lid; host._cirL = L = crRemin(lid, L, CRC()); host._cirSt = { n, land: pickLand(n) }; host.dataset.k = "circ"; apxMark(host, "circ");
-  host.innerHTML = `<div class="apxin"><div class="apxih"><b class="crttl">Circling area · Cat ${esc(CRC())}</b><button type="button" class="apxx xcl" data-apxx aria-label="Close">${XCL}</button></div><p class="cradv" role="note"><b>Advisory only.</b> <span class="xpb">Under development</span> A feasibility check: it estimates whether a circle can be flown stabilized. It is not a procedure and doesn't tell you how to fly it. Not for navigation.</p><div class="cirmap" data-noswipe>${circHtml(lid, L, host._cirSt, host)}<div class="crme">${crInputs(host)}</div>${CR_REFS}</div></div>`;
+  host.innerHTML = `<div class="apxin"><div class="apxih"><b class="crttl">Circling area · Cat ${esc(CRC())}</b><button type="button" class="apxx xcl" data-apxx aria-label="Close">${XCL}</button></div><p class="cradv" role="note"><b>Advisory only.</b> <span class="xpb">Under development</span> A feasibility check: it estimates whether a circle can be flown stabilized. It is not a procedure and doesn't tell you how to fly it. Not for navigation.${window.navLink ? " " + navLink("cr", lid, "Circling tool in Tools", "", "span") : ""}</p><div class="cirmap" data-noswipe>${circHtml(lid, L, host._cirSt, host)}<div class="crme">${crInputs(host)}</div>${CR_REFS}</div></div>`;
   const wire = () => { const w = host.querySelector(".cirmap"); if (!w) return;
     w.querySelector("[data-cirap]").addEventListener("change", ev => { const st = host._cirSt; st.n = ev.target.value; CR_ARO = null; if (!ok(st.land, st.n)) st.land = pickLand(st.n); CIRC_SEL[lid] = { ...st }; circSave(); redraw(); });
     w.querySelectorAll("[data-cirg]").forEach(b => b.addEventListener("click", () => { if (b.getAttribute("aria-pressed") === "true") return; const sel = w.querySelector("[data-cirap]"); sel.value = b.dataset.cirg; sel.dispatchEvent(new Event("change")); }));
@@ -13990,8 +13993,8 @@ let APX_SWD = 0;
       const ms = Math.round(MD * .6); s.style.transition = `transform ${ms}ms ${ME}`; if (!S.c.ho) o.style.transition = `background-color ${ms}ms ${ME}`; s.style.transform = ""; o.style.backgroundColor = ""; setTimeout(clear, ms + 30); } });
   // attach the touch hold to pop-ups as they appear, so the first swipe already can't rubber-band
   const scan = () => document.querySelectorAll(".dgp,.anx,.cfgp,.txfs").forEach(pdOn); new MutationObserver(scan).observe(document.body, { childList: true }); scan(); }
-// ---- Back pill (Steven 2026-12-13, B1 + swipe-back): every in-app jump (Go to a tile, Trip Briefing "Open the full tile", pop-over Sunrise | Sunset,
-// most-used list, cockpit cards, NOTAMs view, route map pill, [data-navgo] links) remembers where you were. A "‹ Back to …" pill slides up at the bottom; tapping it,
+// ---- Back after a jump (Steven 2026-12-13, B3 chip on the tile + swipe-back): every in-app jump (Go to a tile, Trip Briefing "Open the full tile", pop-over Sunrise | Sunset,
+// most-used list, cockpit cards, NOTAMs view, route map pill, [data-navgo] links) remembers where you were. A "‹ Back to …" chip fades in on the landed tile's top bar (a floating pill only when no tile opened); tapping it,
 // the browser Back button or the iOS edge swipe returns to the same tab, view, open tile and scroll spot (and reopens Customize etc. when the jump came from there).
 { const NV = { st: [], h: 0, ign: 0, busy: 0, ng: 0, at: 0 }; window.NAV = NV;
   const NSEL = '[data-tj], #apm [data-apm="sun"], .tqo[data-op], [data-upk], [data-kpo], [data-ntmopen], [data-open], [data-navgo]';
@@ -14008,31 +14011,44 @@ body:has(#nvbar.on) #navb{bottom:calc(78px + env(safe-area-inset-bottom))}
 #navb button:active{background:rgba(255,255,255,.1)}#navb button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
 body.cfg-open #navb,body.kpon #navb{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion: reduce){#navb{transform:translate(-50%,0);transition:opacity .15s}}
-@media print{#navb{display:none}}</style>`);
+@media print{#navb,.navc{display:none}}
+.clbar .navc{font:inherit;font-size:.78rem;font-weight:700;letter-spacing:0;text-transform:none;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;min-width:0;max-width:60%;flex:0 1 auto;margin:0 auto 0 0;padding:4px 10px 4px 6px;min-height:30px;border-radius:15px;border:1px solid rgba(20,50,79,.22);background:#eef3f8;color:#14324f;cursor:pointer;opacity:0;transform:translateX(-6px);transition:opacity .25s ease,transform .3s cubic-bezier(.2,.8,.2,1);-webkit-tap-highlight-color:transparent}
+.clbar .navc.on{opacity:1;transform:none}.clbar .navc>span{overflow:hidden;text-overflow:ellipsis}.clbar .navc svg{width:14px;height:14px;flex:none}
+.clbar .navc:active{background:#dfe8f1}.clbar .navc:focus-visible{outline:2px solid #d9822b;outline-offset:1px}
+@media (prefers-reduced-motion: reduce){.clbar .navc{transform:none;transition:opacity .15s}}</style>`);
   document.body.insertAdjacentHTML("beforeend", `<div id="navb" role="navigation" aria-label="Back"><button type="button" class="nbb"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></button><button type="button" class="nbx" aria-label="Dismiss the Back button">✕</button></div>`);
   const pill = document.getElementById("navb"), lab = pill.querySelector(".nbb>span");
+  const chip = document.createElement("button"); chip.type = "button"; chip.className = "navc"; chip.hidden = true; chip.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>`;
+  { const t = clTop.querySelector(".clt"); if (t) t.after(chip); else clTop.prepend(chip); }
   // keep our history marks when other code rewrites the address (trip hash) with a null state
   try { const rs = history.replaceState.bind(history); history.replaceState = (s, t, u) => { try { const c = history.state; if (s == null && c && c.aeNav) s = c; } catch (e) {} return rs(s, t, u); }; } catch (e) {}
-  const draw = () => { const s = NV.st[NV.st.length - 1]; if (s) { lab.textContent = "Back to " + s.label; if (NV.st.length > 1) lab.insertAdjacentHTML("beforeend", `<span class="nbn">${NV.st.length}</span>`); pill.querySelector(".nbb").setAttribute("aria-label", "Back to " + s.label); }
-    if (!!s !== pill.classList.contains("on")) { pill.classList.toggle("on", !!s); if (s) NV.at = Date.now(); } };
+  // B3: the chip sits on the tile you landed on while it's open; the floating pill only stands in when the jump opened no tile
+  const draw = () => { const s = NV.st[NV.st.length - 1], onT = !!(s && s.land && openK === s.land && !clTop.hidden), onP = !!(s && !s.land);
+    if (s) { const t = "Back to " + s.label; lab.textContent = t; if (chip.lastChild.textContent !== t) chip.lastChild.textContent = t; if (NV.st.length > 1) lab.insertAdjacentHTML("beforeend", `<span class="nbn">${NV.st.length}</span>`); pill.querySelector(".nbb").setAttribute("aria-label", t); chip.setAttribute("aria-label", t); }
+    if (onT !== chip.classList.contains("on")) { if (onT) { chip.hidden = false; void chip.offsetWidth; chip.classList.add("on"); } else { chip.classList.remove("on"); chip.hidden = true; } }
+    if (onP !== pill.classList.contains("on")) pill.classList.toggle("on", onP); if (s && (onT || onP) && !NV.at) NV.at = Date.now(); if (!s) NV.at = 0; };
+  chip.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); pill.querySelector(".nbb").click(); });
+  { const mo = new MutationObserver(() => draw()), ct = clTop.querySelector(".clt"); mo.observe(clTop, { attributes: true, attributeFilter: ["hidden"] }); if (ct) mo.observe(ct, { childList: true, characterData: true, subtree: true }); }
   const apName = k => { const v = (TR[k] || "").trim().toUpperCase(); return v || "trip"; };
   // where a tap came from: what to call it, how to reopen it, what to ring when we return
   function origin(t) {
     if (t.closest("#cfgP")) { const q = (document.getElementById("cfgQ") || {}).value || ""; return { label: "Customize", reopen: () => { cfgOpen(); const i = document.getElementById("cfgQ"); if (i && q) { i.value = q; i.dispatchEvent(new Event("input", { bubbles: true })); } } }; }
     if (t.closest("#rsp")) return { label: "Resources", reopen: () => rsOpen() };
+    if (t.closest("#snp")) { const l = SN.lid, tb = SN.tab, A = D.apts[l]; return { label: (A ? icaoOfA(A) + " " : "") + "Snapshot", reopen: () => { SN.tab = tb; snapOpen(l); } }; }
+    if (t.closest("#ficp") && window.ficEl && ficEl.isConnected && !ficEl.closest("#ficp")) return origin(ficEl);
     if (t.closest("#kpp")) { const r = CK.role; return { label: "Cockpit mode", reopen: () => kpOpen(r) }; }
     if (t.closest("#tlp")) return { label: "Tools", reopen: () => tlOpen() };
     if (t.closest("#apm")) { const k = document.getElementById("apm").dataset.k; return { label: apName(k), reopen: () => { const o = document.querySelector(`#tpw .tpob[data-ob="${k}"]`), x = o && o.parentElement.querySelector(".apx"); if (x && !x.disabled) x.click(); } }; }
     const q = t.closest(".tqi"); if (q) return { label: "Trip Briefing", ring: `.tqi[data-tbi="${q.dataset.tbi}"]` };
     if (t.closest("#tp-tbr")) return { label: "Trip Briefing" };
-    if (t.closest("#tpw")) return { label: "trip" };
+    if (t.closest("#tpw, #tp-acx, #tp-ac")) return { label: "the top" };
     const nb = t.closest("[data-navlab]"); if (nb) return { label: nb.dataset.navlab };
     if (openK && CHK[openK] && t.closest("#out, .pair2")) return { label: CHK[openK][0], ring: `[data-check="${openK}"]` };
     return { label: "where you were" };
   }
   function snap(t) { return Object.assign({ y: scrollY, view: VIEW, tab: TR.tab, k: openK }, origin(t)); }
   const moved = s => Math.abs(scrollY - s.y) > 40 || openK !== s.k || TR.tab !== s.tab || VIEW !== s.view || (s.reopen && !document.body.classList.contains("cfg-open"));
-  function push(s) { NV.st.push(s); try { history.pushState({ aeNav: NV.st.length }, ""); NV.h = NV.st.length; } catch (e) {} draw(); }
+  function push(s) { s.land = openK !== s.k || s.reopen ? openK : null; NV.at = 0; NV.st.push(s); try { history.pushState({ aeNav: NV.st.length }, ""); NV.h = NV.st.length; } catch (e) {} draw(); }
   function arm(t) { if (NV.busy) return; const s = snap(t); setTimeout(() => { if (!NV.busy && moved(s)) push(s); }, 950); }
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(NSEL); if (b && !b.closest("#navb")) arm(b); }, true);
   document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target && e.target.id === "cfgQ") arm(e.target); }, true);
@@ -14060,6 +14076,24 @@ body.cfg-open #navb,body.kpon #navb{opacity:0;pointer-events:none}
     if (Math.abs(scrollY - s.y) < 30 && openK === s.k && TR.tab === s.tab && VIEW === s.view) forget(1); }, 250); }, { passive: true });
   // a different trip or airport: the old spots no longer apply
   document.addEventListener("change", e => { if (e.target.closest && e.target.closest("#tpw input, #apt")) forget(NV.st.length); }, true);
+  // ---- cross-links (Steven 2026-12-13, "all clear wins"): <button data-navgo="tile or Tools part" data-navlid="airport"> goes there; the Back chip comes with it ----
+  const ROLE5 = ["dep", "dest", "alt", "alt2", "tal"], roleOf = l => l && ROLE5.find(x => TR[x] && lidOf(TR[x]) === l), isTool = k => TGRP.some(g => g.k.some(x => x[0] === k));
+  const navCan = (k, l) => isTool(k) || !!(CHECKS[k] && !tileOff(k) && (!l || roleOf(l) || lidOf((document.getElementById("apt") || {}).value || "") === l));
+  window.navLink = (k, l, txt, close, tag) => navCan(k, l) ? `${tag === "span" ? "" : '<div class="navln">'}<button type="button" class="tmb navgo" data-navgo="${esc(k)}" data-navlid="${esc(l || "")}"${close ? ` data-navclose="${esc(close)}"` : ""}>${esc(txt)} ›</button>${tag === "span" ? "" : "</div>"}` : "";
+  const SNK = { met: "met", taf: "taf", ntm: "ntm", apa: "apa" };
+  window.snGo = tab => { const k = SNK[tab]; return k && SN.lid ? navLink(k, SN.lid, `Open the full ${CHK[k] ? CHK[k][0] : ""} tile`) : ""; };
+  // after a jump into the NOTAMs tile: bring one NOTAM into view and ring it (waits for the tile to load)
+  window.navFind = key => { const t0 = Date.now(), f = () => { const e = document.querySelector(`#out [data-k="${CSS.escape(key)}"]`); if (!e || e.offsetParent === null) { if (Date.now() - t0 < 6000) setTimeout(f, 250); return; }
+    setTimeout(() => glideTo(() => e.getBoundingClientRect().top + scrollY - innerHeight * .3, () => { e.classList.remove("tjhit"); void e.offsetWidth; e.classList.add("tjhit"); setTimeout(() => e.classList.remove("tjhit"), 2000); }), 150); }; setTimeout(f, 700); };
+  function navGo(b) { const k = b.dataset.navgo, l = b.dataset.navlid || ""; if (!k) return;
+    if (b.dataset.navclose) document.querySelectorAll(b.dataset.navclose).forEach(x => { x.hidden = true; });
+    if (b.closest("#snp")) snClose();
+    if (isTool(k)) { tlOpen(k); return; }
+    const r = roleOf(l); if (r && (VIEW !== "apt" || TR.tab !== r)) { tbrOpen(r, k); setTimeout(() => tjGo(k), RM() ? 200 : 700); return; }
+    tjGo(k); }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-navgo]"); if (!b) return; e.preventDefault(); e.stopPropagation(); navGo(b); });
+  document.head.insertAdjacentHTML("beforeend", `<style>.navln{margin-top:10px}.tmb.navgo{white-space:normal;text-align:left}
+.ghgo{all:unset;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}.ghgo .ghgt{font-size:.75rem;font-weight:800;color:#1a5fa0;white-space:nowrap}.ghgo:focus-visible{outline:2px solid #d9822b;outline-offset:2px;border-radius:6px}</style>`);
   window.navBack = () => pill.querySelector(".nbb").click(); NV.now = () => ({ k: openK, tab: TR.tab, view: VIEW });
 }
 })();
