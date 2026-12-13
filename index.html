@@ -10315,7 +10315,7 @@ function rpDiagram(A, lid) {
   let svg = ""; try { svg = diagram(A, an, osm, 0, null, null); } catch (e) { svg = ""; }
   return { x, svg: /<svg/.test(svg) ? svg.replace(/<svg /, '<svg aria-hidden="true" ').replace(/id="dclip"/g, 'id="dclipr"').replace(/url\(#dclip\)/g, "url(#dclipr)") : "", an, ap };
 }
-function rpHtml(A, lid, g, st) {
+function rpHtml(A, lid, g, st, Z) { Z = Z || {};
   const nm = n => /^\d([LRC])?$/.test(n) ? "0" + n : n, D0 = rpDiagram(A, lid), rad = Math.PI / 180, ends = [];
   (A.r || []).forEach((r, i) => { const e = (r[14] || []).filter(z => z[1] != null && z[2] != null); if (e.length !== 2) return;
     e.forEach((a, j) => { const b = e[1 - j], dl = (b[2] - a[2]) * rad, y = Math.sin(dl) * Math.cos(b[1] * rad), xx = Math.cos(a[1] * rad) * Math.sin(b[1] * rad) - Math.sin(a[1] * rad) * Math.cos(b[1] * rad) * Math.cos(dl);
@@ -10339,13 +10339,39 @@ function rpHtml(A, lid, g, st) {
   const mx = Math.max(20, ...(hasW ? ends.map(e => Math.max(Math.abs(e.hw), e.xw, e.gx ? Math.max(Math.abs(e.gx.hw), e.gx.xw) : 0)) : [20]));
   const cards = ends.map(e => { const t = e.info && e.info.t ? e.info.t : null, apx = t && e.info.ap ? `<b>${esc(t[0])} ${esc(t[1] || "")}</b>${t.length > 2 ? " · " + t.slice(2).map(esc).join(" · ") : ""}` : t ? t.map(esc).join(" · ") : loading ? "Approaches loading…" : "No instrument approach";
     const w = hasW ? `<div class="rwpbar"><em>${e.hw >= 0 ? "Head" : "Tail"}</em>${bar(e.hw, mx, e.hw >= 0 ? "rwpg" : "rwpo")}<i>${Math.abs(Math.round(e.hw))} kt${e.gx ? ` <small>gust ${Math.abs(Math.round(e.gx.hw))}</small>` : ""}</i></div><div class="rwpbar"><em>Cross</em>${bar(e.xw, mx, ({ r: "rwpr", a: "rwpo" })[limLv(Math.round(Math.max(e.xw, e.gx ? e.gx.xw : 0)), PREF.xw)] || "rwpb")}<i>${Math.round(e.xw)} kt${e.gx ? ` <small>gust ${Math.round(e.gx.xw)}</small>` : ""}</i></div>` : "";
-    return `<div class="rwpc${e.n === bn ? " best" : ""}"><div class="rwph"><b>RWY ${esc(e.n)}</b>${e.n === bn ? `<span class="rwpbt">${calm ? "CALM-WIND RWY" : "BEST FOR WIND"}</span>` : ""}<span class="rwpl">${fLW(e.r[1], e.r[2])}</span></div>${w}<div class="rwpap">${apx}</div></div>`; }).join("");
+    return `<div class="rwpc${e.n === bn ? " best" : ""}"><div class="rwph"><b>RWY ${esc(e.n)}</b>${e.n === bn ? `<span class="rwpbt">${calm ? "CALM-WIND RWY" : "BEST FOR WIND"}</span>` : ""}<span class="rwpl">${fLW(e.r[1], e.r[2])}</span></div>${w}<div class="rwpap">${apx}</div></div>`; });
   const src = g && st && st !== icaoOfA(A) ? ` · ${esc(st)}` : "";
   return `<div class="rwpk">Runway Picture <span>${hasW || (g && g.ws != null) ? "METAR wind now" + src : g === undefined ? "Wind loading…" : "No wind report nearby"}</span></div>
     <div class="rwpdg" role="button" tabindex="0" data-apm="dg" aria-label="Open the full airport diagram">${svg}</div>
     <div class="rwpsum"><div>${n1}</div><div>${n2}</div><div>${n3}</div></div>
-    <div class="rwpcs">${cards}</div>`;
+    <div class="rwpcs">${bn && hasW && cards.length > 1 ? cards.slice(0, 1).join("") + rwpOth(ends.slice(1), Z.open) + `<div class="rwpof"${Z.open ? ' style="height:auto"' : ""}><div class="rwpofi">${cards.slice(1).join("")}</div></div>` : cards.join("")}</div>${rwpEtd(A, g, Z)}${rwpNtm(A, Z)}`;
 }
+// R1 (Steven picked 2026-12-13): runways that aren't best fold into one line; the space shows now vs your ETD and the runway / ILS NOTAMs at your time
+function rwpOth(E, open) { if (!E.length) return "";
+  return `<button type="button" class="rwpoth" aria-expanded="${open ? "true" : "false"}"><b>Other runways</b>${E.map(e => `<span>${esc(e.n)}${e.hw != null ? ` ${e.hw >= 0 ? "H" : "T"}${Math.abs(Math.round(e.hw))} X${Math.round(e.xw)}` : ""}</span>`).join("")}</button>`; }
+const rwpT = (t, tz) => { try { return new Date(t).toLocaleTimeString("en-US", { timeZone: tz || undefined, hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } };
+function rwpEtd(A, g, Z) { if (A.world && !Z.T) return "";
+  const W = Z.W, t = W ? W.t : Date.now() + 2 * 36e5, lab = W ? `${W.k} · TAF` : "In 2 hours · TAF", when = W ? `${W.k === "ETD" ? "Departure" : "Arrival"} ${rwpT(t, Z.tz)}` : "No time set: showing 2 hours from now";
+  const bOf = s => { if (!s || s.ws == null) return null; if (!s.ws || s.wd === "VRB") return { nm: "" }; const b = rwyWindBest(A, s); return b ? { nm: b.nm } : null; };
+  const nowB = g && g.ws != null ? bOf(g) : null, now = g ? `<b>${g.ws != null ? KTW(g.wd, g.ws, g.wg) : "Wind —"}</b>${visTxt(g.vis)} · ${ceilTxt(ceilOf(g))}${nowB && nowB.nm ? `<br>Best RWY ${esc(nowB.nm)}` : ""}` : `<b>—</b>${g === undefined ? "METAR loading…" : "No METAR nearby"}`;
+  let then = "", chg = false;
+  if (Z.T === undefined) then = `<b>—</b>TAF loading…`;
+  else if (!Z.T) then = `<b>—</b>No TAF nearby`;
+  else { const f = tafAt(Z.T, t); if (!f || f.out) then = `<b>—</b>Past the end of the TAF`;
+    else { const s0 = f.st, b = bOf(s0); chg = !!(b && b.nm && nowB && nowB.nm && b.nm !== nowB.nm);
+      const tk = f.tk && (f.wceil !== f.ceil || f.wvis !== f.vis) ? `<br>${esc(f.tk)}: ${visTxt(f.wvis)} · ${ceilTxt(f.wceil)}` : "";
+      then = `<b>${s0.ws != null ? KTW(s0.wd, s0.ws, s0.wg) : "Wind —"}</b>${visTxt(s0.vis)} · ${ceilTxt(ceilOf(s0))}${b && b.nm ? `<br>Best RWY ${esc(b.nm)}${chg ? " · runway change" : ""}` : ""}${tk}${Z.T.near ? `<br><small>TAF from ${esc(Z.T.near.id)}, ${Math.round(Z.T.near.d)} NM</small>` : ""}`; } }
+  return `<div class="rwpblk"><div class="rwpbh">Now vs ${W ? "your " + W.k : "later"}<span>${esc(when)}</span></div><div class="rwptwo"><div class="rwpwb"><span>Now · METAR</span>${now}</div><div class="rwpwb${chg ? " amb" : ""}"><span>${lab}</span>${then}</div></div></div>`; }
+function rwpNtm(A, Z) { if (A.world) return "";
+  const W = Z.W, t = W ? W.t : Date.now(), N = Z.N;
+  const head = `<div class="rwpbh">Runway and ILS NOTAMs<span>${W ? "at your " + W.k : "in effect now"}</span></div>`;
+  if (N === undefined) return `<div class="rwpblk">${head}<div class="rwpnt">Loading NOTAMs…</div></div>`;
+  if (!N) return `<div class="rwpblk">${head}<div class="rwpnt">Live NOTAMs aren't available here. Analysis and the NOTAMs tile have the links.</div></div>`;
+  const L = N.filter(n => (n.c === "rw" || n.c === "nv") && (!n.a || +n.a <= t) && (!n.b || +n.b > t)).map(n => ({ n, im: ntmImpact(n, A) })).sort((a, b) => (a.im === "stop" ? 0 : a.im === "lim" ? 1 : 2) - (b.im === "stop" ? 0 : b.im === "lim" ? 1 : 2));
+  const cr = L.filter(x => x.n.c === "rw").length, cn = L.length - cr;
+  const cnt = `${cr} runway · ${cn} ILS/NAV`;
+  if (!L.length) return `<div class="rwpblk"><div class="rwpbh">Runway and ILS NOTAMs<span>none ${W ? "at your " + W.k : "now"}</span></div><div class="rwpnt"><i class="g"></i>No runway or ILS NOTAMs ${W ? "at your " + W.k : "in effect now"}</div></div>`;
+  return `<div class="rwpblk" role="button" tabindex="0" data-apm="an"><div class="rwpbh">Runway and ILS NOTAMs<span>${cnt}</span></div>${L.slice(0, 3).map(x => `<div class="rwpnt"><i class="${x.im === "stop" ? "r" : x.im === "lim" ? "a" : "n"}"></i>${esc(x.n.head)}</div>`).join("")}${L.length > 3 ? `<div class="rwpmore">${L.length - 3} more in Analysis ›</div>` : ""}</div>`; }
 // Airport menu D1 (Steven, 2026-12-12): each trip field shows the airport and one V2 arrow disc; the arrow opens a floating menu with MSA (M1 row), Analysis, Snapshot and the alternate check. The old buttons stay hidden in the label and do the work, so every feature behaves as before.
 { const CV = `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg>`;
   const IC = { an: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.2 1.2 2.3-2.4M3.5 12l1.2 1.2 2.3-2.4M3.5 18l1.2 1.2 2.3-2.4"/>',
@@ -10366,9 +10392,16 @@ function rpHtml(A, lid, g, st) {
     set("cd", t.cd ? "First light " + S.fT(t.cd) : "No twilight"); set("ce", t.ce ? "Dark " + S.fT(t.ce) : "No twilight");
     if (!today) el.querySelectorAll(".h").forEach((h, i) => { h.textContent = (i ? "Sunset" : "Sunrise") + " · " + base.toLocaleDateString("en-US", { timeZone: S.tz, month: "short", day: "numeric" }); });
     el.setAttribute("aria-label", `Sunrise ${el.querySelector('[data-s="r"]').textContent}, sunset ${el.querySelector('[data-s="s"]').textContent}, ${S.abbr}`); };
-  const popRp = (A, lid, el) => { if (!el) return; let g, st = "";
-    const draw = () => { if (!el.isConnected) return; const h = rpHtml(A, lid, g, st); el.hidden = !h; if (h) { el.innerHTML = h; } };
+  const popRp = (A, lid, el) => { if (!el) return; let g, st = ""; const Z = { open: false, W: window.tripWin ? window.tripWin(lid) : null };
+    const draw = () => { if (!el.isConnected) return; const h = rpHtml(A, lid, g, st, Z); el.hidden = !h; if (h) { el.innerHTML = h; } };
+    el.addEventListener("click", e => { const b = e.target.closest(".rwpoth"); if (!b) return; e.preventDefault(); e.stopPropagation(); const f = el.querySelector(".rwpof"); if (!f) return;
+      Z.open = !Z.open; b.setAttribute("aria-expanded", String(Z.open));
+      const h0 = f.offsetHeight, h1 = Z.open ? f.firstElementChild.offsetHeight : 0; f.style.height = h0 + "px"; f.offsetHeight; f.style.height = h1 + "px";
+      const done = ev => { if (ev.target !== f) return; f.removeEventListener("transitionend", done); if (Z.open) f.style.height = "auto"; }; f.addEventListener("transitionend", done); });
     draw();
+    tzOfA(A).then(tz => { Z.tz = tz; draw(); }).catch(() => {});
+    (async () => { let T = null; try { const t = await tafGet(A); if (t && t.txt) { const P = tafParse(t.txt, t.at); if (P) T = { raw: t.txt, P, near: t.near }; } } catch (e) {} Z.T = T; draw(); })();
+    if (!A.world) ntmGet(A).then(N => { Z.N = N || null; draw(); }).catch(() => { Z.N = null; draw(); }); else Z.N = null;
     metGet(A).then(M0 => { g = M0 && M0.now ? M0.now.g : null; st = M0 ? M0.st : ""; draw(); }).catch(() => { g = null; draw(); });
     if (!A.world) needX(lid).then(() => { draw(); if ((X(lid).iap || []).length) return needM(lid).then(draw); }).catch(() => {}); };
   const SUB = { t: "Is a takeoff alternate needed?", d: "Is a destination alternate needed?", m: "Alternate minimums for this airport" }, VS = { r: "Stop and check", a: "Caution", g: "All good" };
@@ -10404,7 +10437,7 @@ function rpHtml(A, lid, g, st) {
       if (id === "sun") { const tb = document.querySelector(`#tp-tabs [data-t="${k}"]`), sw = tb && !tb.classList.contains("on"); if (sw) tb.click(); setTimeout(() => tjGo("sr"), sw ? 450 : 0); return; }
       const t = id === "msa" ? l.querySelector(":scope>.msab") : id === "an" ? l.querySelector(".anb") : id === "sn" ? l.querySelector(".obsn") : l.querySelector(".obalt"); if (t) t.click(); return; }
     if (cur && !(e.target.closest && e.target.closest("#apm"))) close(); }, true);
-  document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#apm .apsun, #apm .rwpdg")) { e.preventDefault(); e.target.click(); return; } if (e.key === "Escape" && cur) { const x = cur; close(); x.focus(); } });
+  document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#apm .apsun, #apm .rwpdg, #apm .rwpblk[role=button]")) { e.preventDefault(); e.target.click(); return; } if (e.key === "Escape" && cur) { const x = cur; close(); x.focus(); } });
   addEventListener("resize", close);
   let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; sync(); }); }).observe(document.getElementById("tpw"), { subtree: true, attributes: true, attributeFilter: ["hidden", "class"], childList: true });
   sync(); }
@@ -14956,6 +14989,16 @@ html body .apmr .ii .xci{width:32px;height:32px;box-shadow:inset 0 1px 0 #fff,0 
 .rwph{display:flex;align-items:center;gap:6px}.rwph b{flex:none;color:var(--navy);font-size:.86rem;white-space:nowrap}.rwpbt{flex:none;white-space:nowrap;line-height:1.5;font-size:.56rem;font-weight:800;color:#1f7a4d;background:#e5f3ea;border-radius:5px;padding:1px 5px;letter-spacing:.03em}.rwpl{margin-left:auto;font-size:.66rem;color:var(--mute);white-space:nowrap}
 .rwpbar{display:grid;grid-template-columns:34px minmax(0,1fr) 78px;align-items:center;gap:6px;margin-top:3px;font-size:.66rem}.rwpbar em{font-style:normal;color:var(--mute)}.rwpbar i{font-style:normal;font-weight:800;color:var(--navy);white-space:nowrap}.rwpbar small{font-weight:500;color:var(--mute)}
 .rwptr{height:6px;border-radius:3px;background:#edf1f5;overflow:hidden}.rwptr span{display:block;height:100%;border-radius:3px}.rwptr .rwpg{background:#2f9e64}.rwptr .rwpo{background:#d68a1c}.rwptr .rwpb{background:#4a86c8}.rwptr .rwpr{background:#c0392b}
+.rwpoth{display:flex!important;align-items:center;gap:5px;flex-wrap:wrap;width:100%;margin:0!important;padding:7px 9px!important;min-height:40px;border:0!important;border-radius:10px!important;background:#f7f9fb!important;font:inherit!important;font-size:.68rem!important;color:#33404c!important;text-align:left;cursor:pointer;box-shadow:none!important;text-transform:none!important;letter-spacing:0!important}
+.rwpoth b{color:var(--navy)}.rwpoth span{border:1px solid #dfe5ec;border-radius:7px;padding:0 6px;background:#fff;white-space:nowrap;font-weight:600}.rwpoth em{margin-left:auto;font-style:normal;font-weight:700;color:#2f6fb0}
+.rwpoth:focus-visible{outline:2px solid #2f6fb0;outline-offset:1px}
+.rwpof{height:0;overflow:hidden;transition:height .32s cubic-bezier(.22,.8,.24,1)}.rwpofi{display:flex;flex-direction:column;gap:5px;padding-top:0}
+.rwpblk{margin-top:6px;border:1px solid #e3e9ef;border-radius:11px;padding:7px 9px}.rwpblk[role="button"]{cursor:pointer}.rwpblk[role="button"]:hover{background:#fafbfc}
+.rwpbh{display:flex;align-items:baseline;gap:6px;font-size:.6rem;font-weight:800;letter-spacing:.06em;color:var(--mute);text-transform:uppercase;margin-bottom:4px}.rwpbh span{margin-left:auto;font-weight:600;letter-spacing:0;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rwptwo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.rwpwb{background:#f7f9fb;border-radius:9px;padding:6px 7px;font-size:.66rem;color:#33404c;line-height:1.35}.rwpwb.amb{background:#fdf3e1}.rwpwb>span{display:block;font-size:.56rem;font-weight:800;letter-spacing:.05em;color:var(--mute);text-transform:uppercase}.rwpwb b{display:block;font-size:.8rem;color:var(--navy)}.rwpwb small{color:var(--mute)}
+.rwpnt{display:flex;gap:7px;align-items:flex-start;font-size:.68rem;color:#33404c;margin-top:3px;line-height:1.3}.rwpnt i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:3px;background:#9aa5b0}.rwpnt i.r{background:#c0392b}.rwpnt i.a{background:#d68a1c}.rwpnt i.g{background:#2f9e64}
+.rwpmore{font-size:.66rem;font-weight:700;color:#2f6fb0;margin-top:4px}
 .rwpap{font-size:.68rem;color:#33404c;margin-top:4px;line-height:1.35}.rwpap b{color:var(--navy)}
 .apbr{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin:8px 2px 2px}
 html body .apbb{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:4px 6px;margin:0;border:1px solid #e1e7ee;border-radius:11px;background:#fff;font:inherit;font-size:.76rem;font-weight:700;color:var(--navy);cursor:pointer;box-shadow:none;text-transform:none;letter-spacing:0;white-space:nowrap}
