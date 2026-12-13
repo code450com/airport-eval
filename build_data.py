@@ -106,7 +106,7 @@ RMK_SETS = {
     "rsl": re.compile(r"\bRWSL\b|RUNWAY STATUS LIGHT|RWY STATUS LGT|RUNWAY ENTRANCE LIGHT|RWY ENTRANCE LGT|TAKEOFF HOLD LIGHT|TKOF HOLD LGT"),
     "ob": re.compile(r"(?=.*\bRWY)(?=.*\b(OBSTN|OBSTNS|OBST|OBSTRUCTIONS?|TREES?|TOWERS?|POLES?|HILLS?|TERRAIN|ANTENNAS?|BLDGS?|BUILDINGS?|STACKS?|CRANES?|POWERLINES?|PWR LINES?)\b)"),
 }
-CHECK_KEYS = ("cm", "x", "b", "nz", "cr", "af", "hgr", "ob", "tp", "lt", "led", "tr", "gr", "twr", "tz", "gc", "iap", "altp", "alt", "rsl", "to", "hs", "hsv", "aph")
+CHECK_KEYS = ("cm", "x", "b", "nz", "cn", "cr", "af", "hgr", "ob", "tp", "lt", "led", "tr", "gr", "twr", "tz", "gc", "iap", "altp", "alt", "rsl", "to", "hs", "hsv", "aph")
 # ---- time zone from state and position (no extra packages; split states use approximate boundaries) ----
 TZ_STATE = {"AL": "America/Chicago", "AR": "America/Chicago", "AZ": "America/Phoenix", "CA": "America/Los_Angeles", "CO": "America/Denver",
     "CT": "America/New_York", "DC": "America/New_York", "DE": "America/New_York", "GA": "America/New_York", "HI": "Pacific/Honolulu",
@@ -527,7 +527,7 @@ def add_lighting(z, apts):
         if "lt" in a: a["lt"] = [[k, v[0], v[1]] for k, v in a["lt"].items()]
 
 # ---- approach minimums read from the plates (see plate_mins.py); cached by plate + amendment so only changed plates are re-read ----
-MINS_PV = "6"  # 6: circling rows also carry x:1 when the plate has the expanded-circling boxed C (Steven 2026-12-13)
+MINS_PV = "7"  # 7: plate circling notes (cn) read from the full plate text (Steven 2026-12-13). 6: circling rows also carry x:1 when the plate has the expanded-circling boxed C (Steven 2026-12-13)
 #  # 5: also keeps the plate's missed approach descent note ("md"), so every plate is read again once
 MD_NOTES = {}  # LID -> plate -> note text, written into procs.js by add_procs
 _MD_RE = re.compile(r"[^.]{0,160}\b(?:MISSED APPROACH|MISSED APCH)\b[^.]{0,160}\bDESCEN[DT](?!\s*ANGLE)[^.]{0,120}\.?|[^.]{0,160}\bDESCEN[DT](?!\s*ANGLE)[^.]{0,160}\b(?:MISSED APPROACH|MISSED APCH)\b[^.]{0,120}\.?", re.I)
@@ -537,6 +537,51 @@ def missed_descent_note(tx):
     t = re.sub(r"\s+", " ", tx or "")
     m = _MD_RE.search(t)
     return re.sub(r"^(?:\W|NOTES?\b:?)+", "", m.group(0), flags=re.I).strip()[:300] if m else ""
+# ---- circling notes on the plate (Steven 2026-12-13, "implement as recommended"): the local circling rules that FAA prints on the plate.
+# FAA wording seen on plates: "Circling NA northeast of Rwy 13-31." (SUN), "Circling NA for Cat C southwest of Rwy 15-33." (ASE),
+# "Circling NA for Cats C and D north of Rwy 7-25." (SBA), "Circling Rwy 16L NA at night." (VNY), "Procedure NA at night." (SUN, ASE).
+# Output per plate: {"t": [sentences as printed], "s": [[dir, rwy, rwy, cats, night]], "r": [[rwy, cats, night]], "a": [cats, night], "pn": 1}
+#   s = no circling on that side of the runway line; r = no circling to that runway; a = no circling at all; pn = whole procedure NA at night.
+#   cats "" = every category; night 1 = only at night. Anything not understood stays in "t" so the page can still show it.
+_CN_DIR = r"(north(?:east|west)?|south(?:east|west)?|east|west|NE|NW|SE|SW|N|S|E|W)"
+_CN_RWY = r"(\d{1,2}[LRC]?)"
+_CN_SENT = re.compile(r"[^.]*?\bCircling\b[^.]*?\bN/?A\b[^.]*\.?|[^.]*?\bN/?A\b[^.]*?\bCircling\b[^.]*\.?|[^.]*?\bProcedure\s+N/?A\s+at\s+night\b[^.]*\.?", re.I)
+_CN_DABR = {"NORTH": "N", "SOUTH": "S", "EAST": "E", "WEST": "W", "NORTHEAST": "NE", "NORTHWEST": "NW", "SOUTHEAST": "SE", "SOUTHWEST": "SW"}
+def _cn_cats(t):
+    m = re.search(r"\bfor\s+(?:Cat(?:egor(?:y|ies))?s?\.?)\s*([A-E](?:\s*(?:,|and|&|/|-|or)\s*[A-E])*)", t, re.I)
+    if not m: return ""
+    c = re.findall(r"\b[A-E]\b", re.sub(r"\b(?:and|or)\b", " ", m.group(1), flags=re.I).upper())
+    if "-" in m.group(1) and len(c) == 2: c = [chr(x) for x in range(ord(c[0]), ord(c[1]) + 1)]
+    return "".join(sorted(set(c)))
+def circ_notes(tx):
+    t = re.sub(r"-\s*\n\s*", "-", tx or ""); t = re.sub(r"\s+", " ", t)
+    out = {"t": [], "s": [], "r": [], "a": None}
+    for m in _CN_SENT.finditer(t):
+        sn = re.sub(r"^(?:\W|NOTES?\b:?)+", "", m.group(0)).strip()
+        if not sn or len(sn) > 260 or re.search(r"\bhelicopter|visibility reduction|altimeter setting|\barrivals?\b|\bvia\b|\bV\d{2,3}\b", sn, re.I): continue
+        if sn in out["t"]: continue
+        night = 1 if re.search(r"\bnight\b", sn, re.I) else 0
+        if re.match(r"Procedure\s+N/?A\s+at\s+night", sn, re.I) and not re.search(r"circling", sn, re.I):
+            out["pn"] = 1; out["t"].append(sn); continue
+        if not re.search(r"circling", sn, re.I): continue
+        cats = _cn_cats(sn); got = False
+        for d, a, b in re.findall(_CN_DIR + r"\s+of\s+(?:Rwys?|Runways?)\s*" + _CN_RWY + r"\s*[-/]\s*" + _CN_RWY, sn, re.I):
+            out["s"].append([_CN_DABR.get(d.upper(), d.upper()), a.lstrip("0") or "0", b.lstrip("0") or "0", cats, night]); got = True
+        rm = re.search(r"Circling\s+(?:to\s+)?(?:Rwys?|Runways?)\s+((?:[\dLRC,/&\s]|and\b)+?)\s+N/?A|Circling\s+N/?A\s+(?:to|for)\s+(?:Rwys?|Runways?)\s+((?:[\dLRC,/&\s]|and\b)+)", sn, re.I)
+        if rm and not got:
+            for rw in re.findall(r"\d{1,2}[LRC]?(?:\s*/\s*[LRC])*", rm.group(1) or rm.group(2)):
+                base = re.match(r"\d{1,2}", rw).group(0).lstrip("0") or "0"
+                sides = re.findall(r"[LRC]", rw) or [""]
+                for sd in sides: out["r"].append([base + sd, cats, night])
+            got = True
+        if not got and re.match(r"(?:\W)*Circling\s+N/?A\b(?!\s+(?:north|south|east|west|[NSEW]{1,2}\s+of))", sn, re.I):
+            out["a"] = [cats, night]; got = True
+        out["t"].append(sn)
+    if not out["t"]: return None
+    for k in ("s", "r"):
+        if not out[k]: del out[k]
+    if out["a"] is None: del out["a"]
+    return out
 def elev_map(z):
     """airport id -> elevations a plate's DA/MDA minus HAT can match: field, runway ends, displaced thresholds, touchdown zones"""
     E = {}
@@ -581,7 +626,7 @@ def add_mins(apts, tppcyc, keys, elevs, pdfdir=None):
                 return pdf, None
         try: r = parse(p, elevs.get(lid, ()))
         except Exception: r = None
-        alts, ctr, md = [], "", ""
+        alts, ctr, md, tx = [], "", "", ""
         try:
             import pymupdf
             with pymupdf.open(p) as d: tx = " ".join(pg.get_text() for pg in d)
@@ -594,7 +639,10 @@ def add_mins(apts, tppcyc, keys, elevs, pdfdir=None):
             try: os.remove(p)
             except Exception: pass
         rows_ = [dict({"l": x["l"], "v": [[v["c"], v["m"], v["h"], 1 if v["ok"] else 0] for v in x["v"]]}, **({"x": 1} if x.get("x") else {})) for x in (r or [])]
-        return pdf, {"k": key, "cy": tppcyc, "r": rows_, "a": alts, "z": ctr, "md": md}
+        cn = None
+        try: cn = circ_notes(tx)
+        except Exception: cn = None
+        return pdf, {"k": key, "cy": tppcyc, "r": rows_, "a": alts, "z": ctr, "md": md, **({"cn": cn} if cn else {})}
     with concurrent.futures.ThreadPoolExecutor(8) as ex:
         for i, (pdf, res) in enumerate(ex.map(work, todo)):
             if res: new[pdf] = res
@@ -605,7 +653,12 @@ def add_mins(apts, tppcyc, keys, elevs, pdfdir=None):
         if m: out[lid] = m
         for _, pdf in a.get("iap", []):
             if new.get(pdf, {}).get("md"): MD_NOTES.setdefault(lid, {})[pdf] = new[pdf]["md"]
+            if new.get(pdf, {}).get("cn"): a.setdefault("cn", {})[pdf] = new[pdf]["cn"]
     print(f"early missed approach descent notes: {sum(len(v) for v in MD_NOTES.values())} plates")
+    CN = [c for a in apts.values() for c in a.get("cn", {}).values()]
+    print(f"circling notes: {len(CN)} plates at {sum(1 for a in apts.values() if a.get('cn'))} airports; "
+          f"{sum(len(c.get('s', [])) for c in CN)} NA sides, {sum(len(c.get('r', [])) for c in CN)} NA runways, {sum(1 for c in CN if c.get('a'))} circling NA, "
+          f"{sum(1 for c in CN if c.get('pn'))} procedure NA at night, {sum(1 for c in CN if not (c.get('s') or c.get('r') or c.get('a') or c.get('pn')))} text only")
     nc = sum(1 for v in out.values() for rs in v.values() for x in rs if x["l"] == "CIRCLING")
     nx = sum(1 for v in out.values() for rs in v.values() for x in rs if x.get("x"))
     print(f"expanded circling symbol (boxed C): {nx} of {nc} circling rows")
@@ -1257,12 +1310,16 @@ def add_enroute():
         W.setdefault(a, []).append((seq, f, t, _alt(_g(r, "MIN_ENROUTE_ALT")), _alt(_g(r, "MIN_OBSTN_CLNC_ALT")), _alt(_g(r, "GPS_MIN_ENROUTE_ALT"))))
         used.add(f); used.add(t)
     W = {a: [list(x[1:]) for x in sorted(L)] for a, L in W.items()}
-    P = {}
+    P, VW = {}, {}
     for k, part, idk in (("NAV", "NAV_BASE", ("NAV_ID",)), ("FIX", "FIX_BASE", ("FIX_ID",))):
         if not EXTRA.get(k): continue
         try:
             for r in _zcsv(get(EXTRA[k]), part):
                 i = _g(r, *idk)
+                # FAA VFR waypoints are all named VPxxx (FAA JO 7400.2 / VFR Waypoint Chart Program); kept for the circling map (Steven 2026-12-13)
+                if k == "FIX" and re.fullmatch(r"VP[A-Z]{3}", i or ""):
+                    try: VW[i] = [round(float(_g(r, "LAT_DECIMAL")), 5), round(float(_g(r, "LONG_DECIMAL")), 5)]
+                    except Exception: pass
                 if not i or (k == "FIX" and i not in used): continue
                 try: P.setdefault(i, [round(float(_g(r, "LAT_DECIMAL")), 4), round(float(_g(r, "LONG_DECIMAL")), 4)])
                 except Exception: pass
@@ -1285,6 +1342,11 @@ def add_enroute():
     with open(os.path.join(HERE, "enroute.js"), "w") as f:
         f.write("window.G5R=" + json.dumps({"w": W, "p": P, "s": S, "n": ARTCC_NAMES}, separators=(",", ":")) + ";\n")
     print(f"enroute.js: {len(W)} airways, {len(P)} points, {len(S)} Center sites")
+    if len(VW) >= 100:
+        with open(os.path.join(HERE, "vfrwp.js"), "w") as f:
+            f.write("window.G5VW=" + json.dumps(VW, separators=(",", ":")) + ";\n")
+        print(f"vfrwp.js: {len(VW)} VFR waypoints")
+    else: print(f"vfrwp.js: only {len(VW)} VFR waypoints found; keeping the old file")
 
 # ---- FAA preferred routes + coded departure routes (Steven 2026-12-11, L1 likely route) -> routes/<origin LID>.json ----
 def _lid4(x):
