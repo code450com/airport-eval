@@ -105,11 +105,49 @@ def _groups(cs, gap=7.0):
     return out
 
 
+def _sym_data(pg):
+    """What the expanded-circling symbol (white C in a black box, FAA 2012 criteria) can look like on page 1:
+    a white "C" glyph, and small filled dark squares. Unverified on real plates from this workspace; the daily job logs the count."""
+    wc, sq = [], []
+    try:
+        for bl in pg.get_text("rawdict")["blocks"]:
+            for ln in bl.get("lines", []):
+                for sp in ln["spans"]:
+                    col = sp.get("color", 0)
+                    white = ((col >> 16) & 255) > 225 and ((col >> 8) & 255) > 225 and (col & 255) > 225
+                    for c in sp["chars"]:
+                        if c["c"] == "C" and white:
+                            x0, y0, x1, y1 = c["bbox"]
+                            wc.append((x0, y0, x1, y1))
+        for d in pg.get_drawings():
+            f = d.get("fill")
+            if not f or max(f) > 0.25:
+                continue
+            r = d["rect"]
+            if 4 <= r.width <= 14 and 4 <= r.height <= 14 and 0.7 <= r.width / r.height <= 1.4:
+                sq.append((r.x0, r.y0, r.x1, r.y1))
+    except Exception:
+        pass
+    return {"wc": wc, "sq": sq}
+
+
+def _boxed_c(S, q, cat):
+    """True when the symbol sits in the CIRCLING label cell (label column, the label's lines +-8 pt)."""
+    if not S:
+        return False
+    y0, y1, xr = q["a"] - 8, q["b"] + 12, cat["lab_right"] + 6
+    hit = lambda b: b[1] < y1 and b[3] > y0 and b[0] < xr
+    if any(hit(b) for b in S["wc"]):
+        return True
+    return any(hit(b) for b in S["sq"])
+
+
 def parse(path, known=None):
     import pymupdf
     with pymupdf.open(path) as doc:
         ch = _chars(doc[0])
         full = re.sub(r"\s+", " ", doc[0].get_text())
+        doc_pg = _sym_data(doc[0])
     P0g = _p0(ch)
     if not P0g:
         return None
@@ -256,7 +294,10 @@ def parse(path, known=None):
         for v, (a, b) in zip(vals, best[1]):
             row.append({"c": names[a] if a == b else f"{names[a]}-{names[b]}", "m": v["d"]["m"] if v["d"] else "", "h": v["h"]["h"],
                         "n": v["d"]["n"] if v["d"] else None, "hat": v["h"]["hat"], "ceil": v["h"]["ceil"], "dv": v["d"]["vis"] if v["d"] else None, "hv": v["h"]["vis"], "_ab": (a, b), "_x": v["x"]})
-        out.append({"l": q["l"], "v": row})
+        o = {"l": q["l"], "v": row}
+        if q["l"] == "CIRCLING" and _boxed_c(doc_pg, q, cat):
+            o["x"] = 1
+        out.append(o)
     # consistency checks: DA/MDA - HAT must equal TDZE, threshold or airport elevation; ceiling and visibility must agree
     elevs = set(known or ())
     for m in re.finditer(r"TDZE\s*(-?\d{1,5})\b", full):

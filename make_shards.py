@@ -40,7 +40,7 @@ def main():
     M = load("mins.js", "G5M") or {"apts": {}}
     S = load("msa.js", "G5S") or {"apts": {}}
     has = sorted({k for a in X["apts"].values() if isinstance(a, dict) for k in a})
-    out = [{"v": 1, "n": N, "cycle": X.get("cycle"), "tpp": M.get("tpp"), "cifp": S.get("cifp"), "has": has,
+    out = [{"v": 1, "n": N, "cycle": X.get("cycle"), "tpp": M.get("tpp"), "cx": M.get("cx"), "cifp": S.get("cifp"), "has": has,
             "x": {}, "m": {}, "s": {}} for _ in range(N)]
     for key, src in (("x", X), ("m", M), ("s", S)):
         for lid, v in src["apts"].items():

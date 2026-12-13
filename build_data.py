@@ -527,7 +527,8 @@ def add_lighting(z, apts):
         if "lt" in a: a["lt"] = [[k, v[0], v[1]] for k, v in a["lt"].items()]
 
 # ---- approach minimums read from the plates (see plate_mins.py); cached by plate + amendment so only changed plates are re-read ----
-MINS_PV = "5"  # 5: also keeps the plate's missed approach descent note ("md"), so every plate is read again once
+MINS_PV = "6"  # 6: circling rows also carry x:1 when the plate has the expanded-circling boxed C (Steven 2026-12-13)
+#  # 5: also keeps the plate's missed approach descent note ("md"), so every plate is read again once
 MD_NOTES = {}  # LID -> plate -> note text, written into procs.js by add_procs
 _MD_RE = re.compile(r"[^.]{0,160}\b(?:MISSED APPROACH|MISSED APCH)\b[^.]{0,160}\bDESCEN[DT](?!\s*ANGLE)[^.]{0,120}\.?|[^.]{0,160}\bDESCEN[DT](?!\s*ANGLE)[^.]{0,160}\b(?:MISSED APPROACH|MISSED APCH)\b[^.]{0,120}\.?", re.I)
 def missed_descent_note(tx):
@@ -592,7 +593,7 @@ def add_mins(apts, tppcyc, keys, elevs, pdfdir=None):
         if not pdfdir:
             try: os.remove(p)
             except Exception: pass
-        rows_ = [{"l": x["l"], "v": [[v["c"], v["m"], v["h"], 1 if v["ok"] else 0] for v in x["v"]]} for x in (r or [])]
+        rows_ = [dict({"l": x["l"], "v": [[v["c"], v["m"], v["h"], 1 if v["ok"] else 0] for v in x["v"]]}, **({"x": 1} if x.get("x") else {})) for x in (r or [])]
         return pdf, {"k": key, "cy": tppcyc, "r": rows_, "a": alts, "z": ctr, "md": md}
     with concurrent.futures.ThreadPoolExecutor(8) as ex:
         for i, (pdf, res) in enumerate(ex.map(work, todo)):
@@ -605,8 +606,14 @@ def add_mins(apts, tppcyc, keys, elevs, pdfdir=None):
         for _, pdf in a.get("iap", []):
             if new.get(pdf, {}).get("md"): MD_NOTES.setdefault(lid, {})[pdf] = new[pdf]["md"]
     print(f"early missed approach descent notes: {sum(len(v) for v in MD_NOTES.values())} plates")
+    nc = sum(1 for v in out.values() for rs in v.values() for x in rs if x["l"] == "CIRCLING")
+    nx = sum(1 for v in out.values() for rs in v.values() for x in rs if x.get("x"))
+    print(f"expanded circling symbol (boxed C): {nx} of {nc} circling rows")
+    # cx: the symbol reader works (enough plates found), so a circling row without x means the standard (pre-2012) area
+    G = {"tpp": tppcyc, "apts": out}
+    if nc and nx >= max(50, nc * 0.05): G["cx"] = 1
     with open(os.path.join(HERE, "mins.js"), "w") as f:
-        f.write("window.G5M=" + json.dumps({"tpp": tppcyc, "apts": out}, separators=(",", ":"), ensure_ascii=False) + ";\n")
+        f.write("window.G5M=" + json.dumps(G, separators=(",", ":"), ensure_ascii=False) + ";\n")
     print(f"approach minimums: {sum(len(v) for v in out.values())} plates in mins.js")
 
 # ---- minimum safe altitudes from the FAA CIFP (ARINC 424 airport MSA records), matched to the plates that show them ----
