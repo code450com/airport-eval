@@ -6522,7 +6522,8 @@ function cfgOpen(focus, keep) {
 // drag-select guard (Steven's video 2026-12-12): pressing inside a window (e.g. selecting the Airplane text) and letting go past its edge
 // fires "click" on the shared parent, the dimmed backdrop, which closed Customize and every other pop-up window. Swallow that click.
 (() => { let down = null; document.addEventListener("pointerdown", e => { down = e.target; }, true);
-  document.addEventListener("click", e => { const t = e.target, d = down; down = null;
+  // only real clicks: a window's own swipe-down close calls backdrop.click() from script, and swallowing that left the window stuck open (Steven's video 2026-12-13)
+  document.addEventListener("click", e => { const t = e.target, d = down; down = null; if (!e.isTrusted) return;
     if (!d || d === t || !(t instanceof Element) || !t.contains(d)) return;
     if (getComputedStyle(t).position !== "fixed") return;
     e.stopPropagation(); e.preventDefault(); }, true); })();
@@ -13324,7 +13325,7 @@ let APX_SWD = 0;
     [".cfgp", o => o.querySelector(".cfgin"), o => o.querySelector(".cfgin"), () => cfgClose(), ".cfgtop,.cfgh"],
     [".dgp", o => o.firstElementChild, o => o, o => o.click(), ".dgph"]];
   const atTop = (t, stop) => { for (let e = t; e && e !== stop; e = e.parentElement) if (e.scrollTop > 0 && e.scrollHeight > e.clientHeight + 2) return false; return true; };
-  G.push({ axis: "y", pd: 1, find: t => { for (const [q, sh, sc, cl, hq, ho] of POPS) { const o = t.closest(q); if (!o || o.hidden) continue; const s = sh(o); if (!s || !s.contains(t)) return null;
+  G.push({ axis: "y", pd: 1, find: t => { if (t.closest && t.closest(".xcl,[data-tlx],[data-xpx]")) return null; /* the X is a plain tap: a wobble on it must not eat its click */ for (const [q, sh, sc, cl, hq, ho] of POPS) { const o = t.closest(q); if (!o || o.hidden) continue; const s = sh(o); if (!s || !s.contains(t)) return null;
       const bar = !!t.closest(hq + ",.nswgrab,.swgrab"); if (ho && !bar) return null; if (!bar && t.closest(SWX + ",.leaflet-container,.mm,.rfs,.tnb,.wxas,.mmap,.txfsm")) return null; const scr = sc(o);
       return { el: o, s, cl, ho, top: bar || ((scr.scrollTop || 0) <= 0 && atTop(t, scr)) }; } return null; },
     lockOk: S => S.c.top,
