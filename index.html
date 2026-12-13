@@ -6613,9 +6613,11 @@ const RGRP = [{ id: "rg1", n: "Map & Hazards", s: "Radar, SIGMETs, G-AIRMETs, PI
   { id: "rg5", n: "Airports", s: "Alternate check, diversions, compare", k: [["ral", "Alternate"], ["rdv", "Diversions"], ["rcmp", "Compare"]] },
   { id: "rg6", n: "Your Times", s: "Each TAF at your times, daylight", k: [["rtw", "Weather"], ["rsn", "Day & night"]] }];
 // A1: airport tiles grouped the same way (cover in the section of the group's first tile)
-const AGRP = [{ id: "ag1", cov: "met", n: "Weather Now", s: "METAR, TAF, radar, alerts, PIREPs", k: [["met", "METAR & ATIS"], ["taf", "TAF"], ["rad", "Radar"], ["wal", "Alerts"], ["pir", "PIREPs"]] },
-  { id: "ag2", n: "Altimeter & Performance", s: "Altimeter, density altitude, wind shear", k: [["alm", "Altimeter"], ["dna", "Density alt"], ["wsh", "Wind shear"]] },
-  { id: "ag3", n: "NOTAMs & Status", s: "NOTAMs, FAA status, TFRs, traffic", k: [["ntm", "NOTAMs"], ["nas", "FAA status"], ["tfr", "TFRs"], ["trf", "Traffic"]] },
+// Steven 2026-12-13 (option C, Airport Status third): Weather Now / Next 48 h / Airport Status / Hazards
+const AGRP = [{ id: "ag1", cov: "met", n: "Weather Now", s: "METAR, ATIS, radar", k: [["met", "METAR & ATIS"], ["rad", "Radar"]] },
+  { id: "ag2", cov: "taf", n: "Next 48 h", s: "TAF, altimeter, density altitude", k: [["taf", "TAF"], ["alm", "Altimeter"], ["dna", "Density alt"]] },
+  { id: "ag3", cov: "ntm", n: "Airport Status", s: "NOTAMs, FAA delays, live traffic", k: [["ntm", "NOTAMs"], ["nas", "FAA status"], ["trf", "Traffic"]] },
+  { id: "ag13", n: "Hazards", s: "SIGMETs & warnings, PIREPs, wind shear, TFRs", k: [["wal", "Alerts"], ["pir", "PIREPs"], ["wsh", "Wind shear"], ["tfr", "TFRs"]] },
   { id: "ag0", n: "Pushback Brief", s: "Gate, runway, SID, taxi, delays", k: [["pbb", "Pushback"]] },
   { id: "ag4", cov: "dgm", n: "Diagram & Taxi", s: "Diagram, hot spots, taxiways, pattern", k: [["dgm", "Diagram"], ["hsp", "Hot spots"], ["txc", "Taxiway closures"], ["tpt", "Pattern"]] },
   { id: "ag5", n: "Runway", s: "Condition, weight bearing, grooving", k: [["rcc", "Condition"], ["wb", "Weight bearing"], ["grv", "Grooved"]] },
@@ -11152,7 +11154,7 @@ function wlBtnPlace() { const h = document.getElementById("hbar"); if (!h) retur
 async function wlScan() { const W = wlGet(), ST = window.TLREADY ? tlStops() : []; await Promise.all([...W.L.map(async l => { try { const d = wlJudge(await wlData(l), W.s); WL[l] = wlDot(wlActs(d, W.s, 72)); } catch (e) { WL[l] = "n"; } }),
   ...ST.map(async s => { try { const d = wlJudge(await wlData(s.l), W.s); WL["st:" + s.l + "@" + s.a] = wlDot(wlActs(d, W.s, 168).filter(a => wlInWin(d, a, s.a, s.b))); } catch (e) {} })]); wlBtnUpd(); }
 // C1 (Steven 2026-12-11): each watched airport shows the weather categories as chips; a chip opens that category in place, like the tiles
-const WLCAT = [["now", "Weather Now", [["met", "METAR & ATIS"], ["taf", "TAF"], ["rad", "Radar"], ["wal", "Alerts"], ["pir", "PIREPs"]]], ["alt", "Altimeter & Perf", [["alm", "Altimeter"], ["dna", "Density alt"], ["wsh", "Wind shear"]]],
+const WLCAT = [["now", "Weather Now", [["met", "METAR & ATIS"], ["rad", "Radar"]]], ["alt", "Next 48 h", [["taf", "TAF"], ["alm", "Altimeter"], ["dna", "Density alt"]]], ["hz", "Hazards", [["wal", "Alerts"], ["pir", "PIREPs"], ["wsh", "Wind shear"]]],
   ["7d", "7-Day", [["wxa", "Analysis"], ["fc", "Forecast"], ["wnd", "Wind"], ["tsm", "Storms"]]], ["ice", "Fog, Frost & Ice", [["fog", "Fog"], ["spr", "Spread"], ["snw", "Snow & ice"], ["low", "Low temp"], ["frs", "Frost"], ["dei", "Deice"]]], ["day", "Daylight", [["sr", "Sunrise"], ["ss", "Sunset"], ["mn", "Moon"]]]];
 const wlCatOf = k => (WLCAT.find(c => c[2].some(x => x[0] === k)) || [])[0];
 const wlCatSubs = (l, c) => { const C = WLCAT.find(x => x[0] === c); return C ? C[2].filter(([k]) => CHECKS[k] && (!wlW(l) || !["wal", "pir", "wsh", "fc", "wxa", "tsm"].includes(k))) : []; };
