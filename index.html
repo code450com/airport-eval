@@ -6299,8 +6299,8 @@ function ldBar() { LDS.q = 0; faceCheck(); let b = document.getElementById("ldba
     b.setAttribute("aria-valuenow", Math.round(100 * (1 - n / LDS.peak))); ldJetGo();
     if (!LDS.t) LDS.t = setInterval(ldStale, 1000); }
   else if (b.classList.contains("on") && !J.done) { J.tgt = 1; J.done = true; J.step = performance.now(); clearInterval(LDS.t); LDS.t = 0; ldJetGo(); } }
-// The jet eases toward the real progress (never jumps), creeps a little so it never sits dead still, and after ~1 s with nothing
-// new it flies a right-hand racetrack hold where its contrail ends; it leaves the hold at the fix once more data is in. Done: it
+// The jet eases toward the real progress (never jumps) and creeps a little so it never sits dead still; straight across, no
+// holding pattern (Steven 2026-12-13). Done: it
 // flies off the right edge and the bar fades. Reduced motion: no flying or holding; the jet stays parked and the bar fills.
 const LDJ = { x: 0, tgt: 0, g: 0, fly: 0, done: false, hold: null, step: 0, raf: 0, last: 0 };
 const ldRM = matchMedia("(prefers-reduced-motion: reduce)");
@@ -6311,18 +6311,7 @@ function ldJet(now) { const J = LDJ, b = document.getElementById("ldbar"); J.raf
   const cy = 9.5, r = 5, v = 44; let X, Y, A = 0;
   if (RM) { J.x = J.tgt; J.hold = null; }
   else if (!J.hold) { const cap = J.done ? 1 : Math.min(J.tgt + .035, .94); J.g = Math.min(cap, Math.max(J.g, J.tgt) + (J.done ? 0 : .006 * dt));
-    J.x += (Math.max(J.tgt, J.g) - J.x) * (1 - Math.exp(-dt / .38));
-    if (!J.done && now - J.step > 1000) { const ax = J.x * w - 2, L = Math.max(14, Math.min(40, ax - 10));
-      J.hold = { ax, L, s: 0, P: 2 * L + 2 * Math.PI * r, leave: false }; const h = b.querySelector("svg");
-      h.firstElementChild.setAttribute("d", `M${ax},${cy} A${r},${r} 0 0 1 ${ax},${cy + 2 * r} L${ax - L},${cy + 2 * r} A${r},${r} 0 0 1 ${ax - L},${cy} Z`); h.classList.add("on"); } }
-  if (J.hold) { const h = J.hold, L = h.L, q = Math.PI * r; h.s += v * dt; if (J.tgt > J.x + .004 || J.done) h.leave = true;
-    if (h.leave && h.s >= h.P) { J.hold = null; ldHoldOff(b); J.step = now; X = h.ax; Y = cy; }
-    else { const u = h.s % h.P;
-      if (u < q) { const t = u / r; X = h.ax + r * Math.sin(t); Y = cy + r - r * Math.cos(t); A = t * 180 / Math.PI; }
-      else if (u < q + L) { X = h.ax - (u - q); Y = cy + 2 * r; A = 180; }
-      else if (u < 2 * q + L) { const t = (u - q - L) / r; X = h.ax - L - r * Math.sin(t); Y = cy + r + r * Math.cos(t); A = 180 + t * 180 / Math.PI; }
-      else { X = h.ax - L + (u - 2 * q - L); Y = cy; }
-      bar.style.transform = `scaleX(${((h.ax + 2) / w).toFixed(4)})`; } }
+    J.x += (Math.max(J.tgt, J.g) - J.x) * (1 - Math.exp(-dt / .38)); }
   if (!J.hold) { const p = Math.min(1, J.x); bar.style.transform = `scaleX(${p.toFixed(4)})`;
     if (J.done && p > .985 && !RM) J.fly += dt; X = p * w - 2 + 520 * J.fly * J.fly; Y = cy; }
   jet.style.transform = RM ? "translate3d(4px,2px,0)" : `translate3d(${(X - 9).toFixed(2)}px,${(Y - 8.5).toFixed(2)}px,0) rotate(${A.toFixed(1)}deg)`;
