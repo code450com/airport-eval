@@ -11432,36 +11432,54 @@ async function ladWx(A, lid) { const W = window.tripWhen ? window.tripWhen(lid) 
   try { const T = await tafGet(A); if (T && T.txt) { const P = tafParse(T.txt, T.at), w = P ? tafAt({ P }, new Date(t)) : null; if (w && !w.out) { out.c = w.ceil; out.v = w.vis; out.wc = w.wceil; out.wv = w.wvis; out.tk = w.tk; out.src = "TAF" + (T.near ? " " + T.near.id : ""); } } } catch (e) {}
   if (out.v == null && Math.abs(t - Date.now()) < 2 * 36e5) { try { const M = await metGet(A), g = M && M.now && M.now.g; if (g) { out.c = ceilOf(g); out.v = g.vis; out.wc = out.c; out.wv = out.v; out.src = "METAR (now)"; } } catch (e) {} }
   return out; }
-let ladN = 0;
-function ladSvg(R, F) { const pid = "ladst" + (++ladN), W = 500, H = 400, Y0 = 370, Y1 = 34, out = []; let s = [];
-  const defs = `<defs><pattern id="${pid}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="#f3c98a"/></pattern></defs>`;
+// C (Steven picked, 2026-12-13): one chart, ceiling up, visibility across; a minimums dot inside the green box works. Replaces the two split charts.
+function ladSvg(R, F, pw) { const W = Math.max(260, Math.min(640, Math.round(pw || 500))), H = Math.round(Math.min(360, Math.max(250, W * .66))), L = 46, T = 12, Bm = 34, Rt = 12;
   const has = F.v != null, st = r => !r.can ? "n" : !has ? "i" : ((F.c != null && F.c < r.hat) || F.v < r.v) ? "r" : ((F.wc != null && F.wc < r.hat) || (F.wv != null && F.wv < r.v)) ? "a" : "g";
-  const COL = { g: "#1f7a4d", a: "#c77a12", r: "#b3261e", n: "#a9b3bd", i: "#14324f" };
-  const pan = (x0, w, max, ticks, key, lab, tx) => { s = []; const y = v => Y0 - (Y0 - Y1) * Math.min(v, max) / max, fv = key === "c" ? F.c : F.v, wv = key === "c" ? F.wc : F.wv, fvv = fv == null && key === "c" ? max : fv, wvv = wv == null && key === "c" ? max : wv;
-    s.push(`<text x="${x0}" y="20" font-size="12.5" font-weight="800" fill="#14324f">${lab}</text>`);
-    // minimums above the forecast don't work (red), between the TEMPO/PROB and the forecast only if it stays away (striped), at or below the worst work (green)
-    if (has) { const lo = Math.min(fvv, wvv); s.push(`<rect x="${x0 + 50}" y="${y(max)}" width="${w - 50}" height="${Math.max(0, y(fvv) - y(max))}" fill="#fbe9e7"/>`);
-      if (wvv < fvv) s.push(`<rect x="${x0 + 50}" y="${y(fvv)}" width="${w - 50}" height="${y(wvv) - y(fvv)}" fill="url(#${pid})"/>`);
-      s.push(`<rect x="${x0 + 50}" y="${y(lo)}" width="${w - 50}" height="${Y0 - y(lo)}" fill="#e9f3ec"/>`); }
-    ticks.forEach(t => s.push(`<line x1="${x0 + 44}" x2="${x0 + w}" y1="${y(t)}" y2="${y(t)}" stroke="#e2e7ed"/><text x="${x0 + 40}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#5b6b7a">${tx(t)}</text>`));
-    if (has) { s.push(`<line x1="${x0 + 50}" x2="${x0 + w}" y1="${y(fvv)}" y2="${y(fvv)}" stroke="#24578f" stroke-width="3"/><text x="${x0 + w - 4}" y="${y(fvv) + (fvv >= max ? 14 : -5)}" text-anchor="end" font-size="11" font-weight="800" fill="#24578f">Forecast ${fv == null ? "no ceiling" : tx(fv) + (key === "c" ? " ft" : " SM")}${fv != null && fv > max ? " (above scale)" : ""}</text>`);
-      if (wvv < fvv) s.push(`<text x="${x0 + w - 4}" y="${y(wvv) + 14}" text-anchor="end" font-size="11" font-weight="800" fill="#8a4f0d">${esc(F.tk || "TEMPO")} ${tx(wv) + (key === "c" ? " ft" : " SM")}</text>`); }
-    const cols = 4, cw = (w - 64) / cols, last = Array(cols).fill(1e9);
-    [...R].sort((a, b) => (key === "c" ? a.hat - b.hat : a.v - b.v)).forEach(r => { const v = key === "c" ? r.hat : r.v, yy = y(v); let col = last.findIndex(ly => ly - yy >= 13); if (col < 0) col = last.indexOf(Math.max(...last)); const yo = 0; last[col] = yy; const xx = x0 + 58 + col * cw, c = COL[st(r)];
-      s.push(`<g class="ladr" data-ap="${esc(r.ap)}"><title>${esc(r.ap)} · ${esc(r.m)}</title><line x1="${xx}" x2="${xx + cw - 8}" y1="${yy}" y2="${yy}" stroke="${c}" stroke-width="4" stroke-linecap="round"/><text x="${xx}" y="${yy - 4 - yo}" font-size="11" font-weight="700" fill="${c}">${esc(r.lab)}</text></g>`); });
-    out.push(`<svg viewBox="0 0 ${W} ${H}" class="odsvg" role="img" aria-label="${esc(lab)}">${defs}${s.join("")}</svg>`); };
+  const COL = { g: "#1f7a4d", a: "#b5650f", r: "#b3261e", n: "#a9b3bd", i: "#14324f" };
   const cm = Math.max(1000, Math.min(3000, Math.ceil(Math.max(...R.map(r => r.hat), 0) * 1.2 / 500) * 500)), vm = Math.max(3, Math.min(6, Math.ceil(Math.max(...R.map(r => r.v), 0) * 1.2)));
-  pan(10, 480, cm, [...Array(Math.floor(cm / (cm <= 1000 ? 200 : 500)) + 1).keys()].map(i => i * (cm <= 1000 ? 200 : 500)), "c", "CEILING · ft above touchdown", v => fmt(v));
-  pan(10, 480, vm, [...Array(vm * 2 + 1).keys()].map(i => i / 2), "v", "VISIBILITY · SM", ladFr);
-  return { svg: `<div class="ladw">${out.join("")}</div>`, st }; }
+  const x = v => L + (W - L - Rt) * Math.min(v, vm) / vm, y = c => H - Bm - (H - Bm - T) * Math.min(c, cm) / cm, s = [];
+  const fc = F.c == null ? cm : F.c, fv = F.v, wc = Math.min(fc, F.wc == null ? fc : F.wc), wv = Math.min(fv == null ? 0 : fv, F.wv == null ? fv : F.wv), tmp = has && (wc < fc || wv < fv);
+  if (has) { s.push(`<rect x="${L}" y="${T}" width="${W - L - Rt}" height="${H - Bm - T}" fill="#fbe9e7"/>`);
+    if (tmp) s.push(`<rect x="${L}" y="${y(fc)}" width="${x(fv) - L}" height="${H - Bm - y(fc)}" fill="#fdf1df"/>`);
+    s.push(`<rect x="${L}" y="${y(wc)}" width="${x(wv) - L}" height="${H - Bm - y(wc)}" fill="#e9f3ec"/>`); }
+  const ct = cm <= 1000 ? 200 : 500, vt = vm <= 3 ? .5 : 1;
+  for (let c = 0; c <= cm; c += ct) s.push(`<line x1="${L}" x2="${W - Rt}" y1="${y(c)}" y2="${y(c)}" stroke="#e2e7ed"/><text x="${L - 6}" y="${y(c) + 4}" text-anchor="end" font-size="11" fill="#5b6b7a">${c ? fmt(c) : 0}</text>`);
+  for (let v = 0; v <= vm; v += vt) s.push(`<text x="${x(v)}" y="${H - Bm + 16}" text-anchor="middle" font-size="11" fill="#5b6b7a">${v ? ladFr(v) : 0}</text>`);
+  s.push(`<text x="${(L + W) / 2}" y="${H - 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#5b6b7a">Visibility SM →</text><text x="12" y="${(H - Bm) / 2}" transform="rotate(-90 12 ${(H - Bm) / 2})" text-anchor="middle" font-size="11" font-weight="700" fill="#5b6b7a">Ceiling ft →</text>`);
+  const box = []; let FL = null;
+  if (has) { const ft = `${F.c == null ? "No ceiling" : fmt(F.c) + " ft"}, ${ladFr(fv)} SM${fv > vm || (F.c != null && F.c > cm) ? " (off scale)" : ""}`, tw = ft.length * 6.6;
+    s.push(`<path d="M${L} ${y(fc)}H${x(fv)}V${H - Bm}" fill="none" stroke="#24578f" stroke-width="2.5"/>`);
+    FL = { ft, tw };
+    if (tmp) { s.push(`<path d="M${L} ${y(wc)}H${x(wv)}V${H - Bm}" fill="none" stroke="#b5650f" stroke-width="2" stroke-dasharray="5 4"/>`); const k = esc(F.tk || "TEMPO"), kx = L + 4;
+      s.push(`<text x="${kx}" y="${Math.max(T + 10, y(wc) - 4)}" font-size="11" font-weight="800" fill="#8a4f0d">${k}</text>`); box.push({ x: kx, y: y(wc) - 15, w: k.length * 7, h: 13 }); }
+    // keep labels off the forecast and TEMPO lines
+    [[fc, fv], ...(tmp ? [[wc, wv]] : [])].forEach(([c, v]) => { box.push({ x: L, y: y(c) - 2, w: x(v) - L, h: 4 }, { x: x(v) - 2, y: y(c), w: 4, h: H - Bm - y(c) }); }); }
+  // approaches whose dots would touch share one dot (count inside) and one label; tap a dot to list them under the chart
+  const pts = []; [...R].sort((a, b) => (!a.can) - (!b.can) || a.hat - b.hat || a.v - b.v).forEach(r => { const k = st(r), cx = x(r.v), cy = y(r.hat), p = pts.find(p => p.k === k && Math.abs(p.cx - cx) < 12 && Math.abs(p.cy - cy) < 12); if (p) p.rs.push(r); else pts.push({ k, cx, cy, rs: [r] }); });
+  pts.forEach(p => { const rr = p.rs.length > 1 ? 8 : 5; p.rr = rr; box.push({ x: p.cx - rr - 1, y: p.cy - rr - 1, w: 2 * rr + 2, h: 2 * rr + 2 }); });
+  const hit = a => box.some(b => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h);
+  if (FL) { const { ft, tw } = FL, xr = Math.max(L + 4, x(fv) - 4 - tw), yc = y(fc); // forecast label: inside the box corner, else just above it, else wherever is clear
+    const c = [[xr, yc + 3], [xr, yc - 16], [L + 4, yc + 3], [L + 4, yc - 16], [Math.min(x(fv) + 4, W - Rt - tw), yc - 16], [xr, yc + 19]].map(([a, b]) => ({ x: a, y: b, w: tw, h: 13 })).find(a => a.y >= T && a.y + a.h <= H - Bm && !hit(a)) || { x: xr, y: yc + 3, w: tw, h: 13 };
+    box.push(c); s.push(`<text x="${c.x}" y="${c.y + 10}" font-size="11" font-weight="800" fill="#24578f">${esc(ft)}</text>`); }
+  pts.forEach((p, i) => { const { cx, cy, rr } = p, c = COL[p.k], n = p.rs.length, lab = p.rs[0].lab + (n === 2 && (p.rs[0].lab + p.rs[1].lab).length < 22 ? " · " + p.rs[1].lab : n > 1 ? ` +${n - 1}` : ""), w = lab.length * 7.4; let pos = null;
+    for (const d of [0, -14, 14, -28, 28, -42, 42, -56, 56, -70, 70]) { if (pos) break; for (const sd of [1, -1]) { const a = { x: sd > 0 ? cx + rr + 3 : cx - rr - 3 - w, y: cy - 9 + d, w, h: 13 }; if (a.x >= L && a.x + a.w <= W - Rt && a.y >= T && a.y + a.h <= H - Bm && !hit(a)) { pos = a; break; } } }
+    if (pos) box.push(pos);
+    const list = p.rs.map(r => `${r.lab} ${r.m}${r.can ? "" : " (equipment can't fly)"}`).join(" · ");
+    s.push(`<g class="ladr" data-ladl="${esc(list)}" style="cursor:pointer"><title>${esc(p.rs.map(r => `${r.ap} · ${r.m}${r.can ? "" : " · equipment can't fly"}`).join("\n"))}</title>${pos && Math.abs(pos.y + 9 - cy) > 8 ? `<line x1="${cx}" y1="${cy}" x2="${pos.x > cx ? pos.x - 2 : pos.x + w + 2}" y2="${pos.y + 6}" stroke="${c}" stroke-width="1" opacity=".55"/>` : ""}<circle cx="${cx}" cy="${cy}" r="${rr + 7}" fill="transparent"/><circle cx="${cx}" cy="${cy}" r="${rr}" fill="${c}" stroke="#fff" stroke-width="1.5"/>${n > 1 ? `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${n}</text>` : ""}${pos ? `<text x="${pos.x}" y="${pos.y + 10}" font-size="11.5" font-weight="700" fill="${c}">${esc(lab)}</text>` : ""}</g>`); });
+  return { svg: `<div class="ladw"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="odsvg" role="img" aria-label="Approach minimums against forecast ceiling and visibility">${s.join("")}</svg><div class="ladsel meta">Tap a dot to list its approaches.</div></div>`, st }; }
+document.addEventListener("click", e => { const g = e.target.closest && e.target.closest(".ladr[data-ladl]"); if (!g) return; const w = g.closest(".ladw"), o = w && w.querySelector(".ladsel"); if (!o) return;
+  const on = g.classList.contains("on"); w.querySelectorAll(".ladr.on").forEach(x => x.classList.remove("on")); if (on) { o.textContent = "Tap a dot to list its approaches."; return; } g.classList.add("on"); o.textContent = g.dataset.ladl; });
 async function apLadder(el) { const lid = el.dataset.aplad, A = D.apts[lid]; el.dataset.done = 1; if (!A || !(X(lid).iap || []).length) { el.innerHTML = ""; return; }
   el.innerHTML = `<p class="meta">Drawing approach minimums against the forecast…</p>`; await needM(lid).catch(() => {}); await needX(lid).catch(() => {});
   const R = ladRungs(lid); if (!R.length) { el.innerHTML = ""; return; }
-  const F = await ladWx(A, lid), L = ladSvg(R, F), cnt = { g: 0, a: 0, r: 0 }; R.forEach(r => { const k = L.st(r); if (k in cnt) cnt[k]++; });
-  const when = F.k === "arrival" ? "at your ETA" : F.k === "departure" ? "at your ETD" : "now", tt = new Date(F.t).toISOString().slice(11, 16).replace(":", "") + "Z";
+  const F = await ladWx(A, lid), pw = () => el.clientWidth || (el.parentElement && el.parentElement.clientWidth) || 500, L = ladSvg(R, F, pw()), cnt = { g: 0, a: 0, r: 0 }; R.forEach(r => { const k = L.st(r); if (k in cnt) cnt[k]++; });
+  const when = F.k === "arrival" ? "at your ETA" : F.k === "departure" ? "at your ETD" : "now", tt = new Date(F.t).toISOString().slice(11, 16).replace(":", "") + "Z", tk = esc(F.tk || "TEMPO");
+  const sum = [cnt.g ? `<b style="color:#1f7a4d">${cnt.g} good</b>` : "", cnt.a ? `<b style="color:#9a5a12">${cnt.a} if the ${tk} stays away</b>` : "", cnt.r ? `<b style="color:#b3261e">${cnt.r} below</b>` : ""].filter(Boolean).join(" · ");
   el.innerHTML = `<h3 class="sech">Minimums vs forecast <span class="meta">Cat ${esc(PCAT())} · ${when} ${tt}${F.src ? " · " + esc(F.src) : ""}</span></h3>`
-    + (F.v == null ? `<p class="meta">No forecast for that time (no TAF covering it), so only the minimums are drawn.</p>` : `<p class="meta"><b style="color:#1f7a4d">${cnt.g} above minimums</b> · <b style="color:#9a5a12">${cnt.a} only if the TEMPO/PROB stays away</b> · <b style="color:#b3261e">${cnt.r} below</b>. Forecast ${F.c == null ? "no ceiling" : fmt(F.c) + " ft"}, ${ladFr(F.v)} SM${F.wv != null && (F.wv < F.v || (F.wc != null && (F.c == null || F.wc < F.c))) ? `; ${esc(F.tk || "TEMPO")} ${F.wc == null ? "no ceiling" : fmt(F.wc) + " ft"}, ${ladFr(F.wv)} SM` : ""}.</p>`)
-    + L.svg + `<div class="cap">Ceilings from the TAF are above the airport; minimums are height above touchdown, close but not the same. Grey: an approach this aircraft profile's equipment can't fly. Check NOTAMs for changed minimums. Awareness, not a dispatch release.</div>`; }
+    + (F.v == null ? `<p class="meta">No forecast for that time (no TAF covering it), so only the minimums are drawn.</p>` : `<p class="meta">${sum ? sum + ". " : ""}Forecast ${F.c == null ? "no ceiling" : fmt(F.c) + " ft"}, ${ladFr(F.v)} SM${F.wv != null && (F.wv < F.v || (F.wc != null && (F.c == null || F.wc < F.c))) ? `; ${tk} ${F.wc == null ? "no ceiling" : fmt(F.wc) + " ft"}, ${ladFr(F.wv)} SM` : ""}.</p>`)
+    + L.svg + `<div class="cap">${F.v == null ? "" : `A dot inside the green box works. Red: below the forecast. Amber: only if the ${tk} stays away. `}Grey: your equipment can't fly it. Ceilings from the TAF are above the airport; minimums are height above touchdown, close but not the same. Check NOTAMs for changed minimums. Awareness, not a dispatch release.</div>`;
+  // redraw at the new width (rotation, window resize) so the text stays readable
+  el._lad = { R, F, w: pw() }; if (window.ResizeObserver && !el._ladRo) { let tm = 0; el._ladRo = new ResizeObserver(() => { const o = el._lad, w = pw(); if (!o || Math.abs(w - o.w) < 24) return; clearTimeout(tm); tm = setTimeout(() => { o.w = w; const box = el.querySelector(".ladw"); if (box) box.outerHTML = ladSvg(o.R, o.F, w).svg; }, 120); }); el._ladRo.observe(el); } }
 window.apLadder = apLadder;
 // caveat boxes fold to one line with "more" (Steven 2026-12-10)
 const obawClp = r => { (r.matches && r.matches(".obaw") ? [r] : [...(r.querySelectorAll ? r.querySelectorAll(".obaw") : [])]).forEach(e => { if (!e.dataset.clp) { e.dataset.clp = 1; e.classList.add("clp"); } });
@@ -13078,7 +13096,7 @@ b.l1{color:#a61b1b}b.l2{color:#9a5212}b.sl1{color:#5b1f8a}b.sl2{color:#6e35a3}b.
 .sbn { padding: 8px 11px; margin-top: 8px; gap: 2px; border-width: 1.5px; border-radius: 10px; } .sbn .big { font-size: 1.0625rem; letter-spacing: .2px; line-height: 1.25; } .sbn .big small { font-size: 0.8125rem; } .sbn .kl { font-size: 0.625rem; letter-spacing: .8px; } .sbn .sub { font-size: 0.8438rem; }
 .card > .kick:has(+ .apthead) { display: none; } .apthead h2 { font-size: 1.1875rem; } .apthead .ids { font-size: 0.875rem; } .apthead + .meta { font-size: 0.75rem; }
 .cfgsw { position: relative; } .cfgsw input { left: 0; top: 0; width: 1px; height: 1px; }
-.ladw { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } @media (max-width: 640px) { .ladw { grid-template-columns: 1fr; } }
+.ladw { max-width: 640px; } .ladw svg { width: 100%; height: auto; display: block; } .ladsel { margin-top: 4px; font-size: .8125rem; } .ladr.on circle:nth-of-type(2) { stroke: #14324f; stroke-width: 2.5; }
 .obaw.clp { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; position: relative; padding-right: 64px; cursor: pointer; margin-top: 8px; padding-top: 6px; padding-bottom: 6px; }
 .obaw.clp::after { content: "more ▾"; position: absolute; right: 8px; top: 6px; font-weight: 800; color: #8a4f0d; background: #fff8ee; padding-left: 6px; }
 .cap.capc { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; position: relative; padding-right: 58px; cursor: pointer; } .cap.capc::after { content: "more ▾"; position: absolute; right: 0; top: 0; font-weight: 800; color: var(--navy); background: #fff; padding-left: 6px; } .cap.capc.open { display: block; -webkit-line-clamp: unset; } .cap.capc.open::after { content: "less ▴"; position: static; padding-left: 4px; }
