@@ -142,6 +142,12 @@ html body button.xcl[hidden],html body .acw .acxh button[data-acxclose].xcl{disp
 .swid span:not(.swc) { font-size: 0.8125rem; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .swhint { position: absolute; right: 10px; top: 8px; font-size: 0.6875rem; font-weight: 700; background: rgba(255,255,255,.16); border-radius: 999px; padding: 2px 8px; transition: opacity .4s; pointer-events: none; }
 .swhint.gone { opacity: 0; }
+/* H1 swipe clue (Steven picked, 2026-12-13): faint next stop at the right end, e.g. "ROUTE FNL–MEM ›"; on the last page "‹ ROUTE". Fixed in place, crossfades on change */
+.swpk { position: absolute; right: 12px; top: 0; bottom: 0; display: flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; opacity: 0.5; pointer-events: none; transition: opacity .18s ease; }
+.swpk.sw0 { opacity: 0; }
+.swpk small { font-size: 0.625rem; font-weight: 800; letter-spacing: 0.3px; opacity: 0.8; }
+.swpk svg { width: 0.75rem; height: 0.75rem; flex: none; }
+.swhd .swsl { padding-right: var(--swpkw, 14px); }
 .swdots { display: flex; width: max-content; justify-content: center; gap: 2px; margin: 3px auto 0; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(20,50,79,.12); }
 .swdots button { border: 0; background: none; padding: 7px 4px; cursor: pointer; display: flex; align-items: center; min-height: 24px; }
 .swdots button span { display: block; height: 7px; width: 7px; border-radius: 4px; background: #b9c4cf; transition: width .28s cubic-bezier(.2,.8,.2,1), background .28s; }
@@ -7387,8 +7393,16 @@ function swPlace(dx, anim) { const h = swEl(), tr = h && h.querySelector(".swtr"
   tr.style.transition = anim ? SWE : "none"; tr.style.transform = `translateX(${-swCur * w + dx}px)`; }
 function swMark() { const h = swEl(); if (!h) return; h.querySelectorAll(".swdots .swar").forEach(a => { const j = swCur + +a.dataset.swd; a.classList.toggle("off", j < 0 || j >= SWL.length); }); h.querySelectorAll(".swsl").forEach((e, i) => e.setAttribute("aria-hidden", String(i !== swCur)));
   h.querySelectorAll(".swdots button").forEach((b, i) => b.setAttribute("aria-current", String(i === swCur)));
+  swPeek(h);
   const hd = h.querySelector(".swhd"); if (hd && SWL[swCur]) hd.setAttribute("aria-label", `${SWL[swCur][2]} ${SWL[swCur][0] === "rt" ? TR.dep + " to " + TR.dest : TR[SWL[swCur][0]]}. Swipe or use the arrow keys for the other trip pages.`);
   const lid = SWL[swCur] && lidOf(String(TR[SWL[swCur][0]] || "").toUpperCase()); document.body.classList.toggle("swus", !!(SWL[swCur] && SWL[swCur][0] === "rt") || !!(lid && D.apts[lid])); }
+function swPeekHtml() { const last = swCur >= SWL.length - 1, r = SWL[last ? swCur - 1 : swCur + 1]; if (!r) return "";
+  const nm = r[0] === "rt" ? "ROUTE" : r[1], c = r[0] === "rt" ? `${String(TR.dep || "").toUpperCase()}–${String(TR.dest || "").toUpperCase()}` : String(TR[r[0]] || "").toUpperCase();
+  return last ? `${SWSV(-1)}<small>${esc(nm)}</small>` : `<small>${esc(nm)}</small>${esc(c)}${SWSV(1)}`; }
+function swPeek(h) { const p = h.querySelector(".swpk"), hd = h.querySelector(".swhd"); if (!p || !hd) return; const v = swPeekHtml(); if (p.dataset.v === v) { if (p._t) { clearTimeout(p._t); p._t = 0; p.classList.remove("sw0"); } return; }
+  if (!p._ro && window.ResizeObserver) { p._ro = new ResizeObserver(() => { const w = p.offsetWidth; if (w) hd.style.setProperty("--swpkw", Math.ceil(w) + 22 + "px"); }); p._ro.observe(p); } // keeps the airport name clear of the label (text size, first show)
+  const put = () => { p.innerHTML = v; p.dataset.v = v; };
+  if (p.dataset.v == null) { put(); return; } clearTimeout(p._t); p.classList.add("sw0"); p._t = setTimeout(() => { p._t = 0; put(); p.classList.remove("sw0"); }, 180); }
 function swSync() { const h = swEl(); if (!h || h.hidden || !SWL) return; const i = SWL.findIndex(r => r[0] === (VIEW === "rt" ? "rt" : TR.tab)); if (i < 0 || i === swCur) { swMark(); return; } swCur = i; swMark(); swPlace(0, true); }
 function swGo(i) { if (i < 0 || i >= SWL.length) { swPlace(0, true); return; } const ch = i !== swCur; swCur = i; swMark(); swPlace(0, true);
   if (!ch) return; clearTimeout(swT); const k = SWL[i][0];
@@ -7404,7 +7418,7 @@ function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.fi
   Object.keys(SWM).forEach(k => { if (!L.some(r => r[0] === k)) delete SWM[k]; }); SWL = L; h.dataset.key = key;
   let hc = 0; try { hc = +localStorage.getItem("swHint") || 0; } catch (e) {}
   const sl = ([k, , n]) => { if (k === "rt") return `<div class="swsl swrt"><div class="swro">ROUTING</div><div class="swid"><span class="swc">${esc(TR.dep.toUpperCase())}<i class="aej" role="img" aria-label="to"></i>${esc(TR.dest.toUpperCase())}</span><span>Runways · SID · route · STAR · approach</span></div></div>`; const c = String(TR[k] || "").toUpperCase(), lid = lidOf(c), A = lid && D.apts[lid]; return `<div class="swsl"><div class="swro">${esc(n.toUpperCase())}</div><div class="swid"><span class="swc">${esc(c)}</span>${A ? `<span>${esc(A.n)} · ${esc(A.c)}, ${esc(A.s)}</span>` : ""}</div></div>`; };
-  h.innerHTML = `<div class="swhd" tabindex="0" role="group" aria-roledescription="carousel"><div class="swtr">${L.map(sl).join("")}</div>${hc < 2 ? `<span class="swhint">Swipe ‹ ›</span>` : ""}</div><div class="swdots"><span class="swar p" data-swd="-1" role="button" aria-label="Previous" title="Previous">${SWSV(-1)}</span>${L.map(([k, , n], i) => `<button type="button" data-i="${i}" aria-label="${esc(n)} ${esc(TR[k])}"><span></span></button>`).join("")}<span class="swar n" data-swd="1" role="button" aria-label="Next" title="Next">${SWSV(1)}</span></div>`;
+  h.innerHTML = `<div class="swhd" tabindex="0" role="group" aria-roledescription="carousel"><div class="swtr">${L.map(sl).join("")}</div><span class="swpk" aria-hidden="true"></span></div><div class="swdots"><span class="swar p" data-swd="-1" role="button" aria-label="Previous" title="Previous">${SWSV(-1)}</span>${L.map(([k, , n], i) => `<button type="button" data-i="${i}" aria-label="${esc(n)} ${esc(TR[k])}"><span></span></button>`).join("")}<span class="swar n" data-swd="1" role="button" aria-label="Next" title="Next">${SWSV(1)}</span></div>`;
   if (hc < 2 && !h.dataset.hc) { h.dataset.hc = "1"; try { localStorage.setItem("swHint", String(hc + 1)); } catch (e) {} }
   swMark(); swPlace(0, false); }
 { const h = swEl(); let sx = 0, sy = 0, dx = 0, lock = 0, t0 = 0, pid = null;
@@ -7414,7 +7428,7 @@ function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.fi
     if (lock !== 1) return; dx = x; if ((swCur === 0 && dx > 0) || (swCur === SWL.length - 1 && dx < 0)) dx *= 0.3; swPlace(dx, false); });
   const end = e => { if (e.pointerId !== pid) return; pid = null; if (lock !== 1) return; const w = h.querySelector(".swhd").clientWidth, v = dx / Math.max(1, performance.now() - t0);
     let ni = swCur; if (dx < -w * 0.22 || v < -0.45) ni++; else if (dx > w * 0.22 || v > 0.45) ni--;
-    if (ni !== swCur && ni >= 0 && ni < SWL.length) { const hi = h.querySelector(".swhint"); if (hi) hi.classList.add("gone"); try { localStorage.setItem("swHint", "9"); } catch (er) {} }
+    if (ni !== swCur && ni >= 0 && ni < SWL.length) { try { localStorage.setItem("swHint", "9"); } catch (er) {} }
     swGo(Math.max(0, Math.min(SWL.length - 1, ni))); };
   h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
   h.addEventListener("keydown", e => { if (!e.target.closest(".swhd")) return; if (e.key === "ArrowRight") { e.preventDefault(); swGo(Math.min(SWL.length - 1, swCur + 1)); } else if (e.key === "ArrowLeft") { e.preventDefault(); swGo(Math.max(0, swCur - 1)); } else return; e.stopPropagation(); });
