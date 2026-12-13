@@ -350,7 +350,6 @@ html body #checks .ckb.rgb>.rgfill{display:flex;flex-direction:column;flex:1 1 0
 html body #checks .ckb.rgb[aria-expanded="true"]>.rgfill,html body #checks .ckb.rgb.rgnd>.rgfill{display:none}
 html body #checks .ckb.rgb.rgall[aria-expanded="false"]>.cka{display:none}
 html body #checks .ckb.rgb.rgall[aria-expanded="false"]>.rgfill>.rgfs:first-child{margin-top:2px;padding-top:0;border-top:0}
-html body #checks .ckb.rgb.rgall .rgar{display:none!important}
 .rgfill .rgfs,.rgfill .rgfl,.rgfill .rgfb{all:revert;box-sizing:border-box}
 .rgfill .rgfs{display:block;margin-top:9px;padding-top:9px;border-top:1px solid rgba(20,50,79,.10);animation:rgfin .22s ease both}
 .rgfill .rgfs.rgfo{display:none}
@@ -7636,22 +7635,24 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
   const fillQ = new Set(); let fillR = 0;
   const fillLater = B => { fillQ.add(B); if (!fillR) fillR = requestAnimationFrame(() => { fillR = 0; const L = [...fillQ]; fillQ.clear(); L.forEach(rgFill); }); };
   const fillRO = typeof ResizeObserver === "function" ? new ResizeObserver(es => es.forEach(e => fillLater(e.target))) : null;
-  function rgFill(B) { let F = B.querySelector(".rgfill"); const on = B.getAttribute("aria-expanded") === "false" && !B.classList.contains("rgnd") && !B.classList.contains("tile-off") && B._V && B._V.length > 1;
+  function rgFill(B, now) { let F = B.querySelector(".rgfill"); const on = B.getAttribute("aria-expanded") === "false" && !B.classList.contains("rgnd") && !B.classList.contains("tile-off") && B._V && B._V.length > 1;
     if (!F) { if (!on) return; F = document.createElement("span"); F.className = "rgfill"; F.setAttribute("aria-hidden", "true"); B.querySelector(".cka").after(F); if (fillRO) fillRO.observe(B); }
-    if (B._sw || B._hold) { clearTimeout(F._t); F._t = setTimeout(() => fillLater(B), 260); return; }
+    if (!now && (B._sw || B._hold)) { clearTimeout(F._t); F._t = setTimeout(() => fillLater(B), 260); return; }
     const sec = k => { const a = document.getElementById("ans-" + k), ch = B.querySelector(`.rgch [data-rgt="${k}"]`); if (!a || !ch || !a.innerHTML.trim() || ndOf(k) || /Loading…/.test(a.textContent)) return "";
       const d = ch.querySelector(".dot"); return `<span class="rgfs" data-rgf="${k}"><span class="rgfl">${d ? d.outerHTML : ""}${esc(ch.textContent.trim())}</span><span class="rgfb">${a.innerHTML.replace(/\sid="[^"]*"/g, "")}</span></span>`; };
     const fits = () => { const H = F.clientHeight; for (const x of F.children) if (x.offsetTop - F.offsetTop + x.offsetHeight > H + 1) return false; return true; };
     const fit = () => { const H = F.clientHeight; let cut = false; for (const x of F.children) x.classList.remove("rgfo"); for (const x of F.children) { if (cut || x.offsetTop - F.offsetTop + x.offsetHeight > H + 1) { cut = true; x.classList.add("rgfo"); } } };
-    // A2 (Steven 2026-12-13): when every part fits, show them all alike (each with its label, in group order) instead of one main view + the rest
-    const all = on && F.clientHeight + B.querySelector(".cka").offsetHeight > 0 ? B._V.map(sec) : [], allH = all.length && all.every(Boolean) ? all.join("") : "";
+    // A2 (Steven 2026-12-13): when every part fits, show them all alike, each with its label: the selected one first, then the rest in group order.
+    // The word row, swipe, word click and arrows still pick which part leads (the whole stack slides).
+    const all = on && F.clientHeight + B.querySelector(".cka").offsetHeight > 0 ? [B._cur, ...B._V.filter(k => k !== B._cur)].map(sec) : [], allH = all.length && all.every(Boolean) ? all.join("") : "";
     const others = on ? B._V.filter(k => k !== B._cur).map(sec).join("") : "";
     const put = h => { if (F._h !== h) { F._h = h; F.innerHTML = h; } };
     const decide = () => { if (allH && F.clientHeight + (B.classList.contains("rgall") ? 0 : B.querySelector(".cka").offsetHeight) > 40) { const was = B.classList.contains("rgall"); B.classList.add("rgall"); put(allH); if (fits()) { fit(); return; } }
       B.classList.remove("rgall"); put(others); fit(); };
     const want = allH || others; if (F._want === want && !F._t) { decide(); return; }
     const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, swap = () => { F._t = 0; F._want = want; decide(); F.style.opacity = ""; const c = B.querySelector(".cka"); c.style.opacity = ""; };
-    clearTimeout(F._t); if (rm || F._want == null || !F.clientHeight) { swap(); return; } F.style.opacity = "0"; if (B.classList.contains("rgall")) B.querySelector(".cka").style.opacity = "0"; F._t = setTimeout(swap, 170); }
+    clearTimeout(F._t); if (now || rm || F._want == null || !F.clientHeight) { swap(); return; } F.style.opacity = "0"; if (B.classList.contains("rgall")) B.querySelector(".cka").style.opacity = "0"; F._t = setTimeout(swap, 170); }
+  window.rgFillNow = B => rgFill(B, true);
   const sync0 = sync; sync = () => { sync0(); RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (B) fillLater(B); }); };
   window.rgSync = sync; sync();
   CK.addEventListener("click", e => { const B = e.target.closest("[data-rg]"); if (!B) return;
@@ -13751,8 +13752,8 @@ let APX_SWD = 0;
   // ---- Cover swipe (Steven 2026-12-12: "swipe where it says weather now without expanding the tile"): on a closed group cover, a sideways swipe
   // shows the next or previous sub-view in the cover; the status-line word under the finger's target lights up. A tap still opens the tile.
   // Changing trip airports by swipe stays on the trip tabs (header) and plain tiles.
-  G.push({ axis: "x", find: t => { const B = t.closest('.rgb[aria-expanded="false"]'); if (!B || !window.rgCovSet || !B._V || B._V.length < 2 || B._V.indexOf(B._cur) < 0 || B.classList.contains("rgall")) return null; if (sX(t, B)) return null; return { el: B }; },
-    start: S => { const B = S.el; S.cka = B.querySelector(".cka"); S.V = B._V; S.i = S.V.indexOf(B._cur); S.w = B.clientWidth || 300; S.j = S.i; B._sw = 1; B.style.overflowX = "clip"; S.cka.style.transition = "none"; },
+  G.push({ axis: "x", find: t => { const B = t.closest('.rgb[aria-expanded="false"]'); if (!B || !window.rgCovSet || !B._V || B._V.length < 2 || B._V.indexOf(B._cur) < 0) return null; if (sX(t, B)) return null; return { el: B }; },
+    start: S => { const B = S.el; S.cka = B.querySelector(B.classList.contains("rgall") ? ".rgfill" : ".cka"); S.V = B._V; S.i = S.V.indexOf(B._cur); S.w = B.clientWidth || 300; S.j = S.i; B._sw = 1; B.style.overflowX = "clip"; S.cka.style.transition = "none"; },
     move: (S, dx) => { const n = S.V.length, j = (S.i + (dx < 0 ? 1 : -1) + n) % n, has = true, d = dx, f = Math.min(1, Math.abs(d) / S.w); /* wraps around (Steven 2026-12-12) */
       const tj = has && Math.abs(dx) > S.w * .25 ? j : S.i; if (tj !== S.j) { S.j = tj; S.el.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === S.V[tj])); }
       if (window.rgPill) rgPill(S.el, S.i, j, Math.min(1, Math.abs(dx) / (S.w * .6)), false);
@@ -13764,7 +13765,7 @@ let APX_SWD = 0;
       mark(S.V[j]); B._pk = S.V[j]; if (window.rgPill) rgPill(B, j, -1, 0, true);
       B._sw = 2; if (swRM()) { c.style.transform = c.style.opacity = ""; B._sw = 0; B.style.overflowX = ""; window.rgCovSet(B, S.V[j]); return; }
       ease(c, 170, ["transform", "opacity"]); c.style.transform = `translateX(${dir * S.w * .35}px)`; c.style.opacity = "0";
-      setTimeout(() => { B._sw = 2; c.style.transition = "none"; c.style.transform = `translateX(${-dir * S.w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, S.V[j]); window.rgCovLock(B); const h1 = B.offsetHeight;
+      setTimeout(() => { B._sw = 2; c.style.transition = "none"; c.style.transform = `translateX(${-dir * S.w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, S.V[j]); window.rgCovLock(B); if (window.rgFillNow) rgFillNow(B); const h1 = B.offsetHeight;
         if (Math.abs(h1 - h0) > 1) { const ov = B.style.overflow; B.style.overflow = "hidden"; B.style.height = h0 + "px"; void B.offsetWidth; B.style.transition = `height ${MD}ms ${ME}`; B.style.height = h1 + "px"; setTimeout(() => { B.style.height = B.style.transition = ""; B.style.overflow = ov; }, MD + 40); } void c.offsetWidth;
         ease(c, MD, ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; }); c.style.transform = ""; c.style.opacity = ""; }, 170); } });
 
@@ -13772,11 +13773,11 @@ let APX_SWD = 0;
   // a word in a closed group cover's status line (METAR & ATIS · TAF · Radar ...) switches the cover to that sub-view in place, same slide as the swipe;
   // anywhere else on the cover still opens the tile. Touch keeps tap = open, swipe = switch.
   const covFine = matchMedia("(hover: hover) and (pointer: fine)");
-  const covStep = (B, k, dir) => { const V = B._V, j = V.indexOf(k); if (B._sw) { if (B._sw === 2 && j >= 0) { B._q = [k, dir]; B._pk = k; B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === k)); if (window.rgPill) rgPill(B, j, -1, 0, true); } return; } /* a click mid-slide runs right after it */ if (j < 0 || k === B._cur) return; const c = B.querySelector(".cka"), w = B.clientWidth || 300;
+  const covStep = (B, k, dir) => { const V = B._V, j = V.indexOf(k); if (B._sw) { if (B._sw === 2 && j >= 0) { B._q = [k, dir]; B._pk = k; B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === k)); if (window.rgPill) rgPill(B, j, -1, 0, true); } return; } /* a click mid-slide runs right after it */ if (j < 0 || k === B._cur) return; const c = B.querySelector(B.classList.contains("rgall") ? ".rgfill" : ".cka"), w = B.clientWidth || 300;
     B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === k)); B._pk = k; if (window.rgPill) rgPill(B, j, -1, 0, true);
     B._sw = 2; if (swRM() || !c) { window.rgCovSet(B, k); B._sw = 0; return; } B.style.overflowX = "clip";
     ease(c, 170, ["transform", "opacity"]); c.style.transform = `translateX(${dir * w * .35}px)`; c.style.opacity = "0";
-    setTimeout(() => { c.style.transition = "none"; c.style.transform = `translateX(${-dir * w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, k); window.rgCovLock(B); const h1 = B.offsetHeight;
+    setTimeout(() => { c.style.transition = "none"; c.style.transform = `translateX(${-dir * w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, k); window.rgCovLock(B); if (window.rgFillNow) rgFillNow(B); const h1 = B.offsetHeight;
       if (Math.abs(h1 - h0) > 1) { const ov = B.style.overflow; B.style.overflow = "hidden"; B.style.height = h0 + "px"; void B.offsetWidth; B.style.transition = `height ${MD}ms ${ME}`; B.style.height = h1 + "px"; setTimeout(() => { B.style.height = B.style.transition = ""; B.style.overflow = ov; }, MD + 40); } void c.offsetWidth;
       ease(c, MD, ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; const q = B._q; B._q = null; if (q && q[0] !== B._cur) covStep(B, q[0], q[1]); }); c.style.transform = ""; c.style.opacity = ""; }, 170); };
   // next / previous sub-view, wrapping around (d = 1 next, -1 previous)
