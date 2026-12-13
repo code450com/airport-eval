@@ -7647,8 +7647,11 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
     const all = on && F.clientHeight + B.querySelector(".cka").offsetHeight > 0 ? [B._cur, ...B._V.filter(k => k !== B._cur)].map(sec) : [], allH = all.length && all.every(Boolean) ? all.join("") : "";
     const others = on ? B._V.filter(k => k !== B._cur).map(sec).join("") : "";
     const put = h => { if (F._h !== h) { F._h = h; F.innerHTML = h; } };
-    const decide = () => { if (allH && F.clientHeight + (B.classList.contains("rgall") ? 0 : B.querySelector(".cka").offsetHeight) > 40) { const was = B.classList.contains("rgall"); B.classList.add("rgall"); put(allH); if (fits()) { fit(); return; } }
-      B.classList.remove("rgall"); put(others); fit(); };
+    // stack them all only when this tile is NOT the one setting the row's height (spare room below its main view, measured without the stack):
+    // then hiding the main view can't shrink the row, so nothing on the page moves (Steven video 2026-12-13: swipes made the page jump)
+    const decide = () => { const c = B.querySelector(".cka"); B.classList.remove("rgall"); const spare = F.clientHeight;
+      if (allH && spare > 6) { B.classList.add("rgall"); c.style.minHeight = ""; put(allH); if (fits()) { fit(); return; } B.classList.remove("rgall"); }
+      put(others); fit(); };
     const want = allH || others; if (F._want === want && !F._t) { decide(); return; }
     const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, swap = () => { F._t = 0; F._want = want; decide(); F.style.opacity = ""; const c = B.querySelector(".cka"); c.style.opacity = ""; };
     clearTimeout(F._t); if (now || rm || F._want == null || !F.clientHeight) { swap(); return; } F.style.opacity = "0"; if (B.classList.contains("rgall")) B.querySelector(".cka").style.opacity = "0"; F._t = setTimeout(swap, 170); }
@@ -13765,7 +13768,7 @@ let APX_SWD = 0;
       mark(S.V[j]); B._pk = S.V[j]; if (window.rgPill) rgPill(B, j, -1, 0, true);
       B._sw = 2; if (swRM()) { c.style.transform = c.style.opacity = ""; B._sw = 0; B.style.overflowX = ""; window.rgCovSet(B, S.V[j]); return; }
       ease(c, 170, ["transform", "opacity"]); c.style.transform = `translateX(${dir * S.w * .35}px)`; c.style.opacity = "0";
-      setTimeout(() => { B._sw = 2; c.style.transition = "none"; c.style.transform = `translateX(${-dir * S.w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, S.V[j]); window.rgCovLock(B); if (window.rgFillNow) rgFillNow(B); const h1 = B.offsetHeight;
+      setTimeout(() => { B._sw = 2; c.style.transition = "none"; c.style.transform = `translateX(${-dir * S.w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, S.V[j]); if (!B.classList.contains("rgall")) window.rgCovLock(B); if (window.rgFillNow) rgFillNow(B); const h1 = B.offsetHeight;
         if (Math.abs(h1 - h0) > 1) { const ov = B.style.overflow; B.style.overflow = "hidden"; B.style.height = h0 + "px"; void B.offsetWidth; B.style.transition = `height ${MD}ms ${ME}`; B.style.height = h1 + "px"; setTimeout(() => { B.style.height = B.style.transition = ""; B.style.overflow = ov; }, MD + 40); } void c.offsetWidth;
         ease(c, MD, ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; }); c.style.transform = ""; c.style.opacity = ""; }, 170); } });
 
@@ -13777,7 +13780,7 @@ let APX_SWD = 0;
     B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === k)); B._pk = k; if (window.rgPill) rgPill(B, j, -1, 0, true);
     B._sw = 2; if (swRM() || !c) { window.rgCovSet(B, k); B._sw = 0; return; } B.style.overflowX = "clip";
     ease(c, 170, ["transform", "opacity"]); c.style.transform = `translateX(${dir * w * .35}px)`; c.style.opacity = "0";
-    setTimeout(() => { c.style.transition = "none"; c.style.transform = `translateX(${-dir * w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, k); window.rgCovLock(B); if (window.rgFillNow) rgFillNow(B); const h1 = B.offsetHeight;
+    setTimeout(() => { c.style.transition = "none"; c.style.transform = `translateX(${-dir * w * .2}px)`; const h0 = B.offsetHeight; window.rgCovSet(B, k); if (!B.classList.contains("rgall")) window.rgCovLock(B); if (window.rgFillNow) rgFillNow(B); const h1 = B.offsetHeight;
       if (Math.abs(h1 - h0) > 1) { const ov = B.style.overflow; B.style.overflow = "hidden"; B.style.height = h0 + "px"; void B.offsetWidth; B.style.transition = `height ${MD}ms ${ME}`; B.style.height = h1 + "px"; setTimeout(() => { B.style.height = B.style.transition = ""; B.style.overflow = ov; }, MD + 40); } void c.offsetWidth;
       ease(c, MD, ["transform", "opacity"], () => { c.style.transition = ""; B._sw = 0; B.style.overflowX = ""; const q = B._q; B._q = null; if (q && q[0] !== B._cur) covStep(B, q[0], q[1]); }); c.style.transform = ""; c.style.opacity = ""; }, 170); };
   // next / previous sub-view, wrapping around (d = 1 next, -1 previous)
