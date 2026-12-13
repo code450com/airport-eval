@@ -8715,7 +8715,7 @@ function chartDefs(R) { const us = !!(R.dep.us || R.dest.us), mid = (+R.etd + +R
     { k: "wnd", n: "Winds aloft", d: "Wind barbs and temperatures by flight level", src: "AWC", pg: "https://aviationweather.gov/fax/", rows: [["Level", WLV.map(l => "FL" + l)], ["Hour", WHR.map(h => +h + " h")], ["Area", AN]],
       def: () => [nearI(WLV.map(Number), +R.fl || 410), nearI(WHR.map(Number), chHrs(mid)), fa], url: s => AWF + `F${WHR[s[1]]}_wind_${WLV[s[0]]}_${FAXA[s[2]][0]}.gif` },
     { k: "spc", n: "Convective", d: "Thunderstorm outlook", src: "SPC", pg: "https://www.spc.noaa.gov/products/outlook/", rows: [["Day", ["Day 1", "Day 2", "Day 3"]]],
-      def: () => { const t = new Date(), d12 = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate(), 12) - (t.getUTCHours() < 12 ? 864e5 : 0); return [Math.max(0, Math.min(2, Math.floor((mid - d12) / 864e5)))]; }, url: s => `https://www.spc.noaa.gov/products/outlook/day${s[0] + 1}otlk.gif`, on: us },
+      def: () => { const t = new Date(), d12 = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate(), 12) - (t.getUTCHours() < 12 ? 864e5 : 0); return [Math.max(0, Math.min(2, Math.floor((mid - d12) / 864e5)))]; }, url: s => `https://www.spc.noaa.gov/products/outlook/day${s[0] + 1}otlk.png`, fb: s => `https://www.spc.noaa.gov/products/outlook/day${s[0] + 1}otlk.gif`, on: us },
     { k: "sat", n: "Satellite", d: "Clouds right now, GOES-East", src: "NESDIS", pg: "https://www.star.nesdis.noaa.gov/GOES/conus.php?sat=G19", rows: [["View", ["Color", "Visible", "Infrared", "Water vapor"]]], def: () => [0], url: s => GOES + ["GEOCOLOR", "02", "13", "09"][s[0]] + "/1250x750.jpg", on: us },
     { k: "cv", n: "Ceiling & vis", d: "Forecast ceiling, visibility and weather (GFA)", src: "AWC", pg: "https://aviationweather.gov/gfa/#cigvis", rows: [["Hour", GFH.map(h => +h + " h")]], def: () => [nearI(GFH.map(Number), chHrs(R.eta))], url: s => `https://aviationweather.gov/data/products/gfa/F${GFH[s[0]]}_gfa_sfc_us.png`, on: us }];
   return D.filter(c => c.on !== false); }
@@ -8724,14 +8724,16 @@ const chPick = c => chSel[c.k] || (chSel[c.k] = c.def());
 const chLab = c => { const s = chPick(c); return c.rows.map((r, i) => r[1][s[i]]).join(" · "); };
 function progCover(R) { const C = chartDefs(R), w = C.find(c => c.k === "wnd"); const key = [R.dep.id, R.dest.id, +R.etd, R.fl].join("|"); if (key !== chKey) { chKey = key; chSel = {}; }
   rtAns("rpg", { t: "", c: "i", h: sunb(`<span class="chip i">${C.length} charts</span>`, C.map(c => c.n).join(" · "), w ? `Winds ${chLab(w)} · picked for your flight` : "") }); }
-const chImg = (u, alt, on) => `<img alt="${esc(alt)}" src="${esc(u)}" decoding="async"${on ? ' class="on"' : ""} onload="this.parentNode.classList.remove('bad')" onerror="this.parentNode.classList.add('bad')">`;
+// fb: a second address tried once if the first fails (SPC outlook maps: PNG now, GIF before; Steven saw Convective "Didn't load" 2026-12-13)
+const chImg = (u, alt, on, fb) => `<img alt="${esc(alt)}" src="${esc(u)}"${fb ? ` data-fb="${esc(fb)}"` : ""} decoding="async"${on ? ' class="on"' : ""} onload="this.parentNode.classList.remove('bad')" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute('data-fb')}else this.parentNode.classList.add('bad')">`;
+const chFb = c => c.fb ? c.fb(chPick(c)) : "";
 function openProg(R, b) { const C = chartDefs(R); let vi = -1;
-  b.innerHTML = `<div class="chw"><div class="chs">${C.map((c, i) => `<button type="button" class="cht" data-ci="${i}"><span class="chb">${chImg(c.url(chPick(c)), c.n + " chart", 1).replace("<img", '<img loading="lazy"')}<span class="chx">Didn't load</span></span><b>${esc(c.n)}</b><small>${esc(chLab(c))} · ${c.src}</small></button>`).join("")}</div>`
+  b.innerHTML = `<div class="chw"><div class="chs">${C.map((c, i) => `<button type="button" class="cht" data-ci="${i}"><span class="chb">${chImg(c.url(chPick(c)), c.n + " chart", 1, chFb(c)).replace("<img", '<img loading="lazy"')}<span class="chx">Didn't load</span></span><b>${esc(c.n)}</b><small>${esc(chLab(c))} · ${c.src}</small></button>`).join("")}</div>`
     + `<div class="chv" aria-hidden="true"></div></div><div class="meta" style="margin-top:6px">From NOAA (WPC, AWC, SPC, NESDIS). Picked for your flight: hour nearest the middle of the flight, winds nearest FL${esc(String(R.fl || ""))}, the area that holds both airports. Big picture only, not a weather briefing.</div>`;
   const W = b.querySelector(".chw"), V = W.querySelector(".chv");
-  const thumb = i => { const c = C[i], t = W.querySelector(`.cht[data-ci="${i}"]`); t.querySelector("img").src = c.url(chPick(c)); t.querySelector("small").textContent = chLab(c) + " · " + c.src; };
+  const thumb = i => { const c = C[i], t = W.querySelector(`.cht[data-ci="${i}"]`); const im = t.querySelector("img"); if (c.fb) im.dataset.fb = chFb(c); else im.removeAttribute("data-fb"); im.src = c.url(chPick(c)); t.querySelector("small").textContent = chLab(c) + " · " + c.src; };
   const swap = c => { const F = V.querySelector(".chf"), u = c.url(chPick(c)), old = F.querySelector("img.on"); F.href = u; F.classList.remove("bad");
-    F.insertAdjacentHTML("afterbegin", chImg(u, c.n + " chart, " + chLab(c), 0)); const n = F.querySelector("img");
+    F.insertAdjacentHTML("afterbegin", chImg(u, c.n + " chart, " + chLab(c), 0, chFb(c))); const n = F.querySelector("img");
     const done = () => { n.classList.add("on"); if (old) { old.classList.remove("on"); setTimeout(() => old.remove(), 260); } };
     if (n.complete && n.naturalWidth) done(); else { n.addEventListener("load", done, { once: true }); n.addEventListener("error", () => { done(); }, { once: true }); } };
   const show = i => { vi = (i + C.length) % C.length; const c = C[vi], s = chPick(c), P = C[(vi + C.length - 1) % C.length], N = C[(vi + 1) % C.length];
@@ -8745,7 +8747,7 @@ function openProg(R, b) { const C = chartDefs(R); let vi = -1;
     V.querySelector('[data-cm="-1"]').title = P.n; V.querySelector('[data-cm="1"]').title = N.n;
     RW.innerHTML = rowsH(c, s);
     V.querySelector(".chd").innerHTML = `Tap the chart for full size. ${c.src}: <a href="${esc(c.pg)}" target="_blank" rel="noopener">all charts</a>.`;
-    if (first) { const F = V.querySelector(".chf"); F.insertAdjacentHTML("afterbegin", chImg(c.url(s), c.n + " chart", 1)); F.href = c.url(s); } else swap(c);
+    if (first) { const F = V.querySelector(".chf"); F.insertAdjacentHTML("afterbegin", chImg(c.url(s), c.n + " chart", 1, chFb(c))); F.href = c.url(s); } else swap(c);
     if (!W.classList.contains("vw")) ease(() => { W.classList.add("vw"); V.setAttribute("aria-hidden", "false"); }); };
   const ease = f => { const h0 = W.offsetHeight; f(); const h1 = W.offsetHeight; if (Math.abs(h1 - h0) < 2 || matchMedia("(prefers-reduced-motion:reduce)").matches) return; /* sheet and viewer swap places (the hidden one sits out of the flow); the tile eases to the new height */
     W.style.height = h0 + "px"; W.style.overflow = "hidden"; void W.offsetHeight; W.style.transition = "height .26s ease"; W.style.height = h1 + "px";
