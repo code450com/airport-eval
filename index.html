@@ -10171,6 +10171,19 @@ document.querySelectorAll(".tpob").forEach(o => o.insertAdjacentHTML("afterbegin
     d: '<path d="M12 21v-6.5"/><path d="M12 14.5L6.5 8.5" stroke-dasharray="2 2.6"/><path d="M12 14.5l5.5-6"/><path d="M13.6 8.2h4.1v4.1"/><circle cx="6" cy="7.5" r="1.6"/>',
     m: '<path d="M3.5 7h17"/><path d="M6 7L4.6 4.6M10 7L8.6 4.6M14 7l-1.4-2.4M18 7l-1.4-2.4"/><path d="M12 10v7"/><path d="M9.2 14.4L12 17.2l2.8-2.8"/><path d="M3.5 20.5h17"/>' };
   const ic = k => `<svg class="apmi" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+  // Sunrise / sunset row (Steven picked S4, local time only, no Z, 2026-12-13): the trip leg's day (departure day or arrival day), else today; civil twilight under each
+  const SUNI = '<svg class="apmi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="4"/><path d="M12 3v2M4.9 6.9l1.4 1.4M19.1 6.9l-1.4 1.4M2 17h20M5 21h14"/></svg>';
+  const popSun = async (A, lid, el) => { if (!el) return; const c = aptLL(A); if (!c) { el.hidden = true; return; }
+    let S = null; try { S = await sunCtx(A, lid); } catch (e) {} if (!S || !el.isConnected) return;
+    let base = new Date(); try { const w = window.tripWhen && window.tripWhen(lid); if (w && w.t) base = new Date(w.t); } catch (e) {}
+    const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: S.tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(base).split("-").map(Number);
+    const t = sunTimes(new Date(Date.UTC(ymd[0], ymd[1] - 1, ymd[2], 12) - c[1] / 15 * 36e5), c[0], c[1]);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: S.tz }).format(new Date()) === new Intl.DateTimeFormat("en-CA", { timeZone: S.tz }).format(base);
+    const set = (k, v) => { const e = el.querySelector(`[data-s="${k}"]`); if (e) e.textContent = v; };
+    set("r", t.rise ? S.fT(t.rise) : "None"); set("s", t.set ? S.fT(t.set) : "None");
+    set("cd", t.cd ? "First light " + S.fT(t.cd) : "No twilight"); set("ce", t.ce ? "Dark " + S.fT(t.ce) : "No twilight");
+    if (!today) el.querySelectorAll(".h").forEach((h, i) => { h.textContent = (i ? "Sunset" : "Sunrise") + " · " + base.toLocaleDateString("en-US", { timeZone: S.tz, month: "short", day: "numeric" }); });
+    el.setAttribute("aria-label", `Sunrise ${el.querySelector('[data-s="r"]').textContent}, sunset ${el.querySelector('[data-s="s"]').textContent}, ${S.abbr}`); };
   const SUB = { t: "Is a takeoff alternate needed?", d: "Is a destination alternate needed?", m: "Alternate minimums for this airport" }, VS = { r: "Stop and check", a: "Caution", g: "All good" };
   const menu = document.createElement("div"); menu.id = "apm"; menu.className = "apm"; menu.setAttribute("role", "menu"); menu.hidden = true; document.body.appendChild(menu);
   let cur = null;
@@ -10187,9 +10200,11 @@ document.querySelectorAll(".tpob").forEach(o => o.insertAdjacentHTML("afterbegin
     const row = (id, ii, t, sub, extra) => `<button type="button" class="apmr" role="menuitem" data-apm="${id}"><span class="ii">${ii}</span><span class="tx"><b>${t}</b><small>${sub}</small></span>${extra || '<span class="chev">›</span>'}</button>`;
     menu.innerHTML = `<div class="apmh"><b>${esc(TR[k] || lid)}</b><span>${esc(A.n || "")}</span></div>`
       + (msaV ? row("msa", '<span class="msac">MSA</span>', "Minimum sector altitude", "Tap for the MSA circle", `<span class="big">${msaV} ft</span>`) + '<div class="apms"></div>' : "")
+      + `<div class="apmr apsun" aria-label="Sunrise and sunset"><span class="ii">${SUNI}</span><div class="split"><div><div class="h">Sunrise</div><div class="t" data-s="r">&nbsp;</div><div class="s" data-s="cd">&nbsp;</div></div><div><div class="h">Sunset</div><div class="t" data-s="s">&nbsp;</div><div class="s" data-s="ce">&nbsp;</div></div></div></div><div class="apms"></div>`
       + row("an", ic("an") + (av ? `<i class="bd ${av}"></i>` : ""), "Analysis", av ? VS[av] + " · runway, weather, NOTAMs" : "Full airport report")
       + row("sn", window.SNI || "", "Snapshot", "Diagram, weather at ETA, NOTAMs, approaches")
       + (alt ? row("alt", ic(ak) + (ad ? `<i class="bd ${ad}"></i>` : ""), esc(alt.textContent.trim()), SUB[ak] || "") : "");
+    popSun(A, lid, menu.querySelector(".apsun"));
     menu.hidden = false; const r = x.getBoundingClientRect(), w = Math.min(320, innerWidth - 16); menu.style.width = w + "px";
     const left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w + 14)); menu.style.left = (left + scrollX) + "px"; menu.style.top = (l.querySelector(":scope>input").getBoundingClientRect().bottom + scrollY + 10) + "px";
     menu.style.setProperty("--ax", (r.left + r.width / 2 - left) + "px"); menu.dataset.k = k;
@@ -14361,6 +14376,9 @@ html body .apmr .ii .xci{width:32px;height:32px;box-shadow:inset 0 1px 0 #fff,0 
 .apmr .tx{flex:1;min-width:0}.apmr b{display:block;font-size:.88rem;color:var(--navy)}.apmr small{display:block;font-size:.72rem;color:var(--mute);line-height:1.3}
 .apmr .chev{color:#a3afbb;font-size:1.1rem}.apmr .big{font-size:1rem;font-weight:800;color:var(--navy);white-space:nowrap}
 .apms{height:1px;background:#edf0f4;margin:4px 6px}
+html body .apmr.apsun,html body .apmr.apsun:hover{cursor:default;background:none}.apsun .ii{background:#fff4e0;color:#c77a0a}
+.apsun .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;flex:1;min-width:0}.apsun .split>div{background:#f7f9fb;border-radius:9px;padding:5px 8px;min-width:0}
+.apsun .h{font-size:.62rem;font-weight:800;letter-spacing:.05em;color:var(--mute);text-transform:uppercase;white-space:nowrap}.apsun .t{font-size:.95rem;font-weight:800;color:var(--navy);white-space:nowrap}.apsun .s{font-size:.66rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (prefers-reduced-motion:reduce){.apm,.apx .k,.apx svg{transition:none}}
 </style>
 
