@@ -121,6 +121,12 @@ html body button.xcl:focus-visible{outline:2px solid #2f6fb0;outline-offset:1px;
 html body #anxc.xcl .xci,html body #ncxc.xcl .xci,html body #acwc.xcl .xci{border-color:rgba(255,255,255,.6)}
 html body button.xcl[hidden],html body .acw .acxh button[data-acxclose].xcl{display:none!important}
 @media (prefers-reduced-motion:reduce){html body button.xcl .xci{transition:none}}
+/* Close X always top right (Steven, 2026-12-13): headers that wrap (pop-up title rows, Dispatch, Trip Briefing) pin their X to the top-right corner, so a long title or a "Use as alternate" link can never push it onto its own line at the left. Room is kept on the right so nothing runs under it. */
+html body :is(.dgph,.dsfh):has(>button.xcl){position:relative;padding-right:52px;min-height:36px;align-items:center;flex-wrap:wrap}
+html body :is(.dgph,.dsfh)>button.xcl{position:absolute!important;top:-6px;right:0;margin:0!important}
+html body .tqhd:has(>.tqbt>button.xcl){position:relative;padding-right:52px;min-height:36px}
+html body .tqhd>.tqbt:has(>button.xcl){position:absolute;top:0;right:0;margin:0}
+html body .snp .dgph .snuse{margin-left:auto;margin-top:0}
 </style>
 <style id="wrapfix">/* phones: long pill/banner/value text wraps instead of running off the screen (Steven 2026-12-12) */
 .chip,.pill{max-width:100%}.rqlg .rqlk{white-space:nowrap;margin-right:6px}.rqlg .rqlk>i{margin-right:4px}.gpsh .chip{white-space:normal}
