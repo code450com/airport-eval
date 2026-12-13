@@ -4726,7 +4726,7 @@ async function loadTime(A, sum) {
   TMS = S; const tz = S ? S.tz : "UTC", now = new Date(), t = S && S.days[0], taf = tmTaf(now), home = PREF.home && PREF.home !== tz ? PREF.home : "";
   if (sum) return { t: tmZ(now), c: "i", h: `<div class="sunb tmc" data-tz="${esc(tz)}"><div class="tmz"><span data-clk="UTC">${tmF(now, "UTC")}</span><small>Z</small></div><div class="tml"><b data-clk="${esc(tz)}">${esc(tmF(now, tz))}</b> <small>${esc(tmAbbr(tz))} · ${esc(tmOff(tz))}${tmDst(tz) ? " · DST" : ""}</small></div>${home ? `<div class="sbl">Home <b data-clk="${esc(home)}">${esc(tmF(now, home))}</b> ${esc(tmAbbr(home))}</div>` : ""}${t && t.set ? `<div class="sbl">Sunset <b>${esc(tmF(t.set, tz))}</b> · ${tmZ(t.set)}</div>` : ""}<div class="sbl">Next TAF <b>${tmZ(taf.t)}</b> · out about ${tmZ(taf.a)}–${tmZ(taf.b)}</div></div>` };
   const box = document.getElementById("timbox"); if (!box) return;
-  const H = 36e5, sec = (h, b, n) => `<div class="tmbx"><h4>${h}${n ? `<small>${n}</small>` : ""}</h4>${b}</div>`;
+  const H = 36e5, sec = (h, b, n, tp) => `<div class="tmbx" data-tp="${tp || "clk"}"><h4>${h}${n ? `<small>${n}</small>` : ""}</h4>${b}</div>`;
   const sunRows = t ? [["Morning civil twilight", t.cd], ["Sunrise", t.rise], ["Sunset", t.set], ["Evening civil twilight ends (night logging)", t.ce], ["Night currency landings from", t.set && new Date(t.set.getTime() + H)], ["Night currency until (tomorrow)", S.days[1] && S.days[1].rise && new Date(S.days[1].rise.getTime() - H)]].filter(r => r[1]) : [];
   const pc = d => { const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(d); return ((+p.find(x => x.type === "hour").value % 24) * 60 + +p.find(x => x.type === "minute").value) / 14.4; };
   const bar = t && t.rise && t.set ? `<div class="tmbar">${t.cd && t.ce ? `<i style="left:${pc(t.cd)}%;width:${pc(t.ce) - pc(t.cd)}%;background:#7fa9de"></i>` : ""}<i style="left:${pc(t.rise)}%;width:${pc(t.set) - pc(t.rise)}%;background:#f3d27a"></i><i class="now" data-nowbar></i></div><div class="tmax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24 local</span></div>` : "";
@@ -4735,11 +4735,11 @@ async function loadTime(A, sum) {
     + sec("Clocks", `<div class="tmclk"><div class="big"><span>ZULU</span><b data-clk="UTC" data-sec="1"></b><small>${esc(now.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }))}</small></div><div><span>${esc(icaoOfA(A))} LOCAL</span><b data-clk="${esc(tz)}"></b><small>${esc(tmAbbr(tz))} · ${esc(tmOff(tz))}${tmDst(tz) ? " · DST" : ""}</small></div>${home ? `<div><span>HOME</span><b data-clk="${esc(home)}"></b><small>${esc(tmAbbr(home))} · ${esc(tmOff(home))}</small></div>` : `<div><span>HOME</span><b>—</b><small>Set it in ⚙ Customize</small></div>`}</div>`)
     + sec(`Today at ${esc(icaoOfA(A))}`, bar + (sunRows.length ? `<table class="tmt">${sunRows.map(([l, d]) => `<tr><td>${l}</td><td class="n">${esc(tmF(d, tz))}</td><td class="n">${tmZ(d)}</td></tr>`).join("")}</table>` : `<p class="meta">No sun times for this airport.</p>`), "sun and night")
     + sec("Timers", `<div class="tmrow"><span class="tmsw" data-sw></span><button type="button" class="tmb p" data-t="go">${TM.sw0 ? "Stop" : "Start"}</button><button type="button" class="tmb" data-t="lap">Lap</button><button type="button" class="tmb" data-t="rs">Reset</button></div><div class="meta" data-laps>${TM.laps.length ? "Laps: " + TM.laps.join(" · ") : ""}</div>
-      <div class="tmrow" style="margin-top:10px"><b class="tmlb">Countdown</b>${[2, 10, 30].map(m => `<button type="button" class="tmb" data-cd="${m}">${m} min</button>`).join("")}<input type="number" min="1" max="600" value="45" data-cdm aria-label="Minutes"><button type="button" class="tmb" data-cd="x">Start</button><button type="button" class="tmb" data-cd="0">Clear</button></div><div class="tmsw" data-cdo>—</div>`)
-    + sec("Block and flight time", `<div class="tmlg">${BL.map(([k, l]) => `<button type="button" data-blk="${k}" class="${TM.blk[k] ? "done" : ""}">${l}<b>${TM.blk[k] ? tmZ(new Date(TM.blk[k])) : "—"}</b></button>`).join("")}</div><div class="tmres" data-blkr></div><button type="button" class="tmb" data-blk="clr" style="margin-top:6px">Clear</button>`, "tap at each step · kept on this device")
-    + sec("Tower hours", `<div data-twr></div><div class="meta" style="margin-top:4px">From the FAA tower hours. FBO, customs and quiet hours are on the Customs and Noise &amp; PPR tiles.</div>`)
-    + sec("Weather schedule", `<table class="tmt" data-wx></table><div class="meta" style="margin-top:6px">Scheduled times only; amendments and specials can come at any time. Winds aloft times are approximate.</div>`, "UTC")
-    + sec("Duty and rest", `<div class="tmrow"><label class="meta">Duty on (Z) <input type="text" inputmode="numeric" maxlength="4" placeholder="HHMM" data-dut="on" value="${esc(TM.dOn || "")}"></label><label class="meta">Limit h <input type="number" value="${TM.dLim || 14}" data-dut="lim"></label><label class="meta">Rest h <input type="number" value="${TM.dRest || 10}" data-dut="rest"></label></div><div class="tmres" data-dutr></div><div class="meta" style="margin-top:4px">A simple add-up. Your regulations, ops specs or company manual set the real limits.</div>`, "your numbers")
+      <div class="tmrow" style="margin-top:10px"><b class="tmlb">Countdown</b>${[2, 10, 30].map(m => `<button type="button" class="tmb" data-cd="${m}">${m} min</button>`).join("")}<input type="number" min="1" max="600" value="45" data-cdm aria-label="Minutes"><button type="button" class="tmb" data-cd="x">Start</button><button type="button" class="tmb" data-cd="0">Clear</button></div><div class="tmsw" data-cdo>—</div>`, "", "tmr")
+    + sec("Block and flight time", `<div class="tmlg">${BL.map(([k, l]) => `<button type="button" data-blk="${k}" class="${TM.blk[k] ? "done" : ""}">${l}<b>${TM.blk[k] ? tmZ(new Date(TM.blk[k])) : "—"}</b></button>`).join("")}</div><div class="tmres" data-blkr></div><button type="button" class="tmb" data-blk="clr" style="margin-top:6px">Clear</button>`, "tap at each step · kept on this device", "blk")
+    + sec("Tower hours", `<div data-twr></div><div class="meta" style="margin-top:4px">From the FAA tower hours. FBO, customs and quiet hours are on the Customs and Noise &amp; PPR tiles.</div>`, "", "sch")
+    + sec("Weather schedule", `<table class="tmt" data-wx></table><div class="meta" style="margin-top:6px">Scheduled times only; amendments and specials can come at any time. Winds aloft times are approximate.</div>`, "UTC", "sch")
+    + sec("Duty and rest", `<div class="tmrow"><label class="meta">Duty on (Z) <input type="text" inputmode="numeric" maxlength="4" placeholder="HHMM" data-dut="on" value="${esc(TM.dOn || "")}"></label><label class="meta">Limit h <input type="number" value="${TM.dLim || 14}" data-dut="lim"></label><label class="meta">Rest h <input type="number" value="${TM.dRest || 10}" data-dut="rest"></label></div><div class="tmres" data-dutr></div><div class="meta" style="margin-top:4px">A simple add-up. Your regulations, ops specs or company manual set the real limits.</div>`, "your numbers", "blk")
     + sec("Convert a time", `<div class="tmrow"><input type="text" inputmode="numeric" maxlength="4" placeholder="HHMM" value="1430" data-cv><select data-cvz>${[["UTC", "Zulu"], [tz, icaoOfA(A) + " local"], ...(home ? [[home, "Home"]] : [])].map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select></div><table class="tmt" data-cvr></table>`)
     + `</div><div class="meta" style="margin-top:8px">Night currency (§61.57(b)) runs from 1 hour after sunset to 1 hour before sunrise. Logging night time (§1.1) starts at the end of evening civil twilight. Awareness only.</div>`;
   const q = s => box.querySelector(s);
@@ -9672,11 +9672,13 @@ const ncAct = (NL, t) => NL.filter(n => (!n.a || +n.a <= t + 36e5) && (!n.b || +
 function ncEnsure() { let o = document.getElementById("ncx"); if (o) return o;
   document.body.insertAdjacentHTML("beforeend", `<div id="ncx" class="anx ncx" role="dialog" aria-label="NOTAM check" hidden><div class="anxin"><div class="anxh"><b>NOTAM CHECK <span class="xpb" style="vertical-align:1px">Experimental</span></b><span><button type="button" id="ncxc" class="xcl" aria-label="Close">${XCL}</button></span></div><div id="ncxb"></div></div></div>`);
   o = document.getElementById("ncx"); o.addEventListener("click", e => { if (e.target === o || e.target.closest("#ncxc")) { o.hidden = true; document.body.classList.remove("anxon"); } });
-  o.addEventListener("click", e => { const t = e.target.closest("[data-ncb]"); if (!t) return; NC.pick = +t.dataset.ncb; o.querySelectorAll("[data-ncb]").forEach(x => { const on = x === t; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); }); const d = document.getElementById("ncdet"); if (d) d.innerHTML = ncDet(NC.pick); });
-  o.addEventListener("change", e => { const s = e.target.closest("[data-ncs]"); if (!s) return; NC.sel[s.dataset.ncs] = s.value; NC.pick = null; if (s.dataset.ncs === "drw") delete NC.sel.sid; if (s.dataset.ncs === "arw") delete NC.sel.ap; if (s.dataset.ncs === "sid") delete NC.sel.sidt; if (s.dataset.ncs === "star") delete NC.sel.start; ncDraw(); });
+  o.addEventListener("click", ncClk); o.addEventListener("change", ncChg);
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !o.hidden) { o.hidden = true; document.body.classList.remove("anxon"); } }); return o; }
+// picks inside the NOTAM check (its window, or a Tools tile showing it)
+function ncClk(e) { const t = e.target.closest("[data-ncb]"); if (!t) return; NC.pick = +t.dataset.ncb; e.currentTarget.querySelectorAll("[data-ncb]").forEach(x => { const on = x === t; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); }); const d = document.getElementById("ncdet"); if (d) d.innerHTML = ncDet(NC.pick); }
+function ncChg(e) { const s = e.target.closest("[data-ncs]"); if (!s) return; NC.sel[s.dataset.ncs] = s.value; NC.pick = null; if (s.dataset.ncs === "drw") delete NC.sel.sid; if (s.dataset.ncs === "arw") delete NC.sel.ap; if (s.dataset.ncs === "sid") delete NC.sel.sidt; if (s.dataset.ncs === "star") delete NC.sel.start; ncDraw(); }
 function ncDet(k) { const b = NC.B && NC.B[k]; return b ? `<div class="ncdh"><b>${esc(b.nm)}</b> <span class="meta">${esc(b.sub)} · ${esc(b.g)}</span></div>${b.h}` : ""; }
-function ncOpen() { const o = ncEnsure(); o.hidden = false; document.body.classList.add("anxon"); const key = [TR.dep, TR.dest].join(">"); if (NC.key !== key) { NC.key = key; NC.sel = window.rpSel ? { ...rpSel() } : {}; } NC.pick = null; ncDraw(); }
+function ncOpen() { const o = ncEnsure(), nb = document.getElementById("ncxb"); if (nb && !o.contains(nb)) { if (window.tgGo) tgClose(true); o.querySelector(".anxin").append(nb); } o.hidden = false; document.body.classList.add("anxon"); const key = [TR.dep, TR.dest].join(">"); if (NC.key !== key) { NC.key = key; NC.sel = window.rpSel ? { ...rpSel() } : {}; } NC.pick = null; ncDraw(); }
 window.ncOpen = ncOpen; // the route strip's "Full NOTAM check ›" calls it (was out of reach, so the button did nothing)
 async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) return; const tok = NC.tok = (NC.tok || 0) + 1;
   const dl = lidOf(TR.dep || ""), al = lidOf(TR.dest || "") || null, DA0 = dl && D.apts[dl], AA = al && D.apts[al];
@@ -10627,7 +10629,9 @@ function plateOpen(u, title) { const ext = `<a class="plx" href="${esc(u)}" targ
 document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[href]"); if (!a || a.hasAttribute("data-plext") || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
   const h = a.getAttribute("href"); if (!/^https:\/\/aeronav\.faa\.gov\/d-tpp\/[^#]+\.pdf$/i.test(h)) return; e.preventDefault(); e.stopPropagation();
   const ap = a.closest(".apc, .apxpop, tr"), t = (ap && ap.querySelector("b") ? ap.querySelector("b").textContent : a.textContent).replace(/\s*›\s*$/, "").trim(); plateOpen(h, t && !/^plate$/i.test(t) ? t : "Plate"); }, true);
-function xpShow(title, html, wire, red) { let P = document.getElementById("xpp"); if (!P) { P = document.createElement("div"); P.id = "xpp"; P.className = "dgp xpp"; P.hidden = true; document.body.append(P);
+function xpShow(title, html, wire, red) { // a Tools tile drawing this tool in place (XP.host, same title): no window
+  if (XP.host && XP.host.isConnected && XP.hostT === title) { XP.host.innerHTML = `<div class="xpbody xpin">${html}</div>`; if (wire) wire(XP.host.firstElementChild); return; }
+  let P = document.getElementById("xpp"); if (!P) { P = document.createElement("div"); P.id = "xpp"; P.className = "dgp xpp"; P.hidden = true; document.body.append(P);
     P.addEventListener("click", e => { if (e.target === P || e.target.closest("[data-xpx]")) xpClose(); }); document.addEventListener("keydown", e => { if (e.key === "Escape" && !P.hidden) xpClose(); }); }
   { const fs = document.fullscreenElement || document.webkitFullscreenElement, host = fs && fs !== document.documentElement ? fs : document.body; if (P.parentElement !== host) host.append(P); }
   P.innerHTML = `<div class="dgpc" role="dialog" aria-label="${esc(title)}"><div class="dgph"><b style="color:${red ? "#c62828" : "var(--navy)"};font-size:1.0625rem;letter-spacing:.04em">${esc(title)}</b><span style="flex:1"></span><button type="button" class="dgpx xcl" data-xpx aria-label="Close">${XCL}</button></div><div class="xpbody">${html}</div></div>`;
@@ -10715,10 +10719,10 @@ function efcLeft(S) { const m = String(S.efc || "").match(/^(\d{2})(\d{2})/); if
 function hldOpen() { const S = hldS(), K = hldCalc(S), bn = S.bn || +PREF.burn || null, inp2 = (k, v, ty, w) => `<input data-hk="${k}" type="${ty || "number"}" value="${esc(v == null ? "" : String(v))}" style="width:${w || 80}px">`;
   xpShow("HOLDING", `<div class="xpg"><div class="xpcard" style="flex:1.2"><div class="xpk">ENTRY AID</div><div class="hldin"><label>Inbound course${inp2("crs", S.crs)}</label><label>Turns<select data-hk="turn"><option value="R"${S.turn === "R" ? " selected" : ""}>Right (standard)</option><option value="L"${S.turn === "L" ? " selected" : ""}>Left</option></select></label><label>Your heading${inp2("hdg", S.hdg)}</label></div>
     <div id="hldsvg">${hldSvg(S)}</div><div class="xpbig" id="hlde">${K.E.toUpperCase()} ENTRY</div><ol class="xpol" id="hlds">${hldSteps(S, K).map(x => `<li>${x}</li>`).join("")}</ol><p class="meta">Drag the red airplane or type a heading. Sectors: direct 180°, teardrop 70°, parallel 110°, split by the 70° line (dashed). Within about 5° of a line, either entry is fine.</p></div>
-    <div class="xpcard"><div class="xpk">WIND AND TIMING</div><div class="hldin"><label>Wind from${inp2("wd", S.wd)}</label><label>Wind kt${inp2("ws", S.ws)}</label><label>TAS${inp2("tas", S.tas)}</label><label>Altitude ft${inp2("alt", S.alt)}</label></div><p id="hldw"></p><p class="meta">Inbound leg 1 min at or below 14,000 ft MSL, 1½ min above. DME or distance legs: fly the charted distance.</p>
-    <div class="xpk" style="margin-top:10px">EFC AND FUEL</div><div class="hldin"><label>EFC (Z)${inp2("efc", S.efc, "text", 70)}</label><label>Burn lb/h${inp2("bn", bn)}</label></div><p id="hldf" class="meta">Type an EFC like 1945.</p>
-    <div class="xpk" style="margin-top:10px">MAX HOLDING SPEEDS</div><p id="hldsp"></p><table class="xpt"><tr><th>U.S. (AIM 5-3-8)</th><th>KIAS</th></tr><tr><td>Up to 6,000 ft MSL</td><td>200</td></tr><tr><td>6,001 – 14,000 ft</td><td>230 <span class="meta">(210 where the chart shows the icon)</span></td></tr><tr><td>14,001 ft and above</td><td>265</td></tr><tr><td>Speed charted in the pattern, e.g. (175)</td><td>As charted, before crossing the fix</td></tr><tr><td>USAF / Navy fields</td><td>310 / 230 unless charted</td></tr></table>
-    <table class="xpt" style="margin-top:6px"><tr><th>ICAO (PANS-OPS, normal)</th><th>KIAS</th></tr><tr><td>Up to 14,000 ft</td><td>230 <span class="meta">(170 for Cat A/B-only patterns)</span></td></tr><tr><td>14,001 – 20,000 ft</td><td>240</td></tr><tr><td>20,001 – 34,000 ft</td><td>265</td></tr><tr><td>Above 34,000 ft</td><td>M0.83</td></tr></table><p class="meta">Turbulence speeds and local differences: the state's AIP (ENR 1.5). Tell ATC if you need more speed. Lost comm: leave the clearance limit at the EFC (§91.185).</p>
+    <div class="xpcard"><div class="hldtim"><div class="xpk">WIND AND TIMING</div><div class="hldin"><label>Wind from${inp2("wd", S.wd)}</label><label>Wind kt${inp2("ws", S.ws)}</label><label>TAS${inp2("tas", S.tas)}</label><label>Altitude ft${inp2("alt", S.alt)}</label></div><p id="hldw"></p><p class="meta">Inbound leg 1 min at or below 14,000 ft MSL, 1½ min above. DME or distance legs: fly the charted distance.</p>
+    <div class="xpk" style="margin-top:10px">EFC AND FUEL</div><div class="hldin"><label>EFC (Z)${inp2("efc", S.efc, "text", 70)}</label><label>Burn lb/h${inp2("bn", bn)}</label></div><p id="hldf" class="meta">Type an EFC like 1945.</p></div>
+    <div class="hldspd"><div class="xpk" style="margin-top:10px">MAX HOLDING SPEEDS</div><p id="hldsp"></p><table class="xpt"><tr><th>U.S. (AIM 5-3-8)</th><th>KIAS</th></tr><tr><td>Up to 6,000 ft MSL</td><td>200</td></tr><tr><td>6,001 – 14,000 ft</td><td>230 <span class="meta">(210 where the chart shows the icon)</span></td></tr><tr><td>14,001 ft and above</td><td>265</td></tr><tr><td>Speed charted in the pattern, e.g. (175)</td><td>As charted, before crossing the fix</td></tr><tr><td>USAF / Navy fields</td><td>310 / 230 unless charted</td></tr></table>
+    <table class="xpt" style="margin-top:6px"><tr><th>ICAO (PANS-OPS, normal)</th><th>KIAS</th></tr><tr><td>Up to 14,000 ft</td><td>230 <span class="meta">(170 for Cat A/B-only patterns)</span></td></tr><tr><td>14,001 – 20,000 ft</td><td>240</td></tr><tr><td>20,001 – 34,000 ft</td><td>265</td></tr><tr><td>Above 34,000 ft</td><td>M0.83</td></tr></table><p class="meta">Turbulence speeds and local differences: the state's AIP (ENR 1.5). Tell ATC if you need more speed. Lost comm: leave the clearance limit at the EFC (§91.185).</p></div>
     <p><button type="button" class="dgpb" data-hnote>Holding notes card ›</button></p></div></div><p class="xpaid">Reference aid · AIM 5-3-8, the chart and ATC govern.</p>`, b => hldWire(b)); }
 function hldWire(b) { const S = hldS(), svg = b.querySelector(".hldc");
   const draw = () => { const K = hldCalc(S); hldSave(S); svg.innerHTML = hldSvg(S).replace(/^<svg[^>]*>|<\/svg>$/g, ""); b.querySelector("#hlde").textContent = K.E.toUpperCase() + " ENTRY"; b.querySelector("#hlds").innerHTML = hldSteps(S, K).map(x => `<li>${x}</li>`).join(""); return K; };
@@ -10736,20 +10740,169 @@ window.hldOpen = hldOpen;
 // ---- Tools section (Steven picked T1, 2026-12-10): TOOLS in the SHOW row shows only the tool tiles. Time and Calculator tiles move here;
 // Tankering and Flight Planner move here too (one home each; shown only with a trip). NOTAM check and Print trip brief live only here (removed from the SHOW row and the briefing header). Without a trip, Tools is the last section.
 const TOOL_KEYS = ["tim", "calc", "rtk", "rfp"];
+// ---- Tools as swipe tiles (Steven picked T2 from mockups/tools-tiles.html, 2026-12-13): five group tiles in the Tools pop-up that work like the page's
+// group tiles. The words under the title are the parts: swipe a closed tile (or, with a mouse, click a word or a side arrow) to change what its cover
+// shows; tap to open it in place under its row with sliding tabs, and swipe inside the opened view to the next part. Each part is the tool it came from:
+// Emergency, Holding, Circling and Coordinates draw into the tile instead of their own window; Time and Calculator show only that part's sections;
+// NOTAM check, Tankering and the Flight Planner draw their usual view in the tile. The old Time, Calculator, Tankering and Flight Planner tiles stay
+// hidden in the grid (their cover loaders still run; Customize can still switch those parts off).
+const TGRP = [{ id: "tg1", n: "Emergency", s: "Quick card, lost comm, intercepted, ATC Zero, medical", red: 1, k: [["qk", "Quick card"], ["lc", "Lost comm"], ["int", "Intercepted"], ["atz", "ATC Zero"], ["med", "Medical"]] },
+  { id: "tg2", n: "Time", s: "Zulu and local, timers, block, weather schedule", k: [["clk", "Clocks"], ["tmr", "Timers"], ["blk", "Block"], ["sch", "Schedule"]] },
+  { id: "tg3", n: "Calculators", s: "Fuel, wind, descent, altitude, units, coordinates", k: [["fu", "Fuel"], ["wi", "Wind"], ["de", "Descent"], ["al", "Altitude"], ["un", "Units"], ["co", "Coordinates"]] },
+  { id: "tg4", n: "Holding & Circling", s: "Entry, timing and EFC, speeds, circling", k: [["he", "Entry"], ["ht", "Timing & EFC"], ["hs", "Speeds"], ["cr", "Circling"]] },
+  { id: "tg5", n: "Trip Tools", s: "NOTAM check, print, tankering, planner", k: [["nc", "NOTAM check"], ["pr", "Print brief"], ["tk", "Tankering"], ["fp", "Flight planner"]] }];
+// part -> the tool key it came from (use counts, Customize switches, old links); old tool key -> its first part
+const TG_OLD = { qk: "emg", lc: "emg", int: "emg", atz: "emg", med: "emg", clk: "tim", tmr: "tim", blk: "tim", sch: "tim", fu: "calc", wi: "calc", de: "calc", al: "calc", un: "calc", co: "crd", he: "hld", ht: "hld", hs: "hld", cr: "crc", nc: "nck", pr: "prt", tk: "rtk", fp: "rfp" };
+const TG_NEW = { emg: "qk", tim: "clk", calc: "fu", crd: "co", hld: "he", crc: "cr", nck: "nc", prt: "pr", rtk: "tk", rfp: "fp" };
+const TG_NAME = { emg: "Emergency", hld: "Holding", crc: "Circling radii", crd: "Coordinates", nck: "NOTAM check", prt: "Print trip brief" };
+const TG = { sel: {}, open: null, ch: {}, iv: 0, near: null };
+const tgRM = () => matchMedia("(prefers-reduced-motion: reduce)").matches, tgWait = ms => new Promise(r => setTimeout(r, ms));
+const tgA = () => { const v = ((document.getElementById("apt") || {}).value || "").trim(), l = v ? lidOf(v) : null; return l && D.apts[l] ? [D.apts[l], l] : [null, null]; };
+const tgB = (big, l1) => `<div class="sunb tgcv"><div class="tgbig">${big}</div>${l1 ? `<div class="sbl">${l1}</div>` : ""}</div>`;
+const tgDM = (v, p, n) => { const a = Math.abs(v), d = Math.floor(a), m = (a - d) * 60; return `${d}°${m.toFixed(1)}'${v >= 0 ? p : n}`; };
+const tgCtx = A => { const k = lidOfA(A), c = TG["cx" + k]; if (c && Date.now() - c.t < 5 * 6e4) return c.p; const p = calcCtx(A); TG["cx" + k] = { t: Date.now(), p }; return p; };
+const tgNear = P => { const k = P.wh + P.c.map(v => v.toFixed(2)).join(); if (TG.near && TG.near.k === k && Date.now() - TG.near.t < 6e4) return TG.near.v; let v = null; try { v = emgNear(P.c, 1, 200)[0] || null; } catch (e) {} TG.near = { k, t: Date.now(), v }; return v; };
+const tgRt = (k, s) => { if (!hasTrip() || !RT) return tgB("Add a trip", s); const a = document.getElementById("ans-" + k); return a && a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : tgB(k === "rtk" ? "Tankering" : "Flight planner", s); };
+const TCOV = {
+  qk: () => { const P = emgPos(); if (!P) return tgB("7700 · 121.5", "Enter an airport or a trip to see the nearest suitable airport"); const t = tgNear(P);
+    return tgB("7700 · 121.5", !t ? `No suitable airport within 200 NM of ${esc(P.wh)}` : t.d < 3 && !P.fly ? `Nearest suitable: <b>${esc(icaoOfA(t.A))}</b>, where you are · longest ${fmt(t.len)} ft` : `Nearest suitable from ${P.fly ? "your planned position" : esc(P.wh)}: <b>${esc(icaoOfA(t.A))}</b> ${fmt(Math.round(t.d))} NM · longest ${fmt(t.len)} ft`); },
+  lc: () => tgB("Squawk 7600", "Route: assigned, vectored, expected, filed · altitude: highest of assigned, MEA, expected"),
+  int: () => tgB("121.5 · 243.0", "Follow the interceptor's signals · squawk 7700 unless ATC says otherwise"),
+  atz: () => tgB("ATC Zero", hasTrip() ? "What to expect, and a NOTAM check of your trip airports" : "What to expect when a tower, TRACON or Center goes ATC Zero"),
+  med: () => { const S = LS("emgMed", { f: {} }); if (S.t0) { const n = Object.values(S.f || {}).filter(v => v && v[0]).length; return tgB(`Started ${tmZ(new Date(S.t0))}`, `${n} item${n === 1 ? "" : "s"} logged · copy them for the call`); }
+    const P = emgPos(), T = P && window.G5T ? trNear(P.c, 150, 1)[0] : null; return tgB("Passenger medical", T ? `Level ${T.h[2] === 1 ? "I" : "II"} trauma center ${fmt(Math.max(1, Math.round(T.d)))} NM from ${esc(P.wh)}` : "Log symptoms with times, copy them for the call"); },
+  clk: () => { const [A, l] = tgA(), n = new Date(); let tz = null; try { tz = l ? X(l).tz || null : null; } catch (e) {}
+    return tgB(`<span data-clk="UTC" data-sec="1">${tmF(n, "UTC", true)}Z</span>`, tz ? `${esc(icaoOfA(A))} <b data-clk="${esc(tz)}">${esc(tmF(n, tz))}</b> ${esc(tmAbbr(tz))} · ${esc(tmOff(tz))}` : esc(n.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }))); },
+  tmr: () => { const n = Date.now(); if (TM.cd) return tgB(TM.cd > n ? `<span data-tgk="cd">${tmHms(TM.cd - n)}</span>` : "Time's up", "Countdown");
+    if (TM.sw0 || TM.swAcc) return tgB(`<span data-tgk="sw">${tmHms(TM.swAcc + (TM.sw0 ? n - TM.sw0 : 0))}</span>`, TM.sw0 ? "Stopwatch running" : "Stopwatch stopped");
+    return tgB("No timer running", "Stopwatch with laps, countdowns of 2, 10 or 30 min or your own"); },
+  blk: () => { const B = TM.blk, n = Date.now(); if (B.out && B.in) return tgB(`Block ${tmHms(B.in - B.out)}`, B.off && B.on ? `Flight ${tmHms(B.on - B.off)}` : "Out to In");
+    if (B.out) return tgB(`<span data-tgk="blk">${tmHms(n - B.out)}</span>`, `Block so far · Out ${tmZ(new Date(B.out))}${B.off ? ` · Off ${tmZ(new Date(B.off))}` : ""}`);
+    return tgB("Out · Off · On · In", "Tap each step for block and flight time · duty and rest add-up"); },
+  sch: () => { const t = tmTaf(new Date()); return tgB(`Next TAF ${tmZ(t.t)}`, `Out about ${tmZ(t.a)}–${tmZ(t.b)} · METAR about :53 past each hour`); },
+  fu: () => { let q = { v: 12000, u: "lb" }; try { q = { ...q, ...(JSON.parse(localStorage.getItem(CQ_KEY) || "{}") || {}) }; } catch (e) {} const r = fuelConv(+q.v || 0, q.u, jetRho(15)), o = q.u === "lb" ? "gal" : "lb";
+    return tgB(`${fmt(+q.v || 0)} ${esc(q.u)} = ${fmt(r[o])} ${o}`, "Jet A at 15°C · convert, or work out what to order"); },
+  wi: () => { const [A] = tgA(); if (!A) return tgB("Wind components", "Enter an airport for its METAR wind and best runway");
+    return tgCtx(A).then(X0 => { const g = X0.g, b = X0.best; if (!g || g.ws == null) return tgB("Wind components", `No METAR wind at ${esc(icaoOfA(A))} right now: type one in`); if (!g.ws) return tgB("Calm", `${esc(icaoOfA(A))} METAR · 00000KT`);
+      if (g.wd === "VRB" || g.wd == null || !b) return tgB(`Variable ${Math.round(g.ws)} kt`, `${esc(icaoOfA(A))} · ${KTW(g.wd, g.ws, g.wg)}`);
+      const d = (g.wd - b.h) * D2R, hw = g.ws * Math.cos(d), xw = Math.abs(g.ws * Math.sin(d)); return tgB(`${fmt(Math.abs(hw))} ${hw >= 0 ? "head" : "tail"} · ${fmt(xw)} cross`, `${esc(icaoOfA(A))} RWY ${esc(b.nm)} · ${KTW(g.wd, g.ws, g.wg)}`); }); },
+  de: () => { const [A] = tgA(), ta = A && A.e != null ? Math.round((A.e + 1500) / 100) * 100 : 10000, nm = (41000 - ta) / (6076 * Math.tan(3 * D2R));
+    return tgB(`${fmt(nm)} NM to start down`, `41,000 ft to ${fmt(ta)} ft${A ? ` (${esc(icaoOfA(A))} +1,500)` : ""} on a 3° path`); },
+  al: () => { const [A] = tgA(); if (!A) return tgB("Pressure &amp; density altitude", "Enter an airport · cold temperature correction too");
+    return tgCtx(A).then(X0 => { const e = X0.e, pa = e + (29.92 - X0.alt) * 1000, isa = 15 - .00198 * e, da = pa + 120 * (X0.t - isa);
+      return tgB(`DA ${fmt(Math.round(da / 10) * 10)} ft`, `${esc(icaoOfA(A))} · ${fmt(e)} ft · ${X0.alt.toFixed(2)} inHg · ${Math.round(X0.t)}°C${X0.g ? "" : " (no METAR)"}`); }); },
+  un: () => tgB("29.92 inHg = 1013 hPa", "ft, m, kt, °C, °F, inHg, hPa, NM, lb, kg, gal, L"),
+  co: () => { let S = {}; try { S = JSON.parse(localStorage.getItem("crdLast") || "{}") || {}; } catch (e) {}
+    if (S.a) return tgB(esc(String(S.a).slice(0, 28)), S.b ? `to ${esc(String(S.b).slice(0, 24))} · distance and bearing` : "Last position · every format, ARINC 424");
+    const [A] = tgA(), c = A && aptLL(A); return c ? tgB(`${tgDM(c[0], "N", "S")} ${tgDM(c[1], "E", "W")}`, `${esc(icaoOfA(A))} · paste any format to convert`) : tgB("Any format", "Lat/long formats, ARINC 424 names, distance and bearing"); },
+  he: () => { const S = hldS(), K = hldCalc(S); return tgB(`${K.E} entry`, `Inbound ${z3(S.crs)}° · ${S.turn === "R" ? "right" : "left"} turns · heading ${z3(S.hdg)}°`); },
+  ht: () => { const S = hldS(), K = hldCalc(S), m = efcLeft(S); return tgB(`Outbound ${z3(K.oh)}° · ${Math.floor(K.oT / 60)}:${String(K.oT % 60).padStart(2, "0")}`, m == null ? `Wind ${KTW(S.wd, S.ws)} · TAS ${fmt(S.tas)} kt · add an EFC` : m < 0 ? "EFC passed" : `EFC in ${Math.floor(m)} min`); },
+  hs: () => { const S = hldS(), K = hldCalc(S); return tgB(`${K.sp} KIAS`, `Max holding speed at ${fmt(S.alt)} ft (U.S., AIM 5-3-8)`); },
+  cr: () => { const [A] = tgA(); return tgB("Circle to land", A ? `${esc(icaoOfA(A))}: stabilized at the minimum visibility? (advisory)` : "Stabilized at the minimum visibility? Speed, wind, bank (advisory)"); },
+  nc: () => { if (!hasTrip()) return tgB("Add a trip", "Departure, route and arrival NOTAMs in one strip (experimental)"); const nb = document.querySelector("#tplk .rqnb"), t = nb && nb.textContent.trim();
+    return tgB(`${esc(TR.dep)} → ${esc(TR.dest)}`, t ? `${esc(t)} on your picks (experimental)` : "NOTAMs matched to your runways and procedures (experimental)"); },
+  pr: () => { const L = hasTrip() ? tripDgList() : []; return L.length ? tgB(`${L.length} page${L.length > 1 ? "s" : ""}`, L.map(x => esc(icaoOfA(D.apts[x[1]]))).join(", ") + " · one page each") : tgB("Add a trip", "Every trip airport, one page each"); },
+  tk: () => tgRt("rtk", "Does carrying fuel pay on this trip?"),
+  fp: () => tgRt("rfp", "Distance, course, TAS, altitude and times") };
+// parts the person can see: Customize's switches for the old Time, Calculator, Tankering and Flight Planner tiles still apply
+const tgVis = G => G.k.filter(([x]) => { const o = TG_OLD[x]; return !(["tim", "calc", "rtk", "rfp"].includes(o) && tileOff(o)); });
+const tgG = B => TGRP.find(g => g.id === B.dataset.tg);
+function tgCovHtml(k) { let r; try { r = TCOV[k](); } catch (e) { r = ""; } return r; }
+// show part k on a cover (no fade: the swipe engine or covStep moves the content; a timed refresh just updates text)
+function tgCov(B, k) { if (B._sw === 1) return; const G = tgG(B), V = tgVis(G).map(x => x[0]); if (k) TG.sel[G.id] = k; const cur = V.includes(TG.sel[G.id]) ? TG.sel[G.id] : V[0]; B._cur = cur; B._V = V;
+  if (!B._sw) { B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === cur)); if (window.rgPill) rgPill(B, V.indexOf(cur), -1, 0, B._pk != null && B._pk !== cur); B._pk = cur; }
+  const el = B.querySelector(".cka"), put = h => { if (B._cur !== cur || el._h === h) return; el._h = h; el.innerHTML = h; }, r = tgCovHtml(cur);
+  if (r && r.then) { put(TG.ch[cur] || `<span class="ldl"><i class="ldsp" aria-hidden="true"></i>Loading…</span>`); r.then(h => { TG.ch[cur] = h; put(h); }, () => put(tgB("—", "Didn't load"))); } else { TG.ch[cur] = r; put(r); } }
+// the cover keeps the height of its tallest part, measured off screen, so swiping never moves the tiles below
+function tgLock(B) { const c = B.querySelector(".cka"), cs = getComputedStyle(B), w = B.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); if (!c || !B._V || !(w > 40)) return; const M = document.createElement("span"); M.className = c.className; M.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;display:block;width:${w}px`;
+  B.appendChild(M); let mx = 0; /* measured inside the tile so the tile's own styles apply */ B._V.forEach(k => { const h = TG.ch[k] != null ? TG.ch[k] : tgCovHtml(k); if (typeof h === "string") { M.innerHTML = h; mx = Math.max(mx, M.offsetHeight); } }); M.remove(); c.style.minHeight = mx + "px"; }
+function tgWords(B) { const V = tgVis(tgG(B)), h = V.length > 1 ? V.map(([x, l]) => `<span data-rgt="${x}"><i class="dot"></i>${esc(l)}</span>`).join("") : "", ch = B.querySelector(".rgch");
+  if (ch._h !== h) { ch._h = h; ch.innerHTML = h; B._pk = null; } B.classList.toggle("rgm", V.length > 1); B.hidden = !V.length; }
+function tgBuild(g) { const arw = (d, p) => `<span class="rgar ${d}" data-rgd="${d === "p" ? -1 : 1}" aria-hidden="true" title="${d === "p" ? "Previous" : "Next"}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg></span>`;
+  g.insertAdjacentHTML("afterbegin", TGRP.map(G => `<button type="button" class="ckb rgb tgb${G.red ? " tlemg" : ""}" data-tg="${G.id}" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(G.n)}</span><span class="cks">${esc(G.s)}</span><span class="rgch"></span><span class="cka"></span><span class="ckx">Show ▾</span>${arw("p", "M10 3 5 8l5 5")}${arw("n", "m6 3 5 5-5 5")}</button>`).join(""));
+  g.querySelectorAll(":scope > [data-check]").forEach(b => b.classList.add("tgsub")); }
+function tgAll(lock) { document.querySelectorAll("#tlgrid .tgb").forEach(B => { tgWords(B); tgCov(B); if (lock) tgLock(B); }); }
+// the cover engine (swipe, word click, arrows, arrow keys) calls rgCovSet / rgCovLock: send tool tiles here
+{ const s0 = window.rgCovSet, l0 = window.rgCovLock; window.rgCovSet = (B, k) => B.dataset.tg ? tgCov(B, k) : s0 && s0(B, k); window.rgCovLock = B => B.dataset.tg ? tgLock(B) : l0 && l0(B); }
+// ---- opened view: one panel under the tile's row, sliding tabs, the part's tool inside ----
+const tgRowEnd = B => { const T = [...B.parentElement.children].filter(c => c.matches(".tgb") && c.offsetParent), top = B.offsetTop; let last = B; T.forEach(x => { if (Math.abs(x.offsetTop - top) < 4) last = x; }); return last; };
+const tgScroller = el => { for (let e = el.parentElement; e; e = e.parentElement) { const o = getComputedStyle(e).overflowY; if ((o === "auto" || o === "scroll") && e.scrollHeight > e.clientHeight) return e; } return null; };
+function tgTabs(P, G, k, anim) { const t = P.querySelector(".tgtabs"), V = tgVis(G); t.setAttribute("aria-label", G.n); if (t._g !== G.id) { t._g = G.id; t.innerHTML = `<span class="rgthumb" aria-hidden="true"></span>` + V.map(([x, l]) => `<button type="button" role="tab" data-tgt="${x}" aria-selected="false">${esc(l)}</button>`).join(""); anim = false; }
+  t.hidden = V.length < 2; t.querySelectorAll("[data-tgt]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tgt === k))); const b = t.querySelector(`[data-tgt="${k}"]`), th = t.querySelector(".rgthumb"); if (!b || t.hidden) return;
+  if (!anim) th.style.transition = "none"; th.style.left = b.offsetLeft + "px"; th.style.top = b.offsetTop + "px"; th.style.width = b.offsetWidth + "px"; th.style.height = b.offsetHeight + "px"; if (!anim) { void th.offsetWidth; th.style.transition = ""; }
+  if (t.scrollWidth > t.clientWidth) t.scrollTo({ left: Math.max(0, b.offsetLeft - 40), behavior: anim && !tgRM() ? "smooth" : "auto" }); }
+// leaving a part: give back what it borrowed (the NOTAM check body, the pop-up drawing target, the holding EFC timer)
+function tgLeave(O) { XP.host = null; XP.hostT = null; clearInterval(XP.iv); const nb = document.getElementById("ncxb"), o = document.getElementById("ncx"); if (nb && o && O && O.P.contains(nb)) o.querySelector(".anxin").append(nb); }
+const tgXp = (b, t, f) => { XP.host = b; XP.hostT = t; f(); };
+const tgNeedA = (b, why) => { const [A, l] = tgA(); if (A) return [A, l]; b.innerHTML = `<p class="meta tgnone">Enter an airport first${why ? " to " + why : ""}.</p>`; return [null, null]; };
+const tgNeedT = b => { if (hasTrip() && RT) return true; b.innerHTML = `<p class="meta tgnone">Enter a departure and a destination first.</p>`; return false; };
+const TGC = { fu: ["fuel", "blk"], wi: ["wind"], de: ["des", "tsd"], al: ["da", "cold"], un: ["unit"] };
+async function tgTime(b, p) { const [A] = tgNeedA(b, "see its clocks, sun and tower times"); if (!A) return; b.innerHTML = `<div id="timbox"><p class="meta">Loading…</p></div>`; await loadTime(A);
+  b.querySelectorAll(".tmbx").forEach(s => { s.style.display = (s.dataset.tp || "clk") === p ? "" : "none"; }); const f = b.querySelector("#timbox > .meta:last-child"); if (f) f.style.display = p === "clk" ? "" : "none"; }
+async function tgCalc(b, p) { const [A] = tgNeedA(b, "fill in its weather and elevation"); if (!A) return; b.innerHTML = `<div id="calcbox"><p class="meta">Loading…</p></div>`; await loadCalc(A);
+  b.querySelectorAll("#calcbox [data-c]").forEach(c => { c.style.display = TGC[p].includes(c.dataset.c) ? "" : "none"; }); }
+const TOPEN = { qk: b => tgXp(b, "EMERGENCY", () => emgOpen("qk")), lc: b => tgXp(b, "EMERGENCY", () => emgOpen("lc")), int: b => tgXp(b, "EMERGENCY", () => emgOpen("int")), atz: b => tgXp(b, "EMERGENCY", () => emgOpen("atz")), med: b => tgXp(b, "EMERGENCY", () => emgOpen("med")),
+  clk: b => tgTime(b, "clk"), tmr: b => tgTime(b, "tmr"), blk: b => tgTime(b, "blk"), sch: b => tgTime(b, "sch"),
+  fu: b => tgCalc(b, "fu"), wi: b => tgCalc(b, "wi"), de: b => tgCalc(b, "de"), al: b => tgCalc(b, "al"), un: b => tgCalc(b, "un"), co: b => tgXp(b, "COORDINATES", () => window.crdOpen()),
+  he: b => tgXp(b, "HOLDING", hldOpen), ht: b => tgXp(b, "HOLDING", hldOpen), hs: b => tgXp(b, "HOLDING", hldOpen), cr: b => tgXp(b, "CIRCLING RADII", () => crToolOpen()),
+  nc: b => { if (!tgNeedT(b)) return; ncEnsure(); const nb = document.getElementById("ncxb"); b.innerHTML = `<p class="tgxp"><span class="xpb">Experimental</span></p>`; b.append(nb); const key = [TR.dep, TR.dest].join(">"); if (NC.key !== key) { NC.key = key; NC.sel = window.rpSel ? { ...rpSel() } : {}; } NC.pick = null; return ncDraw(); },
+  pr: b => { if (!tgNeedT(b)) return; const L = tripDgList(); b.innerHTML = `<p>One page for each trip airport: ${L.map(x => `<b>${esc(icaoOfA(D.apts[x[1]]))}</b>`).join(", ")}. It opens your device's print window, where you can also save a PDF.</p><p><button type="button" class="dgpb" data-tgprint>Print trip brief</button></p>`;
+    b.querySelector("[data-tgprint]").addEventListener("click", () => { tlClose(); tripBrief(); }); },
+  tk: b => { if (tgNeedT(b)) return openTank(RT, b); }, fp: b => { if (tgNeedT(b)) return openPlan(RT, b); } };
+function tgRender(b, k) { b.dataset.part = k; b.dataset.hp = /^h[ets]$/.test(k) ? k : ""; let r; try { r = TOPEN[k](b); } catch (e) { console.warn(e); b.innerHTML = `<p class="meta tgnone">Didn't load. Try again in a moment.</p>`; }
+  // a tool that focuses its first box in its own window shouldn't pop the keyboard up while you swipe through parts
+  const nf = () => { const a = document.activeElement; if (a && b.contains(a) && a.blur) a.blur(); }; nf(); return Promise.resolve(r).catch(e => console.warn(e)).then(v => { nf(); return v; }); }
+function tgPanel(G) { const P = document.createElement("div"); P.className = "ckins tgins"; P.setAttribute("role", "region");
+  P.innerHTML = `<div class="tgh"><b></b><span style="flex:1"></span><button type="button" class="xcl tgx" aria-label="Close">${XCL}</button></div><div class="rgtabs tgtabs" role="tablist"></div><div class="tgvp"><div class="tgbd"></div></div>`;
+  // the NOTAM check's own picks (runway, SID, approach...) and boxes work here too
+  P.addEventListener("click", e => { if (P.querySelector("#ncxb")) ncClk(e); }); P.addEventListener("change", e => { if (P.querySelector("#ncxb")) ncChg(e); }); return P; }
+function tgHead(P, G) { P.dataset.tg = G.id; P.setAttribute("aria-label", G.n); P.querySelector(".tgh b").textContent = G.n; P.querySelector(".tgx").setAttribute("aria-label", "Close " + G.n); P.classList.toggle("tgred", !!G.red); }
+// switch the open panel to part k: hold the height, slide the old part out, draw the new one, slide it in, ease to its height
+async function tgShow(k, dir) { const O = TG.open; if (!O) return; const P = O.P, bd = P.querySelector(".tgbd"), vp = P.querySelector(".tgvp"), tok = O.tok = (O.tok || 0) + 1, rm = tgRM();
+  O.k = k; tgCov(O.B, k); tgTabs(P, O.G, k, true); if (window.useNote) useNote(TG_OLD[k]);
+  const h0 = vp.offsetHeight; vp.style.height = h0 + "px"; vp.style.overflow = "hidden";
+  if (!rm) { bd.style.transition = "transform 160ms ease-in, opacity 160ms ease-in"; bd.style.transform = `translateX(${-(dir || 0) * 36}px)`; bd.style.opacity = "0"; await tgWait(165); } if (tok !== O.tok) return;
+  tgLeave(O); bd.style.transition = "none"; await Promise.race([tgRender(bd, k), tgWait(700)]); if (tok !== O.tok) return;
+  bd.style.transform = `translateX(${(dir || 0) * 36}px)`; void bd.offsetWidth; bd.style.transition = rm ? "" : `transform ${MD}ms ${ME}, opacity 260ms ease`; bd.style.transform = ""; bd.style.opacity = "";
+  const h1 = bd.offsetHeight; if (rm || Math.abs(h1 - h0) < 2) { vp.style.height = vp.style.overflow = ""; return; }
+  vp.style.transition = `height ${MD}ms ${ME}`; vp.style.height = h1 + "px"; setTimeout(() => { if (tok === O.tok) vp.style.transition = vp.style.height = vp.style.overflow = ""; }, MD + 40); }
+window.tgStep = d => { const O = TG.open; if (!O) return; const V = tgVis(O.G).map(x => x[0]), n = V.length; if (n < 2) return; tgShow(V[(V.indexOf(O.k) + d + n) % n], d); };
+function tgClose(now) { const O = TG.open; if (!O) return; TG.open = null; tgLeave(O); O.B.setAttribute("aria-expanded", "false"); const P = O.P;
+  if (now || tgRM() || !P.offsetParent) { P.remove(); return; } const gap = parseFloat(getComputedStyle(P.parentElement).rowGap) || 0;
+  P.style.height = P.offsetHeight + "px"; P.style.overflow = "hidden"; void P.offsetHeight; P.style.transition = `height ${MD}ms ${ME}, margin-top ${MD}ms ${ME}, opacity 260ms ease`; P.style.height = "0px"; P.style.marginTop = -gap + "px"; P.style.opacity = "0"; setTimeout(() => P.remove(), MD + 40); }
+async function tgOpen(B, k) { const G = tgG(B), V = tgVis(G).map(x => x[0]); k = V.includes(k) ? k : V.includes(TG.sel[G.id]) ? TG.sel[G.id] : V[0]; if (!k) return; const end = tgRowEnd(B), O0 = TG.open;
+  if (O0 && O0.end === end && O0.P.isConnected) { O0.B.setAttribute("aria-expanded", "false"); TG.open = { ...O0, B, G, k: O0.k }; B.setAttribute("aria-expanded", "true"); tgHead(O0.P, G); tgShow(k, 0); return; }
+  if (O0) tgClose(); const P = tgPanel(G), gap = parseFloat(getComputedStyle(B.parentElement).rowGap) || 0; tgHead(P, G); end.after(P); const O = TG.open = { B, G, P, end, k, tok: 1 }; B.setAttribute("aria-expanded", "true");
+  tgCov(B, k); tgTabs(P, G, k, false); if (window.useNote) useNote(TG_OLD[k]); const rm = tgRM();
+  if (!rm) { P.style.height = "0px"; P.style.overflow = "hidden"; P.style.opacity = "0"; P.style.marginTop = -gap + "px"; }
+  await Promise.race([tgRender(P.querySelector(".tgbd"), k), tgWait(700)]); if (TG.open !== O) return;
+  if (!rm) { P.style.transition = `height ${MD}ms ${ME}, margin-top ${MD}ms ${ME}, opacity 260ms ease`; P.style.height = P.scrollHeight + "px"; P.style.opacity = "1"; P.style.marginTop = "0px";
+    setTimeout(() => { if (P.isConnected) P.style.transition = P.style.height = P.style.overflow = P.style.opacity = P.style.marginTop = ""; }, MD + 40); }
+  // keep the tapped tile where it is and bring as much of the opened view into sight as fits
+  setTimeout(() => { const S = tgScroller(P); if (!S || TG.open !== O) return; const r = S.getBoundingClientRect(), pb = P.getBoundingClientRect().bottom, bt = B.getBoundingClientRect().top, dy = Math.min(pb - r.bottom + 12, bt - r.top - 8);
+    if (dy > 4) S.scrollBy({ top: dy, behavior: rm ? "auto" : "smooth" }); }, rm ? 0 : MD + 60); }
+// open a tool from elsewhere: an old tool key (tim, calc, emg...) or a part key
+function tgGo(k) { const p = TG_NEW[k] || k, G = TGRP.find(g => g.k.some(x => x[0] === p)), B = G && document.querySelector(`#tlgrid [data-tg="${G.id}"]`); if (!B || B.hidden) return false; TG.sel[G.id] = p;
+  if (TG.open && TG.open.B === B) { if (TG.open.k !== p) tgShow(p, 0); } else tgOpen(B, p); return true; }
+window.tgGo = tgGo;
+// the cover styles of the page's group tiles live under #checks; give the same rules to the tool tiles once the page's style blocks are all in
+function tgCss() { if (document.getElementById("tgcss")) return; const out = [], RX = /#checks \.ckb\.rgb|#checks \.ckb(\[aria-expanded="true"\])? \.ckx|#checks \.ckins\s*>\s*\.rgtabs/;
+  const conv = s => s.split(",").filter(x => RX.test(x)).map(x => x.replace(/#checks \.ckb\.rgb/g, "#tlp .ckb.tgb.rgb").replace(/#checks \.ckb(?=[ \[])/g, "#tlp .ckb.tgb").replace(/#checks \.ckins/g, "#tlp .ckins")).join(",");
+  const walk = (rules, wrap) => { for (const r of rules) { if (r.media && r.cssRules) walk(r.cssRules, x => wrap(`@media ${r.media.mediaText}{${x}}`)); else if (r.selectorText && RX.test(r.selectorText)) out.push(wrap(`${conv(r.selectorText)}{${r.style.cssText}}`)); } };
+  for (const ss of document.styleSheets) { try { walk(ss.cssRules, x => x); } catch (e) {} } const st = document.createElement("style"); st.id = "tgcss"; st.textContent = out.join("\n"); document.head.append(st); }
+function tgOn() { tgCss(); tgAll(false); requestAnimationFrame(() => document.querySelectorAll("#tlgrid .tgb").forEach(B => { tgLock(B); if (window.rgPill) rgPill(B, B._V.indexOf(B._cur), -1, 0, false); }));
+  clearInterval(TG.iv); let n = 0; TG.iv = setInterval(() => { const P = document.getElementById("tlp"); if (!P || P.hidden) { clearInterval(TG.iv); return; } const t = Date.now();
+    P.querySelectorAll(".tgb [data-tgk]").forEach(s => { const k = s.dataset.tgk; s.textContent = k === "cd" ? (TM.cd > t ? tmHms(TM.cd - t) : "Time's up") : k === "sw" ? tmHms(TM.swAcc + (TM.sw0 ? t - TM.sw0 : 0)) : TM.blk.out ? tmHms(t - TM.blk.out) : ""; });
+    if (++n % 15 === 0) P.querySelectorAll(".tgb").forEach(B => { if (!B._sw) tgCov(B); }); }, 1000); }
+addEventListener("resize", () => { const P = document.getElementById("tlp"); if (P && !P.hidden) document.querySelectorAll("#tlgrid .tgb").forEach(B => { tgLock(B); if (window.rgPill && B._V) rgPill(B, B._V.indexOf(B._cur), -1, 0, false); }); });
 { const ck = document.getElementById("checks"); if (ck && !document.getElementById("tlsec")) {
     ck.insertAdjacentHTML("beforeend", `<section class="ckcat" data-cat="tools" id="tlsec"><h3 class="ckcath">Tools</h3><div class="ckgrid" id="tlgrid"></div><div class="ckpanel" data-panel="tools"></div></section>`);
     const g = document.getElementById("tlgrid"); TOOL_KEYS.forEach(k => { const b = document.querySelector(`#checks [data-check="${k}"]`); if (b) { g.append(b); CATOF[k] = "tools"; } });
-    const tb = (k, t, sub) => `<button type="button" class="ckb tlb" data-tool="${k}"><span class="ckt"><i class="dot"></i>${t}</span><span class="cks">${sub}</span><span class="cka" data-tla="${k}"></span><span class="ckx">Open ›</span></button>`;
-    g.insertAdjacentHTML("afterbegin", `<button type="button" class="ckb tlb tlemg" data-tool="emg"><span class="ckt"><i class="dot"></i>Emergency</span><span class="cks">Quick card, lost comm, intercepted, ATC Zero, passenger medical</span><span class="ckx">Open ›</span></button>`);
-    g.insertAdjacentHTML("beforeend", tb("hld", "Holding", "Entry aid, wind-corrected outbound, EFC, max holding speeds"));
-    g.insertAdjacentHTML("beforeend", tb("crc", "Circling radii", "Circle-to-land feasibility check (advisory): can it be flown stabilized at the minimum visibility? Speed, wind, density altitude, bank, leg times"));
-    g.insertAdjacentHTML("beforeend", tb("crd", "Coordinates", "Convert lat/long formats, ARINC 424 names, distance and bearing"));
-    g.insertAdjacentHTML("beforeend", tb("nck", "NOTAM check", "Departure, route and arrival NOTAMs in one strip (experimental)") + tb("prt", "Print trip brief", "Every trip airport, one page each"));
-    g.addEventListener("click", e => { const b = e.target.closest("[data-tool]"); if (!b) return; e.preventDefault(); const k = b.dataset.tool; if (window.useNote) window.useNote(k);
-      if (k === "prt") { if (hasTrip()) { tlClose(); tripBrief(); } else tlNote(b); return; }
-      if (k === "nck") { if (hasTrip()) { tlClose(); ncOpen(); } else tlNote(b); return; }
-      if (k === "emg") { tlClose(); emgOpen("qk"); return; } if (k === "hld") { tlClose(); hldOpen(); return; } if (k === "crd") { tlClose(); window.crdOpen(); return; } if (k === "crc") { tlClose(); crToolOpen(); return; }
-    });
+    tgBuild(g);
+    g.addEventListener("click", e => { const B = e.target.closest(".tgb"); if (B) { e.preventDefault(); const t = e.target.closest("[data-rgt]"), k = t ? t.dataset.rgt : null;
+        if (TG.open && TG.open.B === B) { if (k && k !== TG.open.k) tgShow(k, 0); else tgClose(); } else tgOpen(B, k); return; }
+      const P = e.target.closest(".tgins"); if (!P || !TG.open) return; if (e.target.closest(".tgx")) { tgClose(); return; }
+      const t = e.target.closest(".tgtabs [data-tgt]"); if (t) { const V = tgVis(TG.open.G).map(x => x[0]), i = V.indexOf(TG.open.k), j = V.indexOf(t.dataset.tgt); if (j !== i) tgShow(t.dataset.tgt, j > i ? 1 : -1); } });
     // Tools open in their own pop-up from the Tools button (Steven, 2026-12-10); no Tools section down the page
     document.body.insertAdjacentHTML("beforeend", `<div id="tlp" class="dgp tlp" role="dialog" aria-label="Tools" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">TOOLS</b><span style="flex:1"></span><button type="button" class="dgpx xcl" data-tlx aria-label="Close">${XCL}</button></div></div></div>`);
     const P = document.getElementById("tlp"); P.querySelector(".dgpc").append(document.getElementById("tlsec"));
@@ -10757,8 +10910,8 @@ const TOOL_KEYS = ["tim", "calc", "rtk", "rfp"];
       const c = e.target.closest("[data-check]"); if (c && !document.getElementById("apt").value.trim()) { e.stopImmediatePropagation(); e.preventDefault(); tlNote(c, "Enter an airport first"); } }, true);
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !P.hidden) tlClose(); }); } }
 function tlOpen(k) { const P = document.getElementById("tlp"); if (!P) return; if (!k && !P.hidden) { tlClose(); return; } P.hidden = false; document.body.style.overflow = "hidden"; const b = document.getElementById("tlBtn"); if (b) b.classList.add("on");
-  if (k) setTimeout(() => { if (openK !== k) toggleCheck(k); }, 60); }
-function tlClose() { const P = document.getElementById("tlp"); if (!P) return; if (openK && TOOL_KEYS.includes(openK)) closePanel(); P.hidden = true; document.body.style.overflow = ""; const b = document.getElementById("tlBtn"); if (b) b.classList.remove("on"); }
+  tgOn(); if (k) setTimeout(() => { if (!tgGo(k) && openK !== k) toggleCheck(k); }, 60); }
+function tlClose() { const P = document.getElementById("tlp"); if (!P) return; tgClose(true); if (openK && TOOL_KEYS.includes(openK)) closePanel(); P.hidden = true; document.body.style.overflow = ""; const b = document.getElementById("tlBtn"); if (b) b.classList.remove("on"); }
 window.tlOpen = tlOpen;
 // ---- Watch list (Steven picked W1 + D1 cards + D2 chart + 7-day, word "WATCH" button, 2026-12-11) ----
 // localStorage "watch" = { L: [LID...], s: { gust, snow, purge, frost, dei, alerts } }. Planning aid; reuses NWS grid, alerts, and the Frost tile's rule.
@@ -11233,10 +11386,10 @@ function useFlush() { if (!USE.pend.size || !useHelper() || useOff() || !navigat
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") useFlush(); });
 addEventListener("pagehide", useFlush);
 // a tile or tool's name as the page shows it; null when it isn't on this page or the user switched it off
-function useName(k) { if (k === "_v") return null; const t = document.querySelector(`[data-tool="${k}"]`); if (t) return ((t.querySelector(".ckt") || t).textContent || "").trim();
+function useName(k) { if (k === "_v") return null; if (TG_NAME[k]) return TG_NAME[k];
   const b = document.querySelector(`[data-check="${k}"]`); if (!b) return null; if (tileOff(k)) return null; return ((CHK[k] && CHK[k][0]) || ((b.querySelector(".ckt") || b).textContent || "")).trim() || null; }
-function useGo(k) { const t = document.querySelector(`#tlp [data-tool="${k}"]`); rsClose();
-  setTimeout(() => { if (t) { tlOpen(); t.click(); return; } if (TOOL_KEYS.includes(k)) { tlOpen(k); return; } tjGo(k); }, 80); }
+function useGo(k) { rsClose();
+  setTimeout(() => { if (TG_NEW[k]) { tlOpen(k); return; } tjGo(k); }, 80); }
 function usePop() { if (!useHelper()) return Promise.resolve(null); if (USE.pop && Date.now() - USE.popAt < 36e5) return Promise.resolve(USE.pop); if (USE.popReq) return USE.popReq;
   try { const c = JSON.parse(sessionStorage.getItem("usePop") || "null"); if (c && Date.now() - c.at < 36e5) { USE.pop = c.d; USE.popAt = c.at; return Promise.resolve(c.d); } } catch (e) {}
   USE.popReq = fetch(HELPER_URL + "/popular").then(r => r.json()).then(d => { USE.popReq = null; if (!d || !Array.isArray(d.top)) return null; USE.pop = d; USE.popAt = Date.now(); try { sessionStorage.setItem("usePop", JSON.stringify({ at: USE.popAt, d })); } catch (e) {} return d; }).catch(() => { USE.popReq = null; return null; });
@@ -12226,7 +12379,7 @@ function tlSen(id, role, s) { const k = id.replace(/2$/, ""), P = s.split(" · "
   }
   return [null, null]; }
 // what a phase opens with, worded for when the briefing is issued
-function tlOpen(B, ph, it) { const dep = TR.dep, dest = TR.dest, etd = RT && RT.etd ? +RT.etd : null, eta = RT && RT.eta ? +RT.eta : null, at = B.at || B.iss || Date.now();
+function tlProseOpen(B, ph, it) { const dep = TR.dep, dest = TR.dest, etd = RT && RT.etd ? +RT.etd : null, eta = RT && RT.eta ? +RT.eta : null, at = B.at || B.iss || Date.now();
   const x = tlCur().find(y => y.k === B.k), m = x ? (x.r === "eta" ? 1 : x.m) : null, ph2 = B.k === "day" || (m != null && m <= -240) ? "day" : B.k === "t2" || (m != null && m < -30) ? "t2" : B.k === "air" || (m != null && m <= 0) ? "air" : "init";
   const wx = it[ph === "dest" ? "wx2" : "wx"], tx = it[ph === "dest" ? "tx2" : "tx"], rw = tx && /RWY (\S+) (in use|favored by wind)/.exec(tx[1] || ""), calm = wx && wx[0] === "g";
   const tail = [calm ? "The weather is no factor" : "", rw ? (rw[2] === "in use" ? `runway ${rw[1]} is in use` : `the wind favors runway ${rw[1]}`) : ""].filter(Boolean);
@@ -12250,7 +12403,7 @@ function tlBody(B, prev, live) { const EN = B.en || B.k === "enr", PH = EN ? ["r
     if (EN && ph === "dep") return `<h4>${head[ph]}</h4><p class="meta">Departure done.</p>`;
     let fl = L.filter(x => x.c === "r" || x.c === "a").sort((a, b) => (rk[a.c] - rk[b.c]) || ((foc.indexOf(a.id) + 1 || 99) - (foc.indexOf(b.id) + 1 || 99)));
     const txH = fl.some(x => /^tx2?$/.test(x.id) && /hot spot/.test(x.s)); if (txH) fl = fl.filter(x => !/^hs2?$/.test(x.id)); // one sentence for the hot spots
-    const ok = L.filter(x => x.c === "g").map(x => tlLow(x.t)), nl = L.filter(x => x.c === "n").map(x => tlLow(x.t)), op = tlOpen(B, ph, B.it);
+    const ok = L.filter(x => x.c === "g").map(x => tlLow(x.t)), nl = L.filter(x => x.c === "n").map(x => tlLow(x.t)), op = tlProseOpen(B, ph, B.it);
     const sen = fl.map(x => { const m = live && live[x.id] && live[x.id].m, [l, r] = sent(x.id, ph, x.t, x.s); return `<span class="tls tlsp"><span class="tlm tlml ${x.c}" role="button" tabindex="0" data-op="${ph}:${x.k}">${esc(l)}</span>${esc(r)}${m ? ` <button type="button" class="tldt" data-tld="${x.id}" aria-expanded="false">Details</button><div class="tldb" data-tlb="${x.id}" hidden>${m}<button type="button" class="tqo" data-op="${ph}:${x.k}">Open the full tile ›</button></div>` : ""}</span>`; }).join(" ");
     return `<h4>${head[ph]}</h4><div class="tlp">${op ? `<span class="tlo">${esc(op)}</span> ` : ""}${sen || (op || ok.length ? "" : `<span class="tlok">Nothing flagged.</span>`)}${ok.length ? ` <span class="tlok">${fl.length ? "Clear" : "Nothing flagged. Clear"}: ${esc(ok.join(", ").replace(/, ([^,]*)$/, ok.length > 2 ? ", and $1" : " and $1"))}.</span>` : ""}${nl.length ? ` <span class="meta">Didn't load: ${esc(nl.join(", "))}.</span>` : ""}</div>`; }).join("");
   return auBar(B) + chg + `<div class="tlpp">${paras}</div>`; }
@@ -13075,6 +13228,13 @@ let APX_SWD = 0;
       setTimeout(() => { nOpen = null; const y0 = scrollY; go(); scrollTo(scrollX, y0); nToast("NOTAM hidden", () => { const h = ntLS("ntmHide", {}); delete h[k]; ntLSs("ntmHide", h); if (ntfLast) { const y = scrollY; ntmView(...ntfLast); scrollTo(scrollX, y); } }); }, MD + 20); return; }
     nShut(r, Math.round(MD * .5)); setTimeout(() => { nOpen = null; go(); if (a === "hide") nToast("NOTAM hidden", () => { const h = ntLS("ntmHide", {}); delete h[k]; ntLSs("ntmHide", h); if (ntfLast) ntmView(...ntfLast); }); }, Math.round(MD * .5) + 20); }, true);
 
+  // ---- Tools tiles (Steven 2026-12-13): inside an opened tool, swipe sideways to the next part (wraps around); the tool's own drags (holding compass, maps, inputs) win ----
+  G.push({ axis: "x", find: t => { const P = t.closest("#tlp .tgins"); if (!P || !t.closest(".tgvp") || !window.tgStep || t.closest(SWX + ",[data-noswipe],.hldc") || sX(t, P)) return null; return { el: P }; },
+    start: S => { S.bd = S.el.querySelector(".tgbd"); S.w = S.el.clientWidth || 300; S.bd.style.transition = "none"; },
+    move: (S, dx) => { if (swRM()) return; S.bd.style.transform = `translateX(${dx * .6}px)`; S.bd.style.opacity = String(1 - Math.min(1, Math.abs(dx) / S.w) * .6); },
+    end: (S, dx, dy, vx, vy, cancel) => { const bd = S.bd; if (cancel || !swGo(vx, S.w, dx)) { ease(bd, Math.round(MD * .6), ["transform", "opacity"], () => { bd.style.transition = ""; }); bd.style.transform = ""; bd.style.opacity = ""; return; }
+      const blk = ev => { ev.preventDefault(); ev.stopPropagation(); }; S.el.addEventListener("click", blk, true); setTimeout(() => S.el.removeEventListener("click", blk, true), 450); window.tgStep(dx < 0 ? 1 : -1); } });
+
   // ---- Cover swipe (Steven 2026-12-12: "swipe where it says weather now without expanding the tile"): on a closed group cover, a sideways swipe
   // shows the next or previous sub-view in the cover; the status-line word under the finger's target lights up. A tap still opens the tile.
   // Changing trip airports by swipe stays on the trip tabs (header) and plain tiles.
@@ -13597,5 +13757,22 @@ html body .tqi>summary.xt>.xtab{position:absolute!important;left:50%!important;b
   run(); })();
 </script>
 <style>.clbar .xpcl{align-self:center;margin-left:8px;margin-right:0}.ralk .xpa,.lrk .xpa{vertical-align:1px}</style>
+<style id="tgtiles">
+/* Tools as swipe tiles (Steven picked T2, 2026-12-13); the cover and tab styles are copied from the page's group tiles at first open (tgCss) */
+html body #tlsec #tlgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))!important}
+#tlgrid>.tgsub{display:none!important}
+#tlp .tgb{position:relative;text-align:left;touch-action:pan-y}html body #tlp .ckb.tgb{padding-bottom:30px}#tlp .tgb[hidden]{display:none!important}
+#tlp .tgb .tgbig{font-size:1.125rem;font-weight:800;color:#14202e;letter-spacing:.005em;font-variant-numeric:tabular-nums;line-height:1.25}
+#tlp .tgb .tgcv .sbl{margin-top:2px}
+#tlp .tgb.tlemg .ckt{color:#c62828}
+#tlp .tgins{margin:0;padding:10px 14px 14px;background:#fff;border:1px solid #dfe5ec;border-radius:14px;box-shadow:0 4px 18px rgba(20,50,79,.1);min-width:0}
+#tlp .tgins.tgred{border-color:#e7b3b3}
+#tlp .tgins{position:relative}#tlp .tgh{position:absolute;top:8px;right:10px;z-index:2;display:flex;align-items:center}html body #tlp .tgins>.tgtabs{margin:2px 50px 10px 0}#tlp .tgh b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#tlp .tgvp{min-width:0}#tlp .tgbd{will-change:transform;min-width:0}
+#tlp .tgbd .xptabs{display:none}
+#tlp .tgbd[data-hp="ht"] .xpg>.xpcard:first-child,#tlp .tgbd[data-hp="hs"] .xpg>.xpcard:first-child,#tlp .tgbd[data-hp="he"] .xpg>.xpcard:nth-child(2),#tlp .tgbd[data-hp="ht"] .hldspd,#tlp .tgbd[data-hp="hs"] .hldtim{display:none}
+#tlp .tgnone{margin:6px 0 4px}#tlp .tgbd:not([data-part="clk"]) .tmg,#tlp .tgbd .cgrid{grid-template-columns:minmax(0,1fr)}#tlp .tgbd .calc[data-c="fuel"]{order:-1}#tlp .tgxp{margin:0 0 6px}
+@media (prefers-reduced-motion:reduce){#tlp .tgbd{will-change:auto}}
+</style>
 </body>
 </html>
