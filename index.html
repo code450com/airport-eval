@@ -11203,7 +11203,8 @@ const TOOL_KEYS = ["tim", "calc", "rtk", "rfp"];
 // Emergency, Holding, Circling and Coordinates draw into the tile instead of their own window; Time and Calculator show only that part's sections;
 // NOTAM check, Tankering and the Flight Planner draw their usual view in the tile. The old Time, Calculator, Tankering and Flight Planner tiles stay
 // hidden in the grid (their cover loaders still run; Customize can still switch those parts off).
-const TGRP = [{ id: "tg1", n: "Emergency", s: "Quick card, lost comm, intercepted, ATC Zero, medical", red: 1, k: [["qk", "Quick card"], ["lc", "Lost comm"], ["int", "Intercepted"], ["atz", "ATC Zero"], ["med", "Medical"]] },
+const TGRP = [{ id: "tgf", n: "Favorites", s: "Your starred tools", fav: 1, k: [] },
+  { id: "tg1", n: "Emergency", s: "Quick card, lost comm, intercepted, ATC Zero, medical", red: 1, k: [["qk", "Quick card"], ["lc", "Lost comm"], ["int", "Intercepted"], ["atz", "ATC Zero"], ["med", "Medical"]] },
   { id: "tg6", n: "Can I use this airport?", s: "Weight bearing, circling, Route NOTAMs", k: [["wbx", "Weight bearing"], ["cr", "Circling"], ["nc", "Route NOTAMs"]] },
   { id: "tg5", n: "Trip Planning", s: "Flight planner, tankering, print brief", k: [["fp", "Flight planner"], ["tk", "Tankering"], ["pr", "Print brief"]] },
   { id: "tg4", n: "Holding", s: "Entry, timing and EFC, speeds", k: [["he", "Entry"], ["ht", "Timing & EFC"], ["hs", "Speeds"]] },
@@ -11214,6 +11215,27 @@ const TG_OLD = { qk: "emg", lc: "emg", int: "emg", atz: "emg", med: "emg", clk: 
 const TG_NEW = { emg: "qk", tim: "clk", calc: "fu", crd: "co", hld: "he", crc: "cr", wbx: "wbx", nck: "nc", prt: "pr", rtk: "tk", rfp: "fp" };
 const TG_NAME = { emg: "Emergency", hld: "Holding", crc: "Circling radii", wbx: "Weight bearing", crd: "Coordinates", nck: "Route NOTAMs", prt: "Print trip brief" };
 const TG = { sel: {}, open: null, ch: {}, iv: 0, near: null };
+// ---- Favorites (starred tools, localStorage "tgFav" = [part...]) and Tools search (Steven, 2026-12-13) ----
+const TGF_STAR = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3.4l2.65 5.37 5.93.86-4.29 4.18 1.01 5.9L12 16.92l-5.3 2.79 1.01-5.9L3.42 9.63l5.93-.86z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+const tgLbl = p => { for (const g of TGRP) if (!g.fav) { const x = g.k.find(x => x[0] === p); if (x) return [x[1], g]; } return [p, null]; };
+const tgFavL = () => { try { const a = JSON.parse(localStorage.getItem("tgFav") || "[]"); return Array.isArray(a) ? a.filter(p => tgLbl(p)[1]) : []; } catch (e) { return []; } };
+const TGF_LBL = { he: "Hold entry", ht: "Hold timing", hs: "Hold speeds", sch: "Wx schedule", un: "Units" };
+function tgFavSync() { const G = TGRP[0], L = tgFavL(); G.k = L.map(p => [p, TGF_LBL[p] || tgLbl(p)[0]]); G.s = L.length ? G.k.map(x => x[1]).join(", ") : "Your starred tools"; }
+tgFavSync();
+// words a pilot might type for each tool
+const TGW = { qk: "7700 emergency nearest suitable divert squawk", lc: "7600 nordo radio failure lost communications", int: "interception intercept 121.5 243", atz: "atc zero outage tower center tracon", med: "medical trauma hospital passenger sick divert", clk: "zulu utc local time clock", tmr: "timer stopwatch countdown lap", blk: "block out off on in duty rest flight time", sch: "taf metar issue schedule next", fu: "fuel convert gallons liters pounds kg density order uplift", wi: "wind crosswind headwind tailwind component", de: "descent top of descent tod 3 degree path vvi", al: "altitude density pressure cold temperature correction da", un: "units convert conversion", co: "coordinates lat long latitude longitude arinc dms", he: "hold holding entry teardrop parallel direct", ht: "hold holding timing efc leg outbound", hs: "hold holding speed max", cr: "circle circling radius radii stabilized", wbx: "weight bearing runway strength pcn pcr acn acr gear", nc: "notam notams route check", pr: "print brief pdf diagram pages", tk: "tanker tankering fuel price carry", fp: "flight planner plan route distance time tas" };
+function tlqRun() { const I = document.getElementById("tlq"), R = document.getElementById("tlres"), g = document.getElementById("tlgrid"); if (!I || !R || !g) return; const q = I.value.trim().toLowerCase();
+  if (!q) { R.hidden = true; R.innerHTML = ""; g.hidden = false; return; } if (TG.open) tgClose(true); g.hidden = true; R.hidden = false; const W = q.split(/\s+/), F = tgFavL(), out = [];
+  TGRP.forEach(G => { if (G.fav) return; tgVis(G).forEach(([p, l]) => { const t = `${l} ${G.n} ${G.s} ${TGW[p] || ""}`.toLowerCase(); if (W.every(w => t.includes(w))) out.push([p, l, G]); }); });
+  const rk = l => { l = l.toLowerCase(); return l.startsWith(q) ? 0 : l.includes(q) ? 1 : 2; }; out.sort((a, b) => rk(a[1]) - rk(b[1]));
+  R.innerHTML = out.length ? out.map(([p, l, G]) => `<div class="tlr"><button type="button" class="tlrgo" data-p="${p}"><b${G.red ? ' class="tlrred"' : ""}>${esc(l)}</b><span>${esc(G.n)}</span></button><button type="button" class="tgfav${F.includes(p) ? " on" : ""}" data-fp="${p}" aria-pressed="${F.includes(p)}" aria-label="${F.includes(p) ? "Remove " + esc(l) + " from" : "Add " + esc(l) + " to"} Favorites" title="${F.includes(p) ? "Remove from" : "Add to"} Favorites">${TGF_STAR}</button></div>`).join("")
+    : `<p class="meta tlrno">No tool matches “${esc(I.value.trim())}”.</p>`; }
+function tlqGo(p) { const I = document.getElementById("tlq"); if (I) { I.value = ""; I.blur(); } tlqRun(); tgGo(p); }
+function tgFavBtn(P, k) { const b = P && P.querySelector(".tgh .tgfav"); if (!b) return; const on = tgFavL().includes(k); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.title = on ? "Remove from Favorites" : "Add to Favorites"; b.setAttribute("aria-label", b.title); }
+function tgFavSet(p, on) { const L = tgFavL().filter(x => x !== p); if (on) L.push(p); try { localStorage.setItem("tgFav", JSON.stringify(L)); } catch (e) {} tgFavSync();
+  const B = document.querySelector('#tlgrid [data-tg="tgf"]'); if (B) { B.querySelector(".cks").textContent = TGRP[0].s; tgWords(B); tgCov(B); tgLock(B); if (window.rgPill && B._V && B._V.length) rgPill(B, B._V.indexOf(B._cur), -1, 0, false); }
+  const O = TG.open; if (O) { if (O.G.fav) { O.P.querySelector(".tgtabs")._g = null; if (!L.length) { tgClose(); return tlqRun(); } if (!L.includes(O.k)) tgShow(L[0], 0); else tgTabs(O.P, O.G, O.k, false); } tgFavBtn(O.P, O.k); }
+  const I = document.getElementById("tlq"); if (I && I.value.trim()) tlqRun(); }
 const tgRM = () => matchMedia("(prefers-reduced-motion: reduce)").matches, tgWait = ms => new Promise(r => setTimeout(r, ms));
 const tgA = () => { const v = ((document.getElementById("apt") || {}).value || "").trim(), l = v ? lidOf(v) : null; return l && D.apts[l] ? [D.apts[l], l] : [null, null]; };
 const tgB = (big, l1) => `<div class="sunb tgcv"><div class="tgbig">${big}</div>${l1 ? `<div class="sbl">${l1}</div>` : ""}</div>`;
@@ -11268,7 +11290,7 @@ const TCOV = {
 // parts the person can see: Customize's switches for the old Time, Calculator, Tankering and Flight Planner tiles still apply
 const tgVis = G => G.k.filter(([x]) => { const o = TG_OLD[x]; return !(["tim", "calc", "rtk", "rfp"].includes(o) && tileOff(o)); });
 const tgG = B => TGRP.find(g => g.id === B.dataset.tg);
-function tgCovHtml(k) { let r; try { r = TCOV[k](); } catch (e) { r = ""; } return r; }
+function tgCovHtml(k) { if (!k) return tgB("No favorites yet", "Open any tool and tap its ☆, or star it in search"); let r; try { r = TCOV[k](); } catch (e) { r = ""; } return r; }
 // show part k on a cover (no fade: the swipe engine or covStep moves the content; a timed refresh just updates text)
 function tgCov(B, k) { if (B._sw === 1) return; const G = tgG(B), V = tgVis(G).map(x => x[0]); if (k) TG.sel[G.id] = k; const cur = V.includes(TG.sel[G.id]) ? TG.sel[G.id] : V[0]; B._cur = cur; B._V = V;
   if (!B._sw) { B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === cur)); if (window.rgPill) rgPill(B, V.indexOf(cur), -1, 0, B._pk != null && B._pk !== cur); B._pk = cur; }
@@ -11278,7 +11300,7 @@ function tgCov(B, k) { if (B._sw === 1) return; const G = tgG(B), V = tgVis(G).m
 function tgLock(B) { const c = B.querySelector(".cka"), cs = getComputedStyle(B), w = B.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); if (!c || !B._V || !(w > 40)) return; const M = document.createElement("span"); M.className = c.className; M.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;display:block;width:${w}px`;
   B.appendChild(M); let mx = 0; /* measured inside the tile so the tile's own styles apply */ B._V.forEach(k => { const h = TG.ch[k] != null ? TG.ch[k] : tgCovHtml(k); if (typeof h === "string") { M.innerHTML = h; mx = Math.max(mx, M.offsetHeight); } }); M.remove(); c.style.minHeight = mx + "px"; }
 function tgWords(B) { const V = tgVis(tgG(B)), h = V.length > 1 ? V.map(([x, l]) => `<span data-rgt="${x}"><i class="dot"></i>${esc(l)}</span>`).join("") : "", ch = B.querySelector(".rgch");
-  if (ch._h !== h) { ch._h = h; ch.innerHTML = h; B._pk = null; } B.classList.toggle("rgm", V.length > 1); B.hidden = !V.length; }
+  if (ch._h !== h) { ch._h = h; ch.innerHTML = h; B._pk = null; } B.classList.toggle("rgm", V.length > 1); B.hidden = !V.length && !tgG(B).fav; }
 function tgBuild(g) { const arw = (d, p) => `<span class="rgar ${d}" data-rgd="${d === "p" ? -1 : 1}" aria-hidden="true" title="${d === "p" ? "Previous" : "Next"}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg></span>`;
   g.insertAdjacentHTML("afterbegin", TGRP.map(G => `<button type="button" class="ckb rgb tgb${G.red ? " tlemg" : ""}" data-tg="${G.id}" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(G.n)}</span><span class="cks">${esc(G.s)}</span><span class="rgch"></span><span class="cka"></span><span class="ckx">Show ▾</span>${arw("p", "M10 3 5 8l5 5")}${arw("n", "m6 3 5 5-5 5")}</button>`).join(""));
   g.querySelectorAll(":scope > [data-check]").forEach(b => b.classList.add("tgsub")); }
@@ -11314,13 +11336,13 @@ function tgRender(b, k) { b.dataset.part = k; b.dataset.hp = /^h[ets]$/.test(k) 
   // a tool that focuses its first box in its own window shouldn't pop the keyboard up while you swipe through parts
   const nf = () => { const a = document.activeElement; if (a && b.contains(a) && a.blur) a.blur(); }; nf(); return Promise.resolve(r).catch(e => console.warn(e)).then(v => { nf(); return v; }); }
 function tgPanel(G) { const P = document.createElement("div"); P.className = "ckins tgins"; P.setAttribute("role", "region");
-  P.innerHTML = `<div class="tgh"><b></b><span style="flex:1"></span><button type="button" class="xcl tgx" aria-label="Close">${XCL}</button></div><div class="rgtabs tgtabs" role="tablist"></div><div class="tgvp"><div class="tgbd"></div></div>`;
+  P.innerHTML = `<div class="tgh"><b></b><span style="flex:1"></span><button type="button" class="tgfav" aria-pressed="false" aria-label="Add to Favorites" title="Add to Favorites">${TGF_STAR}</button><button type="button" class="xcl tgx" aria-label="Close">${XCL}</button></div><div class="rgtabs tgtabs" role="tablist"></div><div class="tgvp"><div class="tgbd"></div></div>`;
   // the NOTAM check's own picks (runway, SID, approach...) and boxes work here too
   P.addEventListener("click", e => { if (P.querySelector("#ncxb")) ncClk(e); }); P.addEventListener("change", e => { if (P.querySelector("#ncxb")) ncChg(e); }); return P; }
 function tgHead(P, G) { P.dataset.tg = G.id; P.setAttribute("aria-label", G.n); P.querySelector(".tgh b").textContent = G.n; P.querySelector(".tgx").setAttribute("aria-label", "Close " + G.n); P.classList.toggle("tgred", !!G.red); }
 // switch the open panel to part k: hold the height, slide the old part out, draw the new one, slide it in, ease to its height
 async function tgShow(k, dir) { const O = TG.open; if (!O) return; const P = O.P, bd = P.querySelector(".tgbd"), vp = P.querySelector(".tgvp"), tok = O.tok = (O.tok || 0) + 1, rm = tgRM();
-  O.k = k; tgCov(O.B, k); tgTabs(P, O.G, k, true); if (window.useNote) useNote(TG_OLD[k]);
+  O.k = k; tgCov(O.B, k); tgTabs(P, O.G, k, true); tgFavBtn(P, k); if (window.useNote) useNote(TG_OLD[k]);
   const h0 = vp.offsetHeight; vp.style.height = h0 + "px"; vp.style.overflow = "hidden";
   if (!rm) { bd.style.transition = "transform 160ms ease-in, opacity 160ms ease-in"; bd.style.transform = `translateX(${-(dir || 0) * 36}px)`; bd.style.opacity = "0"; await tgWait(165); } if (tok !== O.tok) return;
   tgLeave(O); bd.style.transition = "none"; await Promise.race([tgRender(bd, k), tgWait(700)]); if (tok !== O.tok) return;
@@ -11331,10 +11353,10 @@ window.tgStep = d => { const O = TG.open; if (!O) return; const V = tgVis(O.G).m
 function tgClose(now) { const O = TG.open; if (!O) return; TG.open = null; tgLeave(O); O.B.setAttribute("aria-expanded", "false"); const P = O.P;
   if (now || tgRM() || !P.offsetParent) { P.remove(); return; } const gap = parseFloat(getComputedStyle(P.parentElement).rowGap) || 0;
   P.style.height = P.offsetHeight + "px"; P.style.overflow = "hidden"; void P.offsetHeight; P.style.transition = `height ${MD}ms ${ME}, margin-top ${MD}ms ${ME}, opacity 260ms ease`; P.style.height = "0px"; P.style.marginTop = -gap + "px"; P.style.opacity = "0"; setTimeout(() => P.remove(), MD + 40); }
-async function tgOpen(B, k) { const G = tgG(B), V = tgVis(G).map(x => x[0]); k = V.includes(k) ? k : V.includes(TG.sel[G.id]) ? TG.sel[G.id] : V[0]; if (!k) return; const end = tgRowEnd(B), O0 = TG.open;
+async function tgOpen(B, k) { const G = tgG(B), V = tgVis(G).map(x => x[0]); k = V.includes(k) ? k : V.includes(TG.sel[G.id]) ? TG.sel[G.id] : V[0]; if (!k) { if (G.fav) { const q = document.getElementById("tlq"); if (q) q.focus(); } return; } const end = tgRowEnd(B), O0 = TG.open;
   if (O0 && O0.end === end && O0.P.isConnected) { O0.B.setAttribute("aria-expanded", "false"); TG.open = { ...O0, B, G, k: O0.k }; B.setAttribute("aria-expanded", "true"); tgHead(O0.P, G); tgShow(k, 0); return; }
   if (O0) tgClose(); const P = tgPanel(G), gap = parseFloat(getComputedStyle(B.parentElement).rowGap) || 0; tgHead(P, G); end.after(P); const O = TG.open = { B, G, P, end, k, tok: 1 }; B.setAttribute("aria-expanded", "true");
-  tgCov(B, k); tgTabs(P, G, k, false); if (window.useNote) useNote(TG_OLD[k]); const rm = tgRM();
+  tgCov(B, k); tgTabs(P, G, k, false); tgFavBtn(P, k); if (window.useNote) useNote(TG_OLD[k]); const rm = tgRM();
   if (!rm) { P.style.height = "0px"; P.style.overflow = "hidden"; P.style.opacity = "0"; P.style.marginTop = -gap + "px"; }
   await Promise.race([tgRender(P.querySelector(".tgbd"), k), tgWait(700)]); if (TG.open !== O) return;
   if (!rm) { P.style.transition = `height ${MD}ms ${ME}, margin-top ${MD}ms ${ME}, opacity 260ms ease`; P.style.height = P.scrollHeight + "px"; P.style.opacity = "1"; P.style.marginTop = "0px";
@@ -11343,7 +11365,7 @@ async function tgOpen(B, k) { const G = tgG(B), V = tgVis(G).map(x => x[0]); k =
   setTimeout(() => { const S = tgScroller(P); if (!S || TG.open !== O) return; const r = S.getBoundingClientRect(), pb = P.getBoundingClientRect().bottom, bt = B.getBoundingClientRect().top, dy = Math.min(pb - r.bottom + 12, bt - r.top - 8);
     if (dy > 4) S.scrollBy({ top: dy, behavior: rm ? "auto" : "smooth" }); }, rm ? 0 : MD + 60); }
 // open a tool from elsewhere: an old tool key (tim, calc, emg...) or a part key
-function tgGo(k) { const p = TG_NEW[k] || k, G = TGRP.find(g => g.k.some(x => x[0] === p)), B = G && document.querySelector(`#tlgrid [data-tg="${G.id}"]`); if (!B || B.hidden) return false; TG.sel[G.id] = p;
+function tgGo(k) { const p = TG_NEW[k] || k, G = TGRP.find(g => !g.fav && g.k.some(x => x[0] === p)), B = G && document.querySelector(`#tlgrid [data-tg="${G.id}"]`); if (!B || B.hidden) return false; TG.sel[G.id] = p;
   if (TG.open && TG.open.B === B) { if (TG.open.k !== p) tgShow(p, 0); } else tgOpen(B, p); return true; }
 window.tgGo = tgGo;
 // the cover styles of the page's group tiles live under #checks; give the same rules to the tool tiles once the page's style blocks are all in
@@ -11357,12 +11379,16 @@ function tgOn() { tgCss(); tgAll(false); requestAnimationFrame(() => document.qu
     if (++n % 15 === 0) P.querySelectorAll(".tgb").forEach(B => { if (!B._sw) tgCov(B); }); }, 1000); }
 addEventListener("resize", () => { const P = document.getElementById("tlp"); if (P && !P.hidden) document.querySelectorAll("#tlgrid .tgb").forEach(B => { tgLock(B); if (window.rgPill && B._V) rgPill(B, B._V.indexOf(B._cur), -1, 0, false); }); });
 { const ck = document.getElementById("checks"); if (ck && !document.getElementById("tlsec")) {
-    ck.insertAdjacentHTML("beforeend", `<section class="ckcat" data-cat="tools" id="tlsec"><h3 class="ckcath">Tools</h3><div class="ckgrid" id="tlgrid"></div><div class="ckpanel" data-panel="tools"></div></section>`);
+    ck.insertAdjacentHTML("beforeend", `<section class="ckcat" data-cat="tools" id="tlsec"><h3 class="ckcath">Tools</h3><div class="tlsbx"><svg class="tlsi" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#78889a" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" id="tlq" placeholder="Find a tool" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Find a tool"><div id="tlres" hidden></div></div><div class="ckgrid" id="tlgrid"></div><div class="ckpanel" data-panel="tools"></div></section>`);
     const g = document.getElementById("tlgrid"); TOOL_KEYS.forEach(k => { const b = document.querySelector(`#checks [data-check="${k}"]`); if (b) { g.append(b); CATOF[k] = "tools"; } });
     tgBuild(g);
+    { const I = document.getElementById("tlq"), R = document.getElementById("tlres"); I.addEventListener("input", tlqRun);
+      I.addEventListener("keydown", e => { if (e.key === "Enter") { const f = R.querySelector("[data-p]"); if (f) { e.preventDefault(); tlqGo(f.dataset.p); } } else if (e.key === "Escape" && I.value) { e.stopPropagation(); I.value = ""; tlqRun(); } });
+      R.addEventListener("click", e => { const s = e.target.closest("[data-fp]"); if (s) { tgFavSet(s.dataset.fp, !tgFavL().includes(s.dataset.fp)); return; } const b = e.target.closest("[data-p]"); if (b) tlqGo(b.dataset.p); }); }
     g.addEventListener("click", e => { const B = e.target.closest(".tgb"); if (B) { e.preventDefault(); const t = e.target.closest("[data-rgt]"), k = t ? t.dataset.rgt : null;
         if (TG.open && TG.open.B === B) { if (k && k !== TG.open.k) tgShow(k, 0); else tgClose(); } else tgOpen(B, k); return; }
       const P = e.target.closest(".tgins"); if (!P || !TG.open) return; if (e.target.closest(".tgx")) { tgClose(); return; }
+      if (e.target.closest(".tgh .tgfav")) { const p = TG.open.k; tgFavSet(p, !tgFavL().includes(p)); return; }
       const t = e.target.closest(".tgtabs [data-tgt]"); if (t) { const V = tgVis(TG.open.G).map(x => x[0]), i = V.indexOf(TG.open.k), j = V.indexOf(t.dataset.tgt); if (j !== i) tgShow(t.dataset.tgt, j > i ? 1 : -1); } });
     // Tools open in their own pop-up from the Tools button (Steven, 2026-12-10); no Tools section down the page
     document.body.insertAdjacentHTML("beforeend", `<div id="tlp" class="dgp tlp" role="dialog" aria-label="Tools" hidden><div class="dgpc"><div class="dgph"><b style="color:var(--navy);font-size:1.0625rem;letter-spacing:.04em">TOOLS</b><span style="flex:1"></span><button type="button" class="dgpx xcl" data-tlx aria-label="Close">${XCL}</button></div></div></div>`);
@@ -11372,7 +11398,7 @@ addEventListener("resize", () => { const P = document.getElementById("tlp"); if 
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !P.hidden) tlClose(); }); } }
 function tlOpen(k) { const P = document.getElementById("tlp"); if (!P) return; if (!k && !P.hidden) { tlClose(); return; } P.hidden = false; document.body.style.overflow = "hidden"; const b = document.getElementById("tlBtn"); if (b) b.classList.add("on");
   tgOn(); if (k) setTimeout(() => { if (!tgGo(k) && openK !== k) toggleCheck(k); }, 60); }
-function tlClose() { const P = document.getElementById("tlp"); if (!P) return; tgClose(true); if (openK && TOOL_KEYS.includes(openK)) closePanel(); P.hidden = true; document.body.style.overflow = ""; const b = document.getElementById("tlBtn"); if (b) b.classList.remove("on"); }
+function tlClose() { const P = document.getElementById("tlp"); if (!P) return; tgClose(true); { const I = document.getElementById("tlq"); if (I && I.value) { I.value = ""; tlqRun(); } } if (openK && TOOL_KEYS.includes(openK)) closePanel(); P.hidden = true; document.body.style.overflow = ""; const b = document.getElementById("tlBtn"); if (b) b.classList.remove("on"); }
 window.tlOpen = tlOpen;
 // ---- Watch list (Steven picked W1 + D1 cards + D2 chart + 7-day, word "WATCH" button, 2026-12-11) ----
 // localStorage "watch" = { L: [LID...], s: { gust, snow, purge, frost, dei, alerts } }. Planning aid; reuses NWS grid, alerts, and the Frost tile's rule.
@@ -14680,7 +14706,7 @@ html body #tlsec #tlgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,
 #tlp .tgb.tlemg .ckt{color:#c62828}
 #tlp .tgins{margin:0;padding:10px 14px 14px;background:#fff;border:1px solid #dfe5ec;border-radius:14px;box-shadow:0 4px 18px rgba(20,50,79,.1);min-width:0}
 #tlp .tgins.tgred{border-color:#e7b3b3}
-#tlp .tgins{position:relative}#tlp .tgh{position:absolute;top:8px;right:10px;z-index:2;display:flex;align-items:center}html body #tlp .tgins>.tgtabs{margin:2px 50px 10px 0}#tlp .tgh b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#tlp .tgins{position:relative}#tlp .tlsbx{position:relative;margin:0 0 12px}#tlp .tlsi{position:absolute;left:12px;top:13px;pointer-events:none;z-index:1}#tlq{display:block;width:100%;font:inherit;font-size:16px;line-height:1.3;padding:10px 12px 10px 38px;border:1px solid #c9d3de;border-radius:12px;background:#fff!important;color:#1d2733;-webkit-appearance:none;appearance:none;transition:border-color .2s,box-shadow .2s}#tlq:focus{outline:0;border-color:#2a5d8f;box-shadow:0 0 0 3px rgba(42,93,143,.18)}#tlres{margin-top:8px;border-radius:14px;background:rgba(255,255,255,.9);border:1px solid #dbe2ea;overflow:hidden}#tlres .tlr{display:flex;align-items:center;border-top:1px solid #e6ebf0}#tlres .tlr:first-child{border-top:0}#tlres .tlrgo{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;text-align:left;background:none;border:0;font:inherit;padding:12px 12px;min-height:48px;cursor:pointer;color:#14324f}#tlres .tlrgo:hover{background:rgba(20,50,79,.04)}#tlres .tlrgo span{color:#5d6b7b;font-size:.82rem}#tlres .tlrred{color:#b3261e}#tlres .tlrno{margin:0;padding:12px}#tlp .tgfav{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;color:#8193a6;display:inline-grid;place-items:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;transition:color .2s,transform .2s}#tlp .tgfav.on{color:#d99a00}#tlp .tgfav.on path{fill:currentColor}#tlp .tgfav:active{transform:scale(.88)}#tlp .tgh .tgfav{margin:-6px 0 -6px}html body #tlp .tgins>.tgtabs{margin-right:96px!important}#tlp .tgh{position:absolute;top:8px;right:10px;z-index:2;display:flex;align-items:center}html body #tlp .tgins>.tgtabs{margin:2px 50px 10px 0}#tlp .tgh b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 #tlp .tgvp{min-width:0}#tlp .tgbd{will-change:transform;min-width:0}
 #tlp .tgbd .xptabs{display:none}
 #tlp .tgbd[data-hp="ht"] .xpg>.xpcard:first-child,#tlp .tgbd[data-hp="hs"] .xpg>.xpcard:first-child,#tlp .tgbd[data-hp="he"] .xpg>.xpcard:nth-child(2),#tlp .tgbd[data-hp="ht"] .hldspd,#tlp .tgbd[data-hp="hs"] .hldtim{display:none}
