@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script>/* text size before first paint, so the page never jumps (PREF.ts, Customize > View) */(function(){try{var t=(JSON.parse(localStorage.getItem("prefs")||"{}")||{}).ts;if(t==="l"||t==="x")document.documentElement.style.fontSize=t==="l"?"112.5%":"125%"}catch(e){}})()</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code450 Airport Eval</title>
@@ -712,7 +712,7 @@ b.pgt { color: #a3271d; } .chip.r { background: var(--rbg); color: #6b3324; }
 .toraw { white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.7812rem; background: #f5f7f9; border-radius: 8px; padding: 8px 10px; line-height: 1.5; margin-top: 6px; }
 .mlay { display: flex; gap: 6px; flex-wrap: wrap; } .mlay button { font: inherit; font-size: 0.7812rem; font-weight: 700; border: 1.5px solid var(--navy); color: var(--navy); background: #fff; border-radius: 16px; padding: 4px 10px; cursor: pointer; min-height: 0; }
 .cfgrow { margin-top: 8px; } .cfgrow[hidden] { display: none; } .ttl .cfgtop { margin-left: auto; align-self: center; } .tptabs #cfgBtn { border-radius: 16px; padding: 4px 11px; } .cfgbtn { font: inherit; font-size: 0.8125rem; font-weight: 800; border: 1.5px solid var(--navy); color: var(--navy); background: #fff; border-radius: 18px; padding: 5px 12px; cursor: pointer; min-height: 0; } .cfgbtn .cfgn { background: var(--navy); color: #fff; border-radius: 10px; padding: 0 7px; margin-left: 4px; font-size: 0.7188rem; } .cfgr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #eef1f4; } .cfgr > span:first-child { font-weight: 700; color: var(--navy); font-size: 0.875rem; } .cfgr small { display: block; font-weight: 500; color: var(--mute); font-size: 0.7188rem; }
-.cfgseg { display: inline-flex; border: 1.5px solid var(--navy); border-radius: 8px; overflow: hidden; flex-shrink: 0; } .cfgseg button { font: inherit; font-size: 0.7812rem; font-weight: 700; border: 0; background: #fff; color: var(--navy); padding: 5px 10px; min-height: 0; cursor: pointer; } .cfgseg button + button { border-left: 1px solid var(--navy); } .cfgseg button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+.cfgseg { display: inline-flex; border: 1.5px solid var(--navy); border-radius: 8px; overflow: hidden; flex-shrink: 0; } .cfgseg button { font: inherit; font-size: 0.7812rem; font-weight: 700; border: 0; background: #fff; color: var(--navy); padding: 5px 10px; min-height: 0; cursor: pointer; } .cfgseg button + button { border-left: 1px solid var(--navy); } .cfgseg button[aria-pressed="true"] { background: var(--navy); color: #fff; } .cfgseg[data-pref="ts"] button { min-width: 40px; min-height: 36px; line-height: 1; } .tsa { font-weight: 800; } .tsa1 { font-size: 13px; } .tsa2 { font-size: 16px; } .tsa3 { font-size: 19px; }
 .cfgsel { font: inherit; font-size: 0.8125rem; padding: 4px 6px; border: 1.5px solid #c3cbd3; border-radius: 8px; max-width: 170px; } .cfgnum { white-space: nowrap; font-size: 0.8125rem; color: var(--mute); font-weight: 700; } .cfgnum input { font: inherit; width: 76px; padding: 4px 6px; border: 1.5px solid #c3cbd3; border-radius: 8px; text-align: right; } .cfgnum i { font-style: normal; }
 .limr { color: #b3261e !important; font-weight: 800; } .lima { color: #9a5a00 !important; font-weight: 800; } .mlim.limr, .mlim.lima { font-size: 0.7812rem; margin-top: 3px; }
 html.v-compact .ckcat .ckgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important; gap: 6px; } html.v-compact .ckb { min-height: 0; padding: 7px 8px !important; } html.v-compact .ckb .cks, html.v-compact .cka .sbl ~ .sbl, html.v-compact .cka svg, html.v-compact .cka .dgmth, html.v-compact .cka .dgml, html.v-compact .cka .dah, html.v-compact .cka .mtat, html.v-compact .cka .ncg, html.v-compact .cka .lowrow { display: none !important; } html.v-compact .cka .mwb b, html.v-compact .cka .xbig { font-size: 1.125rem; }
@@ -1229,7 +1229,7 @@ const yMax = (n, p, s) => { if (!ACRY) return undefined; const w = inv(YW, ACRY[
 
 const fmt = n => Math.round(n).toLocaleString("en-US");
 // ---- personal settings from the Customize panel, saved in this browser only (localStorage "prefs") ----
-const PREF_KEY = "prefs", PREF_DEF = { aud: "off", ac: "", home: "", tz: "local", len: "ft", alt: "inhg", xw: null, tw: null, rwmin: null, cat: "C", view: "std", layout: "grid", fmm: "dec", fmt: "dec", fmn: "dec" };
+const PREF_KEY = "prefs", PREF_DEF = { aud: "off", ac: "", home: "", tz: "local", len: "ft", alt: "inhg", xw: null, tw: null, rwmin: null, cat: "C", view: "std", ts: "n", layout: "grid", fmm: "dec", fmt: "dec", fmn: "dec" };
 let PREF = (() => { try { const v = JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); return { ...PREF_DEF, ...(v && typeof v === "object" ? v : {}) }; } catch (e) { return { ...PREF_DEF }; } })();
 function prefSave() { try { localStorage.setItem(PREF_KEY, JSON.stringify(PREF)); } catch (e) {} if (window.profSync) window.profSync(); }
 const PCAT = () => (/^[ABCD]$/.test(PREF.cat) ? PREF.cat : "C");
@@ -6527,8 +6527,10 @@ CFG_SECTIONS.unshift({
 }, {
   id: "view", title: "View",
   html: () => cfgRow("Layout", cfgSeg("layout", [["grid", "Grid"], ["brief", "Briefing"]]), "Briefing: conditions and weather on the left, runway, approach and operations on the right")
-    + cfgRow("Look", cfgSeg("view", [["std", "Standard"], ["compact", "Compact"], ["dark", "Dark"]]), "Compact shows smaller tiles with just the headline"),
-  wire: P => cfgWireSeg(P)
+    + cfgRow("Look", cfgSeg("view", [["std", "Standard"], ["compact", "Compact"], ["dark", "Dark"]]), "Compact shows smaller tiles with just the headline")
+    + cfgRow("Text size", cfgSeg("ts", [["n", '<span class="tsa tsa1" aria-label="Normal">A</span>'], ["l", '<span class="tsa tsa2" aria-label="Large">A</span>'], ["x", '<span class="tsa tsa3" aria-label="Larger">A</span>']]), "Normal, Large or Larger. This device only"),
+  // Text size (Steven picked T1, 2026-12-13): no reload needed, so a text size tap keeps whatever reload flag was there before
+  wire: P => { let keep = false; const T = P.querySelector('.cfgseg[data-pref="ts"]'); if (T) T.addEventListener("click", () => { keep = cfgNeedReload; }, true); cfgWireSeg(P, k => { if (k === "ts") cfgNeedReload = keep; }); }
 }, {
   // Report formats (Steven 2026-12-12): one switch for all three, or each on its own; the opened METAR, TAF and NOTAM views have the same switch on top
   id: "fmt", title: "Report formats",
@@ -6541,7 +6543,17 @@ CFG_SECTIONS.unshift({
       const sm = P.querySelector('.cfgseg[data-pref="fma"]'), n = sm && sm.closest(".cfgr") && sm.closest(".cfgr").querySelector("small"); if (n) n.textContent = same ? "Sets all three" : "Mixed: set each one below"; };
     P._sync = sync; cfgWireSeg(P, k => { if (k === "fma") { ["fmm", "fmt", "fmn"].forEach(x => PREF[x] = PREF.fma); delete PREF.fma; prefSave(); } sync(); }); }
 });
-function prefApply() { const r = document.documentElement; r.classList.toggle("v-compact", PREF.view === "compact"); r.classList.toggle("v-dark", PREF.view === "dark"); layoutApply(); }
+function prefApply() { const r = document.documentElement; r.classList.toggle("v-compact", PREF.view === "compact"); r.classList.toggle("v-dark", PREF.view === "dark"); tsApply(); layoutApply(); }
+// Text size (2026-12-13): nearly every size on the page is in rem, so the root size scales all the writing while tile widths and the grid stay put.
+// Safari's own text zoom doesn't stick in the Home Screen app, so this is saved in PREF.ts. Holds the reader's place: the tile in the middle of the screen stays where it was.
+const TS_SIZE = { n: "", l: "112.5%", x: "125%" };
+function tsApply() { const r = document.documentElement, want = TS_SIZE[PREF.ts] || ""; if (r.style.fontSize === want) return;
+  const fixedUp = e => { for (; e && e !== document.body; e = e.parentElement) if (/fixed|sticky/.test(getComputedStyle(e).position)) return true; return false; };
+  const midY = innerHeight / 2, el = document.body && document.elementsFromPoint(innerWidth / 2, midY).find(e => e !== document.body && e !== r && !fixedUp(e)), anc = el && (el.closest(".ck, .ckcat, section, div") || el), t0 = anc && anc.getBoundingClientRect().top;
+  r.style.fontSize = want;
+  if (anc && document.body.contains(anc)) { const d = anc.getBoundingClientRect().top - t0; if (Math.abs(d) > 1) scrollBy(0, d); }
+  requestAnimationFrame(() => dispatchEvent(new Event("resize"))); }
+window.tsSet = v => { PREF.ts = TS_SIZE[v] != null ? v : "n"; prefSave(); tsApply(); };
 // Briefing layout: the same sections, moved into two columns (left: conditions and weather; right: runway, approach, operations)
 function layoutApply() {
   const root = document.getElementById("checks"); if (!root) return; const brief = PREF.layout === "brief"; let bc = document.getElementById("bcols");
@@ -6561,7 +6573,7 @@ function cfgSum(id) { try {
   if (id === "lim") { const L = []; if (PREF.xw) L.push(`Crosswind ${PREF.xw} kt`); if (PREF.tw) L.push(`tailwind ${PREF.tw} kt`); if (PREF.rwmin) L.push(`runway ${PREF.len === "m" ? fmt(Math.round(PREF.rwmin * 0.3048)) + " m" : fmt(PREF.rwmin) + " ft"}`); return L.length ? L.join(" · ") : "None set"; }
   if (id === "ntf") { const F = ntfGet(), n = Object.values(F.nev || {}).filter(Boolean).length; return n ? `Filters ${n} kind${n > 1 ? "s" : ""} of NOTAM` : "Filters nothing extra"; }
   if (id === "units") return `${PREF.tz === "z" ? "Zulu" : "Local"} · ${PREF.len === "m" ? "m" : "ft"} · ${PREF.alt === "hpa" ? "hPa" : "inHg"}`;
-  if (id === "view") return `${PREF.layout === "brief" ? "Briefing" : "Grid"} · ${({ std: "Standard", compact: "Compact", dark: "Dark" })[PREF.view] || "Standard"}`;
+  if (id === "view") return `${PREF.layout === "brief" ? "Briefing" : "Grid"} · ${({ std: "Standard", compact: "Compact", dark: "Dark" })[PREF.view] || "Standard"}${PREF.ts === "l" ? " · Large text" : PREF.ts === "x" ? " · Larger text" : ""}`;
   if (id === "fmt") { const a = ["m", "t", "n"].map(fmtOf); return a.every(v => v === a[0]) ? FMTS.find(x => x[0] === a[0])[1] + " for all" : `METAR ${FMTS.find(x => x[0] === a[0])[1]} · TAF ${FMTS.find(x => x[0] === a[1])[1]} · NOTAMs ${FMTN[a[2]]}`; }
   if (id === "tiles") { const T = cfgTiles(); return `${T.filter(t => !tileOff(t.k)).length} of ${T.length} shown`; } } catch (e) {} return ""; }
 // O1 + O4 (Steven, 2026-12-10): home list with a summary per section, tap in, ‹ back; search across every setting
