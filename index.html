@@ -325,6 +325,16 @@ details.fmd { margin: 6px 0; } details.fmd > summary { font-size: 0.8125rem; fon
 .ntemp { padding: 12px 6px; }
 @media (prefers-reduced-motion: reduce) { .ntpill, .ntpv, .ntfo, .fmqo > *, abbr.ntc::after { transition: none !important; } }
 </style>
+<style id="ndcss">/* S1 (Steven 2026-12-13): group tile with no data = one slim line, name + grey reason tag + small arrow */
+#checks .ndt{display:none}
+html body #checks .ckb.rgb.rgnd{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;gap:10px;align-self:start;padding-top:11px!important;padding-bottom:11px!important;padding-right:34px!important;min-height:0}
+html body #checks .ckb.rgb.rgnd[aria-expanded="true"]{padding-bottom:30px!important}
+html body #checks .ckb.rgb.rgnd>.cks,html body #checks .ckb.rgb.rgnd>.rgch,html body #checks .ckb.rgb.rgnd>.cka,html body #checks .ckb.rgb.rgnd>.rgar,html body #checks .ckb.rgb.rgnd>.ckt>.dot{display:none!important}
+html body #checks .ckb.rgb.rgnd[aria-expanded="false"]>.ckx{display:none!important}
+html body #checks .ckb.rgb.rgnd>.ckt{display:block!important;flex:1 1 auto;text-align:left!important;min-width:0;margin:0;font-size:.95rem;color:#3f5266;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body #checks .ckb.rgb.rgnd>.ndt{display:block;flex:0 0 auto;font-size:.72rem;font-weight:700;line-height:1.5;color:#6a7784;background:rgba(20,50,79,.07);border-radius:7px;padding:1px 8px;white-space:nowrap}
+html body #checks .ckb.rgb.rgnd[aria-expanded="false"]::after{content:"";position:absolute;right:15px;top:50%;width:6px;height:6px;border-right:1.8px solid #6b7a89;border-bottom:1.8px solid #6b7a89;transform:translateY(-70%) rotate(45deg)}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -7431,20 +7441,31 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
   window.tabStep = (d, dry) => { if (!openK) return false; const T = tabsOf(); if (!T) return false; const j = T.i + d; if (j < 0 || j >= T.V.length) return false; if (dry) return true; if (busy) return true; slide(T.V[j], d > 0 ? -1 : 1, outEl.clientWidth || 300); return true; };
   outEl.addEventListener("touchend", e => end(e, false), { passive: true }); outEl.addEventListener("touchcancel", e => end(e, true), { passive: true }); }
 // R1 + A1: group covers; the tiles stay in the DOM, hidden by class (not [hidden], so Analysis still reads their dots)
-{ const grid = $("#rtsec .ckgrid"), CK = checksEl, cov = G => `<button type="button" class="ckb rgb${G.id[0] === "a" ? " agb" : ""}" data-rg="${G.id}" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(G.n)}</span><span class="cks">${esc(G.s)}</span><span class="rgch"></span><span class="cka"></span><span class="ckx">Show ▾</span><span class="rgar p" data-rgd="-1" aria-hidden="true" title="Previous"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></span><span class="rgar n" data-rgd="1" aria-hidden="true" title="Next"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span></button>`;
+{ const grid = $("#rtsec .ckgrid"), CK = checksEl, cov = G => `<button type="button" class="ckb rgb${G.id[0] === "a" ? " agb" : ""}" data-rg="${G.id}" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(G.n)}</span><span class="ndt"></span><span class="cks">${esc(G.s)}</span><span class="rgch"></span><span class="cka"></span><span class="ckx">Show ▾</span><span class="rgar p" data-rgd="-1" aria-hidden="true" title="Previous"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></span><span class="rgar n" data-rgd="1" aria-hidden="true" title="Next"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span></button>`;
   const lastCov = new Map(), RGSEL = {};
   RGRP.forEach(G => { const first = G.id[0] === "a" ? G.k.map(([x]) => CK.querySelector(`.ckcat:not(#rtsec):not(#tlsec) [data-check="${x}"]`)).find(Boolean) : grid.querySelector(`[data-check="${G.k[0][0]}"]`); if (!first) return;
     if (G.id[0] === "a") { const g = first.closest(".ckgrid"), lc = lastCov.get(g); if (lc) lc.insertAdjacentHTML("afterend", cov(G)); else g.insertAdjacentHTML("afterbegin", cov(G)); lastCov.set(g, g.querySelector(`[data-rg="${G.id}"]`)); }
     else first.insertAdjacentHTML("beforebegin", cov(G));
     G.k.forEach(([x]) => { const b = CK.querySelector(`[data-check="${x}"]`); if (b) b.classList.add("rgsub"); }); });
   const RANK = { r: 4, a: 3, i: 2, g: 1, n: 0 }, dotOf = x => { const d = CK.querySelector(`[data-check="${x}"] .dot`), m = d && /\bdot\s+(\w)\b/.exec(d.className); return m ? m[1] : d && /\bld\b/.test(d.className) ? "ld" : ""; };
-  const sync = () => RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (!B) return; if (B._sw === 1) return; /* finger on the cover: don't replace what's under it */ const V = rgVis(G); B.classList.toggle("tile-off", !V.length); if (B.classList.contains("rgm") !== V.length > 1) B.classList.toggle("rgm", V.length > 1); let worst = null, wr = -1;
+  const sync = () => RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (!B) return; if (B._sw === 1) return; /* finger on the cover: don't replace what's under it */ const V0 = rgVis(G), Vd = V0.filter(v => !ndOf(v[0])), V = Vd.length ? Vd : V0; B.classList.toggle("tile-off", !V0.length); ndSet(B, V0.length > 0 && !Vd.length, V0.length ? ndTxt(V0[0][0]) : ""); { const cs = B.querySelector(".cks"), dr = Vd.length ? V0.filter(v => !Vd.includes(v)) : [], st = dr.length ? `${Vd.map(v => v[1]).join(", ")} · ${dr.map(v => v[1]).join(", ")}: ${ndTxt(dr[0][0])}` : G.s; if (cs && cs.textContent !== st) cs.textContent = st; } if (B.classList.contains("rgm") !== V.length > 1) B.classList.toggle("rgm", V.length > 1); let worst = null, wr = -1;
     if (openK && rgOf(openK) === G && V.some(v => v[0] === openK)) RGSEL[G.id] = openK;
     const sel = RGSEL[G.id] && V.some(v => v[0] === RGSEL[G.id]) ? RGSEL[G.id] : G.cov && V.some(v => v[0] === G.cov) ? G.cov : null;
     const chH = V.length > 1 ? V.map(([x, l]) => { const c = dotOf(x); if ((RANK[c] ?? -1) > wr) { wr = RANK[c] ?? -1; worst = x; } return `<span data-rgt="${x}"${c === "a" || c === "r" ? ' class="hot"' : ""}><i class="dot${c ? " " + c : ""}"></i>${esc(l)}</span>`; }).join("") : "";
     setH(B.querySelector(".rgch"), chH); if (V.length === 1) worst = V[0][0]; const c = worst ? dotOf(worst) : ""; const dc = "dot" + (c ? " " + c : ""), dd = B.querySelector(".ckt .dot"); if (dd.className !== dc) dd.className = dc;
     const cv = sel && document.getElementById("ans-" + sel), a = cv || (worst && document.getElementById("ans-" + worst)); B._cur = cv ? sel : worst; B._V = V.map(v => v[0]); if (!B._sw) { B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === B._cur)); rgPill(B, B._V.indexOf(B._cur), -1, 0, B._pk != null && B._pk !== B._cur); B._pk = B._cur; } const ld = !!(a && !a.innerHTML.trim() && cv); ckaSwap(B, a ? (a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : cv ? `<span class="ldl"><i class="ldsp" aria-hidden="true"></i>Loading…</span>` : "") : "", ld); });
   function setH(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; } }
+  // S1 (Steven 2026-12-13): a group tile whose every part has no data to show (U.S.-only at a foreign airport, not in this data build, ...)
+  // closes down to one slim line: name + grey reason tag. Parts with no data drop out of the chip row when another part has data (Runway at SJD).
+  function ndTxt(x) { const e = document.getElementById("ans-" + x); return e ? e.textContent.replace(/\s+/g, " ").trim() : ""; }
+  function ndOf(x) { return /^(U\.S\.( airports)? only|Not in this data build yet|No runway coordinates published|No strength data|No D-ATIS or NOTAM feed|No MEA or terrain data yet)$/i.test(ndTxt(x)); }
+  function ndSet(B, on, tag) { const t = B.querySelector(".ndt"); if (on && t && t.textContent !== tag) t.textContent = tag; if (B.classList.contains("rgnd") === on) return;
+    const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, shown = B.offsetParent && B.getBoundingClientRect().height > 0;
+    if (rm || !shown || B._sw || B._hold) { B.classList.toggle("rgnd", on); return; }
+    const hh = B.offsetHeight; B.classList.toggle("rgnd", on); const nh = B.offsetHeight; if (Math.abs(nh - hh) < 2) return;
+    clearTimeout(B._ndt); B.style.transition = ""; B.style.minHeight = B.style.maxHeight = hh + "px"; B.style.overflow = "hidden"; void B.offsetHeight;
+    B.style.transition = `min-height ${MD}ms ${ME}, max-height ${MD}ms ${ME}`; B.style.minHeight = B.style.maxHeight = nh + "px";
+    B._ndt = setTimeout(() => { if (!B._hold) B.style.transition = B.style.minHeight = B.style.maxHeight = B.style.overflow = ""; }, MD + 40); }
   // a closed cover can show another sub-view (Steven 2026-12-12: swipe the Weather Now cover without opening the tile); the swipe lives in the swipe engine
   window.rgCovSet = (B, k) => { RGSEL[B.dataset.rg] = k; sync(); };
   // sliding pill behind the status word that the cover shows (Steven 2026-12-12 picked it): a = from, b = to (-1 none), t = 0..1 between them.
@@ -13600,11 +13621,11 @@ html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 
 </style>
 <script>
 (() => { const ck = document.getElementById("checks"); if (!ck) return; let q = 0;
-  const fit = () => { q = 0; if (innerWidth < 721) { ck.classList.remove("cols-u"); return; }
+  const fit = () => { q = 0; if (innerWidth < 721) { if (ck.classList.contains("cols-u")) ck.classList.remove("cols-u"); return; }
     const G = [...ck.querySelectorAll(".ckcat .ckgrid")].filter(g => g.offsetParent && !g.closest("#tlsec") && !g.closest(".tlp"));
     let most = 0; G.forEach(g => { const n = [...g.children].filter(c => c.matches(".ckb") && c.offsetParent).length; if (n > most) most = n; });
     const g0 = G[0]; if (!g0 || !most) return; const W = g0.clientWidth, gap = parseFloat(getComputedStyle(g0).columnGap) || 8, can = Math.max(2, Math.floor((W + gap) / (230 + gap)));
-    ck.style.setProperty("--ucols", Math.max(2, Math.min(can, most))); ck.classList.add("cols-u"); };
+    const u = String(Math.max(2, Math.min(can, most))); /* only touch #checks when something changes: classList.add of a class it already has still fires the observer below, which looped every frame */ if (ck.style.getPropertyValue("--ucols") !== u) ck.style.setProperty("--ucols", u); if (!ck.classList.contains("cols-u")) ck.classList.add("cols-u"); };
   const later = () => { if (!q) q = requestAnimationFrame(fit); };
   addEventListener("resize", later); new MutationObserver(later).observe(ck, { subtree: true, attributes: true, attributeFilter: ["class", "hidden"], childList: true }); later(); })();
 </script>
