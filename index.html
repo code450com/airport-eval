@@ -3711,7 +3711,7 @@ function ntmSum(N0, A) {
   const c = rwSoon ? "r" : (cnt.rw || warn) ? "a" : "g";
   const chipT = (N.length ? `${N.length} NOTAM${N.length > 1 ? "s" : ""}${cnt.rw ? ` · ${cnt.rw} RWY` : " · RWYs clear"}` : "No NOTAMs") + (FL.fold.length ? ` · ${FL.fold.length} filtered` : "");
   const cg = NTK.map(([k, l]) => `<div class="${cnt[k] ? (k === "rw" ? "r" : k === "ot" || k === "tw" ? "" : "a") : ""}"><b>${cnt[k]}</b><span>${l}</span></div>`).join("");
-  return { t: chipT, c, h: `<div class="sunb"><span class="chip ${c}">${esc(chipT)}</span><div class="ncg">${cg}</div>${N.test ? `<div class="sbl" style="color:#b45309;font-weight:600">TEST DATA: from the FAA's test system, may be old or made up. Use FAA NOTAM Search.</div>` : ""}</div>` };
+  return { t: chipT, c, h: `<div class="sunb"><span class="chip ${c}">${esc(chipT)}</span><div class="ncg" data-ant="${esc(NTK.filter(([k]) => cnt[k]).map(([k, l]) => `${cnt[k]} ${l === "ILS / NAV" ? "ILS/nav" : l.toLowerCase()}`).join(", "))}">${cg}</div>${N.test ? `<div class="sbl" style="color:#b45309;font-weight:600">TEST DATA: from the FAA's test system, may be old or made up. Use FAA NOTAM Search.</div>` : ""}</div>` };
 }
 // ---- NOTAM Presentation Options (Steven, 2026-12-09): List (as before), Impact, Top 3, Timeline, Diagram; one at a time, choice remembered ----
 // "At a glance" (Steven 2026-12-12 picked N1): airport diagram with NOTAMs drawn in place + group chips; replaces the Diagram view (same diagram, plus chips); Table stays first
@@ -9501,8 +9501,22 @@ const audCap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const AN = { tab: "sum", R: null, lid: null };
 const AN_SECS = [["now", "Current conditions"], ["rw", "Runway & pavement"], ["ap", "Lighting & approach"], ["op", "Airport operations"], ["wx", "Weather · next 7 days"]];
 const AN_VERD = { r: "Stop and check", a: "Caution", i: "Good", g: "Good", n: "Not enough data" };
+// Tile cover text for the Airport Analysis report. innerText runs words together when the tile isn't laid out
+// (report open over a hidden page) and never spaces flex/grid items, so walk the DOM: block items get " · ",
+// inline pieces that would touch get a space. An element's data-ant replaces its contents with plain wording.
+const anCut = (t, n) => { if (!t || t.length <= n) return t; const c = t.slice(0, n), i = c.lastIndexOf(" · "); return (i > n * 0.5 ? c.slice(0, i) : c.replace(/\s+\S*$/, "")) + " …"; };
+function anTxt(el) {
+  if (!el) return ""; let o = ""; const Z = "\u200b";
+  const BLK = /^(DIV|P|LI|UL|OL|TR|TD|TH|TABLE|TBODY|SECTION|H[1-6]|DT|DD|DL|BR|HR|FIGURE|FIGCAPTION|HEADER|FOOTER)$/, INL = /^(SPAN|B|STRONG|EM|I|SMALL|A|LABEL|TIME|ABBR|MARK|CODE)$/;
+  const walk = n => { if (n.nodeType === 3) { o += n.nodeValue; return; } if (n.nodeType !== 1) return; const tg = n.tagName.toUpperCase();
+    if (/^(SCRIPT|STYLE|SVG|BUTTON|SELECT|INPUT|TEXTAREA|CANVAS|IMG)$/.test(tg) || n.hidden || n.getAttribute("aria-hidden") === "true" || (n.style && n.style.display === "none")) return;
+    const blk = BLK.test(tg), inl = INL.test(tg); o += blk ? " · " : inl ? Z : "";
+    if (n.dataset && n.dataset.ant != null) o += n.dataset.ant; else n.childNodes.forEach(walk);
+    o += blk ? " · " : inl ? Z : ""; };
+  walk(el);
+  return o.replace(/\s+/g, " ").replace(/([^\s·(\/–\u200b-])\u200b+(?=[^\s·.,;:!?)\/–\u200b])/g, "$1 ").replace(/\u200b/g, "").replace(/\s*·[\s·]*/g, " · ").replace(/^[\s·]+|[\s·]+$/g, "").trim(); }
 const anDot = k => { const b = document.querySelector(`[data-check="${k}"]`); if (!b || tileOff(k) || b.closest("[hidden]")) return null; const d = b.querySelector(".dot"), m = d && /\bdot\s+(\w)\b/.exec(d.className);
-  const t = ((b.querySelector(".cka") || {}).innerText || "").replace(/Show ▾|Hide ▴/g, "").replace(/\s*\n+\s*/g, " · ").replace(/^[\s·]+|[\s·]+$/g, "").trim();
+  const t = anTxt(b.querySelector(".cka")).replace(/Show ▾|Hide ▴/g, "").split(" · ").filter(z => !/^tap for\b|^NWS links\b/i.test(z)).join(" · ").replace(/\s*›/g, "").replace(/(\s*·\s*)+/g, " · ").replace(/^[\s·]+|[\s·]+$/g, "").trim();
   return { k, n: (CHK[k] || NEWT[k] || [k])[0], c: m ? m[1] : "n", t }; };
 const anRw1 = n => /^\d([LRC])?$/.test(n) ? "0" + n : n;
 const anList = L => L.length < 2 ? (L[0] || "") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1];
@@ -9575,7 +9589,7 @@ async function anBuild(A, lid, opt) {
   const own = { rw: ["wb", "grv", "obs", "tpt", "dgm", "hsp"], ap: ["app", "apa", "alt", "msa", "led"], op: ["twr", "noi", "cus", "arf", "calc"], now: [], wx: ["wxa"] };
   const T = {}; AN_SECS.forEach(([s]) => { T[s] = opt && opt.dom === false ? [] : [...document.querySelectorAll("section.ckcat:not(#rtsec) [data-check]")].filter(b => (b.dataset.ocat || b.closest(".ckcat").dataset.cat) === s).map(b => anDot(b.dataset.check)).filter(Boolean); });
   // anything a tile flags that the rules above didn't cover
-  const dot = t => t.replace(/[.\s·]+$/, "") + ".";
+  const dot = t => /[…?!]$/.test(t) ? t : t.replace(/[.\s·]+$/, "") + ".";
   AN_SECS.forEach(([s]) => T[s].forEach(d => { if (s === "wx" || own[s].includes(d.k) || /^(tim|trf|rad|fal|tal)$/.test(d.k) || !d.t || /^…$|^Tap for/.test(d.t)) return;
     if (/^[ar]$/.test(d.c)) S[s].push({ lv: d.c, tag: d.n, txt: dot(d.t), act: "", k: d.k });
     else if (s === "now" || /^(sr|ss|txc)$/.test(d.k)) S[s].push({ lv: d.c === "g" ? "g" : "i", tag: d.n, txt: dot(d.t), act: "", k: d.k }); }));
@@ -9596,7 +9610,7 @@ function anSecHtml(R, s) {
     <div class="cap">From: ${R.T[s].map(d => (window.navLink && navLink(d.k, R.lid, d.n, "", "span")) || esc(d.n)).join(" ")}</div></div>`; }
 function anSumHtml(R) {
   const tops = AN_SECS.flatMap(([s, n]) => R.S[s].filter(i => i.lv === "r").map(i => ({ s, n, i })));
-  return anRestrHtml(anRestr(R.A, R.lid)) + `<div class="wxab"><div class="wxak">MOST IMPORTANT</div>${tops.length ? `<ul>${tops.slice(0, 5).map(z => `<li><b>${esc(z.i.tag)}</b> (${esc(z.n)}): ${esc(z.i.act && !/^Open the/.test(z.i.act) ? z.i.act : z.i.txt)}</li>`).join("")}</ul>` : `<p>Nothing flagged red. Read the sections marked Caution.</p>`}</div>
+  return anRestrHtml(anRestr(R.A, R.lid)) + `<div class="wxab"><div class="wxak">MOST IMPORTANT</div>${tops.length ? `<ul>${tops.slice(0, 5).map(z => `<li><b>${esc(z.i.tag)}</b> (${esc(z.n)}): ${esc(anCut(z.i.act && !/^Open the/.test(z.i.act) ? z.i.act : z.i.txt, 260))}</li>`).join("")}</ul>` : `<p>Nothing flagged red. Read the sections marked Caution.</p>`}</div>
   <table class="wxatb anst"><tr><th>Section</th><th>Verdict</th><th>Why</th></tr>${AN_SECS.map(([s, n]) => { const v = R.V[s], why = R.S[s].filter(i => i.lv === v && v !== "g").map(i => i.tag).slice(0, 3);
     return `<tr data-ant="${s}"><td><a href="#" data-ant="${s}">${esc(n)}</a></td><td><span class="wxap ${v}">${AN_VERD[v]}</span></td><td>${esc(why.join(", ") || (v === "n" ? "No data" : "Nothing limiting"))}</td></tr>`; }).join("")}</table>`; }
 // airport diagram lives in the Analysis (Steven, 2026-12-10: off the trip-bar entry fields)
