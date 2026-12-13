@@ -12721,10 +12721,10 @@ function crStab(p, o) { const hA = o.mda - o.elev, ti = p.legs.findIndex(g => g.
 function crAtMin(host, o) { const k = JSON.stringify(o); if (host._crMk === k) return host._crM; host._crMk = k;
   // every path shape counts: at the minimum the question is whether ANY sensible circle works, starting with the one picked
   const MO = [o.mode].concat(CR_MODES.map(x => x[0]).filter(x => x !== o.mode));
-  const one = (v, mo) => { let q = null; try { q = circPlan({ ...o, mode: mo, cvis: v, vis: v, ceil: null }); } catch (e) { q = null; } if (!q) return null; const s = crStab(q, o), far = (q.sr && q.sr.whereF) || []; return { v, mo, q, s, far, ok: !s.why.length && !far.length }; };
+  const one = (v, mo) => { let q = null; try { q = circPlan({ ...o, mode: mo, cvis: v, vis: v, ceil: null }); } catch (e) { q = null; } if (!q) return null; const s = crStab(q, o), far = (q.sr && q.sr.whereF) || [], bh = q.sr && q.sr.lost > .02 ? q.sr.where || [] : []; return { v, mo, q, s, far, bh, ok: !s.why.length && !far.length && !bh.length }; };
   const run = v => { let f = null; for (const mo of MO) { const r = one(v, mo); if (r && r.ok) return r; if (!f && r) f = r; } return f; };
   const m = run(o.cvis); let need = null; const fixV = m ? m.s.fixV : 0;
-  if (m && !m.ok && fixV) { for (let v = Math.ceil((o.cvis + .25) * 2) / 2; v <= 5.001; v += .5) { const r = run(v); if (r && r.ok) { const r2 = v - .25 > o.cvis + .01 ? run(v - .25) : null; need = r2 && r2.ok ? r2 : r; break; } } }
+  if (m && !m.ok && fixV && (m.s.why.length || m.far.length)) { for (let v = Math.ceil((o.cvis + .25) * 2) / 2; v <= 5.001; v += .5) { const r = run(v); if (r && r.ok) { const r2 = v - .25 > o.cvis + .01 ? run(v - .25) : null; need = r2 && r2.ok ? r2 : r; break; } } }
   host._crM = { m, need, fixV }; return host._crM; }
 const crFr = v => v >= 6 ? String(Math.round(v)) : typeof ladFr === "function" ? ladFr(v) : String(v);
 // Cat D comparison (Steven picked idea 3): the Cat D area and minimums for the same approach when you've picked A, B or C
@@ -12738,19 +12738,19 @@ function crResHtml(p, host) { if (!p) return `<p class="meta">No path drawn: thi
   const S = crStab(p, o), AM = crAtMin(host, o), m = AM.m, chip = (c, t) => `<span class="crchip ${c}">${t}</span>`;
   // 1. the flag: stable at the published minimum visibility?
   let flag = "";
-  if (m && !m.ok) { const rs = m.s.why.concat(m.far.length ? [`runway more than ${cv} SM away on the ${m.far.map(x => x.replace(/^the /, "")).join(", ")}`] : []);
-    flag = `<div class="crstab no" role="alert"><b>⚠ Can't be flown stabilized at the ${cv} SM circling minimum</b><div>${rs.map(w => w[0].toUpperCase() + w.slice(1)).join(" · ")}.</div><div class="crneed">${AM.need ? `Needs about <b>${crFr(AM.need.v)} SM</b> to be stable (${(CR_MODES.find(x => x[0] === AM.need.mo) || [, ""])[1]} path, ${AM.need.s.drop > 0 ? `${AM.need.s.R10(AM.need.s.fpm)} fpm from the MDA` : "MDA at or under the 3° path"}).` : AM.fixV ? "Not stable at any visibility up to 5 SM with these settings." : "More visibility doesn't fix this: it's the speed or the circling height."}</div></div>`; }
+  if (m && !m.ok) { const vOnly = !m.s.why.length && !m.far.length && m.bh.length, rs = m.s.why.concat(m.far.length ? [`runway more than ${cv} SM away on the ${m.far.map(x => x.replace(/^the /, "")).join(", ")}`] : [], m.bh.length ? [`airport out of view (more than 120° off the nose) on the ${m.bh.map(x => x.replace(/^the /, "")).join(", ")}`] : []);
+    flag = `<div class="crstab no" role="alert"><b>⚠ ${vOnly ? `Can't keep the airport in view all the way at the ${cv} SM circling minimum` : `Can't be flown stabilized at the ${cv} SM circling minimum`}</b><div>${rs.map(w => w[0].toUpperCase() + w.slice(1)).join(" · ")}.</div><div class="crneed">${AM.need ? `Needs about <b>${crFr(AM.need.v)} SM</b> to be stable (${(CR_MODES.find(x => x[0] === AM.need.mo) || [, ""])[1]} path, ${AM.need.s.drop > 0 ? `${AM.need.s.R10(AM.need.s.fpm)} fpm from the MDA` : "MDA at or under the 3° path"}).` : vOnly ? "Every path that is stable by 500 ft puts the airport behind you for part of the circle (grey on the map). More visibility doesn't fix that: it's the geometry at this speed and bank." : AM.fixV ? (m.bh.length ? "No path up to 5 SM is both stable and keeps the airport in view with these settings." : "Not stable at any visibility up to 5 SM with these settings.") : "More visibility doesn't fix this: it's the speed or the circling height."}</div></div>`; }
   // 2. chips
   const chips = [], MY = crMyMins(), myLo = (o.ceil != null && o.ceil < MY.c) || (o.vis != null && o.vis < MY.v - .01), CD = crCatD(host, o);
   if (myLo) chips.push(chip("r", `BELOW YOUR CIRCLING MINS · ${fmt(MY.c)}-${crFr(MY.v)}`));
   if (m && m.ok) chips.push(chip(m.s.ang > 3.5 ? "a" : "g", `STABLE AT ${cv} SM · ${m.s.drop > 0 ? m.s.R10(m.s.fpm) + " FPM" : "3° PATH"}${m.mo !== o.mode ? " · " + (CR_MODES.find(x => x[0] === m.mo) || [, ""])[1].toUpperCase() : ""}`));
-  if (m && !m.ok) chips.push(chip("r", AM.need ? `NEEDS ${crFr(AM.need.v)} SM` : "NOT STABLE"));
+  if (m && !m.ok) chips.push(chip("r", AM.need ? `NEEDS ${crFr(AM.need.v)} SM` : !m.s.why.length && !m.far.length && m.bh.length ? "AIRPORT OUT OF VIEW" : "NOT STABLE"));
   if (o.vis != null && Math.abs(o.vis - o.cvis) > .01) chips.push(chip(S.why.length ? "r" : "g", `NOW ${crFr(o.vis)} SM · ${S.why.length ? "NOT STABLE" : "STABLE"}`));
   chips.push(p.na ? chip("r", "IN CIRCLING NA") : p.margin >= .3 ? chip("g", `FITS · ${p.margin.toFixed(1)} NM IN`) : p.margin >= 0 ? chip("a", `TIGHT · ${p.margin.toFixed(2)} NM IN`) : chip("r", `OUTSIDE · ${(-p.margin).toFixed(2)} NM`));
   const sp = CR_CATV[CRC()]; if (o.ias > sp) chips.push(chip("a", `ABOVE CAT ${esc(CRC())} SPEED`));
   if (o.ceil != null && o.ceil < o.mda - o.elev) chips.push(chip("r", `CEILING ${fmt(o.ceil)} · IN CLOUD AT MDA`));
   if (CD && CD.rd > CD.rc) chips.push(chip("n", `CAT D AREA ${CD.rd} VS ${CD.rc} NM · CAT D MINS ${esc(CD.mins)}`));
-  if (p.sr.where.length) chips.push(chip("a", "RUNWAY BEHIND YOU (GREY)"));
+  if (p.sr.where.length) chips.push(chip(p.sr.lost > .02 ? "r" : "a", `AIRPORT BEHIND YOU${p.sr.lost > .02 ? ` · ${crMmss(p.total * p.sr.lost)}` : ""} (GREY)`));
   const OB = crObsEval(host, p), obR = OB.filter(r => r.lv === "r"), obU = OB.filter(r => r.unlit && r.inA);
   if (obR.length) chips.push(chip("r", obR.some(r => r.hi) ? `OBSTACLE NEAR MDA` : `UNLIT OBSTACLE · ${obR.length}`)); else if (obU.length) chips.push(chip("a", `UNLIT OBSTACLE · ${obU.length}`));
   const ovs = crOvershoot(p); if (ovs) chips.push(chip(ovs.lv, `OVERSHOOTING TAILWIND · ${ovs.tw} KT`));
