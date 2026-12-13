@@ -6753,7 +6753,7 @@ function toggleCheck(k) {
   if (k === "wb") run(); else runCheck(k);
   markCheck(k); b.setAttribute("aria-expanded", "true"); const gb = rgBtn(k); if (gb) { gb.setAttribute("aria-expanded", "true"); const gx = gb.querySelector(".ckx"); if (gx) gx.textContent = "Hide ▴"; }
   if (gb && rgTabs.dataset.stay === "1") { rgTabs.dataset.stay = ""; return; }
-  setTimeout(() => { const el = gb || b; try { glideTo(el.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0)); } catch (e) { try { el.scrollIntoView({ block: "start" }); } catch (e2) {} } }, 60);
+  setTimeout(() => { if (window.NAV && NAV.ng) return; const el = gb || b; try { glideTo(el.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0)); } catch (e) { try { el.scrollIntoView({ block: "start" }); } catch (e2) {} } }, 60);
 }
 document.querySelectorAll("[data-check]").forEach(b => { b.addEventListener("click", e => { if (e.target.closest("select, input, .calcq")) return; toggleCheck(b.dataset.check); });
   if (b.tagName !== "BUTTON") b.addEventListener("keydown", e => { if (e.target === b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleCheck(b.dataset.check); } }); });
@@ -13990,6 +13990,78 @@ let APX_SWD = 0;
       const ms = Math.round(MD * .6); s.style.transition = `transform ${ms}ms ${ME}`; if (!S.c.ho) o.style.transition = `background-color ${ms}ms ${ME}`; s.style.transform = ""; o.style.backgroundColor = ""; setTimeout(clear, ms + 30); } });
   // attach the touch hold to pop-ups as they appear, so the first swipe already can't rubber-band
   const scan = () => document.querySelectorAll(".dgp,.anx,.cfgp,.txfs").forEach(pdOn); new MutationObserver(scan).observe(document.body, { childList: true }); scan(); }
+// ---- Back pill (Steven 2026-12-13, B1 + swipe-back): every in-app jump (Go to a tile, Trip Briefing "Open the full tile", pop-over Sunrise | Sunset,
+// most-used list, cockpit cards, NOTAMs view, route map pill, [data-navgo] links) remembers where you were. A "‹ Back to …" pill slides up at the bottom; tapping it,
+// the browser Back button or the iOS edge swipe returns to the same tab, view, open tile and scroll spot (and reopens Customize etc. when the jump came from there).
+{ const NV = { st: [], h: 0, ign: 0, busy: 0, ng: 0, at: 0 }; window.NAV = NV;
+  const NSEL = '[data-tj], #apm [data-apm="sun"], .tqo[data-op], [data-upk], [data-kpo], [data-ntmopen], [data-open], [data-navgo]';
+  const RM = () => matchMedia("(prefers-reduced-motion: reduce)").matches, wait = ms => new Promise(r => setTimeout(r, ms)), glideP = y => new Promise(r => glideTo(y, r));
+  document.head.insertAdjacentHTML("beforeend", `<style>#navb{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));z-index:1500;display:flex;align-items:center;max-width:calc(100vw - 24px);background:rgba(20,50,79,.94);color:#fff;border-radius:24px;box-shadow:0 8px 24px rgba(20,50,79,.35),inset 0 1px 0 rgba(255,255,255,.08);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transform:translate(-50%,calc(100% + 34px));opacity:0;pointer-events:none;transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .25s ease}
+#navb.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+body:has(#nvbar.on) #navb{bottom:calc(78px + env(safe-area-inset-bottom))}
+#navb button{font:inherit;color:#fff;background:none;border:0;margin:0;cursor:pointer;min-height:44px;display:flex;align-items:center;-webkit-tap-highlight-color:transparent}
+#navb .nbb{font-size:.9rem;font-weight:700;padding:0 8px 0 12px;gap:4px;white-space:nowrap;min-width:0;border-radius:24px 0 0 24px}
+#navb .nbb>span{overflow:hidden;text-overflow:ellipsis}
+#navb .nbb svg{width:16px;height:16px;flex:none}
+#navb .nbn{font-size:.7rem;font-weight:800;background:rgba(255,255,255,.2);border-radius:10px;padding:0 6px;margin-left:6px;line-height:1.5}
+#navb .nbx{border-left:1px solid rgba(255,255,255,.22);padding:0 15px 0 12px;color:rgba(255,255,255,.75);border-radius:0 24px 24px 0}
+#navb button:active{background:rgba(255,255,255,.1)}#navb button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+body.cfg-open #navb,body.kpon #navb{opacity:0;pointer-events:none}
+@media (prefers-reduced-motion: reduce){#navb{transform:translate(-50%,0);transition:opacity .15s}}
+@media print{#navb{display:none}}</style>`);
+  document.body.insertAdjacentHTML("beforeend", `<div id="navb" role="navigation" aria-label="Back"><button type="button" class="nbb"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></button><button type="button" class="nbx" aria-label="Dismiss the Back button">✕</button></div>`);
+  const pill = document.getElementById("navb"), lab = pill.querySelector(".nbb>span");
+  // keep our history marks when other code rewrites the address (trip hash) with a null state
+  try { const rs = history.replaceState.bind(history); history.replaceState = (s, t, u) => { try { const c = history.state; if (s == null && c && c.aeNav) s = c; } catch (e) {} return rs(s, t, u); }; } catch (e) {}
+  const draw = () => { const s = NV.st[NV.st.length - 1]; if (s) { lab.textContent = "Back to " + s.label; if (NV.st.length > 1) lab.insertAdjacentHTML("beforeend", `<span class="nbn">${NV.st.length}</span>`); pill.querySelector(".nbb").setAttribute("aria-label", "Back to " + s.label); }
+    if (!!s !== pill.classList.contains("on")) { pill.classList.toggle("on", !!s); if (s) NV.at = Date.now(); } };
+  const apName = k => { const v = (TR[k] || "").trim().toUpperCase(); return v || "trip"; };
+  // where a tap came from: what to call it, how to reopen it, what to ring when we return
+  function origin(t) {
+    if (t.closest("#cfgP")) { const q = (document.getElementById("cfgQ") || {}).value || ""; return { label: "Customize", reopen: () => { cfgOpen(); const i = document.getElementById("cfgQ"); if (i && q) { i.value = q; i.dispatchEvent(new Event("input", { bubbles: true })); } } }; }
+    if (t.closest("#rsp")) return { label: "Resources", reopen: () => rsOpen() };
+    if (t.closest("#kpp")) { const r = CK.role; return { label: "Cockpit mode", reopen: () => kpOpen(r) }; }
+    if (t.closest("#tlp")) return { label: "Tools", reopen: () => tlOpen() };
+    if (t.closest("#apm")) { const k = document.getElementById("apm").dataset.k; return { label: apName(k), reopen: () => { const o = document.querySelector(`#tpw .tpob[data-ob="${k}"]`), x = o && o.parentElement.querySelector(".apx"); if (x && !x.disabled) x.click(); } }; }
+    const q = t.closest(".tqi"); if (q) return { label: "Trip Briefing", ring: `.tqi[data-tbi="${q.dataset.tbi}"]` };
+    if (t.closest("#tp-tbr")) return { label: "Trip Briefing" };
+    if (t.closest("#tpw")) return { label: "trip" };
+    const nb = t.closest("[data-navlab]"); if (nb) return { label: nb.dataset.navlab };
+    if (openK && CHK[openK] && t.closest("#out, .pair2")) return { label: CHK[openK][0], ring: `[data-check="${openK}"]` };
+    return { label: "where you were" };
+  }
+  function snap(t) { return Object.assign({ y: scrollY, view: VIEW, tab: TR.tab, k: openK }, origin(t)); }
+  const moved = s => Math.abs(scrollY - s.y) > 40 || openK !== s.k || TR.tab !== s.tab || VIEW !== s.view || (s.reopen && !document.body.classList.contains("cfg-open"));
+  function push(s) { NV.st.push(s); try { history.pushState({ aeNav: NV.st.length }, ""); NV.h = NV.st.length; } catch (e) {} draw(); }
+  function arm(t) { if (NV.busy) return; const s = snap(t); setTimeout(() => { if (!NV.busy && moved(s)) push(s); }, 950); }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(NSEL); if (b && !b.closest("#navb")) arm(b); }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target && e.target.id === "cfgQ") arm(e.target); }, true);
+  // close the open tile without moving what's on screen (the tile is usually off screen below by now)
+  function keepClose() { if (!openK) return; let a = null; for (const y of [.3, .5, .15]) { const el = document.elementFromPoint(innerWidth / 2, innerHeight * y); if (el && !(insEl.contains(el) || outEl.contains(el))) { a = el; break; } }
+    const t0 = a ? a.getBoundingClientRect().top : 0; closePanel(); if (a && a.isConnected) { const d = a.getBoundingClientRect().top - t0; if (Math.abs(d) > 1) window.scrollTo(scrollX, scrollY + d); } }
+  function ring(sel) { const e = sel && document.querySelector(sel); if (!e || e.offsetParent === null) return; e.classList.remove("tjhit"); void e.offsetWidth; e.classList.add("tjhit"); clearTimeout(e._tj); e._tj = setTimeout(() => e.classList.remove("tjhit"), 2000); }
+  async function restore(s) { NV.busy = 1;
+    try { document.querySelectorAll(".tjhit").forEach(e => e.classList.remove("tjhit"));
+      if (s.view && VIEW !== s.view) { viewSet(s.view, true); await wait(120); }
+      if (s.view === "apt" && s.tab && TR.tab !== s.tab && TR[s.tab]) { const tb = document.querySelector(`#tp-tabs [data-t="${s.tab}"]`); if (tb) { tb.click(); await wait(RM() ? 60 : 450); } }
+      if (openK !== s.k) { if (s.k && CHECKS[s.k]) { NV.ng = 1; toggleCheck(s.k); await wait(160); NV.ng = 0; } else { await glideP(s.y); keepClose(); } }
+      await glideP(s.y);
+      if (s.reopen) { await wait(60); s.reopen(); } else ring(s.ring);
+    } catch (e) { NV.ng = 0; } finally { setTimeout(() => { NV.busy = 0; }, 200); } }
+  function back() { const s = NV.st.pop(); draw(); if (s) restore(s); }
+  // the pill goes through history so the browser's Back stays in step; popstate does the work
+  pill.querySelector(".nbb").addEventListener("click", () => { if (NV.busy) return; if (NV.h > 0 && history.state && history.state.aeNav) history.back(); else { NV.h = 0; back(); } });
+  function forget(n) { n = Math.min(n, NV.st.length); if (!n) return; NV.st.splice(NV.st.length - n, n); const g = Math.min(n, NV.h); if (g > 0 && history.state && history.state.aeNav) { NV.ign++; NV.h -= g; try { history.go(-g); } catch (e) { NV.ign--; } } draw(); }
+  pill.querySelector(".nbx").addEventListener("click", () => forget(NV.st.length));
+  addEventListener("popstate", e => { if (NV.ign) { NV.ign--; return; } const n = (e.state && e.state.aeNav) || 0; NV.h = n;
+    if (n < NV.st.length) { const s = NV.st.splice(n)[0]; draw(); if (s) restore(s); } else draw(); });
+  // scrolled back to where you started by hand: the pill has done its job
+  let sT = 0; addEventListener("scroll", () => { clearTimeout(sT); sT = setTimeout(() => { const s = NV.st[NV.st.length - 1]; if (!s || NV.busy || s.reopen || Date.now() - NV.at < 1500) return;
+    if (Math.abs(scrollY - s.y) < 30 && openK === s.k && TR.tab === s.tab && VIEW === s.view) forget(1); }, 250); }, { passive: true });
+  // a different trip or airport: the old spots no longer apply
+  document.addEventListener("change", e => { if (e.target.closest && e.target.closest("#tpw input, #apt")) forget(NV.st.length); }, true);
+  window.navBack = () => pill.querySelector(".nbb").click(); NV.now = () => ({ k: openK, tab: TR.tab, view: VIEW });
+}
 })();
 
 // ---- Feature use counts (Steven 2026-12-12, picked R1 + a private Stats window): anonymous counts of which tiles and tools pilots open.
