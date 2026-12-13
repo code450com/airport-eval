@@ -12764,16 +12764,23 @@ function puDraw(msg) { const bx = document.querySelectorAll(".tlpush"); if (!bx.
   if (msg && puOn()) h = `<span>${esc(msg)}</span>`; bx.forEach(b => { b.innerHTML = `<i class="tlpi" aria-hidden="true">🔔</i>` + h; }); }
 document.addEventListener("click", e => { const b = e.target.closest("[data-pu]"); if (!b) return; if (b.dataset.pu === "on") puTurnOn(); else puTurnOff(); });
 if (puOn()) setTimeout(puSync, 4000);
-// New version bar (Steven 2026-12-12): sw.js never caches the page (it has no fetch handler), but a Home Screen app or a long-open tab can sit on an
-// old copy. On return to the page (and every 30 min) ask the server for index.html's ETag/Last-Modified; if it changed since load, show a slim bar.
-{ const page = location.pathname.replace(/[^/]*$/, "") + "index.html", tag = r => r.headers.get("ETag") || r.headers.get("Last-Modified") || ""; let v0 = "", last = 0;
-  const look = async () => { if (Date.now() - last < 6e4 || document.getElementById("nvbar")) return; last = Date.now();
-    try { const r = await fetch(page, { method: "HEAD", cache: "no-store" }); const v = tag(r); if (!r.ok || !v) return; if (!v0) { v0 = v; return; } if (v === v0) return;
+// New version bar (Steven 2026-12-12; fixed 2026-12-13: it showed on every open). The old check compared index.html's ETag between two HEAD
+// requests, but GitHub Pages changes every file's ETag on every deploy (the daily data jobs too) and CDN edges disagree for minutes after one,
+// and Refresh could reload the same cached copy. Now: the copy in hand is dated by its own Last-Modified (document.lastModified, the deploy
+// that served it); the bar shows only when GitHub's newest commit that touched index.html is later than that, and at least 3 min old so
+// Pages has finished deploying it. Data-only commits never count. Refresh loads with a one-off ?nv= so no browser or CDN cache can hand
+// back the old page; the stamp is taken off the address right away.
+{ const t0 = Date.now(), lm = Date.parse(document.lastModified); let last = 0;
+  try { const u = new URL(location.href); if (u.searchParams.has("nv")) { u.searchParams.delete("nv"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } } catch (e) {}
+  const have = isFinite(lm) && t0 - lm > 5000; // no Last-Modified header: browsers report "now", so the check stays off rather than guess
+  const look = async () => { if (!have || Date.now() - last < 6e4 || document.getElementById("nvbar")) return; last = Date.now();
+    try { const r = await fetch("https://api.github.com/repos/code450com/airport-eval/commits?path=index.html&per_page=1", { cache: "no-store" }); if (!r.ok) return;
+      const c = (await r.json())[0], t = c && Date.parse(c.commit.committer.date); if (!t || t <= lm + 1000 || Date.now() - t < 3 * 6e4) return;
       try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) reg.update(); } catch (e) {}
       document.body.insertAdjacentHTML("beforeend", `<div id="nvbar" role="status"><span>New version available</span><button type="button" data-nvr>Refresh</button></div>`);
       requestAnimationFrame(() => requestAnimationFrame(() => { const b = document.getElementById("nvbar"); if (b) b.classList.add("on"); })); } catch (e) {} };
   setTimeout(look, 3000); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") look(); }); setInterval(look, 30 * 6e4);
-  document.addEventListener("click", e => { if (e.target.closest("[data-nvr]")) location.reload(); }); }
+  document.addEventListener("click", e => { if (!e.target.closest("[data-nvr]")) return; try { const u = new URL(location.href); u.searchParams.set("nv", Date.now().toString(36)); location.replace(u.href); } catch (x) { location.reload(); } }); }
 { const q = new URLSearchParams(location.search).get("wl"); if (q) { try { const u = new URL(location.href); u.searchParams.delete("wl"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) {} } if (q && /^[A-Z0-9]{3,5}$/i.test(q)) setTimeout(() => { try { wlOpen(q.toUpperCase()); } catch (e) {} }, 1200); } window.PUREADY = 1;
 // ============================== Dispatch (Steven 2026-12-12: D1 trip board + C1 crew card) ==============================
 // A dispatcher builds a trip (legs, aircraft, PIC/SIC/FA, Trip #, notes) and sends it; crew see it at the top of My Trips with Accept / Decline.
