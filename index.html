@@ -12026,11 +12026,13 @@ async function circMap(host) { const w = host.querySelector(".cirmap"), lid = ho
   // labels on the rings (Steven 2026-12-12): Cat C area, and visibility rings around the runways: the circling minimum visibility and the METAR visibility
   const ringLab = (P, h, col) => { if (!P || !P.length) return; const top = P.reduce((a, q) => q[0] > a[0] ? q : a, P[0]); L.marker(top, { interactive: false, keyboard: false, icon: L.divIcon({ className: "crlab crring", html: `<span style="color:${col}">${h}</span>`, iconSize: null }) }).addTo(g); };
   if (H) ringLab(H, `Cat ${esc(cat)} area · ${Rn} NM`, "#6a3fb5");
-  if (CR_ME.vr !== 0 && p) { const vs = [[p.o.cvis, "circling min", "#0f7c8c"]]; if (p.o.vis && Math.abs(p.o.vis - p.o.cvis) > .01) vs.push([p.o.vis, "METAR", "#0b6e4f"]);
+  if (CR_ME.pt !== 0) crPatAll(g, A, lid, ends, p, le);
+  if (!p && !window.G5P && !host._crNP) { host._crNP = 1; needP().then(() => { host._crK = null; if (host.isConnected) circMap(host); }).catch(() => {}); }
+  const cSel = (host._cirL || []).find(q => q.n === (host._cirSt || {}).n), cvisN = p ? p.o.cvis : cSel && cSel.mn && !cSel.mn.na ? crVisN(String(cSel.mn.mda).split("-")[1]) || cSel.mn.v : null, visN = p ? p.o.vis : null;
+  if (CR_ME.vr !== 0 && cvisN) { const vs = [[cvisN, "circling min", "#0f7c8c"]]; if (visN && Math.abs(visN - cvisN) > .01) vs.push([visN, "METAR", "#0b6e4f"]);
     vs.forEach(([v, t, col]) => { const R = circHull(A, v * .869); if (!R) return; L.polygon(R, { color: col, weight: 2, dashArray: "10 4 2 4", fill: false, interactive: false }).addTo(g); ringLab(R, `${esc(String(v))} SM · ${t}`, col); }); } if (res) res.innerHTML = crResHtml(p, host);
   if (p) { // your circle: approach course to the start-circling point, then the path (grey where the airport is out of view), leg times on the map
     // traffic patterns (Steven 2026-12-13): every runway end at once, or none (Patterns switch). Landing runway's drawn stronger, with type and altitude.
-    if (CR_ME.pt !== 0) crPatAll(g, A, lid, ends, p, le);
     L.polyline([p.far, p.start], { color: "#14324f", weight: 3, interactive: false }).addTo(g); head(p.start, p.far, "#14324f");
     p.runs.forEach(q => L.polyline(q.ll, { color: q.o ? "#8a96a3" : "#c2410c", weight: 4.5, opacity: q.o ? .85 : 1, dashArray: q.o ? "6 6" : null, interactive: false }).addTo(g));
     const lab = (ll, h, cls) => L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: "crlab" + (cls ? " " + cls : ""), html: h, iconSize: null }) }).addTo(g);
@@ -12105,7 +12107,7 @@ function circPlan(o) {
   const dSeg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
   const RWS = (o.rws || []).map(([a, b]) => end(a) && end(b) ? [P(end(a)), P(end(b))] : null).filter(Boolean);
   // start circling: walking in along the approach final course, the first point where the circling minimum visibility reaches a runway (and not in NA)
-  const at = P(end(o.arw)), am = P(mate(o.arw)), al = Math.hypot(at[0] - am[0], at[1] - am[1]), u = [(at[0] - am[0]) / al, (at[1] - am[1]) / al];
+  const fcU = o.fc ? [-Math.sin(o.fc.crs * D2), -Math.cos(o.fc.crs * D2)] : null, at = o.fc ? P({ lat: o.fc.lat, lon: o.fc.lon }) : P(end(o.arw)), am = o.fc ? [at[0] - fcU[0], at[1] - fcU[1]] : P(mate(o.arw)), al = Math.hypot(at[0] - am[0], at[1] - am[1]), u = [(at[0] - am[0]) / al, (at[1] - am[1]) / al];
   const far = [at[0] + u[0] * (RAD + .7), at[1] + u[1] * (RAD + .7)], vreq = (o.cvis || 1) * .869; let bd = .3;
   for (let d = RAD + .7; d >= .3; d -= .02) { const q = [at[0] + u[0] * d, at[1] + u[1] * d]; if (Math.min(...RWS.map(([a, b]) => dSeg(q, a, b))) <= vreq && !(NA && naIn(q) > .05)) { bd = d; break; } }
   const Bm = [at[0] + u[0] * bd, at[1] + u[1] * bd], B = fromMap(Bm), F = fromMap(far), h0 = Math.atan2(B[1] - F[1], B[0] - F[0]);
@@ -12217,12 +12219,16 @@ function crWire(host) { const w = host.querySelector(".crme"); if (!w || w._on) 
     else { host._cirWxU = host._cirWxU || {}; host._cirWxU[k] = i.value.trim() === "" ? (k === "ceil" ? null : undefined) : n; if (host._cirWxU[k] === undefined) delete host._cirWxU[k]; }
     clearTimeout(tm); tm = setTimeout(() => circMap(host), 250); }); }
 // the plan for the open circling panel
+// final approach course of a circling-only approach (VOR-A, RNAV-B...): from the fix before the missed approach point to the MAP, CIFP (procs.js)
+function crFc(A, lid, n) { if (!window.G5P || !G5P.apts || !G5P.ma) return null; try { const nk = String(n).replace(/\s+/g, ""), id = (G5P.ma[lid] && G5P.ma[lid][nk] ? nk : null) || apxProcId(lid, n), M = id && G5P.ma[lid] && G5P.ma[lid][id], F = id && G5P.apts[lid] && G5P.apts[lid].F && G5P.apts[lid].F[id];
+  const mp = M && M[0] && M[0][1]; if (!mp || !F) return null; const T = String(F[""] || Object.values(F).pop() || "").split(/\s+/).map(t => t.replace(/^\*/, "")), i = T.indexOf(mp); if (i < 1) return null;
+  const a = maFix(A, T[i - 1]), b = maFix(A, mp); if (!a || !b) return null; return { lat: b[0], lon: b[1], crs: brg([0, a[0], a[1]], [0, b[0], b[1]]), map: mp }; } catch (e) { return null; } }
 function crPlanFor(host) { const lid = host._cirLid, A = D.apts[lid], st = host._cirSt, c = (host._cirL || []).find(q => q.n === st.n) || (host._cirL || [])[0]; if (!A || !c || !c.mn || c.mn.na) return null;
   const mda = parseInt(String(c.mn.mda).split("-")[0].replace(/[^\d]/g, "")), cvis = crVisN(String(c.mn.mda).split("-")[1]) || c.mn.v || 1, rad = circRad(mda, PCAT()), arw = circRw(c.n);
   const ends = circEnds(A).map(e => ({ n: e.n, lat: e.t[1], lon: e.t[2], m: e.m[0], el: e.t[3] })), rws = []; (A.r || []).forEach(r => { const e = (r[14] || []).filter(x => x[1] != null && x[2] != null); if (e.length === 2) rws.push([e[0][0], e[1][0]]); });
-  const ae = ends.find(e => rwN1(e.n) === rwN1(arw)), le = ends.find(e => rwN1(e.n) === rwN1(st.land)); if (!rad || !ae || !le || ae.n === le.n) return null;
+  const ae = arw ? ends.find(e => rwN1(e.n) === rwN1(arw)) : null, le = ends.find(e => rwN1(e.n) === rwN1(st.land)), fc = ae ? null : crFc(A, lid, c.n); if (!rad || !(ae || fc) || !le || (ae && ae.n === le.n)) return null;
   const W = host._cirWx || {}, U = host._cirWxU || {}, v = k => U[k] !== undefined ? U[k] : W[k], elev = c.mn.hat != null ? mda - c.mn.hat : Math.min(...ends.map(e => +e.el || 0));
-  const o = { ends, rws, arw: ae.n, land: le.n, mda, elev, rad, cvis, vis: v("vis"), ceil: v("ceil"), tC: v("tc"), alt: v("alt"), wd: +v("wd") || 0, ws: +v("ws") || 0, ias: crIas(), bank: crBank(), mode: crMode(), pat: crPat(A, lid, le.n), apn: c.n, unv: !!c.mn.unv };
+  const o = { ends, rws, arw: ae ? ae.n : null, fc, land: le.n, mda, elev, rad, cvis, vis: v("vis"), ceil: v("ceil"), tC: v("tc"), alt: v("alt"), wd: +v("wd") || 0, ws: +v("ws") || 0, ias: crIas(), bank: crBank(), mode: crMode(), pat: crPat(A, lid, le.n), apn: c.n, unv: !!c.mn.unv };
   const k = JSON.stringify(o); if (host._crK === k) return host._crP; host._crK = k; let p = null; try { p = circPlan(o); } catch (e) { p = null; } if (p) p.o = o; host._crP = p; return p; }
 // Stable check (Steven 2026-12-12): level at the MDA until the turn to final, then a normal descent to the 500 ft point (3° path, 1,000 ft aim point).
 // Not stable when: circling height under 500 ft; the descent from the start of the base-to-final turn to the 500 ft point needs more than 1,000 fpm;
