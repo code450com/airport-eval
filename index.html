@@ -10285,6 +10285,48 @@ document.querySelectorAll(".tpob").forEach(o => o.insertAdjacentHTML("afterbegin
     const ev = [o.querySelector(".evt[data-evt]") || g.querySelector(".evt[data-evt]"), o.querySelector(".evt[data-ppr]") || g.querySelector(".evt[data-ppr]")].filter(Boolean);
     g.append(...ev); l.classList.toggle("tpm", mq.matches); });
   place(); mq.addEventListener ? mq.addEventListener("change", place) : mq.addListener(place); }
+// Runway Picture (Steven picked 2026-12-13): the airport pop-over shows MSA, Sunrise/Sunset, then the real diagram with approach boxes and METAR wind,
+// best runway / crosswind / lowest minimums, and a card per runway end; Analysis, Snapshot and the alternate check become a slim button row under it
+function rpDiagram(A, lid) {
+  const x = (typeof G5X !== "undefined" && G5X) ? X(lid) : {}, tr = x.tr || {}, ap = typeof G5M !== "undefined" && G5M && x.iap ? apEnds(lid, x.iap) : null;
+  const an = A.r.map((r, i) => { const w = analyze(r), g = ["GRVD", "PFC"].includes(tr[r[0]]), parts = [];
+    if (g && A.r.length <= 3) parts.push(tr[r[0]] === "PFC" ? "PFC" : "Grooved"); const l = (x.lt || []).find(z => z[0] === r[0]); if (l && l[1]) parts.push(l[1]);
+    return { ...w, status: "nodata", classY: false, grv: g, lab: parts.join(" · "), dimT: fLW(r[1], r[2], 1).replace("×", "X"), twy: false, ends: mergeLit(r, ap ? ap.an[i].ends : null, x) }; });
+  const osm = osmLoadLocal(lid) || (typeof mState !== "undefined" && mState && mState.lid === lid ? mState.osm : null);
+  let svg = ""; try { svg = diagram(A, an, osm, 0, null, null); } catch (e) { svg = ""; }
+  return { x, svg: /<svg/.test(svg) ? svg.replace(/<svg /, '<svg aria-hidden="true" ').replace(/id="dclip"/g, 'id="dclipr"').replace(/url\(#dclip\)/g, "url(#dclipr)") : "", an, ap };
+}
+function rpHtml(A, lid, g, st) {
+  const nm = n => /^\d([LRC])?$/.test(n) ? "0" + n : n, D0 = rpDiagram(A, lid), rad = Math.PI / 180, ends = [];
+  (A.r || []).forEach((r, i) => { const e = (r[14] || []).filter(z => z[1] != null && z[2] != null); if (e.length !== 2) return;
+    e.forEach((a, j) => { const b = e[1 - j], dl = (b[2] - a[2]) * rad, y = Math.sin(dl) * Math.cos(b[1] * rad), xx = Math.cos(a[1] * rad) * Math.sin(b[1] * rad) - Math.sin(a[1] * rad) * Math.cos(b[1] * rad) * Math.cos(dl);
+      ends.push({ n: nm(a[0]), id: a[0], h: (Math.atan2(y, xx) / rad + 360) % 360, r, info: (D0.an[i] && D0.an[i].ends || {})[a[0]] }); }); });
+  if (!D0.svg || !ends.length) return "";
+  const hasW = g && g.ws != null && g.wd !== "VRB" && g.ws > 0, comp = (s, h) => { const d = (g.wd - h) * rad; return { hw: s * Math.cos(d), xw: Math.abs(s * Math.sin(d)) }; };
+  ends.forEach(e => { if (hasW) { Object.assign(e, comp(g.ws, e.h)); e.gx = g.wg ? comp(g.wg, e.h) : null; } });
+  const RR = rwyRemarks(A), calm = RR.calm && lightWind(g) ? RR.calm.rw : null, best = hasW && !calm ? rwyWindBest(A, g) : null, bn = calm || (best && best.nm) || "";
+  if (hasW) ends.sort((a, b) => (b.n === bn) - (a.n === bn) || b.hw - a.hw);
+  // wind circle, placed in the emptiest corner by dgwPlace (same as the Diagram cover)
+  let svg = D0.svg; const m = /viewBox="0 0 (\d+) (\d+)"/.exec(svg);
+  if (m && hasW) { const W = +m[1], H = +m[2], r = 34, cx = W - r - 18, cy = H - r - 34;
+    const ov = `<g class="dgwnd" data-r="${r}" data-cx="${cx}" data-cy="${cy}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" fill-opacity=".92" stroke="#c9d3dd" stroke-width="2"/>${windBarb(cx, cy, g.wd, g.ws, r * 1.05)}<text x="${cx}" y="${cy + r + 18}" text-anchor="middle" font-size="15" font-weight="800" fill="#14324f" stroke="#fff" stroke-width="4" paint-order="stroke">${KTW(g.wd, g.ws, g.wg)}</text></g>`;
+    const i = svg.lastIndexOf("</svg>"); svg = svg.slice(0, i) + ov + svg.slice(i); }
+  const apL = !D0.ap ? null : ends.filter(e => e.info && e.info.ap && e.info.lo)[0], loading = !D0.ap && !A.world && !(Array.isArray(D0.x.iap) && !D0.x.iap.length);
+  const bx = bn ? ends.find(e => e.n === bn) : null;
+  const n1 = bn ? `<b class="g">RWY ${esc(bn)}</b><span>${calm ? "Calm-wind runway" : "Best for wind"}</span>` : `<b>${g && g.wd === "VRB" ? "VRB" : "—"}</b><span>${!g ? (g === undefined ? "Wind loading…" : "No wind report") : g.wd === "VRB" ? "Variable wind" : "Calm"}</span>`;
+  const n2 = bx && bx.xw != null ? `<b>${Math.round(bx.xw)} kt</b><span>Crosswind${bx.gx ? `, gust ${Math.round(bx.gx.xw)}` : ""}</span>` : `<b>—</b><span>Crosswind</span>`;
+  const n3 = apL ? `<b>${esc(apL.info.t[1])}</b><span>Lowest · ${esc(String(apL.info.t[0]).split(" / ")[0])} ${esc(apL.n)}</span>` : `<b>—</b><span>${loading ? "Approaches loading…" : "No straight-in minimums"}</span>`;
+  const bar = (v, max, cls) => `<div class="rwptr"><span class="${cls}" style="width:${Math.min(100, Math.round(Math.abs(v) / max * 100))}%"></span></div>`;
+  const mx = Math.max(20, ...(hasW ? ends.map(e => Math.max(Math.abs(e.hw), e.xw, e.gx ? Math.max(Math.abs(e.gx.hw), e.gx.xw) : 0)) : [20]));
+  const cards = ends.map(e => { const t = e.info && e.info.t ? e.info.t : null, apx = t && e.info.ap ? `<b>${esc(t[0])} ${esc(t[1] || "")}</b>${t.length > 2 ? " · " + t.slice(2).map(esc).join(" · ") : ""}` : t ? t.map(esc).join(" · ") : loading ? "Approaches loading…" : "No instrument approach";
+    const w = hasW ? `<div class="rwpbar"><em>${e.hw >= 0 ? "Head" : "Tail"}</em>${bar(e.hw, mx, e.hw >= 0 ? "rwpg" : "rwpo")}<i>${Math.abs(Math.round(e.hw))} kt${e.gx ? ` <small>gust ${Math.abs(Math.round(e.gx.hw))}</small>` : ""}</i></div><div class="rwpbar"><em>Cross</em>${bar(e.xw, mx, ({ r: "rwpr", a: "rwpo" })[limLv(Math.round(Math.max(e.xw, e.gx ? e.gx.xw : 0)), PREF.xw)] || "rwpb")}<i>${Math.round(e.xw)} kt${e.gx ? ` <small>gust ${Math.round(e.gx.xw)}</small>` : ""}</i></div>` : "";
+    return `<div class="rwpc${e.n === bn ? " best" : ""}"><div class="rwph"><b>RWY ${esc(e.n)}</b>${e.n === bn ? `<span class="rwpbt">${calm ? "CALM-WIND RWY" : "BEST FOR WIND"}</span>` : ""}<span class="rwpl">${fLW(e.r[1], e.r[2])}</span></div>${w}<div class="rwpap">${apx}</div></div>`; }).join("");
+  const src = g && st && st !== icaoOfA(A) ? ` · ${esc(st)}` : "";
+  return `<div class="rwpk">Runway Picture <span>${hasW || (g && g.ws != null) ? "METAR wind now" + src : g === undefined ? "Wind loading…" : "No wind report nearby"}</span></div>
+    <div class="rwpdg" role="button" tabindex="0" data-apm="dg" aria-label="Open the full airport diagram">${svg}</div>
+    <div class="rwpsum"><div>${n1}</div><div>${n2}</div><div>${n3}</div></div>
+    <div class="rwpcs">${cards}</div>`;
+}
 // Airport menu D1 (Steven, 2026-12-12): each trip field shows the airport and one V2 arrow disc; the arrow opens a floating menu with MSA (M1 row), Analysis, Snapshot and the alternate check. The old buttons stay hidden in the label and do the work, so every feature behaves as before.
 { const CV = `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg>`;
   const IC = { an: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.2 1.2 2.3-2.4M3.5 12l1.2 1.2 2.3-2.4M3.5 18l1.2 1.2 2.3-2.4"/>',
@@ -10305,6 +10347,11 @@ document.querySelectorAll(".tpob").forEach(o => o.insertAdjacentHTML("afterbegin
     set("cd", t.cd ? "First light " + S.fT(t.cd) : "No twilight"); set("ce", t.ce ? "Dark " + S.fT(t.ce) : "No twilight");
     if (!today) el.querySelectorAll(".h").forEach((h, i) => { h.textContent = (i ? "Sunset" : "Sunrise") + " · " + base.toLocaleDateString("en-US", { timeZone: S.tz, month: "short", day: "numeric" }); });
     el.setAttribute("aria-label", `Sunrise ${el.querySelector('[data-s="r"]').textContent}, sunset ${el.querySelector('[data-s="s"]').textContent}, ${S.abbr}`); };
+  const popRp = (A, lid, el) => { if (!el) return; let g, st = "";
+    const draw = () => { if (!el.isConnected) return; const h = rpHtml(A, lid, g, st); el.hidden = !h; if (h) { el.innerHTML = h; } };
+    draw();
+    metGet(A).then(M0 => { g = M0 && M0.now ? M0.now.g : null; st = M0 ? M0.st : ""; draw(); }).catch(() => { g = null; draw(); });
+    if (!A.world) needX(lid).then(() => { draw(); if ((X(lid).iap || []).length) return needM(lid).then(draw); }).catch(() => {}); };
   const SUB = { t: "Is a takeoff alternate needed?", d: "Is a destination alternate needed?", m: "Alternate minimums for this airport" }, VS = { r: "Stop and check", a: "Caution", g: "All good" };
   const menu = document.createElement("div"); menu.id = "apm"; menu.className = "apm"; menu.setAttribute("role", "menu"); menu.hidden = true; document.body.appendChild(menu);
   let cur = null;
@@ -10322,21 +10369,23 @@ document.querySelectorAll(".tpob").forEach(o => o.insertAdjacentHTML("afterbegin
     menu.innerHTML = `<div class="apmh"><b>${esc(TR[k] || lid)}</b><span>${esc(A.n || "")}</span></div>`
       + (msaV ? row("msa", '<span class="msac">MSA</span>', "Minimum sector altitude", "Tap for the MSA circle", `<span class="big">${msaV} ft</span>`) + '<div class="apms"></div>' : "")
       + `<div class="apmr apsun" role="menuitem" tabindex="0" data-apm="sun" aria-label="Sunrise and sunset"><span class="ii">${SUNI}</span><div class="split"><div><div class="h">Sunrise</div><div class="t" data-s="r">&nbsp;</div><div class="s" data-s="cd">&nbsp;</div></div><div><div class="h">Sunset</div><div class="t" data-s="s">&nbsp;</div><div class="s" data-s="ce">&nbsp;</div></div></div><span class="chev">›</span></div><div class="apms"></div>`
-      + row("an", ic("an") + (av ? `<i class="bd ${av}"></i>` : ""), "Analysis", av ? VS[av] + " · runway, weather, NOTAMs" : "Full airport report")
-      + row("sn", window.SNI || "", "Snapshot", "Diagram, weather at ETA, NOTAMs, approaches")
-      + (alt ? row("alt", ic(ak) + (ad ? `<i class="bd ${ad}"></i>` : ""), esc(alt.textContent.trim()), SUB[ak] || "") : "");
-    popSun(A, lid, menu.querySelector(".apsun"));
-    menu.hidden = false; const r = x.getBoundingClientRect(), w = Math.min(320, innerWidth - 16); menu.style.width = w + "px";
+      + `<div class="aprp" data-lid="${esc(lid)}"></div>`
+      + `<div class="apbr"><button type="button" class="apbb" data-apm="an" aria-label="Analysis${av ? ": " + VS[av] : ""}"><span class="ii">${ic("an")}${av ? `<i class="bd ${av}"></i>` : ""}</span>Analysis</button>`
+      + `<button type="button" class="apbb" data-apm="sn" aria-label="Snapshot"><span class="ii">${window.SNI || ""}</span>Snapshot</button>`
+      + (alt ? `<button type="button" class="apbb" data-apm="alt" aria-label="${esc(alt.textContent.trim())}: ${esc(SUB[ak] || "")}"><span class="ii">${ic(ak)}${ad ? `<i class="bd ${ad}"></i>` : ""}</span>${esc(alt.textContent.trim())}</button>` : "") + `</div>`;
+    popSun(A, lid, menu.querySelector(".apsun")); popRp(A, lid, menu.querySelector(".aprp"));
+    menu.hidden = false; const r = x.getBoundingClientRect(), w = Math.min(400, innerWidth - 16); menu.style.width = w + "px";
     const left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w + 14)); menu.style.left = (left + scrollX) + "px"; menu.style.top = (l.querySelector(":scope>input").getBoundingClientRect().bottom + scrollY + 10) + "px";
     menu.style.setProperty("--ax", (r.left + r.width / 2 - left) + "px"); menu.dataset.k = k;
     cur = x; x.classList.add("on"); x.setAttribute("aria-expanded", "true"); requestAnimationFrame(() => menu.classList.add("on")); };
   document.addEventListener("click", e => { const x = e.target.closest && e.target.closest("#tpw .apx"); if (x) { e.preventDefault(); e.stopPropagation(); const was = cur === x; close(); if (!was && !x.disabled) open(x); return; }
     const r = e.target.closest && e.target.closest("#apm [data-apm]");
     if (r) { e.preventDefault(); e.stopPropagation(); const k = menu.dataset.k, l = document.querySelector(`#tpw .tpob[data-ob="${k}"]`).parentElement, id = r.dataset.apm; close();
+      if (id === "dg") { const lid = lidOf(TR[k] || ""); if (lid) dgmPop(lid, window.tripDgList ? window.tripDgList() : null); return; }
       if (id === "sun") { const tb = document.querySelector(`#tp-tabs [data-t="${k}"]`), sw = tb && !tb.classList.contains("on"); if (sw) tb.click(); setTimeout(() => tjGo("sr"), sw ? 450 : 0); return; }
       const t = id === "msa" ? l.querySelector(":scope>.msab") : id === "an" ? l.querySelector(".anb") : id === "sn" ? l.querySelector(".obsn") : l.querySelector(".obalt"); if (t) t.click(); return; }
     if (cur && !(e.target.closest && e.target.closest("#apm"))) close(); }, true);
-  document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#apm .apsun")) { e.preventDefault(); e.target.click(); return; } if (e.key === "Escape" && cur) { const x = cur; close(); x.focus(); } });
+  document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#apm .apsun, #apm .rwpdg")) { e.preventDefault(); e.target.click(); return; } if (e.key === "Escape" && cur) { const x = cur; close(); x.focus(); } });
   addEventListener("resize", close);
   let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; sync(); }); }).observe(document.getElementById("tpw"), { subtree: true, attributes: true, attributeFilter: ["hidden", "class"], childList: true });
   sync(); }
@@ -14847,6 +14896,25 @@ html body .apmr .ii .xci{width:32px;height:32px;box-shadow:inset 0 1px 0 #fff,0 
 .apmr .chev{color:#a3afbb;font-size:1.1rem}.apmr .big{font-size:1rem;font-weight:800;color:var(--navy);white-space:nowrap}
 .apms{height:1px;background:#edf0f4;margin:4px 6px}
 .apsun .ii{background:#fff4e0;color:#c77a0a}
+.aprp{margin:2px 2px 0}.aprp[hidden]{display:none}
+.rwpk{display:flex;align-items:baseline;gap:6px;font-size:.62rem;font-weight:800;letter-spacing:.06em;color:var(--mute);text-transform:uppercase;padding:4px 4px 5px}.rwpk span{font-weight:600;letter-spacing:0;text-transform:none;margin-left:auto}
+.rwpdg{border:1px solid #e3e9ef;border-radius:12px;overflow:hidden;background:#f7f9fb;cursor:zoom-in}.rwpdg svg{display:block;width:100%;height:auto}
+.rwpdg:focus-visible{outline:2px solid #2f6fb0;outline-offset:2px}
+.rwpsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.rwpsum>div{border:1px solid #e3e9ef;border-radius:11px;padding:6px 4px;text-align:center;min-height:52px}.rwpsum b{display:block;font-size:1rem;font-weight:800;color:var(--navy);white-space:nowrap}.rwpsum b.g{color:#1f7a4d}.rwpsum span{display:block;font-size:.64rem;color:var(--mute);line-height:1.25}
+.rwpcs{display:flex;flex-direction:column;gap:5px;margin-top:6px}
+.rwpc{border:1px solid #e3e9ef;border-radius:11px;padding:6px 9px}.rwpc.best{border-color:#2f9e64;box-shadow:inset 0 0 0 1px #2f9e64}
+.rwph{display:flex;align-items:center;gap:6px}.rwph b{flex:none;color:var(--navy);font-size:.86rem;white-space:nowrap}.rwpbt{flex:none;white-space:nowrap;line-height:1.5;font-size:.56rem;font-weight:800;color:#1f7a4d;background:#e5f3ea;border-radius:5px;padding:1px 5px;letter-spacing:.03em}.rwpl{margin-left:auto;font-size:.66rem;color:var(--mute);white-space:nowrap}
+.rwpbar{display:grid;grid-template-columns:34px minmax(0,1fr) 78px;align-items:center;gap:6px;margin-top:3px;font-size:.66rem}.rwpbar em{font-style:normal;color:var(--mute)}.rwpbar i{font-style:normal;font-weight:800;color:var(--navy);white-space:nowrap}.rwpbar small{font-weight:500;color:var(--mute)}
+.rwptr{height:6px;border-radius:3px;background:#edf1f5;overflow:hidden}.rwptr span{display:block;height:100%;border-radius:3px}.rwptr .rwpg{background:#2f9e64}.rwptr .rwpo{background:#d68a1c}.rwptr .rwpb{background:#4a86c8}.rwptr .rwpr{background:#c0392b}
+.rwpap{font-size:.68rem;color:#33404c;margin-top:4px;line-height:1.35}.rwpap b{color:var(--navy)}
+.apbr{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin:8px 2px 2px}
+html body .apbb{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:4px 6px;margin:0;border:1px solid #e1e7ee;border-radius:11px;background:#fff;font:inherit;font-size:.76rem;font-weight:700;color:var(--navy);cursor:pointer;box-shadow:none;text-transform:none;letter-spacing:0;white-space:nowrap}
+html body .apbb:hover,html body .apbb:active{background:#f1f4f8}
+.apbb .ii{position:relative;display:grid;place-items:center;width:24px;height:24px;flex:none}.apbb .apmi{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html body .apbb .ii .xci{width:24px;height:24px}html body .apbb .ii .xci svg{width:22px;height:22px}
+.apbb i.bd{position:absolute;top:-3px;right:-4px;width:9px;height:9px;border-radius:50%;border:2px solid #fff}.apbb i.r{background:#c0392b}.apbb i.a{background:#d68a1c}.apbb i.g{background:#2f9e64}
+.apbb:focus-visible{outline:2px solid #2f6fb0;outline-offset:1px}
 .apsun .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;flex:1;min-width:0}.apsun .split>div{background:#f7f9fb;border-radius:9px;padding:5px 8px;min-width:0}
 .apsun .h{font-size:.62rem;font-weight:800;letter-spacing:.05em;color:var(--mute);text-transform:uppercase;white-space:nowrap}.apsun .t{font-size:.95rem;font-weight:800;color:var(--navy);white-space:nowrap}.apsun .s{font-size:.66rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (prefers-reduced-motion:reduce){.apm,.apx .k,.apx svg{transition:none}}
