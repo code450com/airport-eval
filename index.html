@@ -10200,7 +10200,7 @@ document.querySelectorAll(".tpob").forEach(o => o.insertAdjacentHTML("afterbegin
     const row = (id, ii, t, sub, extra) => `<button type="button" class="apmr" role="menuitem" data-apm="${id}"><span class="ii">${ii}</span><span class="tx"><b>${t}</b><small>${sub}</small></span>${extra || '<span class="chev">›</span>'}</button>`;
     menu.innerHTML = `<div class="apmh"><b>${esc(TR[k] || lid)}</b><span>${esc(A.n || "")}</span></div>`
       + (msaV ? row("msa", '<span class="msac">MSA</span>', "Minimum sector altitude", "Tap for the MSA circle", `<span class="big">${msaV} ft</span>`) + '<div class="apms"></div>' : "")
-      + `<div class="apmr apsun" aria-label="Sunrise and sunset"><span class="ii">${SUNI}</span><div class="split"><div><div class="h">Sunrise</div><div class="t" data-s="r">&nbsp;</div><div class="s" data-s="cd">&nbsp;</div></div><div><div class="h">Sunset</div><div class="t" data-s="s">&nbsp;</div><div class="s" data-s="ce">&nbsp;</div></div></div></div><div class="apms"></div>`
+      + `<div class="apmr apsun" role="menuitem" tabindex="0" data-apm="sun" aria-label="Sunrise and sunset"><span class="ii">${SUNI}</span><div class="split"><div><div class="h">Sunrise</div><div class="t" data-s="r">&nbsp;</div><div class="s" data-s="cd">&nbsp;</div></div><div><div class="h">Sunset</div><div class="t" data-s="s">&nbsp;</div><div class="s" data-s="ce">&nbsp;</div></div></div><span class="chev">›</span></div><div class="apms"></div>`
       + row("an", ic("an") + (av ? `<i class="bd ${av}"></i>` : ""), "Analysis", av ? VS[av] + " · runway, weather, NOTAMs" : "Full airport report")
       + row("sn", window.SNI || "", "Snapshot", "Diagram, weather at ETA, NOTAMs, approaches")
       + (alt ? row("alt", ic(ak) + (ad ? `<i class="bd ${ad}"></i>` : ""), esc(alt.textContent.trim()), SUB[ak] || "") : "");
@@ -10212,9 +10212,10 @@ document.querySelectorAll(".tpob").forEach(o => o.insertAdjacentHTML("afterbegin
   document.addEventListener("click", e => { const x = e.target.closest && e.target.closest("#tpw .apx"); if (x) { e.preventDefault(); e.stopPropagation(); const was = cur === x; close(); if (!was && !x.disabled) open(x); return; }
     const r = e.target.closest && e.target.closest("#apm [data-apm]");
     if (r) { e.preventDefault(); e.stopPropagation(); const k = menu.dataset.k, l = document.querySelector(`#tpw .tpob[data-ob="${k}"]`).parentElement, id = r.dataset.apm; close();
+      if (id === "sun") { const tb = document.querySelector(`#tp-tabs [data-t="${k}"]`), sw = tb && !tb.classList.contains("on"); if (sw) tb.click(); setTimeout(() => tjGo("sr"), sw ? 450 : 0); return; }
       const t = id === "msa" ? l.querySelector(":scope>.msab") : id === "an" ? l.querySelector(".anb") : id === "sn" ? l.querySelector(".obsn") : l.querySelector(".obalt"); if (t) t.click(); return; }
     if (cur && !(e.target.closest && e.target.closest("#apm"))) close(); }, true);
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && cur) { const x = cur; close(); x.focus(); } });
+  document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#apm .apsun")) { e.preventDefault(); e.target.click(); return; } if (e.key === "Escape" && cur) { const x = cur; close(); x.focus(); } });
   addEventListener("resize", close);
   let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; sync(); }); }).observe(document.getElementById("tpw"), { subtree: true, attributes: true, attributeFilter: ["hidden", "class"], childList: true });
   sync(); }
@@ -14376,7 +14377,7 @@ html body .apmr .ii .xci{width:32px;height:32px;box-shadow:inset 0 1px 0 #fff,0 
 .apmr .tx{flex:1;min-width:0}.apmr b{display:block;font-size:.88rem;color:var(--navy)}.apmr small{display:block;font-size:.72rem;color:var(--mute);line-height:1.3}
 .apmr .chev{color:#a3afbb;font-size:1.1rem}.apmr .big{font-size:1rem;font-weight:800;color:var(--navy);white-space:nowrap}
 .apms{height:1px;background:#edf0f4;margin:4px 6px}
-html body .apmr.apsun,html body .apmr.apsun:hover{cursor:default;background:none}.apsun .ii{background:#fff4e0;color:#c77a0a}
+.apsun .ii{background:#fff4e0;color:#c77a0a}
 .apsun .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;flex:1;min-width:0}.apsun .split>div{background:#f7f9fb;border-radius:9px;padding:5px 8px;min-width:0}
 .apsun .h{font-size:.62rem;font-weight:800;letter-spacing:.05em;color:var(--mute);text-transform:uppercase;white-space:nowrap}.apsun .t{font-size:.95rem;font-weight:800;color:var(--navy);white-space:nowrap}.apsun .s{font-size:.66rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (prefers-reduced-motion:reduce){.apm,.apx .k,.apx svg{transition:none}}
