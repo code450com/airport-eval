@@ -6400,19 +6400,35 @@ function aeJet() { let h = document.getElementById("aefly"); if (!h) { h = docum
 function aeTakeoff(r) { if (ldRM.matches || !r || !r.width) return; const j = aeJet(), x = r.left + 6, y = r.top + r.height / 2 - 8.5;
   const a = j.animate([{ transform: `translate(${x}px,${y}px)`, opacity: 0 }, { transform: `translate(${x + 14}px,${y}px)`, opacity: 1, offset: .12 }, { transform: `translate(${x + 70}px,${y - 4}px) rotate(-6deg)`, opacity: 1, offset: .4 }, { transform: `translate(${x + 280}px,${y - 80}px) rotate(-18deg)`, opacity: 0 }], { duration: 950, easing: "cubic-bezier(.5,0,.8,.6)", fill: "forwards" });
   a.onfinish = a.oncancel = () => j.remove(); }
-// M5: a new destination -> the jet flies once from the DEP trip tab to the DEST trip tab along a gentle arc. The ends are re-read every
-// frame, so it stays on the tabs while the page scrolls to the tiles. Skipped if either tab isn't on screen.
-function aeRouteFly(qa, qb) { if (ldRM.matches) return; const ends = () => { const ea = document.querySelector(qa), eb = document.querySelector(qb); if (!ea || !eb) return null; const A = ea.getBoundingClientRect(), B = eb.getBoundingClientRect();
-    return A.width && B.width ? [[A.left + A.width / 2, A.top + A.height / 2], [B.left + B.width / 2, B.top + B.height / 2], A, B] : null; };
-  // wait for the page to finish scrolling to the tiles (at least 0.45 s, then still for ~100 ms; 1.5 s at most), then fly only if both tabs are on screen
+// M5: a new destination -> the jet flies once from the DEP trip tab, flies one right-hand turn in a hold over the ROUTE tab, then lands on the
+// DEST tab (Steven picked M7 "one hold over routing", 2026-12-13). The path (curve in, circle, curve out) is rebuilt every frame from the tabs'
+// positions, so it stays on them while the page settles; the jet moves at an even pace along it and banks (wings narrow) in the turn.
+function aeRouteFly(qa, qb, qh) { if (ldRM.matches) return; const R = 13, rect = q => { const e = q && document.querySelector(q), r = e && e.getBoundingClientRect(); return r && r.width ? r : null; };
+  const ends = () => { const A = rect(qa), B = rect(qb); if (!A || !B) return null; const H = rect(qh);
+    return { A, B, p0: [A.left + A.width / 2, A.top + A.height / 2], p2: [B.left + B.width / 2, B.top + B.height / 2], c: H ? [H.left + H.width / 2, H.top - R + 1] : [(A.left + A.width / 2 + B.left + B.width / 2) / 2, Math.min(A.top, B.top) - R + 1] }; };
+  // wait for the page to finish scrolling to the tiles (at least 0.45 s, then still for ~100 ms; 1.5 s at most), then fly only if both tabs and the hold are on screen
   let sy = -1, same = 0; const w0 = performance.now(), wait = now => { if (scrollY === sy) same++; else { same = 0; sy = scrollY; }
-    if ((same < 6 || now - w0 < 450) && now - w0 < 1500) { requestAnimationFrame(wait); return; } const E = ends(); if (!E) return; const [, , A, B] = E;
-    if (Math.min(A.top, B.top) < 0 || Math.max(A.bottom, B.bottom) > innerHeight) return; fly(); };
-  const fly = () => { const j = aeJet(), t0 = performance.now(); let last = null;
-    const st = now => { const E = ends() || last; if (!E) { j.remove(); return; } last = E; const [p0, p2] = E, dx = p2[0] - p0[0], dy = p2[1] - p0[1], d = Math.max(1, Math.hypot(dx, dy)), k = Math.min(40, d * .3);
-      const p1 = [(p0[0] + p2[0]) / 2 + dy / d * k, (p0[1] + p2[1]) / 2 - Math.abs(dx / d) * k], pt = t => [0, 1].map(i => (1 - t) * (1 - t) * p0[i] + 2 * (1 - t) * t * p1[i] + t * t * p2[i]);
-      const T = Math.min(1300, 650 + d), f = Math.min(1, (now - t0) / T), e = f < .5 ? 2 * f * f : 1 - (-2 * f + 2) ** 2 / 2, a = pt(e), b = pt(Math.min(1, e + .01)), c = pt(Math.max(0, e - .01));
-      j.style.transform = `translate(${(a[0] - 9).toFixed(1)}px,${(a[1] - 8.5).toFixed(1)}px) rotate(${(Math.atan2(b[1] - c[1], b[0] - c[0]) * 180 / Math.PI).toFixed(1)}deg)`; j.style.opacity = f < .12 ? f / .12 : f > .82 ? (1 - f) / .18 : 1;
+    if ((same < 6 || now - w0 < 450) && now - w0 < 1500) { requestAnimationFrame(wait); return; } const E = ends(); if (!E) return;
+    if (Math.min(E.A.top, E.B.top, E.c[1] - R - 9) < 0 || Math.max(E.A.bottom, E.B.bottom) > innerHeight) return; fly(); };
+  // polyline of the whole flight: cubic DEP -> top of the hold (arriving level, heading right), one clockwise circle (right turns), cubic -> DEST
+  const path = E => { const { p0, p2, c } = E, top = [c[0], c[1] - R], pts = [], cub = (a, b, d, e) => { for (let i = 1; i <= 24; i++) { const t = i / 24, u = 1 - t; pts.push([0, 1].map(k => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * d[k] + t * t * t * e[k])); } };
+    const k1 = Math.max(14, Math.min(48, Math.hypot(top[0] - p0[0], top[1] - p0[1]) * .45)), k2 = Math.max(14, Math.min(48, Math.hypot(p2[0] - top[0], p2[1] - top[1]) * .45));
+    pts.push(p0); cub(p0, [p0[0] + k1 * .7, p0[1] - k1 * .5], [top[0] - k1, top[1]], top);
+    for (let i = 1; i <= 40; i++) { const g = -Math.PI / 2 + i / 40 * 2 * Math.PI; pts.push([c[0] + R * Math.cos(g), c[1] + R * Math.sin(g)]); }
+    cub(top, [top[0] + k2, top[1]], [p2[0] - k2 * .5, p2[1] - k2 * .7], p2);
+    // L = distance along the path; W = "time" along it: the turn in the hold costs 3x, so the jet slows to fly it (not whip round at mid-flight speed)
+    const L = [0], W = [0], h0 = 25, h1 = 25 + 40; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); L.push(L[i - 1] + d); W.push(W[i - 1] + d * (i > h0 && i <= h1 ? 3 : 1)); }
+    return { pts, L, W, len: L[L.length - 1], wt: W[W.length - 1] }; };
+  const sOf = (P, w) => { let i = 1; while (i < P.W.length - 1 && P.W[i] < w) i++; return P.L[i - 1] + (P.L[i] - P.L[i - 1]) * Math.max(0, Math.min(1, (w - P.W[i - 1]) / Math.max(1e-6, P.W[i] - P.W[i - 1]))); };
+  const at = (P, s) => { s = Math.max(0, Math.min(P.len, s)); let i = 1; while (i < P.L.length - 1 && P.L[i] < s) i++; const t = (s - P.L[i - 1]) / Math.max(1e-6, P.L[i] - P.L[i - 1]);
+    return [0, 1].map(k => P.pts[i - 1][k] + (P.pts[i][k] - P.pts[i - 1][k]) * t); };
+  const hd = (P, s) => { const b = at(P, s + 2), c = at(P, s - 2); return Math.atan2(b[1] - c[1], b[0] - c[0]); };
+  const fly = () => { const j = aeJet(), t0 = performance.now(); let last = null, T = 0;
+    const st = now => { const E = ends() || last; if (!E) { j.remove(); return; } last = E; const P = path(E); if (!T) T = Math.max(1800, Math.min(2800, 1000 + P.wt * 2.6));
+      const f = Math.min(1, (now - t0) / T), e = f < .5 ? 2 * f * f : 1 - (-2 * f + 2) ** 2 / 2, s = sOf(P, e * P.wt), a = at(P, s);
+      let dh = 0; for (const w of [-6, 6]) { let d = hd(P, s + w) - hd(P, s); d = Math.atan2(Math.sin(d), Math.cos(d)); dh += Math.abs(d); } const bank = Math.min(1, dh / 12 * R);
+      j.style.transform = `translate(${(a[0] - 9).toFixed(1)}px,${(a[1] - 8.5).toFixed(1)}px) rotate(${(hd(P, s) * 180 / Math.PI).toFixed(1)}deg) scale(1,${(1 - .28 * bank).toFixed(3)})`;
+      j.style.opacity = f < .08 ? f / .08 : f > .88 ? (1 - f) / .12 : 1;
       if (f < 1) requestAnimationFrame(st); else j.remove(); };
     requestAnimationFrame(st); };
   requestAnimationFrame(wait); }
@@ -7287,7 +7303,7 @@ inp("link").addEventListener("click", () => { hashSet(); const u = location.href
 inp("clr").addEventListener("click", () => { fields.forEach(k => { TR[k] = ""; inp(k).value = ""; }); TR.tn = ""; inp("tn").value = ""; TR.tal = ""; TR.etd = ""; TR.eta = ""; TR.tm = "d"; inp("etd").value = ""; inp("a2row").hidden = true; ACX = null; acxDraw(); tripSave(); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} tabsDraw(); show("dep"); routeRefresh(); altCards(); etdDraw(); });
 
 function commit(k) { const v = inp(k).value.trim().toUpperCase(); inp(k).value = v; if (TR[k] === v) return; TR[k] = v; tripSave(); if (v && (lidOf(v) || /^[A-Z0-9]{4}$/.test(v)) && window.recAdd) try { const l = lidOf(v); window.recAdd(l && D.apts[l] && D.apts[l].i || v); } catch (e) {}
-  if (k === "dest" && v && TR.dep && !REV.busy && Date.now() - (window.AEDT || 0) < 15000) aeRouteFly('#tp-tabs [data-t="dep"]', '#tp-tabs [data-t="dest"]');
+  if (k === "dest" && v && TR.dep && !REV.busy && Date.now() - (window.AEDT || 0) < 15000) aeRouteFly('#tp-tabs [data-t="dep"]', '#tp-tabs [data-t="dest"]', '#tp-tabs [data-v="rt"]');
   if (k === "dep" && v && document.body.classList.contains("fr1")) setTimeout(() => frEnd(true), 0);
   if (!TR.dep && k !== "dep") { /* nothing to show yet */ }
   tabsDraw(); hashSet();
