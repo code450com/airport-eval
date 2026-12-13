@@ -345,6 +345,20 @@ details.fmd { margin: 6px 0; } details.fmd > summary { font-size: 0.8125rem; fon
 .ntemp { padding: 12px 6px; }
 @media (prefers-reduced-motion: reduce) { .ntpill, .ntpv, .ntfo, .fmqo > *, abbr.ntc::after { transition: none !important; } }
 </style>
+<style id="rgfcss">/* Fill (Steven 2026-12-13): a short closed group cover shows its other sub-items in the row's leftover space; never adds height */
+html body #checks .ckb.rgb>.rgfill{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden;align-self:stretch;width:auto;max-width:100%;box-sizing:border-box;text-align:left;transition:opacity .16s ease}
+html body #checks .ckb.rgb[aria-expanded="true"]>.rgfill,html body #checks .ckb.rgb.rgnd>.rgfill{display:none}
+.rgfill .rgfs,.rgfill .rgfl,.rgfill .rgfb{all:revert;box-sizing:border-box}
+.rgfill .rgfs{display:block;margin-top:9px;padding-top:9px;border-top:1px solid rgba(20,50,79,.10);animation:rgfin .22s ease both}
+.rgfill .rgfs.rgfo{display:none}
+.rgfill .rgfl{display:flex;align-items:center;gap:6px;font-size:.66rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7a8794;margin-bottom:5px}
+.rgfill .rgfl .dot{width:7px;height:7px;box-shadow:none}
+.rgfill .rgfb{display:block}
+.rgfill .chip{font-size:.78rem;white-space:normal}
+@media (hover:hover) and (pointer:fine){.rgfill .rgfs{cursor:pointer}.rgfill .rgfs:hover .rgfl{color:var(--navy)}}
+@keyframes rgfin{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.rgfill .rgfs{animation:none}html body #checks .ckb.rgb>.rgfill{transition:none}}
+</style>
 <style id="ndcss">/* S1 (Steven 2026-12-13): group tile with no data = one slim line, name + grey reason tag + small arrow */
 #checks .ndt{display:none}
 html body #checks .ckb.rgb.rgnd{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;gap:10px;align-self:start;padding-top:11px!important;padding-bottom:11px!important;padding-right:34px!important;min-height:0}
@@ -7562,7 +7576,7 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
     G.k.forEach(([x]) => [x, PAIR[x]].forEach(y => { const b = y && CK.querySelector(`[data-check="${y}"]`); if (b) b.classList.add("rgsub"); })); });
   const RANK = { r: 4, a: 3, i: 2, g: 1, n: 0 }, dot1 = x => { const d = CK.querySelector(`[data-check="${x}"] .dot`), m = d && /\bdot\s+(\w)\b/.exec(d.className); return m ? m[1] : d && /\bld\b/.test(d.className) ? "ld" : ""; },
     dotOf = x => { const a = dot1(x), p = PAIR[x] && !tileOff(PAIR[x]) ? dot1(PAIR[x]) : ""; return (RANK[p] ?? -1) > (RANK[a] ?? -1) ? p : a; };
-  const sync = () => RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (!B) return; if (B._sw === 1) return; /* finger on the cover: don't replace what's under it */ const V0 = rgVis(G), Vd = V0.filter(v => !ndOf(v[0])), V = Vd.length ? Vd : V0; B.classList.toggle("tile-off", !V0.length); ndSet(B, V0.length > 0 && !Vd.length, V0.length ? ndTxt(V0[0][0]) : ""); { const cs = B.querySelector(".cks"), dr = Vd.length ? V0.filter(v => !Vd.includes(v)) : [], st = dr.length ? `${Vd.map(v => v[1]).join(", ")} · ${dr.map(v => v[1]).join(", ")}: ${ndTxt(dr[0][0])}` : G.s; if (cs && cs.textContent !== st) cs.textContent = st; } if (B.classList.contains("rgm") !== V.length > 1) B.classList.toggle("rgm", V.length > 1); let worst = null, wr = -1;
+  let sync = () => RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (!B) return; if (B._sw === 1) return; /* finger on the cover: don't replace what's under it */ const V0 = rgVis(G), Vd = V0.filter(v => !ndOf(v[0])), V = Vd.length ? Vd : V0; B.classList.toggle("tile-off", !V0.length); ndSet(B, V0.length > 0 && !Vd.length, V0.length ? ndTxt(V0[0][0]) : ""); { const cs = B.querySelector(".cks"), dr = Vd.length ? V0.filter(v => !Vd.includes(v)) : [], st = dr.length ? `${Vd.map(v => v[1]).join(", ")} · ${dr.map(v => v[1]).join(", ")}: ${ndTxt(dr[0][0])}` : G.s; if (cs && cs.textContent !== st) cs.textContent = st; } if (B.classList.contains("rgm") !== V.length > 1) B.classList.toggle("rgm", V.length > 1); let worst = null, wr = -1;
     if (openK && rgOf(openK) === G && V.some(v => v[0] === openK)) RGSEL[G.id] = openK;
     const sel = RGSEL[G.id] && V.some(v => v[0] === RGSEL[G.id]) ? RGSEL[G.id] : G.cov && V.some(v => v[0] === G.cov) ? G.cov : null;
     const chH = V.length > 1 ? V.map(([x, l]) => { const c = dotOf(x); if ((RANK[c] ?? -1) > wr) { wr = RANK[c] ?? -1; worst = x; } return `<span data-rgt="${x}"${c === "a" || c === "r" ? ' class="hot"' : ""}><i class="dot${c ? " " + c : ""}"></i>${esc(l)}</span>`; }).join("") : "";
@@ -7614,11 +7628,27 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
       B.style.minHeight = B.style.maxHeight = hh + "px"; void B.offsetHeight; B.style.transition = `min-height ${MD}ms ${ME}, max-height ${MD}ms ${ME}`;
       B.style.minHeight = B.style.maxHeight = nh + "px"; clearTimeout(B._rel); B._rel = setTimeout(() => { B.style.transition = B.style.minHeight = B.style.maxHeight = B.style.overflow = ""; B._hold = 0; }, MD + 40); } }
   let q = 0; new MutationObserver(ms => { if (ms.every(m => { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return t && t.closest(".rgb, .rdc"); })) return; if (!q) q = requestAnimationFrame(() => { q = 0; sync(); }); }).observe(CK, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"], characterData: true });
+  // Fill (Steven 2026-12-13): when the row is taller than this cover (a taller neighbor), the leftover space shows the group's other
+  // sub-items, each under a hairline and a small label. Whole sections only; flex 1 1 0 so it never makes the tile taller (iPhone: no space, nothing shows).
+  const fillQ = new Set(); let fillR = 0;
+  const fillLater = B => { fillQ.add(B); if (!fillR) fillR = requestAnimationFrame(() => { fillR = 0; const L = [...fillQ]; fillQ.clear(); L.forEach(rgFill); }); };
+  const fillRO = typeof ResizeObserver === "function" ? new ResizeObserver(es => es.forEach(e => fillLater(e.target))) : null;
+  function rgFill(B) { let F = B.querySelector(".rgfill"); const on = B.getAttribute("aria-expanded") === "false" && !B.classList.contains("rgnd") && !B.classList.contains("tile-off") && B._V && B._V.length > 1;
+    if (!F) { if (!on) return; F = document.createElement("span"); F.className = "rgfill"; F.setAttribute("aria-hidden", "true"); B.querySelector(".cka").after(F); if (fillRO) fillRO.observe(B); }
+    if (B._sw || B._hold) { clearTimeout(F._t); F._t = setTimeout(() => fillLater(B), 260); return; }
+    const h = on ? B._V.filter(k => k !== B._cur).map(k => { const a = document.getElementById("ans-" + k), ch = B.querySelector(`.rgch [data-rgt="${k}"]`); if (!a || !ch || !a.innerHTML.trim() || ndOf(k) || /Loading…/.test(a.textContent)) return "";
+      const d = ch.querySelector(".dot"); return `<span class="rgfs" data-rgf="${k}"><span class="rgfl">${d ? d.outerHTML : ""}${esc(ch.textContent.trim())}</span><span class="rgfb">${a.innerHTML.replace(/\sid="[^"]*"/g, "")}</span></span>`; }).join("") : "";
+    const fit = () => { const H = F.clientHeight; let cut = false; for (const x of F.children) x.classList.remove("rgfo"); for (const x of F.children) { if (cut || x.offsetTop - F.offsetTop + x.offsetHeight > H + 1) { cut = true; x.classList.add("rgfo"); } } };
+    if (F._h === h) { fit(); return; }
+    const rm = matchMedia("(prefers-reduced-motion: reduce)").matches, swap = () => { F._h = h; F.innerHTML = h; fit(); F.style.opacity = ""; };
+    clearTimeout(F._t); if (rm || !F._h || !F.clientHeight) { swap(); return; } F.style.opacity = "0"; F._t = setTimeout(swap, 170); }
+  const sync0 = sync; sync = () => { sync0(); RGRP.forEach(G => { const B = CK.querySelector(`[data-rg="${G.id}"]`); if (B) fillLater(B); }); };
   window.rgSync = sync; sync();
   CK.addEventListener("click", e => { const B = e.target.closest("[data-rg]"); if (!B) return;
     // a control inside an opened tile (approach panel X, chips, links) does its own job: let the click reach its handler and leave the tile as it is (Steven 2026-12-12: the X did nothing)
     const ic = e.target.closest("button, a, input, select, textarea, label, summary, .apxbox"); if (ic && ic !== B && B.contains(ic) && !ic.closest("[data-rgt]")) return;
     e.stopPropagation(); const G = RGRP.find(z => z.id === B.dataset.rg), V = rgVis(G); if (!V.length) return;
+    { const f = e.target.closest("[data-rgf]"); if (f && rgOf(openK) !== G && V.some(v => v[0] === f.dataset.rgf)) { RGSEL[G.id] = f.dataset.rgf; toggleCheck(f.dataset.rgf); return; } }
     const t = e.target.closest("[data-rgt]");
     if (t) RGSEL[G.id] = t.dataset.rgt;
     if (t && rgOf(openK) !== G) { RGSEL[G.id] = t.dataset.rgt; sync(); return; }
