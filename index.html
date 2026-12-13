@@ -11204,10 +11204,11 @@ const TOOL_KEYS = ["tim", "calc", "rtk", "rfp"];
 // NOTAM check, Tankering and the Flight Planner draw their usual view in the tile. The old Time, Calculator, Tankering and Flight Planner tiles stay
 // hidden in the grid (their cover loaders still run; Customize can still switch those parts off).
 const TGRP = [{ id: "tg1", n: "Emergency", s: "Quick card, lost comm, intercepted, ATC Zero, medical", red: 1, k: [["qk", "Quick card"], ["lc", "Lost comm"], ["int", "Intercepted"], ["atz", "ATC Zero"], ["med", "Medical"]] },
-  { id: "tg2", n: "Time", s: "Zulu and local, timers, block, weather schedule", k: [["clk", "Clocks"], ["tmr", "Timers"], ["blk", "Block"], ["sch", "Schedule"]] },
+  { id: "tg6", n: "Can I use this airport?", s: "Weight bearing, circling, NOTAM check", k: [["wbx", "Weight bearing"], ["cr", "Circling"], ["nc", "NOTAM check"]] },
+  { id: "tg5", n: "Trip Planning", s: "Flight planner, tankering, print brief", k: [["fp", "Flight planner"], ["tk", "Tankering"], ["pr", "Print brief"]] },
+  { id: "tg4", n: "Holding", s: "Entry, timing and EFC, speeds", k: [["he", "Entry"], ["ht", "Timing & EFC"], ["hs", "Speeds"]] },
   { id: "tg3", n: "Calculators", s: "Fuel, wind, descent, altitude, units, coordinates", k: [["fu", "Fuel"], ["wi", "Wind"], ["de", "Descent"], ["al", "Altitude"], ["un", "Units"], ["co", "Coordinates"]] },
-  { id: "tg4", n: "Holding, Circling & Weight", s: "Entry, timing and EFC, speeds, circling, weight bearing", k: [["he", "Entry"], ["ht", "Timing & EFC"], ["hs", "Speeds"], ["cr", "Circling"], ["wbx", "Weight bearing"]] },
-  { id: "tg5", n: "Trip Tools", s: "NOTAM check, print, tankering, planner", k: [["nc", "NOTAM check"], ["pr", "Print brief"], ["tk", "Tankering"], ["fp", "Flight planner"]] }];
+  { id: "tg2", n: "Time", s: "Zulu and local, timers, block, weather schedule", k: [["clk", "Clocks"], ["tmr", "Timers"], ["blk", "Block"], ["sch", "Schedule"]] }];
 // part -> the tool key it came from (use counts, Customize switches, old links); old tool key -> its first part
 const TG_OLD = { qk: "emg", lc: "emg", int: "emg", atz: "emg", med: "emg", clk: "tim", tmr: "tim", blk: "tim", sch: "tim", fu: "calc", wi: "calc", de: "calc", al: "calc", un: "calc", co: "crd", he: "hld", ht: "hld", hs: "hld", cr: "crc", wbx: "wbx", nc: "nck", pr: "prt", tk: "rtk", fp: "rfp" };
 const TG_NEW = { emg: "qk", tim: "clk", calc: "fu", crd: "co", hld: "he", crc: "cr", wbx: "wbx", nck: "nc", prt: "pr", rtk: "tk", rfp: "fp" };
