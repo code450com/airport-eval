@@ -233,6 +233,7 @@ html body #tp-tbr button.tlh{cursor:pointer}.tlh b{font-size:.95rem}.tlw{font-si
 .tlpp .tlp{margin:0 0 6px;font-size:.95rem;line-height:1.6}
 html body #tp-tbr button.tlm{font:inherit;font-weight:700;border:0;border-radius:4px;padding:0 3px;cursor:pointer;min-height:0;height:auto;width:auto;margin:0}.tlm.r{background:#fdecea;color:#a61b1b}.tlm.a{background:#fdf3e6;color:#9a5212}
 html body #tp-tbr button.tldt{font:inherit;font-size:.78rem;font-weight:800;color:#1f6feb;background:none;border:0;padding:0 2px;cursor:pointer;min-height:0;height:auto;width:auto;margin:0}
+.tls.tlsp{display:inline;margin:0}.tlml{font-weight:700;border-radius:4px;padding:1px 3px;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone}.tlml:focus-visible{outline:2px solid #2f6fb5;outline-offset:1px}.tlo{color:inherit}
 .tldb{display:block;background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:8px 10px;margin:4px 0 8px;font-size:.84rem;line-height:1.45}.tldb[hidden]{display:none}.tlok{color:#1f6b45}.tls{display:block;margin:2px 0 4px}
 /* Listen to a trip briefing (Steven picked V1 device voice + P2 Follow along, 2026-12-13) */
 .aup{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f4f8fd;border:1px solid #dbe6f2;border-radius:14px;padding:7px 10px;margin:2px 0 8px}
@@ -4229,6 +4230,7 @@ function pirOf(r) {
   return { raw, at: (typeof r.obsTime === "number" ? r.obsTime * 1000 : new Date(r.obsTime || r.receiptTime).getTime()), lat: +r.lat, lon: +r.lon, fl, ac: r.acType || "", urgent: /^UUA|\bUUA\b/.test(raw) || r.pirepType === "Urgent PIREP", ...k };
 }
 const pirSym = p => (x, y, r) => p.sym === "t" ? `<path d="M${x - r} ${y + r * .7} L${x} ${y - r} L${x + r} ${y + r * .7} Z" fill="${p.i >= 3 ? "#c0392b" : p.i === 2 ? "#d9822b" : p.i === 1 ? "#f0c27f" : "#9aa5b0"}" stroke="#fff"/>` : p.sym === "i" ? `<circle cx="${x}" cy="${y}" r="${r}" fill="${p.i >= 2 ? "#2f6fb8" : "#a9c8ec"}" stroke="#fff"/>` : p.sym === "w" ? `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" fill="#7a1f6c" stroke="#fff"/>` : `<circle cx="${x}" cy="${y}" r="${r * .6}" fill="#9aa5b0"/>`;
+const gaFt = v => +v < 1000 ? +v * 100 : +v; // G-AIRMET levels arrive in hundreds of feet ("090" = 9,000 ft); full feet pass through
 const flTxt = f => f == null ? "alt ?" : f >= 18000 ? "FL" + Math.round(f / 100) : fmt(f) + " ft";
 async function loadPirep(A, sum) {
   const box = () => document.getElementById("pirbox"), c = aptLL(A), ic = icaoOfA(A);
@@ -7755,7 +7757,7 @@ async function routeHazards(R) { if (R.HZ) return R.HZ; const H = [], errs = [],
       const best = {}; L.forEach(g => { const rings = g.coords ? [g.coords.map(c => [+c.lon, +c.lat])] : g.geometry ? hzRings(g.geometry) : []; if (!rings.length || /LINE/i.test(g.geometryType || g.geom || "")) return;
         const vt = g.validTime ? Date.parse(g.validTime) : null, q = polyToRoute(rings, pts, step); if (q.d > lim) return; const tAt = +R.at(q.at); if (vt != null && Math.abs(vt - tAt) > 2.5 * 36e5) return;
         const key = `${g.product}|${g.hazard}|${g.tag || ""}`; if (!best[key] || Math.abs(vt - tAt) < Math.abs(best[key].vt - tAt)) best[key] = { g, rings, q, vt }; });
-      Object.values(best).forEach(({ g, rings, q, vt }) => H.push({ k: "gair", lv: "a", t: `G-AIRMET ${String(g.product || "").charAt(0) + String(g.product || "").slice(1).toLowerCase()} · ${String(g.hazard || "").replace(/_/g, " ")}`, d: q.d, at: q.at, sub: [g.base != null || g.top != null ? `${isFinite(+g.base) && g.base !== "" ? flTxt(+g.base) : String(g.base || "SFC")}–${isFinite(+g.top) && g.top !== "" ? flTxt(+g.top) : String(g.top || "?")}` : "", g.due_to || "", vt ? "valid " + hhmm(new Date(vt)) : ""].filter(Boolean).join(" · "), rings })); } catch (e) { errs.push("G-AIRMETs"); }
+      Object.values(best).forEach(({ g, rings, q, vt }) => H.push({ k: "gair", lv: "a", t: `G-AIRMET ${String(g.product || "").charAt(0) + String(g.product || "").slice(1).toLowerCase()} · ${String(g.hazard || "").replace(/_/g, " ")}`, d: q.d, at: q.at, sub: [g.base != null || g.top != null ? `${isFinite(+g.base) && g.base !== "" ? (+g.base ? flTxt(gaFt(g.base)) : "SFC") : String(g.base || "SFC")}–${isFinite(+g.top) && g.top !== "" ? flTxt(gaFt(g.top)) : String(g.top || "?")}` : "", g.due_to || "", vt ? "valid " + hhmm(new Date(vt)) : ""].filter(Boolean).join(" · "), rings })); } catch (e) { errs.push("G-AIRMETs"); }
     try { const la = R.pts.map(p => p[0]), lo = R.pts.map(p => p[1]), b = [Math.min(...la) - 1, Math.min(...lo) - 1.3, Math.max(...la) + 1, Math.max(...lo) + 1.3];
       if (b[2] - b[0] <= 40 && b[3] - b[1] <= 40) { const J = await helper(`/pireps?bbox=${b.map(v => v.toFixed(1)).join(",")}`); (Array.isArray(J) ? J : []).map(pirOf).forEach(p => { if (!isFinite(p.lat) || p.s == null || p.s < 2) return;
         const x = rXt(R, [p.lat, p.lon]); if (x.off > lim) return; H.push({ k: "pir", lv: p.s >= 3 ? "r" : "a", t: `PIREP · ${p.t}`, d: x.off, at: x.along, sub: `${flTxt(p.fl)} · ${p.ac || "type ?"} · ${hhmm(new Date(p.at))}`, pt: [p.lat, p.lon], txt: p.raw }); }); } } catch (e) { errs.push("PIREPs"); }
@@ -8512,7 +8514,7 @@ async function gairLayer(c) { const J = await helper("/gairmet"), L0 = Array.isA
   times.forEach(t => { if (Math.abs(Date.parse(t) - want) < Math.abs(Date.parse(pick) - want)) pick = t; });
   const G = L.layerGroup(); G.times = times; G.pick = pick;
   L0.filter(g => !pick || g.validTime === pick).forEach(g => { const rings = g.coords ? [g.coords.map(q => [+q.lon, +q.lat])] : g.geometry ? hzRings(g.geometry) : []; const col = GAC[g.hazard] || "#5b6b7a";
-    const pop = `<b>G-AIRMET ${esc(String(g.product || ""))} · ${esc(String(g.hazard || "").replace(/_/g, " "))}</b><br>${g.base != null || g.top != null ? `${esc(String(g.base ?? "SFC"))}–${esc(String(g.top ?? "?"))} · ` : ""}${esc(g.due_to || "")}<br>valid ${pick ? hhmm(new Date(pick)) : ""}`;
+    const pop = `<b>G-AIRMET ${esc(String(g.product || ""))} · ${esc(String(g.hazard || "").replace(/_/g, " "))}</b><br>${g.base != null || g.top != null ? `${esc(isFinite(+g.base) && g.base !== "" && g.base != null ? (+g.base ? flTxt(gaFt(g.base)) : "SFC") : String(g.base ?? "SFC"))}–${esc(isFinite(+g.top) && g.top !== "" && g.top != null ? flTxt(gaFt(g.top)) : String(g.top ?? "?"))} · ` : ""}${esc(g.due_to || "")}<br>valid ${pick ? hhmm(new Date(pick)) : ""}`;
     rings.forEach(r => { if (r.length < 2) return; const ln = /LINE/i.test(g.geometryType || ""), sh = (ln ? L.polyline(toLL(r), { color: col, weight: 2, dashArray: "4 4" }) : L.polygon(toLL(r), { color: col, weight: 1.5, fillOpacity: .12 })).bindPopup(pop).addTo(G);
       const lvl = g.level ?? g.fzlbase ?? (ln ? g.base : null); if (ln && /FZLVL/.test(g.hazard || "") && lvl != null) sh.bindTooltip(`0°C ${/^\d+$/.test(String(lvl)) ? "FL" + String(lvl).padStart(3, "0") : esc(String(lvl))}`, { permanent: true, direction: "center", className: "lfl-lbl" }); }); });
   return G; }
@@ -12184,18 +12186,73 @@ async function tlIssue(kind, name, at, still) { if (TLV.busy) return; TLV.busy =
 function tbrCountTL() { const el = inp("tbr"), T = tlGet(); if (!el || !T || !T.L.length) return; const it = T.L[T.L.length - 1].it, c = Object.values(it).map(x => x[0]), r = c.filter(x => x === "r").length, a = c.filter(x => x === "a").length;
   el.dataset.cnt = [r && `${r} red`, a && `${a} amber`].filter(Boolean).join(" · "); const bc = document.querySelector("#tp-tabs .tpbrc"); if (bc) bc.textContent = el.dataset.cnt; const q = el.querySelector(".tqcnt"); if (q) q.textContent = el.dataset.cnt || "Nothing flagged"; }
 // one briefing written out: a paragraph per phase, red and amber first, the rest named in one line
+// ---- Prose briefing (Steven picked "Standard" from mockups/prose-briefing-sav.html, 2026-12-13: dispatcher wording, local times only, no Zulu) ----
+// Each flagged item becomes a sentence built from the tile's own status line (B.it[id] = [color, status]) with fixed templates, so saved briefings
+// read the same way. Nothing is added that the tile didn't say; anything a template can't read falls back to "Title: status."
+const tlPN = id => { const n = auApt(id); return n || id || ""; };
+const tlTz = id => { try { const l = lidOf(id), x = X(l); return x && x.tz ? tzP(x.tz) : null; } catch (e) { return null; } };
+const tlLT = (id, t) => { if (!t) return ""; const tz = tlTz(id); try { return new Date(t).toLocaleTimeString("en-US", { timeZone: tz || undefined, hour: "numeric", minute: "2-digit" }) + (tz ? " local" : ""); } catch (e) { return new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); } };
+const tlDay = (id, t, from) => { const tz = tlTz(id) || undefined, f = d => new Date(d).toLocaleDateString("en-US", { timeZone: tz }), a = f(t), b = f(from), c = f(from + 864e5);
+  return a === b ? (+new Date(t).toLocaleString("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }) >= 17 ? "tonight" : "today") : a === c ? "tomorrow" : "on " + new Date(t).toLocaleDateString("en-US", { timeZone: tz, weekday: "long" }); };
+const tlCap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+const tlLow = s => String(s).replace(/\b([A-Z][a-z]+)\b/g, w => w.toLowerCase());
+const tlMi = s => String(s).replace(/\s*SM\b/g, " miles").replace(/\b1 miles\b/, "1 mile").replace(/(\d)\+ miles/, "more than $1 miles");
+function tlWind(w) { const m = /^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT$/.exec(w); if (!m) return w; if (+m[2] === 0) return "wind calm"; return `wind ${m[1] === "VRB" ? "variable" : m[1]} at ${+m[2]}${m[3] ? `, gusting ${+m[3]}` : ""}`; }
+function tlSky(c) { const m = /^(FEW|SCT|BKN|OVC|VV)(\d{3})$/.exec(c); if (c === "CLR") return "sky clear"; if (!m) return c; return `${{ FEW: "a few clouds at", SCT: "scattered at", BKN: "broken at", OVC: "overcast at", VV: "vertical visibility" }[m[1]]} ${fmt(+m[2] * 100)}`; }
+// [lead, rest]: lead is the tappable, colored phrase; rest finishes the sentence
+function tlSen(id, role, s) { const k = id.replace(/2$/, ""), P = s.split(" · "), nm = tlPN(TR[role] || ""), arr = role === "dest";
+  switch (k) {
+    case "wx": { if (/^No report/.test(s)) return ["No weather report", ` near ${nm}.`]; const w = P.find(x => /KT$/.test(x)), v = P.find(x => /SM\b/.test(x)), c = P.find(x => /^(FEW|SCT|BKN|OVC|VV)\d{3}$|^CLR$/.test(x)), vr = P.find(x => /^VREF/.test(x));
+      return [`Weather at ${nm}`, `: ${[w && tlWind(w), v && tlMi(v), c && tlSky(c)].filter(Boolean).join(", ")}${vr ? `; add ${vr.replace(/\D/g, "")} knots to VREF` : ""}.`]; }
+    case "ntm": { const m = /^(\d+) NOTAMs? · (\d+) folded$/.exec(s) || /^(\d+) NOTAMs?$/.exec(s); if (m) return [`${tlCap(+m[1] === 1 ? "one NOTAM applies" : m[1] + " NOTAMs apply")} to you`, ` at ${nm}${m[2] ? `; ${m[2]} more are folded away as not mattering to a large jet` : ""}. Read ${+m[1] === 1 ? "it" : "them"} before you go.`];
+      if (/^NOTAMs not loaded/.test(s)) return [`NOTAMs didn't load`, ` for ${nm}. Check them before you go.`]; return [`A NOTAM at ${nm} may stop you`, `: ${s.replace(/\s*\((at your \w+)\)$/, ", $1")}.`]; }
+    case "tx": { const r = P.find(x => /^RWY /.test(x)), h = P.find(x => /hot spot/.test(x)), t = P.filter(x => x !== r && x !== h);
+      const L = [r ? (/in use/.test(r) ? `runway ${r.replace(/^RWY (\S+).*/, "$1")} is in use` : `the wind favors runway ${r.replace(/^RWY (\S+).*/, "$1")}`) : "", h ? `there ${/^1 /.test(h) ? "is 1 hot spot" : "are " + h} on the field` : "", ...t.map(x => /^No taxiway closures$/i.test(x) ? "no taxiways are closed" : /^No D-ATIS or NOTAM feed$/i.test(x) ? "taxiway closures can't be checked (no D-ATIS or NOTAM feed)" : tlLow(x))].filter(Boolean);
+      return [`Taxi at ${nm}`, `: ${L.join(", ").replace(/, ([^,]*)$/, " and $1")}.`]; }
+    case "hs": return [`${nm} has ${s}`, `; brief them before you taxi.`];
+    case "noi": { const L = P.map(x => /^(\d+) remarks?$/.test(x) ? `${x.replace(" remark", " noise remark")}` : /^PPR$/i.test(x) ? "needs PPR" : /curfew/i.test(x) ? "has a curfew" : tlLow(x)); return [`${nm} noise abatement`, `: ${L.join(", ").replace(/, ([^,]*)$/, " and $1")}. Read the remarks in the tile.`]; }
+    case "obs": { const o = /^ODP · Rwy (\S+): ([\d,]+) ft\/NM( \+)?$/.exec(s); if (o) return [`${arr ? nm + " runway" : "Runway"} ${o[1]} has an obstacle departure procedure`, `: plan on ${o[2]} feet per nautical mile${o[3] ? " or more" : ""} on the climb${arr ? " when you leave" : ""}.`]; break; }
+    case "tal": { const n = /^Needed · (\S+) ([\d,]+) NM$/.exec(s); if (n) return [`You need a takeoff alternate`, `; the nearest that meets minimums is ${n[1]}, ${n[2]} NM.`];
+      if (/^Needed · none meets/.test(s)) return [`You need a takeoff alternate`, `, and none within range meets the minimums.`]; const t = /^TEMPO below mins · (.+)$/.exec(s); if (t) return [`A TEMPO at ${nm} goes below takeoff minimums`, t[1] === "none meets" ? `, and no takeoff alternate within range meets the minimums.` : `; ${t[1]} works as a takeoff alternate.`]; break; }
+    case "fal": { const q = P[0] === "Required" ? "An alternate is required" : P[0] === "Not required" ? "No alternate is required" : "The alternate isn't checked yet", r = P.slice(1).join(" · ");
+      return [q, r ? (/none meets/.test(r) ? `, and none nearby meets alternate minimums.` : /^nearest that meets (\S+) ([\d,]+) NM$/.test(r) ? r.replace(/^nearest that meets (\S+) ([\d,]+) NM$/, "; the nearest that meets alternate minimums is $1, $2 NM.") : / below minimums$/.test(r) ? `, and ${r.replace(/ below minimums$/, "")} is below alternate minimums at your arrival.` : / meets$/.test(r) ? `; ${r.replace(/ meets$/, "")} meets alternate minimums.` : `: ${r}.`) : "."]; }
+    case "rfp": { const fl = P.find(x => /^FL|ft$/.test(x)); return [`${fl || "Your altitude"} is the wrong way`, ` for your direction of flight (${P.filter(x => x !== fl && !/NM$/.test(x)).join(", ") || "check the course"}).`]; }
+    case "tb": { const m = /^(\d+) · (.+)$/.exec(s); if (m) { const Q = m[2].split(" · "); return [`Expect turbulence along the route`, `: ${m[1]} report${+m[1] === 1 ? "" : "s"} and advisories, including ${Q[0]}${Q[1] ? ` (${Q.slice(1).join(", ").replace(/^TURB-LO/, "low level").replace(/^TURB-HI/, "high level").replace(/SFC–/, "surface to ")})` : ""}.`]; } break; }
+    case "pir": { const m = /^(\d+) PIREPs? · worst (.+)$/.exec(s); if (m) return [`${m[1]} pilot report${+m[1] === 1 ? "" : "s"} near the route`, `; the worst is ${m[2]}.`]; break; }
+    case "dv": { if (/^None within/.test(s)) return [`No divert airports`, ` ${s.replace(/^None /, "")} of the route.`]; const m = /^(\d+) within ([\d,]+) NM · (.+?)(?: · (\d+) low now)?$/.exec(s);
+      if (m) return [`Only ${m[1]} divert airport${+m[1] === 1 ? "" : "s"} within ${m[2]} NM of the route`, `: ${m[3].replace(" …", "").split(" ").join(", ").replace(/, ([^,]*)$/, " and $1")}${/ …/.test(m[3]) ? " and more" : ""}${m[4] ? `; ${m[4]} ${+m[4] === 1 ? "has" : "have"} low weather now` : ""}.`]; break; }
+    case "rala": { const t = s.replace(/ …$/, "").replace(/BORDER · eAPIS \+ customs/g, "a border crossing (eAPIS and customs)").replace(/NO SUITABLE AIRPORT (\d+) MIN/g, "no suitable airport for $1 minutes").replace(/\b([A-Z][A-Z ]+?) · (\d+)\b/g, (m, a, n) => `${n} ${a.toLowerCase()} alert${+n === 1 ? "" : "s"}`).split(" · ").map(x => /^[A-Z ]+$/.test(x) ? x.toLowerCase() : x);
+      return [`Route alerts`, `: ${t.join(", ").replace(/, ([^,]*)$/, " and $1")}${/ …$/.test(s) ? ", and more" : ""}.`]; }
+  }
+  return [null, null]; }
+// what a phase opens with, worded for when the briefing is issued
+function tlOpen(B, ph, it) { const dep = TR.dep, dest = TR.dest, etd = RT && RT.etd ? +RT.etd : null, eta = RT && RT.eta ? +RT.eta : null, at = B.at || B.iss || Date.now();
+  const x = tlCur().find(y => y.k === B.k), m = x ? (x.r === "eta" ? 1 : x.m) : null, ph2 = B.k === "day" || (m != null && m <= -240) ? "day" : B.k === "t2" || (m != null && m < -30) ? "t2" : B.k === "air" || (m != null && m <= 0) ? "air" : "init";
+  const wx = it[ph === "dest" ? "wx2" : "wx"], tx = it[ph === "dest" ? "tx2" : "tx"], rw = tx && /RWY (\S+) (in use|favored by wind)/.exec(tx[1] || ""), calm = wx && wx[0] === "g";
+  const tail = [calm ? "The weather is no factor" : "", rw ? (rw[2] === "in use" ? `runway ${rw[1]} is in use` : `the wind favors runway ${rw[1]}`) : ""].filter(Boolean);
+  const tl = tail.length ? " " + tlCap(tail.join(" and ")) + "." : "";
+  if (ph === "dep") { if (!etd) return `You leave ${tlPN(dep)} for ${tlPN(dest)}${RT ? `, ${fmt(Math.round(RT.dist))} NM` : ""}.${tl}`;
+    const lt = tlLT(dep, etd); if (ph2 === "t2") { const h = Math.round((etd - at) / 36e5 * 2) / 2; return `You leave ${tlPN(dep)} in ${h >= 1 ? (h === 1 ? "an hour" : `${String(h).replace(".5", " and a half")} hours`) : `${Math.max(5, Math.round((etd - at) / 6e4))} minutes`}, at ${lt}.${tl}`; }
+    if (ph2 === "air") return `Departing ${tlPN(dep)} at ${lt}.${tl}`;
+    return `${tlCap(tlDay(dep, etd, at))} you leave ${tlPN(dep)} at ${lt} for ${tlPN(dest)}${RT ? `, ${fmt(Math.round(RT.dist))} NM` : ""}.${tl}`; }
+  if (ph === "dest") return eta ? `You arrive at ${tlPN(dest)} about ${tlLT(dest, eta)}.${tl}` : tl.trim();
+  return ""; }
 function tlBody(B, prev, live) { const EN = B.en || B.k === "enr", PH = EN ? ["rt", "dest", "dep"] : ["dep", "rt", "dest"], foc = tlFocus(B.k), rk = { r: 0, a: 1, n: 2, g: 3 };
-  const head = { dep: `Departure · ${esc(TR.dep)}${RT ? " " + esc(hhmm(RT.etd)) : ""}`, rt: `Route${RT ? " · " + esc(fmt(Math.round(RT.dist))) + " NM" : ""}`, dest: `Arrival · ${esc(TR.dest)}${RT && RT.eta ? " " + esc(hhmm(RT.eta)) : ""}` };
+  const head = { dep: `Departure · ${esc(TR.dep)}${RT && RT.etd ? " " + esc(tlLT(TR.dep, +RT.etd).replace(" local", "")) : ""}`, rt: `Route${RT ? " · " + esc(fmt(Math.round(RT.dist))) + " NM" : ""}`, dest: `Arrival · ${esc(TR.dest)}${RT && RT.eta ? " " + esc(tlLT(TR.dest, +RT.eta).replace(" local", "")) : ""}` };
+  const ALL = TBR.flatMap(x => x[2].map(i => [i[0], x[0], i[1]])), word = c => c === "r" ? "red" : c === "a" ? "amber" : c === "g" ? "clear" : "not loaded";
+  const sent = (id, ph, t, s) => { const [l, r] = tlSen(id, ph, String(s || "")); return l ? [l, r] : [t, `: ${String(s || "").replace(/ · /g, ", ").replace(/[.…\s]+$/, "")}.`]; };
   let chg = "";
-  if (prev) { const L = []; Object.entries(B.it).forEach(([id, [c, s]]) => { const p = prev.it[id], t = TBR.flatMap(x => x[2].map(i => [i[0], x[0], i[1]])).find(x => x[0] === id); if (!p || !t || (p[0] === c && p[1] === s)) return;
-      L.push(`<li><i class="d ${c}"></i><b>${esc((t[1] === "dep" ? TR.dep : t[1] === "dest" ? TR.dest : "Route") + " " + t[2].toLowerCase())}</b>: ${esc(s)}${p[0] !== c ? ` <span class="meta">(was ${p[0] === "r" ? "red" : p[0] === "a" ? "amber" : p[0] === "g" ? "clear" : "not loaded"})</span>` : ""}</li>`); });
-    chg = `<div class="tlchg"><b>CHANGED SINCE ${esc(prev.n.toUpperCase())}</b>${L.length ? `<ul>${L.join("")}</ul>` : `<div class="meta">Nothing changed.</div>`}</div>`; }
+  if (prev) { const L = []; Object.entries(B.it).forEach(([id, [c, s]]) => { const p = prev.it[id], t = ALL.find(x => x[0] === id); if (!p || !t || (p[0] === c && p[1] === s)) return;
+      const [l, r] = c === "g" ? [`${t[1] === "rt" ? "Route" : tlPN(TR[t[1]])} ${tlLow(t[2])}`, " is now clear."] : sent(id, t[1], t[2], s);
+      L.push(`<li><i class="d ${c}"></i>${esc(l + r)}${p[0] !== c ? ` <span class="meta">(was ${word(p[0])})</span>` : ""}</li>`); });
+    chg = `<div class="tlchg"><b>SINCE ${esc(prev.n.toUpperCase())}</b>${L.length ? `<ul>${L.join("")}</ul>` : `<div class="meta">Nothing has changed.</div>`}</div>`; }
   const paras = PH.map(ph => { const L = TBR.find(x => x[0] === ph)[2].map(it => ({ id: it[0], t: it[1], k: it[2], c: (B.it[it[0]] || ["n", ""])[0], s: (B.it[it[0]] || ["n", ""])[1] }));
     if (EN && ph === "dep") return `<h4>${head[ph]}</h4><p class="meta">Departure done.</p>`;
-    const fl = L.filter(x => x.c === "r" || x.c === "a").sort((a, b) => (rk[a.c] - rk[b.c]) || ((foc.indexOf(a.id) + 1 || 99) - (foc.indexOf(b.id) + 1 || 99)));
-    const ok = L.filter(x => x.c === "g").map(x => x.t), nl = L.filter(x => x.c === "n").map(x => x.t);
-    const sen = fl.map(x => { const m = live && live[x.id] && live[x.id].m; return `<span class="tls"><button type="button" class="tlm ${x.c}" data-op="${ph}:${x.k}">${esc(x.t)}</button> ${esc(String(x.s).replace(/[.…\s]+$/, ""))}.${m ? ` <button type="button" class="tldt" data-tld="${x.id}" aria-expanded="false">Details</button><div class="tldb" data-tlb="${x.id}" hidden>${m}<button type="button" class="tqo" data-op="${ph}:${x.k}">Open the full tile ›</button></div>` : ""}</span>`; }).join(" ");
-    return `<h4>${head[ph]}</h4><div class="tlp">${sen || `<span class="tlok">Nothing flagged.</span>`}${ok.length ? ` <span class="tlok">Clear: ${esc(ok.join(", "))}.</span>` : ""}${nl.length ? ` <span class="meta">Not loaded: ${esc(nl.join(", "))}.</span>` : ""}</div>`; }).join("");
+    let fl = L.filter(x => x.c === "r" || x.c === "a").sort((a, b) => (rk[a.c] - rk[b.c]) || ((foc.indexOf(a.id) + 1 || 99) - (foc.indexOf(b.id) + 1 || 99)));
+    const txH = fl.some(x => /^tx2?$/.test(x.id) && /hot spot/.test(x.s)); if (txH) fl = fl.filter(x => !/^hs2?$/.test(x.id)); // one sentence for the hot spots
+    const ok = L.filter(x => x.c === "g").map(x => tlLow(x.t)), nl = L.filter(x => x.c === "n").map(x => tlLow(x.t)), op = tlOpen(B, ph, B.it);
+    const sen = fl.map(x => { const m = live && live[x.id] && live[x.id].m, [l, r] = sent(x.id, ph, x.t, x.s); return `<span class="tls tlsp"><span class="tlm tlml ${x.c}" role="button" tabindex="0" data-op="${ph}:${x.k}">${esc(l)}</span>${esc(r)}${m ? ` <button type="button" class="tldt" data-tld="${x.id}" aria-expanded="false">Details</button><div class="tldb" data-tlb="${x.id}" hidden>${m}<button type="button" class="tqo" data-op="${ph}:${x.k}">Open the full tile ›</button></div>` : ""}</span>`; }).join(" ");
+    return `<h4>${head[ph]}</h4><div class="tlp">${op ? `<span class="tlo">${esc(op)}</span> ` : ""}${sen || (op || ok.length ? "" : `<span class="tlok">Nothing flagged.</span>`)}${ok.length ? ` <span class="tlok">${fl.length ? "Clear" : "Nothing flagged. Clear"}: ${esc(ok.join(", ").replace(/, ([^,]*)$/, ok.length > 2 ? ", and $1" : " and $1"))}.</span>` : ""}${nl.length ? ` <span class="meta">Didn't load: ${esc(nl.join(", "))}.</span>` : ""}</div>`; }).join("");
   return auBar(B) + chg + `<div class="tlpp">${paras}</div>`; }
 // ---- Listen to a briefing (Steven picked V1 device voice + P2 Follow along from mockups/audio-briefing-player.html, 2026-12-13) ----
 // The browser's own speech (Web Speech API): free, offline, nothing to download. Reads the briefing on screen one sentence at a time
@@ -12252,16 +12309,16 @@ function auEar(t) {
    .replace(/\b(\d{1,2})([LRC])\b/g, (m, a, b) => auDigs(a) + ({ L: " left", R: " right", C: " center" })[b])
    .replace(/\b([A-Z0-9]{3})\b/g, (m, a) => /^[A-Z]\d|^\d[A-Z]|^[A-Z]{2}\d$/.test(a) ? (auApt(a) || a.split("").map(x => AU_NATO[x] || AU_DIG[+x]).join(" ")) : (/^[A-Z]{3}$/.test(a) && [TR.dep, TR.dest, TR.alt, TR.alt2, TR.tal].includes(a) && auApt(a)) || m);
   return t.replace(/;\s*/g, ". ").replace(/\s+/g, " ").replace(/,(\s*,)+/g, ",").replace(/,\s*([.;:!?)]|$)/g, "$1").replace(/(^|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase()).trim(); }
-window.auEar = auEar; // for checks from the console
+window.auEar = auEar; window.tlSen = tlSen; // for checks from the console
 // the bar at the top of a briefing; it reads the briefing it sits on, from the page itself
 function auBar(B) { if (!AU_SS) return ""; const k = "b" + (B.iss || B.at || 0);
   Promise.resolve().then(auDraw);
   return `<div class="aup" data-aup="${esc(k)}" data-n="${esc(B.n || "Briefing")}" data-iss="${esc(String(B.iss || ""))}" data-sum="${esc(tlSum(B))}"><button type="button" class="aub" data-au="prev" aria-label="Previous sentence">${AU_IC.prev}</button><button type="button" class="aub pl" data-au="play" aria-label="Listen to this briefing">${AU_IC.play}</button><button type="button" class="aub" data-au="next" aria-label="Next sentence">${AU_IC.next}</button><button type="button" class="aur" data-au="rate" aria-label="Speed">${AU.rate}×</button><span class="aut">Listen</span><span class="aupg"><i></i></span><span class="auw"><span class="auc"></span><select data-au="voice" aria-label="Voice" hidden></select></span></div>`; }
 function auUnits(box) { const bar = box.querySelector("[data-aup]"), L = [], top = auApt(TR.dep) || TR.dep, to = auApt(TR.dest) || TR.dest, iss = +bar.dataset.iss;
-  L.push({ el: null, sec: "sum", t: `Trip briefing, ${top || ""} to ${to || ""}. ${bar.dataset.n}${iss ? ", issued " + auDigs(hhmmZ(iss).replace(/\D/g, "").slice(-4)) + " Zulu" : ""}. ` + auEar(bar.dataset.sum) });
-  let sec = "sum"; box.querySelectorAll(".tlchg > b, .tlchg li, .tlchg > .meta, .tlpp h4, .tlpp .tls, .tlpp .tlp > .tlok, .tlpp .tlp > .meta, .tlpp > p.meta").forEach(el => {
-    if (el.closest(".tldb")) return; const c = el.cloneNode(true); c.querySelectorAll(".tldt,.tldb,svg").forEach(x => x.remove()); const m = c.querySelector(".tlm"); if (m) m.textContent = m.textContent.trim() + ":"; let s = c.textContent.replace(/\s+/g, " ").trim(); if (!s) return;
-    if (el.closest(".tlchg")) { sec = "chg"; if (el.tagName === "B") s = s.charAt(0) + s.slice(1).toLowerCase() + "."; }
+  L.push({ el: null, sec: "sum", t: `Trip briefing, ${top || ""} to ${to || ""}. ${bar.dataset.n}${iss ? ", issued " + new Date(iss).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : ""}. ` + auEar(bar.dataset.sum) });
+  let sec = "sum"; box.querySelectorAll(".tlchg > b, .tlchg li, .tlchg > .meta, .tlpp h4, .tlpp .tlo, .tlpp .tls, .tlpp .tlp > .tlok, .tlpp .tlp > .meta, .tlpp > p.meta").forEach(el => {
+    if (el.closest(".tldb")) return; const c = el.cloneNode(true); c.querySelectorAll(".tldt,.tldb,svg").forEach(x => x.remove()); const m = c.querySelector(".tlm"); if (m && !el.classList.contains("tlsp")) m.textContent = m.textContent.trim() + ":"; let s = c.textContent.replace(/\s+/g, " ").trim(); if (!s) return;
+    if (el.closest(".tlchg")) { sec = "chg"; if (el.tagName === "B") s = s.charAt(0) + s.slice(1).toLowerCase() + ":"; }
     else if (el.tagName === "H4") { sec = "h" + L.length; s = s.replace(/^(\w+) · ([A-Z0-9]{3,4})\b ?/, (m, a, b) => a + ", " + b + ", ") + "."; }
     el.classList.add("aus"); L.push({ el, sec, t: auEar(s), h: el.tagName === "H4" ? el.textContent.split("·")[0].trim() : "" }); });
   L.push({ el: null, sec: "end", t: "End of briefing. Planning aid only. Verify with official sources." }); return L; }
@@ -12303,9 +12360,10 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-au]"
     else if (a === "sec") { if (!me) { AU_SS.cancel(); AU.key = bar.dataset.aup; AU.box = bar.parentElement; AU.L = auUnits(AU.box); } const j = AU.L.findIndex(x => x.sec === b.dataset.s); auPlay(bar, j < 0 ? 0 : j); }
     return; }
   // while listening, a tap on a sentence's text (not its buttons) reads from there
-  const s = e.target.closest(".aus"); if (s && AU.key && (AU.on || AU.i) && !e.target.closest("button,a,.tldb") && AU.box && AU.box.contains(s)) { const j = AU.L.findIndex(x => x.el === s); if (j >= 0) { const bar2 = AU.box.querySelector("[data-aup]"); if (bar2) auPlay(bar2, j); } } }, true);
+  const s = e.target.closest(".aus"); if (s && AU.key && (AU.on || AU.i) && !e.target.closest("button,a,.tldb,.tlml") && AU.box && AU.box.contains(s)) { const j = AU.L.findIndex(x => x.el === s); if (j >= 0) { const bar2 = AU.box.querySelector("[data-aup]"); if (bar2) auPlay(bar2, j); } } }, true);
 document.addEventListener("change", e => { const s = e.target.closest('[data-au="voice"]'); if (!s) return; AU.voice = AU.V[+s.value] || AU.voice; try { localStorage.setItem("audVoice2", AU.voice.name); } catch (x) {} if (AU.on) auSay(); else auDraw(); });
 // iPhone stops speech when the screen locks or you switch apps: show it as paused, and Play picks up at that sentence
+document.addEventListener("keydown", e => { const t = e.target.closest && e.target.closest(".tlml"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); t.click(); } });
 document.addEventListener("visibilitychange", () => { if (document.hidden && AU.on) { AU.on = false; AU.tok++; auDraw(); } });
 function tlSum(B) { const all = TBR.flatMap(([ph, , L]) => L.map(it => [it, ph])), fl = all.filter(([it]) => B.it[it[0]] && /[ra]/.test(B.it[it[0]][0])).sort((a, b) => (B.it[a[0][0]][0] > B.it[b[0][0]][0] ? -1 : 1));
   const r = fl.filter(([it]) => B.it[it[0]][0] === "r").length, a = fl.length - r;
@@ -12928,7 +12986,7 @@ CFG_SECTIONS.push({ id: "clr", title: "Clear my data on this device", grp: "you"
       else if (a === "go") { bx.querySelectorAll("button").forEach(x => x.disabled = true); m.textContent = "Clearing…"; await clrAll(); } }); } });
 document.head.insertAdjacentHTML("beforeend", `<style id="clrcss">.cfgr.clru{display:block;border:0;padding:0}.clrh{font-size:.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6876;margin:16px 0 6px}.clrs{margin-top:6px}.clrr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f4}.clrr span{display:grid;gap:2px;font-size:.8438rem}.clrr small{color:#6b7784;font-size:.75rem}.clrsm{min-height:38px;padding:6px 12px;flex:none}.clrlk{font:inherit;font-weight:700;color:var(--navy);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}.clrl{margin:4px 0 12px;padding-left:20px;font-size:.8125rem;line-height:1.5}.clrb{font:inherit;font-weight:800;font-size:.8438rem;color:#b3261e;background:#fff;border:1.5px solid #b3261e;border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}.clrb:hover{background:#fdf1f0}.clrgo{color:#fff;background:#b3261e}.clrgo:hover{background:#951f19}.clrno{color:var(--navy);border-color:#c3cbd3}.clrno:hover{background:#f7f9fb}.clrb:disabled{opacity:.45;cursor:default}.clrb:disabled:hover{background:#fff}.clrc{border:1.5px solid #e9b4b0;background:#fdf6f5;border-radius:10px;padding:10px 12px;animation:clrin .18s ease-out}.clrc p{margin:0 0 8px;font-size:.8125rem;line-height:1.45}.clrw{color:#7a1f18}.clrbr{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.clrm{margin-top:8px}@keyframes clrin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.clrc{animation:none}}</style>`);
 
-inp("tbr").addEventListener("click", e => { const b = e.target.closest("button"); const el = inp("tbr"); if (!b) return;
+inp("tbr").addEventListener("click", e => { const b = e.target.closest("button, .tlml"); const el = inp("tbr"); if (!b) return;
   if (b.dataset.tb) { e.preventDefault(); if (b.dataset.tb === "print") { tripBrief(); return; } if (b.dataset.tb === "hide") { try { localStorage.setItem("tbrHide", "1"); } catch (x) {} tbrShow(); tabsDraw(); return; }
     if (b.dataset.tb === "gen") { tlIssue("up", "Update"); return; } if (b.dataset.tb === "sch") { tlSchToggle(); return; } if (b.dataset.tb === "start") { tlStart(); return; } if (b.dataset.tb === "startnew") { TLV.edit = ""; tlStart(); return; } return; }
   if (b.closest(".tlsch")) { tlSchClick(b); return; }
