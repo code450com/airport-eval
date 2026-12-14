@@ -7336,7 +7336,24 @@ html body #tpw .tqpass>#tp-opt input,html body #tpw .tqpass>#tp-opt select,html 
 html body #tpw .tqpass>#tp-opt .tpnw::after{display:none}html body #tpw .tqpass #tp-dep,html body #tpw .tqpass #tp-dest,html body #tpw .tqpass #tp-alt,html body #tpw .tqpass #tp-alt2{padding-right:16px!important}html body #tpw .tqpass>#tp-opt #tp-fl{font-size:.875rem!important;padding:0 4px 0 8px!important}
 html body #tpw .tqpass>#tp-opt .tpseg button{padding:0 2px!important;font-size:.8125rem!important}
 }
-@media (max-width:600px){.tprl{display:none!important}}
+.tprl .rlsep{display:none}
+/* iPhone route (Steven 2026-12-14, picked R3): one swipeable row of leg chips under the tab pills, Map first; enroute shows as "Enroute · N fixes" */
+@media (max-width:600px){
+html body #tpw .tprl{display:block;margin:10px 0 2px;padding:0;background:none;border-radius:0}
+html body #tpw .tprl[hidden]{display:none}
+html body #tpw .tprl .rlk{display:none}
+html body #tpw .tprl .rlrow{display:flex;align-items:center;gap:8px}
+html body #tpw .tprl .rlcp{order:-1;flex:none;display:inline-flex;align-items:center;gap:4px;width:auto;height:auto;min-height:0;margin:0;padding:9px 12px;border-radius:999px;background:#14324f;color:#fff;font-size:.75rem}
+html body #tpw .tprl .rlcp.on{background:#2a4d70}
+html body #tpw .tprl .rltx{flex:1;min-width:0;display:flex;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:3px 28px 3px 2px;margin:-3px 0;font-size:.8125rem;line-height:1;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+html body #tpw .tprl .rltx::-webkit-scrollbar{display:none}
+html body #tpw .tprl .rlsep{display:inline;flex:none;color:#a3adb8;font-style:normal;font-weight:800;margin:0 3px}
+html body #tpw .tprl .rls{display:inline-flex;flex:none;align-items:center;width:auto;height:auto;min-height:0;margin:0;padding:9px 12px;border:0;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(20,50,79,.12);white-space:nowrap;overflow-wrap:normal}
+html body #tpw .tprl .rls.on{background:#e3ecf7;box-shadow:0 0 0 2px #c9d9ec}
+html body #tpw .tprl .rl-en[data-sh]{font-size:0}
+html body #tpw .tprl .rl-en[data-sh]::after{content:attr(data-sh);font-size:.8125rem}
+html body #tpw .tprl:has(.rlp:not([hidden])),html body #tpw .tprl:has(.rlmw:not([hidden])){z-index:60}
+}
 /* Flipboard pass (Steven 2026-12-14, picked F2 + S2 + V3): airport codes at the card's value size with tags under the field; route codes and stub numbers as flap tiles that flip when they change (never on load) */
 @media (min-width:601px){
 html body #tpw .tqpass>.tpbar label>.tplt,html body #tpw .tqpass>.tpbar label>.tplh{grid-column:1/-1!important;grid-row:1!important;margin-right:0!important}
@@ -11130,12 +11147,13 @@ function rrPasteAct(e, a) {
 // Full route line under the trip tabs (Steven 2026-12-14, picked R1 + E2): KFNL/33 SID.TRANS enroute TRANS.STAR approach KTEB/06; tap a leg to change it in place
 function rlTxt(R) { const L = LR.cur, en = L && L.body && L.body.length ? L.body.join(" ") : "DCT", apN = R.ap ? ((R.aps.find(a => a.id === R.ap) || {}).n || R.ap).replace(/ RWY /, " ") : "";
   return [["drw", icaoOfA(R.DA0) + (R.drw ? "/" + R.drw : "")], ["sid", R.sid ? R.sid + (R.sidt ? "." + R.sidt : "") : ""], ["en", en], ["star", R.star ? (R.start ? R.start + "." : "") + R.star : ""], ["ap", apN], ["arw", icaoOfA(R.AA) + (R.arw ? "/" + R.arw : "")]]; }
+function rlEnSh(v) { const n = String(v || "").split(/\s+/).filter(t => t && t !== "DCT").length; return n ? `Enroute · ${n} fix${n === 1 ? "" : "es"}` : "Direct"; } // short enroute chip text on iPhone
 function rlDraw(R) { let el = document.getElementById("tp-rl"); const tb = document.getElementById("tp-tabs");
   if (!el) { if (!tb || !R) return; tb.insertAdjacentHTML("afterend", `<div class="tprl" id="tp-rl" hidden><div class="rlrow"></div><div class="rlmw" hidden role="dialog" aria-label="Route map"><div class="rlmh"><span class="rlmt">ROUTE MAP</span><button type="button" class="rlmf" data-rlfull>Full Route Map ›</button><button type="button" class="xcl rlmx" data-rlmap aria-label="Close map">${XCL}</button></div><div class="rlmap"></div></div></div>`); el = document.getElementById("tp-rl"); el.addEventListener("click", rlClick); document.addEventListener("click", ev => { const p = el.querySelector(".rlp"); if (p && !p.hidden && !el.contains(ev.target)) rlClose(); }); document.addEventListener("keydown", ev => { if (ev.key === "Escape") { if (el._mo && !el._open) { const b = el.querySelector(".rlrow [data-rlmap]"); if (b) b.click(); } rlClose(); } }); }
   if (!R) { el.hidden = true; el._R = null; return; } el._R = R; const open = el._open, S = rlTxt(R), row = el.querySelector(".rlrow");
   if (open && el.querySelector(".rlp:not([hidden])")) { el.querySelectorAll("[data-rl]").forEach(b => { const x = S.find(z => z[0] === b.dataset.rl); if (x) b.textContent = x[1] || "—"; }); rlMapSync(el); return; }
   const mo = !!el._mo;
-  row.innerHTML = `<span class="rlk">ROUTE</span><span class="rltx">${S.filter(x => x[1] || x[0] === "sid" || x[0] === "star" || x[0] === "ap").map(([k, v]) => v ? `<button type="button" class="rls rl-${k}" data-rl="${k}" title="Change">${esc(v)}</button>` : `<button type="button" class="rls rl-${k} rl0" data-rl="${k}">+ ${({ sid: "SID", star: "STAR", ap: "approach" })[k]}</button>`).join(" ")}</span><button type="button" class="rlcp${mo ? " on" : ""}" data-rlmap aria-pressed="${mo}">Map <i aria-hidden="true">${mo ? "▴" : "▾"}</i></button><div class="rlp" hidden></div>`; el.hidden = false;
+  row.innerHTML = `<span class="rlk">ROUTE</span><span class="rltx">${S.filter(x => x[1] || x[0] === "sid" || x[0] === "star" || x[0] === "ap").map(([k, v]) => v ? `<button type="button" class="rls rl-${k}" data-rl="${k}" title="Change"${k === "en" ? ` data-sh="${esc(rlEnSh(v))}"` : ""}>${esc(v)}</button>` : `<button type="button" class="rls rl-${k} rl0" data-rl="${k}">+ ${({ sid: "SID", star: "STAR", ap: "approach" })[k]}</button>`).join(` <i class="rlsep" aria-hidden="true">›</i> `)}</span><button type="button" class="rlcp${mo ? " on" : ""}" data-rlmap aria-pressed="${mo}">Map <i aria-hidden="true">${mo ? "▴" : "▾"}</i></button><div class="rlp" hidden></div>`; el.hidden = false;
   if (mo) rlMapSync(el); }
 // the map under the route line: built on first open, rebuilt when the route itself changes, height eases open/closed
 function rlMapSync(el, anim) { const w = el.querySelector(".rlmw"), m = el.querySelector(".rlmap"), mo = !!el._mo;
@@ -11166,7 +11184,7 @@ function rlClick(ev) { const el = ev.currentTarget, R = el._R; if (!R) return;
   else { const cur = (LR.cur && LR.cur.body || []).join(" "); h = `<textarea rows="3" spellcheck="false" autocapitalize="characters" placeholder="Type or paste the enroute part, like SHAYK DCT OBH J10 DBQ">${esc(TR.rs ? cur : cur)}</textarea><div class="rlbt">${TR.rs ? `<button type="button" data-rlenr>Use likely route</button>` : ""}<button type="button" data-rlx>Cancel</button><button type="button" class="p" data-rlen>Use</button></div>`; }
   el.querySelectorAll(".rls.on").forEach(x => x.classList.remove("on")); b.classList.add("on"); el._open = k;
   p.innerHTML = `<div class="rlph">${esc(head)}</div>${h}`; p.hidden = false; p.classList.remove("on");
-  const W = el.clientWidth, pw = Math.min(k === "en" ? 460 : 320, W - 16), bl = b.offsetLeft; p.style.width = pw + "px"; p.style.left = Math.max(8, Math.min(bl, W - pw - 8)) + "px"; p.style.top = (b.offsetTop + b.offsetHeight + 6) + "px";
+  const W = el.clientWidth, pw = Math.min(k === "en" ? 460 : 320, W - 16), er = el.getBoundingClientRect(), br = b.getBoundingClientRect(), bl = br.left - er.left; p.style.width = pw + "px"; p.style.left = Math.max(8, Math.min(bl, W - pw - 8)) + "px"; p.style.top = (br.bottom - er.top + 6) + "px";
   requestAnimationFrame(() => p.classList.add("on")); if (k === "en") { const t = p.querySelector("textarea"); if (t) t.focus({ preventScroll: true }); } }
 function rqRender(e, R) { { const a = document.activeElement; if (RP.paste && a && a.id === "rrpin" && e.contains(a)) { e._pp = 1; return; } } e._pp = 0; try { rlDraw(R); } catch (x) {} const O = TR.rp || {}, NB = RP.nb, op = (v, l, cur, dis) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}${dis ? " disabled" : ""}>${esc(l)}</option>`;
   const src = { drw: R.drwSrc, sid: O.sid != null || R.sidRs ? "you" : "d", en: TR.rs ? "you" : "d", star: O.star != null || R.starRs ? "you" : "d", ap: R.apSrc, arw: R.arwSrc };
