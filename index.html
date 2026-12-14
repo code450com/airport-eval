@@ -1049,6 +1049,19 @@ i.dot.g { background: var(--gfill); border-color: var(--gfill); } i.dot.a { back
 .kvs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 10px; } .kv { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; } .kl { font-size: 0.6875rem; font-weight: 800; letter-spacing: 1px; color: var(--mute); text-transform: uppercase; margin-bottom: 4px; }
 table.ckt { margin-top: 10px; } table.ckt td { vertical-align: middle; } .rkt { font-family: Georgia, "Times New Roman", serif; font-size: 0.8125rem; }
 .tw { overflow-x: auto; }
+/* Pilot Reports on iPhone (Steven 2026-12-14): the Raw column was squeezed to one letter (overflow-wrap:anywhere), so each report becomes a small card: When · Where · Altitude, then Report, Aircraft and Raw full width */
+@media (max-width:600px){
+table.pirt,table.pirt tbody{display:block;width:100%}
+table.pirt thead{display:none}
+table.pirt tr{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:3px 10px;align-items:baseline;padding:8px 2px;border-bottom:1px solid #e6eaef}
+table.pirt td{display:block;padding:0!important;border:0!important;min-width:0}
+table.pirt td:nth-child(3){justify-self:end;color:#5b6876}
+table.pirt td:nth-child(n+4){grid-column:1/-1}
+table.pirt td:nth-child(5){font-size:.75rem;color:#5b6876}
+table.pirt td:nth-child(5):not(:empty)::before{content:"Aircraft ";font-weight:700;color:#8592a0}
+table.pirt td:nth-child(5):empty{display:none}
+table.pirt code.hzraw{display:block;white-space:normal;overflow-wrap:break-word;word-break:normal}
+}
 .csx .rk.dim { font-style: italic; }
 .lhd { margin-top: 12px; } .lhd b { color: var(--navy); font-size: 1rem; }
 .led { margin-top: 10px; border: 1px solid var(--line); border-left: 4px solid #7a8fa5; border-radius: 0 8px 8px 0; padding: 8px 12px; font-size: 0.8438rem; color: #33404c; background: #fff; }
@@ -4365,7 +4378,7 @@ async function loadPirep(A, sum) {
   b.innerHTML = tsetBar([radRow("pir"), ["Altitudes", "pirB", PIR_B.filter(x => x[0] !== "cr" || BD.cr), BD.b === "cr" && !BD.cr ? "all" : BD.b]]) + (worst ? `<div class="sbn ${lvl}"><span class="kl">WITHIN ${RR} NM${BD.lab ? " · " + esc(BD.lab.toUpperCase()) : ""} · LAST 3 HOURS · TIMES IN ${esc(tzAbbr(tz))}</span><span class="big">${pirHot(esc(`${worst.t} ${Math.round(worst.d)} NM ${worst.dir}, ${flTxt(worst.fl)}`.toUpperCase()))}</span><span class="sub">${esc(worst.ac)} ${ago(worst.ago)}. ${P.length} report${P.length > 1 ? "s" : ""} in all.</span></div>` : SB("g", `NO PIREPS WITHIN ${RR} NM${BD.lab ? ", " + BD.lab.toUpperCase() : ""}, LAST 3 HOURS`, "No reports isn't the same as no hazard: PIREPs are sparse at night and away from busy airports."))
     + `<div class="obaw"><b>Awareness only · not a briefing.</b></div>`
     + `<div class="wxsec">MAP · DISTANCE RINGS</div><div class="xfig" style="height:360px"><svg id="pirmap" role="img" aria-label="Map of pilot reports near the airport"></svg></div><div class="cap">Triangle turbulence (red severe, orange moderate, yellow light) · dot icing · square wind shear.</div>`
-    + (P.length ? `<div class="wxsec">PILOT REPORTS, MOST SERIOUS FIRST</div><div class="tw"><table class="ckt"><thead><tr><th>When</th><th>Where</th><th>Altitude</th><th>Report</th><th>Aircraft</th><th>Raw</th></tr></thead><tbody>${P.map(p => `<tr><td><b>${ago(p.ago)}</b></td><td>${Math.round(p.d)} NM ${p.dir}</td><td>${esc(flTxt(p.fl))}</td><td><b${p.s >= 3 ? ' style="color:#a3271d"' : ""}>${pirHot(esc(p.t))}</b>${p.urgent ? ` <span class="chip r">UUA</span>` : ""}</td><td>${esc(p.ac)}</td><td><code class="hzraw">${pirHot(esc(p.raw))}</code></td></tr>`).join("")}</tbody></table></div>` : "")
+    + (P.length ? `<div class="wxsec">PILOT REPORTS, MOST SERIOUS FIRST</div><div class="tw"><table class="ckt pirt"><thead><tr><th>When</th><th>Where</th><th>Altitude</th><th>Report</th><th>Aircraft</th><th>Raw</th></tr></thead><tbody>${P.map(p => `<tr><td><b>${ago(p.ago)}</b></td><td>${Math.round(p.d)} NM ${p.dir}</td><td>${esc(flTxt(p.fl))}</td><td><b${p.s >= 3 ? ' style="color:#a3271d"' : ""}>${pirHot(esc(p.t))}</b>${p.urgent ? ` <span class="chip r">UUA</span>` : ""}</td><td>${esc(p.ac)}</td><td><code class="hzraw">${pirHot(esc(p.raw))}</code></td></tr>`).join("")}</tbody></table></div>` : "")
     + ``;
   pxDraw(document.getElementById("pirmap"), hzMap(c, [], P.map(p => ({ lat: p.lat, lon: p.lon, svg: pirSym(p), label: `${p.fl != null ? (p.fl >= 18000 ? "FL" + Math.round(p.fl / 100) : Math.round(p.fl / 100)) : ""} ${p.ac}` })), RR + 10, ic));
   tsetWire(b, "pir", A, loadPirep);
@@ -7272,6 +7285,18 @@ html body #tpw .tqpass>.tpbar input,html body #tpw .tqpass>#tp-a2row input{heigh
 html body #tpw .tqpass>.tpbar input::placeholder,html body #tpw .tqpass>#tp-a2row input::placeholder{font-size:.875rem;font-weight:600;text-transform:none}html body #tpw .tqpass>.tpbar input{text-overflow:ellipsis}
 html body #tpw .tqpass>.tpbar .apx{grid-row:2!important;grid-column:1/-1!important;justify-self:end;align-self:center;width:26px!important;height:42px!important;margin:0 2px 0 0!important}
 html body #tpw .tqpass>.tpbar .apx .k{width:22px!important}
+/* Airport rows stacked (Steven 2026-12-14, picked A3): one full-width row per airport, label at left, tags inside the field at right */
+html body #tpw .tqpass>.tpbar:not([hidden]){grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+html body #tpw .tqpass>.tpbar>label{grid-column:1/-1!important;display:grid!important;grid-template-columns:84px minmax(0,1fr)!important;align-items:center;column-gap:8px;row-gap:0!important;width:100%}
+html body #tpw .tqpass>.tpbar>label>.tplt,html body #tpw .tqpass>.tpbar>label>.tplh{grid-column:1!important;grid-row:1!important}
+html body #tpw .tqpass>.tpbar>label>input{grid-column:2!important;grid-row:1!important}
+html body #tpw .tqpass>.tpbar>label>.apx{grid-column:2!important;grid-row:1!important}
+html body #tpw .tqpass>.tpbar>label>.tptg{grid-column:2!important;grid-row:1!important;justify-self:end;align-self:center;margin:0 32px 0 0!important;display:flex;gap:3px;z-index:1;max-width:calc(100% - 66px);overflow:hidden}
+html body #tpw .tqpass>.tpbar .tptg .evr{display:none}
+html body #tpw .tqpass>.tpbar>label>.tptg:empty{display:none}
+html body #tpw .tqpass>.tpbar .tptg .evt{white-space:nowrap!important;font-size:.5625rem!important;padding:2px 5px!important;margin:0!important;flex:none}
+html body #tpw .tqpass>.tpbar>.tpadd{grid-column:1/-1!important}
+@media (max-width:360px){html body #tpw .tqpass>.tpbar>label{grid-template-columns:74px minmax(0,1fr)!important;column-gap:6px}html body #tpw .tqpass>.tpbar>label>.tptg{max-width:calc(100% - 56px);margin-right:30px!important;gap:2px}html body #tpw .tqpass>.tpbar .tptg .evt{font-size:.5rem!important;padding:2px 3px!important;letter-spacing:.02em!important}}
 html body #tpw .tqpass>#tp-a2row{margin:8px 0 0!important;padding:0!important}
 html body #tpw .tqpass #tp-dep,html body #tpw .tqpass #tp-dest{padding-right:28px!important}html body #tpw .tqpass #tp-alt,html body #tpw .tqpass #tp-alt2{padding-right:24px!important}html body #tpw .tqpass>.tpbar input::placeholder{font-size:.8125rem!important}
 html body #tpw .tqpass>#tp-opt .tplk input.tptn{text-align:left!important;padding:0 12px!important}html body #tpw .tqpass>#tp-opt .tplk input.tptn::placeholder{text-transform:none;font-size:.875rem;letter-spacing:0}
@@ -10659,7 +10684,7 @@ function pprBody(v, rl) { const role = rl === "dep" ? "departure" : rl === "dest
     + `<p class="meta" style="margin:8px 0 0">From the Chart Supplement remarks and NOTAMs, read at your ${v.W ? esc(v.W.k) + " " + esc(tmZ(new Date(v.t))) : "time"}. Tap a phone number to call. Confirm with the airport.</p>`; }
 window.pprTags = pprTags;
 async function evTags() { const roles = ["dep", "dest", "alt", "alt2"]; for (const r of roles) { const b = document.querySelector(`.evt[data-evt="${r}"]`); if (!b) continue; const l = lidOf(TR[r] || ""); if (!l || !D.apts[l]) { b.hidden = true; continue; }
-    evCheck(l).then(V => { if (lidOf(TR[r] || "") !== l) return; b.hidden = !V || !V.it.length; if (V && V.it.length) { b.textContent = V.tag; b.className = "evt " + V.lv; b.title = `${V.it.length} item${V.it.length > 1 ? "s" : ""}: special events and traffic at ${icaoOfA(D.apts[l])}`; } }).catch(() => { b.hidden = true; }); } try { pprTags(); } catch (e) {} }
+    evCheck(l).then(V => { if (lidOf(TR[r] || "") !== l) return; b.hidden = !V || !V.it.length; if (V && V.it.length) { b.innerHTML = esc(V.tag).replace(/^RWY (TAXI ONLY)$/, '<span class="evr">RWY </span>$1'); b.className = "evt " + V.lv; b.title = `${V.it.length} item${V.it.length > 1 ? "s" : ""}: special events and traffic at ${icaoOfA(D.apts[l])}`; } }).catch(() => { b.hidden = true; }); } try { pprTags(); } catch (e) {} }
 document.querySelectorAll(".tpob").forEach(o => o.insertAdjacentHTML("afterbegin", `<button type="button" class="evt" data-evt="${o.dataset.ob}" hidden></button>`));
 // Time and TAS fields (Steven, 2026-12-12): tapping selects the whole value, so typing replaces it and tapping away without typing keeps it. setTimeout beats iOS putting the caret at the end.
 ["tp-etd", "tp-tas"].forEach(id => { const el = document.getElementById(id); if (!el) return; let fresh = false;
