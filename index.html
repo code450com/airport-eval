@@ -7707,7 +7707,7 @@ inp("link").addEventListener("click", () => { hashSet(); const u = location.href
 inp("clr").addEventListener("click", () => { fields.forEach(k => { TR[k] = ""; inp(k).value = ""; }); TR.tn = ""; inp("tn").value = ""; TR.tal = ""; TR.etd = ""; TR.eta = ""; TR.tm = "d"; inp("etd").value = ""; inp("a2row").hidden = true; ACX = null; acxDraw(); tripSave(); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} tabsDraw(); show("dep"); routeRefresh(); altCards(); etdDraw(); });
 
 function commit(k) { const v = inp(k).value.trim().toUpperCase(); inp(k).value = v; if (TR[k] === v) return; TR[k] = v; tripSave(); if (v && (lidOf(v) || /^[A-Z0-9]{4}$/.test(v)) && window.recAdd) try { const l = lidOf(v); window.recAdd(l && D.apts[l] && D.apts[l].i || v); } catch (e) {}
-  if (k === "dest" && v && TR.dep && !REV.busy && Date.now() - (window.AEDT || 0) < 15000) aeRouteFly('#tp-tabs [data-t="dep"]', '#tp-tabs [data-t="dest"]', '#tp-tabs [data-v="rt"]');
+  // Steven 2026-12-14: no jet flight from DEP to DEST when a trip is entered (aeRouteFly kept, not called)
   if (k === "dep" && v && document.body.classList.contains("fr1")) setTimeout(() => frEnd(true), 0);
   if (!TR.dep && k !== "dep") { /* nothing to show yet */ }
   tabsDraw(); hashSet();
