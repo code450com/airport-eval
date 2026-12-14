@@ -3399,7 +3399,9 @@ async function pxSeries(A) {
   return { hrs, tz: tzP(j.timezone || "UTC"), tzL: j.timezone || "UTC", e: Math.round(e), met, bias, d3, d3src };
 }
 const PX_CAP = `Forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0) for the airport's position and field elevation.`;
-const pxFail = (id, sum) => { if (sum) return null; const b = document.getElementById(id); if (b) b.innerHTML = SB("n", "FORECAST DIDN'T LOAD", "Try again in a minute."); };
+// cover answer when the Open-Meteo forecast didn't load (Steven 2026-12-13: Pressure & DA cover sat blank with only "NWS links"). fail:1 lets the tile runner retry once by itself.
+const fcFail = k => ({ t: "Forecast didn't load", c: "n", fail: 1, h: `<span class="ldf">Forecast didn't load · <span class="ldr" role="button" tabindex="0" data-ldretry="${k}">Try again</span></span>` });
+const pxFail = (id, sum) => { if (sum) return fcFail(id === "dnabox" ? "dna" : "alm"); const b = document.getElementById(id); if (b) b.innerHTML = SB("n", "FORECAST DIDN'T LOAD", "Try again in a minute."); };
 const f2 = x => x.toFixed(2), hpaOf = x => Math.round(x * 33.8639);
 const pxDraw = (svg, fn) => { const go = () => { if (svg.isConnected && svg.clientWidth) fn(svg, svg.clientWidth, svg.clientHeight); }; go(); if (window.ResizeObserver) new ResizeObserver(go).observe(svg); };
 
@@ -4938,7 +4940,7 @@ function omShape(j) {
 const rk = p => p == null ? 2 : p >= 55 ? 3 : p >= 25 ? 2 : 1;
 async function omRender(kind, A, sum) {
   const ids = { low: "lowbox", snw: "snbox", frs: "frbox", tsm: "tsbox", wnd: "wdbox", fog: "fgbox", spr: "spbox", fc: "fcbox" }, box = () => document.getElementById(ids[kind]);
-  let S; try { S = omShape(await omGet(A)); } catch (e) { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST DIDN'T LOAD", "Try again in a minute."); return; }
+  let S; try { S = omShape(await omGet(A)); } catch (e) { if (sum) return fcFail(kind); if (box()) box().innerHTML = SB("n", "FORECAST DIDN'T LOAD", "Try again in a minute."); return; }
   const { hrs, dates, lbl, night } = S, wd = s => s.split(",")[0];
   if (kind === "fc") return renderFcOM(S, box, sum);
   if (kind === "spr") { const n = new Date(Date.now() + S.off * 1000), d0 = n.toISOString().slice(0, 10), h0 = n.getUTCHours(), f2c = v => v == null ? null : (v - 32) * 5 / 9;
@@ -6482,8 +6484,10 @@ function aeRouteFly(qa, qb, qh) { if (ldRM.matches) return; const R = 13, rect =
 function ldStale() { const now = Date.now(); [...LDS.on].forEach(([k, t0]) => { if (now - t0 < 20000) return;
   const el = document.getElementById("ans-" + k); if (el) el.innerHTML = `<span class="ldf">Didn't load · <span class="ldr" role="button" tabindex="0" data-ldretry="${k}">Try again</span></span>`;
   const d = document.querySelector(`[data-check="${k}"] .dot`); if (d) d.className = "dot"; ldTrack(k, false); }); }
-document.addEventListener("click", e => { const r = e.target.closest && e.target.closest("[data-ldretry]"); if (!r) return; e.preventDefault(); e.stopPropagation(); updateAnswers(); }, true);
-document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("[data-ldretry]")) { e.preventDefault(); e.stopPropagation(); updateAnswers(); } }, true);
+function ldRetry(r) { const k = r.dataset.ldretry, w = WXL.find(([x]) => x === k);
+  if (w && WXR.A && WXR.tok === ansTok) { setAns(k, { t: "…", c: "n" }); wxRun(k, w[1], WXR.A, ansTok, 0); } else updateAnswers(); }
+document.addEventListener("click", e => { const r = e.target.closest && e.target.closest("[data-ldretry]"); if (!r) return; e.preventDefault(); e.stopPropagation(); ldRetry(r); }, true);
+document.addEventListener("keydown", e => { const r = (e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("[data-ldretry]"); if (r) { e.preventDefault(); e.stopPropagation(); ldRetry(r); } }, true);
 // 2 + 3 (Steven, 2026-12-10): a tile shows a dot only when it needs a look (amber or red), and always says why next to it
 const WHY_DEF = { taf: "Lower weather forecast", ntm: "Runway NOTAM", txc: "Taxiways closed", wnd: "Strong wind ahead", wxa: "Weather concern ahead", rcc: "Runway contaminated", obs: "Obstacles near the runway", noi: "Noise rules", sr: "Sun glare", ss: "Sun glare", wb: "Weight limited", alt: "Nonstandard alternate mins", met: "Check the wind", wal: "Weather alert", wsh: "Wind shear", dna: "High density altitude", pir: "Turbulence or icing reported", tfr: "TFR nearby", nas: "Delays or programs", dei: "Deicing may be needed", tsm: "Thunderstorms possible", fog: "Fog possible", snw: "Snow ahead", frs: "Frost possible", low: "Very cold", spr: "Small temp-dew spread", hsp: "Hot spots", apa: "High minimums", app: "Lighting limits", fal: "Alternate needed", tal: "Takeoff alternate needed", twr: "Tower closed at your time", arf: "No ARFF", cus: "No customs", tpt: "Check the pattern", dgm: "Check the runways", grv: "Not grooved", msa: "High terrain" };
 function dotWhy(k, a) { const b = document.querySelector(`[data-check="${k}"]`), t = b && b.querySelector(".ckt"); if (!t) return; let w = b.querySelector(".dwhy");
@@ -6820,8 +6824,13 @@ function updateAnswers() {
   needX(lid).then(() => { if (tok !== ansTok) return; const Q = quickAnswers(A, lid); Object.entries(Q).forEach(([k, v]) => setAns(k, v));
     needS(lid).then(() => { if (tok === ansTok) setAns("msa", msaAnswer(lid)); }).catch(() => setAns("msa", { t: "Tap for details", c: "n" }));
     if ((X(lid).iap || []).length) needM(lid).then(() => { if (tok !== ansTok) return; const bm = minsLowest(lid, X(lid).iap); if (bm) setAns("apa", { t: `Lowest Cat ${PCAT()} ${bm.h.hat} (${bm.h.ceil}-${bm.h.vis}) · ${apShort(bm.n)} ${(bm.n.match(/RWY\s+(\S+)/i) || [])[1] || ""} · ${X(lid).iap.length} appr`, c: bm.h.hat <= 250 ? "g" : "i" }); }).catch(() => {}); }).catch(() => {});
-  WXL.filter(([k]) => !tileOff(k)).forEach(([k, f]) => f(A, true).then(v => { if (tok === ansTok) setAns(k, v || { t: "NWS links ›", c: "n" }); }).catch(() => { if (tok === ansTok) setAns(k, { t: "NWS links ›", c: "n" }); }));
+  WXR.A = A; WXR.tok = tok; WXL.filter(([k]) => !tileOff(k)).forEach(([k, f]) => wxRun(k, f, A, tok, 1));
 }
+// one tile's answer; a forecast that didn't load is tried once more after 6 s before the cover says so
+const WXR = {};
+function wxRun(k, f, A, tok, again) { f(A, true).then(v => { if (tok !== ansTok) return;
+    if (v && v.fail && again) { setTimeout(() => { if (tok === ansTok) wxRun(k, f, A, tok, 0); }, 6000); return; }
+    setAns(k, v || { t: "NWS links ›", c: "n" }); }).catch(() => { if (tok === ansTok) setAns(k, { t: "NWS links ›", c: "n" }); }); }
 let ansT = null;
 document.getElementById("apt").addEventListener("input", () => { clearTimeout(ansT); ansT = setTimeout(updateAnswers, 350); });
 document.getElementById("favrow").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.fav) { window.favToggle && window.favToggle(b.dataset.fav); return; } if (b.dataset.go) { const i = document.getElementById("apt"); i.value = b.dataset.go; i.dispatchEvent(new Event("input", { bubbles: true })); } });
