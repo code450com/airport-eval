@@ -7264,6 +7264,7 @@ html body #tpw .tqpass>.tpbar:not([hidden]){display:grid!important;grid-template
 html body #tpw .tqpass>.tpbar>.arr,html body #tpw .tqpass>.tpbar .tpsw2,html body #tpw .tqpass>.tpbar .tpl0{display:none!important}
 html body #tpw .tqpass>.tpbar>label{grid-column:auto!important;min-width:0;margin:0!important;row-gap:5px!important;color:#8592a0;font-size:.625rem;letter-spacing:.08em}
 html body #tpw .tqpass>.tpbar>.tpadd{grid-column:1/-1!important}
+html body #tpw .tqpass>.tpbar .tplh{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}html body #tpw .tqpass>.tpbar .tpadd2:not([hidden]){font-size:0!important;padding:0!important;margin:0!important;flex:none;line-height:1}html body #tpw .tqpass>.tpbar .tpadd2:not([hidden])::after{content:"+ 2nd";font-size:.625rem;letter-spacing:.04em}
 html body #tpw .tqpass>.tpbar>label>.tplt{grid-column:1/-1!important;grid-row:1!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html body #tpw .tqpass>.tpbar>label>.tptg{grid-column:1/-1!important;grid-row:3!important;justify-self:start;position:static!important;transform:none!important;margin:0!important}
 html body #tpw .tqpass input,html body #tpw .tqpass select,html body #tpw .tqpass>#tp-opt .tpdt{border:0!important;border-radius:10px!important;background:#f3f5f8!important;box-shadow:none!important;color:#14324f!important;font-weight:700}
@@ -7289,20 +7290,24 @@ html body #tpw .tqpass>#tp-opt .tpseg button:disabled{opacity:.45}
 html body #tpw .tqpass>#tp-opt .tpnw{display:flex!important;align-items:center;gap:6px;font-size:0!important;margin:0!important}
 html body #tpw .tqpass>#tp-opt .tpnw::after{content:"kt";font-size:.8125rem;font-weight:700;color:#8592a0}
 html body #tpw .tqpass>#tp-opt .tpnw input{flex:1;width:auto!important;min-width:0}
-html body #tpw .tqpass>#tp-opt .tqf-tm{grid-column:span 2;order:1}html body #tpw .tqpass>#tp-opt .tqf-dt{grid-column:span 2;order:2}html body #tpw .tqpass>#tp-opt .tqf-etd{grid-column:span 2;order:3}
-html body #tpw .tqpass>#tp-opt .tqf-ez{grid-column:span 3;order:4}html body #tpw .tqpass>#tp-opt .tqf-fr{grid-column:span 3;order:5}
-html body #tpw .tqpass>#tp-opt .tqf-fl{grid-column:span 3;order:6}html body #tpw .tqpass>#tp-opt .tqf-tas{grid-column:span 3;order:7}
-/* Plan by (Steven 2026-12-14): one box showing the current choice; a tap switches Depart <-> Arrive */
-html body #tpw .tqpass>#tp-opt .tptm{background:#f3f5f8!important;padding:0!important}
-html body #tpw .tqpass>#tp-opt .tptm button:not(.on){display:none}
-html body #tpw .tqpass>#tp-opt .tptm button.on{height:38px!important;border-radius:10px!important;background:none!important;box-shadow:none!important;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 10px 0 12px!important;font-size:1rem!important}
-html body #tpw .tqpass>#tp-opt .tptm:has(button:not(.on):not(:disabled)) button.on::after{content:"";width:14px;height:14px;flex:none;background:#8592a0;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 20V4L4 8M16 4v16l4-4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 20V4L4 8M16 4v16l4-4'/%3E%3C/svg%3E") center/contain no-repeat}
-html body #tpw .tqpass>#tp-opt .tqf-tn{grid-column:span 3;order:8}
+html body #tpw .tqpass>#tp-opt .tqf-tm{grid-column:span 3;order:1}html body #tpw .tqpass>#tp-opt .tqf-ez{grid-column:span 3;order:2}
+html body #tpw .tqpass>#tp-opt .tqf-dt{grid-column:span 3;order:3}html body #tpw .tqpass>#tp-opt .tqf-etd{grid-column:span 3;order:4}
+html body #tpw .tqpass>#tp-opt .tqf-fr{grid-column:span 3;order:5}html body #tpw .tqpass>#tp-opt .tqf-fl{grid-column:span 3;order:6}html body #tpw .tqpass>#tp-opt .tqf-tas{grid-column:span 2;order:7}
+/* Plan by + Clock (Steven 2026-12-14, picked T1): word · switch · word; a tap anywhere flips it */
+html body #tpw .tqpass>#tp-opt .tptm,html body #tpw .tqpass>#tp-opt .tpez{display:flex!important;align-items:center;justify-content:flex-start;gap:8px!important;height:30px!important;padding:0!important;background:none!important;border-radius:0!important;cursor:pointer;-webkit-tap-highlight-color:transparent}
+html body #tpw .tqpass>#tp-opt .tptm::before,html body #tpw .tqpass>#tp-opt .tpez::before{content:"";order:2;flex:none;width:36px;height:20px;border-radius:10px;background:radial-gradient(circle,#fff 7.5px,transparent 8px) no-repeat 0 0/20px 20px,#14324f;transition:background-position .22s ease}
+html body #tpw .tqpass>#tp-opt .tptm:has(>button:last-child.on)::before,html body #tpw .tqpass>#tp-opt .tpez:has(>button:last-child.on)::before{background-position:16px 0,0 0}
+html body #tpw .tqpass>#tp-opt .tptm button,html body #tpw .tqpass>#tp-opt .tpez button{flex:none!important;width:auto!important;height:30px!important;padding:0!important;background:none!important;box-shadow:none!important;color:#a3adb8!important;font-size:.875rem!important;transition:color .2s}
+html body #tpw .tqpass>#tp-opt .tptm button:last-child,html body #tpw .tqpass>#tp-opt .tpez button:last-child{order:3}
+html body #tpw .tqpass>#tp-opt .tptm button.on,html body #tpw .tqpass>#tp-opt .tpez button.on{color:#14324f!important;background:none!important;box-shadow:none!important}
+html body #tpw .tqpass>#tp-opt .tptm:has(button:disabled)::before{opacity:.45}
+@media (prefers-reduced-motion:reduce){html body #tpw .tqpass>#tp-opt .tptm::before,html body #tpw .tqpass>#tp-opt .tpez::before{transition:none}}
+html body #tpw .tqpass>#tp-opt .tqf-tn{grid-column:span 2;order:8}
 html body #tpw .tqpass>#tp-opt>#tp-etdx{grid-column:1/-1;order:11;display:none}
 html body #tpw .tqpass>#tp-opt>#tp-etdx:has(>b[style]){display:block;font-size:.8125rem}
 html body #tpw .tqpass>#tp-opt .tplk .tptnl{display:none!important}
 html body #tpw .tqpass>#tp-opt .tplk .tptn{text-transform:uppercase}
-html body #tpw .tqpass>#tp-opt #tp-clr{grid-column:span 2;order:9;align-self:end;justify-self:start;height:38px!important;min-height:0!important;width:auto!important;border:0!important;background:none!important;box-shadow:none!important;color:#b3261e!important;font-size:.875rem!important;font-weight:700;padding:0 6px!important;margin:0!important;display:flex;align-items:center}
+html body #tpw .tqpass>#tp-opt #tp-clr{grid-column:span 1;order:9;align-self:end;justify-self:start;height:38px!important;min-height:0!important;width:auto!important;border:0!important;background:none!important;box-shadow:none!important;color:#b3261e!important;font-size:.875rem!important;font-weight:700;padding:0 6px!important;margin:0!important;display:flex;align-items:center}
 html body #tpw .tqpass>#tp-opt .tpsw3{display:none}
 html body #tpw.tpsw-on .tqpass>#tp-opt .tpsw3{all:unset;grid-column:span 1;order:10;justify-self:end;align-self:end;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#eef1f4;color:#14324f;cursor:pointer;-webkit-tap-highlight-color:transparent}
 html body #tpw.tpsw-on .tqpass>#tp-opt .tpsw3:active{background:#dfe7ef}
@@ -7340,7 +7345,7 @@ html body #tpw .tqpass>#tp-opt{gap:12px 6px}
 html body #tpw .tqpass>#tp-opt input,html body #tpw .tqpass>#tp-opt select,html body #tpw .tqpass>#tp-opt .tpdt{padding:0 8px!important;font-size:.9375rem!important}
 html body #tpw .tqpass>#tp-opt .tpnw::after{display:none}html body #tpw .tqpass #tp-dep,html body #tpw .tqpass #tp-dest,html body #tpw .tqpass #tp-alt,html body #tpw .tqpass #tp-alt2{padding-right:16px!important}html body #tpw .tqpass>#tp-opt #tp-fl{font-size:.875rem!important;padding:0 4px 0 8px!important}
 html body #tpw .tqpass>#tp-opt .tpseg button{padding:0 2px!important;font-size:.8125rem!important}
-html body #tpw .tqpass>#tp-opt .tptm button.on{padding:0 6px 0 8px!important;font-size:.9375rem!important}
+html body #tpw .tqpass>#tp-opt .tptm,html body #tpw .tqpass>#tp-opt .tpez{gap:4px!important}html body #tpw .tqpass>.tpbar .tpadd2:not([hidden])::after{content:"+"!important;font-size:.875rem}html body #tpw .tqpass>#tp-opt .tptm button,html body #tpw .tqpass>#tp-opt .tpez button{font-size:.75rem!important;letter-spacing:-.01em}html body #tpw .tqpass>#tp-opt .tptm::before,html body #tpw .tqpass>#tp-opt .tpez::before{width:30px;height:18px;background-size:18px 18px,auto}html body #tpw .tqpass>#tp-opt .tptm:has(>button:last-child.on)::before,html body #tpw .tqpass>#tp-opt .tpez:has(>button:last-child.on)::before{background-position:12px 0,0 0}html body #tpw .tqpass>#tp-opt #tp-clr{font-size:.8125rem!important;padding:0 2px!important}
 }
 .tprl .rlsep{display:none}
 /* iPhone route (Steven 2026-12-14, picked R3): one swipeable row of leg chips under the tab pills, Map first; enroute shows as "Enroute · N fixes" */
@@ -7571,7 +7576,7 @@ inp("dt").addEventListener("change", async () => { const arr = isArr(), key = ar
   if (!ymd) TR[key] = tmZ(d); else { const u = wallToUtc(+ymd.slice(0, 4), +ymd.slice(4, 6), +ymd.slice(6, 8), m, zt); TR[key] = u.toISOString().slice(0, 10).replace(/-/g, "") + "T" + tmZ(u); }
   tripSave(); hashSet(); await routeRefresh(); etdDraw(); });
 inp("dt").parentElement.addEventListener("click", e => { const i = inp("dt"); if (e.target === i && i.showPicker) { try { i.showPicker(); } catch (x) {} } });
-document.querySelector(".tptm").addEventListener("click", async e => { let b = e.target.closest("[data-tm]"); if (b && b.classList.contains("on") && matchMedia("(max-width:600px)").matches) b = [...e.currentTarget.querySelectorAll("[data-tm]")].find(x => x !== b); if (!b || b.disabled) return; const to = b.dataset.tm; if ((TR.tm || "d") === to) return;
+document.querySelector(".tptm").addEventListener("click", async e => { let b = e.target.closest("[data-tm]"); if ((!b || b.classList.contains("on")) && matchMedia("(max-width:600px)").matches) b = e.currentTarget.querySelector("[data-tm]:not(.on)"); if (!b || b.disabled) return; const to = b.dataset.tm; if ((TR.tm || "d") === to) return;
   // keep the same trip times when switching: Depart -> Arrive keeps the arrival as the typed time, and back
   if (to === "a" && RT && RT.inb) TR.eta = TR.etd ? (/^\d{8}/.test(TR.etd) ? RT.inb.toISOString().slice(0, 10).replace(/-/g, "") + "T" : "") + tmZ(RT.inb) : "";
   if (to === "d" && RT && RT.etd && TR.eta) TR.etd = (/^\d{8}/.test(TR.eta) ? RT.etd.toISOString().slice(0, 10).replace(/-/g, "") + "T" : "") + tmZ(RT.etd);
@@ -7693,7 +7698,7 @@ inp("ac").addEventListener("click", e => { const s = e.target.closest("[data-acs
   else if (c) { if (c.dataset.acclr === "tal") { TR.tal = ""; tripSave(); altCards(); } else { inp("alt").value = ""; commit("alt"); } }
   else { const x = e.target.closest("[data-acx]"); if (x) acxToggle(x.dataset.acx); } });
 document.addEventListener("click", e => { const x = e.target.closest("[data-acx]"); if (!x || x.closest("#tp-ac")) return; acxToggle(x.dataset.acx); setTimeout(() => { const el = inp("acx"); if (el && !el.hidden) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); });
-document.querySelector(".tpez").addEventListener("click", e => { const b = e.target.closest("[data-ez]"); if (!b || b.disabled) return; EZ = b.dataset.ez; try { localStorage.setItem("etdMode", EZ); } catch (x) {} etdDraw(); });
+document.querySelector(".tpez").addEventListener("click", e => { let b = e.target.closest("[data-ez]"); if ((!b || b.classList.contains("on")) && matchMedia("(max-width:600px)").matches) b = e.currentTarget.querySelector("[data-ez]:not(.on)"); if (!b || b.disabled) return; EZ = b.dataset.ez; try { localStorage.setItem("etdMode", EZ); } catch (x) {} etdDraw(); });
 const tasDraw = () => { const e = inp("tas"); if (!e) return; e.placeholder = String((PERF[acKey()] || PERF.G650).tas); if (document.activeElement !== e) e.value = PREF.tas ? String(PREF.tas) : ""; };
 tasDraw(); window.tasDraw = tasDraw;
 inp("tas").addEventListener("change", () => { const v = +inp("tas").value; PREF.tas = v > 0 ? v : null; try { prefSave(); } catch (e) {} const f = document.getElementById("fptas"); if (f) f.value = PREF.tas ? String(PREF.tas) : ""; routeRefresh(); });
