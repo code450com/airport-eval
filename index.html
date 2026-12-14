@@ -7548,7 +7548,7 @@ async function etdDraw() { const arr = isArr(), tz = arr ? await arrTz() : await
       const LZ = (t, z) => t ? (z ? esc(fmtWall(t, z)) + " / " : "") + esc(tmZ(t)).replace(/Z$/, " Z") : "—", zl = (t, z) => t && z ? `<dt></dt><dd class="tqz">${esc(mode !== "z" ? tmZ(t) : fmtWall(t, z))}</dd>` : "", fr = (k, v, t) => `<dt>${k}</dt><dd data-fl="${t}">${v}</dd>`, pv = st._fl;
       const ic = q => { try { const l = lidOf(q || ""), A = l && D.apts[l]; return A ? icaoOfA(A) : q; } catch (x) { return q; } };
       const nm = q => { const n = String(swNm(String(q || "").toUpperCase()) || "").split(" · ")[0].trim().toUpperCase(); return n || ic(q); }; // Steven 2026-12-14: airport names on the flip board, departure over destination, no ICAO
-      st.innerHTML = `<div class="tqrt tqnm"><span data-fl="dep">${esc(nm(TR.dep))}</span>${TR.dest ? `<i class="aej" role="img" aria-label="to"></i><span data-fl="dest">${esc(nm(TR.dest))}</span>` : ""}</div><dl>${fr("Out", LZ(out, oz), "out")}${TR.dest ? fr("In", LZ(inn, iz), "in") : ""}${R && R.TB ? fr("Flight", durTxt(R.ete), "fl") + fr("Block", durTxt(R.block), "bl") : ""}${R && R.dist ? fr("Dist", fmt(Math.round(R.dist)) + " NM", "di") : ""}</dl>`
+      st.innerHTML = `<div class="tqrt tqnm${TR.dest ? " two" : ""}"><div class="tqnr"><i class="tqd" aria-hidden="true"></i><span data-fl="dep">${esc(nm(TR.dep))}</span></div>${TR.dest ? `<div class="tqnr d"><i class="tqd" aria-hidden="true"></i><span data-fl="dest">${esc(nm(TR.dest))}</span></div>` : ""}</div><dl>${fr("Out", LZ(out, oz), "out")}${TR.dest ? fr("In", LZ(inn, iz), "in") : ""}${R && R.TB ? fr("Flight", durTxt(R.ete), "fl") + fr("Block", durTxt(R.block), "bl") : ""}${R && R.dist ? fr("Dist", fmt(Math.round(R.dist)) + " NM", "di") : ""}</dl>`
         + (R && R.TB ? `<button type="button" class="tpbdb tqbd" aria-expanded="${!!window.BDO}">Times</button>` : ""); tqFlap(st, pv); } else st._fl = null; } }
   x.innerHTML = h; const bd = inp("bd"); if (bd) { const on = !!(R && R.TB && window.BDO); if (R && R.TB) bd.innerHTML = `<button type="button" class="xcl tpbdx" data-bdx aria-label="Close">${XCL}</button><div class="tpbdh">Block <b>${durTxt(R.block)}</b> · Flight <b>${durTxt(R.ete)}</b></div><div class="tpbdg">${eteBreak(R)}</div>`; window.bdPlace && window.bdPlace(on); } }
 // Flipboard stub (Steven 2026-12-14): codes and digits as flap tiles; a tile flips only when its character changes after the first draw
@@ -12099,13 +12099,16 @@ document.head.insertAdjacentHTML("beforeend", `<style id="wlrpcss">
 .wlrpb{display:flex;flex-wrap:wrap;gap:6px}.wlrpb button,.wlrpu{font:inherit;font-size:.8rem;font-weight:800;color:var(--navy);background:#fff;border:1.5px solid var(--navy);border-radius:16px;padding:5px 12px;min-height:36px;cursor:pointer;transition:background-color .15s ease,color .15s ease}
 .wlrpb button:hover,.wlrpu:hover{background:#eef4fc}.wlrpb button:disabled{background:var(--navy);color:#fff}
 .wlrpr.q{background:#f6f8fa;border-radius:10px;padding:5px 8px}.wlrpd{flex:1 1 200px;font-size:.8rem;color:#33404c;line-height:1.35}.wlrpu{min-height:32px;padding:3px 10px;border-width:1px}
-/* Flip board airport names (Steven 2026-12-14, X2): departure name over destination name, small flap tiles, one line each; letters that don't fit just stop */
-html body #tpw .tqstub .tqrt.tqnm{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding-bottom:12px}
-html body #tpw .tqstub .tqrt.tqnm>span{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;row-gap:10px;max-width:100%;height:24px;overflow:hidden}
+/* Flip board airport names (Steven 2026-12-14, X3): open dot + departure name over filled dot + destination name, joined by a dotted line; small flap tiles, one line each, letters that don't fit just stop (no wrap) */
+html body #tpw .tqstub .tqrt.tqnm{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;padding-bottom:12px}
+html body #tpw .tqstub .tqrt.tqnm.two::before{content:"";position:absolute;left:4px;top:16px;height:30px;border-left:2px dotted #a3adb8}
+html body #tpw .tqstub .tqnr{display:flex;align-items:center;gap:8px;min-width:0}
+html body #tpw .tqstub .tqd{flex:none;width:10px;height:10px;box-sizing:border-box;border-radius:50%;border:2px solid #14324f;background:#f7f9fb;position:relative;z-index:1}
+html body #tpw .tqstub .tqnr.d .tqd{background:#14324f}
+html body #tpw .tqstub .tqrt.tqnm .tqnr>span{display:flex;flex-wrap:wrap;gap:2px;row-gap:20px;min-width:0;flex:1;height:24px;overflow:hidden}@media (min-width:601px) and (max-width:900px){html body #tpw .tqstub .tqrt.tqnm .tqnr>span{height:22px}}
 html body #tpw .tqstub .tqrt.tqnm .tqt{width:15px;height:24px;line-height:24px;font-size:.875rem;border-radius:4px;flex:none}
 html body #tpw .tqstub .tqrt.tqnm .tqsp{width:6px;height:24px;flex:none}
-html body #tpw .tqstub .tqrt.tqnm .aej{transform:rotate(90deg);width:13px;height:13px;opacity:.6}
-@media (min-width:601px) and (max-width:900px){html body #tpw .tqstub .tqrt.tqnm .tqt{width:13px;height:22px;line-height:22px;font-size:.8125rem}html body #tpw .tqstub .tqrt.tqnm>span{height:22px}}
+@media (min-width:601px) and (max-width:900px){html body #tpw .tqstub .tqrt.tqnm .tqt{width:13px;height:22px;line-height:22px;font-size:.8125rem}html body #tpw .tqstub .tqrt.tqnm.two::before{top:15px;height:28px}}
 @media (prefers-reduced-motion:reduce){.wlrpb button,.wlrpu{transition:none}}</style>`);
 const wlAckWire = () => { const all = wlAckAll(), o = {}; Object.keys(all).forEach(l => { const M = {}; Object.keys(all[l]).forEach(k => { M[k] = { r: all[l][k].r || "", at: all[l][k].at }; }); o[l] = M; }); return o; };
 function wlStrip(d, n) { const B = n / 6, out = []; for (let i = 0; i < B; i++) { const hs = d.H.slice(i * 6, i * 6 + 6); out.push(hs.some(h => h.hg) ? "r" : hs.some(h => h.fr || h.de) ? "a" : hs.some(h => h.pu) ? "b" : ""); }
