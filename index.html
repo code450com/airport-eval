@@ -12158,6 +12158,25 @@ html body #tpw .tqpass>#tp-opt .tptm,html body #tpw .tqpass>#tp-opt .tpez,html b
 html body #tpw .tqpass>#tp-opt .tptm button,html body #tpw .tqpass>#tp-opt .tpez button,html body #tpw .tqpass>#tp-opt .tpfr button{height:34px!important}
 }
 @media (min-width:901px){html body #tpw .tqpass>#tp-opt #tp-fl{width:128px!important}}
+/* iPad/desktop like iPhone (Steven 2026-12-14): Plan by + Clock on one row, then Time with the day chips (no calendar box) */
+@media (min-width:601px){
+html body #tpw .tqpass>#tp-opt>.tpo1{display:grid!important;grid-template-columns:96px max-content minmax(0,1fr);align-items:end;gap:12px 14px}
+html body #tpw .tqpass>#tp-opt .tqf-tm{grid-column:1/3;grid-row:1}html body #tpw .tqpass>#tp-opt .tqf-ez{grid-column:3;grid-row:1;padding-left:12px}
+html body #tpw .tqpass>#tp-opt .tqf-dt{display:none!important}
+html body #tpw .tqpass>#tp-opt .tqf-etd{grid-column:1;grid-row:2}html body #tpw .tqpass>#tp-opt #tp-etd{height:48px!important;width:100%!important}
+html body #tpw .tqpass>#tp-opt .tpdc{grid-column:2/-1;grid-row:2;align-self:end;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -2px -2px 0;padding:2px 24px 2px 2px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+html body #tpw .tqpass>#tp-opt .tpdc::-webkit-scrollbar{display:none}
+html body #tpw .tqpass>#tp-opt .tpdcc{all:unset;flex:none;box-sizing:border-box;width:46px;height:48px;border-radius:10px;background:#f3f5f8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#14324f;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .18s,color .18s}
+html body #tpw .tqpass>#tp-opt .tpdcc small{font-size:.5625rem;font-weight:800;letter-spacing:.06em;color:#8592a0;transition:color .18s}html body #tpw .tqpass>#tp-opt .tpdcc b{font-size:1rem;font-weight:800}
+html body #tpw .tqpass>#tp-opt .tpdcc:hover:not(.on){background:#e9edf2}
+html body #tpw .tqpass>#tp-opt .tpdcc.on{background:#14324f;color:#fff}html body #tpw .tqpass>#tp-opt .tpdcc.on small{color:#c7d3e0}
+html body #tpw .tqpass>#tp-opt .tpdcc:focus-visible{outline:2px solid #2f6fb8;outline-offset:2px}
+html body #tpw .tqpass>#tp-opt .tplk .tqf-tn input.tptn::placeholder{font-size:.8125rem;letter-spacing:.02em}
+html body #tpw .tqpass>#tp-opt>.tpo1{flex:1 1 100%}
+html body #tpw .tqpass>#tp-opt>.tpo2{flex:none!important;flex-wrap:nowrap!important}
+html body #tpw .tqpass>#tp-opt>.tplk{flex:1 1 0!important;min-width:0;flex-wrap:nowrap!important;align-items:flex-end!important}html body #tpw .tqpass>#tp-opt>.tplk #tp-clr{margin-left:auto!important}
+}
+@media (min-width:601px) and (max-width:900px){html body #tpw .tqpass>#tp-opt>.tpo1{grid-template-columns:80px max-content minmax(0,1fr)}html body #tpw .tqpass>#tp-opt .tqf-ez{padding-left:0}html body #tpw .tqpass>#tp-opt #tp-etd{width:80px!important}html body #tpw .tqpass>#tp-opt .tpdcc{width:42px}html body #tpw .tqpass>#tp-opt>.tpo2,html body #tpw .tqpass>#tp-opt{column-gap:12px!important}html body #tpw .tqpass>#tp-opt .tpnw input{width:62px!important}html body #tpw .tqpass>#tp-opt #tp-fl{width:94px!important}html body #tpw .tqpass>#tp-opt>.tplk{gap:8px!important}html body #tpw .tqpass>#tp-opt>.tplk .tqf-tn input.tptn{width:112px!important}}
 /* Trip # keyboard switch (Steven 2026-12-14): number pad first, a small ABC / 123 chip in the field swaps keyboards; touch screens only */
 .tnkb{display:none}
 @media (pointer:coarse){html body #tpw .tqf-tn{position:relative}html body #tpw .tqf-tn .tnkb{all:unset;position:absolute;right:5px;bottom:5px;height:28px;min-width:36px;padding:0 6px;box-sizing:border-box;display:grid;place-items:center;border-radius:8px;background:#e3e8ee;color:#14324f;font-size:.6875rem;font-weight:800;letter-spacing:.04em;cursor:pointer;-webkit-tap-highlight-color:transparent}html body #tpw .tqpass>#tp-opt .tqf-tn>.tnkb{width:auto!important;margin:0!important}html body #tpw .tqpass>#tp-opt .tplk .tqf-tn input.tptn{padding-right:46px!important}}
