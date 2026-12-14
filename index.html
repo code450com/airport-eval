@@ -15761,6 +15761,22 @@ html:root body #tpw .tqpass>#tp-opt .tqf-tn input.tptn{width:134px!important}
 <style>/* No Trip # in the trip entry (Steven 2026-12-14: add it later in My Trips or Dispatch); TR.tn kept */
 html body #tpw #tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn>.tql,html body #tpw #tp-opt .tplk input.tptn,html body #tpw #tp-opt .tnkb,html body #tpw #tp-opt .tptnl{display:none!important}
 @media (min-width:601px) and (max-width:900px){html:root body #tpw .tqpass>#tp-opt #tp-clr{order:1!important;margin-left:auto!important}html:root body #tpw .tqpass>#tp-opt .tpsw3{order:1!important;margin-left:6px!important}}</style>
+<script>
+/* Logo flip on open (Steven 2026-12-14): AIRPORT EVAL letters roll like the flap tiles and settle left to right; the Code450 wordmark is an image, so its letters flip over in place as strips. Once per page open; off with reduced motion. */
+(() => { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; const AL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const roll = () => { document.querySelectorAll(".ttl .aelogo").forEach(svg => { if (!svg.getBoundingClientRect().width) return; const T = [...svg.querySelectorAll("text")].flatMap(t => t.querySelector("tspan") ? [...t.querySelectorAll("tspan")] : [t]); let n = 0;
+      T.forEach(t => { const fin = t.textContent; const L = [...fin].map((c, i) => ({ c, left: /[A-Z]/.test(c) ? 4 + n++ : 0 })); let busy = true;
+        const tick = () => { busy = false; t.textContent = L.map(o => { if (o.left > 0) { o.left--; busy = true; return AL[Math.floor(Math.random() * 26)]; } return o.c; }).join(""); if (busy) setTimeout(tick, 77); else t.textContent = fin; }; tick(); }); }); };
+  const flip = () => { const img = document.querySelector(".ttl img.logo"), a = img && img.parentElement; if (!img || !img.complete || !img.offsetWidth) return; const W = img.getBoundingClientRect().width, H = img.getBoundingClientRect().height, N = 7, sw = W / N, box = document.createElement("span");
+    if (getComputedStyle(a).position === "static") a.style.position = "relative"; const ir = img.getBoundingClientRect(), ar = a.getBoundingClientRect();
+    box.style.cssText = `position:absolute;left:${ir.left - ar.left - a.clientLeft}px;top:${ir.top - ar.top - a.clientTop}px;width:${W}px;height:${H}px;display:flex;pointer-events:none;perspective:300px`; box.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < N; i++) { const d = document.createElement("span"); d.style.cssText = `display:block;width:${sw}px;height:${H}px;background:url("${img.src}") ${-i * sw}px 0/${W}px ${H}px no-repeat;transform-origin:50% 50%`; box.appendChild(d);
+      d.animate([{ transform: "rotateX(0)" }, { transform: "rotateX(-88deg)", filter: "brightness(.7)" }, { transform: "rotateX(0)" }], { duration: 154, iterations: 3 + Math.floor(i / 2), delay: i * 44, easing: "linear" }); }
+    a.appendChild(box); img.style.visibility = "hidden";
+    setTimeout(() => { img.style.visibility = ""; box.remove(); }, N * 44 + 154 * (3 + Math.ceil(N / 2)) + 40); };
+  const go = () => setTimeout(() => { try { roll(); } catch (e) {} try { flip(); } catch (e) {} }, 350);
+  if (document.readyState === "complete") go(); else addEventListener("load", go, { once: true }); })();
+</script>
 <style id="tpxcss">
 /* Clear × in the airport fields (Steven 2026-12-14): shows while a field is being edited and has text; one tap empties it and keeps the keyboard up */
 html body #tpw .tpbar label>.tpxc{position:absolute;z-index:2;justify-self:end;align-self:center;display:grid;place-items:center;width:34px;height:34px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;opacity:0;pointer-events:none;transform:scale(.6);transition:opacity .15s ease,transform .15s ease;-webkit-tap-highlight-color:transparent}
