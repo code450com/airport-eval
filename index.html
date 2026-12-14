@@ -15705,8 +15705,8 @@ html body #tlsec #tlgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,
 </style>
 <style id="tpxcss">
 /* Clear × in the airport fields (Steven 2026-12-14): shows while a field is being edited and has text; one tap empties it and keeps the keyboard up */
-html body #tpw .tpbar label>.tpxc{position:relative;z-index:2;justify-self:end;align-self:center;display:grid;place-items:center;width:34px;height:34px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;opacity:0;pointer-events:none;transform:scale(.6);transition:opacity .15s ease,transform .15s ease;-webkit-tap-highlight-color:transparent}
-html body #tpw .tpbar label>.tpxc.on{opacity:1;pointer-events:auto;transform:none}
+html body #tpw .tpbar label>.tpxc{position:absolute;z-index:2;justify-self:end;align-self:center;display:grid;place-items:center;width:34px;height:34px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;opacity:0;pointer-events:none;transform:scale(.6);transition:opacity .15s ease,transform .15s ease;-webkit-tap-highlight-color:transparent}
+html body #tpw .tpbar label>.tpxc.on,html body #tpw .tpbar label>.tpxc.inf{position:relative}html body #tpw .tpbar label>.tpxc.on{opacity:1;pointer-events:auto;transform:none}
 html body #tpw .tpbar label>.tpxc i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#9aa6b2;color:#fff}
 html body #tpw .tpbar label>.tpxc:hover i{background:#6b7a89}
 html body #tpw .tpbar label>.tpxc svg{width:8px;height:8px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
@@ -15718,7 +15718,7 @@ html body #tpw .tpbar label.tpxon>.tptg{opacity:0;transition:opacity .15s ease}
   const place = (el, x) => { const cs = getComputedStyle(el), l = el.parentElement; x.style.gridRow = cs.gridRowStart + " / " + cs.gridRowEnd; x.style.gridColumn = cs.gridColumnStart + " / " + cs.gridColumnEnd;
     const ir = el.getBoundingClientRect(), a = l.querySelector(":scope>.apx"), ar = a && a.offsetWidth ? a.getBoundingClientRect() : null;
     const edge = ar && ar.left > ir.left + ir.width / 2 && ar.top < ir.bottom && ar.bottom > ir.top ? ar.left : ir.right - 4; x.style.marginRight = Math.max(0, Math.round(ir.right - edge + 2)) + "px"; };
-  const upd = (el, x) => { const on = document.activeElement === el && !!el.value; if (on) place(el, x); x.classList.toggle("on", on); el.parentElement.classList.toggle("tpxon", on); };
+  const upd = (el, x) => { const on = document.activeElement === el && !!el.value; if (on) { place(el, x); x.classList.add("inf"); clearTimeout(x._t); } else if (x.classList.contains("on")) x._t = setTimeout(() => x.classList.remove("inf"), 180); x.classList.toggle("on", on); el.parentElement.classList.toggle("tpxon", on); };
   IDS.forEach(id => { const el = document.getElementById(id); if (!el || !el.parentElement) return; const x = document.createElement("button"); x.type = "button"; x.className = "tpxc"; x.tabIndex = -1; x.setAttribute("aria-label", "Clear this airport");
     x.innerHTML = '<i aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6"/></svg></i>'; el.after(x);
     const clr = e => { e.preventDefault(); e.stopPropagation(); if (!x.classList.contains("on")) return; el.value = ""; el.focus(); el.dispatchEvent(new Event("input", { bubbles: true })); upd(el, x); };
