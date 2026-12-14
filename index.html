@@ -7222,6 +7222,29 @@ html body #tpw .tqpass{padding-right:0}html body #tpw .tqpass::before,html body 
 html body #tpw .tqpass>.tqstub:not([hidden]){position:static;width:auto;border-left:0;border-top:1px solid #eef1f4;border-radius:0 0 22px 22px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
 .tqstub .tqrt{padding:0}.tqstub dl{display:flex;flex-wrap:wrap;gap:4px 14px}.tqstub dd{text-align:left}html body #tpw .tqstub .tqbd{margin:0}
 }
+/* Flipboard pass (Steven 2026-12-14, picked F2 + S2 + V3): airport codes at the card's value size with tags under the field; route codes and stub numbers as flap tiles that flip when they change (never on load) */
+@media (min-width:601px){
+html body #tpw .tqpass>.tpbar label>.tplt,html body #tpw .tqpass>.tpbar label>.tplh{grid-column:1/-1!important;grid-row:1!important;margin-right:0!important}
+html body #tpw .tqpass>.tpbar label>.tptg{grid-column:1/-1!important;grid-row:3!important;justify-self:start;align-self:center;margin:6px 0 0!important;flex-direction:row;gap:4px}
+html body #tpw .tqpass>.tpbar label>.tptg>.evt{margin:0!important;font-size:.6875rem!important;line-height:1.3}
+html body #tpw .tqpass>.tpbar input,html body #tpw .tqpass>#tp-a2row input{font-size:1.125rem!important;font-weight:700;height:38px!important;background:#f3f5f8!important;padding-left:10px!important;letter-spacing:0}
+html body #tpw .tqpass>.tpbar input::placeholder,html body #tpw .tqpass>#tp-a2row input::placeholder{font-size:1rem}
+html body #tpw .tqpass>.tpbar{padding-top:16px;padding-bottom:12px}
+.tqstub .tqrt{gap:4px}
+.tqstub .tqrt>span{display:inline-flex;gap:3px}
+.tqstub .tqt{position:relative;display:inline-block;width:24px;height:32px;border-radius:6px;background:#e9edf2;color:#14324f;font-size:1.125rem;font-weight:800;line-height:32px;text-align:center;overflow:hidden;perspective:200px;vertical-align:middle}
+.tqstub .tqt::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(20,50,79,.1)}
+.tqstub .tqt>span{display:block}
+.tqstub .tqt.f>span{animation:tqflip .07s linear}
+.tqstub dd{display:flex;justify-content:flex-end;align-items:center;gap:2px}
+.tqstub dd .tqt{width:15px;height:24px;border-radius:4px;font-size:1rem;line-height:24px}
+.tqstub dd .tqu{font-size:1rem;font-weight:800;margin:0 1px}
+.tqstub dd .tqu.w{font-size:.75rem;color:#5b6876;letter-spacing:.04em;margin-left:4px}
+@keyframes tqflip{50%{transform:rotateX(-88deg)}}
+}
+@media (min-width:601px) and (max-width:900px){.tqstub .tqt{width:17px;height:26px;line-height:26px;font-size:.9375rem;border-radius:5px}.tqstub .tqrt>span{gap:2px}.tqstub dd .tqt{width:13px;height:22px;line-height:22px;font-size:.875rem}}
+@media (min-width:601px) and (max-width:700px){.tqstub .tqrt{gap:6px}}
+@media (prefers-reduced-motion:reduce){.tqstub .tqt.f>span{animation:none}}
 #tpw .tpbar label>.tptg:empty{display:none}
 .fict{display:inline-block;vertical-align:middle;font-size:0.6562rem;font-weight:800;letter-spacing:.05em;border-radius:5px;padding:1px 6px;line-height:1.5;margin-left:6px;white-space:nowrap;background:#eef1f5;color:#3b4a58;border:1px solid #cfd8e2;font-family:inherit}.fict.a{background:#fdf3e1;color:#8a5a0c;border-color:#efcf91}.fict.r{background:#fdecea;color:#a3261b;border-color:#efb3ab}.chip>.fict,.dtags .fict,.fict.fic0{margin-left:0}.rrv{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.rrv>.fict{margin:0}.rqb>.fict{display:table;margin:3px 0 1px}.fics2{display:block}.fics2>.fict{margin:3px 0 0}
 .fict[data-ficg]{cursor:pointer}.fict[data-ficg]:hover{filter:brightness(.96)}.ficp{max-height:80vh;overflow:auto}.ficr{border:1px solid #dfe5ec;border-radius:10px;padding:8px;margin:4px 0 8px}.ficr3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ficr3>div{border-radius:8px;padding:6px 4px;text-align:center;background:#eef1f5;color:#3b4a58}.ficr3>div.g{background:#e5f3e9;color:#1f6b40}.ficr3>div.a{background:#fdf3e1;color:#8a5a0c}.ficr3>div.r{background:#fdecea;color:#a3261b}.ficr3 span{display:block;font-size:0.6562rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}.ficr3 b{display:block;font-size:1.5rem;line-height:1.1}.ficr3 small{font-size:0.75rem;font-weight:700}.ficnote{margin-top:6px;font-size:0.8125rem;background:#f4f7fa;border-radius:8px;padding:6px 8px}.ficex code{font-size:0.75rem;overflow-wrap:anywhere}.ficul{margin:6px 0;padding-left:18px;font-size:0.8438rem;line-height:1.4}.ficul li{margin:3px 0}.ficwd{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:0.8125rem;align-items:baseline}.ficwd code{font-weight:700;color:var(--navy)}.ficrc{font-size:0.8125rem}.ficrc td{vertical-align:top}.ficrc tr.on td{background:#fff7e6}
@@ -7373,9 +7396,20 @@ async function etdDraw() { const arr = isArr(), tz = arr ? await arrTz() : await
   { const st = inp("stub"); if (st) { st.hidden = !TR.dep; if (TR.dep) { // boarding pass stub (iPad/desktop): route, out, in, flight, block
       const out = R ? R.etd : arr ? null : dd, oz = R ? dz : arr ? null : tz, inn = R ? R.inb : arr && d ? d : null, iz = R ? az : arr ? tz : null;
       const T = (t, z) => t ? esc(z && mode !== "z" ? fmtWall(t, z) : tmZ(t)) : "—", row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
-      st.innerHTML = `<div class="tqrt"><span>${esc(TR.dep)}</span>${TR.dest ? `<i class="aej" role="img" aria-label="to"></i><span>${esc(TR.dest)}</span>` : ""}</div><dl>${row("Out", T(out, oz) + (!arr && !d ? " <small>now</small>" : ""))}${TR.dest ? row("In", T(inn, iz)) : ""}${R && R.TB ? row("Flight", durTxt(R.ete)) + row("Block", durTxt(R.block)) : ""}${R && R.dist ? row("Dist", fmt(Math.round(R.dist)) + " NM") : ""}</dl>`
-        + (R && R.TB ? `<button type="button" class="tpbdb tqbd" aria-expanded="${!!window.BDO}">Times</button>` : ""); } } }
+      const fr = (k, v, t) => `<dt>${k}</dt><dd data-fl="${t}">${v}</dd>`, pv = st._fl;
+      st.innerHTML = `<div class="tqrt"><span data-fl="dep">${esc(TR.dep)}</span>${TR.dest ? `<i class="aej" role="img" aria-label="to"></i><span data-fl="dest">${esc(TR.dest)}</span>` : ""}</div><dl>${fr("Out", T(out, oz), "out")}${TR.dest ? fr("In", T(inn, iz), "in") : ""}${R && R.TB ? fr("Flight", durTxt(R.ete), "fl") + fr("Block", durTxt(R.block), "bl") : ""}${R && R.dist ? fr("Dist", fmt(Math.round(R.dist)) + " NM", "di") : ""}</dl>`
+        + (R && R.TB ? `<button type="button" class="tpbdb tqbd" aria-expanded="${!!window.BDO}">Times</button>` : ""); tqFlap(st, pv); } else st._fl = null; } }
   x.innerHTML = h; const bd = inp("bd"); if (bd) { const on = !!(R && R.TB && window.BDO); if (R && R.TB) bd.innerHTML = `<button type="button" class="xcl tpbdx" data-bdx aria-label="Close">${XCL}</button><div class="tpbdh">Block <b>${durTxt(R.block)}</b> · Flight <b>${durTxt(R.ete)}</b></div><div class="tpbdg">${eteBreak(R)}</div>`; window.bdPlace && window.bdPlace(on); } }
+// Flipboard stub (Steven 2026-12-14): codes and digits as flap tiles; a tile flips only when its character changes after the first draw
+function tqFlap(st, pv) { const nw = {}, ua = navigator.userActivation, act = !!(ua && ua.hasBeenActive), go = st.offsetParent && !matchMedia("(prefers-reduced-motion: reduce)").matches, AL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", DG = "0123456789", T = [];
+  st.querySelectorAll("[data-fl]").forEach(e => { const k = e.dataset.fl, t = e.textContent, code = e.tagName === "SPAN", old0 = pv && pv[k], old = old0 && /[A-Z0-9]/.test(old0) ? old0 : null; nw[k] = t; e.setAttribute("aria-label", t); let h = "", i = 0;
+    for (const m of t.match(code ? /./g : /\d|\D+/g) || []) { if (code || /\d/.test(m)) { const fl = go && (old == null ? act : old.length !== t.length || old[i] !== m); h += `<span class="tqt" aria-hidden="true"${fl ? ` data-e="${esc(m)}"` : ""}><span>${fl ? "&nbsp;" : esc(m)}</span></span>`; }
+      else h += m === " " ? "" : `<span class="tqu${/^\s*[A-Z]/.test(m) ? " w" : ""}" aria-hidden="true">${esc(m.trim())}</span>`; i += m.length; }
+    e.innerHTML = h; e.querySelectorAll(".tqt[data-e]").forEach(x => T.push(x)); });
+  st._fl = nw;
+  T.forEach((x, n) => { const end = x.dataset.e, c = x.firstChild, P = /\d/.test(end) ? DG : AL; let left = 5 + n % 4, j = Math.floor(Math.random() * P.length);
+    const tick = () => { if (!x.isConnected) return; if (left-- <= 0) { c.textContent = end; x.classList.remove("f"); return; } c.textContent = P[j++ % P.length]; x.classList.remove("f"); void x.offsetWidth; x.classList.add("f"); setTimeout(tick, 70); };
+    setTimeout(tick, n * 40); }); }
 function eteBreak(R) { const B = R.TB, P = planSet();
   return `<span>Taxi out <b>${durTxt(B.txo)}</b></span><span>Climb <b>${durTxt(B.tc)}</b> (${fmt(Math.round(B.dc))} NM)</span><span>Cruise <b>${durTxt(B.tcr)}</b> (${fmt(Math.round(B.dcr))} NM, GS ${fmt(Math.round(R.gs))})</span><span>Descent <b>${durTxt(B.td)}</b> (${fmt(Math.round(B.dd))} NM)</span><span>Taxi in <b>${durTxt(B.txi)}</b></span>`
     + `<small>Flight time is takeoff to landing; block time is out to in (what you log). Distance ${fmt(R.dist)} NM great circle${P.rte ? ` + ${P.rte}% routing` : ""}, winds at ${flLbl(R.fl)}. Climb, descent, routing and taxi are your settings in Customize › Trip and planning (generic jet numbers until you change them).</small>`; }
