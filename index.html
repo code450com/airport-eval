@@ -6589,9 +6589,10 @@ CFG_SECTIONS.unshift({
   id: "view", title: "View",
   html: () => cfgRow("Layout", cfgSeg("layout", [["grid", "Grid"], ["brief", "Briefing"]]), "Briefing: conditions and weather on the left, runway, approach and operations on the right")
     + cfgRow("Look", cfgSeg("view", [["std", "Standard"], ["compact", "Compact"], ["dark", "Dark"]]), "Compact shows smaller tiles with just the headline")
-    + cfgRow("Text size", cfgSeg("ts", [["n", '<span class="tsa tsa1" aria-label="Normal">A</span>'], ["l", '<span class="tsa tsa2" aria-label="Large">A</span>'], ["x", '<span class="tsa tsa3" aria-label="Larger">A</span>']]), "Normal, Large or Larger. This device only"),
+    + cfgRow("Text size", cfgSeg("ts", [["n", '<span class="tsa tsa1" aria-label="Normal">A</span>'], ["l", '<span class="tsa tsa2" aria-label="Large">A</span>'], ["x", '<span class="tsa tsa3" aria-label="Larger">A</span>']]), "Normal, Large or Larger. This device only")
+    + cfgRow("Flip letters", `<div class="cfgseg" data-pref="flp">${[["on", "On"], ["off", "Off"]].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${(PREF.flp === "off" ? "off" : "on") === v}">${l}</button>`).join("")}</div>`, "Departures-board tiles that flip in the trip card, header, clock and logo. Off shows plain text. This device only"),
   // Text size (Steven picked T1, 2026-12-13): no reload needed, so a text size tap keeps whatever reload flag was there before
-  wire: P => { let keep = false; const T = P.querySelector('.cfgseg[data-pref="ts"]'); if (T) T.addEventListener("click", () => { keep = cfgNeedReload; }, true); cfgWireSeg(P, k => { if (k === "ts") cfgNeedReload = keep; }); }
+  wire: P => { let keep = false; P.querySelectorAll('.cfgseg[data-pref="ts"],.cfgseg[data-pref="flp"]').forEach(T => T.addEventListener("click", () => { keep = cfgNeedReload; }, true)); cfgWireSeg(P, k => { if (k === "ts" || k === "flp") cfgNeedReload = keep; }); }
 }, {
   // Report formats (Steven 2026-12-12): one switch for all three, or each on its own; the opened METAR, TAF and NOTAM views have the same switch on top
   id: "fmt", title: "Report formats",
@@ -6604,7 +6605,7 @@ CFG_SECTIONS.unshift({
       const sm = P.querySelector('.cfgseg[data-pref="fma"]'), n = sm && sm.closest(".cfgr") && sm.closest(".cfgr").querySelector("small"); if (n) n.textContent = same ? "Sets all three" : "Mixed: set each one below"; };
     P._sync = sync; cfgWireSeg(P, k => { if (k === "fma") { ["fmm", "fmt", "fmn"].forEach(x => PREF[x] = PREF.fma); delete PREF.fma; prefSave(); } sync(); }); }
 });
-function prefApply() { const r = document.documentElement; r.classList.toggle("v-compact", PREF.view === "compact"); r.classList.toggle("v-dark", PREF.view === "dark"); tsApply(); layoutApply(); }
+function prefApply() { const r = document.documentElement; r.classList.toggle("v-compact", PREF.view === "compact"); r.classList.toggle("v-dark", PREF.view === "dark"); r.classList.toggle("nofl", PREF.flp === "off"); tsApply(); layoutApply(); }
 // Text size (2026-12-13): nearly every size on the page is in rem, so the root size scales all the writing while tile widths and the grid stay put.
 // Safari's own text zoom doesn't stick in the Home Screen app, so this is saved in PREF.ts. Holds the reader's place: the tile in the middle of the screen stays where it was.
 const TS_SIZE = { n: "", l: "112.5%", x: "125%" };
@@ -6634,7 +6635,7 @@ function cfgSum(id) { try {
   if (id === "lim") { const L = []; if (PREF.xw) L.push(`Crosswind ${PREF.xw} kt`); if (PREF.tw) L.push(`tailwind ${PREF.tw} kt`); if (PREF.rwmin) L.push(`runway ${PREF.len === "m" ? fmt(Math.round(PREF.rwmin * 0.3048)) + " m" : fmt(PREF.rwmin) + " ft"}`); return L.length ? L.join(" · ") : "None set"; }
   if (id === "ntf") { const F = ntfGet(), n = Object.values(F.nev || {}).filter(Boolean).length; return n ? `Filters ${n} kind${n > 1 ? "s" : ""} of NOTAM` : "Filters nothing extra"; }
   if (id === "units") return `${PREF.tz === "z" ? "Zulu" : "Local"} · ${PREF.len === "m" ? "m" : "ft"} · ${PREF.alt === "hpa" ? "hPa" : "inHg"}`;
-  if (id === "view") return `${PREF.layout === "brief" ? "Briefing" : "Grid"} · ${({ std: "Standard", compact: "Compact", dark: "Dark" })[PREF.view] || "Standard"}${PREF.ts === "l" ? " · Large text" : PREF.ts === "x" ? " · Larger text" : ""}`;
+  if (id === "view") return `${PREF.layout === "brief" ? "Briefing" : "Grid"} · ${({ std: "Standard", compact: "Compact", dark: "Dark" })[PREF.view] || "Standard"}${PREF.ts === "l" ? " · Large text" : PREF.ts === "x" ? " · Larger text" : ""}${PREF.flp === "off" ? " · No flip letters" : ""}`;
   if (id === "fmt") { const a = ["m", "t", "n"].map(fmtOf); return a.every(v => v === a[0]) ? FMTS.find(x => x[0] === a[0])[1] + " for all" : `METAR ${FMTS.find(x => x[0] === a[0])[1]} · TAF ${FMTS.find(x => x[0] === a[1])[1]} · NOTAMs ${FMTN[a[2]]}`; }
   if (id === "tiles") { const T = cfgTiles(); return `${T.filter(t => !tileOff(t.k)).length} of ${T.length} shown`; } } catch (e) {} return ""; }
 // O1 + O4 (Steven, 2026-12-10): home list with a summary per section, tap in, ‹ back; search across every setting
@@ -7619,7 +7620,7 @@ async function etdDraw() { const arr = isArr(), tz = arr ? await arrTz() : await
         + (R && R.TB ? `<button type="button" class="tpbdb tqbd" aria-expanded="${!!window.BDO}">Times</button>` : ""); tqFlap(st, pv); } else st._fl = null; } }
   x.innerHTML = h; const bd = inp("bd"); if (bd) { const on = !!(R && R.TB && window.BDO); if (R && R.TB) bd.innerHTML = `<button type="button" class="xcl tpbdx" data-bdx aria-label="Close">${XCL}</button><div class="tpbdh">Block <b>${durTxt(R.block)}</b> · Flight <b>${durTxt(R.ete)}</b></div><div class="tpbdg">${eteBreak(R)}</div>`; window.bdPlace && window.bdPlace(on); } }
 // Flipboard stub (Steven 2026-12-14): codes and digits as flap tiles; a tile flips only when its character changes after the first draw
-function tqFlap(st, pv) { const nw = {}, ua = navigator.userActivation, act = !!(ua && ua.hasBeenActive), go = st.offsetParent && !matchMedia("(prefers-reduced-motion: reduce)").matches, AL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", DG = "0123456789", T = [];
+function tqFlap(st, pv) { const nw = {}, ua = navigator.userActivation, act = !!(ua && ua.hasBeenActive), go = st.offsetParent && !matchMedia("(prefers-reduced-motion: reduce)").matches && !document.documentElement.classList.contains("nofl"), AL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", DG = "0123456789", T = [];
   st.querySelectorAll("[data-fl]").forEach(e => { const k = e.dataset.fl, t = e.textContent, code = e.tagName === "SPAN", old0 = pv && pv[k], old = old0 && /[A-Z0-9]/.test(old0) ? old0 : null; nw[k] = t; e.setAttribute("aria-label", t); let h = "", i = 0;
     const one = part => { let g = ""; for (const m of part.match(code ? /./g : /\d|\D+/g) || []) { if (code && m === " ") { g += `<span class="tqsp" aria-hidden="true"></span>`; i += 1; continue; } if (code || /\d/.test(m)) { const fl = go && (old == null ? act : old.length !== t.length || old[i] !== m); g += `<span class="tqt" aria-hidden="true"${fl ? ` data-e="${esc(m)}"` : ""}><span>${fl ? "&nbsp;" : esc(m)}</span></span>`; }
       else g += m === " " ? "" : `<span class="tqu${/^\s*[A-Z]/.test(m) ? " w" : ""}" aria-hidden="true">${esc(m.trim())}</span>`; i += m.length; } return g; };
@@ -15763,7 +15764,7 @@ html body #tpw #tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn>.tql,html body #tp
 @media (min-width:601px) and (max-width:900px){html:root body #tpw .tqpass>#tp-opt #tp-clr{order:1!important;margin-left:auto!important}html:root body #tpw .tqpass>#tp-opt .tpsw3{order:1!important;margin-left:6px!important}}</style>
 <script>
 /* Logo flip on open (Steven 2026-12-14): AIRPORT EVAL letters roll like the flap tiles and settle left to right; the Code450 wordmark is an image, so its letters flip over in place as strips. Once per page open; off with reduced motion. */
-(() => { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; const AL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+(() => { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; const AL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", off = () => document.documentElement.classList.contains("nofl");
   const roll = () => { document.querySelectorAll(".ttl .aelogo").forEach(svg => { if (!svg.getBoundingClientRect().width) return; const T = [...svg.querySelectorAll("text")].flatMap(t => t.querySelector("tspan") ? [...t.querySelectorAll("tspan")] : [t]); let n = 0;
       T.forEach(t => { const fin = t.textContent; const L = [...fin].map((c, i) => ({ c, left: /[A-Z]/.test(c) ? 4 + n++ : 0 })); let busy = true;
         const tick = () => { busy = false; t.textContent = L.map(o => { if (o.left > 0) { o.left--; busy = true; return AL[Math.floor(Math.random() * 26)]; } return o.c; }).join(""); if (busy) setTimeout(tick, 77); else t.textContent = fin; }; tick(); }); }); };
@@ -15774,7 +15775,7 @@ html body #tpw #tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn>.tql,html body #tp
       d.animate([{ transform: "rotateX(0)" }, { transform: "rotateX(-88deg)", filter: "brightness(.7)" }, { transform: "rotateX(0)" }], { duration: 154, iterations: 3 + Math.floor(i / 2), delay: i * 44, easing: "linear" }); }
     a.appendChild(box); img.style.visibility = "hidden";
     setTimeout(() => { img.style.visibility = ""; box.remove(); }, N * 44 + 154 * (3 + Math.ceil(N / 2)) + 40); };
-  const go = () => setTimeout(() => { try { roll(); } catch (e) {} try { flip(); } catch (e) {} }, 350);
+  const go = () => setTimeout(() => { if (off()) return; try { roll(); } catch (e) {} try { flip(); } catch (e) {} }, 350);
   if (document.readyState === "complete") go(); else addEventListener("load", go, { once: true }); })();
 </script>
 <style id="flcss">
@@ -15786,6 +15787,9 @@ html body #tpw #tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn>.tql,html body #tp
 #swh .swid .swc .tqt.f>span{animation:tqflip .077s linear}
 #swh .swid .swc .tqsp{display:inline-block;width:.3em}
 @media (prefers-reduced-motion:reduce){#swh .swid .swc .tqt.f>span{animation:none}}
+/* Customize > View > Flip letters Off: plain text, no tile faces */
+html.nofl .tqt:has(>span){background:none!important;box-shadow:none!important;border-radius:0!important}html.nofl .tqt:has(>span)::after{display:none!important}html.nofl .tqt.f>span{animation:none!important}
+html.nofl #swh .swid .swc .tqt{width:auto!important;padding:0 .02em}html.nofl #swh .swid .swc{gap:0}
 </style>
 <script>
 (() => { if (matchMedia("(prefers-reduced-motion: reduce)").matches || !window.MutationObserver) return; const AL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -15795,7 +15799,7 @@ html body #tpw #tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn>.tql,html body #tp
     const tick = () => { if (!el.isConnected) return; let busy = false; el.textContent = L.map(o => { if (o.left > 0) { o.left--; busy = true; return AL[Math.floor(Math.random() * 26)]; } return o.c; }).join("");
       if (busy) setTimeout(tick, 77); else { el.textContent = fin; [el.style.width, el.style.whiteSpace, el.style.display] = sv; } }; tick(); };
   const SEL = ".wxcat, .sbn .big";
-  new MutationObserver(ms => { const ua = navigator.userActivation; if (ua && !ua.hasBeenActive) return; const E = new Set();
+  new MutationObserver(ms => { const ua = navigator.userActivation; if ((ua && !ua.hasBeenActive) || document.documentElement.classList.contains("nofl")) return; const E = new Set();
     ms.forEach(m => m.addedNodes.forEach(nd => { if (nd.nodeType !== 1) return; if (nd.matches(SEL)) E.add(nd); nd.querySelectorAll(SEL).forEach(x => E.add(x)); }));
     if (E.size) requestAnimationFrame(() => [...E].forEach(el => { if (el.offsetParent && !el.closest("[hidden]")) roll(el); })); }).observe(document.body, { childList: true, subtree: true }); })();
 </script>
