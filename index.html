@@ -15798,7 +15798,7 @@ html:root body #tpw .tqpass>#tp-opt .tqf-tn input.tptn{width:134px!important}
 </style>
 <style>/* No option to add a 2nd alternate (Steven 2026-12-14); a trip saved with one still shows it */ html body #tp-add2,html body #tp-add{display:none!important}</style>
 <style>/* No Trip # in the trip entry (Steven 2026-12-14: add it later in My Trips or Dispatch); TR.tn kept */
-html body #tpw #tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn>.tql,html body #tpw #tp-opt .tplk input.tptn,html body #tpw #tp-opt .tnkb,html body #tpw #tp-opt .tptnl{display:none!important}
+html:root body #tpw .tqpass>#tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn>.tql,html body #tpw #tp-opt .tplk input.tptn,html body #tpw #tp-opt .tnkb,html body #tpw #tp-opt .tptnl{display:none!important}
 @media (min-width:601px) and (max-width:900px){html:root body #tpw .tqpass>#tp-opt #tp-clr{order:1!important;margin-left:auto!important}html:root body #tpw .tqpass>#tp-opt .tpsw3{order:1!important;margin-left:6px!important}}</style>
 <style id="flcss">
 /* Flip letters (Steven 2026-12-14): trip header codes as flap tiles; flight category words roll when they appear */
@@ -15852,6 +15852,25 @@ html.nofl #swh .swid .swc .tqt{width:auto!important;padding:0 .02em}html.nofl #s
   el.addEventListener("change", () => { v0 = el.value; });
   el.addEventListener("blur", () => { if (kp) kp.classList.remove("on"); if (mq.matches && el.value !== v0) fire("change"); });
   addEventListener("scroll", () => { if (kp && kp.classList.contains("on")) place(); }, { passive: true }); addEventListener("resize", () => { if (kp && kp.classList.contains("on")) place(); }); })();
+</script>
+<style id="clrcss">
+/* Clear as flip tiles (Steven 2026-12-14): the letters flip, then the trip clears */
+html body #tpw #tp-clr .clt{display:inline-flex;gap:2px;align-items:center;perspective:200px}
+html body #tpw #tp-clr .clt>b{position:relative;display:grid;place-items:center;width:17px;height:24px;border-radius:4px;background:#fbe4e1;color:#a3261b;font-weight:800;font-size:.8125rem;line-height:1;overflow:hidden;font-style:normal}
+html body #tpw #tp-clr .clt>b::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(163,38,27,.14)}
+html body #tpw #tp-clr .clt>b.f{animation:tqflip .077s linear}
+html body #tpw #tp-clr:hover .clt>b{background:#f8d6d1}
+html.nofl body #tpw #tp-clr .clt{gap:0}html.nofl body #tpw #tp-clr .clt>b{background:none!important;width:auto;font-size:.875rem}html.nofl body #tpw #tp-clr .clt>b::after{display:none}
+@media (prefers-reduced-motion:reduce){html body #tpw #tp-clr .clt>b.f{animation:none}}
+@media (max-width:600px){html body #tpw .tqpass>#tp-opt #tp-clr{grid-column:4 / 6!important;justify-self:end!important;padding:0 4px!important}html body #tpw .tqpass>#tp-opt .tpsw3{grid-column:6!important}html body #tpw .tqpass>#tp-opt .tqf-tas{grid-column:1 / 4!important}html body #tpw .tqpass>#tp-opt .tqf-tas input{width:76px!important;max-width:76px!important}html body #tpw #tp-clr .clt{gap:1.5px}html body #tpw #tp-clr .clt>b{width:14px;height:21px;font-size:.75rem;border-radius:3px}}
+</style>
+<script>
+(() => { const b = document.getElementById("tp-clr"); if (!b) return; const AL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", W = "CLEAR"; let ok = false, busy = false;
+  b.setAttribute("aria-label", "Clear"); b.innerHTML = `<span class="clt" aria-hidden="true">${[...W].map(c => `<b>${c}</b>`).join("")}</span>`;
+  b.addEventListener("click", e => { if (ok || !b.offsetParent) return; if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("nofl")) return;
+    e.stopImmediatePropagation(); e.preventDefault(); if (busy) return; busy = true; const T = [...b.querySelectorAll(".clt>b")]; let done = 0;
+    T.forEach((x, i) => { let left = 3 + i % 3, j = Math.floor(Math.random() * 26); const tick = () => { x.classList.remove("f"); void x.offsetWidth; x.classList.add("f");
+        if (left-- <= 0) { x.textContent = W[i]; if (++done === T.length) setTimeout(() => { busy = false; ok = true; try { b.click(); } finally { ok = false; } }, 90); return; } x.textContent = AL[j++ % 26]; setTimeout(tick, 77); }; setTimeout(tick, i * 40); }); }, true); })();
 </script>
 <style id="tpxcss">
 /* Clear × in the airport fields (Steven 2026-12-14): shows while a field is being edited and has text; one tap empties it and keeps the keyboard up */
