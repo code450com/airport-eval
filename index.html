@@ -7557,12 +7557,17 @@ const dayLbl = (d, tz) => { const k = ymdIn(d, tz), t = ymdIn(new Date(), tz), t
 const fmtWall = (d, tz) => `${tz ? locHM(d, tz) + " " + tmAbbr(tz, d) : tmZ(d)}`;
 // iPhone day chips (Steven 2026-12-14, picked C1): the next 10 days as chips in place of the date box; More opens the full date picker
 function tpdcDraw(zt) { const box = inp("dc"), di = inp("dt"); if (!box || !di) return; const t0 = ymdIn(new Date(), zt), sel = di.value || t0, [Y, M, Dd] = t0.split("-").map(Number), DW = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]; let h = "", inList = false;
-  for (let i = 0; i < 10; i++) { const u = new Date(Date.UTC(Y, M - 1, Dd + i)), v = u.toISOString().slice(0, 10), on = v === sel; if (on) inList = true;
+  const nC = matchMedia("(min-width:601px)").matches ? 3 : 10; // iPad: three days, then More (Steven 2026-12-14)
+  for (let i = 0; i < nC; i++) { const u = new Date(Date.UTC(Y, M - 1, Dd + i)), v = u.toISOString().slice(0, 10), on = v === sel; if (on) inList = true;
     h += `<button type="button" class="tpdcc${on ? " on" : ""}" data-dc="${i ? v : ""}" aria-pressed="${on}" aria-label="${u.toUTCString().slice(0, 11)}"><small>${i === 0 ? "TODAY" : i === 1 ? "TMRW" : DW[u.getUTCDay()]}</small><b>${u.getUTCDate()}</b></button>`; }
   const mo = !inList && di.value ? new Date(di.value + "T00:00:00Z") : null;
   // More = a real date input laid over the chip, so a tap opens the iOS date picker directly (Steven 2026-12-14: showPicker on the hidden Date box did nothing on iPhone)
   h += `<span class="tpdcc more${mo ? " on" : ""}" data-dcm><small>${mo ? mo.toUTCString().slice(8, 11).toUpperCase() : "MORE"}</small><b>${mo ? mo.getUTCDate() : "›"}</b><input type="date" class="tpdcm" aria-label="Pick another date" min="${t0}" value="${esc(di.value || "")}"></span>`;
-  box.innerHTML = h; if (!box._b) { box._b = 1; box.addEventListener("change", e => { const mi = e.target.closest(".tpdcm"); if (!mi) return; e.stopPropagation(); if (!mi.value || mi.value === di.value) return; di.value = mi.value <= mi.min ? "" : mi.value; di.dispatchEvent(new Event("change")); }); box.addEventListener("click", e => { const c = e.target.closest(".tpdcc"); if (!c) return;
+  // don't rebuild while the date picker is open (a rebuild removed the input and iOS closed the picker at once, Steven 2026-12-14), or when nothing changed
+  const ae = document.activeElement; if (ae && ae.classList && ae.classList.contains("tpdcm") && box.contains(ae)) { box._pz = zt; return; }
+  if (box._h !== h) { box._h = h; box.innerHTML = h; } if (!box._b) { box._b = 1; const commit = mi => { box._pz = undefined; if (!mi.value || mi.value === di.value || (mi.value <= mi.min && !di.value)) { tpdcDraw(zt); return; } di.value = mi.value <= mi.min ? "" : mi.value; di.dispatchEvent(new Event("change")); };
+    box.addEventListener("change", e => { const mi = e.target.closest(".tpdcm"); if (!mi) return; e.stopPropagation(); if (document.activeElement !== mi) commit(mi); });
+    box.addEventListener("focusout", e => { const mi = e.target.closest(".tpdcm"); if (mi) setTimeout(() => commit(mi), 0); }); box.addEventListener("click", e => { const c = e.target.closest(".tpdcc"); if (!c) return;
     if (c.hasAttribute("data-dcm")) { const mi = c.querySelector(".tpdcm"); if (mi && e.target !== mi && matchMedia("(pointer:fine)").matches) { try { mi.showPicker(); } catch (x) { mi.focus(); } } return; }
     if (c.classList.contains("on")) return; box.querySelectorAll(".tpdcc.on").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); }); c.classList.add("on"); c.setAttribute("aria-pressed", "true"); di.value = c.dataset.dc; di.dispatchEvent(new Event("change")); }); }
   if (box._sc !== sel) { box._sc = sel; const on = box.querySelector(".tpdcc.on"); if (on && box.scrollWidth > box.clientWidth) { const l = on.offsetLeft - box.offsetLeft, r = l + on.offsetWidth; if (r > box.scrollLeft + box.clientWidth - 28 || l < box.scrollLeft) box.scrollLeft = Math.max(0, r - box.clientWidth + 60); } } }
@@ -12171,7 +12176,7 @@ html body #tpw .tqpass>#tp-opt .tpdc::-webkit-scrollbar{display:none}
 html body #tpw .tqpass>#tp-opt .tpdcc{all:unset;flex:none;box-sizing:border-box;width:46px;height:48px;border-radius:10px;background:#f3f5f8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#14324f;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .18s,color .18s}
 html body #tpw .tqpass>#tp-opt .tpdcc small{font-size:.5625rem;font-weight:800;letter-spacing:.06em;color:#8592a0;transition:color .18s}html body #tpw .tqpass>#tp-opt .tpdcc b{font-size:1rem;font-weight:800}
 html body #tpw .tqpass>#tp-opt .tpdcc:hover:not(.on){background:#e9edf2}
-html body #tpw .tqpass>#tp-opt .tpdc{justify-self:start;max-width:100%;padding-right:2px;-webkit-mask-image:none;mask-image:none}html body #tpw .tqpass>#tp-opt .tpdcc:nth-child(n+8):not(.more){display:none}
+html body #tpw .tqpass>#tp-opt .tpdc{justify-self:start;max-width:100%;padding-right:2px;-webkit-mask-image:none;mask-image:none}
 html body #tpw .tqpass>#tp-opt .tpdcc.on{background:#14324f;color:#fff}html body #tpw .tqpass>#tp-opt .tpdcc.on small{color:#c7d3e0}
 html body #tpw .tqpass>#tp-opt .tpdcc:focus-visible{outline:2px solid #2f6fb8;outline-offset:2px}
 html body #tpw .tqpass>#tp-opt .tplk .tqf-tn input.tptn::placeholder{font-size:.8125rem;letter-spacing:.02em}
