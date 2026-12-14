@@ -7888,10 +7888,10 @@ function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.fi
   Object.keys(SWM).forEach(k => { if (!L.some(r => r[0] === k)) delete SWM[k]; }); SWL = L; h.dataset.key = key;
   let hc = 0; try { hc = +localStorage.getItem("swHint") || 0; } catch (e) {}
   const swIc = q => { try { const l = lidOf(q || ""), A = l && D.apts[l]; return A ? icaoOfA(A) : q; } catch (x) { return q; } };
-  const sl = ([k, , n]) => { if (k === "rt") return `<div class="swsl swrt"><div class="swro">ROUTING</div><div class="swid"><span class="swc">${esc(swIc(TR.dep.toUpperCase()))}<i class="aej" role="img" aria-label="to"></i>${esc(swIc(TR.dest.toUpperCase()))}</span><span>Runways · SID · route · STAR · approach</span></div></div>`; const c = String(TR[k] || "").toUpperCase(), nm = swNm(c); return `<div class="swsl"><div class="swro">${esc(n.toUpperCase())}</div><div class="swid" data-swc="${esc(c)}"><span class="swc">${esc(swIc(c))}</span>${nm ? `<span>${esc(nm)}</span>` : ""}</div></div>`; };
+  const sl = ([k, , n]) => { if (k === "rt") return `<div class="swsl swrt"><div class="swro">ROUTING</div><div class="swid"><span class="swc">${esc(swIc(TR.dep.toUpperCase()))}<i class="aej" role="img" aria-label="to"></i>${esc(swIc(TR.dest.toUpperCase()))}</span><span>Runways · SID · route · STAR · approach</span></div></div>`; const c = String(TR[k] || "").toUpperCase(), nm = swNm(c); return `<div class="swsl"><div class="swro">${esc(n.toUpperCase())}</div><div class="swid" data-swc="${esc(c)}"><span class="swc" data-fl="h${esc(k)}">${esc(swIc(c))}</span>${nm ? `<span>${esc(nm)}</span>` : ""}</div></div>`; };
   h.innerHTML = `<div class="swhd" tabindex="0" role="group" aria-roledescription="carousel"><div class="swtr">${L.map(sl).join("")}</div><span class="swpk" aria-hidden="true"></span></div><div class="swdots"><span class="swar p" data-swd="-1" role="button" aria-label="Previous" title="Previous">${SWSV(-1)}</span>${L.map(([k, , n], i) => `<button type="button" data-i="${i}" aria-label="${esc(n)} ${esc(TR[k])}"><span></span></button>`).join("")}<span class="swar n" data-swd="1" role="button" aria-label="Next" title="Next">${SWSV(1)}</span></div>`;
   if (hc < 2 && !h.dataset.hc) { h.dataset.hc = "1"; try { localStorage.setItem("swHint", String(hc + 1)); } catch (e) {} }
-  swMark(); swPlace(0, false);
+  swMark(); swPlace(0, false); try { const ps = h.parentElement, mh = ps && ps.style.minHeight; tqFlap(h, h._fl); if (ps) ps.style.minHeight = mh; } catch (e) {} // header codes as flap tiles (Steven 2026-12-14)
   // non-U.S. airports (e.g. SJD): name comes from world.js; if it isn't loaded yet, load it and fade the name in (inline, so no height change)
   if (L.some(([k]) => k !== "rt" && !swNm(String(TR[k] || "").toUpperCase()))) needW().then(() => h.querySelectorAll(".swid[data-swc]").forEach(d => { if (d.children.length > 1) return; const nm = swNm(d.dataset.swc); if (!nm) return;
     const sp = document.createElement("span"); sp.textContent = nm; d.append(sp); if (!matchMedia("(prefers-reduced-motion: reduce)").matches) sp.animate([{ opacity: 0 }, { opacity: 0.9 }], { duration: 260, easing: "ease-out" }); })).catch(() => {}); }
@@ -15776,6 +15776,28 @@ html body #tpw #tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn>.tql,html body #tp
     setTimeout(() => { img.style.visibility = ""; box.remove(); }, N * 44 + 154 * (3 + Math.ceil(N / 2)) + 40); };
   const go = () => setTimeout(() => { try { roll(); } catch (e) {} try { flip(); } catch (e) {} }, 350);
   if (document.readyState === "complete") go(); else addEventListener("load", go, { once: true }); })();
+</script>
+<style id="flcss">
+/* Flip letters (Steven 2026-12-14): trip header codes as flap tiles; flight category words roll when they appear */
+#swh .swid .swc{display:inline-flex;gap:2px;align-items:center}
+#swh .swid .swc .tqt{position:relative;display:inline-block;width:.78em;height:1.22em;line-height:1.22em;border-radius:4px;background:rgba(255,255,255,.13);text-align:center;overflow:hidden;perspective:200px;font-size:inherit;opacity:1;white-space:normal;text-overflow:clip}
+#swh .swid .swc .tqt::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.28)}
+#swh .swid .swc .tqt>span{display:block;font-size:inherit;opacity:1;overflow:visible}
+#swh .swid .swc .tqt.f>span{animation:tqflip .077s linear}
+#swh .swid .swc .tqsp{display:inline-block;width:.3em}
+@media (prefers-reduced-motion:reduce){#swh .swid .swc .tqt.f>span{animation:none}}
+</style>
+<script>
+(() => { if (matchMedia("(prefers-reduced-motion: reduce)").matches || !window.MutationObserver) return; const AL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const roll = el => { if (el._rl || !el.isConnected) return; const fin = el.textContent; if (!/[A-Z]/.test(fin)) return; el._rl = 1; const w = el.getBoundingClientRect().width, cs = getComputedStyle(el), sv = [el.style.width, el.style.whiteSpace, el.style.display];
+    if (cs.display === "inline") el.style.display = "inline-block"; el.style.width = w + "px"; el.style.whiteSpace = "nowrap";
+    let n = 0; const L = [...fin].map(c => ({ c, left: /[A-Z]/.test(c) ? 4 + n++ : 0 }));
+    const tick = () => { if (!el.isConnected) return; let busy = false; el.textContent = L.map(o => { if (o.left > 0) { o.left--; busy = true; return AL[Math.floor(Math.random() * 26)]; } return o.c; }).join("");
+      if (busy) setTimeout(tick, 77); else { el.textContent = fin; [el.style.width, el.style.whiteSpace, el.style.display] = sv; } }; tick(); };
+  const SEL = ".wxcat, .sbn .big";
+  new MutationObserver(ms => { const ua = navigator.userActivation; if (ua && !ua.hasBeenActive) return; const E = new Set();
+    ms.forEach(m => m.addedNodes.forEach(nd => { if (nd.nodeType !== 1) return; if (nd.matches(SEL)) E.add(nd); nd.querySelectorAll(SEL).forEach(x => E.add(x)); }));
+    if (E.size) requestAnimationFrame(() => [...E].forEach(el => { if (el.offsetParent && !el.closest("[hidden]")) roll(el); })); }).observe(document.body, { childList: true, subtree: true }); })();
 </script>
 <style id="tpxcss">
 /* Clear × in the airport fields (Steven 2026-12-14): shows while a field is being edited and has text; one tap empties it and keeps the keyboard up */
