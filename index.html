@@ -5654,7 +5654,7 @@ function rwyRemarks(A) {
   ["tp", "nz", "ob", "af", "hgr", "cr"].forEach(k => (x[k] || []).forEach(t => { if (typeof t === "string" && !all.includes(t)) all.push(t); }));
   const pad = n => /^\d([LRC])?$/.test(n) ? "0" + n : n;
   let calm = null;
-  for (const t of all) { const u = t.toUpperCase(), m = /CALM WI?ND (?:RWY|RUNWAY)S?(?: IS| =)?\s*(\d{1,2}[LRC]?)/.exec(u) || /(?:RWY|RUNWAY)\s*(\d{1,2}[LRC]?)\s*(?:IS\s+)?(?:THE\s+|DESIGNATED\s+(?:AS\s+)?(?:THE\s+)?)?CALM WI?ND/.exec(u.replace(/^RWY [^:]*:\s*/, ""));
+  for (const t of all) { const u = t.toUpperCase(), m = /CALM WI?ND (?:RWY|RUNWAY)S?(?: IS| =)?\s*(\d{1,2}[LRC]?)(?![\d\s]*KTS?\b)/.exec(u) || /(?:RWY|RUNWAY)\s*(\d{1,2}[LRC]?)\s*(?:IS\s+)?(?:THE\s+|DESIGNATED\s+(?:AS\s+)?(?:THE\s+)?)?CALM WI?ND/.exec(u.replace(/^RWY [^:]*:\s*/, ""));
     if (m) { calm = { rw: pad(m[1]), t }; break; } }
   const pref = all.filter(t => /PREFERENTIAL|\bPREF RWY|RWY USE PROGRAM/i.test(t));
   return { calm, pref };
@@ -10409,6 +10409,7 @@ function rpHtml(A, lid, g, st, Z) { Z = Z || {};
     const i = svg.lastIndexOf("</svg>"); svg = svg.slice(0, i) + ov + svg.slice(i); }
   const apL = !D0.ap ? null : ends.filter(e => e.info && e.info.ap && e.info.lo)[0], loading = !D0.ap && !A.world && !(Array.isArray(D0.x.iap) && !D0.x.iap.length);
   const bx = bn ? ends.find(e => e.n === bn) : null;
+  Z.lo = null; if (apL) { const m = /^(\d{2,4})-(.+)$/.exec(String(apL.info.t[1] || "")); if (m) Z.lo = { ceil: +m[1], vis: visN(m[2]), txt: `${String(apL.info.t[0]).split(" / ")[0]} ${apL.n} ${apL.info.t[1]}` }; }
   const n1 = bn ? `<b class="g">RWY ${esc(bn)}</b><span>${calm ? "Calm-wind runway" : "Best for wind"}</span>` : `<b>${g && g.wd === "VRB" ? "VRB" : "—"}</b><span>${!g ? (g === undefined ? "Wind loading…" : "No wind report") : g.wd === "VRB" ? "Variable wind" : "Calm"}</span>`;
   const n2 = bx && bx.xw != null ? `<b>${Math.round(bx.xw)} kt</b><span>Crosswind${bx.gx ? `, gust ${Math.round(bx.gx.xw)}` : ""}</span>` : `<b>—</b><span>Crosswind</span>`;
   const n3 = apL ? `<b>${esc(apL.info.t[1])}</b><span>Lowest · ${esc(String(apL.info.t[0]).split(" / ")[0])} ${esc(apL.n)}</span>` : `<b>—</b><span>${loading ? "Approaches loading…" : "No straight-in minimums"}</span>`;
@@ -10430,15 +10431,27 @@ const rwpT = (t, tz) => { try { return new Date(t).toLocaleTimeString("en-US", {
 function rwpEtd(A, g, Z) { if (A.world && !Z.T) return "";
   const W = Z.W, t = W ? W.t : Date.now() + 2 * 36e5, lab = W ? `${W.k} · TAF` : "In 2 hours · TAF", when = W ? `${W.k === "ETD" ? "Departure" : "Arrival"} ${rwpT(t, Z.tz)}` : "No time set: showing 2 hours from now";
   const bOf = s => { if (!s || s.ws == null) return null; if (!s.ws || s.wd === "VRB") return { nm: "" }; const b = rwyWindBest(A, s); return b ? { nm: b.nm } : null; };
-  const nowB = g && g.ws != null ? bOf(g) : null, now = g ? `<b>${g.ws != null ? KTW(g.wd, g.ws, g.wg) : "Wind —"}</b>${visTxt(g.vis)} · ${ceilTxt(ceilOf(g))}${nowB && nowB.nm ? `<br>Best RWY ${esc(nowB.nm)}` : ""}` : `<b>—</b>${g === undefined ? "METAR loading…" : "No METAR nearby"}`;
+  // low weather highlight (Steven 2026-12-14): the app's red/amber bands (red: ceiling under 1,000 ft or visibility under 3 SM; amber: ceiling under 3,000 or visibility 5 SM or less)
+  // and a red flag when it's below the lowest straight-in minimums shown in the Runway Picture
+  const LO = Z.lo, cLv = c => c == null ? "" : c < 1000 ? "r" : c < 3000 ? "a" : "", vLv = v => v == null ? "" : v < 3 ? "r" : v <= 5 ? "a" : "", top = (x, y) => x === "r" || y === "r" ? "r" : x === "a" || y === "a" ? "a" : "";
+  const below = (c, v) => !!LO && ((c != null && c < LO.ceil) || (v != null && v < LO.vis));
+  const cv = (v, c) => `<em class="rwplv ${vLv(v)}">${visTxt(v)}</em> · <em class="rwplv ${cLv(c)}">${ceilTxt(c)}</em>`;
+  const flag = (c, v, pre) => below(c, v) ? `<div class="rwpbm">${pre ? esc(pre) + " " : ""}${pre ? "below" : "Below"} lowest mins · ${esc(LO.txt)}</div>` : "";
+  let nowLv = "", thenLv = "";
+  const nowB = g && g.ws != null ? bOf(g) : null;
+  let now = `<b>—</b>${g === undefined ? "METAR loading…" : "No METAR nearby"}`;
+  if (g) { const c = ceilOf(g); nowLv = top(cLv(c), vLv(g.vis)); now = `<b>${g.ws != null ? KTW(g.wd, g.ws, g.wg) : "Wind —"}</b>${cv(g.vis, c)}${nowB && nowB.nm ? `<br>Best RWY ${esc(nowB.nm)}` : ""}${flag(c, g.vis)}`; if (below(c, g.vis)) nowLv = "r"; }
   let then = "", chg = false;
   if (Z.T === undefined) then = `<b>—</b>TAF loading…`;
   else if (!Z.T) then = `<b>—</b>No TAF nearby`;
   else { const f = tafAt(Z.T, t); if (!f || f.out) then = `<b>—</b>Past the end of the TAF`;
-    else { const s0 = f.st, b = bOf(s0); chg = !!(b && b.nm && nowB && nowB.nm && b.nm !== nowB.nm);
-      const tk = f.tk && (f.wceil !== f.ceil || f.wvis !== f.vis) ? `<br>${esc(f.tk)}: ${visTxt(f.wvis)} · ${ceilTxt(f.wceil)}` : "";
-      then = `<b>${s0.ws != null ? KTW(s0.wd, s0.ws, s0.wg) : "Wind —"}</b>${visTxt(s0.vis)} · ${ceilTxt(ceilOf(s0))}${b && b.nm ? `<br>Best RWY ${esc(b.nm)}${chg ? " · runway change" : ""}` : ""}${tk}${Z.T.near ? `<br><small>TAF from ${esc(Z.T.near.id)}, ${Math.round(Z.T.near.d)} NM</small>` : ""}`; } }
-  return `<div class="rwpblk"><div class="rwpbh">Now vs ${W ? "your " + W.k : "later"}<span>${esc(when)}</span></div><div class="rwptwo"><div class="rwpwb"><span>Now · METAR</span>${now}</div><div class="rwpwb${chg ? " amb" : ""}"><span>${lab}</span>${then}</div></div></div>`; }
+    else { const s0 = f.st, b = bOf(s0), c0 = ceilOf(s0); chg = !!(b && b.nm && nowB && nowB.nm && b.nm !== nowB.nm);
+      const hasTk = f.tk && (f.wceil !== f.ceil || f.wvis !== f.vis);
+      thenLv = top(top(cLv(c0), vLv(s0.vis)), hasTk ? top(cLv(f.wceil), vLv(f.wvis)) : ""); if (below(c0, s0.vis) || (hasTk && below(f.wceil, f.wvis))) thenLv = "r";
+      const tk = hasTk ? `<br>${esc(f.tk)}: ${cv(f.wvis, f.wceil)}` : "";
+      then = `<b>${s0.ws != null ? KTW(s0.wd, s0.ws, s0.wg) : "Wind —"}</b>${cv(s0.vis, c0)}${b && b.nm ? `<br>Best RWY ${esc(b.nm)}${chg ? " · runway change" : ""}` : ""}${tk}${flag(c0, s0.vis) || (hasTk ? flag(f.wceil, f.wvis, f.tk) : "")}${Z.T.near ? `<br><small>TAF from ${esc(Z.T.near.id)}, ${Math.round(Z.T.near.d)} NM</small>` : ""}`; } }
+  const cls = lv => lv === "r" ? " lvr" : lv === "a" ? " lva" : "";
+  return `<div class="rwpblk"><div class="rwpbh">Now vs ${W ? "your " + W.k : "later"}<span>${esc(when)}</span></div><div class="rwptwo"><div class="rwpwb${cls(nowLv)}"><span>Now · METAR</span>${now}</div><div class="rwpwb${thenLv ? cls(thenLv) : chg ? " amb" : ""}"><span>${lab}</span>${then}</div></div></div>`; }
 function rwpNtm(A, Z) { if (A.world) return "";
   const W = Z.W, t = W ? W.t : Date.now(), N = Z.N;
   const head = `<div class="rwpbh">Runway and ILS NOTAMs<span>${W ? "at your " + W.k : "in effect now"}</span></div>`;
@@ -15164,6 +15177,9 @@ html body .apmr .ii .xci{width:32px;height:32px;box-shadow:inset 0 1px 0 #fff,0 
 .rwptwo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
 .rwpwb{background:#f7f9fb;border-radius:9px;padding:6px 7px;font-size:.66rem;color:#33404c;line-height:1.35}.rwpwb.amb{background:#fdf3e1}.rwpwb>span{display:block;font-size:.56rem;font-weight:800;letter-spacing:.05em;color:var(--mute);text-transform:uppercase}.rwpwb b{display:block;font-size:.8rem;color:var(--navy)}.rwpwb small{color:var(--mute)}
 .rwpnt{display:flex;gap:7px;align-items:flex-start;font-size:.68rem;color:#33404c;margin-top:3px;line-height:1.3}.rwpnt i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:3px;background:#9aa5b0}.rwpnt i.r{background:#c0392b}.rwpnt i.a{background:#d68a1c}.rwpnt i.g{background:#2f9e64}
+.rwpwb.lva{background:#fdf3e1;box-shadow:inset 0 0 0 1px #efd29c}.rwpwb.lvr{background:#fbeceb;box-shadow:inset 0 0 0 1px #e8b4ae}
+.rwplv{font-style:normal}.rwplv.a{color:#a35a00;font-weight:800}.rwplv.r{color:#b3261e;font-weight:800}
+.rwpbm{display:inline-block;margin-top:4px;padding:1px 6px;border-radius:6px;background:#c0392b;color:#fff;font-size:.6rem;font-weight:800;letter-spacing:.02em;line-height:1.5}
 .rwpmore{font-size:.66rem;font-weight:700;color:#2f6fb0;margin-top:4px}
 .rwpap{font-size:.68rem;color:#33404c;margin-top:4px;line-height:1.35}.rwpap b{color:var(--navy)}
 .apbr{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin:8px 2px 2px}
