@@ -8919,7 +8919,7 @@ async function openAlt(R, b) { b.innerHTML = `<p class="meta">Reading the TAFs�
     + (A.T ? `<details style="margin-top:8px"><summary class="meta">${esc(R.dest.id)} TAF</summary><pre style="white-space:pre-wrap;font-size:0.75rem">${esc(A.T.raw)}</pre></details>` : "")
     + capNote([`Category ${PCAT()} from Customize. Filing minimums come from the FAA Alternate Minimums pages (same reading as the Alternate Minimums tile): the lowest that applies over the airport's approaches.`, "Meets means the TAF's prevailing ceiling and visibility at your ETA are at or above those minimums; TEMPO and PROB groups are shown separately.", "Part 91 rules. Part 135 and 91K operators use their OpSpecs, which can differ. The Find an Alternate tile shows every airport nearby."]);
   const u = b.querySelector("[data-useal]"); if (u) u.addEventListener("click", e => { e.preventDefault(); useAlt(u.dataset.useal); }); }
-function useAlt(id) { const k = !TR.alt ? "alt" : !TR.alt2 ? "alt2" : "alt"; inp(k).value = id; if (k === "alt2") inp("a2row").hidden = false; commit(k); }
+function useAlt(id) { const k = "alt"; /* no 2nd alternate option (Steven 2026-12-14) */ inp(k).value = id; if (k === "alt2") inp("a2row").hidden = false; commit(k); }
 
 async function openDiv(R, b) { await needTS(); if (!b.isConnected) return; const L = routeDiv(R), TG = !!window.G5T, SG = !!window.G5K;
   b.innerHTML = SB(L.length >= 3 ? "g" : "a", `${L.length} DIVERSION AIRPORT${L.length === 1 ? "" : "S"} WITHIN ${+PREF.divW || 50} NM OF THE ROUTE`, `Paved runway ${fmt(+PREF.divRw || 5000)} ft or longer, an instrument approach${NOAC ? "" : `, and weight bearing that takes the ${esc(M.name)} at MLW`}. The best one in each 60 NM stretch.`) + aw
@@ -15703,6 +15703,61 @@ html body #tlsec #tlgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,
 #tlp .tgnone{margin:6px 0 4px}#tlp .tgbd:not([data-part="clk"]) .tmg,#tlp .tgbd .cgrid{grid-template-columns:minmax(0,1fr)}#tlp .tgbd .calc[data-c="fuel"]{order:-1}#tlp .tgxp{margin:0 0 6px}
 @media (prefers-reduced-motion:reduce){#tlp .tgbd{will-change:auto}}
 </style>
+<style id="u1tcss">
+/* U1 tight (Steven 2026-12-14): iPad/desktop trip options in two rows (Plan by · Clock · Rules · Trip # · Clear · ⇄ / Time + day chips · Cruise · TAS), 40px controls, route line (#tp-rl, placed in .tpo1 by rlPlace) as a slim full-width row at the bottom of the card; 601-900px puts Trip #, Clear, ⇄ on their own row above the route. */
+@media (min-width:601px){
+html:root body #tpw .tqpass>#tp-opt{display:flex!important;flex-wrap:wrap!important;align-items:flex-end;gap:16px 20px!important}
+html:root body #tpw .tqpass>#tp-opt::before,html:root body #tpw .tqpass>#tp-opt::after{content:"";flex-basis:100%;height:0;order:2}
+html:root body #tpw .tqpass>#tp-opt::after{order:4}
+html:root body #tpw .tqpass>#tp-opt>.tpo1,html:root body #tpw .tqpass>#tp-opt>.tpo2,html:root body #tpw .tqpass>#tp-opt>.tplk{display:contents!important}
+html:root body #tpw .tqpass>#tp-opt .tqf-tm,html:root body #tpw .tqpass>#tp-opt .tqf-ez,html:root body #tpw .tqpass>#tp-opt .tqf-fr{order:1;padding:0!important}
+html:root body #tpw .tqpass>#tp-opt .tqf-etd,html:root body #tpw .tqpass>#tp-opt .tpdc,html:root body #tpw .tqpass>#tp-opt .tqf-fl,html:root body #tpw .tqpass>#tp-opt .tqf-tas{order:3}
+html:root body #tpw .tqpass>#tp-opt .tpdc{margin-left:-16px!important}
+html:root body #tpw .tqpass>#tp-opt .tqf-tn{order:1}
+html:root body #tpw .tqpass>#tp-opt #tp-clr{order:3;margin-left:auto!important}
+html:root body #tpw .tqpass>#tp-opt .tpsw3{order:1;margin-left:auto!important}
+html:root body #tpw .tqpass>#tp-opt::after{display:none}
+html:root body #tpw .tqpass>#tp-opt #tp-etd{width:96px!important}
+html:root body #tpw .tqpass>#tp-opt .tqf-fl select,html:root body #tpw .tqpass>#tp-opt .tpnw input{height:48px!important}
+html:root body #tpw .tqpass>#tp-opt #tp-fl{width:120px!important}
+html:root body #tpw .tqpass>#tp-opt .tqf-tn input.tptn{width:132px!important}
+html:root body #tpw .tqpass>#tp-opt{row-gap:22px!important;padding-top:20px!important}
+html:root body #tpw .tqpass>#tp-opt{row-gap:10px!important;padding-top:12px!important;padding-bottom:12px!important}
+html:root body #tpw .tqpass>#tp-opt .tqf{gap:3px!important}
+html:root body #tpw .tqpass>#tp-opt #tp-etd,html:root body #tpw .tqpass>#tp-opt .tpdcc{height:40px!important}
+html:root body #tpw .tqpass>#tp-opt .tpdcc{flex-direction:row;gap:4px;width:auto!important;padding:0 9px}
+html:root body #tpw .tqpass>#tp-opt .tqf-fl select,html:root body #tpw .tqpass>#tp-opt .tpnw input{height:40px!important}
+html:root body #tpw .tqpass>#tp-opt .tptm,html:root body #tpw .tqpass>#tp-opt .tpez,html:root body #tpw .tqpass>#tp-opt .tpfr{height:40px!important}
+html:root body #tpw .tqpass>.tpbar{padding-bottom:12px!important}
+html:root body #tpw .tqpass>#tp-opt .tprl{order:6;flex-basis:100%;margin:0!important;padding:8px 12px;border-radius:12px;background:#f6f8fb;border:1px solid #e6ebf1}
+html:root body #tpw .tqpass>#tp-opt .tprl .rlrow{flex-direction:row!important;align-items:center!important;gap:10px!important}
+html:root body #tpw .tqpass>#tp-opt .tprl .rltx{font-size:.8125rem!important;line-height:1.4!important}
+html:root body #tpw .tqpass>#tp-opt::after{display:block!important;order:5!important}
+html:root body #tpw .tqpass>#tp-opt #tp-clr{order:3!important;margin-left:auto!important}
+html:root body #tpw .tqpass>#tp-opt .tpsw3{order:1!important;margin-left:auto!important}
+html:root body #tpw .tqpass>#tp-opt[hidden]{display:none!important}
+}
+@media (min-width:601px) and (max-width:900px){
+html:root body #tpw .tqpass>#tp-opt::after{display:block!important;order:4!important}
+html:root body #tpw .tqpass>#tp-opt .tqf-tn,html:root body #tpw .tqpass>#tp-opt #tp-clr,html:root body #tpw .tqpass>#tp-opt .tpsw3{order:5!important}
+html:root body #tpw .tqpass>#tp-opt{column-gap:14px!important}
+html:root body #tpw .tqpass>#tp-opt .tpsw3{margin-left:0!important}
+html:root body #tpw .tqpass>#tp-opt .tpdcc{padding:0 7px}
+html:root body #tpw .tqpass>#tp-opt #tp-etd{width:72px!important}
+html:root body #tpw .tqpass>#tp-opt #tp-fl{width:96px!important}
+html:root body #tpw .tqpass>#tp-opt .tpnw input{width:56px!important}
+html:root body #tpw .tqpass>#tp-opt .tprl{order:7!important}
+}
+@media (min-width:901px){
+html:root body #tpw .tqpass>#tp-opt #tp-clr{order:1!important;margin-left:auto!important}
+html:root body #tpw .tqpass>#tp-opt .tpsw3{order:1!important;margin-left:6px!important}
+}
+@media (min-width:901px){
+html:root body #tpw .tqpass>#tp-opt{column-gap:12px!important}
+html:root body #tpw .tqpass>#tp-opt .tqf-tn input.tptn{width:134px!important}
+}
+</style>
+<style>/* No option to add a 2nd alternate (Steven 2026-12-14); a trip saved with one still shows it */ html body #tp-add2,html body #tp-add{display:none!important}</style>
 <style id="tpxcss">
 /* Clear × in the airport fields (Steven 2026-12-14): shows while a field is being edited and has text; one tap empties it and keeps the keyboard up */
 html body #tpw .tpbar label>.tpxc{position:absolute;z-index:2;justify-self:end;align-self:center;display:grid;place-items:center;width:34px;height:34px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;opacity:0;pointer-events:none;transform:scale(.6);transition:opacity .15s ease,transform .15s ease;-webkit-tap-highlight-color:transparent}
