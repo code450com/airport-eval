@@ -3725,7 +3725,7 @@ function ntmSum(N0, A) {
   const c = rwSoon ? "r" : (cnt.rw || warn) ? "a" : "g";
   const chipT = (N.length ? `${N.length} NOTAM${N.length > 1 ? "s" : ""}${cnt.rw ? ` · ${cnt.rw} RWY` : " · RWYs clear"}` : "No NOTAMs") + (FL.fold.length ? ` · ${FL.fold.length} filtered` : "");
   const cg = NTK.map(([k, l]) => `<div class="${cnt[k] ? (k === "rw" ? "r" : k === "ot" || k === "tw" ? "" : "a") : ""}"><b>${cnt[k]}</b><span>${l}</span></div>`).join("");
-  return { t: chipT, c, h: `<div class="sunb"><span class="chip ${c}">${esc(chipT)}</span><div class="ncg" data-ant="${esc(NTK.filter(([k]) => cnt[k]).map(([k, l]) => `${cnt[k]} ${l === "ILS / NAV" ? "ILS/nav" : l.toLowerCase()}`).join(", "))}">${cg}</div>${N.test ? `<div class="sbl" style="color:#b45309;font-weight:600">TEST DATA: from the FAA's test system, may be old or made up. Use FAA NOTAM Search.</div>` : ""}</div>` };
+  return { t: chipT, c, h: `<div class="sunb"><span class="chip ${c}">${esc(chipT)}</span><div class="ncg" data-antx="${esc(NTK.filter(([k]) => cnt[k]).map(([k, l]) => `${cnt[k]} ${l === "ILS / NAV" ? "ILS/nav" : l.toLowerCase()}`).join(", "))}">${cg}</div>${N.test ? `<div class="sbl" style="color:#b45309;font-weight:600">TEST DATA: from the FAA's test system, may be old or made up. Use FAA NOTAM Search.</div>` : ""}</div>` };
 }
 // ---- NOTAM Presentation Options (Steven, 2026-12-09): List (as before), Impact, Top 3, Timeline, Diagram; one at a time, choice remembered ----
 // "At a glance" (Steven 2026-12-12 picked N1): airport diagram with NOTAMs drawn in place + group chips; replaces the Diagram view (same diagram, plus chips); Table stays first
@@ -9546,7 +9546,7 @@ const AN_SECS = [["now", "Current conditions"], ["rw", "Runway & pavement"], ["a
 const AN_VERD = { r: "Stop and check", a: "Caution", i: "Good", g: "Good", n: "Not enough data" };
 // Tile cover text for the Airport Analysis report. innerText runs words together when the tile isn't laid out
 // (report open over a hidden page) and never spaces flex/grid items, so walk the DOM: block items get " · ",
-// inline pieces that would touch get a space. An element's data-ant replaces its contents with plain wording.
+// inline pieces that would touch get a space. An element's data-antx replaces its contents with plain wording.
 const anCut = (t, n) => { if (!t || t.length <= n) return t; const c = t.slice(0, n), i = c.lastIndexOf(" · "); return (i > n * 0.5 ? c.slice(0, i) : c.replace(/\s+\S*$/, "")) + " …"; };
 function anTxt(el) {
   if (!el) return ""; let o = ""; const Z = "\u200b";
@@ -9554,7 +9554,7 @@ function anTxt(el) {
   const walk = n => { if (n.nodeType === 3) { o += n.nodeValue; return; } if (n.nodeType !== 1) return; const tg = n.tagName.toUpperCase();
     if (/^(SCRIPT|STYLE|SVG|BUTTON|SELECT|INPUT|TEXTAREA|CANVAS|IMG)$/.test(tg) || n.hidden || n.getAttribute("aria-hidden") === "true" || (n.style && n.style.display === "none")) return;
     const blk = BLK.test(tg), inl = INL.test(tg); o += blk ? " · " : inl ? Z : "";
-    if (n.dataset && n.dataset.ant != null) o += n.dataset.ant; else n.childNodes.forEach(walk);
+    if (n.dataset && n.dataset.antx != null) o += n.dataset.antx; else n.childNodes.forEach(walk);
     o += blk ? " · " : inl ? Z : ""; };
   walk(el);
   return o.replace(/\s+/g, " ").replace(/([^\s·(\/–\u200b-])\u200b+(?=[^\s·.,;:!?)\/–\u200b])/g, "$1 ").replace(/\u200b/g, "").replace(/\s*·[\s·]*/g, " · ").replace(/^[\s·]+|[\s·]+$/g, "").trim(); }
@@ -14576,12 +14576,12 @@ let APX_SWD = 0;
       if (!inn || !inn.contains(t) || t.closest(".anxh,.anxt,[data-noswipe]," + SWX) || sX(t, inn)) return null; return { el: o }; },
     start: S => { const o = S.el; S.inn = o.querySelector(".anxin"); S.b = document.getElementById("anxb"); S.T = anTabs(o); S.i = S.T.indexOf(AN.tab); S.W = S.b.offsetWidth; S.gap = 24;
       const hh = (o.querySelector(".anxh") || {}).offsetHeight || 0, th = (o.querySelector(".anxt") || {}).offsetHeight || 0; S.st = S.inn.scrollTop; S.gTop = Math.max(S.b.offsetTop, S.st + hh + th); S.b.style.transition = "none"; S.b.style.willChange = "transform"; },
-    move: (S, dx) => { const dir = dx < 0 ? 1 : -1, j = S.i + dir, has = j >= 0 && j < S.T.length;
+    move: (S, dx) => { const dir = dx < 0 ? 1 : -1, n = S.T.length, j = (S.i + dir + n) % n, has = n > 1 && S.i >= 0; /* wraps: past the last section comes Summary again (Steven 2026-12-14) */
       if (!has) { if (S.g) { S.g.remove(); S.g = null; } S.b.style.transform = `translateX(${rub(dx)}px)`; return; }
       if (!S.g || S.gj !== j) { if (S.g) S.g.remove(); const g = document.createElement("div"); g.className = "anxg"; g.setAttribute("aria-hidden", "true"); g.innerHTML = anBodyHtml(AN.R, S.T[j], 1);
         g.style.cssText = `top:${S.gTop}px;left:${S.b.offsetLeft}px;width:${S.W}px`; S.inn.append(g); S.g = g; S.gj = j; S.gd = dir; }
       S.b.style.transform = `translateX(${dx}px)`; S.g.style.transform = `translateX(${S.gd * (S.W + S.gap) + dx}px)`; },
-    end: (S, dx, dy, vx, vy, cancel) => { const b = S.b, g = S.g, dir = dx < 0 ? 1 : -1, j = S.i + dir, ok = !cancel && g && S.gj === j && swGo(vx, S.W, dx), ms = Math.round(MD * .7);
+    end: (S, dx, dy, vx, vy, cancel) => { const b = S.b, g = S.g, dir = dx < 0 ? 1 : -1, n = S.T.length, j = (S.i + dir + n) % n, ok = !cancel && g && S.gj === j && swGo(vx, S.W, dx), ms = Math.round(MD * .7);
       if (!ok) { ease(b, ms, ["transform"], () => { b.style.transition = b.style.willChange = ""; }); b.style.transform = ""; if (g) { ease(g, ms, ["transform"], () => g.remove()); g.style.transform = `translateX(${S.gd * (S.W + S.gap)}px)`; } return; }
       ease(b, ms, ["transform"]); ease(g, ms, ["transform"]); b.style.transform = `translateX(${-dir * (S.W + S.gap)}px)`; g.style.transform = "translateX(0)";
       setTimeout(() => { AN.tab = S.T[j]; b.style.transition = "none"; anDraw(); b.style.transform = ""; b.style.willChange = ""; S.inn.scrollTop = Math.max(0, S.st + b.offsetTop - S.gTop); g.remove(); requestAnimationFrame(() => { b.style.transition = ""; }); }, ms + 20); } });
@@ -14745,16 +14745,16 @@ body.cfg-open #navb,body.kpon #navb{opacity:0;pointer-events:none}
 { const fine = matchMedia("(hover: hover) and (pointer: fine)");
   const SV = d => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d < 0 ? "M10 3 5 8l5 5" : "m6 3 5 5-5 5"}"/></svg>`;
     // each place: its buttons in order and which one is on, so a step is the same click a person would make
-  const seq = (L, on) => { const i = L.findIndex(on); return { L, i }; }, stepOf = (S, d) => S.i >= 0 && S.L.length > 1 ? S.L[S.i + d] : null;
+  const seq = (L, on) => { const i = L.findIndex(on); return { L, i }; }, stepOf = (S, d, w) => S.i >= 0 && S.L.length > 1 ? S.L[w ? (S.i + d + S.L.length) % S.L.length : S.i + d] : null;
   const R = [
     { q: "#swh .swdots", fixed: 1, S: el => seq([...el.querySelectorAll("button[data-i]")], b => b.getAttribute("aria-current") === "true"), after: () => { const hi = document.querySelector("#swh .swhint"); if (hi) hi.classList.add("gone"); } },
     { q: ".apxpop", S: el => seq([...el.querySelectorAll("[data-apxp]")], b => b.getAttribute("aria-pressed") === "true"), pre: d => { try { APX_SWD = d; } catch (x) {} } },
     { q: "#checks .ckins", ok: el => { const o = document.getElementById("out"); return !!o && el.contains(o) && !o.hidden; }, can: (el, d) => !!(window.tabStep && window.tabStep(d, true)), step: (el, d) => window.tabStep(d) },
-    { q: "#anx", ok: el => !el.hidden && !document.body.classList.contains("anxtrip"), S: () => seq([...document.querySelectorAll("#anx .anxt [data-tab]")], b => b.classList.contains("on")) },
+    { q: "#anx", wrap: 1, ok: el => !el.hidden && !document.body.classList.contains("anxtrip"), S: () => seq([...document.querySelectorAll("#anx .anxt [data-tab]")], b => b.classList.contains("on")) },
     { q: "#kpp", ok: el => !el.hidden, S: el => seq([...el.querySelectorAll("[data-kpr]")], b => b.classList.contains("on")) },
     { q: "#ncdet", can: (el, d) => !!window.ncStep && window.ncStep(d, true), step: (el, d) => window.ncStep(d) },
     { q: "#wlp .wlcard[data-cat] .wlxin", can: (el, d) => !!window.wlStep && window.wlStep(el.closest(".wlcard"), d, true), step: (el, d) => !!window.wlStep && window.wlStep(el.closest(".wlcard"), d) }];
-  R.forEach(r => { if (!r.S) return; r.can = (el, d) => !!stepOf(r.S(el), d); r.step = (el, d) => { const b = stepOf(r.S(el), d); if (!b) return; if (r.pre) r.pre(d); b.click(); if (r.after) r.after(); }; });
+  R.forEach(r => { if (!r.S) return; r.can = (el, d) => !!stepOf(r.S(el), d, r.wrap); r.step = (el, d) => { const b = stepOf(r.S(el), d, r.wrap); if (!b) return; if (r.pre) r.pre(d); b.click(); if (r.after) r.after(); }; });
   const hostOf = t => { for (const r of R) { const el = t.closest && t.closest(r.q); if (el && (!r.ok || r.ok(el))) return [r, el]; } return null; };
   const mark = (r, el) => { if (!el.isConnected || r.fixed) return; let A = el.querySelectorAll(":scope > .swar"); if (A.length !== 2) { A.forEach(a => a.remove());
       el.insertAdjacentHTML("beforeend", [-1, 1].map(d => `<span class="swar ${d < 0 ? "p" : "n"}" data-swd="${d}" role="button" aria-label="${d < 0 ? "Previous" : "Next"}" title="${d < 0 ? "Previous" : "Next"}">${SV(d)}</span>`).join("")); A = el.querySelectorAll(":scope > .swar"); }
