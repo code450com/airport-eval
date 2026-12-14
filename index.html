@@ -7374,6 +7374,22 @@ html body #tpw .tqpass>#tp-opt .tpseg button{padding:0 2px!important;font-size:.
 html body #tpw .tqpass>#tp-opt .tptm,html body #tpw .tqpass>#tp-opt .tpez,html body #tpw .tqpass>#tp-opt .tpfr{gap:4px!important}html body #tpw .tqpass>.tpbar .tpadd2:not([hidden])::after{content:"+"!important;font-size:.875rem}html body #tpw .tqpass>#tp-opt .tptm button,html body #tpw .tqpass>#tp-opt .tpez button,html body #tpw .tqpass>#tp-opt .tpfr button{font-size:.75rem!important;letter-spacing:-.01em}html body #tpw .tqpass>#tp-opt .tptm::before,html body #tpw .tqpass>#tp-opt .tpez::before,html body #tpw .tqpass>#tp-opt .tpfr::before{width:30px;height:18px;background-size:18px 18px,auto}html body #tpw .tqpass>#tp-opt .tptm:has(>button:last-child.on)::before,html body #tpw .tqpass>#tp-opt .tpez:has(>button:last-child.on)::before,html body #tpw .tqpass>#tp-opt .tpfr:has(>button:last-child.on)::before{background-position:12px 0,0 0}html body #tpw .tqpass>#tp-opt #tp-clr{font-size:.8125rem!important;padding:0 2px!important}
 }
 .tprl .rlsep{display:none}
+/* U3 route box in the trip card (iPad/desktop) */
+@media (min-width:601px){
+html body #tpw .tqpass>#tp-opt>.tpo1{grid-template-columns:96px max-content max-content minmax(0,1fr)!important}
+html body #tpw .tqpass>#tp-opt>.tpo1 .tqf-tm{grid-column:1/3!important}html body #tpw .tqpass>#tp-opt>.tpo1 .tqf-ez{grid-column:3!important}html body #tpw .tqpass>#tp-opt>.tpo1 .tpdc{grid-column:2/4!important}
+html body #tpw .tqpass>#tp-opt>.tpo1>.tprl{grid-column:4;grid-row:1/3;align-self:stretch;min-width:0;margin:0 0 0 8px;padding:12px 14px;border-radius:14px;background:#f6f8fb;border:1px solid #e6ebf1;box-sizing:border-box;font-size:1rem}
+html body #tpw .tqpass>#tp-opt>.tpo1>.tprl[hidden]{display:none}
+html body #tpw .tqpass>#tp-opt>.tpo1>.tprl .rlrow{display:flex;flex-direction:column;align-items:stretch;gap:8px;height:100%}
+html body #tpw .tqpass>#tp-opt>.tpo1>.tprl .rlk{padding:0;font-size:.625rem}
+html body #tpw .tqpass>#tp-opt>.tpo1>.tprl .rltx{flex:1;font-size:.875rem;line-height:1.65}
+html body #tpw .tqpass>#tp-opt>.tpo1>.tprl .rlcp{align-self:flex-start;font-size:.6875rem;padding:6px 10px}
+html body #tpw .tqpass>#tp-opt>.tpo1>.tprl .rlmw{width:620px;max-width:min(620px,80vw);right:0}
+}
+@media (min-width:601px) and (max-width:900px){
+html body #tpw .tqpass>#tp-opt>.tpo1>.tprl{grid-column:1/-1;grid-row:3;margin:2px 0 0}
+html body #tpw .tqpass>#tp-opt>.tpo1>.tprl .rlrow{flex-direction:row;align-items:flex-start;gap:10px}html body #tpw .tqpass>#tp-opt>.tpo1>.tprl .rlk{padding-top:4px}
+}
 /* iPhone route (Steven 2026-12-14, picked R3): one swipeable row of leg chips under the tab pills, Map first; enroute shows as "Enroute · N fixes" */
 @media (max-width:600px){
 html body #tpw .tprl{display:block;margin:10px 0 2px;padding:0;background:none;border-radius:0}
@@ -11203,12 +11219,16 @@ function rrPasteAct(e, a) {
 function rlTxt(R) { const L = LR.cur, en = L && L.body && L.body.length ? L.body.join(" ") : "DCT", apN = R.ap ? ((R.aps.find(a => a.id === R.ap) || {}).n || R.ap).replace(/ RWY /, " ") : "";
   return [["drw", icaoOfA(R.DA0) + (R.drw ? "/" + R.drw : "")], ["sid", R.sid ? R.sid + (R.sidt ? "." + R.sidt : "") : ""], ["en", en], ["star", R.star ? (R.start ? R.start + "." : "") + R.star : ""], ["ap", apN], ["arw", icaoOfA(R.AA) + (R.arw ? "/" + R.arw : "")]]; }
 function rlEnSh(v) { const n = String(v || "").split(/\s+/).filter(t => t && t !== "DCT").length; return n ? `Enroute · ${n} fix${n === 1 ? "" : "es"}` : "Direct"; } // short enroute chip text on iPhone
+// U3 (Steven 2026-12-14): on iPad/desktop the route line sits in the trip card's open space beside Plan by / Time; on iPhone it stays under the tabs
+function rlPlace(el) { el = el || document.getElementById("tp-rl"); if (!el) return; const tb = document.getElementById("tp-tabs"), o = document.querySelector("#tp-opt>.tpo1"), up = o && matchMedia("(min-width:601px)").matches;
+  if (up) { if (el.parentElement !== o) o.appendChild(el); } else if (tb && tb.nextElementSibling !== el) tb.after(el); }
+matchMedia("(min-width:601px)").addEventListener("change", () => rlPlace());
 function rlDraw(R) { let el = document.getElementById("tp-rl"); const tb = document.getElementById("tp-tabs");
   if (!el) { if (!tb || !R) return; tb.insertAdjacentHTML("afterend", `<div class="tprl" id="tp-rl" hidden><div class="rlrow"></div><div class="rlmw" hidden role="dialog" aria-label="Route map"><div class="rlmh"><span class="rlmt">ROUTE MAP</span><button type="button" class="rlmf" data-rlfull>Full Route Map ›</button><button type="button" class="xcl rlmx" data-rlmap aria-label="Close map">${XCL}</button></div><div class="rlmap"></div></div></div>`); el = document.getElementById("tp-rl"); el.addEventListener("click", rlClick); document.addEventListener("click", ev => { const p = el.querySelector(".rlp"); if (p && !p.hidden && !el.contains(ev.target)) rlClose(); }); document.addEventListener("keydown", ev => { if (ev.key === "Escape") { if (el._mo && !el._open) { const b = el.querySelector(".rlrow [data-rlmap]"); if (b) b.click(); } rlClose(); } }); }
   if (!R) { el.hidden = true; el._R = null; return; } el._R = R; const open = el._open, S = rlTxt(R), row = el.querySelector(".rlrow");
   if (open && el.querySelector(".rlp:not([hidden])")) { el.querySelectorAll("[data-rl]").forEach(b => { const x = S.find(z => z[0] === b.dataset.rl); if (x) b.textContent = x[1] || "—"; }); rlMapSync(el); return; }
   const mo = !!el._mo;
-  row.innerHTML = `<span class="rlk">ROUTE</span><span class="rltx">${S.filter(x => x[1] || x[0] === "sid" || x[0] === "star" || x[0] === "ap").map(([k, v]) => v ? `<button type="button" class="rls rl-${k}" data-rl="${k}" title="Change"${k === "en" ? ` data-sh="${esc(rlEnSh(v))}"` : ""}>${esc(v)}</button>` : `<button type="button" class="rls rl-${k} rl0" data-rl="${k}">+ ${({ sid: "SID", star: "STAR", ap: "approach" })[k]}</button>`).join(` <i class="rlsep" aria-hidden="true">›</i> `)}</span><button type="button" class="rlcp${mo ? " on" : ""}" data-rlmap aria-pressed="${mo}">Map <i aria-hidden="true">${mo ? "▴" : "▾"}</i></button><div class="rlp" hidden></div>`; el.hidden = false;
+  row.innerHTML = `<span class="rlk">ROUTE</span><span class="rltx">${S.filter(x => x[1] || x[0] === "sid" || x[0] === "star" || x[0] === "ap").map(([k, v]) => v ? `<button type="button" class="rls rl-${k}" data-rl="${k}" title="Change"${k === "en" ? ` data-sh="${esc(rlEnSh(v))}"` : ""}>${esc(v)}</button>` : `<button type="button" class="rls rl-${k} rl0" data-rl="${k}">+ ${({ sid: "SID", star: "STAR", ap: "approach" })[k]}</button>`).join(` <i class="rlsep" aria-hidden="true">›</i> `)}</span><button type="button" class="rlcp${mo ? " on" : ""}" data-rlmap aria-pressed="${mo}">Map <i aria-hidden="true">${mo ? "▴" : "▾"}</i></button><div class="rlp" hidden></div>`; el.hidden = false; rlPlace(el);
   if (mo) rlMapSync(el); }
 // the map under the route line: built on first open, rebuilt when the route itself changes, height eases open/closed
 function rlMapSync(el, anim) { const w = el.querySelector(".rlmw"), m = el.querySelector(".rlmap"), mo = !!el._mo;
