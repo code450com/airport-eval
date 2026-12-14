@@ -7420,7 +7420,7 @@ html body #tpw .tqpass>.tpbar{padding-top:16px;padding-bottom:12px}
 .tqstub .tqt{position:relative;display:inline-block;width:24px;height:32px;border-radius:6px;background:#e9edf2;color:#14324f;font-size:1.125rem;font-weight:800;line-height:32px;text-align:center;overflow:hidden;perspective:200px;vertical-align:middle}
 .tqstub .tqt::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(20,50,79,.1)}
 .tqstub .tqt>span{display:block}
-.tqstub .tqt.f>span{animation:tqflip .07s linear}
+.tqstub .tqt.f>span{animation:tqflip .077s linear}
 .tqstub dd{display:flex;justify-content:flex-end;align-items:center;gap:2px}
 .tqstub dd .tqt{width:15px;height:24px;border-radius:4px;font-size:1rem;line-height:24px}
 .tqstub dd .tqu{font-size:1rem;font-weight:800;margin:0 1px}
@@ -7465,7 +7465,7 @@ summary.xt{list-style:none}summary.xt::-webkit-details-marker{display:none}
 .snp{z-index:9700!important}.kpp>.snp{color:#1d2733;text-align:left}.kpp>.snp .dgpc{color:#1d2733}.kpsnap{border:1.5px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-weight:800;font-size:0.8125rem;padding:3px 10px;cursor:pointer;margin-left:8px;opacity:.9}
 /* clock line as flip tiles (Steven 2026-12-14) */
 #tpclk .tqt{position:relative;display:inline-block;width:14px;height:21px;margin:0 1px 0 0;border:0;border-radius:4px;background:#e9edf2;color:#14324f;font-size:.875rem;font-weight:800;line-height:21px;text-align:center;overflow:hidden;vertical-align:middle;font-variant-numeric:tabular-nums}
-#tpclk .tqt::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(20,50,79,.1)}#tpclk .tqt>span{display:block}#tpclk .tqt.f>span{animation:tqflip .07s linear}
+#tpclk .tqt::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(20,50,79,.1)}#tpclk .tqt>span{display:block}#tpclk .tqt.f>span{animation:tqflip .077s linear}
 #tpclk [data-fl]{display:inline-flex;align-items:center;vertical-align:middle}#tpclk .ca{display:inline-flex;align-items:center;gap:5px}#tpclk .ca>span[data-fl] .tqt{background:#f1f3f6;font-weight:700;color:#33414f}
 #tpclk .cz .tqt{width:20px;height:28px;line-height:28px;font-size:1.1875rem;font-weight:900;border-radius:5px}#tpclk .cz .tqu{font-size:.875rem;font-weight:900;color:var(--navy);margin-left:2px;text-transform:uppercase;font-variant:normal}
 /* UTC and Local: one standard look on iPhone and iPad (Steven 2026-12-14) */html body #tpclk .cl .tqt{width:16px;height:23px;line-height:23px;font-size:1rem;font-weight:900;border-radius:5px;margin-right:1px}html body #tpclk .cl{display:inline-flex;align-items:center;gap:5px;font-size:.75rem;font-weight:800;letter-spacing:.04em;color:#5b6876}html body #tpclk .cl .tqu{font-size:.75rem;font-weight:800;color:#5b6876;margin-left:2px}html body #tpclk .csep{display:none}html body #tpclk{column-gap:16px;align-items:center}#tpclk .tqu{font-weight:800}#tpclk .tqsp{display:inline-block;width:5px}
@@ -7627,8 +7627,8 @@ function tqFlap(st, pv) { const nw = {}, ua = navigator.userActivation, act = !!
     e.innerHTML = h; e.querySelectorAll(".tqt[data-e]").forEach(x => T.push(x)); });
   st._fl = nw; { const ps = st.parentElement; if (ps) ps.style.minHeight = getComputedStyle(st).position === "absolute" ? st.scrollHeight + "px" : ""; }
   T.forEach((x, n) => { const end = x.dataset.e, c = x.firstChild, P = /\d/.test(end) ? DG : AL; let left = 5 + n % 4, j = Math.floor(Math.random() * P.length);
-    const tick = () => { if (!x.isConnected) return; if (left-- <= 0) { c.textContent = end; x.classList.remove("f"); return; } c.textContent = P[j++ % P.length]; x.classList.remove("f"); void x.offsetWidth; x.classList.add("f"); setTimeout(tick, 70); };
-    setTimeout(tick, n * 40); }); }
+    const tick = () => { if (!x.isConnected) return; if (left-- <= 0) { c.textContent = end; x.classList.remove("f"); return; } c.textContent = P[j++ % P.length]; x.classList.remove("f"); void x.offsetWidth; x.classList.add("f"); setTimeout(tick, 77); }; // 10% slower (Steven 2026-12-14)
+    setTimeout(tick, n * 44); }); }
 function eteBreak(R) { const B = R.TB, P = planSet();
   return `<span>Taxi out <b>${durTxt(B.txo)}</b></span><span>Climb <b>${durTxt(B.tc)}</b> (${fmt(Math.round(B.dc))} NM)</span><span>Cruise <b>${durTxt(B.tcr)}</b> (${fmt(Math.round(B.dcr))} NM, GS ${fmt(Math.round(R.gs))})</span><span>Descent <b>${durTxt(B.td)}</b> (${fmt(Math.round(B.dd))} NM)</span><span>Taxi in <b>${durTxt(B.txi)}</b></span>`
     + `<small>Flight time is takeoff to landing; block time is out to in (what you log). Distance ${fmt(R.dist)} NM great circle${P.rte ? ` + ${P.rte}% routing` : ""}, winds at ${flLbl(R.fl)}. Climb, descent, routing and taxi are your settings in Customize › Trip and planning (generic jet numbers until you change them).</small>`; }
