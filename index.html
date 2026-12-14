@@ -7514,10 +7514,16 @@ function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.fi
   if (h.dataset.key === key) { SWL = L; const ch = ni !== swCur; swCur = ni; swMark(); if (ch) swPlace(0, true); return; } swCur = ni;
   Object.keys(SWM).forEach(k => { if (!L.some(r => r[0] === k)) delete SWM[k]; }); SWL = L; h.dataset.key = key;
   let hc = 0; try { hc = +localStorage.getItem("swHint") || 0; } catch (e) {}
-  const sl = ([k, , n]) => { if (k === "rt") return `<div class="swsl swrt"><div class="swro">ROUTING</div><div class="swid"><span class="swc">${esc(TR.dep.toUpperCase())}<i class="aej" role="img" aria-label="to"></i>${esc(TR.dest.toUpperCase())}</span><span>Runways · SID · route · STAR · approach</span></div></div>`; const c = String(TR[k] || "").toUpperCase(), lid = lidOf(c), A = lid && D.apts[lid]; return `<div class="swsl"><div class="swro">${esc(n.toUpperCase())}</div><div class="swid"><span class="swc">${esc(c)}</span>${A ? `<span>${esc(A.n)} · ${esc(A.c)}, ${esc(A.s)}</span>` : ""}</div></div>`; };
+  const sl = ([k, , n]) => { if (k === "rt") return `<div class="swsl swrt"><div class="swro">ROUTING</div><div class="swid"><span class="swc">${esc(TR.dep.toUpperCase())}<i class="aej" role="img" aria-label="to"></i>${esc(TR.dest.toUpperCase())}</span><span>Runways · SID · route · STAR · approach</span></div></div>`; const c = String(TR[k] || "").toUpperCase(), nm = swNm(c); return `<div class="swsl"><div class="swro">${esc(n.toUpperCase())}</div><div class="swid" data-swc="${esc(c)}"><span class="swc">${esc(c)}</span>${nm ? `<span>${esc(nm)}</span>` : ""}</div></div>`; };
   h.innerHTML = `<div class="swhd" tabindex="0" role="group" aria-roledescription="carousel"><div class="swtr">${L.map(sl).join("")}</div><span class="swpk" aria-hidden="true"></span></div><div class="swdots"><span class="swar p" data-swd="-1" role="button" aria-label="Previous" title="Previous">${SWSV(-1)}</span>${L.map(([k, , n], i) => `<button type="button" data-i="${i}" aria-label="${esc(n)} ${esc(TR[k])}"><span></span></button>`).join("")}<span class="swar n" data-swd="1" role="button" aria-label="Next" title="Next">${SWSV(1)}</span></div>`;
   if (hc < 2 && !h.dataset.hc) { h.dataset.hc = "1"; try { localStorage.setItem("swHint", String(hc + 1)); } catch (e) {} }
-  swMark(); swPlace(0, false); }
+  swMark(); swPlace(0, false);
+  // non-U.S. airports (e.g. SJD): name comes from world.js; if it isn't loaded yet, load it and fade the name in (inline, so no height change)
+  if (L.some(([k]) => k !== "rt" && !swNm(String(TR[k] || "").toUpperCase()))) needW().then(() => h.querySelectorAll(".swid[data-swc]").forEach(d => { if (d.children.length > 1) return; const nm = swNm(d.dataset.swc); if (!nm) return;
+    const sp = document.createElement("span"); sp.textContent = nm; d.append(sp); if (!matchMedia("(prefers-reduced-motion: reduce)").matches) sp.animate([{ opacity: 0 }, { opacity: 0.9 }], { duration: 260, easing: "ease-out" }); })).catch(() => {}); }
+// Trip header name (Steven 2026-12-14: "Can dest show name like dept?"): U.S. from data.js, else world.js (city, country)
+function swNm(c) { if (!c) return ""; const lid = lidOf(c), A = lid && D.apts[lid]; if (A) return `${A.n} · ${A.c}, ${A.s}`;
+  const w = G5W && wOf(c), W = w && G5W.apts[w]; return W ? `${W.n} · ${W.c ? W.c + ", " : ""}${W.s}` : ""; }
 { const h = swEl(); let sx = 0, sy = 0, dx = 0, lock = 0, t0 = 0, pid = null;
   h.addEventListener("pointerdown", e => { if (!e.target.closest(".swhd") || e.button > 0) return; pid = e.pointerId; sx = e.clientX; sy = e.clientY; dx = 0; lock = 0; t0 = performance.now(); });
   h.addEventListener("pointermove", e => { if (e.pointerId !== pid) return; const x = e.clientX - sx, y = e.clientY - sy;
