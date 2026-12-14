@@ -13834,7 +13834,8 @@ async function apxToggle(host, lid, end, I, ttl) { const key = end ? "e:" + end 
   const old = host.firstElementChild; host._h0 = host.offsetHeight;
   if (old && !matchMedia("(prefers-reduced-motion: reduce)").matches) { old.style.transition = "opacity .16s ease"; old.style.opacity = "0"; await new Promise(r => setTimeout(r, 160)); }
   host.dataset.k = key; await apxEndOpen(lid, end, I, ttl, host); }
-const apxHost = el => { const m = el.closest("#master"); if (m) return m.querySelector(".apxbox"); const sv = el.closest("svg[data-lid]") || el; let a = sv.closest(".mzsvg") || sv; if (a.nextElementSibling && a.nextElementSibling.classList.contains("nfn")) a = a.nextElementSibling;
+const apxHost = el => { const m = el.closest("#master"); if (m) return m.querySelector(".apxbox"); const mz = el.closest(".mzm"); if (mz && mz.parentElement) { const hb = mz.parentElement.querySelector(":scope>.apxbox"); if (hb) return hb; } // Circle pill in the zoom row (Steven 2026-12-14 iPhone: panel opened half width inside that row)
+  const sv = el.closest("svg[data-lid]") || el; let a = sv.closest(".mzsvg") || sv; if (a.nextElementSibling && a.nextElementSibling.classList.contains("nfn")) a = a.nextElementSibling;
   let h = a.nextElementSibling; if (!h || !h.classList.contains("apxbox")) { h = document.createElement("div"); h.className = "apxbox"; a.after(h); } return h; };
 document.addEventListener("click", e => { const x = e.target.closest("[data-apxx]"); if (!x) return; const h = x.closest(".apxbox"); if (h) { e.preventDefault(); apxShut(h); } });
 document.addEventListener("click", e => { const g = e.target.closest("[data-circ]"); if (!g) return; const row = g.closest(".apcirc,.apcco"), lid = row ? row.dataset.lid : mState && mState.lid; if (!lid) return;
