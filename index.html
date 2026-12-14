@@ -7244,6 +7244,10 @@ html body #tpw .tprl .rlp textarea{display:block;width:100%;box-sizing:border-bo
 .tprl .rlbt{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
 html body #tpw .tprl .rlbt button{all:unset;cursor:pointer;font-size:.8125rem;font-weight:800;border-radius:9px;padding:8px 14px;background:#e6eaf0;color:#14324f}
 html body #tpw .tprl .rlbt button.p{background:#14324f;color:#fff}
+.tprl{flex-direction:column;align-items:stretch}.tprl .rlrow{display:flex;align-items:flex-start;gap:10px}html body #tpw .tprl .rlcp.on{background:#14324f;color:#fff}html body #tpw .tprl .rlcp i{font-style:normal;margin-left:4px}
+.tprl:has(.rlmw.on){z-index:60}.tprl .rlmw{position:absolute;z-index:25;right:0;top:calc(100% + 8px);width:min(620px,100%);box-sizing:border-box;padding:8px;border-radius:16px;background:#fff;box-shadow:0 14px 40px rgba(20,50,79,.25);opacity:0;transform:translateY(-6px);transition:opacity .18s,transform .18s}.tprl .rlmw.on{opacity:1;transform:none}.tprl .rlmw[hidden]{display:none}
+.tprl .rlmh{display:flex;align-items:center;gap:10px;padding:2px 4px 8px}.tprl .rlmt{font-size:.6875rem;font-weight:800;letter-spacing:.08em;color:#8592a0;flex:1}html body #tpw .tprl .rlmf{all:unset;cursor:pointer;font-size:.8125rem;font-weight:700;color:#1f6fb2}html body #tpw .tprl .rlmx{position:static!important;flex:none}
+.tprl .rlmap .mmap{height:320px!important}.tprl .rlmap .mm{border-radius:12px;overflow:hidden}@media (prefers-reduced-motion:reduce){.tprl .rlmw{transition:none}}
 @media (max-width:600px){.tprl{display:none!important}}
 @media (prefers-reduced-motion:reduce){.tprl .rlp{transition:none}}
 /* Flipboard pass (Steven 2026-12-14, picked F2 + S2 + V3): airport codes at the card's value size with tags under the field; route codes and stub numbers as flap tiles that flip when they change (never on load) */
@@ -9204,6 +9208,7 @@ async function mapUI(b, ctx) {
   for (const d of D0) if (d.make && on.includes(d.key)) turn(d.key, true);
   setTimeout(() => map.invalidateSize(), 60); return { map, LY, turn }; }
 
+window.rlMapMake = (b, R) => mapUI(b, { mode: "route", R, when: R.at(R.dist / 2), bounds: L_bounds([...R.pts, ...R.alts.map(a => a.c)]), on: ["route", "tfr"] }); // route line map in place (Steven 2026-12-14, M3)
 function openMap(R, b) { const all = [...R.pts, ...R.alts.map(a => a.c)];
   const E = ETPV && ETPV.dep === R.dep.id && ETPV.dest === R.dest.id ? ETPV : null, O = OWC[R.dep.id + R.dest.id];
   if (O && O.sB) b.insertAdjacentHTML("beforebegin", `<div class="raban">⚠ Overwater beyond ${fmt(Math.round(O.lim))} NM / 30 min from shore for about ${Math.round(O.sB.tot / O.gs * 60)} min (${fmt(Math.round(O.sB.a))}–${fmt(Math.round(O.sB.b))} NM along). Check the overwater equipment rules (Route alerts).</div>`);
@@ -10994,7 +10999,7 @@ function rqTap(e, k) { const rm = matchMedia("(prefers-reduced-motion: reduce)")
     const pb = document.body.style.paddingBottom; document.body.style.paddingBottom = old.offsetHeight + "px";
     old.style.overflow = "hidden"; old.style.height = old.offsetHeight + "px"; old.getBoundingClientRect(); old.style.transition = `height ${MD}ms ${ME}, opacity ${Math.round(MD * .6)}ms ease, margin ${MD}ms ${ME}, padding ${MD}ms ${ME}`;
     old.style.height = "0px"; old.style.opacity = "0"; old.style.paddingTop = old.style.paddingBottom = old.style.marginTop = "0px";
-    e.querySelectorAll("[data-rpbx]").forEach(b => { b.classList.remove("on"); b.setAttribute("aria-expanded", "false"); });
+    e.querySelectorAll("[data-rpbx]").forEach(b => { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); });
     setTimeout(() => { rqRender(e, RP.cur); document.body.style.paddingBottom = pb; }, MD + 20); return; }
   RP.open = k; rqRender(e, RP.cur); const d = e.querySelector(".rqdet"), bx = e.querySelector(`[data-rpbx="${k}"]`); if (!d || !bx) return;
   if (!rm) { const h1 = d.offsetHeight, pb = document.body.style.paddingBottom; document.body.style.paddingBottom = h1 + "px"; d.style.overflow = "hidden"; d.style.height = "0px"; d.style.opacity = "0"; d.getBoundingClientRect();
@@ -11033,13 +11038,25 @@ function rrPasteAct(e, a) {
 function rlTxt(R) { const L = LR.cur, en = L && L.body && L.body.length ? L.body.join(" ") : "DCT", apN = R.ap ? ((R.aps.find(a => a.id === R.ap) || {}).n || R.ap).replace(/ RWY /, " ") : "";
   return [["drw", icaoOfA(R.DA0) + (R.drw ? "/" + R.drw : "")], ["sid", R.sid ? R.sid + (R.sidt ? "." + R.sidt : "") : ""], ["en", en], ["star", R.star ? (R.start ? R.start + "." : "") + R.star : ""], ["ap", apN], ["arw", icaoOfA(R.AA) + (R.arw ? "/" + R.arw : "")]]; }
 function rlDraw(R) { let el = document.getElementById("tp-rl"); const tb = document.getElementById("tp-tabs");
-  if (!el) { if (!tb || !R) return; tb.insertAdjacentHTML("afterend", `<div class="tprl" id="tp-rl" hidden></div>`); el = document.getElementById("tp-rl"); el.addEventListener("click", rlClick); document.addEventListener("click", ev => { const p = el.querySelector(".rlp"); if (p && !p.hidden && !el.contains(ev.target)) rlClose(); }); document.addEventListener("keydown", ev => { if (ev.key === "Escape") rlClose(); }); }
-  if (!R) { el.hidden = true; el._R = null; return; } el._R = R; const open = el._open, S = rlTxt(R);
-  if (open && el.querySelector(".rlp:not([hidden])")) { el.querySelectorAll("[data-rl]").forEach(b => { const x = S.find(z => z[0] === b.dataset.rl); if (x) b.textContent = x[1] || "—"; }); return; }
-  el.innerHTML = `<span class="rlk">ROUTE</span><span class="rltx">${S.filter(x => x[1] || x[0] === "sid" || x[0] === "star" || x[0] === "ap").map(([k, v]) => v ? `<button type="button" class="rls rl-${k}" data-rl="${k}" title="Change">${esc(v)}</button>` : `<button type="button" class="rls rl-${k} rl0" data-rl="${k}">+ ${({ sid: "SID", star: "STAR", ap: "approach" })[k]}</button>`).join(" ")}</span><button type="button" class="rlcp" data-rlcp>Copy</button><div class="rlp" hidden></div>`; el.hidden = false; }
+  if (!el) { if (!tb || !R) return; tb.insertAdjacentHTML("afterend", `<div class="tprl" id="tp-rl" hidden><div class="rlrow"></div><div class="rlmw" hidden role="dialog" aria-label="Route map"><div class="rlmh"><span class="rlmt">ROUTE MAP</span><button type="button" class="rlmf" data-rlfull>Full Route Map ›</button><button type="button" class="xcl rlmx" data-rlmap aria-label="Close map">${XCL}</button></div><div class="rlmap"></div></div></div>`); el = document.getElementById("tp-rl"); el.addEventListener("click", rlClick); document.addEventListener("click", ev => { const p = el.querySelector(".rlp"); if (p && !p.hidden && !el.contains(ev.target)) rlClose(); }); document.addEventListener("keydown", ev => { if (ev.key === "Escape") { if (el._mo && !el._open) { const b = el.querySelector(".rlrow [data-rlmap]"); if (b) b.click(); } rlClose(); } }); }
+  if (!R) { el.hidden = true; el._R = null; return; } el._R = R; const open = el._open, S = rlTxt(R), row = el.querySelector(".rlrow");
+  if (open && el.querySelector(".rlp:not([hidden])")) { el.querySelectorAll("[data-rl]").forEach(b => { const x = S.find(z => z[0] === b.dataset.rl); if (x) b.textContent = x[1] || "—"; }); rlMapSync(el); return; }
+  const mo = !!el._mo;
+  row.innerHTML = `<span class="rlk">ROUTE</span><span class="rltx">${S.filter(x => x[1] || x[0] === "sid" || x[0] === "star" || x[0] === "ap").map(([k, v]) => v ? `<button type="button" class="rls rl-${k}" data-rl="${k}" title="Change">${esc(v)}</button>` : `<button type="button" class="rls rl-${k} rl0" data-rl="${k}">+ ${({ sid: "SID", star: "STAR", ap: "approach" })[k]}</button>`).join(" ")}</span><button type="button" class="rlcp${mo ? " on" : ""}" data-rlmap aria-pressed="${mo}">Map <i aria-hidden="true">${mo ? "▴" : "▾"}</i></button><div class="rlp" hidden></div>`; el.hidden = false;
+  if (mo) rlMapSync(el); }
+// the map under the route line: built on first open, rebuilt when the route itself changes, height eases open/closed
+function rlMapSync(el, anim) { const w = el.querySelector(".rlmw"), m = el.querySelector(".rlmap"), mo = !!el._mo;
+  const RM = (typeof RT !== "undefined" && RT && RT.pts && RT.pts.length > 1 && typeof RT.at === "function") ? RT : null, rd = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!mo || !RM) { if (w.hidden) return; w.classList.remove("on"); setTimeout(() => { if (!el._mo) w.hidden = true; }, rd || !anim ? 0 : 180); return; }
+  const sig = RM.pts.length + ":" + RM.pts[0] + ":" + RM.pts[RM.pts.length - 1] + ":" + Math.round(RM.dist) + ":" + (TR.rs || "") + ":" + (window.PREF && PREF.base || "");
+  { const t = w.querySelector(".rlmt"); if (t) t.textContent = `ROUTE MAP · ${fmt(Math.round(RM.dist))} NM`; }
+  if (w.hidden) { w.hidden = false; w.getBoundingClientRect(); w.classList.add("on"); const mp = m._ctx && m._ctx.map; if (mp) setTimeout(() => mp.invalidateSize(), 30); }
+  if (m._sig === sig && m._ctx) return; m._sig = sig; try { if (m._ctx && m._ctx.map) m._ctx.map.remove(); } catch (x) {} m._ctx = null;
+  if (window.rlMapMake) Promise.resolve(window.rlMapMake(m, RM)).then(c => { if (m._sig === sig) m._ctx = c || { map: null }; }).catch(() => {}); }
 function rlClose() { const el = document.getElementById("tp-rl"), p = el && el.querySelector(".rlp"); if (!p || p.hidden) return; p.classList.remove("on"); el._open = ""; el.querySelectorAll(".rls.on").forEach(b => b.classList.remove("on")); setTimeout(() => { if (!p.classList.contains("on")) p.hidden = true; if (el._R && !el._open) rlDraw(el._R); }, 160); }
 function rlClick(ev) { const el = ev.currentTarget, R = el._R; if (!R) return;
-  const cp = ev.target.closest("[data-rlcp]"); if (cp) { const t = rlTxt(R).map(x => x[1]).filter(Boolean).join(" "); const done = () => { cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); }; try { navigator.clipboard.writeText(t).then(done, () => {}); } catch (x) {} return; }
+  if (ev.target.closest("[data-rlmap]")) { el._mo = !el._mo; const b = el.querySelector(".rlrow [data-rlmap]"); if (b) { b.classList.toggle("on", el._mo); b.setAttribute("aria-pressed", String(el._mo)); b.querySelector("i").textContent = el._mo ? "▴" : "▾"; } rlMapSync(el, true); return; }
+  if (ev.target.closest("[data-rlfull]")) { el._mo = false; rlMapSync(el, true); const b = el.querySelector(".rlrow [data-rlmap]"); if (b) { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); b.querySelector("i").textContent = "▾"; } const t = document.querySelector('#tp-tabs [data-v="rt"]'); if (t && !t.classList.contains("on")) t.click(); setTimeout(() => { const k = document.querySelector('#rtsec [data-check="rmap"]'); if (k) { const r = k.getBoundingClientRect(); if (window.glideTo) glideTo(scrollY + r.top - 80); else k.scrollIntoView({ behavior: "smooth", block: "start" }); } }, 120); return; }
   const v = ev.target.closest("[data-rlv]"); if (v) { const k = el._open, val = v.dataset.rlv, O = TR.rp || (TR.rp = {}); if (k === "sid" || k === "star") { const [pp, tt] = val.split("|"); O[k] = pp; O[k === "sid" ? "sidt" : "start"] = tt || ""; } else O[k] = val;
     if (k === "drw") { delete O.sid; delete O.sidt; } if (k === "arw") { delete O.ap; delete O.star; delete O.start; } el._open = ""; el.querySelector(".rlp").hidden = true; tripSave(); rpQuick(k === "sid" || k === "star" ? { [k]: O[k], [k === "sid" ? "sidt" : "start"]: O[k === "sid" ? "sidt" : "start"] } : { [k]: O[k] }); rpDraw(); return; }
   if (ev.target.closest("[data-rlen]")) { const t = el.querySelector(".rlp textarea"); TR.rs = t && t.value.trim() ? rsNorm(t.value, RT && RT.dep, RT && RT.dest) : ""; el._open = ""; el.querySelector(".rlp").hidden = true; try { tripSave(); } catch (x) {} routeRefresh(); return; }
@@ -12040,7 +12057,7 @@ function wlGo(cd, c, k, dir) { const l = cd.dataset.wlcard, xi = cd.querySelecto
       if (Math.abs(h1 - hh) < 2) return done(); void xi.offsetWidth; xi.style.transition = `height ${MD}ms ${ME}`; xi.style.height = h1 + "px"; setTimeout(done, MD + 40); };
     Promise.race([ld || Promise.resolve(), new Promise(r => setTimeout(r, 1200))]).then(() => setTimeout(grow, 60)); }, 170); }
 async function wlCatOpen(l, c, sub) { const box = document.getElementById("wllist"); if (!box) return;
-  box.querySelectorAll("[data-wlcard]").forEach(cd => { if (cd.dataset.wlcard !== l || !c) { if (cd.dataset.cat) { cd.classList.remove("open"); delete cd.dataset.cat; delete cd.dataset.sub; cd.querySelectorAll("[data-wlcat]").forEach(b => { b.classList.remove("on"); b.setAttribute("aria-expanded", "false"); }); const xi = cd.querySelector(".wlxin"); setTimeout(() => { if (!cd.dataset.cat) xi.innerHTML = ""; }, 340); } } });
+  box.querySelectorAll("[data-wlcard]").forEach(cd => { if (cd.dataset.wlcard !== l || !c) { if (cd.dataset.cat) { cd.classList.remove("open"); delete cd.dataset.cat; delete cd.dataset.sub; cd.querySelectorAll("[data-wlcat]").forEach(b => { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); }); const xi = cd.querySelector(".wlxin"); setTimeout(() => { if (!cd.dataset.cat) xi.innerHTML = ""; }, 340); } } });
   if (!c) return; const cd = box.querySelector(`[data-wlcard="${l}"]`), A = wlA(l), S = wlCatSubs(l, c); if (!cd || !A || !S.length) return;
   const k = sub && S.some(x => x[0] === sub) ? sub : S[0][0]; cd.dataset.cat = c; cd.dataset.sub = k; cd.classList.add("open");
   cd.querySelectorAll("[data-wlcat]").forEach(b => { const on = b.dataset.wlcat === c; b.classList.toggle("on", on); b.setAttribute("aria-expanded", on); });
