@@ -7588,7 +7588,7 @@ inp("dt").addEventListener("change", async () => { const arr = isArr(), key = ar
   if (!ymd) TR[key] = tmZ(d); else { const u = wallToUtc(+ymd.slice(0, 4), +ymd.slice(4, 6), +ymd.slice(6, 8), m, zt); TR[key] = u.toISOString().slice(0, 10).replace(/-/g, "") + "T" + tmZ(u); }
   tripSave(); hashSet(); await routeRefresh(); etdDraw(); });
 inp("dt").parentElement.addEventListener("click", e => { const i = inp("dt"); if (e.target === i && i.showPicker) { try { i.showPicker(); } catch (x) {} } });
-document.querySelector(".tptm").addEventListener("click", async e => { let b = e.target.closest("[data-tm]"); if ((!b || b.classList.contains("on")) && matchMedia("(max-width:600px)").matches) b = e.currentTarget.querySelector("[data-tm]:not(.on)"); if (!b || b.disabled) return; const to = b.dataset.tm; if ((TR.tm || "d") === to) return;
+document.querySelector(".tptm").addEventListener("click", async e => { let b = e.target.closest("[data-tm]"); if (!b || b.classList.contains("on")) b = e.currentTarget.querySelector("[data-tm]:not(.on)"); if (!b || b.disabled) return; const to = b.dataset.tm; if ((TR.tm || "d") === to) return;
   // keep the same trip times when switching: Depart -> Arrive keeps the arrival as the typed time, and back
   if (to === "a" && RT && RT.inb) TR.eta = TR.etd ? (/^\d{8}/.test(TR.etd) ? RT.inb.toISOString().slice(0, 10).replace(/-/g, "") + "T" : "") + tmZ(RT.inb) : "";
   if (to === "d" && RT && RT.etd && TR.eta) TR.etd = (/^\d{8}/.test(TR.eta) ? RT.etd.toISOString().slice(0, 10).replace(/-/g, "") + "T" : "") + tmZ(RT.etd);
@@ -7710,12 +7710,12 @@ inp("ac").addEventListener("click", e => { const s = e.target.closest("[data-acs
   else if (c) { if (c.dataset.acclr === "tal") { TR.tal = ""; tripSave(); altCards(); } else { inp("alt").value = ""; commit("alt"); } }
   else { const x = e.target.closest("[data-acx]"); if (x) acxToggle(x.dataset.acx); } });
 document.addEventListener("click", e => { const x = e.target.closest("[data-acx]"); if (!x || x.closest("#tp-ac")) return; acxToggle(x.dataset.acx); setTimeout(() => { const el = inp("acx"); if (el && !el.hidden) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); });
-document.querySelector(".tpez").addEventListener("click", e => { let b = e.target.closest("[data-ez]"); if ((!b || b.classList.contains("on")) && matchMedia("(max-width:600px)").matches) b = e.currentTarget.querySelector("[data-ez]:not(.on)"); if (!b || b.disabled) return; EZ = b.dataset.ez; try { localStorage.setItem("etdMode", EZ); } catch (x) {} etdDraw(); });
+document.querySelector(".tpez").addEventListener("click", e => { let b = e.target.closest("[data-ez]"); if (!b || b.classList.contains("on")) b = e.currentTarget.querySelector("[data-ez]:not(.on)"); if (!b || b.disabled) return; EZ = b.dataset.ez; try { localStorage.setItem("etdMode", EZ); } catch (x) {} etdDraw(); });
 const tasDraw = () => { const e = inp("tas"); if (!e) return; e.placeholder = String((PERF[acKey()] || PERF.G650).tas); if (document.activeElement !== e) e.value = PREF.tas ? String(PREF.tas) : ""; };
 tasDraw(); window.tasDraw = tasDraw;
 inp("tas").addEventListener("change", () => { const v = +inp("tas").value; PREF.tas = v > 0 ? v : null; try { prefSave(); } catch (e) {} const f = document.getElementById("fptas"); if (f) f.value = PREF.tas ? String(PREF.tas) : ""; routeRefresh(); });
 inp("fl").addEventListener("change", () => { TR.fl = +inp("fl").value; PREF.fl = TR.fl; try { prefSave(); } catch (e) {} tripSave(); hashSet(); routeRefresh(); });
-document.querySelector(".tpfr").addEventListener("click", e => { let b = e.target.closest("[data-fr]"); if ((!b || b.classList.contains("on")) && matchMedia("(max-width:600px)").matches) b = e.currentTarget.querySelector("[data-fr]:not(.on)"); if (!b || b.dataset.fr === TR.fr) return; TR.fr = b.dataset.fr; PREF.fr = TR.fr; try { prefSave(); } catch (x) {} flDraw(); tripSave(); hashSet(); routeRefresh(); });
+document.querySelector(".tpfr").addEventListener("click", e => { let b = e.target.closest("[data-fr]"); if (!b || b.classList.contains("on")) b = e.currentTarget.querySelector("[data-fr]:not(.on)"); if (!b || b.dataset.fr === TR.fr) return; TR.fr = b.dataset.fr; PREF.fr = TR.fr; try { prefSave(); } catch (x) {} flDraw(); tripSave(); hashSet(); routeRefresh(); });
 flDraw();
 window.tripState = () => ({ ...TR }); 
 // Trip # (optional) and Share (Steven 2026-12-12): the number rides in the link as -TRIP4521 and shows in My Trips
@@ -12120,6 +12120,19 @@ html body #tpw .tqpass>#tp-opt .tpdcc{all:unset;flex:none;box-sizing:border-box;
 html body #tpw .tqpass>#tp-opt .tpdcc small{font-size:.5625rem;font-weight:800;letter-spacing:.06em;color:#8592a0;transition:color .18s}html body #tpw .tqpass>#tp-opt .tpdcc b{font-size:1rem;font-weight:800}
 html body #tpw .tqpass>#tp-opt .tpdcc.on{background:#14324f;color:#fff}html body #tpw .tqpass>#tp-opt .tpdcc.on small{color:#c7d3e0}
 html body #tpw .tqpass>#tp-opt .tpdcc:focus-visible{outline:2px solid #2f6fb8;outline-offset:2px}}
+/* iPad/desktop: same word · switch · word toggles as iPhone (Steven 2026-12-14) */
+@media (min-width:601px){
+html body #tpw .tqpass>#tp-opt .tptm,html body #tpw .tqpass>#tp-opt .tpez,html body #tpw .tqpass>#tp-opt .tpfr{display:flex!important;align-items:center;justify-content:flex-start;gap:8px!important;height:34px!important;padding:0!important;background:none!important;border-radius:0!important;cursor:pointer;-webkit-tap-highlight-color:transparent}
+html body #tpw .tqpass>#tp-opt .tptm::before,html body #tpw .tqpass>#tp-opt .tpez::before,html body #tpw .tqpass>#tp-opt .tpfr::before{content:"";order:2;flex:none;width:36px;height:20px;border-radius:10px;background:radial-gradient(circle,#fff 7.5px,transparent 8px) no-repeat 0 0/20px 20px,#14324f;transition:background-position .22s ease}
+html body #tpw .tqpass>#tp-opt .tptm:has(>button:last-child.on)::before,html body #tpw .tqpass>#tp-opt .tpez:has(>button:last-child.on)::before,html body #tpw .tqpass>#tp-opt .tpfr:has(>button:last-child.on)::before{background-position:16px 0,0 0}
+html body #tpw .tqpass>#tp-opt .tptm button,html body #tpw .tqpass>#tp-opt .tpez button,html body #tpw .tqpass>#tp-opt .tpfr button{flex:none!important;width:auto!important;height:34px!important;padding:0!important;background:none!important;box-shadow:none!important;color:#a3adb8!important;font-size:.875rem!important;transition:color .2s}
+html body #tpw .tqpass>#tp-opt .tptm button:last-child,html body #tpw .tqpass>#tp-opt .tpez button:last-child,html body #tpw .tqpass>#tp-opt .tpfr button:last-child{order:3}
+html body #tpw .tqpass>#tp-opt .tptm button.on,html body #tpw .tqpass>#tp-opt .tpez button.on,html body #tpw .tqpass>#tp-opt .tpfr button.on{color:#14324f!important;background:none!important;box-shadow:none!important}
+html body #tpw .tqpass>#tp-opt .tptm:has(button:disabled)::before{opacity:.45}
+html body #tpw .tqpass>#tp-opt .tptm,html body #tpw .tqpass>#tp-opt .tpez,html body #tpw .tqpass>#tp-opt .tpfr{gap:8px!important;overflow:visible}
+html body #tpw .tqpass>#tp-opt .tptm button,html body #tpw .tqpass>#tp-opt .tpez button,html body #tpw .tqpass>#tp-opt .tpfr button{height:34px!important}
+html body #tpw .tqpass>#tp-opt #tp-fl{width:128px!important}
+}
 /* Trip # keyboard switch (Steven 2026-12-14): number pad first, a small ABC / 123 chip in the field swaps keyboards; touch screens only */
 .tnkb{display:none}
 @media (pointer:coarse){html body #tpw .tqf-tn{position:relative}html body #tpw .tqf-tn .tnkb{all:unset;position:absolute;right:5px;bottom:5px;height:28px;min-width:36px;padding:0 6px;box-sizing:border-box;display:grid;place-items:center;border-radius:8px;background:#e3e8ee;color:#14324f;font-size:.6875rem;font-weight:800;letter-spacing:.04em;cursor:pointer;-webkit-tap-highlight-color:transparent}html body #tpw .tqpass>#tp-opt .tqf-tn>.tnkb{width:auto!important;margin:0!important}html body #tpw .tqpass>#tp-opt .tplk .tqf-tn input.tptn{padding-right:46px!important}}
