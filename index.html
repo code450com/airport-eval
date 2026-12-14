@@ -7621,7 +7621,7 @@ const dayLbl = (d, tz) => { const k = ymdIn(d, tz), t = ymdIn(new Date(), tz), t
 const fmtWall = (d, tz) => `${tz ? locHM(d, tz) + " " + tmAbbr(tz, d) : tmZ(d)}`;
 // iPhone day chips (Steven 2026-12-14, picked C1): the next 10 days as chips in place of the date box; More opens the full date picker
 function tpdcDraw(zt) { const box = inp("dc"), di = inp("dt"); if (!box || !di) return; const t0 = ymdIn(new Date(), zt), sel = di.value || t0, [Y, M, Dd] = t0.split("-").map(Number), DW = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]; let h = "", inList = false;
-  const nC = matchMedia("(min-width:601px)").matches ? 3 : 10; // iPad: three days, then More (Steven 2026-12-14)
+  const nC = matchMedia("(min-width:901px)").matches ? 3 : matchMedia("(min-width:601px)").matches ? 2 : 10; // iPad: three days, then More (Steven 2026-12-14); two at 601-900 so TAS fits on the Time row
   for (let i = 0; i < nC; i++) { const u = new Date(Date.UTC(Y, M - 1, Dd + i)), v = u.toISOString().slice(0, 10), on = v === sel; if (on) inList = true;
     h += `<button type="button" class="tpdcc${on ? " on" : ""}" data-dc="${i ? v : ""}" aria-pressed="${on}" aria-label="${u.toUTCString().slice(0, 11)}"><small>${i === 0 ? "TODAY" : i === 1 ? "TMRW" : DW[u.getUTCDay()]}</small><b>${u.getUTCDate()}</b></button>`; }
   const mo = !inList && di.value ? new Date(di.value + "T00:00:00Z") : null;
@@ -7661,6 +7661,7 @@ async function etdDraw() { const arr = isArr(), tz = arr ? await arrTz() : await
         requestAnimationFrame(() => tqStubH(st)); } } } }
   x.innerHTML = h; const bd = inp("bd"); if (bd) { const on = !!(R && R.TB && window.BDO); if (R && R.TB) bd.innerHTML = `<button type="button" class="xcl tpbdx" data-bdx aria-label="Close">${XCL}</button><div class="tpbdh">Block <b>${durTxt(R.block)}</b> · Flight <b>${durTxt(R.ete)}</b></div><div class="tpbdg">${eteBreak(R)}</div>`; window.bdPlace && window.bdPlace(on); } }
 matchMedia("(min-width:601px)").addEventListener("change", () => { try { tabsDraw(); etdDraw(); } catch (e) {} }); // E2: card shape follows the iPad/iPhone switch
+matchMedia("(min-width:901px)").addEventListener("change", () => { try { etdDraw(); } catch (e) {} }); // day chip count changes at 900px (iPad rotation)
 // card min height = the board's own content height (scrollHeight of a top:0/bottom:0 board never shrinks, so the card kept growing: big empty space)
 function tqStubH(st) { const ps = st && st.parentElement; if (!ps) return; if (getComputedStyle(st).position !== "absolute" || st.hidden) { ps.style.minHeight = ""; return; } const L = st.lastElementChild; if (!L) { ps.style.minHeight = ""; return; }
   const h = L.getBoundingClientRect().bottom - st.getBoundingClientRect().top + (parseFloat(getComputedStyle(st).paddingBottom) || 0); ps.style.minHeight = Math.ceil(h) + "px"; }
@@ -15793,6 +15794,8 @@ html:root body #tpw .tqpass>#tp-opt #tp-etd{width:72px!important}
 html:root body #tpw .tqpass>#tp-opt #tp-fl{width:96px!important}
 html:root body #tpw .tqpass>#tp-opt .tpnw input{width:56px!important}
 html:root body #tpw .tqpass>#tp-opt .tprl{order:7!important}
+html:root body #tpw .tqpass>#tp-opt{column-gap:10px!important}
+html:root body #tpw .tqpass>#tp-opt .tpdc{margin-left:-10px!important}
 }
 @media (min-width:901px){
 html:root body #tpw .tqpass>#tp-opt #tp-clr{order:1!important;margin-left:auto!important}
