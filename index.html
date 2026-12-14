@@ -7289,9 +7289,14 @@ html body #tpw .tqpass>#tp-opt .tpseg button:disabled{opacity:.45}
 html body #tpw .tqpass>#tp-opt .tpnw{display:flex!important;align-items:center;gap:6px;font-size:0!important;margin:0!important}
 html body #tpw .tqpass>#tp-opt .tpnw::after{content:"kt";font-size:.8125rem;font-weight:700;color:#8592a0}
 html body #tpw .tqpass>#tp-opt .tpnw input{flex:1;width:auto!important;min-width:0}
-html body #tpw .tqpass>#tp-opt .tqf-tm{grid-column:span 3;order:1}html body #tpw .tqpass>#tp-opt .tqf-ez{grid-column:span 3;order:2}
-html body #tpw .tqpass>#tp-opt .tqf-dt{grid-column:span 3;order:3}html body #tpw .tqpass>#tp-opt .tqf-etd{grid-column:span 3;order:4}
-html body #tpw .tqpass>#tp-opt .tqf-fr{grid-column:span 2;order:5}html body #tpw .tqpass>#tp-opt .tqf-fl{grid-column:span 2;order:6}html body #tpw .tqpass>#tp-opt .tqf-tas{grid-column:span 2;order:7}
+html body #tpw .tqpass>#tp-opt .tqf-tm{grid-column:span 2;order:1}html body #tpw .tqpass>#tp-opt .tqf-dt{grid-column:span 2;order:2}html body #tpw .tqpass>#tp-opt .tqf-etd{grid-column:span 2;order:3}
+html body #tpw .tqpass>#tp-opt .tqf-ez{grid-column:span 3;order:4}html body #tpw .tqpass>#tp-opt .tqf-fr{grid-column:span 3;order:5}
+html body #tpw .tqpass>#tp-opt .tqf-fl{grid-column:span 3;order:6}html body #tpw .tqpass>#tp-opt .tqf-tas{grid-column:span 3;order:7}
+/* Plan by (Steven 2026-12-14): one box showing the current choice; a tap switches Depart <-> Arrive */
+html body #tpw .tqpass>#tp-opt .tptm{background:#f3f5f8!important;padding:0!important}
+html body #tpw .tqpass>#tp-opt .tptm button:not(.on){display:none}
+html body #tpw .tqpass>#tp-opt .tptm button.on{height:38px!important;border-radius:10px!important;background:none!important;box-shadow:none!important;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 10px 0 12px!important;font-size:1rem!important}
+html body #tpw .tqpass>#tp-opt .tptm:has(button:not(.on):not(:disabled)) button.on::after{content:"";width:14px;height:14px;flex:none;background:#8592a0;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 20V4L4 8M16 4v16l4-4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 20V4L4 8M16 4v16l4-4'/%3E%3C/svg%3E") center/contain no-repeat}
 html body #tpw .tqpass>#tp-opt .tqf-tn{grid-column:span 3;order:8}
 html body #tpw .tqpass>#tp-opt>#tp-etdx{grid-column:1/-1;order:11;display:none}
 html body #tpw .tqpass>#tp-opt>#tp-etdx:has(>b[style]){display:block;font-size:.8125rem}
@@ -7335,6 +7340,7 @@ html body #tpw .tqpass>#tp-opt{gap:12px 6px}
 html body #tpw .tqpass>#tp-opt input,html body #tpw .tqpass>#tp-opt select,html body #tpw .tqpass>#tp-opt .tpdt{padding:0 8px!important;font-size:.9375rem!important}
 html body #tpw .tqpass>#tp-opt .tpnw::after{display:none}html body #tpw .tqpass #tp-dep,html body #tpw .tqpass #tp-dest,html body #tpw .tqpass #tp-alt,html body #tpw .tqpass #tp-alt2{padding-right:16px!important}html body #tpw .tqpass>#tp-opt #tp-fl{font-size:.875rem!important;padding:0 4px 0 8px!important}
 html body #tpw .tqpass>#tp-opt .tpseg button{padding:0 2px!important;font-size:.8125rem!important}
+html body #tpw .tqpass>#tp-opt .tptm button.on{padding:0 6px 0 8px!important;font-size:.9375rem!important}
 }
 .tprl .rlsep{display:none}
 /* iPhone route (Steven 2026-12-14, picked R3): one swipeable row of leg chips under the tab pills, Map first; enroute shows as "Enroute · N fixes" */
@@ -7565,7 +7571,7 @@ inp("dt").addEventListener("change", async () => { const arr = isArr(), key = ar
   if (!ymd) TR[key] = tmZ(d); else { const u = wallToUtc(+ymd.slice(0, 4), +ymd.slice(4, 6), +ymd.slice(6, 8), m, zt); TR[key] = u.toISOString().slice(0, 10).replace(/-/g, "") + "T" + tmZ(u); }
   tripSave(); hashSet(); await routeRefresh(); etdDraw(); });
 inp("dt").parentElement.addEventListener("click", e => { const i = inp("dt"); if (e.target === i && i.showPicker) { try { i.showPicker(); } catch (x) {} } });
-document.querySelector(".tptm").addEventListener("click", async e => { const b = e.target.closest("[data-tm]"); if (!b || b.disabled) return; const to = b.dataset.tm; if ((TR.tm || "d") === to) return;
+document.querySelector(".tptm").addEventListener("click", async e => { let b = e.target.closest("[data-tm]"); if (b && b.classList.contains("on") && matchMedia("(max-width:600px)").matches) b = [...e.currentTarget.querySelectorAll("[data-tm]")].find(x => x !== b); if (!b || b.disabled) return; const to = b.dataset.tm; if ((TR.tm || "d") === to) return;
   // keep the same trip times when switching: Depart -> Arrive keeps the arrival as the typed time, and back
   if (to === "a" && RT && RT.inb) TR.eta = TR.etd ? (/^\d{8}/.test(TR.etd) ? RT.inb.toISOString().slice(0, 10).replace(/-/g, "") + "T" : "") + tmZ(RT.inb) : "";
   if (to === "d" && RT && RT.etd && TR.eta) TR.etd = (/^\d{8}/.test(TR.eta) ? RT.etd.toISOString().slice(0, 10).replace(/-/g, "") + "T" : "") + tmZ(RT.etd);
