@@ -12737,7 +12737,7 @@ async function clkDraw() { const el = document.getElementById("tpclk"); if (!el)
   let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (x) {}
   if (tz && tz !== "UTC" && tz !== "Etc/UTC") parts.push(`<span class="ca cl">Local <b data-fl="tl">${esc(tmF(now, tz).replace(":", ""))}</b> <span class="cab">${esc(tmAbbr(tz, now))}</span></span>`);
   const taf = tmTaf(now);
-  el.innerHTML = `<span class="ca cl cz">UTC <b data-fl="z">${tmZ(now)}</b></span>${parts.length ? '<span class="csep">|</span>' : ""}${parts.join("")}<span class="ctaf">${now >= taf.a ? `${tmZ(taf.t)} TAFs going out now` : `Next TAFs ~${tmZ(taf.a)}`} ›</span>`; try { tqFlap(el, el._fl); } catch (x) {} }
+  el.innerHTML = `<span class="ca cl cz">UTC <b data-fl="z">${tmZ(now)}</b></span>${parts.length ? '<span class="csep">|</span>' : ""}${parts.join("")}<span class="ctaf">${now >= taf.a ? `<b data-fl="nt">${tmZ(taf.t)}</b> TAFs going out now` : `Next TAFs ~<b data-fl="nt">${tmZ(taf.a)}</b>`} ›</span>`; try { tqFlap(el, el._fl); } catch (x) {} }
 { const w = document.getElementById("tpw"); if (w && !document.getElementById("tpclk")) { w.insertAdjacentHTML("afterbegin", `<button type="button" id="tpclk" class="tpclk" title="Open the Time tile: clocks, sun and night, timers, weather schedule"></button>`);
   document.getElementById("tpclk").addEventListener("click", () => tbrOpen(lidOf(TR.dep || "") ? "dep" : "dest", "tim"));
   clkDraw(); setInterval(clkDraw, 15e3); document.addEventListener("input", e => { if (e.target.closest && e.target.closest(".tpbar")) setTimeout(clkDraw, 400); }); document.addEventListener("change", e => { if (e.target.closest && e.target.closest(".tpbar")) setTimeout(clkDraw, 400); }); } }
@@ -15802,6 +15802,34 @@ html.nofl #swh .swid .swc .tqt{width:auto!important;padding:0 .02em}html.nofl #s
   new MutationObserver(ms => { const ua = navigator.userActivation; if ((ua && !ua.hasBeenActive) || document.documentElement.classList.contains("nofl")) return; const E = new Set();
     ms.forEach(m => m.addedNodes.forEach(nd => { if (nd.nodeType !== 1) return; if (nd.matches(SEL)) E.add(nd); nd.querySelectorAll(SEL).forEach(x => E.add(x)); }));
     if (E.size) requestAnimationFrame(() => [...E].forEach(el => { if (el.offsetParent && !el.closest("[hidden]")) roll(el); })); }).observe(document.body, { childList: true, subtree: true }); })();
+</script>
+<style>/* Next TAFs time as flap tiles (Steven 2026-12-14) */ html body #tpclk .ctaf b[data-fl]{display:inline-flex;align-items:center;gap:2px;margin-left:3px;vertical-align:middle} html body #tpclk .ctaf .tqt{width:15px;height:22px;line-height:22px;font-size:.875rem} html body #tpclk .ctaf .tqu{margin:0 0 0 2px;font-size:.75rem}</style>
+<style id="etkpcss">
+/* iPad number pad for Time (Steven 2026-12-14): opens under the Time box instead of the iPad keyboard */
+.etkp{position:fixed;z-index:9600;width:228px;padding:10px;border-radius:16px;background:#fff;box-shadow:0 10px 34px rgba(20,50,79,.22),0 0 0 1px rgba(20,50,79,.08);display:grid;grid-template-columns:repeat(3,1fr);gap:7px;opacity:0;transform:translateY(-4px);transition:opacity .14s ease,transform .14s ease;pointer-events:none}
+.etkp.on{opacity:1;transform:none;pointer-events:auto}
+.etkp .kh{grid-column:1/-1;font-size:.6875rem;font-weight:800;letter-spacing:.06em;color:#8592a0;display:flex;justify-content:space-between;padding:0 2px 2px}
+.etkp button{font:inherit;font-size:1.25rem;font-weight:700;color:#14324f;background:#eef1f5;border:0;border-radius:10px;height:48px;min-height:0;padding:0;margin:0;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent;grid-column:auto}
+.etkp button:active{background:#dfe5ec}.etkp button.k2{font-size:.875rem}.etkp button.ok{grid-column:1/-1;background:#14324f;color:#fff;font-size:1rem}
+@media (prefers-reduced-motion:reduce){.etkp{transition:none}}
+</style>
+<script>
+(() => { const el = document.getElementById("tp-etd"); if (!el) return; const mq = matchMedia("(min-width:601px) and (pointer:coarse)"); let kp = null, v0 = "", fresh = false;
+  const mode = () => { el.inputMode = mq.matches ? "none" : "numeric"; }; mode(); mq.addEventListener("change", mode);
+  const place = () => { if (!kp) return; const r = el.getBoundingClientRect(), h = kp.offsetHeight, below = innerHeight - r.bottom > h + 12; kp.style.left = Math.max(8, Math.min(r.left, innerWidth - kp.offsetWidth - 8)) + "px"; kp.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + "px"; };
+  const fire = t => el.dispatchEvent(new Event(t, { bubbles: true }));
+  const make = () => { kp = document.createElement("div"); kp.className = "etkp"; kp.setAttribute("role", "group"); kp.setAttribute("aria-label", "Time number pad");
+    kp.innerHTML = `<div class="kh"><span>HHMM</span><span class="kz"></span></div>` + ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(d => `<button type="button" data-k="${d}">${d}</button>`).join("") + `<button type="button" class="k2" data-k="now">Now</button><button type="button" data-k="0">0</button><button type="button" data-k="bk" aria-label="Delete">⌫</button><button type="button" class="ok" data-k="ok">Done</button>`;
+    document.body.appendChild(kp);
+    const hit = e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest("button"); if (!b) return; const k = b.dataset.k;
+      if (k === "ok") { el.blur(); return; } if (k === "now") { el.value = ""; fresh = false; fire("input"); el.blur(); return; }
+      if (k === "bk") { el.value = fresh ? "" : el.value.slice(0, -1); fresh = false; fire("input"); return; }
+      const cur = fresh ? "" : el.value.replace(/\D/g, ""); if (cur.length < 4) { el.value = cur + k; fresh = false; fire("input"); } if (el.value.length === 4) setTimeout(() => el.blur(), 120); };
+    kp.addEventListener("touchstart", hit, { passive: false }); kp.addEventListener("mousedown", hit); kp.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); }); };
+  el.addEventListener("focus", () => { if (!mq.matches) return; if (!kp) make(); v0 = el.value; fresh = !!el.value; const z = kp.querySelector(".kz"); if (z) { const l = document.querySelector(".tqf-ez .tpez .on, .tpez button.on"); z.textContent = l ? l.textContent.trim() : ""; } place(); requestAnimationFrame(() => kp.classList.add("on")); });
+  el.addEventListener("change", () => { v0 = el.value; });
+  el.addEventListener("blur", () => { if (kp) kp.classList.remove("on"); if (mq.matches && el.value !== v0) fire("change"); });
+  addEventListener("scroll", () => { if (kp && kp.classList.contains("on")) place(); }, { passive: true }); addEventListener("resize", () => { if (kp && kp.classList.contains("on")) place(); }); })();
 </script>
 <style id="tpxcss">
 /* Clear × in the airport fields (Steven 2026-12-14): shows while a field is being edited and has text; one tap empties it and keeps the keyboard up */
