@@ -46,11 +46,20 @@ html:not(.boot):not(.bootin) #bootsk { display: none; }
 .tpsw .aej { width: 16px; height: 15px; margin: 0; vertical-align: 0; transform: translateX(1px); } @media (max-width:600px) { #tpw .tpsw2 .aej { transform: translateX(1.5px); } }
 @media (prefers-reduced-motion: reduce) { .wxrfb .aej { transition: none; } .wxrfb.on .aej { transform: none; } }
 .ldl { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; vertical-align: top; color: #6b7785; font-size: .8125rem; line-height: 1.2; white-space: nowrap; }
-.ldsp { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #d4dbe3; border-top-color: #14324f; animation: ldsp .8s linear infinite; }
+/* F5 three dot tiles (Steven 2026-12-14): the loading spinner is three small flip tiles passing a dot across */
+.ldsp { flex: none; display: inline-flex; gap: 2px; }
+.ldsp b { position: relative; display: grid; place-items: center; width: 11px; height: 15px; border-radius: 3px; background: #e9edf2; overflow: hidden; perspective: 120px; }
+.ldsp b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(20,50,79,.12); }
+.ldsp b::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: #14324f; opacity: 0; animation: lddt .84s linear infinite; }
+.ldsp b:nth-child(2)::before { animation-delay: .28s; }
+.ldsp b:nth-child(3)::before { animation-delay: .56s; }
+@keyframes lddt { 0% { opacity: 0; transform: rotateX(-88deg); } 4% { opacity: 1; transform: rotateX(-88deg); } 10% { opacity: 1; transform: none; } 33% { opacity: 1; transform: none; } 37% { opacity: 1; transform: rotateX(-88deg); } 38%, 100% { opacity: 0; transform: rotateX(-88deg); } }
+@keyframes lddo { 0%, 33% { opacity: 1; } 34%, 100% { opacity: 0; } }
+html.nofl .ldsp b::before { animation-name: lddo; transform: none; }
 @keyframes ldsp { to { transform: rotate(360deg); } }
 i.dot.ld { border-color: #14324f; animation: ldpl 1s ease-in-out infinite; } @keyframes ldpl { 50% { background: #9fb6cc; } }
 .ldf { color: #8a2a1f; font-size: .8125rem; font-weight: 700; } .ldr { color: #14324f; text-decoration: underline; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .ldsp, i.dot.ld { animation: none; } #ldbar, #ldbar svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ldsp b::before, i.dot.ld { animation: none; } .ldsp b:nth-child(2)::before { opacity: 1; transform: none; } #ldbar, #ldbar svg { transition: none; } }
 /* Desktop arrows wherever a swipe works (Steven 2026-12-12, A1 style) */
 .swar{display:none}@media (hover:hover) and (pointer:fine){.swar{display:grid;place-items:center;position:absolute;z-index:6;top:50%;width:30px;height:30px;margin-top:-15px;border-radius:50%;cursor:pointer;color:var(--navy);border:1px solid rgba(20,50,79,.2);background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.82));box-shadow:0 3px 10px rgba(20,50,79,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease,background-color .15s,border-color .15s}.swar svg{width:13px;height:13px}.swar:hover{background:#fff;border-color:rgba(20,50,79,.42)}
 .swar.p{left:6px;transform:translateX(-4px)}.swar.n{right:6px;transform:translateX(4px)}
@@ -6465,7 +6474,7 @@ function setAns(k, a) { const el = document.getElementById("ans-" + k), ld = !!(
 // "Didn't load · Try again" (Try again reloads the airport's tiles); an answer that arrives later still replaces it. Nothing changes size.
 const LDW = { met: "METAR", taf: "TAF", ntm: "NOTAMs", pir: "PIREPs", tfr: "TFRs", wal: "alerts", nas: "FAA status", apa: "approaches", msa: "MSA", fal: "nearby airports", tal: "nearby airports", rad: "radar", trf: "traffic", fc: "forecast" };
 const ldWhat = k => { if (LDW[k]) return LDW[k]; const t = document.querySelector(`[data-check="${k}"] .ckt`); const n = t ? t.textContent.replace(/\s+/g, " ").trim() : ""; return n && n.length < 26 ? n : ""; };
-const ldLine = k => { const w = ldWhat(k); return `<span class="ldl"><i class="ldsp" aria-hidden="true"></i>Loading${w ? " " + esc(w) : ""}…</span>`; };
+const ldLine = k => { const w = ldWhat(k); return `<span class="ldl"><i class="ldsp" aria-hidden="true"><b></b><b></b><b></b></i>Loading${w ? " " + esc(w) : ""}…</span>`; };
 const LDS = { on: new Map(), peak: 0, t: 0, hide: 0 };
 function ldTrack(k, on) { const M = LDS.on; if (on) { if (!M.has(k)) M.set(k, Date.now()); } else if (!M.has(k)) return; else M.delete(k);
   if (!LDS.q) LDS.q = requestAnimationFrame(ldBar); }
@@ -8073,7 +8082,7 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
     const sel = RGSEL[G.id] && V.some(v => v[0] === RGSEL[G.id]) ? RGSEL[G.id] : G.cov && V.some(v => v[0] === G.cov) ? G.cov : null;
     const chH = V.length > 1 ? V.map(([x, l]) => { const c = dotOf(x); if ((RANK[c] ?? -1) > wr) { wr = RANK[c] ?? -1; worst = x; } return `<span data-rgt="${x}"${c === "a" || c === "r" ? ' class="hot"' : ""}><i class="dot${c ? " " + c : ""}"></i>${esc(l)}</span>`; }).join("") : "";
     setH(B.querySelector(".rgch"), chH); if (V.length === 1) worst = V[0][0]; const c = worst ? dotOf(worst) : ""; const dc = "dot" + (c ? " " + c : ""), dd = B.querySelector(".ckt .dot"); if (dd.className !== dc) dd.className = dc;
-    const cv = sel && document.getElementById("ans-" + sel), a = cv || (worst && document.getElementById("ans-" + worst)); B._cur = cv ? sel : worst; B._V = V.map(v => v[0]); if (!B._sw) { B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === B._cur)); rgPill(B, B._V.indexOf(B._cur), -1, 0, B._pk != null && B._pk !== B._cur); B._pk = B._cur; } const ld = !!(a && !a.innerHTML.trim() && cv); ckaSwap(B, a ? (a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : cv ? `<span class="ldl"><i class="ldsp" aria-hidden="true"></i>Loading…</span>` : "") : "", ld); });
+    const cv = sel && document.getElementById("ans-" + sel), a = cv || (worst && document.getElementById("ans-" + worst)); B._cur = cv ? sel : worst; B._V = V.map(v => v[0]); if (!B._sw) { B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === B._cur)); rgPill(B, B._V.indexOf(B._cur), -1, 0, B._pk != null && B._pk !== B._cur); B._pk = B._cur; } const ld = !!(a && !a.innerHTML.trim() && cv); ckaSwap(B, a ? (a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : cv ? `<span class="ldl"><i class="ldsp" aria-hidden="true"><b></b><b></b><b></b></i>Loading…</span>` : "") : "", ld); });
   function setH(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; } }
   // S1 (Steven 2026-12-13): a group tile whose every part has no data to show (U.S.-only at a foreign airport, not in this data build, ...)
   // closes down to one slim line: name + grey reason tag. Parts with no data drop out of the chip row when another part has data (Runway at SJD).
@@ -11964,7 +11973,7 @@ function tgCovHtml(k) { if (!k) return tgB("No favorites yet", "Open any tool an
 function tgCov(B, k) { if (B._sw === 1) return; const G = tgG(B), V = tgVis(G).map(x => x[0]); if (k) TG.sel[G.id] = k; const cur = V.includes(TG.sel[G.id]) ? TG.sel[G.id] : V[0]; B._cur = cur; B._V = V;
   if (!B._sw) { B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === cur)); if (window.rgPill) rgPill(B, V.indexOf(cur), -1, 0, B._pk != null && B._pk !== cur); B._pk = cur; }
   const el = B.querySelector(".cka"), put = h => { if (B._cur !== cur || el._h === h) return; el._h = h; el.innerHTML = h; }, r = tgCovHtml(cur);
-  if (r && r.then) { put(TG.ch[cur] || `<span class="ldl"><i class="ldsp" aria-hidden="true"></i>Loading…</span>`); r.then(h => { TG.ch[cur] = h; put(h); }, () => put(tgB("—", "Didn't load"))); } else { TG.ch[cur] = r; put(r); } }
+  if (r && r.then) { put(TG.ch[cur] || `<span class="ldl"><i class="ldsp" aria-hidden="true"><b></b><b></b><b></b></i>Loading…</span>`); r.then(h => { TG.ch[cur] = h; put(h); }, () => put(tgB("—", "Didn't load"))); } else { TG.ch[cur] = r; put(r); } }
 // the cover keeps the height of its tallest part, measured off screen, so swiping never moves the tiles below
 function tgLock(B) { const c = B.querySelector(".cka"), cs = getComputedStyle(B), w = B.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); if (!c || !B._V || !(w > 40)) return; const M = document.createElement("span"); M.className = c.className; M.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;display:block;width:${w}px`;
   B.appendChild(M); let mx = 0; /* measured inside the tile so the tile's own styles apply */ B._V.forEach(k => { const h = TG.ch[k] != null ? TG.ch[k] : tgCovHtml(k); if (typeof h === "string") { M.innerHTML = h; mx = Math.max(mx, M.offsetHeight); } }); M.remove(); c.style.minHeight = mx + "px"; }
