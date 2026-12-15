@@ -8695,7 +8695,9 @@ async function windsAt(points, fl) { // points: [{c:[lat,lon], t:Date}]
   const [p1, p2] = bracket(flP(fl)), vars = [p1, p2].flatMap(p => [`wind_speed_${p}hPa`, `wind_direction_${p}hPa`, `temperature_${p}hPa`]).join(",");
   const key = points.map(p => p.c.map(v => v.toFixed(1)).join(",")).join(";") + "|" + fl; if (OMW[key] && Date.now() - OMW[key].at < 30 * 6e4) return OMW[key].v;
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${points.map(p => p.c[0].toFixed(2)).join(",")}&longitude=${points.map(p => p.c[1].toFixed(2)).join(",")}&hourly=${vars}&wind_speed_unit=kn&forecast_days=3&timezone=UTC`;
-  const r = await fetch(u); if (!r.ok) throw new Error("open-meteo " + r.status); let j = await r.json(); if (!Array.isArray(j)) j = [j];
+  // retry a busy or dropped Open-Meteo call before giving up (Steven 2026-12-15: winds sometimes never filled in)
+  let j = null; for (let n = 0; n < 3 && !j; n++) { if (n) await new Promise(r => setTimeout(r, n * 1500)); try { const r = await fetch(u); if (r.ok) j = await r.json(); else if (r.status < 429 && r.status !== 408) throw new Error("open-meteo " + r.status); } catch (e) { if (n === 2 || /open-meteo 4/.test(e.message)) throw e; } }
+  if (!j) throw new Error("open-meteo"); if (!Array.isArray(j)) j = [j];
   const w = Math.log(flP(fl) / p1) / Math.log(p2 / p1);
   const v = points.map((p, i) => { const H = j[i] && j[i].hourly; if (!H) return null; const ts = H.time.map(s => Date.parse(s + "Z")); let k = ts.findIndex(t => t > +p.t) - 1; if (k < 0) k = 0;
     const g = (n, lv) => (H[`${n}_${lv}hPa`] || [])[k]; const uv = lv => { const s = g("wind_speed", lv), d = g("wind_direction", lv); return s == null || d == null ? null : [-s * Math.sin(d * D2R), -s * Math.cos(d * D2R)]; };
@@ -8762,7 +8764,7 @@ async function covers(R) {
   rtAns("rmap", { t: "", c: "i", h: sunb("", "", "") + miniMap(R, [], []) + `<div class="sbl">Tap for the map with radar, hazards, winds and airspace</div>` });
   // winds
   routeWinds(R).then(W => { if (!live(R)) return; const a = Math.round(W.avg); rtAns("rwd", { t: "", c: a < -60 ? "a" : "i", h: sunb(`<span class="chip ${a < -60 ? "a" : a >= 0 ? "g" : "i"}">${a >= 0 ? "+" + a + " kt tailwind" : -a + " kt headwind"}</span>`, `${flLbl(R.fl)} average · ISA ${W.isa >= 0 ? "+" : "−"}${Math.abs(Math.round(W.isa))}°C`, `worst ${Math.round(Math.abs(W.worst.comp))} kt ${W.worst.comp < 0 ? "head" : "tail"} near ${fmt(W.worst.along)} NM`) }); R.AC = null; dtf(); sunCover(R); times(R); alt(R); })
-    .catch(() => { if (live(R)) rtAns("rwd", { t: "Winds didn't load · tap for details", c: "n" }); times(R); alt(R); });
+    .catch(() => { R.Wf = 1; try { window.bdWind && window.bdWind(); } catch (e) {} if (live(R)) rtAns("rwd", { t: "Winds didn't load · tap for details", c: "n" }); times(R); alt(R); });
   profCover(R); try { uaCover(R); } catch (e) {} try { meaCover(R); } catch (e) {} try { etpCover(R); } catch (e) {} try { raCompute(R); } catch (e) {}
   // hazards
   routeHazards(R).then(Z => { if (!live(R)) return; const H = Z.H, nC = H.filter(h => h.k === "sig" && h.lv === "r").length, nS = H.filter(h => h.k === "sig").length - nC, nG = H.filter(h => h.k === "gair").length, nP = H.filter(h => h.k === "pir").length, nT = H.filter(h => h.k === "tfr").length;
@@ -11671,7 +11673,7 @@ function rlClose() { const el = document.getElementById("tp-rl"), p = el && el.q
   const code = a => { try { return (a && a.A && icaoOfA(a.A)) || (a && a.A && a.A.i) || (a && a.id) || ""; } catch (e) { return a && a.id || ""; } };
   // average wind component on the mini map (Steven 2026-12-15, picked M3): strip along the bottom, MAP › stays at its right
   const bdWind = m => { const w = m && m.querySelector(".tqwd"); if (!w) return; let R = null; try { R = window.rtNow ? window.rtNow() : null; } catch (x) {} const W = R && R.W, a = W ? Math.round(W.avg) : null;
-    const t = a == null ? "Avg wind —" : a ? `Avg ${Math.abs(a)} kt ${a < 0 ? "head" : "tail"} wind` : "Avg wind calm"; if (w._t !== t) { w._t = t; w.textContent = t; } w.classList.toggle("hw", a != null && a < 0); w.classList.toggle("tw", a != null && a > 0);
+    const t = a == null ? (R && R.Wf ? "Avg wind didn't load" : "Avg wind loading…") : a ? `Avg ${Math.abs(a)} kt ${a < 0 ? "head" : "tail"} wind` : "Avg wind calm"; if (w._t !== t) { w._t = t; w.textContent = t; } w.classList.toggle("hw", a != null && a < 0); w.classList.toggle("tw", a != null && a > 0);
     w.title = W ? `Average wind component at ${flLbl(R.fl)} along the route (forecast)` : "Winds aloft not in yet"; };
   window.bdWind = () => document.querySelectorAll("#tp-stub .tqmap").forEach(bdWind);
   window.bdMap = st => { st = st || document.getElementById("tp-stub"); if (!st) return; const MD = window.BDX != null ? window.BDX : "bF"; /* B3 picked (Steven 2026-12-15): borders + only the FIRs/Centers the route crosses */ const big = matchMedia("(min-width:601px)").matches, pg = !big && st.querySelector(".tqpgm"); if (!big && !pg) return; let m = (pg || st).querySelector(".tqmap");
@@ -15408,11 +15410,11 @@ html body #tpw .tqstub .tqmap.on{opacity:1}
 html body #tpw .tqstub .tqmap svg{display:block;width:100%;height:100%}
 html body #tpw .tqstub .tqmap .tqmk{position:absolute;right:8px;bottom:6px;font-size:.5625rem;font-weight:800;letter-spacing:.08em;color:#8592a0}
 html body #tpw .tqstub .tqmap:hover .tqmk{color:#14324f}
-html body #tpw .tqstub .tqmap .tqwd{position:absolute;left:0;right:0;bottom:0;height:18px;box-sizing:border-box;padding:0 44px 0 8px;display:flex;align-items:center;background:rgba(255,255,255,.88);border-top:1px solid #e3e8ee;font-size:.6875rem;font-weight:700;letter-spacing:0;color:#14324f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;transition:color .2s ease}
+html body #tpw .tqstub .tqmap .tqwd{position:absolute;left:0;right:0;bottom:0;height:18px;box-sizing:border-box;padding:0 44px 0 8px;display:flex;align-items:center;background:rgba(255,255,255,.88);border-top:1px solid #e3e8ee;font-size:.5625rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#14324f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;transition:color .2s ease}
 html body #tpw .tqstub .tqmap .tqwd.hw{color:#9a4a12}html body #tpw .tqstub .tqmap .tqwd.tw{color:#1f7a4d}
 html body #tpw .tqstub .tqmap .tqmk{z-index:1;bottom:0;line-height:18px}
 html body #tpw .tqstub .tqmap .tqwd i{font-style:normal;margin-right:.45em}
-html body #tpw .tqstub>.tqmap .tqwd{height:14px;padding-left:6px;font-size:.5625rem}html body #tpw .tqstub>.tqmap .tqmk{line-height:14px;right:6px}
+html body #tpw .tqstub>.tqmap .tqwd{height:14px;padding-left:6px;font-size:.5rem;letter-spacing:.04em}html body #tpw .tqstub>.tqmap .tqmk{line-height:14px;right:6px}
 @media (max-width:600px){html body #tpw .tqstub .tqsw{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 html body #tpw .tqstub .tqsw::-webkit-scrollbar{display:none}
 html body #tpw .tqstub .tqpg{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
