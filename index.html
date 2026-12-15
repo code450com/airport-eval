@@ -8708,13 +8708,24 @@ const ETPW = {};
 async function etpWinds(c, t, fls) { const hp = [...new Set(fls.map(flHpa))], key = c.map(v => v.toFixed(1)).join(",") + "|" + Math.round(t / 36e5) + "|" + hp.join(",");
   if (!ETPW[key]) ETPW[key] = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c[0].toFixed(2)}&longitude=${c[1].toFixed(2)}&hourly=${hp.map(p => `wind_speed_${p}hPa,wind_direction_${p}hPa`).join(",")}&wind_speed_unit=kn&forecast_days=3&timezone=GMT`).then(r => r.json()).then(j => { const H = j.hourly || {}, ts = (H.time || []).map(x => Date.parse(x + "Z")); let i = 0, bd = 1e15; ts.forEach((x, k) => { if (Math.abs(x - t) < bd) { bd = Math.abs(x - t); i = k; } }); const o = {}; hp.forEach(p => { const s = (H[`wind_speed_${p}hPa`] || [])[i], d = (H[`wind_direction_${p}hPa`] || [])[i]; if (s != null && d != null) o[p] = [d, s]; }); return o; }).catch(() => { delete ETPW[key]; return {}; });
   const o = await ETPW[key]; return fls.map(f => o[flHpa(f)] || null); }
-async function etpData(R, aId, bId) { const O = await owCalc(R).catch(() => null), P = etpPair(R, O); let a = P.a, b = P.b; if (aId) a = P.all.find(x => x.id === aId) || a; if (bId) b = P.all.find(x => x.id === bId) || b;
+// ETP From/To can be any airport (Steven 2026-12-15): typed ICAO/IATA/name in boxes like the trip card's Departure/Destination.
+// Picks are saved per dep-dest pair in localStorage "etpPick" {"KFNL-PHNL": {a, b}}; a blank side means Auto.
+const etpKey = R => R.dep.id + "-" + R.dest.id;
+const etpPicks = () => { try { return JSON.parse(localStorage.getItem("etpPick") || "{}") || {}; } catch (e) { return {}; } };
+const etpPick = R => etpPicks()[etpKey(R)] || {};
+function etpSave(R, a, b) { const S = etpPicks(), k = etpKey(R); delete S[k]; if (a || b) S[k] = { a: a || "", b: b || "" }; const ks = Object.keys(S); while (ks.length > 40) delete S[ks.shift()]; try { localStorage.setItem("etpPick", JSON.stringify(S)); } catch (e) {} }
+async function etpPt(R, P, id) { id = String(id || "").trim().toUpperCase(); if (!id) return null; const f = P.all.find(x => x.id === id || x.lid === id); if (f) return f;
+  let r = await resolve(id).catch(() => null);
+  if (!r || !r.c) { r = null; try { await needW(); const w = wOf(id), A = w && worldA(w), c = A && aptLL(A); if (c) r = { id: w, lid: w, c }; } catch (e) {} } // NASR lists some foreign fields (CYVR) without runway positions
+  if (!r) return null; const x = rXt(R, r.c); return { id: r.id, lid: r.lid, c: r.c, along: Math.max(0, Math.min(R.dist, x.along || 0)), off: x.off, own: true }; }
+async function etpData(R, aId, bId) { const O = await owCalc(R).catch(() => null), P = etpPair(R, O), S = etpPick(R); if (aId == null) aId = S.a; if (bId == null) bId = S.b; let a = P.a, b = P.b;
+  if (aId) a = (await etpPt(R, P, aId)) || a; if (bId) b = (await etpPt(R, P, bId)) || b; if (a.id === b.id) { a = P.a; b = P.b; }
   const Dd = nmTo(a.c, b.c), crs = brgOf(a.c, b.c), mid = gcAt(a.c, b.c, .5), t = R.at ? +R.at((a.along + b.along) / 2) : Date.now(), pl = R.p;
   const cases = [["All engines", +R.fl || 410, pl.tas, +PREF.burn || pl.burn || null, "#14324f", false], ["One engine", +PREF.oeiFl || 250, +PREF.oei || pl.oei || Math.round(pl.tas * .8), +PREF.oeb || null, "#b25e00", !PREF.oeiFl || !(+PREF.oei)], ["Depressurized", 100, +PREF.dpt || Math.round(pl.tas * .65), +PREF.dpb || null, "#c62828", !+PREF.dpt]];
   const W = await etpWinds(mid, t, cases.map(c => c[1]));
   const C = cases.map(([n, fl, tas, burn, col, asm], i) => { const w = W[i], hw = w ? w[1] * Math.cos((w[0] - crs) * D2R) : 0, on = Math.max(60, tas - hw), back = Math.max(60, tas + hw), d = Dd * back / (on + back), mn = d / back * 60;
     return { n, fl, tas, burn, col, asm, w, hw, on, back, d, mn, fuel: burn ? burn * mn / 60 : null }; });
-  return (ETPV = { R, a, b, all: P.all, D: Dd, crs, C, O, dep: R.dep.id, dest: R.dest.id, alongOf: d => a.along + (b.along - a.along) * d / (Dd || 1) }); }
+  return (ETPV = { R, a, b, auto: { a: P.a, b: P.b }, own: a !== P.a || b !== P.b, all: P.all, D: Dd, crs, C, O, dep: R.dep.id, dest: R.dest.id, alongOf: d => a.along + (b.along - a.along) * d / (Dd || 1) }); }
 function etpSvg(E) { const W = 720, X = d => 70 + d / (E.D || 1) * 580; let g = `<svg viewBox="0 0 ${W} 150" width="100%" class="pfsvg" style="background:#eef4f9;border-radius:10px">`;
   if (E.O && E.O.sB) { const s0 = Math.max(0, E.O.sB.a - E.a.along), s1 = Math.min(E.D, E.O.sB.b - E.a.along); if (s1 > s0) g += `<rect x="${X(s0).toFixed(0)}" y="118" width="${(X(s1) - X(s0)).toFixed(0)}" height="14" rx="4" fill="#c62828" opacity=".15"/><text x="${((X(s0) + X(s1)) / 2).toFixed(0)}" y="129" font-size="10" text-anchor="middle" fill="#a61b1b" font-weight="800">BEYOND ${fmt(Math.round(E.O.lim))} NM FROM SHORE</text>`; }
   g += `<line x1="${X(0)}" x2="${X(E.D)}" y1="84" y2="84" stroke="#14324f" stroke-width="3"/>`;
@@ -8722,14 +8733,49 @@ function etpSvg(E) { const W = 720, X = d => 70 + d / (E.D || 1) * 580; let g = 
   [[0, E.a.id], [E.D, E.b.id]].forEach(([d, id]) => g += `<circle cx="${X(d)}" cy="84" r="7" fill="#14324f"/><text x="${X(d)}" y="108" font-size="12.5" font-weight="800" text-anchor="middle" fill="#14324f">${esc(id)}</text>`);
   return g + `<g id="etpsl"></g></svg>`; }
 const etpM = m => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")}`;
-async function openEtp(R, b, aId, bId) { b.innerHTML = `<p class="meta">Working out the equal time points (winds aloft at each altitude)…</p>`; const E = await etpData(R, aId, bId); if (!b.isConnected) return; const opt = sel => E.all.map(x => `<option${x.id === sel ? " selected" : ""}>${esc(x.id)}</option>`).join("");
-  b.innerHTML = `<div class="row" style="gap:8px;align-items:center;margin-bottom:8px"><label>From <select id="etpa">${opt(E.a.id)}</select></label><label>To <select id="etpb">${opt(E.b.id)}</select></label><span class="meta">Auto: the airports on each side of the ${E.O && E.O.sB ? "overwater stretch" : "longest stretch with no divert airport"}. ${fmt(Math.round(E.D))} NM, course ${z3(E.crs)}° true.</span></div>`
+async function openEtp(R, b) { const re = !!b.querySelector(".etpw"); if (re) b.classList.add("etpbusy"); else b.innerHTML = `<p class="meta">Working out the equal time points (winds aloft at each altitude)…</p>`;
+  const E = await etpData(R); b.classList.remove("etpbusy"); if (!b.isConnected) return; const stretch = E.O && E.O.sB ? "overwater stretch" : "longest stretch with no divert airport";
+  const box = (k, lbl, v) => `<div class="etpf etpf-${k}"><span class="etpl" id="etpl${k}">${lbl}</span><span class="etpi"><input id="etp${k}" value="${esc(v)}" aria-labelledby="etpl${k}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ICAO, IATA, or a name" enterkeyhint="done"><button type="button" class="apx etpx" data-etpx="${k}" tabindex="-1" aria-label="Pick the ${lbl.toLowerCase()} airport"><span class="k"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg></span></button></span></div>`;
+  b.innerHTML = `<div class="etpw">${box("a", "FROM", E.a.id)}${box("b", "TO", E.b.id)}${E.own ? `<button type="button" class="etpau" id="etpau" title="Use the airports each side of the ${stretch}">Back to Auto</button>` : ""}</div><p class="meta etpm" id="etpm">${E.own ? `Your airports. Auto uses ${esc(E.auto.a.id)} and ${esc(E.auto.b.id)}, each side of the ${stretch}.` : `Auto: the airports on each side of the ${stretch}.`} ${fmt(Math.round(E.D))} NM, course ${z3(E.crs)}° true.</p>`
     + etpSvg(E) + `<table class="tpt" style="margin-top:8px"><thead><tr><th>Case</th><th>ETP</th><th>Time to either</th><th>Fuel to either</th></tr></thead><tbody>${E.C.map(c => `<tr><td><b style="color:${c.col}">${c.n}</b><div class="meta">${esc(flLbl(c.fl))} · TAS ${fmt(c.tas)}${c.w ? ` · wind ${esc(KTW(c.w[0], c.w[1]))} → ${c.hw >= 0 ? "head" : "tail"} ${fmt(Math.abs(Math.round(c.hw)))} kt toward ${esc(E.b.id)}` : " · no wind data"}${c.asm ? ` · <b>assumed: set yours in Customize › Trip and planning</b>` : ""}</div></td><td>${fmt(Math.round(c.d))} NM from ${esc(E.a.id)} · ${fmt(Math.round(E.D - c.d))} from ${esc(E.b.id)}</td><td>${etpM(c.mn)}</td><td>${c.fuel ? fmt(Math.round(c.fuel / 10) * 10) + " lb" : `<span class="meta">set a burn in Customize</span>`}</td></tr>`).join("")}</tbody></table>`
     + `<div style="margin-top:10px"><div class="xpk">WHAT IF IT HAPPENS HERE</div><input type="range" id="etpr" min="0" max="${Math.round(E.D)}" value="${Math.round(E.C[0].d)}" style="width:100%"><div id="etpo" style="font-weight:700;color:var(--navy)"></div></div>`
     + `<p class="meta">ETP distance from ${esc(E.a.id)} = D × groundspeed back ÷ (groundspeed on + groundspeed back). Winds: Open-Meteo GFS at the midpoint at your planned time, nearest pressure level to each altitude. One-engine and depressurized speeds, altitudes and burns are your settings; blank ones use the assumptions shown. No climb, descent or holding.</p><span class="xpaid">Planning aid · not an approved ETP or fuel plan</span>`;
   const sl = b.querySelector("#etpr"), out = b.querySelector("#etpo"), X = d => 70 + d / (E.D || 1) * 580, upd = () => { const d = +sl.value; out.innerHTML = `${fmt(d)} NM from ${esc(E.a.id)}: ` + E.C.map(c => `<span style="color:${c.col}">${c.n.toLowerCase()} back ${etpM(d / c.back * 60)} · on ${etpM((E.D - d) / c.on * 60)}</span>`).join(" &nbsp;|&nbsp; "); const g = b.querySelector("#etpsl"); if (g) g.innerHTML = `<line x1="${X(d)}" x2="${X(d)}" y1="70" y2="98" stroke="#5b2a9a" stroke-width="3"/><circle cx="${X(d)}" cy="84" r="4" fill="#5b2a9a"/>`; };
   sl.addEventListener("input", upd); upd();
-  const re = () => openEtp(R, b, b.querySelector("#etpa").value, b.querySelector("#etpb").value); b.querySelector("#etpa").addEventListener("change", re); b.querySelector("#etpb").addEventListener("change", re); }
+  etpWire(R, b, E); }
+// ETP airport boxes: dropdown of Auto + the airports along the route, name search (U.S. and world) while typing, codes work directly
+function etpFind(q) { q = q.trim().toUpperCase(); const out = [], seen = new Set(), add = (id, n, w) => { if (!id || seen.has(id)) return; seen.add(id); out.push({ id, n, w }); };
+  const l = lidOf(q), A = l && D.apts[l]; if (A) add(icaoOfA(A), A.n, `${A.c}, ${A.s}`); const w = wOf(q), WA = w && G5W.apts[w]; if (WA) add(w, WA.n, [WA.c, WA.s].filter(Boolean).join(", "));
+  if (q.length >= 3) { const tk = q.split(/\s+/).filter(Boolean), H = [];
+    // rank: name word starts with the text, then city, then anywhere in the name/city
+    const sc = (n, c) => { n = String(n || "").toUpperCase(); c = String(c || "").toUpperCase(); const h = n + " " + c; if (!tk.every(t => h.includes(t))) return -1; const ws = s => s.split(/[\s\/\-(]+/), f = tk[0];
+      return ws(n).some(w => w.startsWith(f)) ? 0 : ws(c).some(w => w.startsWith(f)) ? 1 : 2; };
+    for (const [k, a] of Object.entries(D.apts)) { const r = sc(a.n, a.c); if (r >= 0) H.push({ r, id: icaoOfA(a), n: a.n, w: `${a.c}, ${a.s}` }); }
+    if (G5W) for (const [k, a] of Object.entries(G5W.apts)) { const r = sc(a.n, a.c); if (r >= 0) H.push({ r: r + .5, id: k, n: a.n, w: [a.c, a.s].filter(Boolean).join(", ") }); }
+    H.sort((x, y) => x.r - y.r || String(x.n).localeCompare(String(y.n))).forEach(x => { if (out.length < 8) add(x.id, x.n, x.w); }); }
+  return out; }
+function etpWire(R, b, E) { const S = { a: E.a.id, b: E.b.id }, auto = { a: E.auto.a.id, b: E.auto.b.id }; let lst = null, lk = null;
+  const hide = () => { if (lst) { lst.remove(); lst = null; } b.querySelectorAll(".etpx.on").forEach(x => x.classList.remove("on")); lk = null; };
+  const row = (id, n, w, tag) => `<button type="button" role="option" data-id="${esc(id)}"><b>${esc(id)}</b>${n ? ` · ${esc(n)}` : ""}${w ? ` <span>· ${esc(w)}</span>` : ""}${tag ? `<em>${tag}</em>` : ""}</button>`;
+  const show = (k, typed) => { hide(); const inp = b.querySelector("#etp" + k), q = typed ? inp.value.trim() : ""; let h = "";
+    if (q) { const F = etpFind(q); if (!F.length) return; h = F.map(x => row(x.id, x.n, x.w)).join(""); }
+    else { h = `<div class="tprch">AUTO</div>` + row(auto[k], "", "", "Auto") + `<div class="tprch">ALONG THE ROUTE</div>` + E.all.map(x => { const A = x.lid && D.apts[x.lid]; return row(x.id, A ? A.n : "", `${fmt(Math.round(x.along))} NM along`); }).join(""); }
+    lk = k; lst = document.createElement("div"); lst.className = "tpsg etpsg"; lst.setAttribute("role", "listbox"); lst.innerHTML = h; inp.parentElement.appendChild(lst); if (!typed) { const x = b.querySelector(`[data-etpx="${k}"]`); x && x.classList.add("on"); }
+    lst.addEventListener("mousedown", e => { e.preventDefault(); const t = e.target.closest("button[data-id]"); if (!t) return; inp.value = t.dataset.id; hide(); inp.blur(); commit(k); }); };
+  const bad = (inp, msg) => { inp.classList.add("bad"); const m = b.querySelector("#etpm"); if (m) { m.classList.add("bad"); m.textContent = msg; } };
+  async function commit(k) { const inp = b.querySelector("#etp" + k); let v = inp.value.trim().toUpperCase(); if (v === S[k] && !inp.classList.contains("bad")) { inp.value = S[k]; return; }
+    if (!v) v = auto[k]; const o = k === "a" ? "b" : "a"; const P = { all: E.all }, x = await etpPt(R, P, v);
+    if (!x) return bad(inp, `Couldn't find ${v}. Use an ICAO or IATA code, or pick a name from the list.`);
+    if (x.id === S[o]) return bad(inp, `From and To need two different airports.`);
+    const N = { ...S, [k]: x.id }; etpSave(R, N.a === auto.a ? "" : N.a, N.b === auto.b ? "" : N.b); openEtp(R, b).then(() => { try { if (live(R)) etpCover(R); } catch (e) {} }); }
+  ["a", "b"].forEach(k => { const inp = b.querySelector("#etp" + k);
+    inp.addEventListener("focus", () => { inp.select(); show(k, false); });
+    inp.addEventListener("input", () => { inp.classList.remove("bad"); inp.value = inp.value.toUpperCase(); inp.value.trim() ? show(k, true) : show(k, false); });
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const f = lst && inp.value.trim() && lst.querySelector("button[data-id]"); if (f && !lidOf(inp.value.trim()) && !wOf(inp.value.trim())) inp.value = f.dataset.id; hide(); inp.blur(); } else if (e.key === "Escape") { inp.value = S[k]; inp.classList.remove("bad"); hide(); inp.blur(); } });
+    inp.addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== inp) { hide(); commit(k); } }, 0); }); });
+  b.querySelectorAll(".etpx").forEach(x => { x.addEventListener("mousedown", e => e.preventDefault()); x.addEventListener("click", e => { e.preventDefault(); const k = x.dataset.etpx; if (lk === k) { hide(); b.querySelector("#etp" + k).blur(); return; } show(k, false); }); });
+  const au = b.querySelector("#etpau"); if (au) au.addEventListener("click", () => { etpSave(R, "", ""); openEtp(R, b).then(() => { try { if (live(R)) etpCover(R); } catch (e) {} }); });
+  if (!window.etpDoc) { window.etpDoc = 1; document.addEventListener("pointerdown", e => { const l = document.querySelector(".etpsg"); if (l && !e.target.closest(".etpi")) { l.remove(); document.querySelectorAll(".etpx.on").forEach(x => x.classList.remove("on")); } }, true); } }
 function etpCover(R) { etpData(R).then(E => { if (!live(R)) return; const c = E.C[0]; rtAns("retp", { t: "", c: "g", h: sunb(`<span class="chip g">ETP ${esc(E.a.id)}–${esc(E.b.id)}</span>`, `${fmt(Math.round(c.d))} NM from ${esc(E.a.id)} · ${etpM(c.mn)} to either`, `1 engine ${fmt(Math.round(E.C[1].d))} NM · depressurized ${fmt(Math.round(E.C[2].d))} NM`) }); }).catch(() => { if (live(R)) rtAns("retp", { t: "Didn't load · tap for details", c: "n" }); }); }
 window.etpGet = () => ETPV;
 async function openHz(R, b) { b.innerHTML = `<p class="meta">Checking SIGMETs, G-AIRMETs, PIREPs and TFRs along the route…</p>`; const Z = await routeHazards(R); if (!b.isConnected) return;
@@ -15721,6 +15767,27 @@ html body #tpw .tpbar label>.apx{grid-column:1/-1;grid-row:2;justify-self:end;al
 .apx i.bd,.apmr i.bd{position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;border:2px solid #fff}
 .apx i.r,.apmr i.r{background:#c0392b}.apx i.a,.apmr i.a{background:#d68a1c}.apx i.g,.apmr i.g{background:#2f9e64}
 .apx:focus-visible{outline:2px solid #2f6fb0;outline-offset:-6px;border-radius:12px}
+/* ETP From/To boxes: same look as the trip card's Departure/Destination (Steven 2026-12-15) */
+.etpw{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px;margin:4px 0 6px}
+.etpf{display:flex;flex-direction:column;gap:5px;width:200px;max-width:calc(50% - 6px);min-width:0}
+.etpl{font-size:.625rem;font-weight:800;letter-spacing:.08em;color:#8592a0;line-height:1.45}
+.etpi{position:relative;display:block}
+html body .etpf input{display:block;width:100%;box-sizing:border-box;height:42px!important;min-height:42px;margin:0;border:0!important;border-radius:10px!important;background:#f3f5f8!important;color:var(--navy)!important;font:inherit;font-size:1.125rem!important;font-weight:700!important;letter-spacing:normal;padding:8px 44px 8px 10px!important;box-shadow:none;outline:none;transition:box-shadow .18s ease,background-color .18s ease}
+html body .etpf input::placeholder{font-size:.8125rem;font-weight:600;color:#97a3af}
+html body .etpf input:focus{box-shadow:inset 0 0 0 2px #9db8d3}
+html body .etpf input.bad{box-shadow:inset 0 0 0 2px #e0a39b;background:#fdf4f2!important}
+html body .etpi>.etpx{position:absolute;right:2px;top:0;display:grid;place-items:center;width:40px;height:42px;margin:0;padding:0;border:0;background:none;min-height:0;box-shadow:none;cursor:pointer;color:var(--navy);-webkit-tap-highlight-color:transparent}
+.etpx .k{width:26px}
+.etpsg{right:auto;width:max(100%,300px);max-width:min(340px,86vw);max-height:320px;overflow-y:auto;overscroll-behavior:contain;animation:etpIn .16s ease}
+.etpf-b .etpsg{left:auto;right:0}
+.etpsg button em{float:right;font-style:normal;font-size:.6875rem;font-weight:800;letter-spacing:.05em;color:#2f9e64;margin-left:8px}
+.etpsg button span{color:#6b7785;font-weight:500}
+@keyframes etpIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+html body .etpau{font:inherit;font-size:.8125rem;font-weight:800;color:var(--navy);background:#fff;border:1.5px solid #c3cbd3;border-radius:18px;padding:0 14px;height:34px;min-height:34px;margin:0 0 4px;cursor:pointer;transition:background-color .18s ease,border-color .18s ease}
+html body .etpau:hover{background:#eef3f8;border-color:var(--navy)}
+.etpm.bad{color:#b3261e;font-weight:600}
+.etpbusy>*:not(.etpw){opacity:.5;transition:opacity .2s ease}
+@media (max-width:600px){.etpf{width:auto;max-width:none;flex:1 1 calc(50% - 6px)}}
 .apm{position:absolute;z-index:1200;background:#fff;border-radius:14px;border:1px solid #dfe5ec;box-shadow:0 10px 30px rgba(16,32,48,.18),0 2px 6px rgba(16,32,48,.08);padding:8px;box-sizing:border-box;opacity:0;transform:translateY(-6px) scale(.98);transform-origin:var(--ax,40px) 0;pointer-events:none;transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1);font-size:15px;text-align:left}
 .apm.on{opacity:1;transform:none;pointer-events:auto}.apm[hidden]{display:none}
 .apm::before{content:"";position:absolute;top:-7px;left:calc(var(--ax,40px) - 7px);width:12px;height:12px;background:#fff;border-left:1px solid #dfe5ec;border-top:1px solid #dfe5ec;transform:rotate(45deg)}
