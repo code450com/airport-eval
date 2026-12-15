@@ -16027,7 +16027,7 @@ html.nofl #swh .swid .swc .tqt{width:auto!important;padding:0 .02em}html.nofl #s
   const SEL = ".wxcat, .sbn .big";
   new MutationObserver(ms => { const ua = navigator.userActivation; if ((ua && !ua.hasBeenActive) || document.documentElement.classList.contains("nofl")) return; const E = new Set();
     ms.forEach(m => m.addedNodes.forEach(nd => { if (nd.nodeType !== 1) return; if (nd.matches(SEL)) E.add(nd); nd.querySelectorAll(SEL).forEach(x => E.add(x)); }));
-    if (E.size) requestAnimationFrame(() => [...E].forEach(el => { if (el.offsetParent && !el.closest("[hidden]")) roll(el); })); }).observe(document.body, { childList: true, subtree: true }); })();
+    if (E.size) requestAnimationFrame(() => [...E].forEach(el => { if (el.offsetParent && !el.closest("[hidden]") && /^[A-Z]{2,5}$/.test(el.textContent.trim())) roll(el); })) /* only one-word category codes (VFR, MVFR, IFR, LIFR) roll, never sentences (Steven 2026-12-15) */; }).observe(document.body, { childList: true, subtree: true }); })();
 </script>
 <style>/* Next TAFs time as flap tiles (Steven 2026-12-14) */ html body #tpclk .ctaf b[data-fl]{display:inline-flex;align-items:center;gap:2px;margin-left:3px;vertical-align:middle} html body #tpclk .ctaf .tqt{width:15px;height:22px;line-height:22px;font-size:.875rem} html body #tpclk .ctaf .tqu{margin:0 0 0 2px;font-size:.75rem}</style>
 <style id="etkpcss">
