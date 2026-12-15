@@ -46,20 +46,19 @@ html:not(.boot):not(.bootin) #bootsk { display: none; }
 .tpsw .aej { width: 16px; height: 15px; margin: 0; vertical-align: 0; transform: translateX(1px); } @media (max-width:600px) { #tpw .tpsw2 .aej { transform: translateX(1.5px); } }
 @media (prefers-reduced-motion: reduce) { .wxrfb .aej { transition: none; } .wxrfb.on .aej { transform: none; } }
 .ldl { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; vertical-align: top; color: #6b7785; font-size: .8125rem; line-height: 1.2; white-space: nowrap; }
-/* F5 three dot tiles (Steven 2026-12-14): the loading spinner is three small flip tiles passing a dot across */
-.ldsp { flex: none; display: inline-flex; gap: 2px; }
-.ldsp b { position: relative; display: grid; place-items: center; width: 11px; height: 15px; border-radius: 3px; background: #e9edf2; overflow: hidden; perspective: 120px; }
+/* K2 Morse lamp (Steven 2026-12-15): one flip tile keys the airport ident in Morse (dot = dit, bar = dah); script "ldmk" drives every .ldsp b */
+.ldsp { flex: none; display: inline-flex; }
+.ldsp b { position: relative; display: grid; place-items: center; width: 17px; height: 15px; border-radius: 3px; background: #e9edf2; overflow: hidden; perspective: 120px; }
 .ldsp b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(20,50,79,.12); }
-.ldsp b::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: #14324f; opacity: 0; animation: lddt .84s linear infinite; }
-.ldsp b:nth-child(2)::before { animation-delay: .28s; }
-.ldsp b:nth-child(3)::before { animation-delay: .56s; }
-@keyframes lddt { 0% { opacity: 0; transform: rotateX(-88deg); } 4% { opacity: 1; transform: rotateX(-88deg); } 10% { opacity: 1; transform: none; } 33% { opacity: 1; transform: none; } 37% { opacity: 1; transform: rotateX(-88deg); } 38%, 100% { opacity: 0; transform: rotateX(-88deg); } }
-@keyframes lddo { 0%, 33% { opacity: 1; } 34%, 100% { opacity: 0; } }
-html.nofl .ldsp b::before { animation-name: lddo; transform: none; }
+.ldsp b::before { content: ""; width: 4px; height: 4px; border-radius: 2px; background: #14324f; opacity: 0; transform: rotateX(-88deg); }
+.ldsp b.h::before { width: 9px; height: 3px; border-radius: 1.5px; }
+.ldsp b.on::before { opacity: 1; transform: none; animation: ldfl .07s ease-out; }
+@keyframes ldfl { from { transform: rotateX(-88deg); } to { transform: none; } }
+html.nofl .ldsp b::before { transform: none; } html.nofl .ldsp b.on::before { animation: none; }
 @keyframes ldsp { to { transform: rotate(360deg); } }
 i.dot.ld { border-color: #14324f; animation: ldpl 1s ease-in-out infinite; } @keyframes ldpl { 50% { background: #9fb6cc; } }
 .ldf { color: #8a2a1f; font-size: .8125rem; font-weight: 700; } .ldr { color: #14324f; text-decoration: underline; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .ldsp b::before, i.dot.ld { animation: none; } .ldsp b:nth-child(2)::before { opacity: 1; transform: none; } #ldbar, #ldbar svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ldsp b::before, i.dot.ld { animation: none !important; } .ldsp b::before { opacity: 1; transform: none; } #ldbar, #ldbar svg { transition: none; } }
 /* Desktop arrows wherever a swipe works (Steven 2026-12-12, A1 style) */
 .swar{display:none}@media (hover:hover) and (pointer:fine){.swar{display:grid;place-items:center;position:absolute;z-index:6;top:50%;width:30px;height:30px;margin-top:-15px;border-radius:50%;cursor:pointer;color:var(--navy);border:1px solid rgba(20,50,79,.2);background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.82));box-shadow:0 3px 10px rgba(20,50,79,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease,background-color .15s,border-color .15s}.swar svg{width:13px;height:13px}.swar:hover{background:#fff;border-color:rgba(20,50,79,.42)}
 .swar.p{left:6px;transform:translateX(-4px)}.swar.n{right:6px;transform:translateX(4px)}
@@ -6474,7 +6473,7 @@ function setAns(k, a) { const el = document.getElementById("ans-" + k), ld = !!(
 // "Didn't load · Try again" (Try again reloads the airport's tiles); an answer that arrives later still replaces it. Nothing changes size.
 const LDW = { met: "METAR", taf: "TAF", ntm: "NOTAMs", pir: "PIREPs", tfr: "TFRs", wal: "alerts", nas: "FAA status", apa: "approaches", msa: "MSA", fal: "nearby airports", tal: "nearby airports", rad: "radar", trf: "traffic", fc: "forecast" };
 const ldWhat = k => { if (LDW[k]) return LDW[k]; const t = document.querySelector(`[data-check="${k}"] .ckt`); const n = t ? t.textContent.replace(/\s+/g, " ").trim() : ""; return n && n.length < 26 ? n : ""; };
-const ldLine = k => { const w = ldWhat(k); return `<span class="ldl"><i class="ldsp" aria-hidden="true"><b></b><b></b><b></b></i>Loading${w ? " " + esc(w) : ""}…</span>`; };
+const ldLine = k => { const w = ldWhat(k); return `<span class="ldl"><i class="ldsp" aria-hidden="true"><b></b></i>Loading${w ? " " + esc(w) : ""}…</span>`; };
 const LDS = { on: new Map(), peak: 0, t: 0, hide: 0 };
 function ldTrack(k, on) { const M = LDS.on; if (on) { if (!M.has(k)) M.set(k, Date.now()); } else if (!M.has(k)) return; else M.delete(k);
   if (!LDS.q) LDS.q = requestAnimationFrame(ldBar); }
@@ -8083,7 +8082,7 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); b.addEventL
     const sel = RGSEL[G.id] && V.some(v => v[0] === RGSEL[G.id]) ? RGSEL[G.id] : G.cov && V.some(v => v[0] === G.cov) ? G.cov : null;
     const chH = V.length > 1 ? V.map(([x, l]) => { const c = dotOf(x); if ((RANK[c] ?? -1) > wr) { wr = RANK[c] ?? -1; worst = x; } return `<span data-rgt="${x}"${c === "a" || c === "r" ? ' class="hot"' : ""}><i class="dot${c ? " " + c : ""}"></i>${esc(l)}</span>`; }).join("") : "";
     setH(B.querySelector(".rgch"), chH); if (V.length === 1) worst = V[0][0]; const c = worst ? dotOf(worst) : ""; const dc = "dot" + (c ? " " + c : ""), dd = B.querySelector(".ckt .dot"); if (dd.className !== dc) dd.className = dc;
-    const cv = sel && document.getElementById("ans-" + sel), a = cv || (worst && document.getElementById("ans-" + worst)); B._cur = cv ? sel : worst; B._V = V.map(v => v[0]); if (!B._sw) { B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === B._cur)); rgPill(B, B._V.indexOf(B._cur), -1, 0, B._pk != null && B._pk !== B._cur); B._pk = B._cur; } const ld = !!(a && !a.innerHTML.trim() && cv); ckaSwap(B, a ? (a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : cv ? `<span class="ldl"><i class="ldsp" aria-hidden="true"><b></b><b></b><b></b></i>Loading…</span>` : "") : "", ld); });
+    const cv = sel && document.getElementById("ans-" + sel), a = cv || (worst && document.getElementById("ans-" + worst)); B._cur = cv ? sel : worst; B._V = V.map(v => v[0]); if (!B._sw) { B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === B._cur)); rgPill(B, B._V.indexOf(B._cur), -1, 0, B._pk != null && B._pk !== B._cur); B._pk = B._cur; } const ld = !!(a && !a.innerHTML.trim() && cv); ckaSwap(B, a ? (a.innerHTML.trim() ? a.innerHTML.replace(/\sid="[^"]*"/g, "") : cv ? `<span class="ldl"><i class="ldsp" aria-hidden="true"><b></b></i>Loading…</span>` : "") : "", ld); });
   function setH(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; } }
   // S1 (Steven 2026-12-13): a group tile whose every part has no data to show (U.S.-only at a foreign airport, not in this data build, ...)
   // closes down to one slim line: name + grey reason tag. Parts with no data drop out of the chip row when another part has data (Runway at SJD).
@@ -12087,7 +12086,7 @@ function tgCovHtml(k) { if (!k) return tgB("No favorites yet", "Open any tool an
 function tgCov(B, k) { if (B._sw === 1) return; const G = tgG(B), V = tgVis(G).map(x => x[0]); if (k) TG.sel[G.id] = k; const cur = V.includes(TG.sel[G.id]) ? TG.sel[G.id] : V[0]; B._cur = cur; B._V = V;
   if (!B._sw) { B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === cur)); if (window.rgPill) rgPill(B, V.indexOf(cur), -1, 0, B._pk != null && B._pk !== cur); B._pk = cur; }
   const el = B.querySelector(".cka"), put = h => { if (B._cur !== cur || el._h === h) return; el._h = h; el.innerHTML = h; }, r = tgCovHtml(cur);
-  if (r && r.then) { put(TG.ch[cur] || `<span class="ldl"><i class="ldsp" aria-hidden="true"><b></b><b></b><b></b></i>Loading…</span>`); r.then(h => { TG.ch[cur] = h; put(h); }, () => put(tgB("—", "Didn't load"))); } else { TG.ch[cur] = r; put(r); } }
+  if (r && r.then) { put(TG.ch[cur] || `<span class="ldl"><i class="ldsp" aria-hidden="true"><b></b></i>Loading…</span>`); r.then(h => { TG.ch[cur] = h; put(h); }, () => put(tgB("—", "Didn't load"))); } else { TG.ch[cur] = r; put(r); } }
 // the cover keeps the height of its tallest part, measured off screen, so swiping never moves the tiles below
 function tgLock(B) { const c = B.querySelector(".cka"), cs = getComputedStyle(B), w = B.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); if (!c || !B._V || !(w > 40)) return; const M = document.createElement("span"); M.className = c.className; M.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;display:block;width:${w}px`;
   B.appendChild(M); let mx = 0; /* measured inside the tile so the tile's own styles apply */ B._V.forEach(k => { const h = TG.ch[k] != null ? TG.ch[k] : tgCovHtml(k); if (typeof h === "string") { M.innerHTML = h; mx = Math.max(mx, M.offsetHeight); } }); M.remove(); c.style.minHeight = mx + "px"; }
@@ -15079,6 +15078,9 @@ html body #tpw .tqstub .tqmap:hover .tqmk{color:#14324f}
 @media (max-width:600px){html body #tpw .tqstub .tqmap{display:none}}
 @media (prefers-reduced-motion:reduce){html body #tpw .tqstub .tqmap{transition:none}}
 </style>
+<style id="rlzcss">/* route pick lists + route map open from the trip card: lift the card above the sticky airport header (z 40); the glass form (#f, backdrop-filter) is its own stacking layer (Steven 2026-12-15 desktop) */
+#f:has(#tp-rl .rlp:not([hidden])),#f:has(#tp-rl .rlmw:not([hidden])),#f:has(#tp-rl .rlmw.on){position:relative;z-index:45}
+</style>
 <style id="rlmncss">
 /* D2 route menu (Steven 2026-12-15) */
 html body #tpw .tprl .rldd{all:unset;box-sizing:border-box;flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#e6eaf0;color:#14324f;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}
@@ -16104,6 +16106,16 @@ html body #tpw .tpbar label.tpxon>.tptg{opacity:0;transition:opacity .15s ease}
     const clr = e => { e.preventDefault(); e.stopPropagation(); if (!x.classList.contains("on")) return; el.value = ""; el.focus(); el.dispatchEvent(new Event("input", { bubbles: true })); upd(el, x); };
     x.addEventListener("touchstart", clr, { passive: false }); x.addEventListener("mousedown", clr); x.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); });
     ["focus", "input"].forEach(t => el.addEventListener(t, () => upd(el, x))); el.addEventListener("blur", () => upd(el, x)); }); })();
+</script>
+<script id="ldmk">/* K2 Morse lamp (Steven 2026-12-15): one clock keys the airport ident (Airport box) on every visible loading tile; dit 100 ms, dah 300, gaps 1/3/7 units */
+(() => { const M = { A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", J: ".---", K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-", Y: "-.--", Z: "--..", 0: "-----", 1: ".----", 2: "..---", 3: "...--", 4: "....-", 5: ".....", 6: "-....", 7: "--...", 8: "---..", 9: "----." };
+  const T = document.getElementsByClassName("ldsp"), rm = matchMedia("(prefers-reduced-motion: reduce)");
+  let w = "", Q = [], i = 0, last = -1;
+  const seq = x => { const q = []; [...x].forEach((c, n) => { [...M[c]].forEach((s, j) => { if (j) q.push(0); const v = s === "." ? 1 : 2; for (let k = 0; k < (v === 1 ? 1 : 3); k++) q.push(v); }); q.push(0, 0, 0); }); q.push(0, 0, 0, 0); return q; };
+  const word = () => { const a = document.getElementById("apt"); let x = ((a && a.value) || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (!x || x.length > 4) x = "AE"; return x; };
+  setInterval(() => { if (!T.length) { i = 0; last = -1; return; } const x = word(); if (x !== w) { w = x; Q = seq(x); i = 0; } const v = rm.matches ? 1 : Q[i % Q.length]; i++;
+    for (const t of T) { const b = t.firstElementChild; if (!b) continue; const st = b._mk; if (st === v) continue; b._mk = v; if (!v) b.className = ""; else if (st) b.className = v === 2 ? "on h" : "on"; else { b.className = ""; void b.offsetWidth; b.className = v === 2 ? "on h" : "on"; } } }, 100);
+})();
 </script>
 </body>
 </html>
