@@ -167,6 +167,40 @@ body.swon.swus #aptnote { display: none; }
 body.fr1 #swh { display: none !important; }
 @media print { #swh { display: none !important; } }
 
+/* V4 header info (Steven 2026-12-15): time over weather in the right part of each trip header page; fixed two lines, the bar never changes height */
+.swx { display: none; }
+.swsl.swhx .swx { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; grid-column: 2; grid-row: 1 / 3; font-size: 0.75rem; line-height: 1.3; white-space: nowrap; min-width: 0; }
+.swsl.swhx { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; }
+.swsl.swhx > .swro { grid-column: 1; grid-row: 1; } .swsl.swhx > .swid { grid-column: 1; grid-row: 2; min-width: 0; }
+.swx1, .swx2 { display: flex; align-items: center; gap: 6px; max-width: 100%; }
+.swx1:empty, .swx2:empty { display: none; }
+.swx .swxt { overflow: hidden; text-overflow: ellipsis; }
+.swx b { font-weight: 800; }
+.swxl { font-size: 0.625rem; font-weight: 800; letter-spacing: 0.4px; opacity: 0.6; }
+.swxdim { opacity: 0.6; }
+.swxd { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #9aa7b4; }
+.swxd.c0 { background: #3fb950; } .swxd.c1 { background: #58a6ff; } .swxd.c2 { background: #f85149; } .swxd.c3 { background: #d2a8ff; }
+.swxwd { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.3px; } .swxwd.hw { color: #ffb547; } .swxwd.tw { color: #7ee2a8; }
+.swxn { display: none; }
+.swx.nw { animation: swxin .28s ease-out; } @keyframes swxin { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .swx.nw { animation: none; } }
+@media (min-width: 601px) and (max-width: 760px) { .swx .swxw { display: none; } }
+.swxp1, .swxp2 { display: none; }
+@media (max-width: 600px) {
+  .swpk .swpkc { display: none; }
+  .swsl.swhx .swx { display: none; }
+  .swsl.swhx .swid > span:not(.swc):not(.swxp2) { display: none; }
+  .swsl.swhx > .swro { display: flex; align-items: baseline; white-space: nowrap; min-width: 0; }
+  .swsl.swhx .swxp1 { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; letter-spacing: 0; opacity: 0.95; }
+  .swxp1::before { content: "·"; margin: 0 1px 0 5px; opacity: 0.7; }
+  .swxp1 .swxl { font-size: inherit; letter-spacing: 0; opacity: 0.8; font-weight: 700; }
+  .swsl.swhx .swid > .swxp2 { display: inline-flex; align-items: center; gap: 5px; align-self: center; margin-left: 4px; min-width: 0; font-size: 0.75rem; opacity: 1; }
+  .swid .swxp2 span { font-size: inherit; opacity: 1; overflow: visible; }
+  .swid .swxp2 .swxt { overflow: hidden; text-overflow: ellipsis; }
+  .swxp1 .swxw, .swxp2 .swxw { display: none; } .swxn { display: inline; }
+  .swsl.nw .swxp1, .swsl.nw .swxp2 { animation: swxin .28s ease-out; }
+}
+@media (max-width: 600px) and (prefers-reduced-motion: reduce) { .swsl.nw .swxp1, .swsl.nw .swxp2 { animation: none; } }
 /* Map airport card M2 (2026-12-12) */
 .leaflet-container .mcard{position:absolute;z-index:1001;left:8px;right:8px;bottom:8px;max-width:370px;margin-left:auto;background:#fff;border:1px solid #c3cbd3;border-radius:14px;box-shadow:0 8px 24px rgba(20,50,79,.22);padding:10px 12px 8px;font:13px/1.35 system-ui,-apple-system,sans-serif;color:#1d2a36;visibility:hidden;transform:translateY(calc(100% + 16px));opacity:0;transition:transform var(--md,.46s) var(--me,ease),opacity var(--md,.46s) var(--me,ease),height var(--md,.46s) var(--me,ease);overflow:hidden;cursor:default}
 .leaflet-container .mcard.on{transform:none;opacity:1}
@@ -7717,7 +7751,7 @@ async function etdDraw() { const arr = isArr(), tz = arr ? await arrTz() : await
         st.innerHTML = `<div class="tqrt tqnm two tq0"><div class="tqnr"><i class="tqd" aria-hidden="true"></i><span>${B(8)}</span></div><div class="tqnr d"><i class="tqd" aria-hidden="true"></i><span>${B(8)}</span></div></div><dl class="tq0"><dt>Out</dt><dd>${g(4, "LCL")}<span class="tqsl" aria-hidden="true">/</span>${g(4, "Z")}</dd><dt>In</dt><dd>${g(4, "LCL")}<span class="tqsl" aria-hidden="true">/</span>${g(4, "Z")}</dd><dt>Flight</dt><dd><span class="tqg">${B(1)}<span class="tqu">:</span>${B(2)}</span></dd><dt>Block</dt><dd><span class="tqg">${B(1)}<span class="tqu">:</span>${B(2)}</span></dd><dt>Dist</dt><dd>${g(3, "NM")}</dd></dl><div class="tqhint">Enter a departure to fill the board</div>`;
         { const rl = document.getElementById("tp-rl"); if (!rl || rl.hidden || rl._R) try { rlDraw(null); } catch (x) {} }
         requestAnimationFrame(() => tqStubH(st)); } } } }
-  x.innerHTML = h; const bd = inp("bd"); if (bd) { const on = !!(R && R.TB && window.BDO); if (R && R.TB) bd.innerHTML = `<button type="button" class="xcl tpbdx" data-bdx aria-label="Close">${XCL}</button><div class="tpbdh">Block <b>${durTxt(R.block)}</b> · Flight <b>${durTxt(R.ete)}</b></div><div class="tpbdg">${eteBreak(R)}</div>`; window.bdPlace && window.bdPlace(on); } }
+  x.innerHTML = h; const bd = inp("bd"); if (bd) { const on = !!(R && R.TB && window.BDO); if (R && R.TB) bd.innerHTML = `<button type="button" class="xcl tpbdx" data-bdx aria-label="Close">${XCL}</button><div class="tpbdh">Block <b>${durTxt(R.block)}</b> · Flight <b>${durTxt(R.ete)}</b></div><div class="tpbdg">${eteBreak(R)}</div>`; window.bdPlace && window.bdPlace(on); } try { window.swInfo && window.swInfo(); } catch (e) {} }
 matchMedia("(min-width:601px)").addEventListener("change", () => { try { tabsDraw(); etdDraw(); } catch (e) {} }); // E2: card shape follows the iPad/iPhone switch
 matchMedia("(min-width:901px)").addEventListener("change", () => { try { etdDraw(); } catch (e) {} }); // day chip count changes at 900px (iPad rotation)
 // card min height = the board's own content height (scrollHeight of a top:0/bottom:0 board never shrinks, so the card kept growing: big empty space)
@@ -8099,7 +8133,7 @@ function swMark() { const h = swEl(); if (!h) return; h.querySelectorAll(".swdot
   const lid = SWL[swCur] && lidOf(String(TR[SWL[swCur][0]] || "").toUpperCase()); document.body.classList.toggle("swus", !!(SWL[swCur] && SWL[swCur][0] === "rt") || !!(lid && D.apts[lid])); }
 function swPeekHtml() { const last = swCur >= SWL.length - 1, r = SWL[last ? swCur - 1 : swCur + 1]; if (!r) return "";
   const nm = r[0] === "rt" ? "ROUTE" : r[1], c = r[0] === "rt" ? `${String(TR.dep || "").toUpperCase()}–${String(TR.dest || "").toUpperCase()}` : String(TR[r[0]] || "").toUpperCase();
-  return last ? `${SWSV(-1)}<small>${esc(nm)}</small>` : `<small>${esc(nm)}</small>${esc(c)}${SWSV(1)}`; }
+  return last ? `${SWSV(-1)}<small>${esc(nm)}</small>` : `<small>${esc(nm)}</small><span class="swpkc">${esc(c)}</span>${SWSV(1)}`; }
 function swPeek(h) { const p = h.querySelector(".swpk"), hd = h.querySelector(".swhd"); if (!p || !hd) return; const v = swPeekHtml(); if (p.dataset.v === v) { if (p._t) { clearTimeout(p._t); p._t = 0; p.classList.remove("sw0"); } return; }
   if (!p._ro && window.ResizeObserver) { p._ro = new ResizeObserver(() => { const w = p.offsetWidth; if (w) hd.style.setProperty("--swpkw", Math.ceil(w) + 22 + "px"); }); p._ro.observe(p); } // keeps the airport name clear of the label (text size, first show)
   const put = () => { p.innerHTML = v; p.dataset.v = v; };
@@ -8119,16 +8153,56 @@ function swDraw() { const h = swEl(); if (!h || !SWM) return; const L = ROLES.fi
   Object.keys(SWM).forEach(k => { if (!L.some(r => r[0] === k)) delete SWM[k]; }); SWL = L; h.dataset.key = key;
   let hc = 0; try { hc = +localStorage.getItem("swHint") || 0; } catch (e) {}
   const swIc = q => { try { const l = lidOf(q || ""), A = l && D.apts[l]; return A ? icaoOfA(A) : q; } catch (x) { return q; } };
-  const sl = ([k, , n]) => { if (k === "rt") return `<div class="swsl swrt"><div class="swro">ROUTING</div><div class="swid"><span class="swc"><span class="swcc" data-fl="rd">${esc(swIc(TR.dep.toUpperCase()))}</span><i class="aej" role="img" aria-label="to"></i><span class="swcc" data-fl="ra">${esc(swIc(TR.dest.toUpperCase()))}</span></span><span>Runways · SID · route · STAR · approach</span></div></div>`; const c = String(TR[k] || "").toUpperCase(), nm = swNm(c); return `<div class="swsl"><div class="swro">${esc(n.toUpperCase())}</div><div class="swid" data-swc="${esc(c)}"><span class="swc" data-fl="h${esc(k)}">${esc(swIc(c))}</span>${nm ? `<span>${esc(nm)}</span>` : ""}</div></div>`; };
+  const sl = ([k, , n]) => { if (k === "rt") return `<div class="swsl swrt" data-swk="rt"><div class="swro">ROUTING</div><div class="swid"><span class="swc"><span class="swcc" data-fl="rd">${esc(swIc(TR.dep.toUpperCase()))}</span><i class="aej" role="img" aria-label="to"></i><span class="swcc" data-fl="ra">${esc(swIc(TR.dest.toUpperCase()))}</span></span><span>Runways · SID · route · STAR · approach</span></div><div class="swx" aria-live="off"></div></div>`; const c = String(TR[k] || "").toUpperCase(), nm = swNm(c); return `<div class="swsl" data-swk="${esc(k)}"><div class="swro">${esc(n.toUpperCase())}</div><div class="swid" data-swc="${esc(c)}"><span class="swc" data-fl="h${esc(k)}">${esc(swIc(c))}</span>${nm ? `<span>${esc(nm)}</span>` : ""}</div><div class="swx" aria-live="off"></div></div>`; };
   h.innerHTML = `<div class="swhd" tabindex="0" role="group" aria-roledescription="carousel"><div class="swtr">${L.map(sl).join("")}</div><span class="swpk" aria-hidden="true"></span></div><div class="swdots"><span class="swar p" data-swd="-1" role="button" aria-label="Previous" title="Previous">${SWSV(-1)}</span>${L.map(([k, , n], i) => `<button type="button" data-i="${i}" aria-label="${esc(n)} ${esc(TR[k])}"><span></span></button>`).join("")}<span class="swar n" data-swd="1" role="button" aria-label="Next" title="Next">${SWSV(1)}</span></div>`;
   if (hc < 2 && !h.dataset.hc) { h.dataset.hc = "1"; try { localStorage.setItem("swHint", String(hc + 1)); } catch (e) {} }
-  swMark(); swPlace(0, false); try { const ps = h.parentElement, mh = ps && ps.style.minHeight; tqFlap(h, h._fl); if (ps) ps.style.minHeight = mh; } catch (e) {} // header codes as flap tiles (Steven 2026-12-14)
+  swxFill(h); swInfo(); swMark(); swPlace(0, false); try { const ps = h.parentElement, mh = ps && ps.style.minHeight; tqFlap(h, h._fl); if (ps) ps.style.minHeight = mh; } catch (e) {} // header codes as flap tiles (Steven 2026-12-14)
   // non-U.S. airports (e.g. SJD): name comes from world.js; if it isn't loaded yet, load it and fade the name in (inline, so no height change)
   if (L.some(([k]) => k !== "rt" && !swNm(String(TR[k] || "").toUpperCase()))) needW().then(() => h.querySelectorAll(".swid[data-swc]").forEach(d => { if (d.children.length > 1) return; const nm = swNm(d.dataset.swc); if (!nm) return;
     const sp = document.createElement("span"); sp.textContent = nm; d.append(sp); if (!matchMedia("(prefers-reduced-motion: reduce)").matches) sp.animate([{ opacity: 0 }, { opacity: 0.9 }], { duration: 260, easing: "ease-out" }); })).catch(() => {}); }
 // Trip header name (Steven 2026-12-14: "Can dest show name like dept?"): U.S. from data.js, else world.js (city, country)
 function swNm(c) { if (!c) return ""; const lid = lidOf(c), A = lid && D.apts[lid]; if (A) return `${A.n} · ${A.c}, ${A.s}`;
   const w = G5W && wOf(c), W = w && G5W.apts[w]; return W ? `${W.n} · ${W.c ? W.c + ", " : ""}${W.s}` : ""; }
+// V4 header info (Steven picked V4, 2026-12-15): the empty right part of each trip header page shows the time on top and the weather that matters then below.
+// Departure: ETD local · Z, then METAR now (or the TAF at ETD when it's more than 90 min away), ATIS letter, departing runway. Destination/alternates: ETA, then the TAF at ETA.
+// Routing: ETE · distance · FL and Mach/TAS, then the average wind. Text only changes in place (fixed two lines), never the bar height.
+const SWX = {}, SWXC = {}; let swxT = 0, swxTok = 0;
+const swxDot = c => `<i class="swxd c${c}" aria-hidden="true"></i>`;
+const swxAlt = a => a == null || !isFinite(a) ? "" : PREF.alt === "hpa" ? "Q" + Math.round(a * 33.8639) : "A" + a.toFixed(2);
+const swxW = g => g && g.ws != null ? KTW(g.wd, g.ws, g.wg) : "";
+async function swxTz(r) { if (!r || !r.us) return null; try { await needX(r.lid); return X(r.lid).tz || null; } catch (e) { return null; } }
+const swxTm = (t, tz) => `${tz ? `<b>${esc(locHM(t, tz))}</b> ${esc(tmAbbr(tz, t))} · ` : ""}<b>${esc(tmZ(t))}</b>`;
+async function swxC(k, f, ms) { const c = SWXC[k]; if (c && Date.now() - c.t < ms && c.g === WXRF.gen) return c.v; const v = await f(); SWXC[k] = { t: Date.now(), v, g: WXRF.gen }; return v; }
+async function swxWx(r, t, role) { if (!r) return "";
+  const near = role === "dep" && (!t || +t - Date.now() < 90 * 6e4), at = role === "dep" ? "ETD" : "ETA"; let s = "", c = null;
+  let DA = null; if (!r.A.world) try { DA = await swxC("da" + r.id, () => datisGet(r.A), 2 * 6e4); } catch (e) {}
+  const L = DA && DA.L || [], atis = (L.find(x => x.type === (role === "dep" ? "dep" : "arr")) || L.find(x => x.type === "combined") || L[0] || {}).code || "";
+  if (!near && t) { let T = null; try { T = await swxC("taf" + r.id, () => tafOne(r), 10 * 6e4); } catch (e) {} const f = T && tafAt(T, t);
+    if (f && !f.out && f.c != null) { c = f.c; s = `${catName(c)} at ${at}${swxW(f.st) ? " · " + swxW(f.st) : ""}${f.wc != null && f.wc > f.c && f.tk ? `<span class="swxw"> · ${esc(f.tk)} ${catName(f.wc)}</span>` : ""}`; }
+    else if (f && f.out) s = `<span class="swxdim">${T && T.P && +t < +T.P.V[0] ? "TAF not out yet for " : "TAF ends before "}${at}</span>`; }
+  if (!s) { let M = null; try { M = await swxC("m" + r.id, async () => (await metarsFor([r.id]))[r.id] || null, 5 * 6e4); } catch (e) {}
+    if (M && M.g) { c = M.c; s = `${c != null ? catName(c) + (near ? "" : " now") : "METAR"}${swxW(M.g) ? " · " + swxW(M.g) : ""}${M.g.alt ? `<span class="${near ? "" : "swxw"}"> · ${swxAlt(M.g.alt)}</span>` : ""}`; } }
+  if (atis) { if (near) { const rw = (L.find(x => x.dp) || {}).dp || ""; const rr = rw.replace(/^(RWYS?|RUNWAYS?)\s*/, "").replace(/\s*(AND|&)\s*/g, ", "); s += `<span class="swxw"> · ATIS <b>${esc(atis)}</b>${rr && rr.length <= 9 ? ` · <b>${esc(rr)}</b>` : ""}</span>`; }
+    else s += `<span class="swxw"> · ATIS <b>${esc(atis)}</b> now</span>`; }
+  return s ? `${c != null ? swxDot(c) : ""}<span class="swxt">${s}</span>` : ""; }
+async function swxBuild(k) { const R = typeof RT !== "undefined" && RT && RT.dep && RT.dest && RT.dep.q === String(TR.dep || "").toUpperCase() && RT.dest.q === String(TR.dest || "").toUpperCase() ? RT : null;
+  if (k === "rt") { if (!R || !R.TB) return null; const p = R.p || {}, sp = p.mach ? `M${machTxt(p.mach)}` : p.tas ? `${Math.round(p.tas)} KTAS` : "";
+    const a = R.W ? Math.round(R.W.avg) : null, w = a == null ? "" : `<span class="swxwd ${a < 0 ? "hw" : a > 0 ? "tw" : ""}"><span class="swxw">AVG WIND </span>${a ? `${Math.abs(a)} KT ${a < 0 ? "HEAD" : "TAIL"}<span class="swxn">WIND</span>` : "CALM"}</span>`;
+    return [`<span class="swxl">ETE</span><span class="swxt"><b>${durTxt(R.ete)}</b><span class="swxw"> · <b>${fmt(Math.round(R.dist))}</b> NM</span> · <b>${esc(flLbl(R.fl))}</b>${sp ? " " + esc(sp) : ""}</span>`, w]; }
+  const q = String(TR[k] || "").toUpperCase(); if (!q) return null; const r = k === "dep" && R ? R.dep : k === "dest" && R ? R.dest : await resolve(q); if (!r) return null;
+  let t = null; if (k === "dep") t = R ? R.etd : parseEtd(TR.etd) || null; else if (R) { if (k === "dest") t = R.eta; else { const a = (R.alts || []).find(x => x.q === q); t = a && a.eta || null; } }
+  const tz = await swxTz(r), l1 = k === "dep" && !t ? `<span class="swxl">ETD</span><span class="swxt"><b>now</b></span>` : t ? `<span class="swxl">${k === "dep" ? "ETD" : "ETA"}</span><span class="swxt">${swxTm(t, tz)}</span>` : "";
+  return [l1, await swxWx(r, t, k)]; }
+function swxPut(s, v, anim) { const x = s.querySelector(".swx"); if (!x) return; const on = !!(v && (v[0] || v[1])), h = on ? `<div class="swx1">${v[0] || ""}</div><div class="swx2">${v[1] || ""}</div>` : "";
+  if (x._h === h) return; x._h = h; x.innerHTML = h; // iPad/desktop: the right-hand block; iPhone: line 1 beside the role label, line 2 on the code row (copies, CSS shows one or the other)
+  const ro = s.querySelector(".swro"), id = s.querySelector(".swid"); [ro, id].forEach(e => e && e.querySelectorAll(".swxp1, .swxp2").forEach(z => z.remove()));
+  if (on && ro && v[0]) ro.insertAdjacentHTML("beforeend", `<span class="swxp1">${v[0]}</span>`); if (on && id && v[1]) id.insertAdjacentHTML("beforeend", `<span class="swxp2">${v[1]}</span>`);
+  s.classList.toggle("swhx", on); s.classList.remove("nw"); x.classList.remove("nw"); if (anim && on) { void x.offsetWidth; x.classList.add("nw"); s.classList.add("nw"); } }
+function swxFill(h) { (h || document).querySelectorAll("#swh .swsl[data-swk]").forEach(s => { const v = SWX[s.dataset.swk + ":" + (TR[s.dataset.swk] || "")]; if (v) swxPut(s, v, false); }); }
+function swInfo() { clearTimeout(swxT); swxT = setTimeout(async () => { const h = swEl(); if (!h || h.hidden) return; const tok = ++swxTok;
+  for (const s of [...h.querySelectorAll(".swsl[data-swk]")]) { const k = s.dataset.swk; let v = null; try { v = await swxBuild(k); } catch (e) { v = null; } if (tok !== swxTok) return;
+    const key = k + ":" + (TR[k] || ""); if (v) SWX[key] = v; else delete SWX[key]; const cur = h.querySelector(`.swsl[data-swk="${k}"]`); if (cur) swxPut(cur, v, true); } }, 150); }
+window.swInfo = swInfo; setInterval(() => { if (!document.hidden) swInfo(); }, 5 * 6e4); document.addEventListener("visibilitychange", () => { if (!document.hidden) swInfo(); });
 { const h = swEl(); let sx = 0, sy = 0, dx = 0, lock = 0, t0 = 0, pid = null;
   h.addEventListener("pointerdown", e => { if (!e.target.closest(".swhd") || e.button > 0) return; pid = e.pointerId; sx = e.clientX; sy = e.clientY; dx = 0; lock = 0; t0 = performance.now(); });
   h.addEventListener("pointermove", e => { if (e.pointerId !== pid) return; const x = e.clientX - sx, y = e.clientY - sy;
@@ -8633,7 +8707,7 @@ async function routeWinds(R) { if (R.W) return R.W; const k = 12, P = [...Array(
   const ok = rows.filter(r => r.w); if (!ok.length) throw new Error("no winds");
   R.W = { rows, avg: ok.reduce((s, r) => s + r.comp, 0) / ok.length, worst: ok.reduce((m, r) => r.comp < m.comp ? r : m, ok[0]), isa: ok.reduce((s, r) => s + r.isa, 0) / ok.length };
   if (R.p.mach) { R.p = { ...R.p, tas: Math.round(machTas(R.p.mach, R.fl * 100, R.W.isa)), tasT: isaC(R.fl * 100) + R.W.isa, tasIsa: false }; try { tasDraw(); } catch (e) {} }
-  R.comp = R.W.avg; timing(R); try { window.bdWind && window.bdWind(); } catch (e) {} return R.W; }
+  R.comp = R.W.avg; timing(R); try { window.bdWind && window.bdWind(); } catch (e) {} try { window.swInfo && window.swInfo(); } catch (e) {} return R.W; }
 
 // hazards near the route
 async function routeHazards(R) { if (R.HZ) return R.HZ; const H = [], errs = [], pts = rLine(R, Math.max(8, Math.round(R.dist / 20))), step = R.dist / (pts.length - 1), lim = 50;
