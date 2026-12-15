@@ -961,6 +961,9 @@ button.hspfaa{width:100%;font:inherit;text-align:left;cursor:pointer}
 .ntn2 details summary { font-size: 0.7188rem; color: var(--mute); cursor: pointer; } .ntn2 code { display: block; font-size: 0.7188rem; white-space: pre-wrap; background: #f6f8fa; border-radius: 5px; padding: 4px 6px; margin-top: 3px; }
 .ntn2 .na { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 1px; align-items: baseline; } .ntn2 .na details[open] { order: 9; flex-basis: 100%; } .ntn2 .nfm { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin: 4px 0 2px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.06); } .ntn2 .nfm[hidden] { display: none; } .ntn2 .nfm button, .ntfc { font: inherit; font-size: 0.7812rem; color: #1f6feb; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 .ntn2 .na button { font: inherit; font-size: 0.7188rem; color: #1f6feb; background: none; border: 0; padding: 0; cursor: pointer; }
+.ntfx { margin: 3px 0 2px; padding: 3px 8px; border-left: 3px solid #b3261e; background: #fdecea; color: #8c1d18; font-size: 0.75rem; font-weight: 700; border-radius: 0 5px 5px 0; }
+.ntfx.m { border-left-color: #b7791f; background: #fff6e5; color: #7a4f0f; font-weight: 600; }
+.ntfxt { display: inline-block; background: #b3261e; color: #fff; font-size: 0.5938rem; font-weight: 800; border-radius: 4px; padding: 0 4px; margin-left: 5px; vertical-align: 2px; }
 .ntnew { display: inline-block; background: #1f6feb; color: #fff; font-size: 0.5938rem; font-weight: 800; border-radius: 4px; padding: 0 4px; margin-left: 5px; vertical-align: 2px; }
 .ntx { margin-top: 10px; font-size: 0.8125rem; } .ntx > summary { cursor: pointer; font-weight: 700; color: var(--mute); }
 .nt3 { margin: 6px 0 4px; padding-left: 20px; } .nt3 li { margin: 4px 0; font-size: 0.9062rem; }
@@ -3895,13 +3898,13 @@ const NTI = { stop: ["STOP: CAN STOP OR CHANGE THE FLIGHT", "#b3261e", 0], lim: 
 // ---- NOTAM filters (Steven picked F1 + F3 + F4, 2026-12-09): a "what I can fly" checklist in Customize, "Not for me" on each NOTAM, and profiles.
 // Filtered NOTAMs are folded (counted, one tap away), never deleted. Runway and airport closures are never folded. Saved in this browser (localStorage "ntmFilt").
 const NTF_CAN = [["ils", "ILS / LOC (CAT I)"], ["cat2", "CAT II"], ["cat3", "CAT III"], ["rnav", "RNAV (GPS) LPV / LNAV"], ["rnpar", "RNP AR"], ["vor", "VOR, NDB and TACAN approaches"], ["gls", "GLS"], ["rss", "RNAV SIDs and STARs"], ["css", "Conventional (non-RNAV) SIDs and STARs"]];
-const NTF_NEV = [["cop", "Helicopter (COPTER) procedures and helipads"], ["avg", "100LL / avgas"], ["shr", "Runways shorter than your minimum (5,000 ft or your Customize limit)"], ["gld", "Glider, parachute and ultralight activity"], ["far", "Obstacles more than 3 NM from the runways"]];
-const NTF_LAB = { ils: "ILS CAT I", cat2: "CAT II", cat3: "CAT III", rnav: "RNAV", rnpar: "RNP AR", vor: "VOR/NDB", gls: "GLS", rss: "RNAV SID/STAR", css: "conventional SID/STAR", cop: "Copter", avg: "100LL", shr: "short runway", gld: "glider/parachute", far: "distant obstacle", efvs: "EFVS", rf: "RF legs", catx: "other approach category" };
+const NTF_NEV = [["cop", "Helicopter (COPTER) procedures and helipads"], ["avg", "100LL / avgas"], ["shr", "Runways shorter than your minimum (5,000 ft or your Customize limit)"], ["gld", "Glider, parachute and ultralight activity"], ["far", "Obstacles more than 3 NM from the runways"], ["sz", "Wingspan, ADG and weight limits your airplane is under"]];
+const NTF_LAB = { ils: "ILS CAT I", cat2: "CAT II", cat3: "CAT III", rnav: "RNAV", rnpar: "RNP AR", vor: "VOR/NDB", gls: "GLS", rss: "RNAV SID/STAR", css: "conventional SID/STAR", cop: "Copter", avg: "100LL", shr: "short runway", gld: "glider/parachute", far: "distant obstacle", sz: "size limit", efvs: "EFVS", rf: "RF legs", catx: "other approach category" };
 // [id, label, approaches you can fly (missing = yes), optional "never about my flight" settings]
 const NTF_PRO = [["all", "Every approach and procedure", {}], ["b1", "Bizjet: RNAV and ILS CAT I", { cat2: 0, cat3: 0, rnpar: 0, vor: 0, gls: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }], ["b2", "Bizjet with CAT II/III", { rnpar: 0, vor: 0, gls: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }], ["b3", "Bizjet: RNAV, RNP AR and CAT II/III", { vor: 0, gls: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }],
   ["tp", "Turboprop / light jet IFR: ILS CAT I, RNAV, VOR", { cat2: 0, cat3: 0, rnpar: 0, gls: 0 }, { avg: 1, shr: 0, gld: 1 }], ["pi", "Piston IFR: ILS CAT I, RNAV, VOR", { cat2: 0, cat3: 0, rnpar: 0, gls: 0, rss: 0 }, { avg: 0, shr: 0 }],
   ["vfr", "VFR only (jet or turboprop)", { ils: 0, cat2: 0, cat3: 0, rnav: 0, rnpar: 0, vor: 0, gls: 0, rss: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }], ["pvfr", "VFR only, piston (keeps 100LL and short runways)", { ils: 0, cat2: 0, cat3: 0, rnav: 0, rnpar: 0, vor: 0, gls: 0, rss: 0, css: 0 }, { avg: 0, shr: 0, gld: 0 }]];
-const NTF_DEF = () => ({ p: "all", can: Object.fromEntries(NTF_CAN.map(([k]) => [k, 1])), nev: { cop: 1, avg: 1, shr: 1, gld: 1, far: 0 } });
+const NTF_DEF = () => ({ p: "all", can: Object.fromEntries(NTF_CAN.map(([k]) => [k, 1])), nev: { cop: 1, avg: 1, shr: 1, gld: 1, far: 0, sz: 1 } });
 const ntfGet = () => { const d = NTF_DEF(), v = ntLS("ntmFilt", null); return v ? { p: v.p || "custom", can: { ...d.can, ...(v.can || {}) }, nev: { ...d.nev, ...(v.nev || {}) } } : d; };
 const ntfSet = v => { ntLSs("ntmFilt", v); if (window.profSync) window.profSync(); };
 const ntfProfile = (F, id) => { const p = NTF_PRO.find(z => z[0] === id); if (!p) return false; F.p = id; NTF_CAN.forEach(([k]) => F.can[k] = k in p[2] ? p[2][k] : 1); if (p[3]) Object.assign(F.nev, p[3]); return true; };
@@ -3922,6 +3925,73 @@ const ntmEqOffK = k => { const eq = PREF.eq || {}, no = v => v === 0 || v === fa
 // a NOTAM about one special capability (RNP AR, GLS, CAT II/III, EFVS, RF legs, another category) folds when the airplane lacks it; general ones (RNAV, VOR, ILS) fold only when every kind is off
 const NTM_SPEC = ["rnpar", "gls", "cat2", "cat3", "efvs", "rf", "catx", "cop"];
 const ntmNotMine = (tg, F) => tg.length > 0 && (tg.some(k => NTM_SPEC.includes(k) && (ntfOff(F, k) || ntmEqOffK(k))) || tg.every(k => ntfOff(F, k) || ntmEqOffK(k)));
+// ---- Wingspan / ADG / weight limits in NOTAMs (Steven 2026-12-15: "filter NOTAMs based on wingspan when an aircraft type is entered").
+// A limit that can't touch this airplane is filtered with the reason; one that does is flagged on the NOTAM and drawn on the diagram.
+// Gulfstream spans (Gulfstream specs; the FAA ACD file has 0 for G500-G650): G450 77 ft 10 in, G550 93 ft 6 in, G500 87 ft 1 in, G600 94 ft 2 in, G650/ER 99 ft 7 in, G700/G800 103 ft.
+const GSPAN = { G450: 77.8, G550: 93.5, G500: 87.1, G600: 94.2, G650: 99.6, G650ER: 99.6, G700: 103, G800: 103 };
+const ntmSpan = () => +PREF.span || (typeof NOAC !== "undefined" && !NOAC && typeof M !== "undefined" && M && GSPAN[M.name]) || (typeof pprSpan !== "undefined" && +pprSpan) || null;
+const ntmWt = () => (PREF.acdm && +PREF.mtow) || (typeof NOAC !== "undefined" && !NOAC && typeof M !== "undefined" && M && +M.mtow) || +PREF.mtow || null;
+const ntmAcName = () => (typeof NOAC !== "undefined" && !NOAC && typeof M !== "undefined" && M && !PREF.acdm && M.name) || PREF.acdm || "your airplane";
+// Airplane Design Group by wingspan (AC 150/5300-13B): I <49, II <79, III <118, IV <171, V <214, VI <262 ft
+const ADG_TOP = [49, 79, 118, 171, 214, 262], ADG_R = ["", "I", "II", "III", "IV", "V", "VI"];
+const adgOf = s => { if (!s) return 0; const i = ADG_TOP.findIndex(m => s < m); return i < 0 ? 7 : i + 1; };
+const ADG_N = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 };
+const fmtSp = v => (Math.round(v * 10) / 10).toString();
+// rules: { k: "span"|"adg"|"wt", op: ">"|">="|"<"|"<=", v } = "the restriction hits airplanes whose value <op> v"
+function ntmSizeRules(raw) {
+  const t = " " + String(raw || "").toUpperCase().replace(/\s+/g, " ").replace(/(\d)\s+(FT|FEET)\b/g, "$1$2") + " ", R = [];
+  const cl = i => /\b(CLSD|CLOSED|NOT AUTHORIZED|NOT AUTH|NA|PROHIBITED|PROHIB|NOT AVBL|UNAVBL|NOT PERMITTED)\b(?: (?:TO|FOR))?[^.]{0,40}$/.test(t.slice(Math.max(0, i - 60), i));
+  const N = "(\\d{2,3}(?:\\.\\d)?)(?:\\s?(?:FT|FEET|'))?(?:\\s?\\d{1,2}(?:IN|\"))?", WS = "(?:WINGSPAN|WING SPAN|WING-SPAN|WNGSPN|WINGSPANS)", UP = "(?:GREATER|GTR|LARGER|MORE|ABV|ABOVE|OVER|OVR|HIGHER|EXCEEDING|EXCEEDS)", DN = "(?:LESS|SMALLER|BLW|BELOW|UNDER|LOWER|LESSER)";
+  const add = (k, op, v, i) => { v = +v; if (v > 0) R.push({ k, op, v, i }); };
+  let m, re;
+  // wingspan
+  re = new RegExp(`${WS}(?: OF)? (?:EQUAL TO OR ${UP} THAN|${UP} THAN OR EQUAL TO|AT OR ${UP}) ${N}`, "g"); while ((m = re.exec(t))) add("span", ">=", m[1], m.index);
+  re = new RegExp(`${WS}(?: OF)?(?: IN EXCESS OF| ${UP}(?: THAN)?| GT) ${N}`, "g"); while ((m = re.exec(t))) if (!R.some(r => r.i === m.index)) add("span", ">", m[1], m.index);
+  re = new RegExp(`${WS}(?: OF)? ${N} (?:AND|OR|&) (?:${UP}|UP)\\b`, "g"); while ((m = re.exec(t))) add("span", ">=", m[1], m.index);
+  re = new RegExp(`${N} ${WS} (?:AND|OR|&) (?:${UP}|UP)\\b`, "g"); while ((m = re.exec(t))) add("span", ">=", m[1], m.index);
+  re = new RegExp(`${WS}(?: OF)?(?: ${DN}(?: THAN)?| LT) ${N}`, "g"); while ((m = re.exec(t))) cl(m.index) ? add("span", "<", m[1], m.index) : add("span", ">=", m[1], m.index);
+  re = new RegExp(`${WS}(?: (?:IS|ARE))?(?: (?:RESTRICTED|RSTD|RSTRD|LTD|LIMITED|MAX|MAXIMUM))?(?: TO)?(?: OF)? ${N} (?:AND|OR|&) ${DN}\\b`, "g"); while ((m = re.exec(t))) cl(m.index) ? add("span", "<=", m[1], m.index) : add("span", ">", m[1], m.index);
+  re = new RegExp(`${N} ${WS} (?:AND|OR|&) ${DN}\\b`, "g"); while ((m = re.exec(t))) cl(m.index) ? add("span", "<=", m[1], m.index) : add("span", ">", m[1], m.index);
+  re = new RegExp(`(?:MAX|MAXIMUM|MAX ALLOWABLE|MAXIMUM ALLOWABLE) ${WS}(?: OF| IS)? ${N}|${WS} (?:IS |ARE )?(?:RESTRICTED|RSTD|RSTRD|LTD|LIMITED) TO ${N}(?! ?(?:AND|OR|&) )|${WS} (?:MAX|MAXIMUM|LIMIT|LMT) ${N}`, "g"); while ((m = re.exec(t))) if (!R.some(r => Math.abs(r.i - m.index) < 30 && r.k === "span")) add("span", ">", m[1] || m[2] || m[3], m.index);
+  // Airplane Design Group
+  const G = "(?:ADG|AIRPLANE DESIGN GROUP|DESIGN GROUP|GROUP)(?: ?-)? ?(VI|V|IV|III|II|I|[1-6])\\b";
+  re = new RegExp(`${G}(?: ACFT| AIRCRAFT)? (?:AND|OR|&) (?:${UP}|UP|LARGER)\\b`, "g"); while ((m = re.exec(t))) add("adg", ">=", ADG_N[m[1]], m.index);
+  re = new RegExp(`${G}(?: ACFT| AIRCRAFT)? (?:AND|OR|&) ${DN}\\b`, "g"); while ((m = re.exec(t))) cl(m.index) ? add("adg", "<=", ADG_N[m[1]], m.index) : add("adg", ">", ADG_N[m[1]], m.index);
+  re = new RegExp(`(?:${UP}|LARGER) THAN ${G}`, "g"); while ((m = re.exec(t))) add("adg", ">", ADG_N[m[1]], m.index);
+  re = new RegExp(`${G}`, "g"); while ((m = re.exec(t))) { const i = m.index; if (R.some(r => r.k === "adg" && Math.abs(r.i - i) < 25)) continue; const pre = t.slice(Math.max(0, i - 40), i);
+    if (/\b(MAX|MAXIMUM|RESTRICTED TO|RSTD TO|LTD TO|LIMITED TO|ONLY|UP TO|THRU|THROUGH)\b[^.]{0,20}$/.test(pre)) add("adg", ">", ADG_N[m[1]], i); else if (cl(i)) add("adg", ">=", ADG_N[m[1]], i); }
+  // weight (pounds)
+  const W = "(\\d{1,3}(?:,\\d{3})+|\\d{4,7}|\\d{1,3}(?:\\.\\d{1,2})?\\s?K)\\s?(?:LBS?|POUNDS|#)\\b", wv = s => /K$/.test(s.replace(/\s/g, "")) ? parseFloat(s) * 1000 : +s.replace(/,/g, "");
+  re = new RegExp(`(?:${UP}(?: THAN)?|IN EXCESS OF|EXCEEDING) ${W}`, "g"); while ((m = re.exec(t))) add("wt", ">", wv(m[1]), m.index);
+  re = new RegExp(`${W} (?:AND|OR|&) (?:${UP}|UP)\\b`, "g"); while ((m = re.exec(t))) add("wt", ">=", wv(m[1]), m.index);
+  re = new RegExp(`${W} (?:AND|OR|&) ${DN}\\b`, "g"); while ((m = re.exec(t))) cl(m.index) ? add("wt", "<=", wv(m[1]), m.index) : add("wt", ">", wv(m[1]), m.index);
+  re = new RegExp(`(?:${DN} THAN) ${W}`, "g"); while ((m = re.exec(t))) cl(m.index) ? add("wt", "<", wv(m[1]), m.index) : add("wt", ">=", wv(m[1]), m.index);
+  re = new RegExp(`(?:MAX|MAXIMUM|WT LMT|WT LIMIT|WEIGHT LIMIT|WEIGHT LMT|WT RESTRICTED TO|WEIGHT RESTRICTED TO|LTD TO|LIMITED TO|RESTRICTED TO|RSTD TO)(?: (?:GROSS )?(?:WT|WEIGHT|GW|TKOF WT))?(?: OF| IS)? ${W}`, "g"); while ((m = re.exec(t))) if (!R.some(r => r.k === "wt" && Math.abs(r.i - m.index) < 30)) add("wt", ">", wv(m[1]), m.index);
+  return R.filter(r => r.k !== "wt" || r.v >= 1000);
+}
+const SZ_OP = { ">": (a, b) => a > b, ">=": (a, b) => a >= b, "<": (a, b) => a < b, "<=": (a, b) => a <= b };
+const SZ_W = { ">": "over", ">=": "at or over", "<": "under", "<=": "at or under" };
+// null = no size limit in this NOTAM; { hit: true|false|null, why, short, k } otherwise (hit null = can't tell: no airplane / no number)
+function ntmSize(n) {
+  const raw = n.raw || "", R = ntmSizeRules(raw); if (!R.length) return null;
+  const sp = ntmSpan(), wt = ntmWt(), ac = ntmAcName();
+  const ev = R.map(r => { const mine = r.k === "span" ? sp : r.k === "adg" ? adgOf(sp) : wt; if (!mine) return { r, hit: null };
+    const lim = r.k === "span" ? `wingspans ${SZ_W[r.op]} ${fmtSp(r.v)} ft` : r.k === "adg" ? `ADG ${r.op === ">" ? "above " + ADG_R[r.v] : r.op === "<" ? "below " + ADG_R[r.v] : ADG_R[r.v] + (r.op === ">=" ? " and up" : " and below")}` : `airplanes ${SZ_W[r.op]} ${fmt(r.v)} lb`;
+    const yours = r.k === "span" ? `${ac} wingspan ${fmtSp(sp)} ft` : r.k === "adg" ? `${ac} is ADG ${ADG_R[adgOf(sp)] || "?"} (${fmtSp(sp)} ft wingspan)` : `${ac} max takeoff ${fmt(wt)} lb`;
+    return { r, hit: SZ_OP[r.op](mine, r.v), lim, yours }; });
+  const k = R[0].k, kn = k === "wt" ? "Weight" : k === "adg" ? "ADG" : "Wingspan";
+  const h = ev.find(e => e.hit === true); if (h) return { hit: true, k: h.r.k, why: `Applies to you: limit for ${h.lim}; ${h.yours}${h.r.k === "wt" ? " (check your actual weight)" : ""}`, short: h.r.k === "wt" ? "Weight limit" : h.r.k === "adg" ? "ADG limit" : "Wingspan limit" };
+  if (ev.some(e => e.hit === null)) return { hit: null, k, why: `${kn} limit: add your airplane in Customize to check it`, short: kn };
+  const e = ev[0]; return { hit: false, k, why: `${kn}: only for ${e.lim}; ${e.yours}`, short: kn };
+}
+// the NOTAM says something else closed or out besides the size limit: don't filter it
+const ntmSizeOnly = raw => { let t = String(raw || "").toUpperCase().replace(/\s+/g, " ");
+  t = t.replace(/\b(?:CLSD|CLOSED|NOT AUTHORIZED|NA|PROHIBITED|NOT AVBL|UNAVBL)\b(?: (?:TO|FOR))?[^.]*?(?:WINGSPAN|WING SPAN|ADG|DESIGN GROUP|GROUP (?:VI|V|IV|III|II|I)\b|LBS?\b|POUNDS)[^.]*/g, " ");
+  return !/\b(CLSD|CLOSED|U\/S|OTS|UNSERVICEABLE|INOP|UNUSABLE|OUT OF SERVICE|WIP|FICON)\b/.test(t); };
+// taxiway-closure map: a size limit that hits you reads as closed; one that doesn't is dropped
+const ntmSizeTx = raw => { const t = String(raw || "").toUpperCase().replace(/\s+/g, " ");
+  return t.replace(/\b(CLSD|CLOSED)\s+(?:TO|FOR)\s+[^.]*/g, "CLSD").replace(/\b(?:(?:MAX|MAXIMUM) )?(?:WINGSPAN|WING SPAN|ADG|AIRPLANE DESIGN GROUP|DESIGN GROUP|WT|WEIGHT)\b[^.]*?\b(?:RESTRICTED|RSTD|LTD|LIMITED|MAX|MAXIMUM|LIMIT|LMT)\b[^.]*/g, "CLSD"); };
+window.ntmSize = ntmSize; window.ntmSizeRules = ntmSizeRules; window.ntmSpan = ntmSpan; window.ntmSizeTx = ntmSizeTx;
 function ntmTags(n, A) {
   if (n.tg) return n.tg; const t = n.raw.toUpperCase().replace(/\s+/g, " "), T = new Set();
   if (/\bCAT II(?!I)\b|\bCAT 2\b|CAT II\/III|CAT II AND III/.test(t)) T.add("cat2");
@@ -3980,11 +4050,13 @@ function ntmFilt(NL, A, F) {
   F = F || ntfGet(); const show = [], fold = [];
   NL.forEach(n => { const t = n.raw.toUpperCase(), clo = (n.c === "rw" && /\bCLSD\b/.test(t)) || /\bAD AP CLSD\b|\bAERODROME CLSD\b|\bAP CLSD\b/.test(t), tg = ntmTags(n, A);
     // trip role (Steven 2026-12-10): STAR NOTAMs at the departure, SID/ODP at arrival airports, departure approach NOTAMs in good weather
-    const off = !clo && ntmNotMine(tg, F), lp = !clo && !off ? ntmLowFold(n, A) : null, rf = !clo && !off ? ((window.ntmRoleFold ? window.ntmRoleFold(n, A) : null) || lp) : null; n.rf = rf; n.lp = !!(lp && rf === lp);
+    // size limits (wingspan / ADG / weight, 2026-12-15): filtered with the reason when they can't touch this airplane (even a runway "closed to" one), flagged when they do
+    const sz = ntmSize(n), szf = sz && sz.hit === false && F.nev.sz && ntmSizeOnly(n.raw) ? sz : null; n.fx = sz && sz.hit === true ? sz.why : null; n.fxm = sz && sz.hit === null ? sz.why : null; n.rfs = szf ? szf.short : null;
+    const off = !clo && !szf && ntmNotMine(tg, F), lp = !clo && !off && !szf ? ntmLowFold(n, A) : null, rf = szf ? szf.why : !clo && !off ? ((window.ntmRoleFold ? window.ntmRoleFold(n, A) : null) || lp) : null; n.rf = rf; n.lp = !!(lp && rf === lp);
     (off || rf ? fold : show).push(n); });
   return { show, fold, F };
 }
-const ntfWhy = (L, A) => { const c = {}; L.forEach(n => n.rf ? (c["rf:" + n.rf] = (c["rf:" + n.rf] || 0) + 1) : ntmTags(n, A).forEach(k => c[k] = (c[k] || 0) + 1)); Object.keys(c).filter(k => k.startsWith("rf:")).forEach(k => { NTF_LAB[k] = NTF_LAB[k] || k.slice(3); }); return Object.entries(c).map(([k, v]) => `${NTF_LAB[k]} ${v}`).join(" · "); };
+const ntfWhy = (L, A) => { const c = {}; L.forEach(n => n.rf ? (k => c[k] = (c[k] || 0) + 1)("rf:" + (n.rfs ? n.rfs + " limit" : n.rf)) : ntmTags(n, A).forEach(k => c[k] = (c[k] || 0) + 1)); Object.keys(c).filter(k => k.startsWith("rf:")).forEach(k => { NTF_LAB[k] = NTF_LAB[k] || k.slice(3); }); return Object.entries(c).map(([k, v]) => `${NTF_LAB[k]} ${v}`).join(" · "); };
 let ntfLast = null; const ntfRedraw = () => { if (ntfLast && document.getElementById("ntv")) ntmView(...ntfLast); };
 
 // NOTAM table (Steven picked T2 + swipe categories, 2026-12-12): subject and condition split from the NOTAM text, the tool's own reading
@@ -4013,7 +4085,7 @@ function ntmView(NL, tz, ic, A) {
   const chip = n => { const on = act(n); if (W && atW(n) && !on) return [`During your ${wL}`, "eta"]; if (W && atW(n)) return [`Now${n.b ? " → " + f(n.b) : ""} · at your ${wL}`, "now"];
     if (on) return [n.perm || !n.b ? "Now · until further notice" : `Now → ${f(n.b)}`, "now"]; return [`From ${f(n.a)}${n.b ? " → " + f(n.b) : ""}`, "lat"]; };
   const FM = fmtOf("n"), nwT = n => n.isNew ? '<span class="ntnew">NEW</span>' : "";
-  const item = (n, o = {}) => { const [ct, cc] = chip(n); return `<div class="ntn2${n.rd ? " rd" : ""}" data-k="${esc(n.key)}" data-noswipe>${o.bare ? `<code class="ntrw">${ntTap(n.raw)}</code>` : `<div class="h">${FM === "pe" ? `<b>${esc(ntPlain(n))}${nwT(n)}</b>` : `<b class="ntrb"><code class="ntrw">${ntTap(n.raw)}</code>${nwT(n)}</b>`}<span class="wh ${cc}">${esc(ct)}</span></div>${FM === "dec" ? `<div class="ntpl">${esc(ntPlain(n))}</div>` : ""}`}`
+  const item = (n, o = {}) => { const [ct, cc] = chip(n); return `<div class="ntn2${n.rd ? " rd" : ""}" data-k="${esc(n.key)}" data-noswipe>${o.bare ? `<code class="ntrw">${ntTap(n.raw)}</code>` : `<div class="h">${FM === "pe" ? `<b>${esc(ntPlain(n))}${nwT(n)}</b>` : `<b class="ntrb"><code class="ntrw">${ntTap(n.raw)}</code>${nwT(n)}</b>`}<span class="wh ${cc}">${esc(ct)}</span></div>${n.fx ? `<div class="ntfx">${esc(n.fx)}</div>` : n.fxm ? `<div class="ntfx m">${esc(n.fxm)}</div>` : ""}${FM === "dec" ? `<div class="ntpl">${esc(ntPlain(n))}</div>` : ""}`}`
     + `<div class="na">${FM === "pe" && !o.bare ? `<details><summary>NOTAM text</summary><code>${ntTap(n.raw)}</code></details>` : ""}${n.hd ? `<button type="button" data-na="unhide">Show again</button>` : `<button type="button" data-na="${n.rd ? "unread" : "read"}">${n.rd ? "Mark unread" : "Mark read"}</button><button type="button" class="xt xti" data-na="nfm" aria-expanded="false">Not for me</button>`}${o.dg ? "" : `<button type="button" data-na="dgm">On diagram</button>`}${window.ntGoTile ? ntGoTile(n) : ""}</div><div class="nfm" hidden><button type="button" data-na="hide">Hide this NOTAM</button>${(tg => tg.length ? `<button type="button" data-na="ft:${tg.join(",")}">Always filter ${esc(tg.map(k => NTF_LAB[k]).join(" and "))} NOTAMs <span class="meta">(all airports)</span></button>` : "")(ntmTags(n, A).filter(k => !ntfOff(ntfGet(), k)))}<span class="meta"><span class="xpb">Experimental</span> Undo in Customize › NOTAMs</span></div></div>`; };
   const vis = N.filter(n => !n.hd), jets = vis.filter(n => n.imp === "jet"), main = vis.filter(n => n.imp !== "jet"), mine = N.filter(n => n.hd);
   const srt = L => L.slice().sort((a, b) => NTI[a.imp][2] - NTI[b.imp][2] || (atW(b) - atW(a)) || ((a.a || 0) - (b.a || 0)));
@@ -4070,7 +4142,7 @@ function ntmView(NL, tz, ic, A) {
 const NT_TCAT = [["all", "All"], ["rw", "Runways"], ["nv", "Approaches"], ["tw", "Taxiways"], ["lt", "Lights"], ["cr", "Cranes"], ["ot", "Other"]], NT_IMPL = { stop: ["Stop", "s"], lim: ["Limits", "l"], min: ["Other", "m"] };
 // Table view: one page per category, swipe sideways (1:1, commits at 25% or a flick, wraps), pill follows the finger, height held at the tallest page so nothing changes size while swiping
 // Folded chip in the Table view (Steven 2026-12-13, "just add folded here" on the category row): the same table, the fold reason in the first column
-const ntFoldShort = (n, A) => { const r = n.rf || ""; if (r) return /approach procedure/.test(r) ? "Approach" : /approach item/.test(r) ? "Wx good" : /STAR/.test(r) ? "STAR" : /SID|departure procedure/.test(r) ? "SID / ODP" : /crane or obstacle/.test(r) ? "Off climb-out" : /daylight/.test(r) ? "Daylight" : /away from the runways/.test(r) ? "Off paths" : /Not monitored/.test(r) ? "Not monitored" : /Non-standard/.test(r) ? "Low priority" : r.replace(/^[^:]*:\s*/, "");
+const ntFoldShort = (n, A) => { const r = n.rf || ""; if (r) return n.rfs ? n.rfs : /approach procedure/.test(r) ? "Approach" : /approach item/.test(r) ? "Wx good" : /STAR/.test(r) ? "STAR" : /SID|departure procedure/.test(r) ? "SID / ODP" : /crane or obstacle/.test(r) ? "Off climb-out" : /daylight/.test(r) ? "Daylight" : /away from the runways/.test(r) ? "Off paths" : /Not monitored/.test(r) ? "Not monitored" : /Non-standard/.test(r) ? "Low priority" : r.replace(/^[^:]*:\s*/, "");
   const F = ntfGet(), off = ntmTags(n, A).filter(k => ntfOff(F, k) || ntmEqOffK(k)); const t = off.length ? off.map(k => NTF_LAB[k] || k).join(", ") : "Settings"; return t[0].toUpperCase() + t.slice(1); };
 const ntFoldLong = (n, A) => n.rf || `Your NOTAM settings: ${ntFoldShort(n, A)}`;
 function ntTblWire(host, T, A) {
@@ -4089,7 +4161,7 @@ function ntTblWire(host, T, A) {
     const hd = nr ? `<tr>${th("i", "")}${th("s", "WHAT")}${th("e", "ENDS")}</tr>` : `<tr>${th("i", fd ? "FILTERED" : "IMPACT")}${th("s", "SUBJECT")}${th("", "CONDITION")}${th("", T.W ? "AT YOUR " + T.wL.toUpperCase() : "NOW")}${th("e", "ENDS")}</tr>`;
     const rows = L.map(n => { const [sj, cd] = ntSubj(n), im = NT_IMPL[n.imp] || NT_IMPL.min, e = eta(n), nw = n.isNew ? '<span class="ntnew">NEW</span>' : "", fs = fd ? esc(ntFoldShort(n, A)) : "";
       const r = nr ? `<td><i class="ntd ${fd ? "m" : im[1]}" title="${fd ? fs : im[0]}"></i></td><td>${fd ? `<span class="ntim m ntfr">${fs}</span> ` : ""}${crN[n.key] ? `<span class="crnum${crN[n.key].g.on ? " on" : ""}">${crN[n.key].n}</span>` : ""}<b>${tx(sj)}</b>${nw} · ${tx(cd)}${e[0] === "y" ? "" : ` <span class="ntet ${e[0]}">${e[1]}</span>`}</td><td class="nw">${esc(ends(n))}</td>`
-        : `<td>${fd ? `<span class="ntim m ntfr" title="${esc(ntFoldLong(n, A))}">${fs}</span>` : `<span class="ntim ${im[1]}">${im[0]}</span>`}</td><td>${crN[n.key] ? `<span class="crnum${crN[n.key].g.on ? " on" : ""}">${crN[n.key].n}</span>` : ""}<b>${tx(sj)}</b>${nw}</td><td>${tx(cd)}</td><td><span class="ntet ${e[0]}">${e[1]}</span></td><td class="nw">${esc(ends(n))}</td>`;
+        : `<td>${fd ? `<span class="ntim m ntfr" title="${esc(ntFoldLong(n, A))}">${fs}</span>` : `<span class="ntim ${im[1]}">${im[0]}</span>`}</td><td>${crN[n.key] ? `<span class="crnum${crN[n.key].g.on ? " on" : ""}">${crN[n.key].n}</span>` : ""}<b>${tx(sj)}</b>${nw}${n.fx ? `<span class="ntfxt" title="${esc(n.fx)}">AFFECTS YOU</span>` : ""}</td><td>${tx(cd)}</td><td><span class="ntet ${e[0]}">${e[1]}</span></td><td class="nw">${esc(ends(n))}</td>`;
       return `<tr class="ntr2${n.rd ? " rd" : ""}" data-r="${esc(n.key)}" tabindex="0" aria-expanded="false">${r}</tr><tr class="ntxr"><td colspan="${cs}"><div class="ntfo"><div>${fd ? `<div class="meta ntrf ntfrl">Filtered: ${esc(ntFoldLong(n, A))}</div>` : ""}${T.item(n)}</div></div></td></tr>`; }).join("");
     return `<div class="ntpg" data-i="${i}">${crq && crq.length ? crMap(crq, A) : ""}<table class="nttbl${nr ? " nr" : ""}">${hd}${rows}</table>${fd && L.length ? `<p class="meta ntfdn">Filtered out as not about your flight. Tap a row for the NOTAM and why it was filtered. <button type="button" class="ntfc" data-na="cfg">Change what's filtered ›</button></p>` : ""}${L.length ? "" : `<p class="meta ntemp">No ${C[i][1].toLowerCase()} NOTAMs${eo() ? ` in force at your ${esc(T.wL)}` : ""}.</p>`}</div>`; };
   ch.innerHTML = `<b class="ntpill"></b>` + C.map(([c, l], i) => `<button type="button" role="tab" data-ci="${i}">${l} <em></em></button>`).join(""); const pill = ch.querySelector(".ntpill"), CB = [...ch.querySelectorAll("button")];
@@ -4150,7 +4222,7 @@ function ntmDiagram(N, A, o = {}) {
   const X = lo => (lo * k - x0) * sc + 60, Y = la => (-la - y0) * sc + 35;
   // taxiways and ramps from OpenStreetMap when already loaded (map review, 2026-12-10): closed taxiways named in NOTAMs drawn dashed red
   let svg = ""; const osm = (typeof osmCache !== "undefined" && osmCache[lidOfA(A)]) || null, twT = N.filter(n => n.c === "tw").map(n => ({ n, t: n.raw.toUpperCase() }));
-  const twSub = t => { const m = /\bTWYS?\s+([A-Z0-9]+(?:\s*(?:,|AND)\s*[A-Z0-9]+)*)/.exec(t); return m ? m[1].split(/\s*(?:,|AND)\s*/) : []; }, twHit = ref => twT.filter(z => twSub(z.t).includes(ref) && /\bCLSD\b/.test(z.t));
+  const twSub = t => { const m = /\bTWYS?\s+([A-Z0-9]+(?:\s*(?:,|AND)\s*[A-Z0-9]+)*)/.exec(t); return m ? m[1].split(/\s*(?:,|AND)\s*/) : []; }, twHit = ref => twT.filter(z => twSub(z.t).includes(ref) && (/\bCLSD\b/.test(z.t) || z.n.fx));
   if (osm) { const pth = g => g.map((q, i) => `${i ? "L" : "M"}${X(q.lon).toFixed(1)} ${Y(q.lat).toFixed(1)}`).join("");
     osm.filter(e => e.tags.aeroway === "apron").forEach(e => svg += `<path d="${pth(e.geometry)}Z" fill="#e6eaee" stroke="#d3d9df" stroke-width=".6"/>`);
     osm.filter(e => /taxiway|taxilane/.test(e.tags.aeroway)).forEach(e => { const h = e.tags.ref ? twHit(e.tags.ref) : [];
@@ -4733,7 +4805,7 @@ async function txData(A) {
   const [DA, NL] = await Promise.all([datisGet(A).catch(() => null), ntmGet(A).catch(() => null)]);
   let L = [], srcs = [];
   if (DA && DA.L) { DA.L.forEach(x => { L = L.concat(txParse(x.t, "D-ATIS")); }); srcs.push(`D-ATIS ${DA.L[0].code || ""}${DA.L[0].at ? " " + String(DA.L[0].at.getUTCHours()).padStart(2, "0") + String(DA.L[0].at.getUTCMinutes()).padStart(2, "0") + "Z" : ""}`.trim()); }
-  if (NL) { NL.filter(n => n.c === "tw" || n.c === "rw").forEach(n => { L = L.concat(txParse(n.raw, "NOTAM")); }); srcs.push(`${NL.length} NOTAMs`); }
+  if (NL) { NL.filter(n => n.c === "tw" || n.c === "rw").forEach(n => { const sz = ntmSize(n); if (sz && sz.hit === false && ntmSizeOnly(n.raw)) return; L = L.concat(sz && sz.hit ? txParse(ntmSizeTx(n.raw), "NOTAM").map(c => ({ ...c, raw: String(n.body || n.raw).replace(/\s+/g, " ").trim(), fx: sz.why })) : txParse(n.raw, "NOTAM")); }); srcs.push(`${NL.length} NOTAMs`); }
   try { rcAtis(lid, L); } catch (e) {}
   const C = txMerge(L), v = { C, srcs, has: !!(DA && DA.L) || !!NL, osm: null, P: txProj(A) };
   try { v.osm = await loadOSM(A, lid); } catch (e) { v.osm = null; }
@@ -11299,7 +11371,7 @@ function pprClass(t, at, tz) { const u = t.toUpperCase(), why = [];
     return inW ? { c: "y", notice, why: `your time there is inside ${lbl}` } : { c: "n", why: `only ${lbl}` }; }
   if (PREF.kind && PREF.kind !== "jet" && /TURBOJET|\bJET\b|JET ACFT|BUSINESS JET/.test(u) && !/TRANSIENT|ALL ACFT|ALL AIRCRAFT|CLSD|CLOSED/.test(u)) return { c: "n", why: "jets only" };
   if (/TURBOJET|TURBINE|\bJET\b|JET ACFT|BUSINESS JET|TRANSIENT|ALL ACFT|ALL AIRCRAFT|AP CLSD|AD AP CLSD|CLSD EXC|CLOSED EXCEPT/.test(u)) return { c: "y", notice, why: /CLSD|CLOSED/.test(u) ? "the airport is closed except with permission" : /TRANSIENT/.test(u) ? "transient aircraft" : "turbine / jet aircraft" };
-  if (/FUEL|FUELING/.test(u)) return { c: "m", notice, why: "for fuel service at those hours" }; if (/WINGSPAN|WING SPAN/.test(u)) { const ws = u.match(/(?:WINGSPAN|WING SPAN)S?\s*(?:GTR THAN|GREATER THAN|OVER|OVR|MORE THAN|ABV|EXCEEDING)\s*(\d{2,3})\s*(?:FT|FEET|')/); const sp = PREF.span || pprSpan; if (ws && sp) return sp > +ws[1] ? { c: "y", notice, why: `your wingspan (${sp} ft) is over ${ws[1]} ft` } : { c: "n", why: `only wingspans over ${ws[1]} ft` }; return { c: "m", notice, why: "by wingspan; check yours" }; }
+  if (/FUEL|FUELING/.test(u)) return { c: "m", notice, why: "for fuel service at those hours" }; if (/WINGSPAN|WING SPAN/.test(u)) { const ws = u.match(/(?:WINGSPAN|WING SPAN)S?\s*(?:GTR THAN|GREATER THAN|OVER|OVR|MORE THAN|ABV|EXCEEDING)\s*(\d{2,3})\s*(?:FT|FEET|')/); const sp = ntmSpan(); if (ws && sp) return sp > +ws[1] ? { c: "y", notice, why: `your wingspan (${sp} ft) is over ${ws[1]} ft` } : { c: "n", why: `only wingspans over ${ws[1]} ft` }; return { c: "m", notice, why: "by wingspan; check yours" }; }
   return { c: "m", notice, why: /RY|RWY/.test(u) ? "depends on runway or operation" : "conditions not clear; read the remark" }; }
 // Seat / passenger thresholds (Steven 2026-12-15, KCEC "MORE THAN 30 PSGR SEATS"): compare with the profile's seats, else a typical count for the type.
 function pprSeatRule(u) { const W = "(?:PSGR|PAX|PASSENGER|PASS)?\\s*(?:SEATS?|SEATING|PSGRS?|PAX|PASSENGERS?)", m1 = u.match(new RegExp(`(?:MORE THAN|GREATER THAN|GTR THAN|OVER|OVR|EXCEEDING|ABV|ABOVE|IN EXCESS OF)\\s*(\\d{1,3})\\s*${W}`));
