@@ -2588,7 +2588,7 @@ function towerNow(tw, tz) {
 
 
 // ---- low temperature: NWS point forecast, overnight lows (live; needs the website version) ----
-function aptLL(A) { const e = A.r.flatMap(r => (r[14] || []).filter(x => x[1] != null && x[2] != null)); if (!e.length) return null; return [e.reduce((s, x) => s + x[1], 0) / e.length, e.reduce((s, x) => s + x[2], 0) / e.length]; }
+function aptLL(A) { const e = A.r.flatMap(r => (r[14] || []).filter(x => x[1] != null && x[2] != null)); if (!e.length) { const w = A.world && window.G5W && G5W.apts[A.icao]; return w && w.la != null ? [w.la, w.lo] : null; } return [e.reduce((s, x) => s + x[1], 0) / e.length, e.reduce((s, x) => s + x[2], 0) / e.length]; }
 const fToC = f => Math.round((f - 32) * 5 / 9);
 // °C first, °F after, everywhere (Steven 2026-12-11)
 var TCF = f => f == null || isNaN(f) ? "—" : `${fToC(f)}°C (${Math.round(f)}°F)`;
@@ -11871,7 +11871,9 @@ function rpStarOpts(P, lid, rw, at, from) { const S = (P && P.E) || {}, crs = at
       const st = pts.length ? pts[0][1] : null, off = st && crs != null ? rpAng(brgOf(at, st), crs) : null, so = st && crs != null ? ((brgOf(at, st) - crs + 540) % 360) - 180 : null;
       out.push({ p, t, pts, off, so, no, d: st ? rpNm(at, st) : 0 }); }); });
   return out.sort((a, b) => (!!a.no - !!b.no) || ((a.off ?? 999) - (b.off ?? 999))); }
-async function rpCompute() { const dl = lidOf(TR.dep || ""), al = lidOf(TR.dest || ""), DA0 = dl && D.apts[dl], AA = al && D.apts[al]; if (!DA0 || !AA) return null;
+async function rpCompute() { // foreign ends (Steven 2026-12-15, KFNL to MMSD): world.js airport, no procedures; the U.S. end still gets runway, SID/STAR and airways
+  const rpA = async q => { q = String(q || "").trim().toUpperCase(); if (!q) return [null, null]; const l = lidOf(q); if (l && D.apts[l]) return [l, D.apts[l]]; try { await needW(); const w = wOf(q); if (w) { const A = worldA(w); if (aptLL(A)) return [w, A]; } } catch (e) {} return [null, null]; };
+  const [dl, DA0] = await rpA(TR.dep), [al, AA] = await rpA(TR.dest); if (!DA0 || !AA) return null;
   const key = dl + ">" + al; if (!TR.rp || TR.rp.key !== key) { TR.rp = { key }; tripSave(); } const O = TR.rp;
   try { await needP(); } catch (e) {} const [pd, pa] = await Promise.all([ncPicks(DA0, dl, "dep"), ncPicks(AA, al, "arr")]);
   const from = aptLL(DA0), to = aptLL(AA), R = { dl, al, DA0, AA, pd, pa, why: {} };
@@ -12023,7 +12025,7 @@ function rlDraw(R) { if (R && typeof hasTrip === "function" && !hasTrip()) R = n
   el.classList.remove("rle"); try { window.bdMap && setTimeout(() => bdMap(), 0); } catch (x) {} el._R = R; const open = el._open, S = rlTxt(R), row = el.querySelector(".rlrow");
   if (open && el.querySelector(".rlp:not([hidden])")) { el.querySelectorAll("[data-rl]").forEach(b => { const x = S.find(z => z[0] === b.dataset.rl); if (x) b.textContent = x[1] || "—"; }); rlMapSync(el); return; }
   const mo = !!el._mo;
-  row.innerHTML = `<span class="rlk">ROUTE</span><span class="rltx">${S.filter(x => x[1] || x[0] === "sid" || x[0] === "star" || x[0] === "ap").map(([k, v]) => v ? `<button type="button" class="rls rl-${k}" data-rl="${k}" title="Change"${k === "en" ? ` data-sh="${esc(rlEnSh(v))}"` : ""}>${esc(v)}</button>` : `<button type="button" class="rls rl-${k} rl0" data-rl="${k}">+ ${({ sid: "SID", star: "STAR", ap: "approach" })[k]}</button>`).join(` <i class="rlsep" aria-hidden="true">›</i> `)}</span><button type="button" class="rldd" data-rldd aria-pressed="false" aria-label="Route options: edit, auto, other options, map"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="rlp" hidden></div>`; el.hidden = false; rlPlace(el);
+  row.innerHTML = `<span class="rlk">ROUTE</span><span class="rltx">${S.filter(x => x[1] || (x[0] === "sid" && !R.DA0.world) || ((x[0] === "star" || x[0] === "ap") && !R.AA.world)) /* no SID/STAR/approach data outside the U.S.: no empty "+ STAR" prompts there */.map(([k, v]) => v ? `<button type="button" class="rls rl-${k}" data-rl="${k}" title="Change"${k === "en" ? ` data-sh="${esc(rlEnSh(v))}"` : ""}>${esc(v)}</button>` : `<button type="button" class="rls rl-${k} rl0" data-rl="${k}">+ ${({ sid: "SID", star: "STAR", ap: "approach" })[k]}</button>`).join(` <i class="rlsep" aria-hidden="true">›</i> `)}</span><button type="button" class="rldd" data-rldd aria-pressed="false" aria-label="Route options: edit, auto, other options, map"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="rlp" hidden></div>`; el.hidden = false; rlPlace(el);
   if (mo) rlMapSync(el); }
 // the map under the route line: built on first open, rebuilt when the route itself changes, height eases open/closed
 function rlMapSync(el, anim) { const w = el.querySelector(".rlmw"), m = el.querySelector(".rlmap"), mo = !!el._mo;
