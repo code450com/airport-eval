@@ -1100,6 +1100,7 @@ table.fch td, table.fch th { white-space: nowrap; font-size: 0.8125rem; padding:
 .sugg button b { color: var(--navy); margin-right: 8px; } .sugg button span { color: var(--mute); font-size: 0.7812rem; }
 .wdc, .fgc { border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; background: #fff; } .wdc .ln1, .fgc .ln1 { font-size: 0.75rem; font-weight: 800; color: var(--navy); } .wdc .ln2, .fgc .ln2 { font-size: 0.6875rem; color: var(--mute); }
 .wdc .sv, .fgc .sv { font-size: 1rem; font-weight: 800; margin-top: 6px; color: var(--navy); } .wdc .tp, .fgc .tp { font-size: 0.6875rem; color: #33404c; margin-top: 2px; line-height: 1.25; }
+.wdc { min-width: 0; container-type: inline-size; } .wdc .wsv { font-size: min(0.9375rem, 27cqi); line-height: 1.15; overflow-wrap: normal; } .wdc .wsv span { display: inline-block; white-space: nowrap; } @media (max-width: 480px) { .wdc { padding: 8px 3px; } .wdc .wsv { font-size: min(0.875rem, 27cqi); } }
 .wdc.w1, .coldkey i.w1 { background: #fdf0e1; } .wdc.w2, .coldkey i.w2 { background: #f5e9e4; } .wdc.hgr { border: 2px solid #c0392b !important; }
 .wdc .pg { margin-top: 6px; background: #fff; color: #a3271d !important; border: 1.5px solid #c0392b; border-radius: 6px; font-size: 0.6562rem; font-weight: 800; line-height: 1.2; padding: 3px 4px; }
 .fgc.v1, .coldkey i.v1, .fgh.v1 { background: #e4eefa; } .fgc.v2, .coldkey i.v2, .fgh.v2 { background: #f6d5cf; } .fgc.v3, .coldkey i.v3, .fgh.v3 { background: #efc7e1; } .fgc.v3 { border: 2px solid #b0397f; }
@@ -2816,7 +2817,7 @@ function renderWind(DD, box, sum, cap) {
   const st = hit.length ? `<div class="sbn r"><span class="kl">NEXT ${days.length} DAYS · TRIGGER ${WTRIG} KT</span><span class="big">WIND ${WTRIG} KT OR MORE</span><span class="sub">${hit.map(x => `${esc(x.lbl)}: ${wl(x)}${x.win ? ", " + x.win : ""}`).join(" · ")}</span></div>`
     : mid.length ? `<div class="sbn a"><span class="kl">NEXT ${days.length} DAYS · TRIGGER ${WTRIG} KT</span><span class="big">GUSTY, UNDER ${WTRIG} KT</span><span class="sub">Peak ${wl(worst)}, ${esc(worst.lbl)}.</span></div>`
     : SB("g", `UNDER 25 KT ALL WEEK`, `Peak ${wl(worst)}, ${esc(worst.lbl)}.`);
-  const cards = days.map(x => `<div class="wdc w${x.lvl}${x.lvl === 2 ? " hgr" : ""}"><div class="ln1">${esc(wd(x))}</div><div class="ln2">${esc(x.lbl.split(",").slice(1).join(","))}</div><div class="sv" style="font-size:0.9375rem">${wl(x)}</div>${x.win ? `<div class="tp"><b>${WTRIG}+ kt ${x.win}</b></div>` : ""}${x.lvl === 2 ? `<div class="pg">Consider a hangar</div>` : ""}</div>`).join("");
+  const cards = days.map(x => `<div class="wdc w${x.lvl}${x.lvl === 2 ? " hgr" : ""}"><div class="ln1">${esc(wd(x))}</div><div class="ln2">${esc(x.lbl.split(",").slice(1).join(","))}</div><div class="sv wsv">${wl(x).replace(/^(.+?)(G\d+KT)$/, "<span>$1</span><span>$2</span>")}</div>${x.win ? `<div class="tp"><b>${WTRIG}+ kt ${x.win}</b></div>` : ""}${x.lvl === 2 ? `<div class="pg">Consider a hangar</div>` : ""}</div>`).join("");
   // hourly chart for the windiest day
   const H = worst.h, W = 760, Ht = 120, mx = Math.max(45, worst.top + 5), y = v => Ht - v / mx * Ht, bw = W / 24;
   let svg = `<svg viewBox="0 0 ${W + 44} ${Ht + 26}" width="100%" role="img" aria-label="Hourly wind, ${esc(worst.lbl)}"><g transform="translate(26,4)">`;
