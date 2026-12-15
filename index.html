@@ -8711,12 +8711,18 @@ const flP = fl => { const h = fl * 100; return h <= 36089 ? 1013.25 * Math.pow(1
 const isaT = fl => Math.max(-56.5, 15 - 1.98 * fl / 10);
 function bracket(p) { for (let i = 0; i < LEVELS.length - 1; i++) if (p <= LEVELS[i] && p >= LEVELS[i + 1]) return [LEVELS[i], LEVELS[i + 1]]; return p > 1000 ? [1000, 925] : [150, 100]; }
 const OMW = {};
+// Open-Meteo route calls go through the Cloudflare helper's shared 20-minute cache first (Steven 2026-12-15), then straight to Open-Meteo
+// if the helper doesn't answer or isn't redeployed yet (404 -> skip it for this visit). Returns parsed JSON or throws "open-meteo NNN".
+async function omFetch(u) { const q = u.split("?")[1] || "";
+  if (typeof HELPER_URL === "string" && HELPER_URL && !window.omNoHelper) { try { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000); const r = await fetch(HELPER_URL + "/om?q=" + encodeURIComponent(q), { signal: ac.signal }); clearTimeout(tm);
+      if (r.ok) return await r.json(); if (r.status === 404 || r.status === 400) window.omNoHelper = 1; } catch (e) {} }
+  const r = await fetch(u); if (!r.ok) throw new Error("open-meteo " + r.status); return r.json(); }
 async function windsAt(points, fl) { // points: [{c:[lat,lon], t:Date}]
   const [p1, p2] = bracket(flP(fl)), vars = [p1, p2].flatMap(p => [`wind_speed_${p}hPa`, `wind_direction_${p}hPa`, `temperature_${p}hPa`]).join(",");
   const key = points.map(p => p.c.map(v => v.toFixed(1)).join(",")).join(";") + "|" + fl; if (OMW[key] && Date.now() - OMW[key].at < 30 * 6e4) return OMW[key].v;
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${points.map(p => p.c[0].toFixed(2)).join(",")}&longitude=${points.map(p => p.c[1].toFixed(2)).join(",")}&hourly=${vars}&wind_speed_unit=kn&forecast_days=3&timezone=UTC`;
   // retry a busy or dropped Open-Meteo call before giving up (Steven 2026-12-15: winds sometimes never filled in)
-  let j = null, st = 0; for (let n = 0; n < 3 && !j; n++) { if (n) await new Promise(r => setTimeout(r, [0, 2000, 6000][n])); try { const r = await fetch(u); st = r.status; if (r.ok) j = await r.json(); else if (r.status < 429 && r.status !== 408) throw new Error("open-meteo " + r.status); } catch (e) { if (n === 2 || /open-meteo 4/.test(e.message)) throw e; } }
+  let j = null, st = 0; for (let n = 0; n < 3 && !j; n++) { if (n) await new Promise(r => setTimeout(r, [0, 2000, 6000][n])); try { j = await omFetch(u); } catch (e) { const c = +((String(e.message).match(/\d{3}/) || [])[0] || 0); st = c || st; if (n === 2 || (c && c < 429 && c !== 408)) throw e; } }
   if (!j) throw new Error("open-meteo " + (st || "")); if (!Array.isArray(j)) j = [j];
   const w = Math.log(flP(fl) / p1) / Math.log(p2 / p1);
   const v = points.map((p, i) => { const H = j[i] && j[i].hourly; if (!H) return null; const ts = H.time.map(s => Date.parse(s + "Z")); let k = ts.findIndex(t => t > +p.t) - 1; if (k < 0) k = 0;
@@ -9093,7 +9099,7 @@ async function routeProfile(R) { if (R.PF) return R.PF;
   const k = 18, P = [...Array(k).keys()].map(i => { const f = i / (k - 1), along = f * R.dist; return { f, along, c: rAt(R, Math.min(.999, Math.max(.001, f))), t: R.at(along) }; });
   const vars = PLV.flatMap(p => [`cloud_cover_${p}hPa`, `temperature_${p}hPa`, `geopotential_height_${p}hPa`]).concat(["freezing_level_height"]).join(",");
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${P.map(p => p.c[0].toFixed(2)).join(",")}&longitude=${P.map(p => p.c[1].toFixed(2)).join(",")}&hourly=${vars}&forecast_days=3&timezone=UTC`;
-  const r = await fetch(u); if (!r.ok) throw new Error("open-meteo " + r.status); let j = await r.json(); if (!Array.isArray(j)) j = [j];
+  let j = await omFetch(u); if (!Array.isArray(j)) j = [j];
   P.forEach((p, i) => { const H = j[i] && j[i].hourly; if (!H) return; const ts = H.time.map(s => Date.parse(s + "Z")); let x = ts.findIndex(t => t > +p.t) - 1; if (x < 0) x = 0;
     p.L = PLV.map(lv => ({ p: lv, z: (H[`geopotential_height_${lv}hPa`] || [])[x] * 3.28084, cc: (H[`cloud_cover_${lv}hPa`] || [])[x], t: (H[`temperature_${lv}hPa`] || [])[x] })).filter(q => isFinite(q.z));
     const fz = (H.freezing_level_height || [])[x]; p.fz = fz != null ? fz * 3.28084 : null; });
@@ -9180,7 +9186,7 @@ async function routeUA(R) { if (R.UA) return R.UA; if (R.UAp) return R.UAp;
     const k = 24, P = [...Array(k).keys()].map(i => { const f = i / (k - 1), along = f * R.dist, c = rAt(R, Math.min(.999, Math.max(.001, f))); return { f, along, c, crs: brgOf(rAt(R, Math.max(0, f - .02)), rAt(R, Math.min(1, f + .02))), t: R.at(along) }; });
     const vars = UAL.flatMap(p => [`temperature_${p}hPa`, `wind_speed_${p}hPa`, `wind_direction_${p}hPa`]).join(",");
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${P.map(p => p.c[0].toFixed(2)).join(",")}&longitude=${P.map(p => p.c[1].toFixed(2)).join(",")}&hourly=${vars}&wind_speed_unit=kn&forecast_days=7&timezone=UTC`;
-    const r = await fetch(u); if (!r.ok) throw new Error("open-meteo " + r.status); let j = await r.json(); if (!Array.isArray(j)) j = [j];
+    let j = await omFetch(u); if (!Array.isArray(j)) j = [j];
     const [TG, ...GG] = await Promise.all([uaTops(), ...P.map(p => uaGridAt(p.t))]);
     P.forEach((p, i) => { const H = j[i] && j[i].hourly; p.L = null; if (H) { const ts = H.time.map(s => Date.parse(s + "Z")); let x = 0; ts.forEach((v, n) => { if (Math.abs(v - +p.t) < Math.abs(ts[x] - +p.t)) x = n; });
         if (Math.abs(ts[x] - +p.t) <= 3 * 36e5) p.L = UAL.map((lv, n) => { const s = (H[`wind_speed_${lv}hPa`] || [])[x], d = (H[`wind_direction_${lv}hPa`] || [])[x], t = (H[`temperature_${lv}hPa`] || [])[x];
