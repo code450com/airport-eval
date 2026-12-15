@@ -48,17 +48,16 @@ html:not(.boot):not(.bootin) #bootsk { display: none; }
 .ldl { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; vertical-align: top; color: #6b7785; font-size: .8125rem; line-height: 1.2; white-space: nowrap; }
 /* K2 Morse lamp (Steven 2026-12-15): one flip tile keys the airport ident in Morse (dot = dit, bar = dah); script "ldmk" drives every .ldsp b */
 .ldsp { flex: none; display: inline-flex; }
-.ldsp b { position: relative; display: grid; place-items: center; width: 17px; height: 15px; border-radius: 3px; background: #e9edf2; overflow: hidden; perspective: 120px; }
+.ldsp b { position: relative; display: grid; place-items: center; width: 17px; height: 15px; border-radius: 3px; background: #e9edf2; overflow: hidden; contain: strict; isolation: isolate; }
 .ldsp b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(20,50,79,.12); }
-.ldsp b::before { content: ""; width: 4px; height: 4px; border-radius: 2px; background: #14324f; opacity: 0; transform: rotateX(-88deg); }
+.ldsp b::before { content: ""; width: 4px; height: 4px; border-radius: 2px; background: #14324f; opacity: 0; transform: scaleY(.1); transition: transform .06s ease-out, opacity .03s linear; }
 .ldsp b.h::before { width: 9px; height: 3px; border-radius: 1.5px; }
-.ldsp b.on::before { opacity: 1; transform: none; animation: ldfl .07s ease-out; }
-@keyframes ldfl { from { transform: rotateX(-88deg); } to { transform: none; } }
-html.nofl .ldsp b::before { transform: none; } html.nofl .ldsp b.on::before { animation: none; }
+.ldsp b.on::before { opacity: 1; transform: none; }
+html.nofl .ldsp b::before { transform: none; transition: none; }
 @keyframes ldsp { to { transform: rotate(360deg); } }
 i.dot.ld { border-color: #14324f; animation: ldpl 1s ease-in-out infinite; } @keyframes ldpl { 50% { background: #9fb6cc; } }
 .ldf { color: #8a2a1f; font-size: .8125rem; font-weight: 700; } .ldr { color: #14324f; text-decoration: underline; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .ldsp b::before, i.dot.ld { animation: none !important; } .ldsp b::before { opacity: 1; transform: none; } #ldbar, #ldbar svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ldsp b::before, i.dot.ld { animation: none !important; } .ldsp b::before { opacity: 1; transform: none; transition: none; } #ldbar, #ldbar svg { transition: none; } }
 /* Desktop arrows wherever a swipe works (Steven 2026-12-12, A1 style) */
 .swar{display:none}@media (hover:hover) and (pointer:fine){.swar{display:grid;place-items:center;position:absolute;z-index:6;top:50%;width:30px;height:30px;margin-top:-15px;border-radius:50%;cursor:pointer;color:var(--navy);border:1px solid rgba(20,50,79,.2);background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.82));box-shadow:0 3px 10px rgba(20,50,79,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease,background-color .15s,border-color .15s}.swar svg{width:13px;height:13px}.swar:hover{background:#fff;border-color:rgba(20,50,79,.42)}
 .swar.p{left:6px;transform:translateX(-4px)}.swar.n{right:6px;transform:translateX(4px)}
@@ -16114,7 +16113,7 @@ html body #tpw .tpbar label.tpxon>.tptg{opacity:0;transition:opacity .15s ease}
   const seq = x => { const q = []; [...x].forEach((c, n) => { [...M[c]].forEach((s, j) => { if (j) q.push(0); const v = s === "." ? 1 : 2; for (let k = 0; k < (v === 1 ? 1 : 3); k++) q.push(v); }); q.push(0, 0, 0); }); q.push(0, 0, 0, 0); return q; };
   const word = () => { const a = document.getElementById("apt"); let x = ((a && a.value) || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (!x || x.length > 4) x = "AE"; return x; };
   setInterval(() => { if (!T.length) { i = 0; last = -1; return; } const x = word(); if (x !== w) { w = x; Q = seq(x); i = 0; } const v = rm.matches ? 1 : Q[i % Q.length]; i++;
-    for (const t of T) { const b = t.firstElementChild; if (!b) continue; const st = b._mk; if (st === v) continue; b._mk = v; if (!v) b.className = ""; else if (st) b.className = v === 2 ? "on h" : "on"; else { b.className = ""; void b.offsetWidth; b.className = v === 2 ? "on h" : "on"; } } }, 100);
+    for (const t of T) { const b = t.firstElementChild; if (!b) continue; const st = b._mk; if (st === v) continue; b._mk = v; b.className = !v ? (st === 2 ? "h" : "") : v === 2 ? "on h" : "on"; } }, 100);
 })();
 </script>
 </body>
