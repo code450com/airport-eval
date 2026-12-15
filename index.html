@@ -16029,6 +16029,141 @@ html body .rlmn .rlmi:hover{background:#f3f5f8}html body .rlmn .rlmi.on{backgrou
 html:root body #tpw .tprl .rldd{display:grid!important;width:30px!important;height:30px!important;min-height:0!important;padding:0!important;align-self:center}
 </style>
 <style id="clrcss">.cfgr.clru{display:block;border:0;padding:0}.clrh{font-size:.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6876;margin:16px 0 6px}.clrs{margin-top:6px}.clrr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f4}.clrr span{display:grid;gap:2px;font-size:.8438rem}.clrr small{color:#6b7784;font-size:.75rem}.clrsm{min-height:38px;padding:6px 12px;flex:none}.clrlk{font:inherit;font-weight:700;color:var(--navy);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}.clrl{margin:4px 0 12px;padding-left:20px;font-size:.8125rem;line-height:1.5}.clrb{font:inherit;font-weight:800;font-size:.8438rem;color:#b3261e;background:#fff;border:1.5px solid #b3261e;border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}.clrb:hover{background:#fdf1f0}.clrgo{color:#fff;background:#b3261e}.clrgo:hover{background:#951f19}.clrno{color:var(--navy);border-color:#c3cbd3}.clrno:hover{background:#f7f9fb}.clrb:disabled{opacity:.45;cursor:default}.clrb:disabled:hover{background:#fff}.clrc{border:1.5px solid #e9b4b0;background:#fdf6f5;border-radius:10px;padding:10px 12px;animation:clrin .18s ease-out}.clrc p{margin:0 0 8px;font-size:.8125rem;line-height:1.45}.clrw{color:#7a1f18}.clrbr{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.clrm{margin-top:8px}@keyframes clrin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.clrc{animation:none}}</style>`);
+// ---- Sync my devices (Steven picked L5b email code, 2026-12-15) ----
+// Sign in once per device with an emailed 6-digit code (helper /s/start, /s/verify). After that My Trips (tbrTL, one item per trip),
+// the briefing schedule (tlSched), saved routes (savedRoutes), your own airplanes (acProfiles L, one item per airplane; fleet ones and
+// which airplane is picked stay per device) and the Watch List (watch) sync through the helper's D1 database. Customize settings don't sync.
+// How: a snapshot of what was last synced (synSnap = item -> hash) is compared with what's saved now; anything new, changed or gone is sent
+// with the time it was noticed, and the helper keeps the newest copy of each item. Runs on open, on return to the page, about 2 s after
+// any change to those keys (a localStorage hook) and every minute while open. localStorage: synK (device key), synE (email), synRev, synSnap, synAt.
+const SYN = { busy: false, again: false, t: 0, applying: false, step: "", msg: "", em: "", devs: null, wipe: false };
+const SYN_KEYS = ["tbrTL", "tlSched", "savedRoutes", "acProfiles", "watch"];
+const synK = () => { try { return localStorage.getItem("synK") || ""; } catch (e) { return ""; } };
+const synOn = () => !!synK() && hasHelper();
+const synH = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + "." + s.length; };
+const synJ = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
+const synDev = () => { const u = navigator.userAgent; return /iPad/.test(u) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Android/.test(u) ? (/Mobile/.test(u) ? "Android phone" : "Android tablet") : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows PC" : "Computer"; };
+async function synPost(path, b) { const r = await fetch(HELPER_URL + path, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(b) }); return r.json(); }
+function synCollect() { const o = {};
+  const A = synJ("tbrTL", {}); Object.keys(A).forEach(k => o["t:" + k] = JSON.stringify(A[k]));
+  const P = synJ("acProfiles", null); if (P && Array.isArray(P.L)) P.L.forEach(x => { if (x && x.id && x.fleet == null && !String(x.id).startsWith("d:")) o["p:" + x.id] = JSON.stringify(x); });
+  [["sched", "tlSched"], ["routes", "savedRoutes"], ["watch", "watch"]].forEach(([k, ls]) => { const v = localStorage.getItem(ls); if (v != null) o[k] = v; });
+  return o; }
+// write one item from the helper into this device's storage; returns a short label of what came in
+function synApply(it, first) { const k = it.k, v = it.del ? null : it.v;
+  if (k.startsWith("t:")) { const A = synJ("tbrTL", {}), id = k.slice(2); if (v == null) { if (!(id in A)) return ""; delete A[id]; } else { try { A[id] = JSON.parse(v); } catch (e) { return ""; } }
+    localStorage.setItem("tbrTL", JSON.stringify(A)); return "trip"; }
+  if (k.startsWith("p:")) { const id = k.slice(2), i = PROF.L.findIndex(x => x.id === id); let P = null; if (v != null) { try { P = JSON.parse(v); } catch (e) { return ""; } if (!P || !P.p) return ""; P.id = id; }
+    if (P && i >= 0 && first && JSON.stringify(PROF.L[i]) !== v) { const L = PROF.L[i]; L.id = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); if (PROF.cur === id) PROF.cur = L.id; PROF.L.push(P); } // both devices had their own profile under the same id: keep both
+    else if (P && i >= 0) PROF.L[i] = P; else if (P) PROF.L.push(P);
+    else { if (i < 0) return ""; if (PROF.L.filter(x => x.fleet == null).length < 2) return ""; PROF.L.splice(i, 1); if (PROF.cur === id) { PROF.cur = PROF.L[0].id; } }
+    profPut(PROF); if (PROF.cur === id || !PROF.L.some(x => x.id === PROF.cur)) { profBusy = true; profLoad(PROF.L.some(x => x.id === PROF.cur) ? PROF.cur : PROF.L[0].id); } return "airplane"; }
+  const ls = { sched: "tlSched", routes: "savedRoutes", watch: "watch" }[k]; if (!ls) return "";
+  if (first && v != null && k === "routes") { let R, L; try { R = JSON.parse(v); } catch (e) { R = []; } L = synJ("savedRoutes", []); const id = r => [r.dep, r.dest, r.alt, r.alt2].join("|"), have = new Set(R.map(id));
+    localStorage.setItem(ls, JSON.stringify(R.concat(L.filter(r => !have.has(id(r)))).slice(0, 30))); return "routes"; }
+  if (first && v != null && k === "watch") { let W; try { W = JSON.parse(v); } catch (e) { return ""; } const L0 = synJ("watch", {}).L || []; W.L = [...new Set([...(W.L || []), ...L0])]; localStorage.setItem(ls, JSON.stringify(W)); return "watch"; }
+  if (v == null) localStorage.removeItem(ls); else localStorage.setItem(ls, v); return k; }
+async function synRun(quiet) { if (!synOn()) return; if (SYN.busy) { SYN.again = true; return; } SYN.busy = true; clearTimeout(SYN.t);
+  try { let rev = +(localStorage.getItem("synRev") || 0), first = !localStorage.getItem("synSnap"), snap = synJ("synSnap", {}), got = { trip: 0, airplane: 0, other: 0 }, by = "", loops = 0;
+    if (first) { // pull everything first, merge, then send what's only here
+      SYN.applying = true; try { for (;;) { const r = await synPost("/s/sync", { k: synK(), since: rev, items: [] }); if (r.out) return synGone(); if (r.err) throw new Error(r.err);
+        r.items.forEach(it => { synApply(it, true); snap[it.k] = it.del ? undefined : synH(it.v); }); rev = r.rev; if (!r.more || ++loops > 20) break; } } finally { SYN.applying = false; }
+      Object.keys(snap).forEach(k => snap[k] === undefined && delete snap[k]);
+      // anything merged differently than the helper's copy (routes, Watch List, a renamed airplane) counts as a change below
+    }
+    const cur = synCollect(), now = Date.now(), out = [], sent = {};
+    Object.keys(cur).forEach(k => { const h = synH(cur[k]); if (snap[k] !== h) { out.push({ k, v: cur[k], upd: now }); sent[k] = h; } });
+    Object.keys(snap).forEach(k => { if (!(k in cur)) { out.push({ k, del: 1, upd: now }); sent[k] = null; } });
+    loops = 0; let items = out;
+    for (;;) { const r = await synPost("/s/sync", { k: synK(), since: rev, items }); if (r.out) return synGone(); if (r.err) throw new Error(r.err); items = [];
+      Object.entries(sent).forEach(([k, h]) => { if (h == null) delete snap[k]; else snap[k] = h; });
+      SYN.applying = true; try { r.items.forEach(it => { const h = it.del ? null : synH(it.v), mine = sent[it.k] !== undefined && sent[it.k] === h;
+          if (mine || (it.del ? !(it.k in snap) && !(it.k in cur) : snap[it.k] === h && cur[it.k] != null && synH(cur[it.k]) === h)) { if (h == null) delete snap[it.k]; else snap[it.k] = h; return; }
+          const what = synApply(it, false); if (h == null) delete snap[it.k]; else snap[it.k] = h; if (what === "trip") got.trip++; else if (what === "airplane") got.airplane++; else if (what) got.other++; if (what && it.by) by = it.by; }); } finally { SYN.applying = false; }
+      if (r.email) { SYN.em = r.email; localStorage.setItem("synE", r.email); } rev = r.rev; if (!r.more || ++loops > 20) break; }
+    localStorage.setItem("synSnap", JSON.stringify(snap)); localStorage.setItem("synRev", String(rev)); localStorage.setItem("synAt", String(Date.now())); SYN.msg = "";
+    const n = got.trip + got.airplane + got.other;
+    if (n) { try { tlTripsDraw(); } catch (e) {} try { if (document.getElementById("wlin")) wlDraw(true); } catch (e) {} try { profChipDraw(); } catch (e) {} try { if (window.PUREADY) puSyncSoon(); } catch (e) {} try { wlBtnUpd(); } catch (e) {} try { bdgSoon(); } catch (e) {}
+      if (!quiet || got.trip) { const L = [got.trip && `${got.trip} trip${got.trip > 1 ? "s" : ""}`, got.airplane && `${got.airplane} airplane${got.airplane > 1 ? "s" : ""}`, got.other && "lists"].filter(Boolean); alertLite(`Synced: ${L.join(", ")} from ${by || "your other device"}`); } }
+  } catch (e) { SYN.msg = navigator.onLine === false ? "Offline: changes will sync when you're back online." : "Couldn't reach the helper. It will try again."; }
+  finally { SYN.busy = false; synDraw(); if (SYN.again) { SYN.again = false; synSoon(800); } } }
+function synGone() { ["synK", "synSnap", "synRev", "synAt"].forEach(k => localStorage.removeItem(k)); SYN.busy = false; SYN.applying = false; SYN.step = ""; SYN.msg = "This device was signed out of sync. Sign in again to keep syncing."; synDraw(); }
+window.synRun = synRun;
+const synSoon = ms => { if (!synOn()) return; clearTimeout(SYN.t); SYN.t = setTimeout(() => synRun(true), ms || 2000); };
+// notice saves to the synced keys without touching every place that writes them
+{ const set0 = Storage.prototype.setItem, rem0 = Storage.prototype.removeItem;
+  Storage.prototype.setItem = function (k, v) { set0.call(this, k, v); if (this === window.localStorage && !SYN.applying && SYN_KEYS.includes(k)) synSoon(); };
+  Storage.prototype.removeItem = function (k) { rem0.call(this, k); if (this === window.localStorage && !SYN.applying && SYN_KEYS.includes(k)) synSoon(); }; }
+setTimeout(() => synRun(true), 1800);
+setInterval(() => { if (document.visibilityState === "visible") synRun(true); }, 6e4);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") synRun(true); else if (SYN.t && synOn()) { clearTimeout(SYN.t); synRun(true); } });
+// Customize › Sync my devices
+const synAgo = t => { const m = Math.round((Date.now() - t) / 6e4); return !t ? "not yet" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+function synHtml() { const on = synOn(), E = esc(localStorage.getItem("synE") || ""), at = +(localStorage.getItem("synAt") || 0), m = SYN.msg ? `<div class="meta synm" role="status">${esc(SYN.msg)}</div>` : "";
+  const what = `<ul class="synl"><li>My Trips and their briefings</li><li>Your briefing schedule</li><li>Saved routes</li><li>Your airplanes (not which one is picked)</li><li>Watch List airports and triggers</li></ul><div class="meta">Customize settings stay per device, so iPhone and iPad can show different tiles. Briefing alerts are turned on per device.</div>`;
+  if (!hasHelper()) return `<div class="meta">Sync needs the site's helper.</div>`;
+  if (on) return `<div class="syncard" title="sync, sign in, log in, account, email, iPad, iPhone, devices, sign out, log out">`
+    + `<div class="synst"><span class="syndot" aria-hidden="true"></span><span><b>Signed in</b><small class="synem">${E}</small><small>Synced ${synAgo(at)}</small></span><button type="button" class="clrb clrno clrsm" data-syn="now"${SYN.busy ? " disabled" : ""}>${SYN.busy ? "Syncing…" : "Sync now"}</button></div>${m}`
+    + `<div class="clrh">DEVICES</div><div class="syndv">${SYN.devs ? SYN.devs.map(d => `<div class="clrr"><span><b>${d.me ? "This " + esc(d.name) : esc(d.name)}</b><small>${d.me ? "this device" : "last synced " + synAgo(d.seen)}</small></span>${d.me ? "" : `<button type="button" class="clrb clrsm" data-syn="kick" data-dev="${esc(d.id)}">Sign out</button>`}</div>`).join("") : `<div class="meta">Loading…</div>`}</div>`
+    + `<div class="meta">To add a device, open Airport Eval there, go to Customize › Sync my devices and sign in with the same email.</div>`
+    + `<div class="clrh">WHAT SYNCS</div>${what}`
+    + `<div class="clrbr synact"><button type="button" class="clrb clrno" data-syn="out">Sign out on this device</button><button type="button" class="clrb" data-syn="wipe">Delete my synced copy</button></div>`
+    + (SYN.wipe ? `<div class="clrc"><p><b>Delete your account and the synced copy?</b> Every device is signed out. Trips already on each device stay there.</p><div class="clrbr"><button type="button" class="clrb clrgo" data-syn="wipego">Delete</button><button type="button" class="clrb clrno" data-syn="wipeno">Cancel</button></div></div>` : "")
+    + `<div class="meta synpv">Your synced copy is kept in this site's helper database (Cloudflare), readable only by the site owner. Sign-in codes and device keys are stored scrambled.</div></div>`;
+  const code = SYN.step === "code";
+  return `<div class="syncard" title="sync, sign in, log in, account, email, iPad, iPhone, devices">`
+    + `<div class="meta">Enter a trip on your iPhone and see it on your iPad. Sign in with your email on each device: we email you a 6-digit code, no password.</div>`
+    + (code ? `<div class="synf"><label class="synlb" for="synCode">Code sent to <b>${esc(SYN.em)}</b></label><div class="synrow"><input id="synCode" class="synin syncd" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="6-digit code"><button type="button" class="dsbtn" data-syn="verify">Sign in</button></div>`
+        + `<div class="synrow2"><button type="button" class="clrlk" data-syn="resend">Send a new code</button><button type="button" class="clrlk" data-syn="back">Use another email</button></div><div class="meta">Not there? Check junk mail. The code works for 10 minutes.</div></div>`
+      : `<div class="synf"><label class="synlb" for="synEm">Email</label><div class="synrow"><input id="synEm" class="synin" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com" value="${esc(SYN.em || localStorage.getItem("synE") || "")}"><button type="button" class="dsbtn" data-syn="send">Email me a code</button></div></div>`)
+    + m + `<div class="clrh">WHAT SYNCS</div>${what}<div class="meta synpv">Your email is used only to send sign-in codes. Your synced copy is kept in this site's helper database (Cloudflare), readable only by the site owner.</div></div>`; }
+function synDraw() { const S = document.querySelector('#cfgP [data-cfg="syn"] .synbox'); if (S) { const f = document.activeElement && document.activeElement.id; S.innerHTML = synHtml(); if (f) { const e = document.getElementById(f); if (e) e.focus(); } }
+  document.querySelectorAll('#cfgP [data-sum="syn"]').forEach(e => e.textContent = synSum()); const ft = document.querySelector("#wlseq .synft"); if (ft) ft.outerHTML = synFoot(); }
+const synSum = () => synOn() ? `On · ${localStorage.getItem("synE") || ""}` : "Off · sign in to sync iPhone and iPad";
+async function synDevs() { if (!synOn()) return; try { const r = await synPost("/s/devs", { k: synK() }); if (r.out) return synGone(); if (r.devs) { SYN.devs = r.devs; synDraw(); } } catch (e) {} }
+async function synAct(a, b) { const busy = on => { const S = document.querySelector('#cfgP [data-cfg="syn"] .synbox'); if (S) S.querySelectorAll("button,input").forEach(x => x.disabled = on); };
+  try {
+    if (a === "send" || a === "resend") { const em = a === "send" ? (document.getElementById("synEm") || {}).value || "" : SYN.em; if (!/^\S+@\S+\.\S+$/.test(em.trim())) { SYN.msg = "Type your email address."; return synDraw(); }
+      busy(true); SYN.msg = "Sending…"; const r = await synPost("/s/start", { email: em.trim() }); busy(false);
+      if (r.notConfigured) { SYN.msg = "Email sign-in isn't switched on in the site's helper yet."; return synDraw(); } if (r.err) { SYN.msg = r.err; return synDraw(); }
+      SYN.em = em.trim().toLowerCase(); SYN.step = "code"; SYN.msg = a === "resend" ? "New code sent. Use the newest email." : ""; synDraw(); const c = document.getElementById("synCode"); if (c) c.focus(); return; }
+    if (a === "verify") { const c = ((document.getElementById("synCode") || {}).value || "").replace(/\D/g, ""); if (c.length !== 6) { SYN.msg = "Type the 6-digit code from the email."; return synDraw(); }
+      busy(true); const r = await synPost("/s/verify", { email: SYN.em, code: c, name: synDev() }); busy(false); if (r.err || !r.k) { SYN.msg = r.err || "Couldn't sign in. Try again."; return synDraw(); }
+      ["synSnap", "synRev", "synAt"].forEach(k => localStorage.removeItem(k)); localStorage.setItem("synK", r.k); localStorage.setItem("synE", r.email); SYN.step = ""; SYN.msg = ""; SYN.devs = null;
+      synDraw(); await synRun(false); synDevs(); alertLite("Signed in. Trips will sync on this device."); return; }
+    if (a === "back") { SYN.step = ""; SYN.msg = ""; return synDraw(); }
+    if (a === "now") { await synRun(false); synDevs(); return; }
+    if (a === "kick") { busy(true); await synPost("/s/out", { k: synK(), dev: b.dataset.dev }); SYN.devs = null; synDraw(); synDevs(); return; }
+    if (a === "out") { busy(true); try { await synRun(true); await synPost("/s/out", { k: synK() }); } catch (e) {} ["synK", "synSnap", "synRev", "synAt"].forEach(k => localStorage.removeItem(k)); SYN.devs = null; SYN.msg = "Signed out on this device. Its trips stay here."; return synDraw(); }
+    if (a === "wipe") { SYN.wipe = true; return synDraw(); } if (a === "wipeno") { SYN.wipe = false; return synDraw(); }
+    if (a === "wipego") { busy(true); const r = await synPost("/s/wipe", { k: synK() }); SYN.wipe = false; if (r.err && !r.out) { SYN.msg = r.err; return synDraw(); }
+      ["synK", "synSnap", "synRev", "synAt", "synE"].forEach(k => localStorage.removeItem(k)); SYN.devs = null; SYN.em = ""; SYN.msg = "Your synced copy and account were deleted. Trips on this device stay here."; return synDraw(); }
+  } catch (e) { busy(false); SYN.msg = "Couldn't reach the helper. Check your connection and try again."; synDraw(); } }
+CFG_SECTIONS.push({ id: "syn", title: "Sync my devices", grp: "you",
+  html: () => `<div class="cfgr synbox">${synHtml()}</div>`,
+  wire: P => { if (!P) return; SYN.wipe = false; if (synOn()) synDevs();
+    P.addEventListener("click", e => { const b = e.target.closest("[data-syn]"); if (b && !b.disabled) synAct(b.dataset.syn, b); });
+    P.addEventListener("keydown", e => { if (e.key !== "Enter") return; if (e.target.id === "synEm") { e.preventDefault(); synAct("send"); } else if (e.target.id === "synCode") { e.preventDefault(); synAct("verify"); } });
+    P.addEventListener("input", e => { if (e.target.id === "synCode" && e.target.value.replace(/\D/g, "").length === 6) synAct("verify"); }); } });
+CFG_ROW.syn = ["Sync my devices", "M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.5-1A4.5 4.5 0 0 0 7 18zM10 12l2-2 2 2M12 10v5"];
+{ const i = CFG_ORDER.indexOf("dsp"); if (!CFG_ORDER.includes("syn")) CFG_ORDER.splice(i < 0 ? CFG_ORDER.length : i, 0, "syn"); }
+{ const s0 = window.cfgSumAir; window.cfgSumAir = id => id === "syn" ? synSum() : s0 ? s0(id) : null; }
+// a line at the bottom of My Trips
+function synFoot() { if (!hasHelper()) return ""; const on = synOn();
+  return `<div class="synft meta"><span class="syndot${on ? "" : " off"}" aria-hidden="true"></span>${on ? `Synced ${synAgo(+(localStorage.getItem("synAt") || 0))}` : "On your iPad or iPhone too?"} <button type="button" class="dslink" data-synft>${on ? "Sync settings" : "Sign in to sync"}</button></div>`; }
+{ const f0 = window.DSPFOOT; window.DSPFOOT = () => synFoot() + (f0 ? f0() : ""); }
+document.addEventListener("click", e => { if (e.target.closest("[data-synft]")) { e.preventDefault(); cfgOpen("syn"); } });
+// sign this device out of sync before Clear my data, and keep the sync key out of backups
+CLR_SKIP.push("synK", "synSnap", "synRev", "synAt");
+{ const c0 = clrAll; clrAll = async function () { try { if (synOn()) await Promise.race([synPost("/s/out", { k: synK() }), new Promise(r => setTimeout(r, 4000))]); } catch (e) {} return c0.apply(this, arguments); }; }
+document.head.insertAdjacentHTML("beforeend", `<style id="syncss">.cfgr.synbox{display:block;border:0;padding:0}.syncard{display:grid;gap:8px}.synf{display:grid;gap:6px;margin-top:4px}.synlb{font-size:.8125rem;font-weight:700;color:#33414d}
+.synrow{display:flex;gap:8px;flex-wrap:wrap}.synin{flex:1 1 200px;min-width:0;border:1.5px solid #c3cbd3;border-radius:10px;padding:9px 11px;font:inherit;font-size:16px;color:var(--navy);background:#fff;min-height:44px;box-sizing:border-box}
+.synin:focus{outline:2px solid #1f5fa8;outline-offset:1px}.syncd{font:800 22px/1 ui-monospace,Menlo,monospace;letter-spacing:.3em;text-align:center;flex:0 1 190px}.synrow .dsbtn{min-height:44px;padding:0 16px}
+.synrow2{display:flex;gap:16px;flex-wrap:wrap;font-size:.8125rem}.synm{background:#f4f7fb;border:1px solid #dbe3ec;border-radius:10px;padding:7px 10px;color:#33414d}
+.synst{display:flex;align-items:center;gap:10px}.synst>span:nth-child(2){display:grid;gap:1px;flex:1;min-width:0;font-size:.875rem;overflow-wrap:anywhere}.synst{align-items:flex-start}.synst .syndot{margin-top:5px}.synst small{color:#6b7784;font-size:.75rem}.synst .synem{color:#33414d;font-size:.8125rem;font-weight:600}
+.syndot{width:10px;height:10px;border-radius:50%;background:#1f8a4c;flex:none;display:inline-block;box-shadow:0 0 0 3px #e3f3e9}.syndot.off{background:#aab4bf;box-shadow:0 0 0 3px #eef1f4}
+.synl{margin:0 0 2px;padding-left:20px;font-size:.8125rem;line-height:1.5}.synact{margin-top:6px}.synpv{font-size:.75rem}.syndv .clrr:last-child{border-bottom:0}
+.synft{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:12px 2px 2px;font-size:.8125rem}</style>`);
 
 inp("tbr").addEventListener("click", e => { const b = e.target.closest("button, .tlml"); const el = inp("tbr"); if (!b) return;
   if (b.dataset.tb) { e.preventDefault(); if (b.dataset.tb === "print") { tripBrief(); return; } if (b.dataset.tb === "hide") { try { localStorage.setItem("tbrHide", "1"); } catch (x) {} tbrShow(); tabsDraw(); return; }
