@@ -17443,6 +17443,12 @@ html.nofl body #tpw #tp-clr .clt{gap:0}html.nofl body #tpw #tp-clr .clt>b{backgr
     const fire = () => { busy = false; ok = true; try { b.click(); } finally { ok = false; } const st = document.getElementById("tp-stub"); if (st) st.querySelectorAll("[data-clw]").forEach(el => { el.style.transition = el.style.opacity = el.style.transform = ""; el.removeAttribute("data-clw"); }); if (st && st.animate) [...st.children].forEach(c => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: "ease-out" })); };
     const tick = () => { x.classList.remove("f"); void x.offsetWidth; x.classList.add("f"); if (++n < 2) setTimeout(tick, 90); }; tick();
     clWipe(fire); }, true); });
+// Reverse trip ⇄ = round flip tile like the ✕ (Steven 2026-12-15): tap flaps it twice, then the trip swaps and the board names flip to the new airports
+document.querySelectorAll("#tpw .tpsw3").forEach(b => { const svg = b.innerHTML; b.innerHTML = `<b class="swt" aria-hidden="true">${svg}</b>`; let ok = false, busy = false;
+  b.addEventListener("click", e => { if (ok) return; if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("nofl")) return;
+    e.stopImmediatePropagation(); e.preventDefault(); if (busy) return; busy = true; const x = b.querySelector(".swt"); let n = 0;
+    const tick = () => { x.classList.remove("f"); void x.offsetWidth; x.classList.add("f"); if (++n < 2) { setTimeout(tick, 90); return; }
+      setTimeout(() => { busy = false; ok = true; try { b.click(); } finally { ok = false; } }, 100); }; tick(); }, true); });
 // Clear wipes the boarding-pass stub row by row from the bottom up before the trip clears (Steven 2026-12-15): map fades first, then each row's tiles flap blank right to left and its labels fade
 function clWipe(done) { const st = document.getElementById("tp-stub"); const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   if (!st || !vis(st) || !st.querySelector(".tqt")) { setTimeout(done, 200); return; }
@@ -17468,6 +17474,14 @@ html.nofl:root body #tpw #tp-clr .clt.clx>b,html.nofl:root body #tpw #tp-clr0 .c
 html:root body #tpw .tqpass>#tp-opt #tp-clr{padding:0!important}
 @media (min-width:601px){html:root body #tpw #tp-clr .clt.clx>b{width:34px;height:34px}}
 @keyframes clwf{50%{transform:rotateX(-88deg)}}html:root body #tp-stub .tqt.clw>span{animation:clwf .08s linear}html:root body #tp-stub .tqt{perspective:200px}
+html:root body #tpw .tqpass .tpsw3{background:none!important;transform:none!important;perspective:200px}
+html:root body #tpw .tqpass .tpsw3 .swt{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#e9edf2;color:#14324f;overflow:hidden;transition:background .15s}
+html:root body #tpw .tqpass .tpsw3 .swt::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(20,50,79,.12)}
+html:root body #tpw.tpsw-on .tqpass .tpsw3:hover .swt{background:#dfe5ec}html:root body #tpw.tpsw-on .tqpass .tpsw3:active .swt{background:#d5dde6}
+html:root body #tpw .tqpass .tpsw3 .swt.f{animation:clwf .08s linear}
+html.nofl:root body #tpw .tqpass .tpsw3 .swt::after{display:none}
+@media (prefers-reduced-motion:reduce){html:root body #tpw .tqpass .tpsw3 .swt.f{animation:none}}
+html:root body #tpw #tp-clr .clt.clx>b.f,html:root body #tp-clr0 .clt.clx>b.f{animation:clwf .08s linear}
 </style>
 <style>/* E2 blank board (Steven 2026-12-14) */ html body #tpw .tqstub .tqhint{font-size:.75rem;font-weight:600;color:#8592a0;margin-top:10px} html body #tpw .tqstub .tq0 .tqt{color:transparent} @media (min-width:601px) and (max-width:900px){html:root body #tpw .tqpass>#tp-opt .tpnw input{width:66px!important} html body #tpw #tp-clr .clt{gap:1.5px} html body #tpw #tp-clr .clt>b{width:14px;height:21px;font-size:.75rem;border-radius:3px} html:root body #tpw .tqpass>#tp-opt #tp-clr{padding:0 2px!important}}</style>
 <style id="tpxcss">
