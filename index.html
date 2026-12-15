@@ -5019,15 +5019,35 @@ window.fwRefresh = () => { const q = apt.value.trim().toUpperCase(), lid = lidOf
   [["taf", loadTaf], ["fc", loadFc]].forEach(([k, f]) => { if (tileOff(k)) return; f(A, true).then(v => { if (tok === ansTok && v) setAns(k, v); }).catch(() => {}); if (openK === k) f(A).catch(() => {}); }); };
 const WXL = [["met", loadMet], ["hsp", loadHsp], ["rcc", loadRcc], ["tpt", loadPattern], ["txc", loadTxc], ["calc", loadCalc], ["tim", loadTime], ["nas", loadNas], ["taf", loadTaf], ["ntm", loadNtm], ["trf", loadTrf], ["low", loadLow], ["tsm", loadTs], ["snw", loadSnow], ["frs", loadFrost], ["wnd", loadWind], ["fog", loadFog], ["spr", loadSpr], ["fc", loadFc], ["alm", loadAltm], ["dna", loadDensAlt], ["dei", loadDeice], ["wsh", loadShear], ["wal", loadAlerts], ["tfr", loadTfr], ["pir", loadPirep]];
 
+// ================= one airport finder for the typed boxes (Steven 2026-12-15: "MANILA" offered only KMXA / 40U, never RPLL) =================
+// Codes first (ICAO, FAA LID, IATA, U.S. and world), then names and cities (U.S. + world.js, OurAirports "c" = municipality, country name too),
+// each word must start a word in the name/city/state/country. Among name hits the bigger airport wins: longest runway, IATA code,
+// "International", control tower, so Manila Ninoy Aquino ranks ahead of small U.S. strips that share the city name.
+let CNTN = null;
+const cntName = cc => { try { if (!CNTN) CNTN = new Intl.DisplayNames(["en"], { type: "region" }); return CNTN.of(cc) || cc; } catch (e) { return cc; } };
+const afWords = s => " " + String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim() + " ";
+function aptFind(q, max, usOnly) { q = String(q || "").trim().toUpperCase(); const tk = q.split(/[^A-Z0-9]+/).filter(Boolean); if (!tk.length) return [];
+  const one = tk.length === 1 ? tk[0] : null, hits = [], seen = new Set();
+  const txt = hay => tk.every(t => hay.includes(" " + t)), big = (lr, iata, intl, twr) => (lr || 0) / 1000 + (iata ? 3 : 0) + (intl ? 3 : 0) + (twr ? 2 : 0);
+  const push = (id, n, w, r, z) => { if (seen.has(id)) return; seen.add(id); hits.push({ id, n, w, r, z }); };
+  for (const [l, a] of Object.entries(D.apts)) { const id = a.i || l, codes = [a.i, l].filter(Boolean);
+    let r = -1; if (one && codes.includes(one)) r = 0; else if (one && one.length >= 3 && codes.some(c => c.startsWith(one))) r = 2;
+    const hay = afWords(`${a.n} ${a.c} ${a.s}`); if (r < 0 && txt(hay)) r = 3; if (r < 0) continue;
+    const lr = Math.max(0, ...(a.r || []).map(x => +x[1] || 0)); push(id, a.n, `${a.c}, ${a.s}`, r, big(lr, false, /\bINTL\b|INTERNATIONAL/.test(a.n), a.tw === "ATCT") + (a.i ? 1 : 0)); }
+  const G = !usOnly && window.G5W; if (G) for (const [k, a] of Object.entries(G.apts)) { const codes = [k, a.i].filter(Boolean), cn = cntName(a.s);
+    let r = -1; if (one && codes.includes(one)) r = 0; else if (one && one.length >= 3 && codes.some(c => c.startsWith(one))) r = 2;
+    const hay = afWords(`${a.n} ${a.c || ""} ${a.s} ${cn}`); if (r < 0 && txt(hay)) r = 3; if (r < 0) continue;
+    const lr = Math.max(0, ...(a.r || []).map(x => +x[1] || 0)); push(k, a.n, [a.c, cn].filter(Boolean).join(", "), r, big(lr, a.i, /INTERNATIONAL|\bINTL\b/i.test(a.n), false)); }
+  hits.sort((x, y) => x.r - y.r || y.z - x.z || String(x.n).localeCompare(String(y.n)));
+  return max ? hits.slice(0, max) : hits; }
+// world.js loads on first use; run fn again once it's here (only if the box still shows the same text)
+function aptFindW(inpEl, fn) { if (window.G5W || typeof needW !== "function") return; const v = inpEl.value; needW().then(() => { if (inpEl.value === v && document.activeElement === inpEl) fn(); }).catch(() => {}); }
+const aptRow = x => `<button type="button" role="option" data-id="${esc(x.id)}"><b>${esc(x.id)}</b> · ${esc(x.n)} · ${esc(x.w)}</button>`;
 // ================= airport search by name =================
 function hideSugg() { const b = document.getElementById("sugg"); if (b) { b.hidden = true; b.innerHTML = ""; } }
 function showSugg(q) {
-  const box = document.getElementById("sugg"), tk = q.toLowerCase().split(/\s+/).filter(Boolean); if (!tk.length) return 0;
-  const sc = (n, c) => { n = (n || "").toLowerCase(); c = (c || "").toLowerCase(); return n.startsWith(tk[0]) ? 0 : c.startsWith(tk[0]) ? 1 : 2; };
-  const out = [];
-  Object.keys(D.apts).forEach(l => { const a = D.apts[l], hay = `${a.n} ${a.c} ${a.s} ${a.i || ""} ${l}`.toLowerCase(); if (tk.every(t => hay.includes(t))) out.push({ id: a.i || l, n: a.n, w: `${a.c}, ${a.s}`, r: sc(a.n, a.c) }); });
-  if (G5W) Object.keys(G5W.apts).forEach(k => { const a = G5W.apts[k], hay = `${a.n} ${a.c || ""} ${a.s} ${a.i || ""} ${k}`.toLowerCase(); if (tk.every(t => hay.includes(t))) out.push({ id: k, n: a.n, w: `${a.c || ""}${a.c ? ", " : ""}${a.s}`, r: sc(a.n, a.c) + 0.5 }); });
-  out.sort((a, b) => a.r - b.r || a.n.localeCompare(b.n));
+  const box = document.getElementById("sugg"); if (!q.trim()) return 0;
+  const out = aptFind(q).map(x => ({ id: x.id, n: x.n, w: x.w }));
   const top = out.slice(0, 8); if (!top.length) { hideSugg(); return 0; }
   box.innerHTML = top.map(x => `<button type="button" data-id="${esc(x.id)}"><b>${esc(x.id)}</b>${esc(x.n)} <span>· ${esc(x.w)}</span></button>`).join("") + (out.length > 8 ? `<button type="button" disabled><span>${out.length - 8} more. Add a word to narrow it down.</span></button>` : "");
   box.hidden = false;
@@ -7677,9 +7697,9 @@ inp("add2").addEventListener("click", e => { e.preventDefault(); e.stopPropagati
 let sgEl = null;
 const sgHide = () => { if (sgEl) { sgEl.remove(); sgEl = null; } };
 function sgShow(k) { sgHide(); const q = inp(k).value.trim().toUpperCase(); if (!q) return sgRecent(k); if (q.length < 3 || lidOf(q)) return;
-  const hits = []; for (const [l, a] of Object.entries(D.apts)) { const t = `${a.n} ${a.c}`.toUpperCase(); if (t.includes(q)) { hits.push([l, a]); if (hits.length >= 7) break; } }
-  if (!hits.length) return; sgEl = document.createElement("div"); sgEl.className = "tpsg";
-  sgEl.innerHTML = hits.map(([l, a]) => `<button type="button" data-id="${esc(a.i || l)}"><b>${esc(a.i || l)}</b> · ${esc(a.n)} · ${esc(a.c)}, ${esc(a.s)}</button>`).join("");
+  aptFindW(inp(k), () => sgShow(k)); const hits = aptFind(q, 7);
+  if (!hits.length) return; sgEl = document.createElement("div"); sgEl.className = "tpsg"; sgEl.setAttribute("role", "listbox");
+  sgEl.innerHTML = hits.map(aptRow).join("");
   inp(k).parentElement.appendChild(sgEl);
   sgEl.addEventListener("mousedown", e => { const b = e.target.closest("button"); if (!b) return; e.preventDefault(); inp(k).value = b.dataset.id; sgHide(); commit(k); }); }
 // Recent airports (Steven 2026-12-13 picked "tap airport entry and it brings up previous, not favorites"): tapping an empty Departure,
@@ -7687,7 +7707,7 @@ function sgShow(k) { sgHide(); const q = inp(k).value.trim().toUpperCase(); if (
 function sgRecent(k) { let R = []; try { R = JSON.parse(localStorage.getItem("recentApts") || "[]"); } catch (e) {} const used = fields.filter(f => f !== k).map(f => (TR[f] || "").toUpperCase());
   R = R.filter(id => id && !used.includes(String(id).toUpperCase())).slice(0, 6); if (!R.length) return;
   sgEl = document.createElement("div"); sgEl.className = "tpsg tprc"; sgEl.setAttribute("role", "listbox");
-  sgEl.innerHTML = `<div class="tprch">RECENT</div>` + R.map(id => { const l = lidOf(id), a = l && D.apts[l]; return `<button type="button" role="option" data-id="${esc(id)}"><b>${esc(id)}</b>${a ? ` · ${esc(a.n)} · ${esc(a.c)}${a.s ? ", " + esc(a.s) : ""}` : ""}</button>`; }).join("");
+  sgEl.innerHTML = `<div class="tprch">RECENT</div>` + R.map(id => { const l = lidOf(id), a = l && D.apts[l], w = !a && window.G5W && wOf(id), W = w && G5W.apts[w]; return `<button type="button" role="option" data-id="${esc(id)}"><b>${esc(id)}</b>${a ? ` · ${esc(a.n)} · ${esc(a.c)}${a.s ? ", " + esc(a.s) : ""}` : W ? ` · ${esc(W.n)} · ${esc([W.c, cntName(W.s)].filter(Boolean).join(", "))}` : ""}</button>`; }).join("");
   inp(k).parentElement.appendChild(sgEl);
   sgEl.addEventListener("mousedown", e => { const b = e.target.closest("button"); e.preventDefault(); if (!b) return; inp(k).value = b.dataset.id; sgHide(); commit(k); inp(k).blur(); }); }
 let sgT = null;
@@ -14210,7 +14230,7 @@ function aptToolWire(b, q0, onLid) {
     const pick = id => { inp.value = id; sgHide(); go(); };
     const sgShow = () => { sgHide(); const q = inp.value.trim().toUpperCase(); let rows = [], head = "";
       if (!q) { let R = []; try { R = JSON.parse(localStorage.getItem("recentApts") || "[]"); } catch (e) {} rows = R.slice(0, 6).map(id => { const l = lidOf(id); return [id, l && D.apts[l]]; }); head = "RECENT"; }
-      else if (q.length >= 3 && !lidOf(q)) { for (const [l, a] of Object.entries(D.apts)) { if (`${a.n} ${a.c}`.toUpperCase().includes(q)) { rows.push([a.i || l, a]); if (rows.length >= 7) break; } } }
+      else if (q.length >= 3 && !lidOf(q)) { rows = aptFind(q, 7, true).map(x => [x.id, D.apts[lidOf(x.id)]]); }
       if (!rows.length) return; sg = document.createElement("div"); sg.className = "tpsg" + (head ? " tprc" : ""); sg.setAttribute("role", "listbox");
       sg.innerHTML = (head ? `<div class="tprch">${head}</div>` : "") + rows.map(([id, a]) => `<button type="button" role="option" data-id="${esc(id)}"><b>${esc(id)}</b>${a ? ` · ${esc(a.n)} · ${esc(a.c)}${a.s ? ", " + esc(a.s) : ""}` : ""}</button>`).join("");
       fw.appendChild(sg); sg.addEventListener("mousedown", e => { const x = e.target.closest("button"); e.preventDefault(); if (x) { pick(x.dataset.id); inp.blur(); } }); };
