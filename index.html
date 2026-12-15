@@ -7283,7 +7283,8 @@ html body #tpw .tqpass>.tqstub:not([hidden]){position:static;width:auto;border-l
 .tpsw3{display:none}
 @media (min-width:601px){html body #tpw .tqpass>.tpbar .arr{width:14px!important;min-width:0!important;background:none!important;overflow:hidden}html body #tpw .tqpass>.tpbar .arr>*{display:none!important}html body #tpw .tqpass .tpsw2{display:none!important}
 html body #tpw .tqpass>#tp-opt>.tplk{flex:1 1 auto}
-html body #tpw.tpsw-on .tqpass .tpsw3{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#eef1f4;color:#14324f;margin-left:auto;flex:none;transition:background .15s,transform .3s}
+html body #tpw:not(.tpsw-on) .tqpass .tpsw3{visibility:hidden;pointer-events:none}
+html body #tpw .tqpass .tpsw3{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#eef1f4;color:#14324f;margin-left:auto;flex:none;transition:background .15s,transform .3s}
 html body #tpw.tpsw-on .tqpass .tpsw3:hover{background:#e3e8ee}html body #tpw.tpsw-on .tqpass .tpsw3:active{transform:rotate(180deg)}html body #tpw .tqpass .tpsw3:focus-visible{outline:2px solid #2f6fb8;outline-offset:2px}}
 /* Full route line under the trip tabs (Steven 2026-12-14, R1 + E2) */
 .tprl{position:relative;display:flex;align-items:flex-start;gap:10px;margin:8px 0 2px;padding:10px 14px;border-radius:12px;background:#f3f5f8;color:#14324f}
@@ -7379,7 +7380,8 @@ html body #tpw .tqpass>#tp-opt .tplk .tptnl{display:none!important}
 html body #tpw .tqpass>#tp-opt .tplk .tptn{text-transform:uppercase}
 html body #tpw .tqpass>#tp-opt #tp-clr{grid-column:span 1;order:9;align-self:end;justify-self:start;height:38px!important;min-height:0!important;width:auto!important;border:0!important;background:none!important;box-shadow:none!important;color:#b3261e!important;font-size:.875rem!important;font-weight:700;padding:0 6px!important;margin:0!important;display:flex;align-items:center}
 html body #tpw .tqpass>#tp-opt .tpsw3{display:none}
-html body #tpw.tpsw-on .tqpass>#tp-opt .tpsw3{all:unset;grid-column:span 1;order:10;justify-self:end;align-self:end;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#eef1f4;color:#14324f;cursor:pointer;-webkit-tap-highlight-color:transparent}
+html body #tpw:not(.tpsw-on) .tqpass>#tp-opt .tpsw3{visibility:hidden;pointer-events:none} /* keep the ⇄ slot so CLEAR never moves (Steven 2026-12-15) */
+html body #tpw .tqpass>#tp-opt .tpsw3{all:unset;grid-column:span 1;order:10;justify-self:end;align-self:end;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#eef1f4;color:#14324f;cursor:pointer;-webkit-tap-highlight-color:transparent}
 html body #tpw.tpsw-on .tqpass>#tp-opt .tpsw3:active{background:#dfe7ef}
 html body #tpw .tqpass>#tp-opt .tpsw3 svg{width:18px;height:18px}
 /* stub strip */
