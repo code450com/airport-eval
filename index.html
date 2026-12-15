@@ -7907,6 +7907,25 @@ html body #tpw .tqpass>#tp-opt .tqf-tas .tpspu b{font-size:.75rem;font-weight:80
 .spdpop .spdf{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;background:#f6f8fb;border-radius:6px;padding:1px 5px;white-space:nowrap}
 .spdpop .xcl{position:absolute;top:8px;right:8px}
 .spdpop .spdgo{all:unset;margin-top:12px;display:inline-block;font-weight:700;color:#14324f;text-decoration:underline;cursor:pointer}
+.spdpop .spdcmpb{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;width:100%;margin:0 0 4px;padding:9px 12px;border-radius:10px;background:#14324f;color:#fff;font-weight:700;font-size:.8125rem;cursor:pointer}
+.spdpop .spdcmpb:focus-visible,.spdpop .spdbk:focus-visible,.spdpop .spdct tr:focus-visible{outline:2px solid #2f7fd0;outline-offset:2px}
+.spdpop .spdbk{all:unset;display:inline-block;margin:0 0 6px;font-size:.75rem;font-weight:700;color:#5d6b7a;cursor:pointer}
+.spdpop .spdsub{margin:0 0 8px;color:#5d6b7a;font-size:.75rem;line-height:1.4}
+.spdpop .spdct{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;font-size:.78rem}
+.spdpop .spdct th{background:none!important;border:0;font-size:.6rem;letter-spacing:.06em;text-transform:uppercase;color:#8592a0;text-align:right;padding:3px 3px;font-weight:800;white-space:nowrap}
+.spdpop .spdct th small{font-size:inherit;letter-spacing:0;text-transform:none}
+.spdpop .spdct td{text-align:right;padding:7px 3px;border-top:1px solid #edf1f5;white-space:nowrap}
+.spdpop .spdct th:first-child,.spdpop .spdct td:first-child{text-align:left;padding-left:6px}
+.spdpop .spdct td:last-child,.spdpop .spdct th:last-child{padding-right:6px}
+.spdpop .spdct tbody tr{cursor:pointer;transition:background-color .15s ease}
+@media (hover:hover){.spdpop .spdct tbody tr:hover td{background:#f4f7fa}}
+.spdpop .spdct tr.on td{background:#eaf2fb!important;font-weight:700;color:#14324f;border-top-color:transparent}
+.spdpop .spdct tr.on td:first-child{border-radius:8px 0 0 8px}.spdpop .spdct tr.on td:last-child{border-radius:0 8px 8px 0}
+.spdpop .spdct tr.on+tr td{border-top-color:transparent}
+.spdpop .spdsl{color:#b4532a;font-size:.72rem}.spdpop .spdfs{color:#1f7a4d;font-size:.72rem}.spdpop .spdpk{color:#8592a0;font-size:.72rem;font-weight:600}
+.spdpop .spdft{margin:8px 0 6px}
+.spdpop .spdml{display:flex;align-items:center;gap:8px;font-size:.72rem;font-weight:700;color:#5d6b7a}
+.spdpop .spdml input{flex:1;min-width:0;font:inherit;font-size:16px;font-weight:500;color:#22313f;padding:5px 8px;border:1px solid #cfd8e2;border-radius:8px;background:#f8fafc;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){.spdpop{transition:none}}
 </style>`);
 { let pop = null, btn = null;
@@ -7916,6 +7935,7 @@ html body #tpw .tqpass>#tp-opt .tqf-tas .tpspu b{font-size:.75rem;font-weight:80
     const dg = v => (v < 0 ? "−" : "") + Math.abs(Math.round(v)) + "°C";
     return `<button type="button" class="xcl" data-spdx aria-label="Close">${XCL}</button><h5>Cruise Mach to true airspeed</h5>`
       + `<p class="spdnow">M${machTxt(m)} at ${esc(fl(ft))}, ${dg(T)} (ISA ${dv >= 0 ? "+" : "−"}${Math.abs(Math.round(dv))}) ≈ ${fmt(Math.round(tas))} KTAS<small>${fc ? "Forecast temperature at your cruise level, averaged along the route." : R ? "Standard day: the forecast temperature didn't load." : "Standard day until a trip with a destination is entered and the forecast loads."}${spdM() ? "" : " You are entering TAS now, so this is for reference."}</small></p>`
+      + `<button type="button" class="spdcmpb" data-spdcmp>Compare Mach numbers on this trip <span aria-hidden="true">›</span></button>`
       + `<dl><dt>How Mach becomes TAS</dt><dd>The speed of sound depends only on temperature: <span class="spdf">TAS = Mach × 38.97 × √(°C + 273.15)</span>. The same Mach gives about 1 kt more TAS for each 1°C warmer, so a warm day is faster.</dd>`
       + `<dt>Temperature</dt><dd>The forecast temperature at your cruise level along the route, from the same Open-Meteo model as the winds aloft (12 points, at your times over each). Until it loads, or if it fails, a standard day: ${dg(isaC(ft))} at ${esc(fl(ft))}${ft > 36089 ? " (−56.5°C at and above 36,089 ft)" : ""}.</dd>`
       + `<dt>Climb</dt><dd>250 KIAS to 10,000 ft, then ${ci} KIAS until that equals M${machTxt(m)}${xc ? ` (crossover about ${esc(fl(xc))})` : ""}, then M${machTxt(m)}. Every 500 ft the IAS is turned into TAS for that height and temperature. Climb rate is your average, ${fmt(P.roc)} ft/min.</dd>`
@@ -7923,13 +7943,37 @@ html body #tpw .tqpass>#tp-opt .tqf-tas .tpspu b{font-size:.75rem;font-weight:80
       + `<dt>Winds</dt><dd>Cruise uses the forecast wind at your level; climb and descent use a share of it that grows with height.</dd>`
       + `<dt>How close</dt><dd>Usually within a few minutes on a 2 to 3 hour leg. A 5°C temperature miss is about 1% (5 kt). Bigger errors come from the real routing, step climbs, ATC speeds and wind forecasts. A planning aid; your FMS or flight plan has the final numbers.</dd></dl>`
       + `<button type="button" class="spdgo" data-spdgo>Change climb and descent speeds in Customize</button>`; };
+  // Compare Mach (Steven 2026-12-15, picked A): the trip run at several Mach numbers with the same winds, temperature and climb/descent schedule; tap a row to use it
+  let view = "info", tzs = { a: null, d: null };
+  const mcList = () => { const raw = String(PREF.mcl || "").trim(), L = raw ? raw.split(/[\s,;]+/).map(machOf).filter(Boolean) : []; if (L.length) return [...new Set(L.map(m => Math.round(m * 1000) / 1000))].sort((a, b) => a - b).slice(0, 8);
+    const m = machTyp(); return [-.04, -.02, 0, .02, .04].map(d => Math.round((m + d) * 100) / 100).filter(x => x >= .3 && x < 1); };
+  const cmpRun = (R, m) => { const C = { ...R, p: { ...R.p, mach: m, tas: Math.round(machTas(m, R.fl * 100, R.W ? R.W.isa || 0 : 0)) }, alts: [] }; timing(C); return C; };
+  const cmpBody = () => { let R = null; try { R = RT && RT.TB ? RT : null; } catch (x) {}
+    const head = `<button type="button" class="xcl" data-spdx aria-label="Close">${XCL}</button><button type="button" class="spdbk" data-spdinfo><span aria-hidden="true">‹</span> Mach to TAS</button><h5>Compare Mach${R ? ` · ${esc(TR.dep)} → ${esc(TR.dest)}` : ""}</h5>`;
+    if (!R) return head + `<p class="spdsub">Enter a departure and destination first. The comparison runs your trip at each Mach.</p>`;
+    const sel = spdM() ? (machOf(PREF.mach) || machTyp()) : null, L = mcList(); if (sel && !L.some(m => Math.abs(m - sel) < 5e-4)) { L.push(sel); L.sort((a, b) => a - b); }
+    const rows = L.map(m => ({ m, C: cmpRun(R, m) })), base = sel ? rows.find(r => Math.abs(r.m - sel) < 5e-4).C : R, arr = !!R.arr, loc = EZ !== "z";
+    const tw = (t, z) => t ? (loc && z ? locHM(t, z) : tmZ(t)) : "—", tzl = arr ? (loc && tzs.d ? tmAbbr(tzs.d, R.etd) : "Z") : (loc && tzs.a ? tmAbbr(tzs.a, R.inb) : "Z");
+    const dl = C => { if (C === base) return `<span class="spdpk">${sel ? "your pick" : ""}</span>`; const x = Math.round((C.block - base.block) * 60); return x ? `<span class="${x > 0 ? "spdsl" : "spdfs"}">${x > 0 ? "+" : "−"}${Math.abs(x)} min</span>` : `<span class="spdpk">same</span>`; };
+    const w = R.W ? Math.round(R.W.avg) : null, dv = R.W ? Math.round(R.W.isa) : null;
+    return head + `<p class="spdsub">${esc(flLbl(R.fl))} · ${w == null ? "winds not in yet (no wind)" : `average wind ${w ? `${Math.abs(w)} kt ${w < 0 ? "head" : "tail"}` : "calm"}`} · ${dv == null ? "standard day" : `ISA ${dv >= 0 ? "+" : "−"}${Math.abs(dv)}°C`} · same climb and descent schedule${sel ? "" : ". You are flying a set TAS now, so times compare with that."}</p>`
+      + `<table class="spdct"><thead><tr><th>Mach</th><th>KTAS</th><th>Flight</th><th>Block</th><th>${arr ? "Out" : "In"} <small>${esc(tzl)}</small></th><th>${sel ? "vs pick" : "vs TAS"}</th></tr></thead><tbody>`
+      + rows.map(({ m, C }) => `<tr class="${C === base ? "on" : ""}" data-spdm="${m}" tabindex="0" role="button" aria-label="Use Mach ${machTxt(m)}"><td>M${machTxt(m)}</td><td>${Math.round(C.p.tas)}</td><td>${durTxt(C.ete)}</td><td>${durTxt(C.block)}</td><td>${arr ? tw(C.etd, tzs.d) : tw(C.inb, tzs.a)}</td><td>${dl(C)}</td></tr>`).join("") + `</tbody></table>`
+      + `<p class="spdsub spdft">Tap a row to fly that Mach. Stay within your airplane's limits. A planning aid; your FMS or flight plan has the final numbers.</p>`
+      + `<label class="spdml">Mach numbers <input type="text" inputmode="decimal" data-spdml value="${esc(L.map(machTxt).join(" "))}" placeholder="${esc(mcList().map(machTxt).join(" "))}" autocomplete="off" spellcheck="false"></label>`; };
+  const cmpShow = async () => { view = "cmp"; pop.setAttribute("aria-label", "Compare Mach numbers"); pop.innerHTML = cmpBody(); place();
+    try { const [a, d] = await Promise.all([arrTz(), depTz()]); if (a !== tzs.a || d !== tzs.d) { tzs = { a, d }; if (view === "cmp" && pop.classList.contains("on")) { pop.innerHTML = cmpBody(); place(); } } } catch (x) {} };
+  const infoShow = () => { view = "info"; pop.setAttribute("aria-label", "Cruise Mach to true airspeed"); pop.innerHTML = body(); place(); };
+  const cmpUse = m => { PREF.spdM = "m"; PREF.mach = m; try { prefSave(); } catch (x) {} tasDraw(); pop.innerHTML = cmpBody(); routeRefresh(); };
   const place = () => { if (!pop || !btn) return; const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, below = innerHeight - r.bottom > h + 12 || r.top < h + 12;
     pop.style.left = Math.max(12, Math.min(r.left - 20, innerWidth - w - 12)) + "px"; pop.style.top = (below ? Math.max(8, Math.min(r.bottom + 8, innerHeight - h - 8)) : Math.max(8, r.top - h - 8)) + "px"; };
   const close = () => { if (!pop) return; pop.classList.remove("on"); if (btn) btn.setAttribute("aria-pressed", "false"); const p0 = pop; setTimeout(() => { if (!p0.classList.contains("on")) p0.hidden = true; }, 180); };
   const open = b => { btn = b; if (!pop) { pop = document.createElement("div"); pop.className = "spdpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Cruise Mach to true airspeed"); document.body.appendChild(pop);
-      pop.addEventListener("click", e => { if (e.target.closest("[data-spdx]")) { close(); return; } if (e.target.closest("[data-spdgo]")) { close(); try { cfgOpen("trip"); } catch (x) {} setTimeout(() => { const i = document.querySelector('#cfgP [data-tp="cias"]'); if (i) i.scrollIntoView({ block: "center" }); }, 80); } }); }
-    pop.innerHTML = body(); pop.hidden = false; b.setAttribute("aria-pressed", "true"); place(); requestAnimationFrame(() => pop.classList.add("on")); };
-  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#tp-opt .tpspi"); if (b) { e.preventDefault(); e.stopPropagation(); if (pop && pop.classList.contains("on")) close(); else open(b); return; } if (pop && pop.classList.contains("on") && !e.target.closest(".spdpop")) close(); }, true);
+      pop.addEventListener("click", e => { if (e.target.closest("[data-spdx]")) { close(); return; } if (e.target.closest("[data-spdcmp]")) { cmpShow(); return; } if (e.target.closest("[data-spdinfo]")) { infoShow(); return; } const tr = e.target.closest("tr[data-spdm]"); if (tr) { cmpUse(+tr.dataset.spdm); return; } if (e.target.closest("[data-spdgo]")) { close(); try { cfgOpen("trip"); } catch (x) {} setTimeout(() => { const i = document.querySelector('#cfgP [data-tp="cias"]'); if (i) i.scrollIntoView({ block: "center" }); }, 80); } });
+      pop.addEventListener("keydown", e => { const tr = e.target.closest && e.target.closest("tr[data-spdm]"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); cmpUse(+tr.dataset.spdm); } });
+      pop.addEventListener("change", e => { if (!e.target.matches("[data-spdml]")) return; PREF.mcl = e.target.value.trim(); try { prefSave(); } catch (x) {} pop.innerHTML = cmpBody(); place(); }); }
+    { view = "info"; pop.setAttribute("aria-label", "Cruise Mach to true airspeed"); } pop.innerHTML = body(); pop.hidden = false; b.setAttribute("aria-pressed", "true"); place(); requestAnimationFrame(() => pop.classList.add("on")); };
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#tp-opt .tpspi"); if (b) { e.preventDefault(); e.stopPropagation(); if (pop && pop.classList.contains("on")) close(); else open(b); return; } if (pop && pop.classList.contains("on") && !pop.contains(e.target) && !e.target.closest(".spdpop")) close(); }, true);
   document.addEventListener("keydown", e => { if (e.key === "Escape" && pop && pop.classList.contains("on")) close(); });
   addEventListener("scroll", () => { if (pop && pop.classList.contains("on")) place(); }, { passive: true }); addEventListener("resize", () => { if (pop && pop.classList.contains("on")) place(); }); }
 inp("fl").addEventListener("change", () => { TR.fl = +inp("fl").value; PREF.fl = TR.fl; try { prefSave(); } catch (e) {} tripSave(); hashSet(); routeRefresh(); });
@@ -11770,7 +11814,7 @@ window.rpOptOpen = rpOptOpen;
 // ---- Aircraft profiles (Steven approved A1 + N-number, B1, C1, 2026-12-10) ----
 // A profile holds the airplane settings (type, kind, equipment, category, limits, planning) and the NOTAM filter. The active one is copied into PREF and
 // localStorage "ntmFilt" so every existing check keeps working; older keys are read and migrated, never cleared. Saved in "acProfiles" {cur, L:[...]}.
-const PROF_KEYS = ["ac", "cat", "catHand", "catEst", "catWhy", "xw", "tw", "rwmin", "vref", "tas", "spdM", "mach", "cias", "dias", "burn", "oei", "tkCap", "tkPen", "toRule", "altR", "minRw", "divW", "divRw", "roc", "csp", "dsc", "dsp", "rtp", "txo", "txi", "fr", "kind", "eq", "mtow", "span", "acdm", "tasEstV", "tasEst", "aeg", "oeg", "gar", "malo", "cmc", "cmv", "oeiFl", "oeb", "dpt", "dpb"];
+const PROF_KEYS = ["ac", "cat", "catHand", "catEst", "catWhy", "xw", "tw", "rwmin", "vref", "tas", "spdM", "mach", "mcl", "cias", "dias", "burn", "oei", "tkCap", "tkPen", "toRule", "altR", "minRw", "divW", "divRw", "roc", "csp", "dsc", "dsp", "rtp", "txo", "txi", "fr", "kind", "eq", "mtow", "span", "acdm", "tasEstV", "tasEst", "aeg", "oeg", "gar", "malo", "cmc", "cmv", "oeiFl", "oeb", "dpt", "dpb"];
 const PROF_EQ = [["rnav", "RNAV 1 / RNP 1 (GPS)", "RNAV SIDs, STARs and approaches"], ["rf", "RF legs", "Radius-to-fix turns on RNAV procedures"], ["rnpar", "RNP AR", "Needs an authorization"], ["cat2", "ILS CAT II"], ["cat3", "ILS CAT III"], ["efvs", "EFVS"], ["gls", "GLS"], ["vor", "VOR, NDB and TACAN approaches"]];
 const PROF_KIND = [["jet", "Jet"], ["tp", "Turboprop"], ["pi", "Piston"]];
 const profLS = () => { try { const v = JSON.parse(localStorage.getItem("acProfiles") || "null"); return v && Array.isArray(v.L) && v.L.length ? v : null; } catch (e) { return null; } };
