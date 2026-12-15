@@ -16682,8 +16682,85 @@ html.nofl #swh .swid .swc .tqt{width:auto!important;padding:0 .02em}html.nofl #s
   el.addEventListener("change", () => { v0 = el.value; });
   el.addEventListener("blur", () => { if (kp) kp.classList.remove("on"); if (mq.matches && el.value !== v0) fire("change"); });
   addEventListener("scroll", () => { if (kp && kp.classList.contains("on")) place(); }, { passive: true }); addEventListener("resize", () => { if (kp && kp.classList.contains("on")) place(); }); };
-  pad(document.getElementById("tp-etd"), { max: 4, head: "HHMM", blank: "Now", aria: "Time number pad", side: () => { const l = document.querySelector(".tqf-ez .tpez .on, .tpez button.on"); return l ? l.textContent.trim() : ""; } });
+  /* Time uses the shared time pop-up below (Keypad / Wheel, Steven 2026-12-15) */
   pad(document.getElementById("tp-tas"), { max: 3, head: "TAS KT", blank: "Typical", aria: "TAS number pad", txt: 1, dec: () => !!document.querySelector("#tp-opt .tqf-tas.mach"), decHead: "MACH", decAria: "Mach number pad", decMax: 4, side: () => { const e = document.getElementById("tp-tas"); return e && e.placeholder ? "typical " + e.placeholder : ""; } }); })();
+</script>
+<style id="tmecss">
+/* Time pop-up with a Keypad / Wheel switch (Steven 2026-12-15): every HHMM time field on touch devices; the pick is remembered */
+.tme{position:fixed;z-index:10040;width:236px;box-sizing:border-box;padding:10px;border-radius:16px;background:#fff;box-shadow:0 10px 34px rgba(20,50,79,.22),0 0 0 1px rgba(20,50,79,.08);opacity:0;transform:translateY(-4px);transition:opacity .14s ease,transform .14s ease;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.tme.on{opacity:1;transform:none;pointer-events:auto}
+.tme .tmeh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+.tme .tmesg{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;background:#eef1f5;border-radius:9px;padding:2px;flex:1}
+.tme .tmesg>i{position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:7px;background:#fff;box-shadow:0 1px 3px rgba(20,50,79,.18);transition:transform .2s cubic-bezier(.3,.7,.2,1)}
+.tme.whl .tmesg>i{transform:translateX(100%)}
+.tme .tmesg button{position:relative;z-index:1;font:inherit;font-size:.75rem;font-weight:800;letter-spacing:.02em;color:#6b7a8a;background:none;border:0;border-radius:7px;height:26px;min-height:0;padding:0 6px;margin:0;box-shadow:none;cursor:pointer;grid-column:auto;transition:color .2s ease}
+.tme:not(.whl) .tmesg button[data-m=pad],.tme.whl .tmesg button[data-m=whl]{color:#14324f}
+.tme .kz{font-size:.6875rem;font-weight:800;letter-spacing:.06em;color:#8592a0;white-space:nowrap}
+.tme .tmeb{position:relative;height:268px}
+.tme .tmep,.tme .tmew{position:absolute;inset:0;transition:opacity .18s ease,visibility 0s linear 0s}
+.tme .tmep{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(5,48px);gap:7px}
+.tme.whl .tmep,.tme:not(.whl) .tmew{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility 0s linear .18s}
+.tme button.k{font:inherit;font-size:1.25rem;font-weight:700;color:#14324f;background:#eef1f5;border:0;border-radius:10px;height:48px;min-height:0;padding:0;margin:0;box-shadow:none;cursor:pointer;grid-column:auto}
+.tme button.k:active{background:#dfe5ec}.tme button.k2{font-size:.875rem}.tme button.ok{grid-column:1/-1;background:#14324f;color:#fff;font-size:1rem}.tme button.ok:active{background:#0e2539}
+.tme .tmew{display:grid;grid-template-rows:213px 48px;row-gap:7px}
+.tme .tmewh{position:relative;display:flex;justify-content:center;align-items:stretch;gap:2px;overflow:hidden;border-radius:12px;background:#f6f8fa}
+.tme .tmewh::before{content:"";position:absolute;left:8px;right:8px;top:86px;height:41px;border-radius:9px;background:#e3e9ef;pointer-events:none}
+.tme .tmewc{position:relative;width:72px;height:213px;overflow-y:scroll;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 34%,#000 66%,transparent);mask-image:linear-gradient(transparent,#000 34%,#000 66%,transparent)}
+.tme .tmewc::-webkit-scrollbar{display:none}
+.tme .tmewc>div{padding:86px 0}
+.tme .tmewc b{display:block;height:41px;line-height:41px;text-align:center;font-size:1.375rem;font-weight:700;color:#14324f;scroll-snap-align:center;font-variant-numeric:tabular-nums;cursor:pointer}
+.tme .tmeco{position:relative;align-self:center;font-size:1.375rem;font-weight:800;color:#14324f;margin-top:-3px}
+.tme .tmewf{display:grid;grid-template-columns:1fr 2fr;gap:7px}.tme .tmewf .ok{grid-column:auto}
+@media (prefers-reduced-motion:reduce){.tme,.tme .tmep,.tme .tmew,.tme .tmesg>i{transition:none}}
+</style>
+<script>
+// Time pop-up (Steven 2026-12-15): Keypad or Wheel, picked at the top of the pop-up and remembered on this device (localStorage "tmEntry").
+// Used by every time field on touch devices: trip card Time, My Trips schedule legs, dispatch legs, block times, duty on, time converter.
+(() => { const mq = matchMedia("(pointer:coarse)"), RH = 41;
+  const SEL = '#tp-etd, input[data-sf="t"], input[data-f="time"], .btg input[data-k^="t"], input[data-dut="on"], input[data-cv]';
+  const clk = el => { if (el.id === "tp-etd") { const l = document.querySelector(".tqf-ez .tpez .on, .tpez button.on"); return l ? l.textContent.trim() : ""; }
+    if (el.matches('[data-sf="t"]')) { const b = el.closest(".sched"), z = b && b.querySelector('[data-sz="z"]'); return z && z.getAttribute("aria-pressed") === "true" ? "Z" : "Local"; }
+    if (el.matches(".btg input")) { const s = document.querySelector('select[data-k="bz"]'); return s && s.value === "l" ? "Local" : "Z"; }
+    if (el.matches("[data-cv]")) return ""; return "Z"; };
+  const colon = el => el.dataset.tmc === "1";
+  const prep = el => { if (!el || el._tme) return; el._tme = 1; if (el._tmM === undefined) el._tmM = el.getAttribute("inputmode");
+    if (mq.matches) { if (el.type === "time") { const v = el.value; el.dataset.tmc = "1"; el.type = "text"; el.value = v; el.setAttribute("maxlength", "5"); } el.inputMode = "none"; el.setAttribute("autocomplete", "off"); }
+    else { if (el.dataset.tmc === "1") { const v = el.value; el.type = "time"; el.value = /^\d\d:\d\d$/.test(v) ? v : ""; delete el.dataset.tmc; el.removeAttribute("maxlength"); } if (el._tmM) el.setAttribute("inputmode", el._tmM); else el.removeAttribute("inputmode"); } };
+  const scan = r => { if (r.matches && r.matches(SEL)) prep(r); if (r.querySelectorAll) r.querySelectorAll(SEL).forEach(prep); };
+  scan(document.body); new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) scan(n); }))).observe(document.body, { childList: true, subtree: true });
+  mq.addEventListener("change", () => document.querySelectorAll(SEL).forEach(el => { el._tme = 0; prep(el); }));
+  let P = null, el = null, v0 = "", fresh = false, quiet = false, sT = 0, mv = false;
+  const mode = () => { try { return localStorage.getItem("tmEntry") === "whl" ? "whl" : "pad"; } catch (e) { return "pad"; } };
+  const fire = t => el && el.dispatchEvent(new Event(t, { bubbles: true }));
+  const digits = () => ((el && el.value) || "").replace(/\D/g, "");
+  const write = d => { el.value = colon(el) && d.length === 4 ? d.slice(0, 2) + ":" + d.slice(2) : d; if (!colon(el) || d.length === 4 || !d) fire("input"); };
+  const nowStr = () => { const n = new Date(), z = clk(el) !== "Local" && clk(el) !== ""; const h = z ? n.getUTCHours() : n.getHours(), m = z ? n.getUTCMinutes() : n.getMinutes(); return String(h).padStart(2, "0") + String(m).padStart(2, "0"); };
+  const cols = () => [P.querySelector('[data-w="h"]'), P.querySelector('[data-w="m"]')];
+  const wheelTo = () => { let d = digits(); if (d.length < 3) d = nowStr(); d = d.padStart(4, "0"); const h = Math.min(23, +d.slice(0, -2)), m = Math.min(59, +d.slice(-2)), [H, M] = cols(); quiet = true; H.scrollTop = h * RH; M.scrollTop = m * RH; setTimeout(() => { quiet = false; }, 80); };
+  const wheelRead = () => { const [H, M] = cols(), h = Math.max(0, Math.min(23, Math.round(H.scrollTop / RH))), m = Math.max(0, Math.min(59, Math.round(M.scrollTop / RH))); return String(h).padStart(2, "0") + String(m).padStart(2, "0"); };
+  const place = () => { if (!P || !el) return; const r = el.getBoundingClientRect(), h = P.offsetHeight, below = innerHeight - r.bottom > h + 12; P.style.left = Math.max(8, Math.min(r.left, innerWidth - P.offsetWidth - 8)) + "px"; P.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + "px"; };
+  const setMode = m => { try { localStorage.setItem("tmEntry", m); } catch (e) {} P.classList.toggle("whl", m === "whl"); P.querySelectorAll(".tmesg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === m))); if (m === "whl") wheelTo(); };
+  const make = () => { P = document.createElement("div"); P.className = "tme"; P.setAttribute("role", "dialog"); P.setAttribute("aria-label", "Time entry");
+    const n = k => `<button type="button" class="k" data-k="${k}">${k}</button>`, L = (a, b) => [...Array(b - a + 1).keys()].map(i => `<b data-i="${i}">${String(i + a).padStart(2, "0")}</b>`).join("");
+    P.innerHTML = `<div class="tmeh"><span class="tmesg" role="group" aria-label="Time entry style"><i aria-hidden="true"></i><button type="button" data-m="pad">Keypad</button><button type="button" data-m="whl">Wheel</button></span><span class="kz"></span></div>`
+      + `<div class="tmeb"><div class="tmep">${["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(n).join("")}<button type="button" class="k k2" data-k="now">Now</button>${n("0")}<button type="button" class="k" data-k="bk" aria-label="Delete">⌫</button><button type="button" class="k ok" data-k="ok">Done</button></div>`
+      + `<div class="tmew"><div class="tmewh"><div class="tmewc" data-w="h" aria-label="Hours"><div>${L(0, 23)}</div></div><span class="tmeco">:</span><div class="tmewc" data-w="m" aria-label="Minutes"><div>${L(0, 59)}</div></div></div><div class="tmewf"><button type="button" class="k k2" data-k="now">Now</button><button type="button" class="k ok" data-k="ok">Done</button></div></div></div>`;
+    document.body.appendChild(P);
+    const hit = e => { const b = e.target.closest("button"); e.preventDefault(); e.stopPropagation(); if (!el) return; if (b.dataset.m) { setMode(b.dataset.m); return; } const k = b.dataset.k;
+      if (k === "ok") { close(false, true); return; } if (k === "now") { if (el.id === "tp-etd") { el.value = ""; fire("input"); } else write(nowStr()); fresh = false; close(); return; }
+      if (k === "bk") { write(fresh ? "" : digits().slice(0, -1)); fresh = false; return; }
+      const cur = fresh ? "" : digits(); if (cur.length < 4) { write(cur + k); fresh = false; } if (digits().length === 4) setTimeout(close, 120); };
+    const down = e => { if (e.target.closest("button")) hit(e); else e.stopPropagation(); };
+    P.addEventListener("touchstart", down, { passive: false }); P.addEventListener("mousedown", down);
+    P.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest("button")) e.preventDefault(); const b = e.target.closest(".tmewc b"); if (b) b.closest(".tmewc").scrollTo({ top: +b.dataset.i * RH, behavior: "smooth" }); });
+    cols().forEach(c => c.addEventListener("scroll", () => { if (quiet) return; mv = true; clearTimeout(sT); sT = setTimeout(() => { if (!el || quiet) return; const d = wheelRead(); if (d !== digits().padStart(4, "0")) { write(d); fresh = false; } }, 110); }, { passive: true })); };
+  const open = t => { if (!mq.matches) return; if (el === t) return; if (el) close(true); if (!P) make(); el = t; mv = false; v0 = el.value; fresh = !!el.value; P.querySelector(".kz").textContent = clk(el); setMode(mode()); place(); requestAnimationFrame(() => P.classList.add("on")); };
+  const close = (keep, ok) => { if (!P || !el) return; const e0 = el; clearTimeout(sT); if (P.classList.contains("whl") && (mv || ok && !digits() && e0.id !== "tp-etd")) { const d = wheelRead(); if (d !== digits().padStart(4, "0") || !digits()) write(d); } P.classList.remove("on"); el = null;
+    if (!keep && document.activeElement === e0) e0.blur(); if (e0.value !== v0) e0.dispatchEvent(new Event("change", { bubbles: true })); };
+  document.addEventListener("focusin", e => { const t = e.target; if (t && t.matches && t.matches(SEL)) { prep(t); open(t); } else if (el && P && !P.contains(t)) close(true); });
+  document.addEventListener("pointerdown", e => { if (!el || !P) return; const t = e.target; if (P.contains(t) || t === el) return; close(); }, true);
+  document.addEventListener("keydown", e => { if (el && e.key === "Escape") close(); });
+  addEventListener("scroll", e => { if (el && !(P && P.contains(e.target))) place(); }, { passive: true, capture: true }); addEventListener("resize", () => { if (el) place(); }); })();
 </script>
 <style id="clrcss">
 /* Clear as flip tiles (Steven 2026-12-14): the letters flip, then the trip clears */
