@@ -15538,10 +15538,11 @@ async function pxOpen(k) { const o = pxEnsure(), tok = ++PX.tok; PX.k = k; PX.D 
   if (!ok(R)) { document.getElementById("pxsc").innerHTML = `<p class="meta" style="padding:20px">Couldn't work out this trip. Check the airports and time on the trip card.</p>`; return; }
   pxGather(R, tok).catch(() => {}); }
 window.pxOpen = pxOpen;
-// ---- File a flight plan (Steven 2026-12-15, V1 from mockups/file-flight-plan: FILE FLIGHT PLAN › link above the Route box): Copy ICAO flight plan (items 7-19 from the trip + airplane profile) and "File with…" buttons.
-// Filing itself happens in the service under the pilot's own account; nothing is sent to the FAA from here. Only ForeFlight publishes a prefill link
-// (foreflightmobile://maps/search?q=route + speed kts + altitude ft + tail, foreflight.com/support/app-urls). The others have no public prefill, so the
-// button copies the route first and opens the filing page. Equipment/PBN can't be known from the profile: typical values show amber until saved per airplane.
+// ---- File a flight plan (Steven 2026-12-15, V1 from mockups/file-flight-plan, ForeFlight as the only service): FILE FLIGHT PLAN › above the Route box opens
+// a sheet with the ICAO flight plan (items 7-19 from the trip + airplane profile, tap a line to copy) and File with ForeFlight. Filing happens in ForeFlight under the
+// pilot's own account; nothing is sent to the FAA from here. ForeFlight's published link (foreflight.com/support/app-urls): foreflightmobile://maps/search?q= route +
+// tail + speed kts + altitude ft; iPad/iPhone app only, so desktop copies the route and opens ForeFlight Web. Equipment/PBN can't be known from the profile:
+// typical values show amber until the user types theirs (saved per airplane in localStorage fplIn).
 const FPL_TYP = { G450: "GLF4", G550: "GLF5", G500: "GA5C", G600: "GA6C", G650: "GLF6", G650ER: "GLF6", G700: "GA7C", G800: "GA8C" };
 const FPL_E10 = "SDE1E2E3FGHIJ1J3J5M1RWXYZ/LB1D1", FPL_PBN = "A1B1C1D1L1O1S2T1";
 const fplLS = () => { try { return JSON.parse(localStorage.getItem("fplIn") || "{}") || {}; } catch (e) { return {}; } };
@@ -15591,11 +15592,7 @@ function fplBuild() { const R = rtNow(), P = (window.rpCur && window.rpCur()) ||
   const route = [R.dep.id, ...rt.filter(t => t !== "DCT"), R.dest.id].join(" "), tas = Math.round((R.p && R.p.tas) || 0);
   return { R, I, txt, route, tail, rt, tas, fl, vfr, gaps, typE, etd, dof }; }
 const FPL_SVC = [
-  { k: "ff", n: "ForeFlight", how: "Opens your route, altitude, speed and tail in ForeFlight Maps. Then Send to Flights › File. ETD and alternates aren't in ForeFlight's link.", pre: 1 },
-  { k: "gp", n: "Garmin Pilot", how: "No prefill link, so this copies your route and opens Garmin Pilot Web. Paste it in Flights › Route.", u: "https://pilotweb.garmin.com/" },
-  { k: "fp", n: "FltPlan.com", how: "No prefill link, so this copies your route and opens FltPlan.com. Paste it in the route box of a new flight plan.", u: "https://www.fltplan.com/" },
-  { k: "lb", n: "1800wxbrief", how: "Leidos Flight Service. No prefill link, so this copies your route and opens 1800wxbrief.com. Sign in, then Flight Plans › New.", u: "https://www.1800wxbrief.com/" },
-  { k: "ad", n: "ARINCDirect", how: "No prefill link, so this copies your route and opens ARINCDirect. Paste it in the trip's route.", u: "https://www.arincdirect.com/" }];
+  { k: "ff", n: "ForeFlight", how: "Opens your route, altitude, speed and tail in ForeFlight Maps. Then Send to Flights › File. ETD and alternates aren't in ForeFlight's link, so check them there.", pre: 1 }];
 const fplIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 function fplFF(F) { const q = [F.route, F.tail, F.tas ? F.tas + "kts" : "", F.vfr ? "" : F.fl ? F.fl * 100 + "ft" : ""].filter(Boolean).join(" ");
   return fplIOS() ? "foreflightmobile://maps/search?q=" + encodeURIComponent(q).replace(/%20/g, "+") : "https://plan.foreflight.com/"; }
@@ -15634,7 +15631,7 @@ function fplDraw(soft) { const o = fplEnsure(), b = o.querySelector("#fplb"), F 
   const m = fplMine(), fld = (k, n, ph, v, cls) => `<label class="${cls || ""}">${n}<input data-fplf="${k}" value="${esc(v || "")}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false" class="${!v && (k === "e10" || k === "pbn") ? "typ" : ""}"></label>`;
   const form = `<div><p class="fplh">YOUR AIRPLANE AND THIS FLIGHT</p><div class="fplf">${fld("e10", "Equipment (item 10)", FPL_E10, m.e10, "w2")}${fld("pbn", "PBN codes", FPL_PBN, m.pbn)}${fld("end", "Endurance HHMM", "e.g. 0730", m.end)}${fld("pob", "People on board", "TBN", m.pob)}${fld("pic", "Pilot in command", "name", m.pic)}${fld("rmk", "Remarks (RMK/)", "optional", m.rmk, "w2")}</div><p class="fplnote" style="margin-top:6px">Saved on this device for ${esc(profLabel(profCur()))}. Empty equipment boxes use the amber typical values.</p></div>`;
   if (soft && o._drawn) { o.querySelector(".fplpre").innerHTML = pre; const g = o.querySelector(".fplgw"); if (g) g.innerHTML = gaps; return; }
-  b.innerHTML = `<div><p class="fplh">ICAO FLIGHT PLAN · TAP A LINE TO COPY IT</p><pre class="fplpre">${pre}</pre></div><div class="fplgw">${gaps}</div><div><p class="fplh">FILE WITH</p><div class="fplsv">${svc}</div></div>${form}<p class="fplnote">Filing happens in the service you pick, under your own account. Airport Eval doesn't send anything to the FAA. Times are UTC. EET is this trip's estimate with forecast winds.</p>`; o._drawn = 1; }
+  b.innerHTML = `<div><p class="fplh">ICAO FLIGHT PLAN · TAP A LINE TO COPY IT</p><pre class="fplpre">${pre}</pre></div><div class="fplgw">${gaps}</div><div><p class="fplh">FILE WITH FOREFLIGHT</p><div class="fplsv">${svc}</div></div>${form}<p class="fplnote">Filing happens in the service you pick, under your own account. Airport Eval doesn't send anything to the FAA. Times are UTC. EET is this trip's estimate with forecast winds.</p>`; o._drawn = 1; }
 function fplOpen() { const o = fplEnsure(); o._drawn = 0; fplDraw(); o.hidden = false; document.body.style.overflow = "hidden"; }
 window.fplOpen = fplOpen;
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest(".rlfile")) { e.preventDefault(); e.stopPropagation(); fplOpen(); } }, true);
