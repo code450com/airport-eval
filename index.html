@@ -1014,7 +1014,7 @@ tr.tnsep td { background: #f1ecf8; color: #6b4fa0; font-weight: 800; font-size: 
 #hmenu > button { display: flex !important; align-items: center; gap: 8px; width: 100%; margin: 0 !important; border: 0 !important; border-radius: 8px !important; background: none !important; color: var(--navy) !important; font-size: 0.9375rem !important; font-weight: 700; padding: 10px 12px !important; text-align: left; min-height: 0; max-width: none; justify-content: flex-start; } #hmenu > button:hover { background: #f4f6f8 !important; }
 #hmenu > button[hidden] { display: none !important; } #hmenu > #shareBtn { border-top: 1px solid #d6dde4 !important; border-radius: 0 0 8px 8px !important; margin-top: 4px !important; } #hmenu > #shareBtn svg { flex: none; }
 #shareNote { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 8px); z-index: 4000; background: var(--navy); color: #fff; font-weight: 700; font-size: .9375rem; padding: 10px 16px; border-radius: 22px; box-shadow: 0 6px 18px rgba(0,0,0,.2); opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; max-width: calc(100vw - 32px); overflow-wrap: anywhere; } #shareNote.on { opacity: 1; transform: translate(-50%, 0); }
-@media (prefers-reduced-motion: reduce) { #shareNote { transition: none; } } #hmenu > #a2hsBtn { border-top: 1px solid #d6dde4 !important; border-radius: 0 !important; margin-top: 4px !important; } #hmenu > #a2hsBtn + #shareBtn { border-top: 0 !important; margin-top: 0 !important; } #hmenu > #a2hsBtn .a2ic { flex: none; width: 20px; height: 20px; border-radius: 5px; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+@media (prefers-reduced-motion: reduce) { #shareNote { transition: none; } } #hmenu > #a2hsBtn { border-top: 1px solid #d6dde4 !important; border-radius: 0 !important; margin-top: 4px !important; } #hmenu > #a2hsBtn + #shareBtn, #hmenu > #updBtn ~ #a2hsBtn, #hmenu > #updBtn ~ #shareBtn { border-top: 0 !important; margin-top: 0 !important; } #hmenu > #updBtn { border-top: 1px solid #d6dde4 !important; border-radius: 0 !important; margin-top: 4px !important; } #hmenu > #updBtn svg { flex: none; } #hmenu > #a2hsBtn .a2ic { flex: none; width: 20px; height: 20px; border-radius: 5px; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
 #a2hs { position: fixed; inset: 0; z-index: 3900; background: rgba(10,20,30,0); transition: background .25s ease; display: flex; align-items: flex-end; justify-content: center; padding: 0 10px calc(14px + env(safe-area-inset-bottom)); }
 #a2hs[hidden] { display: none; } #a2hs.on { background: rgba(10,20,30,.38); } #a2hs.arw { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
 #a2hs .a2sh { width: 100%; max-width: 440px; background: #fff; color: #14202c; border-radius: 18px; padding: 12px 14px 12px 16px; box-shadow: 0 12px 34px rgba(0,0,0,.28); transform: translateY(24px); opacity: 0; transition: transform .26s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
@@ -10444,7 +10444,9 @@ function hbarPlace(cb, items) { const t = document.querySelector(".ttl"); if (!t
   // H1 Add to Home Screen (Steven, 2026-12-15): menu item right above Share; hidden in the Home Screen app and in the Squarespace embed
   let ab = document.getElementById("a2hsBtn"); if (!ab) { ab = document.createElement("button"); ab.type = "button"; ab.id = "a2hsBtn"; ab.className = "cfgbtn kpbtn"; ab.title = "Put Airport Eval on your Home Screen and use it as an app"; ab.innerHTML = '<img class="a2ic" src="icon-192.png" width="20" height="20" alt="" aria-hidden="true">' + A2HS_LABEL; ab.addEventListener("click", a2hsGo); }
   ab.hidden = !a2hsShow();
-  if (tb.nextElementSibling !== ab || ab.nextElementSibling !== sb || sb !== m.lastElementChild) { m.append(tb); m.append(ab); m.append(sb); } }
+  // Check for updates (Steven, 2026-12-15): the Home Screen app has no Safari reload, so this checks the live copy and reloads past every cache
+  let ub = document.getElementById("updBtn"); if (!ub) { ub = document.createElement("button"); ub.type = "button"; ub.id = "updBtn"; ub.className = "cfgbtn kpbtn"; ub.title = "Get the newest version of Airport Eval. Your settings and trips stay."; ub.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>Check for updates'; ub.addEventListener("click", () => { if (window.nvManual) window.nvManual(); else location.reload(); }); }
+  if (tb.nextElementSibling !== ub || ub.nextElementSibling !== ab || ab.nextElementSibling !== sb || sb !== m.lastElementChild) { m.append(tb); m.append(ub); m.append(ab); m.append(sb); } }
 const A2HS_LABEL = "Add to Home Screen"; let a2hsEvt = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); a2hsEvt = e; });
 addEventListener("appinstalled", () => { a2hsEvt = null; const b = document.getElementById("a2hsBtn"); if (b) b.hidden = true; });
@@ -10469,7 +10471,7 @@ function a2hsGuide() { let o = document.getElementById("a2hs");
   const st = a2hsSteps(); o.querySelector(".a2ol").innerHTML = st.s.map(t => `<li><span>${t}</span></li>`).join(""); o.querySelector("#a2hsT").textContent = st.d ? "Install Airport Eval as an app" : "Put Airport Eval on your Home Screen"; const n = o.querySelector(".a2n"); n.hidden = !st.n; n.textContent = st.n || ""; o.classList.toggle("arw", !!st.arrow);
   o.hidden = false; void o.offsetWidth; o.classList.add("on"); setTimeout(() => { const x = o.querySelector(".xcl"); if (x) x.focus({ preventScroll: true }); }, 60); }
 function a2hsClose() { const o = document.getElementById("a2hs"); if (!o || o.hidden) return; o.classList.remove("on"); setTimeout(() => { if (!o.classList.contains("on")) o.hidden = true; }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 260); }
-function shareNote(t) { let n = document.getElementById("shareNote"); if (!n) { n = document.createElement("div"); n.id = "shareNote"; n.setAttribute("role", "status"); document.body.append(n); } n.textContent = t; n.classList.add("on"); clearTimeout(shareNote.t); shareNote.t = setTimeout(() => n.classList.remove("on"), 2200); }
+function shareNote(t, ms) { let n = document.getElementById("shareNote"); if (!n) { n = document.createElement("div"); n.id = "shareNote"; n.setAttribute("role", "status"); document.body.append(n); } n.textContent = t; n.classList.add("on"); clearTimeout(shareNote.t); if (ms !== 0) shareNote.t = setTimeout(() => n.classList.remove("on"), ms || 2200); }
 async function shareApp() { const url = "https://code450com.github.io/airport-eval/", d = { title: "Airport Eval", text: "Airport Eval: runway, weather and NOTAM checks for your airplane. Add to Home Screen to use it as an app.", url };
   if (navigator.share) { try { await navigator.share(d); return; } catch (e) { if (e && e.name === "AbortError") return; } }
   try { await navigator.clipboard.writeText(url); shareNote("Link copied"); } catch (e) { shareNote(url); } }
@@ -14901,7 +14903,19 @@ if (puOn()) setTimeout(puSync, 4000);
     try { const t = await newest(); // wait for a commit pushed after the bar appeared to finish deploying, so Refresh gets the very latest
       while (t && Date.now() < end) { u = fresh(); const sv = await served(u); if (sv >= t) break; if (sp) sp.textContent = "Updating…"; btn.disabled = true; await new Promise(r => setTimeout(r, 15000)); }
     } catch (x) {}
-    try { location.replace(u.href); } catch (x) { location.reload(); } }); }
+    try { location.replace(u.href); } catch (x) { location.reload(); } });
+  // ☰ Check for updates: same test on demand. Up to date: say so and stay. Newer code: wait for its deploy (up to 4 min), refresh the
+  // service worker, then load the ?nv= copy that no browser or CDN cache can answer. localStorage (settings, trips) is untouched.
+  window.nvManual = async () => { if (busy) return; busy = 1; { const nb = document.getElementById("nvbar"); if (nb) { nb.classList.remove("on"); setTimeout(() => nb.remove(), 500); } } shareNote("Checking for updates…", 0);
+    const go = u => { shareNote("Updating…", 0); setTimeout(() => { try { location.replace(u.href); } catch (x) { location.reload(); } }, 350); };
+    const swUp = async () => { try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await Promise.race([reg.update(), new Promise(r => setTimeout(r, 2500))]); } catch (e) {} };
+    try { const t = await newest();
+      if (!have || !t) { await swUp(); return go(fresh()); } // can't date this copy or reach GitHub: just load the newest past every cache
+      if (t <= lm + 1000) { busy = 0; const d = new Date(lm); return shareNote(`Up to date · ${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`, 3200); }
+      const end = Date.now() + 4 * 6e4; let u = fresh();
+      while (Date.now() < end) { u = fresh(); const sv = await served(u); if (sv >= t) break; shareNote("New version is on its way… (a minute or two)", 0); await new Promise(r => setTimeout(r, 15000)); }
+      await swUp(); go(u);
+    } catch (e) { await swUp(); go(fresh()); } }; }
 { const q = new URLSearchParams(location.search).get("wl"); if (q) { try { const u = new URL(location.href); u.searchParams.delete("wl"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) {} } if (q && /^[A-Z0-9]{3,5}$/i.test(q)) setTimeout(() => { try { wlOpen(q.toUpperCase()); } catch (e) {} }, 1200); } window.PUREADY = 1;
 // ============================== Dispatch (Steven 2026-12-12: D1 trip board + C1 crew card) ==============================
 // A dispatcher builds a trip (legs, aircraft, PIC/SIC/FA, Trip #, notes) and sends it; crew see it at the top of My Trips with Accept / Decline.
