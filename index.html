@@ -996,7 +996,7 @@ tr.tnsep td { background: #f1ecf8; color: #6b4fa0; font-weight: 800; font-size: 
 .wbt .cks { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; } .wbt .acl { display: inline; margin: 0; font-size: inherit; font-weight: inherit; color: inherit; position: absolute; left: -9999px; }
 .wbt select { font: inherit; font-size: 0.8125rem; font-weight: 700; color: var(--navy); background: #fff; border: 1px solid #c3cbd3; border-radius: 6px; padding: 2px 4px; min-height: 0; cursor: pointer; }
 .ckb.wbt { cursor: pointer; text-align: left; }
-.trmap { position: relative; height: 460px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); margin-top: 10px; background: #eef1f4; } .trmap iframe { width: 100%; height: 100%; border: 0; display: block; }
+.trmap { position: relative; height: 460px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); margin-top: 10px; background: #eef1f4; } .trmap iframe { width: 100%; height: 100%; border: 0; display: block; } .trcov { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #eef1f4; color: #5b6b7d; font-size: 14px; transition: opacity .35s ease; pointer-events: none; } .trcov.off { opacity: 0; }
 @media (max-width: 560px) { .trmap { height: 380px; } }
 .mtkv { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; font-size: 0.8125rem; margin-top: 6px; line-height: 1.35; } .mtkv b { font-weight: 600; color: var(--mute); font-size: 0.75rem; } .mtkv span { color: var(--navy); font-weight: 700; }
 .mtat { display: flex; gap: 7px; align-items: flex-start; font-size: 0.7812rem; margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--line); line-height: 1.35; } .mtat b { color: var(--navy); } .mtat span span { color: var(--mute); } .mtat .ico { filter: grayscale(1); opacity: .7; margin-right: 2px; flex: none; } .mtat span span { font-weight: 500; } .mtat .nw { white-space: nowrap; }
@@ -2947,16 +2947,22 @@ function atisInfo(A) {
   if (now && ph && !/Phone/.test(now.b) && now.a !== "Weather phone") now.ph = ph;
   return { line, rows: R, dat, now };
 }
-// ---- live traffic map (ADS-B Exchange, shown in the page) ----
+// ---- live traffic map (adsb.lol, shown in the page) ----
+// 2026-12-15: ADS-B Exchange's map now needs its own cookies and a bot check, which Safari blocks inside another site's frame
+// ("Flight data could not be verified" + 403 on iPad/iPhone). adsb.lol (open data, same tar1090 map, no account or cookie check) is embedded instead;
+// ADS-B Exchange stays as a full-screen link. A soft cover sits over the frame until it loads, then fades out (no white flash).
 async function loadTrf(A, sum) {
   const ic = icaoOfA(A), c = aptLL(A);
-  if (sum) return { t: "Open live map", c: "n", h: `<div class="sunb"><span class="chip n">Open live map</span><div class="sbl">ADS-B traffic around ${esc(ic)}, from ADS-B Exchange.</div></div>` };
+  if (sum) return { t: "Open live map", c: "n", h: `<div class="sunb"><span class="chip n">Open live map</span><div class="sbl">ADS-B traffic around ${esc(ic)}, from adsb.lol.</div></div>` };
   const box = document.getElementById("trbox"); if (!box) return;
   if (!c) { box.innerHTML = SB("n", "NO POSITION", "No position is listed for this airport."); return; }
-  const ll = `lat=${c[0].toFixed(4)}&lon=${c[1].toFixed(4)}`, ax = `https://globe.adsbexchange.com/?${ll}&zoom=11`;
-  box.innerHTML = `<div class="trmap"><iframe src="${ax}&hideSidebar&hideButtons" title="Live ADS-B traffic around ${esc(ic)}" loading="lazy" referrerpolicy="no-referrer"></iframe></div>`
-    + `<div class="links" style="margin-top:8px"><a href="${ax}" target="_blank" rel="noopener">ADS-B Exchange (full screen) ›</a><a href="https://adsb.lol/?${ll}&zoom=11" target="_blank" rel="noopener">adsb.lol ›</a><a href="https://www.flightaware.com/live/airport/${encodeURIComponent(ic)}" target="_blank" rel="noopener">FlightAware arrivals and departures ›</a></div>`
-    + `<div class="cap">Live map from ADS-B Exchange, centered on the airport. Traffic is what that site receives, not checked by this tool; aircraft without ADS-B, or out of receiver range, won't show. If the map stays blank, open it with the first link.</div>`;
+  const ll = `lat=${c[0].toFixed(4)}&lon=${c[1].toFixed(4)}`, lol = `https://adsb.lol/?${ll}&zoom=11`, ax = `https://globe.adsbexchange.com/?${ll}&zoom=11`;
+  box.innerHTML = `<div class="trmap"><iframe src="${lol}&hideSidebar&hideButtons" title="Live ADS-B traffic around ${esc(ic)}" loading="lazy" referrerpolicy="no-referrer"></iframe><div class="trcov" aria-hidden="true"><span>Loading live traffic around ${esc(ic)}…</span></div></div>`
+    + `<div class="links" style="margin-top:8px"><a href="${lol}" target="_blank" rel="noopener">adsb.lol (full screen) ›</a><a href="${ax}" target="_blank" rel="noopener">ADS-B Exchange ›</a><a href="https://www.flightaware.com/live/airport/${encodeURIComponent(ic)}" target="_blank" rel="noopener">FlightAware arrivals and departures ›</a></div>`
+    + `<div class="cap">Live map from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (open data), centered on the airport. Traffic is what that network receives, not checked by this tool; aircraft without ADS-B, or out of receiver range, won't show. If the map stays blank, open it full screen with the first link.</div>`;
+  const f = box.querySelector("iframe"), cv = box.querySelector(".trcov");
+  const done = () => { if (cv && !cv.classList.contains("off")) { cv.classList.add("off"); setTimeout(() => cv.remove(), 400); } };
+  f.addEventListener("load", () => setTimeout(done, 250), { once: true }); setTimeout(done, 12000);
 }
 // ---- METAR ----
 const METC = {};
@@ -6404,7 +6410,7 @@ const TINFO = {
   tsm: { w: "Thunderstorm and hail outlook, next 7 days.", s: "NWS forecast · hourly", l: "Confidence drops each day out." },
   apa: { w: "Approaches, minimums ladder, missed approach and runway diagram.", s: "FAA CIFP and d-TPP (28-day) · NOTAMs", l: "Fly the current plate. NOTAMs can change minimums." },
   met: { w: "Latest METAR, decoded, and the D-ATIS where there is one.", s: "NWS observations · aviationweather.gov (outside the U.S.) · D-ATIS feed", l: "Set the altimeter from the ATIS, ASOS/AWOS or ATC." },
-  trf: { w: "ADS-B traffic around the airport.", s: "ADS-B Exchange (live)", l: "Not every aircraft shows. Not for traffic avoidance." },
+  trf: { w: "ADS-B traffic around the airport.", s: "adsb.lol (live, open data)", l: "Not every aircraft shows. Not for traffic avoidance." },
   taf: { w: "The TAF, decoded by hour, and the NWS forecast to 48 h.", s: "aviationweather.gov · NWS · every few minutes", l: "Not a weather briefing." },
   ntm: { w: "NOTAMs sorted by what they affect; ones that don't apply to your airplane are filtered out.", s: "FAA NOTAM Management Service · ~10 min cache", c: [["r", "Runway NOTAM now or within 24 h"], ["a", "Limits: lights, ILS/NAV, taxiway"], ["n", "Filtered by your NOTAM settings"]], l: "Sorting is experimental. The NOTAM text is the legal source: read the full list before flight." },
   sr: { w: "Sunrise, morning twilight, night logging and sun glare.", s: "Computed from the airport position", l: "Night (14 CFR 1.1): end of evening to start of morning civil twilight. Night currency (61.57): 1 h after sunset to 1 h before sunrise." },
