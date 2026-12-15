@@ -6966,7 +6966,21 @@ const PERF = { G450: { tas: 459, burn: 2800, oei: 350, cap: 29500 }, G550: { tas
   // generic placeholders for non-Gulfstream profiles (perf().ac = "Turboprop" / "Piston"); the user's own numbers always win
   Turboprop: { tas: 280, burn: 600, oei: 200, cap: 2500 }, Piston: { tas: 150, burn: 90, oei: 120, cap: 500 } };
 const acKey = () => (!NOAC && M && M.name) ? M.name : null;
+const spdTxt = p => p.mach ? `M${machTxt(p.mach)} (${Math.round(p.tas)} KTAS${p.tasIsa ? "" : ` at ${Math.round(p.tasT)}°C`})` : `${p.tas} KTAS`;
+// Cruise Mach (Steven 2026-12-15): TAS = Mach × 38.967854 × √(T in kelvin). Typical cruise Mach by aircraft; the user's own Mach wins.
+const MACH_T = { G450: .80, G550: .80, G500: .85, G600: .85, G650: .85, G650ER: .85, G700: .85, G800: .85 };
+const spdM = () => PREF.spdM === "m";
+const isaC = ft => Math.max(-56.5, 15 - 1.98 * ft / 1000), sndKt = tc => 38.967854 * Math.sqrt(Math.max(150, tc + 273.15));
+const machTas = (m, ft, dev) => m * sndKt(isaC(ft) + (dev || 0));
+const machOf = v => { if (v == null || v === "") return null; let x = parseFloat(String(v).replace(/^[mM]\s*/, "")); if (!isFinite(x) || x <= 0) return null; if (x >= 100) x /= 1000; else if (x >= 1.5) x /= 100; return x >= .2 && x < 1.2 ? Math.round(x * 1000) / 1000 : null; };
+const machTxt = m => m == null ? "" : (Math.round(m * 1000) / 1000).toFixed(m * 100 % 1 ? 3 : 2).replace(/^0/, "");
+const machTyp = () => { const k = acKey(); if (MACH_T[k]) return MACH_T[k]; const d = PERF[k] || PERF[PREF.kind === "tp" ? "Turboprop" : PREF.kind === "pi" ? "Piston" : "G650"] || PERF.G650; return Math.round(d.tas / sndKt(isaC(((typeof TR !== "undefined" && +TR.fl) || +PREF.fl || 410) * 100)) * 100) / 100; };
+// cruise TAS from Mach: the forecast temperature at cruise when the route winds are in (routeWinds), standard atmosphere until then
+const machFl = () => ((typeof TR !== "undefined" && +TR.fl) || +PREF.fl || 410) * 100;
 function perf() { const d = PERF[acKey()] || PERF[PREF.kind === "tp" ? "Turboprop" : PREF.kind === "pi" ? "Piston" : "G650"] || PERF.G650, n = v => (v != null && v !== "" && isFinite(+v) && +v > 0) ? +v : null;
+  if (spdM()) { const m = machOf(PREF.mach) || machTyp(), ft = machFl(), tas = Math.round(machTas(m, ft, 0));
+    return { tas, mach: m, tasT: isaC(ft), tasIsa: true, burn: n(PREF.burn) || d.burn, oei: n(PREF.oei) || d.oei, cap: n(PREF.tkCap) || d.cap, pen: n(PREF.tkPen) || 3.5,
+      own: { tas: !!machOf(PREF.mach), burn: !!n(PREF.burn), oei: !!n(PREF.oei), cap: !!n(PREF.tkCap), pen: !!n(PREF.tkPen) }, ac: acKey() || (PREF.kind === "tp" ? "Turboprop" : PREF.kind === "pi" ? "Piston" : "G650") }; }
   return { tas: n(PREF.tas) || d.tas, burn: n(PREF.burn) || d.burn, oei: n(PREF.oei) || d.oei, cap: n(PREF.tkCap) || d.cap, pen: n(PREF.tkPen) || 3.5,
     own: { tas: !!n(PREF.tas), burn: !!n(PREF.burn), oei: !!n(PREF.oei), cap: !!n(PREF.tkCap), pen: !!n(PREF.tkPen) }, ac: acKey() || (PREF.kind === "tp" ? "Turboprop" : PREF.kind === "pi" ? "Piston" : "G650") }; }
 
@@ -7592,7 +7606,7 @@ aBox.insertAdjacentHTML("beforebegin", `<div id="tpw">
 <label class="tpdl">DESTINATION<button type="button" class="tpsw tpsw2" data-tpsw aria-label="Reverse trip: swap departure and destination" title="Reverse trip: swap departure and destination"><i class="aej" aria-hidden="true"></i></button><input id="tp-dest" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="dest" hidden></button><button type="button" class="dgb" data-dgb="dest" hidden title="Airport diagram"></button><span class="tpob" data-ob="dest" hidden><button type="button" class="anb" data-anb="dest" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="dest" aria-label="Snapshot" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">${SNI}</button><button type="button" class="obalt" data-oba="dest" data-obk="d"><i></i>Alternate</button></span></label><label><span class="tplh">ALTERNATE<button type="button" class="tpadd2" id="tp-add2" hidden>+ 2nd alternate</button></span><input id="tp-alt" autocomplete="off" spellcheck="false" placeholder="optional"><button type="button" class="msab" data-msa="alt" hidden></button><button type="button" class="dgb" data-dgb="alt" hidden title="Airport diagram"></button><span class="tpob" data-ob="alt" hidden><button type="button" class="anb" data-anb="alt" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="alt" aria-label="Snapshot" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">${SNI}</button><button type="button" class="obalt" data-oba="alt" data-obk="m"><i></i>Alt mins</button></span><span class="tpc0"><button type="button" id="tp-clr0" class="tplb" hidden title="Clear the airport">Clear</button></span></label>
 <button type="button" class="tpadd" id="tp-add">+ 2nd alternate</button></div>
 <div class="tpbar" id="tp-a2row" hidden style="grid-template-columns:1fr 18px 1fr 1fr auto"><span></span><span></span><span></span><label>2ND ALTERNATE<input id="tp-alt2" autocomplete="off" spellcheck="false"><button type="button" class="msab" data-msa="alt2" hidden></button><button type="button" class="dgb" data-dgb="alt2" hidden title="Airport diagram"></button><span class="tpob" data-ob="alt2" hidden><button type="button" class="anb" data-anb="alt2" title="Airport Analysis"><i></i>Analysis</button><button type="button" class="obsn" data-obsn="alt2" aria-label="Snapshot" title="Snapshot: diagram, weather at ETA, NOTAMs, approaches, services">${SNI}</button><button type="button" class="obalt" data-oba="alt2" data-obk="m"><i></i>Alt mins</button></span></label><span></span></div>
-<div class="tpopt" id="tp-opt" hidden><span class="tpo1"><span class="tqf tqf-tm"><i class="tql">Plan by</i><span class="tpseg tptm" title="Type when you leave, or when you need to be there"><button type="button" data-tm="d">Depart</button><button type="button" data-tm="a">Arrive</button></span></span><span class="tqf tqf-dt"><i class="tql">Date</i><label class="tpdt" title="Date (blank = next time it comes up)"><span id="tp-dtl">Today</span><input type="date" id="tp-dt" aria-label="Date"></label></span><span class="tqf tqf-etd"><i class="tql">Time</i><input id="tp-etd" placeholder="now" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" title="HHMM in the clock picked next to it. Blank means now."></span> <span class="tpdc" id="tp-dc" role="group" aria-label="Day"></span> <span class="tqf tqf-ez"><i class="tql">Clock</i><span class="tpseg tpez"><button type="button" data-ez="l">Local</button><button type="button" data-ez="z">Z</button></span></span></span><span id="tp-etdx" class="tpx"></span><span class="tpo2"><span class="tqf tqf-fr"><i class="tql">Rules</i><span class="tpseg tpfr" title="IFR or VFR cruising altitudes"><button type="button" data-fr="ifr">IFR</button><button type="button" data-fr="vfr">VFR</button></span></span> <span class="tqf tqf-fl"><i class="tql">Cruise</i><select id="tp-fl">${flOpts()}</select></span> <span class="tqf tqf-tas"><i class="tql">TAS</i><span class="tpnw">TAS <input id="tp-tas" type="number" min="100" max="700" inputmode="numeric" style="width:64px" title="True airspeed in knots. Blank uses the typical value for the aircraft."> kt</span></span></span>
+<div class="tpopt" id="tp-opt" hidden><span class="tpo1"><span class="tqf tqf-tm"><i class="tql">Plan by</i><span class="tpseg tptm" title="Type when you leave, or when you need to be there"><button type="button" data-tm="d">Depart</button><button type="button" data-tm="a">Arrive</button></span></span><span class="tqf tqf-dt"><i class="tql">Date</i><label class="tpdt" title="Date (blank = next time it comes up)"><span id="tp-dtl">Today</span><input type="date" id="tp-dt" aria-label="Date"></label></span><span class="tqf tqf-etd"><i class="tql">Time</i><input id="tp-etd" placeholder="now" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" title="HHMM in the clock picked next to it. Blank means now."></span> <span class="tpdc" id="tp-dc" role="group" aria-label="Day"></span> <span class="tqf tqf-ez"><i class="tql">Clock</i><span class="tpseg tpez"><button type="button" data-ez="l">Local</button><button type="button" data-ez="z">Z</button></span></span></span><span id="tp-etdx" class="tpx"></span><span class="tpo2"><span class="tqf tqf-fr"><i class="tql">Rules</i><span class="tpseg tpfr" title="IFR or VFR cruising altitudes"><button type="button" data-fr="ifr">IFR</button><button type="button" data-fr="vfr">VFR</button></span></span> <span class="tqf tqf-fl"><i class="tql">Cruise</i><select id="tp-fl">${flOpts()}</select></span> <span class="tqf tqf-tas"><i class="tql tqspd"><span class="tpsm" role="radiogroup" aria-label="Enter cruise speed as"><button type="button" role="radio" data-sm="t">TAS</button><i class="tpsmk" aria-hidden="true"></i><button type="button" role="radio" data-sm="m" aria-label="Mach">M<span class="tpsmx">ach</span></button></span><button type="button" class="tpspi" aria-label="How Mach becomes true airspeed" aria-haspopup="dialog" aria-pressed="false">i</button></i><span class="tpnw"><span class="tpspp">TAS </span><input id="tp-tas" type="number" min="100" max="700" inputmode="numeric" style="width:64px" title="True airspeed in knots. Blank uses the typical value for the aircraft."> <span class="tpspu">kt</span></span></span></span>
 <span class="tplk"><label class="tptnl" for="tp-tn">Trip #</label><span class="tqf tqf-tn"><i class="tql">Trip #</i><input id="tp-tn" class="tptn" placeholder="optional" maxlength="12" autocomplete="off" spellcheck="false" inputmode="numeric" enterkeyhint="done" aria-label="Trip number (optional)"><button type="button" class="tnkb" aria-label="Switch to letters keyboard">ABC</button></span><button type="button" id="tp-share" class="tplb" hidden>Share</button><button type="button" id="tp-link" class="tplb" hidden>Copy link</button><button type="button" id="tp-clr" class="tplb">Clear</button><button type="button" class="tpsw3" data-tpsw aria-label="Reverse trip: swap departure and destination" title="Reverse trip"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg></button></span></div>
 <div class="tqstub" id="tp-stub" hidden></div></div>
 <div class="tpac" id="tp-ac" hidden></div><div class="tpacx" id="tp-acx" hidden></div><div class="tptabs" id="tp-tabs" hidden></div></div>`);
@@ -7701,7 +7715,7 @@ function tqFlap(st, pv) { const nw = {}, ua = navigator.userActivation, act = !!
     setTimeout(tick, n * 44); }); }
 function eteBreak(R) { const B = R.TB, P = planSet();
   return `<span>Taxi out <b>${durTxt(B.txo)}</b></span><span>Climb <b>${durTxt(B.tc)}</b> (${fmt(Math.round(B.dc))} NM)</span><span>Cruise <b>${durTxt(B.tcr)}</b> (${fmt(Math.round(B.dcr))} NM, GS ${fmt(Math.round(R.gs))})</span><span>Descent <b>${durTxt(B.td)}</b> (${fmt(Math.round(B.dd))} NM)</span><span>Taxi in <b>${durTxt(B.txi)}</b></span>`
-    + `<small>Flight time is takeoff to landing; block time is out to in (what you log). Distance ${fmt(R.dist)} NM great circle${P.rte ? ` + ${P.rte}% routing` : ""}, winds at ${flLbl(R.fl)}. Climb, descent, routing and taxi are your settings in Customize › Trip and planning (generic jet numbers until you change them).</small>`; }
+    + `<small>Flight time is takeoff to landing; block time is out to in (what you log). Distance ${fmt(R.dist)} NM great circle${P.rte ? ` + ${P.rte}% routing` : ""}, winds at ${flLbl(R.fl)}. ${R.p.mach ? ` Cruise M${machTxt(R.p.mach)} is ${fmt(Math.round(R.p.tas))} KTAS at ${Math.round(R.p.tasT)}°C${R.p.tasIsa ? " (standard day until the forecast loads)" : " (forecast)"}. Climb 250 KIAS to 10,000 ft, then ${+PREF.cias || clbDef().c} KIAS, then M${machTxt(R.p.mach)}; descent the reverse at ${+PREF.dias || clbDef().d} KIAS.` : ""} Climb, descent, routing and taxi are your settings in Customize › Trip and planning (generic jet numbers until you change them).</small>`; }
 inp("etd").addEventListener("change", async () => { const arr = isArr(), v = inp("etd").value.trim().toUpperCase().replace(/Z$/, ""), tz = arr ? await arrTz() : await depTz(), mode = tz ? EZ : "z", key = arr ? "eta" : "etd";
   const ymd = (inp("dt").value || "").replace(/-/g, "");
   if (!v) TR[key] = ""; else { const m = hhmmMin(v); if (m == null) { inp("etdx").innerHTML = `<b style="color:#b3261e">Use HHMM, like 1400.</b>`; return; }
@@ -7837,9 +7851,78 @@ inp("ac").addEventListener("click", e => { const s = e.target.closest("[data-acs
   else { const x = e.target.closest("[data-acx]"); if (x) acxToggle(x.dataset.acx); } });
 document.addEventListener("click", e => { const x = e.target.closest("[data-acx]"); if (!x || x.closest("#tp-ac")) return; acxToggle(x.dataset.acx); setTimeout(() => { const el = inp("acx"); if (el && !el.hidden) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); });
 document.querySelector(".tpez").addEventListener("click", e => { let b = e.target.closest("[data-ez]"); if (!b || b.classList.contains("on")) b = e.currentTarget.querySelector("[data-ez]:not(.on)"); if (!b || b.disabled) return; EZ = b.dataset.ez; try { localStorage.setItem("etdMode", EZ); } catch (x) {} etdDraw(); });
-const tasDraw = () => { const e = inp("tas"); if (!e) return; e.placeholder = String((PERF[acKey()] || PERF.G650).tas); if (document.activeElement !== e) e.value = PREF.tas ? String(PREF.tas) : ""; };
+// Speed box: TAS in knots or cruise Mach (Steven 2026-12-15). Mach accepts .85, 0.85 or 85; the unit spot shows the TAS it works out to.
+const spdIpad = () => matchMedia("(min-width:601px) and (pointer:coarse)").matches;
+const tasDraw = () => { const e = inp("tas"); if (!e) return; const m = spdM(), w = e.closest(".tqf-tas");
+  if (w) { w.classList.toggle("mach", m); w.querySelectorAll("[data-sm]").forEach(b => { const on = (b.dataset.sm === "m") === m; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); }); }
+  if (m) { e.min = ""; e.max = ""; e.step = "any"; if (!spdIpad()) e.inputMode = "decimal"; e.placeholder = machTxt(machTyp()); e.title = "Cruise Mach, like .85 or 0.85. Blank uses the typical Mach for the aircraft.";
+    if (document.activeElement !== e) e.value = machOf(PREF.mach) ? machTxt(machOf(PREF.mach)) : ""; }
+  else { e.min = "100"; e.max = "700"; e.step = ""; if (!spdIpad()) e.inputMode = "numeric"; e.placeholder = String((PERF[acKey()] || PERF.G650).tas); e.title = "True airspeed in knots. Blank uses the typical value for the aircraft.";
+    if (document.activeElement !== e) e.value = PREF.tas ? String(PREF.tas) : ""; }
+  const u = w && w.querySelector(".tpspu"); if (u) { let t = "kt"; if (m) { let tas = null, ok = false; try { if (RT && RT.p && RT.p.mach) { tas = RT.p.tas; ok = !RT.p.tasIsa; } } catch (x) {} if (tas == null) tas = perf().tas; t = `≈${Math.round(tas)}|KTAS`; u.title = ok ? "True airspeed at the forecast temperature at your cruise level" : "True airspeed on a standard day (forecast temperature not in yet)"; } else u.title = ""; if (u.dataset.t !== t) { u.dataset.t = t; const [a, b2] = t.split("|"); u.innerHTML = b2 ? `<b>${a}</b><small>${b2}</small>` : a; } }
+  const pp = w && w.querySelector(".tpspp"); if (pp) pp.textContent = m ? "M " : "TAS ";
+  const f = document.getElementById("fptas"), fl = document.getElementById("fptasl"); if (f && fl && document.activeElement !== f) { fl.textContent = m ? "Cruise Mach" : "True airspeed (kt)"; f.type = m ? "text" : "number"; f.inputMode = m ? "decimal" : "numeric"; f.placeholder = m ? machTxt(machOf(PREF.mach) || machTyp()) : String(perf().tas); f.value = m ? (machOf(PREF.mach) ? machTxt(machOf(PREF.mach)) : "") : PREF.tas ? String(PREF.tas) : ""; } };
 tasDraw(); window.tasDraw = tasDraw;
-inp("tas").addEventListener("change", () => { const v = +inp("tas").value; PREF.tas = v > 0 ? v : null; try { prefSave(); } catch (e) {} const f = document.getElementById("fptas"); if (f) f.value = PREF.tas ? String(PREF.tas) : ""; routeRefresh(); });
+const spdSet = v => { if (spdM()) { const m = machOf(v); PREF.mach = m; return v === "" || m != null; } const n = +v; PREF.tas = n > 0 ? n : null; return true; };
+inp("tas").addEventListener("change", () => { const e = inp("tas"), raw = e.value.trim(), ok = spdSet(raw); try { prefSave(); } catch (x) {} if (!ok) e.value = ""; else if (spdM() && PREF.mach) e.value = machTxt(PREF.mach); tasDraw(); routeRefresh(); });
+document.querySelector("#tp-opt .tpsm").addEventListener("click", e => { e.preventDefault(); PREF.spdM = spdM() ? "t" : "m"; try { prefSave(); } catch (x) {} tasDraw(); routeRefresh(); });
+// ⓘ beside the speed switch: how Mach becomes TAS, the temperature used, the climb/descent model and how close it is (Steven 2026-12-15)
+document.head.insertAdjacentHTML("beforeend", `<style id="spdcss">
+html body #tpw .tqpass>#tp-opt .tql.tqspd{display:flex;align-items:center;gap:0;overflow:visible}
+#tp-opt .tpsm{display:inline-flex;align-items:center;gap:5px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+html:root body #tpw #tp-opt .tpsm button{all:unset;position:relative!important;display:inline!important;width:auto!important;height:auto!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;font:inherit!important;letter-spacing:inherit!important;text-transform:inherit!important;color:#a3adb8!important;cursor:pointer;transition:color .18s ease}
+html:root body #tpw #tp-opt .tpsm button::after{display:none!important}
+html:root body #tpw #tp-opt .tpsm button::before{content:"";position:absolute;inset:-10px -5px}
+html:root body #tpw #tp-opt .tpsm button.on{color:#14324f!important}
+#tp-opt .tpsmk{position:relative;display:inline-block;width:24px;height:13px;border-radius:7px;background:#14324f;flex:none}
+#tp-opt .tpsmk::after{content:"";position:absolute;top:2px;left:2px;width:9px;height:9px;border-radius:50%;background:#fff;transition:transform .2s ease}
+#tp-opt .tqf-tas.mach .tpsmk::after{transform:translateX(11px)}
+html:root body #tpw #tp-opt .tpspi{all:unset;box-sizing:border-box!important;position:relative!important;display:inline-grid!important;place-items:center!important;width:15px!important;height:15px!important;min-width:0!important;min-height:0!important;margin:0 0 0 8px!important;padding:0!important;border-radius:50%!important;border:1.3px solid #8592a0!important;background:none!important;box-shadow:none!important;color:#5d6b7a!important;font:italic 800 .5625rem/1 Georgia,"Times New Roman",serif!important;letter-spacing:0!important;text-transform:none!important;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s ease,color .15s ease,border-color .15s ease}
+html:root body #tpw #tp-opt .tpspi::before{content:""!important;position:absolute!important;inset:-10px!important;display:block!important;background:none!important;border:0!important;width:auto!important;height:auto!important;transform:none!important}
+html:root body #tpw #tp-opt .tpspi::after{display:none!important;content:none!important}
+html:root body #tpw #tp-opt .tpspi[aria-pressed="true"]{background:#14324f!important;border-color:#14324f!important;color:#fff!important}
+html body #tpw .tqpass>#tp-opt .tqf-tas .tpnw::after{display:none!important;content:none!important}
+html body #tpw .tqpass>#tp-opt .tqf-tas .tpspp{display:none}
+html body #tpw .tqpass>#tp-opt .tqf-tas .tpspu{font-size:.8125rem;font-weight:700;color:#8592a0;margin-left:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+html body #tpw .tqpass>#tp-opt .tqf-tas .tpspu:has(b){display:inline-grid;line-height:1.05;text-align:left}
+html body #tpw .tqpass>#tp-opt .tqf-tas .tpspu b{font-size:.75rem;font-weight:800;color:#5d6b7a}html body #tpw .tqpass>#tp-opt .tqf-tas .tpspu small{font-size:.5625rem;font-weight:800;letter-spacing:.06em;color:#8592a0}
+@media (min-width:601px){html body #tpw #tp-opt .tpsmx{display:none}}
+@media (min-width:601px){html:root body #tpw .tqpass>#tp-opt .tqf-tas.mach .tpnw input{width:50px!important;padding-left:8px!important;padding-right:4px!important}}
+@media (prefers-reduced-motion:reduce){#tp-opt .tpsmk::after,html body #tpw #tp-opt .tpsm button{transition:none}}
+.spdpop{position:fixed;z-index:9650;width:340px;max-width:calc(100vw - 24px);max-height:min(70vh,560px);overflow:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;padding:14px 16px 12px;border-radius:16px;background:#fff;box-shadow:0 12px 36px rgba(20,50,79,.22),0 0 0 1px rgba(20,50,79,.08);color:#22313f;font-size:.8125rem;line-height:1.45;opacity:0;transform:translateY(-4px);transition:opacity .15s ease,transform .15s ease;pointer-events:none}
+.spdpop.on{opacity:1;transform:none;pointer-events:auto}
+.spdpop h5{margin:0 28px 8px 0;font-size:.9375rem;color:#14324f}
+.spdpop .spdnow{margin:0 0 10px;padding:8px 10px;border-radius:10px;background:#f1f5f9;font-weight:700;color:#14324f;font-variant-numeric:tabular-nums}
+.spdpop .spdnow small{display:block;font-weight:500;color:#5d6b7a;margin-top:2px}
+.spdpop dl{margin:0}.spdpop dt{margin:10px 0 2px;font-size:.6875rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#8592a0}.spdpop dd{margin:0}
+.spdpop .spdf{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;background:#f6f8fb;border-radius:6px;padding:1px 5px;white-space:nowrap}
+.spdpop .xcl{position:absolute;top:8px;right:8px}
+.spdpop .spdgo{all:unset;margin-top:12px;display:inline-block;font-weight:700;color:#14324f;text-decoration:underline;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.spdpop{transition:none}}
+</style>`);
+{ let pop = null, btn = null;
+  const xover = (kias, m) => { let lo = 10000, hi = 60000; if (kiasMach(kias, hi) < m) return null; if (kiasMach(kias, lo) >= m) return lo; for (let i = 0; i < 30; i++) { const md = (lo + hi) / 2; if (kiasMach(kias, md) < m) lo = md; else hi = md; } return Math.round(hi / 100) * 100; };
+  const body = () => { const p = perf(); let R = null; try { R = RT && RT.p && RT.p.mach ? RT : null; } catch (x) {} const m = p.mach || machOf(PREF.mach) || machTyp(), ft = R ? R.fl * 100 : machFl(), fc = R && !R.p.tasIsa, T = R ? R.p.tasT : isaC(ft), dv = T - isaC(ft), tas = R ? R.p.tas : Math.round(machTas(m, ft, 0));
+    const ci = +PREF.cias > 0 ? +PREF.cias : clbDef().c, di = +PREF.dias > 0 ? +PREF.dias : clbDef().d, xc = xover(ci, m), xd = xover(di, m), P = planSet(), fl = h => flLbl(Math.round(h / 100));
+    const dg = v => (v < 0 ? "−" : "") + Math.abs(Math.round(v)) + "°C";
+    return `<button type="button" class="xcl" data-spdx aria-label="Close">${XCL}</button><h5>Cruise Mach to true airspeed</h5>`
+      + `<p class="spdnow">M${machTxt(m)} at ${esc(fl(ft))}, ${dg(T)} (ISA ${dv >= 0 ? "+" : "−"}${Math.abs(Math.round(dv))}) ≈ ${fmt(Math.round(tas))} KTAS<small>${fc ? "Forecast temperature at your cruise level, averaged along the route." : R ? "Standard day: the forecast temperature didn't load." : "Standard day until a trip with a destination is entered and the forecast loads."}${spdM() ? "" : " You are entering TAS now, so this is for reference."}</small></p>`
+      + `<dl><dt>How Mach becomes TAS</dt><dd>The speed of sound depends only on temperature: <span class="spdf">TAS = Mach × 38.97 × √(°C + 273.15)</span>. The same Mach gives about 1 kt more TAS for each 1°C warmer, so a warm day is faster.</dd>`
+      + `<dt>Temperature</dt><dd>The forecast temperature at your cruise level along the route, from the same Open-Meteo model as the winds aloft (12 points, at your times over each). Until it loads, or if it fails, a standard day: ${dg(isaC(ft))} at ${esc(fl(ft))}${ft > 36089 ? " (−56.5°C at and above 36,089 ft)" : ""}.</dd>`
+      + `<dt>Climb</dt><dd>250 KIAS to 10,000 ft, then ${ci} KIAS until that equals M${machTxt(m)}${xc ? ` (crossover about ${esc(fl(xc))})` : ""}, then M${machTxt(m)}. Every 500 ft the IAS is turned into TAS for that height and temperature. Climb rate is your average, ${fmt(P.roc)} ft/min.</dd>`
+      + `<dt>Descent</dt><dd>M${machTxt(m)}, then ${di} KIAS below${xd ? ` about ${esc(fl(xd))}` : " the crossover"}, then 250 KIAS below 10,000 ft, on a ${P.dsc} NM per 1,000 ft path (about 3°).</dd>`
+      + `<dt>Winds</dt><dd>Cruise uses the forecast wind at your level; climb and descent use a share of it that grows with height.</dd>`
+      + `<dt>How close</dt><dd>Usually within a few minutes on a 2 to 3 hour leg. A 5°C temperature miss is about 1% (5 kt). Bigger errors come from the real routing, step climbs, ATC speeds and wind forecasts. A planning aid; your FMS or flight plan has the final numbers.</dd></dl>`
+      + `<button type="button" class="spdgo" data-spdgo>Change climb and descent speeds in Customize</button>`; };
+  const place = () => { if (!pop || !btn) return; const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, below = innerHeight - r.bottom > h + 12 || r.top < h + 12;
+    pop.style.left = Math.max(12, Math.min(r.left - 20, innerWidth - w - 12)) + "px"; pop.style.top = (below ? Math.max(8, Math.min(r.bottom + 8, innerHeight - h - 8)) : Math.max(8, r.top - h - 8)) + "px"; };
+  const close = () => { if (!pop) return; pop.classList.remove("on"); if (btn) btn.setAttribute("aria-pressed", "false"); const p0 = pop; setTimeout(() => { if (!p0.classList.contains("on")) p0.hidden = true; }, 180); };
+  const open = b => { btn = b; if (!pop) { pop = document.createElement("div"); pop.className = "spdpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Cruise Mach to true airspeed"); document.body.appendChild(pop);
+      pop.addEventListener("click", e => { if (e.target.closest("[data-spdx]")) { close(); return; } if (e.target.closest("[data-spdgo]")) { close(); try { cfgOpen("trip"); } catch (x) {} setTimeout(() => { const i = document.querySelector('#cfgP [data-tp="cias"]'); if (i) i.scrollIntoView({ block: "center" }); }, 80); } }); }
+    pop.innerHTML = body(); pop.hidden = false; b.setAttribute("aria-pressed", "true"); place(); requestAnimationFrame(() => pop.classList.add("on")); };
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#tp-opt .tpspi"); if (b) { e.preventDefault(); e.stopPropagation(); if (pop && pop.classList.contains("on")) close(); else open(b); return; } if (pop && pop.classList.contains("on") && !e.target.closest(".spdpop")) close(); }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && pop && pop.classList.contains("on")) close(); });
+  addEventListener("scroll", () => { if (pop && pop.classList.contains("on")) place(); }, { passive: true }); addEventListener("resize", () => { if (pop && pop.classList.contains("on")) place(); }); }
 inp("fl").addEventListener("change", () => { TR.fl = +inp("fl").value; PREF.fl = TR.fl; try { prefSave(); } catch (e) {} tripSave(); hashSet(); routeRefresh(); });
 document.querySelector(".tpfr").addEventListener("click", e => { let b = e.target.closest("[data-fr]"); if (!b || b.classList.contains("on")) b = e.currentTarget.querySelector("[data-fr]:not(.on)"); if (!b || b.dataset.fr === TR.fr) return; TR.fr = b.dataset.fr; PREF.fr = TR.fr; try { prefSave(); } catch (x) {} flDraw(); tripSave(); hashSet(); routeRefresh(); });
 flDraw();
@@ -8265,9 +8348,9 @@ async function openPlan(R, b) { try { await needX(); } catch (e) {}
      <tr><td>Field elevations</td><td>${esc(R.dep.id)} ${R.dep.A.e != null ? fmt(R.dep.A.e) + " ft" : "—"} · ${esc(R.dest.id)} ${R.dest.A.e != null ? fmt(R.dest.A.e) + " ft" : "—"}</td></tr></tbody></table>
     <div class="meta" style="margin-top:6px">Change airports, departure time (local or Z) and cruise level in the trip bar at the top.</div></div>
    <div class="fpc"><h4>Departure time</h4><div id="fptimes"></div></div>
-   <div class="fpc"><h4>Cruise speed and altitude</h4><div class="row"><label class="f">True airspeed (kt)<input type="number" id="fptas" placeholder="${esc(String(R.p.tas))}" value="${PREF.tas ? esc(String(PREF.tas)) : ""}" style="width:90px"></label>
+   <div class="fpc"><h4>Cruise speed and altitude</h4><div class="row"><label class="f"><span id="fptasl">${spdM() ? "Cruise Mach" : "True airspeed (kt)"}</span><input type="${spdM() ? "text" : "number"}" inputmode="${spdM() ? "decimal" : "numeric"}" id="fptas" placeholder="${esc(spdM() ? machTxt(R.p.mach) : String(R.p.tas))}" value="${spdM() ? (machOf(PREF.mach) ? machTxt(machOf(PREF.mach)) : "") : PREF.tas ? esc(String(PREF.tas)) : ""}" style="width:90px"></label>
      <label class="f">Altitude<select id="fpfl">${flOpts()}</select></label></div>
-    <div class="meta" style="margin-top:6px">The route tiles use these for your times along the route (weather at your times, day and night, winds). Blank TAS uses ${esc(String(R.p.tas))} kt. Same as Customize › Trip and planning and the cruise box at the top.</div></div>
+    <div class="meta" style="margin-top:6px">The route tiles use these for your times along the route (weather at your times, day and night, winds). ${spdM() ? `Blank uses M${machTxt(R.p.mach)}, about ${esc(String(R.p.tas))} KTAS at your cruise level.` : `Blank TAS uses ${esc(String(R.p.tas))} kt.`} Same as Customize › Trip and planning and the cruise box at the top.</div></div>
   </div><div>
    <div class="fpc"><h4>Altitude for direction of flight</h4><div id="fpalt"></div></div>
    <div class="fpc"><h4>Routing options</h4><div id="fprt"></div></div>
@@ -8289,7 +8372,7 @@ async function openPlan(R, b) { try { await needX(); } catch (e) {}
       + `<div class="links" style="margin-top:4px"><a href="https://www.fly.faa.gov/rmt/nfdc_preferred_routes_database.jsp" target="_blank" rel="noopener">FAA preferred routes ›</a><a href="https://flightaware.com/statistics/ifr-route/?origin=${esc(R2.dep.id)}&destination=${esc(R2.dest.id)}" target="_blank" rel="noopener">Recent filed routes (FlightAware) ›</a></div>`;
     b.querySelectorAll(".fpopt").forEach(o => o.addEventListener("click", e => { if (e.target.id === "fpcd") return; I.rs = +o.dataset.r; calc(); }));
     const cd = $b("#fpcd"); if (cd) cd.addEventListener("change", () => { I.cd = cd.value; I.rs = 2; calc(); }); };
-  $b("#fptas").addEventListener("change", async e => { const v = +e.target.value; PREF.tas = v > 0 ? v : null; try { prefSave(); } catch (x) {} tasDraw(); await routeRefresh(); calc(); });
+  $b("#fptas").addEventListener("change", async e => { if (!spdSet(e.target.value.trim())) e.target.value = ""; try { prefSave(); } catch (x) {} tasDraw(); await routeRefresh(); calc(); });
   $b("#fpfl").addEventListener("change", async e => { TR.fl = +e.target.value; PREF.fl = TR.fl; inp("fl").value = String(TR.fl); try { prefSave(); } catch (x) {} tripSave(); hashSet(); await routeRefresh(); calc(); });
   calc(); }
 
@@ -8417,16 +8500,27 @@ async function routeRefresh() { if (TR.dep && (document.body.classList.contains(
   if (TR.rs) { try { const G = await needR(); try { await needP(); } catch (e) {} if (tok !== rtTok) return; const P = meaParse(RT, G); RT.pathBad = P.bad; if (P.pts.length > 2) { RT.path = P.pts.map(x => x.c); RT.gcd = dist; RT.dist = P.dist; const n2 = Math.max(8, Math.min(160, Math.round(RT.dist / 25))); RT.pts = rLine(RT, n2); RT.step = RT.dist / n2; } } catch (e) {} }
   setTimeout(() => { try { tbrDraw(); } catch (e) {} }, 0);
   timing(RT);
-  $("#rtnote").innerHTML = `${esc(dep.id)} → ${esc(dest.id)} · ${fmt(Math.round(RT.dist))} NM ${RT.path ? "filed route" : "great circle"} · ${esc(p.ac)} at ${p.tas} KTAS${p.own.tas ? "" : " (typical; set yours in Customize)"} · ${flLbl(RT.fl)} · ${arrT ? `in by ${hhmm(arrT)}, leaves ${hhmm(RT.etd)}` : `departs ${hhmm(etd)}${parseEtd(TR.etd) ? "" : " (now)"}`}${bad.length ? ` · can't find ${esc(bad.join(", "))}` : ""}`;
+  $("#rtnote").innerHTML = `${esc(dep.id)} → ${esc(dest.id)} · ${fmt(Math.round(RT.dist))} NM ${RT.path ? "filed route" : "great circle"} · ${esc(p.ac)} at ${spdTxt(p)}${p.own.tas ? "" : " (typical; set yours in Customize)"} · ${flLbl(RT.fl)} · ${arrT ? `in by ${hhmm(arrT)}, leaves ${hhmm(RT.etd)}` : `departs ${hhmm(etd)}${parseEtd(TR.etd) ? "" : " (now)"}`}${bad.length ? ` · can't find ${esc(bad.join(", "))}` : ""}`;
   try { rsBox(); } catch (e) {} covers(RT); try { fpCover(RT); } catch (e) {} try { etdDraw(); } catch (e) {} altCards(); try { window.fwRefresh && window.fwRefresh(); } catch (e) {} }
 // ETE (Steven picked E1, 2026-12-10): climb + cruise (winds at cruise) + descent over the great circle plus a routing allowance; taxi out/in make block time.
 // Generic jet rules of thumb, all editable in Customize › Trip and planning. R.etd = block out, R.off = takeoff, R.eta = landing, R.inb = block in.
 const PLAN_DEF = { roc: 2000, csp: 60, dsc: 3, dsp: 70, rtp: 5, txo: 12, txi: 6 };
 const planSet = () => { const o = {}; Object.keys(PLAN_DEF).forEach(k => { const v = PREF[k]; o[k] = v == null || v === "" || isNaN(+v) ? PLAN_DEF[k] : +v; }); o.rte = o.rtp; return o; };
+// Mach climb and descent (Steven 2026-12-15): 250 KIAS below 10,000 ft, then the climb/descent KIAS up to the crossover altitude, then the cruise Mach.
+// Each 500 ft band: IAS -> Mach (compressible flow, standard pressure, forecast temperature deviation) -> TAS, wind grows with height. Climb at your average rate; descent on your NM per 1,000 ft path.
+const kiasMach = (kias, ft) => { const dl = ft <= 36089 ? Math.pow(1 - 6.8756e-6 * ft, 5.2559) : .22336 * Math.exp(-(ft - 36089) / 20806), qc = Math.pow(1 + .2 * (kias / 661.4786) ** 2, 3.5) - 1; return Math.sqrt(5 * (Math.pow(qc / dl + 1, 2 / 7) - 1)); };
+function machSched(R, P, cr, e0, e1, w) { const m = R.p.mach, dev = R.W ? R.W.isa || 0 : 0, ci = +PREF.cias > 0 ? +PREF.cias : clbDef().c, di = +PREF.dias > 0 ? +PREF.dias : clbDef().d, stp = 500;
+  const tasAt = (ft, ias) => { const k = ft < 10000 ? Math.min(250, ias) : ias; return Math.min(kiasMach(k, ft), m) * sndKt(isaC(ft) + dev); }, wf = ft => w * Math.min(1, Math.max(0, ft / Math.max(1, cr)));
+  let tc = 0, dc = 0, td = 0, dd = 0;
+  for (let h = e0; h < cr; h += stp) { const b = Math.min(stp, cr - h), mid = h + b / 2, t = b / Math.max(300, P.roc) / 60; tc += t; dc += Math.max(90, tasAt(mid, ci) + wf(mid)) * t; }
+  for (let h = cr; h > e1; h -= stp) { const b = Math.min(stp, h - e1), mid = h - b / 2, d = b / 1000 * Math.max(1, P.dsc); dd += d; td += d / Math.max(90, tasAt(mid, di) + wf(mid)); }
+  return tc + td > 0 ? { tc, dc, td, dd } : null; }
+const clbDef = () => PREF.kind === "pi" ? { c: 120, d: 150 } : PREF.kind === "tp" ? { c: 200, d: 230 } : { c: 300, d: 300 };
 function timing(R) { R.NC = null; const P = planSet(), tas = R.p.tas, w = R.comp || 0, gs = Math.max(150, tas + w); R.gs = gs;
   const vfr = typeof isVfr === "function" && isVfr(), D = R.dist * (1 + (R.path ? 0 : Math.max(0, P.rtp)) / 100), cr = (+R.fl || 410) * 100, e0 = (R.dep.A && R.dep.A.e) || 0, e1 = (R.dest.A && R.dest.A.e) || 0;
   let tc = Math.max(0, cr - e0) / Math.max(300, P.roc) / 60, gsc = Math.max(90, tas * P.csp / 100 + w / 2), dc = gsc * tc;
   let dd = Math.max(0, cr - e1) / 1000 * Math.max(1, P.dsc), gsd = Math.max(90, tas * P.dsp / 100 + w / 2), td = dd / gsd;
+  if (R.p.mach) { const S = machSched(R, P, cr, e0, e1, w); if (S) { tc = S.tc; dc = S.dc; gsc = dc / Math.max(1e-6, tc); dd = S.dd; td = S.td; gsd = dd / Math.max(1e-6, td); } }
   if (dc + dd > D) { const k = D / (dc + dd); dc *= k; dd *= k; tc *= k; td *= k; }
   const dcr = Math.max(0, D - dc - dd), tcr = dcr / gs, txo = Math.max(0, P.txo) / 60, txi = Math.max(0, P.txi) / 60;
   R.ete = tc + tcr + td; R.block = R.ete + txo + txi; R.TB = { tc, tcr, td, dc, dd, dcr, D, txo, txi, gsc, gsd };
@@ -8460,6 +8554,7 @@ async function routeWinds(R) { if (R.W) return R.W; const k = 12, P = [...Array(
   const W = await windsAt(P, R.fl); const rows = P.map((p, i) => { const w = W[i]; if (!w) return { ...p }; const comp = w.u * Math.sin(p.crs * D2R) + w.v * Math.cos(p.crs * D2R); return { ...p, w, comp, isa: w.t - isaT(R.fl) }; });
   const ok = rows.filter(r => r.w); if (!ok.length) throw new Error("no winds");
   R.W = { rows, avg: ok.reduce((s, r) => s + r.comp, 0) / ok.length, worst: ok.reduce((m, r) => r.comp < m.comp ? r : m, ok[0]), isa: ok.reduce((s, r) => s + r.isa, 0) / ok.length };
+  if (R.p.mach) { R.p = { ...R.p, tas: Math.round(machTas(R.p.mach, R.fl * 100, R.W.isa)), tasT: isaC(R.fl * 100) + R.W.isa, tasIsa: false }; try { tasDraw(); } catch (e) {} }
   R.comp = R.W.avg; timing(R); return R.W; }
 
 // hazards near the route
@@ -9021,9 +9116,9 @@ async function topsLayer() { const M = await wxMan(), T = M.tops; if (!T || !T.p
 const UA_KEY = { jet: [["#cfe3f5", "50"], ["#9cc6ea", "70"], ["#5d9fd6", "90"], ["#3a6fc0", "110"], ["#6a4bb5", "130"], ["#9b2f8f", "150+ kt"]], etop: [["#f3d38a", "FL200"], ["#e08a2b", "FL300"], ["#b3261e", "FL400"], ["#6e145a", "FL500+"]] };
 
 function openDtf(R, b) { const p = R.p, f = R.ete * p.burn, L = R.alts.map(a => ({ a, f: a.ete * p.burn })), af = L.length ? Math.max(...L.map(x => x.f)) : 0, rs = .75 * p.burn, tot = f + af + rs;
-  b.innerHTML = SB("i", `${fmt(R.dist)} NM · ${durTxt(R.ete)} · ABOUT ${fmt(Math.round(f / 100) * 100)} LB`, `At ${p.tas} KTAS${R.W ? ` with a ${Math.round(R.comp) >= 0 ? Math.round(R.comp) + " kt tailwind" : -Math.round(R.comp) + " kt headwind"} on average` : " in still air (winds didn't load)"} and ${fmt(p.burn)} lb/h. Departs ${hhmm(R.etd)}, arrives ${hhmm(R.eta)}.`)
+  b.innerHTML = SB("i", `${fmt(R.dist)} NM · ${durTxt(R.ete)} · ABOUT ${fmt(Math.round(f / 100) * 100)} LB`, `At ${spdTxt(p)}${R.W ? ` with a ${Math.round(R.comp) >= 0 ? Math.round(R.comp) + " kt tailwind" : -Math.round(R.comp) + " kt headwind"} on average` : " in still air (winds didn't load)"} and ${fmt(p.burn)} lb/h. Departs ${hhmm(R.etd)}, arrives ${hhmm(R.eta)}.`)
     + `<div class="tpk"><div><b>${fmt(R.dist)} NM</b>great circle</div><div><b>${durTxt(R.ete)}</b>en route</div><div><b>${fmt(R.gs)} kt</b>ground speed</div><div><b>${fmt(Math.round(f / 100) * 100)} lb</b>trip fuel</div>${L.map(x => `<div><b>+${fmt(x.a.leg)} NM</b>to ${esc(x.a.id)} · ${durTxt(x.a.ete)} · ${fmt(Math.round(x.f / 100) * 100)} lb</div>`).join("")}<div><b>${fmt(Math.round(rs / 100) * 100)} lb</b>45 min reserve</div><div><b>${fmt(Math.round(tot / 100) * 100)} lb</b>trip + alternate + 45 min</div></div>`
-    + `<div class="meta">${esc(p.ac)} numbers: ${p.tas} KTAS${p.own.tas ? "" : " (typical)"}, ${fmt(p.burn)} lb/h${p.own.burn ? "" : " (typical)"}. Set your own in Customize › Trip and planning.</div>` + aw
+    + `<div class="meta">${esc(p.ac)} numbers: ${spdTxt(p)}${p.own.tas ? "" : " (typical)"}, ${fmt(p.burn)} lb/h${p.own.burn ? "" : " (typical)"}. Set your own in Customize › Trip and planning.</div>` + aw
     + capNote(["Distance is the great circle; airways and SIDs/STARs add distance.", "Time uses one average ground speed: true airspeed plus the average wind component at cruise. No climb, descent, taxi or holding allowance.", "Fuel is time × one burn rate. The 45-minute reserve is the §91.167 IFR reserve at normal cruise. Use your flight planning service or AFM for real numbers."]); }
 
 async function openAlt(R, b) { b.innerHTML = `<p class="meta">Reading the TAFs…</p>`; R.AC = null; const A = await altCheck(R); if (!b.isConnected) return;
@@ -9814,7 +9909,9 @@ function tankWire(el) { const v = k => { const i = el.querySelector(`[data-tk="$
 CFG_SECTIONS.push({ id: "trip", title: "Trip and planning",
   html: () => { const p = perf(), num = (k, v, ph, u, st) => `<span class="cfgnum"><input type="number" min="0" step="${st || 1}" data-tp="${k}" value="${v ?? ""}" placeholder="${ph}"> ${u}</span>`;
     return `<div class="meta">Your own numbers for the route checks, alternates and tankering. Blank uses the typical value shown for the ${esc(p.ac)}.</div>`
-      + cfgRow("Cruise true airspeed", num("tas", PREF.tas, PERF[p.ac].tas, "kt"))
+      + cfgRow("Cruise speed entry", cfgSeg("spdM", [["t", "TAS"], ["m", "Mach"]]), "Same as the TAS / Mach switch on the trip card")
+      + cfgRow("Cruise true airspeed", num("tas", PREF.tas, PERF[p.ac].tas, "kt"), "Used when you enter TAS")
+      + cfgRow("Cruise Mach", num("mach", PREF.mach, machTxt(machTyp()), "M", .01), "Used when you enter Mach. TAS comes from the forecast temperature at your cruise level")
       + cfgRow("Fuel burn at cruise", num("burn", PREF.burn, PERF[p.ac].burn, "lb/h", 50))
       + cfgRow("One-engine-out cruise speed", num("oei", PREF.oei, PERF[p.ac].oei, "kt"), "For the Part 121 takeoff alternate distance")
       + cfgRow("Max fuel", num("tkCap", PREF.tkCap, PERF[p.ac].cap, "lb", 100), "For tankering")
@@ -9824,6 +9921,8 @@ CFG_SECTIONS.push({ id: "trip", title: "Trip and planning",
       + cfgRow("Climb speed", num("csp", PREF.csp, PLAN_DEF.csp, "% of TAS", 5))
       + cfgRow("Descent distance", num("dsc", PREF.dsc, PLAN_DEF.dsc, "NM per 1,000 ft", .1))
       + cfgRow("Descent speed", num("dsp", PREF.dsp, PLAN_DEF.dsp, "% of TAS", 5))
+      + cfgRow("Climb speed with Mach", num("cias", PREF.cias, clbDef().c, "KIAS", 5), "Above 10,000 ft up to the crossover, then Mach (250 below 10,000)")
+      + cfgRow("Descent speed with Mach", num("dias", PREF.dias, clbDef().d, "KIAS", 5), "From the crossover down to 10,000 ft, then 250")
       + cfgRow("Routing allowance", num("rtp", PREF.rtp, PLAN_DEF.rtp, "% over great circle", 1), "Airways, SIDs, STARs and vectors")
       + cfgRow("Taxi out", num("txo", PREF.txo, PLAN_DEF.txo, "min"))
       + cfgRow("Taxi in", num("txi", PREF.txi, PLAN_DEF.txi, "min"))
@@ -11104,7 +11203,7 @@ const SN = { tab: "dgm", list: [], lid: null, C: {}, tok: 0 };
 // any airport a Snapshot can open: U.S. (data.js) or outside the U.S. (world.js, by ICAO) (2026-12-14: non-U.S. Snapshot buttons were dead, and a non-U.S. airport in the trip broke every Snapshot)
 const snA = l => !l ? null : D.apts[l] || (G5W && G5W.apts[l] ? worldA(l) : null);
 const snNm = (a, b) => { const r = Math.PI / 180, d = Math.acos(Math.min(1, Math.sin(a[0] * r) * Math.sin(b[0] * r) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r))); return d * 3440.065; };
-function snEta(lid) { const A = snA(lid), p = A && aptLL(A), tas = +PREF.tas || 450; if (!p) return null; let R = null; try { R = RT; } catch (e) {}
+function snEta(lid) { const A = snA(lid), p = A && aptLL(A), tas = perf().tas || 450; if (!p) return null; let R = null; try { R = RT; } catch (e) {}
   if (R && R.dep && R.at) { try { const x = rXt(R, p); if (x.along > 0 && x.along < R.dist && x.off < 400) return { t: +R.at(x.along) + x.off / tas * 36e5, how: `${fmt(x.along)} NM along · ${fmt(x.off)} NM off route` }; } catch (e) {}
     if (R.eta && R.dest && R.dest.c) return { t: +R.eta + snNm(R.dest.c, p) / tas * 36e5, how: `${fmt(snNm(R.dest.c, p))} NM from ${R.dest.id || "destination"}` }; }
   return { t: Date.now(), how: "now" }; }
@@ -11662,7 +11761,7 @@ window.rpOptOpen = rpOptOpen;
 // ---- Aircraft profiles (Steven approved A1 + N-number, B1, C1, 2026-12-10) ----
 // A profile holds the airplane settings (type, kind, equipment, category, limits, planning) and the NOTAM filter. The active one is copied into PREF and
 // localStorage "ntmFilt" so every existing check keeps working; older keys are read and migrated, never cleared. Saved in "acProfiles" {cur, L:[...]}.
-const PROF_KEYS = ["ac", "cat", "catHand", "catEst", "catWhy", "xw", "tw", "rwmin", "vref", "tas", "burn", "oei", "tkCap", "tkPen", "toRule", "altR", "minRw", "divW", "divRw", "roc", "csp", "dsc", "dsp", "rtp", "txo", "txi", "fr", "kind", "eq", "mtow", "span", "acdm", "tasEstV", "tasEst", "aeg", "oeg", "gar", "malo", "cmc", "cmv", "oeiFl", "oeb", "dpt", "dpb"];
+const PROF_KEYS = ["ac", "cat", "catHand", "catEst", "catWhy", "xw", "tw", "rwmin", "vref", "tas", "spdM", "mach", "cias", "dias", "burn", "oei", "tkCap", "tkPen", "toRule", "altR", "minRw", "divW", "divRw", "roc", "csp", "dsc", "dsp", "rtp", "txo", "txi", "fr", "kind", "eq", "mtow", "span", "acdm", "tasEstV", "tasEst", "aeg", "oeg", "gar", "malo", "cmc", "cmv", "oeiFl", "oeb", "dpt", "dpb"];
 const PROF_EQ = [["rnav", "RNAV 1 / RNP 1 (GPS)", "RNAV SIDs, STARs and approaches"], ["rf", "RF legs", "Radius-to-fix turns on RNAV procedures"], ["rnpar", "RNP AR", "Needs an authorization"], ["cat2", "ILS CAT II"], ["cat3", "ILS CAT III"], ["efvs", "EFVS"], ["gls", "GLS"], ["vor", "VOR, NDB and TACAN approaches"]];
 const PROF_KIND = [["jet", "Jet"], ["tp", "Turboprop"], ["pi", "Piston"]];
 const profLS = () => { try { const v = JSON.parse(localStorage.getItem("acProfiles") || "null"); return v && Array.isArray(v.L) && v.L.length ? v : null; } catch (e) { return null; } };
@@ -11743,7 +11842,7 @@ function tasEst(a) { const t = TAS_T[String(a[2] || "").toUpperCase()]; if (t) r
   return { v, src: "size" }; }
 const tasIsEst = () => PREF.tasEstV && +PREF.tas === +PREF.tasEstV;
 // Performance belongs to the type (Steven 2026-12-12): when the airplane type or kind changes, drop the old type's speed/burn/fuel numbers so they never carry over.
-function perfReset() { for (const k of ["tas", "tasEstV", "tasEst", "burn", "oei", "oeb", "oeiFl", "tkCap"]) PREF[k] = null; }
+function perfReset() { for (const k of ["tas", "mach", "tasEstV", "tasEst", "burn", "oei", "oeb", "oeiFl", "tkCap"]) PREF[k] = null; }
 function acdApply(a) { if (PREF.acdm !== acdName(a)) perfReset(); PREF.kind = a[3] || PREF.kind || "jet"; PREF.mtow = a[9] || null; PREF.span = a[8] || null; PREF.acdm = acdName(a); if (/^[ABCD]$/.test(a[5])) catAuto(a[5], "acd"); else if (a[5] === "E") catAuto("D", "acd"); else catAuto(catGuess(a[3], a[9]), "guess");
   const eq = { ...(PREF.eq || {}) }; if (PREF.kind === "pi") eq.rf = 0; PREF.eq = eq; ntfSet(profNtfFromEq(eq, PREF.kind)); if (!PREF.tas || tasIsEst()) { const e = tasEst(a); PREF.tas = e.v; PREF.tasEstV = e.v; PREF.tasEst = e.src; } prefSave(); cfgNeedReload = true; }
 const acdLine = () => PREF.acdm ? `<div class="pfreg">From the FAA Aircraft Characteristics Database: <b>${esc(PREF.acdm)}</b>${PREF.mtow ? ` · max takeoff ${fmt(PREF.mtow)} lb` : ""}${PREF.span ? ` · wingspan ${PREF.span} ft` : ""} · Cat ${esc(PREF.cat || "")}.<div class="meta">Generic numbers for the type.${tasIsEst() ? ` Cruise TAS ${PREF.tas} kt is ${PREF.tasEst === "type" ? "a typical published cruise for this type" : "a rough guess from its size"}: change it below to your own.` : ""}</div></div>` : "";
@@ -11921,7 +12020,7 @@ const CFG_ORDER = ["prof", "lim", "trip", "tbs", "ntf", "units", "view", "fmt", 
 window.cfgSorted = () => [...CFG_SECTIONS].sort((a, b) => (CFG_ORDER.indexOf(a.id) + 99) % 99 - (CFG_ORDER.indexOf(b.id) + 99) % 99);
 window.cfgSumAir = id => { try {
   if (id === "prof") { const eq = PREF.eq || {}, E = PROF_EQ.filter(([k]) => eq[k]).map(([k, l]) => ({ rnav: "RNAV", rf: "RF", rnpar: "RNP AR", cat2: "CAT II", cat3: "CAT III", efvs: "EFVS", gls: "GLS", vor: "VOR" })[k] || l); return `${profType(profCur())} · Cat ${PREF.cat || "C"}${E.length ? " · " + E.join(", ") : ""}`; }
-  if (id === "trip") { const p = perf(); return `${PREF.tas || PERF[p.ac].tas} KTAS · ${fmt(PREF.burn || PERF[p.ac].burn)} lb/h · climb, descent, taxi`; }
+  if (id === "trip") { const p = perf(); return `${p.mach ? "M" + machTxt(p.mach) : (PREF.tas || PERF[p.ac].tas) + " KTAS"} · ${fmt(PREF.burn || PERF[p.ac].burn)} lb/h · climb, descent, taxi`; }
   } catch (e) {} return null; };
 window.cfgGroupHead = g => g === "you" ? `<div class="cfgg">FOR YOU <small>same for every airplane</small></div>` : `<div class="cfgg">THIS AIRPLANE · <select class="cfgsel" data-cfgprof>${PROF.L.map(P => `<option value="${P.id}"${P.id === PROF.cur ? " selected" : ""}>${esc(profLabel(P))} · ${esc(profType(P))}</option>`).join("")}</select>${PROF.L.length > 1 ? `<button type="button" class="pfdel" data-cfgdel>Delete</button>` : ""}<small>switches with the profile</small></div>`;
 window.cfgGroupWire = P => { const s = P.querySelector("[data-cfgprof]"); if (s) s.addEventListener("change", () => { profLoad(s.value); cfgOpen("prof", true); });
@@ -11955,7 +12054,7 @@ function emgPos() { const now = Date.now(); if (RT && RT.posAt && now > +(RT.off
 function emgNear(c, n, maxNm) { const out = [], mr = +PREF.divRw || 5000; if (!c) return out; for (const [lid, A] of Object.entries(D.apts)) { const p = aptLL(A); if (!p || Math.abs(p[0] - c[0]) > 3 || Math.abs(p[1] - c[1]) > 4) continue;
     const d = nmTo(c, p); if (d > (maxNm || 200)) continue; const s = suits(A, mr); if (!s) continue; let ia = []; try { ia = X(lid).iap || []; } catch (e) {} if (!ia.length) continue; out.push({ lid, A, c: p, d, len: s.len }); }
   return out.sort((a, b) => a.d - b.d).slice(0, n || 6); }
-function emgQuick(compact) { const P = emgPos(); if (!P) return `<p class="meta">Enter an airport or a trip first.</p>`; const tas = +((RT && RT.p.tas) || PREF.tas || 400), L = emgNear(P.c, 6, 200), m = d => Math.max(1, Math.round(d / tas * 60));
+function emgQuick(compact) { const P = emgPos(); if (!P) return `<p class="meta">Enter an airport or a trip first.</p>`; const tas = +((RT && RT.p.tas) || perf().tas || 400), L = emgNear(P.c, 6, 200), m = d => Math.max(1, Math.round(d / tas * 60));
   const top = L[0], tr = x => { const T = window.G5T ? trNear(x.c, 40, 1)[0] : null; return T ? `<span class="trc ${T.h[2] === 1 ? "l1" : "l2"}">✚ Level ${T.h[2] === 1 ? "I" : "II"} trauma ${fmt(Math.max(1, Math.round(T.d)))} NM</span>` : ""; };
   let h = `<div class="xpg"><div class="xpcard"><div class="xpk">NEAREST SUITABLE · FROM ${esc(P.wh.toUpperCase())}</div>${top ? `<div class="xpbig">${esc(icaoOfA(top.A))}</div><div>${esc(top.A.n)} · <b>${fmt(Math.round(top.d))} NM</b> · ${m(top.d)} min · longest ${fmt(top.len)} ft</div><div>${tr(top)}</div><div class="meta">${L.slice(1, 4).map(x => `${esc(icaoOfA(x.A))} ${fmt(Math.round(x.d))} NM`).join(" · ")}</div><p>${snBtn(top.lid)}</p>` : `<div class="meta">No airport within 200 NM meets your diversion settings (runway ${fmt(+PREF.divRw || 5000)} ft, instrument approach).</div>`}</div>`;
   if (compact) return h + `</div>`;
@@ -14862,7 +14961,7 @@ function dRead() { const E = DSP.E, P = document.getElementById("dspin"); if (!E
     else if (m) { const d = new Date(t0); let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +m[1], +m[2]); if (t > t0) t -= 864e5; s.show = t; } else s.show = t0 - 36e5; });
   return E; }
 function dEta(l) { try { const a = lidOf(l.dep), b = lidOf(l.dest), A = a && aptLL(D.apts[a]), B = b && aptLL(D.apts[b]); if (!A || !B) return null; const R = 3440.065, r = Math.PI / 180;
-  const nm = 2 * R * Math.asin(Math.sqrt(Math.sin((B[0] - A[0]) * r / 2) ** 2 + Math.cos(A[0] * r) * Math.cos(B[0] * r) * Math.sin((B[1] - A[1]) * r / 2) ** 2)), tas = +PREF.tas || 460;
+  const nm = 2 * R * Math.asin(Math.sqrt(Math.sin((B[0] - A[0]) * r / 2) ** 2 + Math.cos(A[0] * r) * Math.cos(B[0] * r) * Math.sin((B[1] - A[1]) * r / 2) ** 2)), tas = perf().tas || 460;
   return Math.round(l.etd + (nm * 1.05 / tas + 0.25) * 36e5); } catch (e) { return null; } }
 function dCheck(E) { for (const [i, l] of E.legs.entries()) { const L = E.legs.length > 1 ? `Leg ${i + 1}: ` : ""; if (!/^[A-Z0-9]{3,5}$/.test(l.dep) || !/^[A-Z0-9]{3,5}$/.test(l.dest)) return L + "enter both airports.";
     if (typeof lidOf === "function" && (!lidOf(l.dep) && !/^[A-Z]{4}$/.test(l.dep) || !lidOf(l.dest) && !/^[A-Z]{4}$/.test(l.dest))) return L + "airport not found. Use its ICAO code.";
@@ -16108,6 +16207,7 @@ html.nofl #swh .swid .swc .tqt{width:auto!important;padding:0 .02em}html.nofl #s
 .etkp .kh{grid-column:1/-1;font-size:.6875rem;font-weight:800;letter-spacing:.06em;color:#8592a0;display:flex;justify-content:space-between;padding:0 2px 2px}
 .etkp button{font:inherit;font-size:1.25rem;font-weight:700;color:#14324f;background:#eef1f5;border:0;border-radius:10px;height:48px;min-height:0;padding:0;margin:0;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent;grid-column:auto}
 .etkp button:active{background:#dfe5ec}.etkp button.k2{font-size:.875rem}.etkp button.ok{grid-column:1/-1;background:#14324f;color:#fff;font-size:1rem}
+.etkp button.kw{grid-column:1}.etkp button.ok.kw2{grid-column:2/-1}
 @media (prefers-reduced-motion:reduce){.etkp{transition:none}}
 </style>
 <script>
@@ -16117,20 +16217,24 @@ html.nofl #swh .swid .swc .tqt{width:auto!important;padding:0 .02em}html.nofl #s
   const mode = () => { el.inputMode = mq.matches ? "none" : "numeric"; if (C.txt) el.type = mq.matches ? "text" : t0; }; mode(); mq.addEventListener("change", mode);
   const place = () => { if (!kp) return; const r = el.getBoundingClientRect(), h = kp.offsetHeight, below = innerHeight - r.bottom > h + 12; kp.style.left = Math.max(8, Math.min(r.left, innerWidth - kp.offsetWidth - 8)) + "px"; kp.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + "px"; };
   const fire = t => el.dispatchEvent(new Event(t, { bubbles: true }));
+  const dec = () => !!(C.dec && C.dec()), keys = () => { const D = dec(); kp.dataset.dec = D ? "1" : ""; kp.setAttribute("aria-label", D && C.decAria ? C.decAria : C.aria);
+    kp.innerHTML = `<div class="kh"><span>${D && C.decHead ? C.decHead : C.head}</span><span class="kz"></span></div>` + ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(d => `<button type="button" data-k="${d}">${d}</button>`).join("")
+      + (D ? `<button type="button" data-k="dot" aria-label="Decimal point">.</button><button type="button" data-k="0">0</button><button type="button" data-k="bk" aria-label="Delete">⌫</button><button type="button" class="k2 kw" data-k="now">${C.blank}</button><button type="button" class="ok kw2" data-k="ok">Done</button>`
+        : `<button type="button" class="k2" data-k="now">${C.blank}</button><button type="button" data-k="0">0</button><button type="button" data-k="bk" aria-label="Delete">⌫</button><button type="button" class="ok" data-k="ok">Done</button>`); };
   const make = () => { kp = document.createElement("div"); kp.className = "etkp"; kp.setAttribute("role", "group"); kp.setAttribute("aria-label", C.aria);
-    kp.innerHTML = `<div class="kh"><span>${C.head}</span><span class="kz"></span></div>` + ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(d => `<button type="button" data-k="${d}">${d}</button>`).join("") + `<button type="button" class="k2" data-k="now">${C.blank}</button><button type="button" data-k="0">0</button><button type="button" data-k="bk" aria-label="Delete">⌫</button><button type="button" class="ok" data-k="ok">Done</button>`;
-    document.body.appendChild(kp);
+    keys(); document.body.appendChild(kp);
     const hit = e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest("button"); if (!b) return; const k = b.dataset.k;
       if (k === "ok") { el.blur(); return; } if (k === "now") { el.value = ""; fresh = false; fire("input"); el.blur(); return; }
       if (k === "bk") { el.value = fresh ? "" : el.value.slice(0, -1); fresh = false; fire("input"); return; }
-      const cur = fresh ? "" : el.value.replace(/\D/g, ""); if (cur.length < C.max) { el.value = cur + k; fresh = false; fire("input"); } if (el.value.length === C.max) setTimeout(() => el.blur(), 120); };
+      if (dec()) { let cur = fresh ? "" : el.value.replace(/[^\d.]/g, ""); if (k === "dot") { if (cur.includes(".")) return; cur += "."; } else cur += k; if (cur.replace(".", "").length <= (C.decMax || 4)) { el.value = cur; fresh = false; fire("input"); } return; }
+      if (k === "dot") return; const cur = fresh ? "" : el.value.replace(/\D/g, ""); if (cur.length < C.max) { el.value = cur + k; fresh = false; fire("input"); } if (el.value.length === C.max) setTimeout(() => el.blur(), 120); };
     kp.addEventListener("touchstart", hit, { passive: false }); kp.addEventListener("mousedown", hit); kp.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); }); };
-  el.addEventListener("focus", () => { if (!mq.matches) return; if (!kp) make(); v0 = el.value; fresh = !!el.value; const z = kp.querySelector(".kz"); if (z) z.textContent = C.side ? C.side() : ""; place(); requestAnimationFrame(() => kp.classList.add("on")); });
+  el.addEventListener("focus", () => { if (!mq.matches) return; if (!kp) make(); else if ((kp.dataset.dec === "1") !== dec()) keys(); v0 = el.value; fresh = !!el.value; const z = kp.querySelector(".kz"); if (z) z.textContent = C.side ? C.side() : ""; place(); requestAnimationFrame(() => kp.classList.add("on")); });
   el.addEventListener("change", () => { v0 = el.value; });
   el.addEventListener("blur", () => { if (kp) kp.classList.remove("on"); if (mq.matches && el.value !== v0) fire("change"); });
   addEventListener("scroll", () => { if (kp && kp.classList.contains("on")) place(); }, { passive: true }); addEventListener("resize", () => { if (kp && kp.classList.contains("on")) place(); }); };
   pad(document.getElementById("tp-etd"), { max: 4, head: "HHMM", blank: "Now", aria: "Time number pad", side: () => { const l = document.querySelector(".tqf-ez .tpez .on, .tpez button.on"); return l ? l.textContent.trim() : ""; } });
-  pad(document.getElementById("tp-tas"), { max: 3, head: "TAS KT", blank: "Typical", aria: "TAS number pad", txt: 1, side: () => { const e = document.getElementById("tp-tas"); return e && e.placeholder ? "typical " + e.placeholder : ""; } }); })();
+  pad(document.getElementById("tp-tas"), { max: 3, head: "TAS KT", blank: "Typical", aria: "TAS number pad", txt: 1, dec: () => !!document.querySelector("#tp-opt .tqf-tas.mach"), decHead: "MACH", decAria: "Mach number pad", decMax: 4, side: () => { const e = document.getElementById("tp-tas"); return e && e.placeholder ? "typical " + e.placeholder : ""; } }); })();
 </script>
 <style id="clrcss">
 /* Clear as flip tiles (Steven 2026-12-14): the letters flip, then the trip clears */
