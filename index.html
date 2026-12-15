@@ -50,10 +50,8 @@ html:not(.boot):not(.bootin) #bootsk { display: none; }
 .ldsp { flex: none; display: inline-flex; }
 .ldsp b { position: relative; display: grid; place-items: center; width: 17px; height: 15px; border-radius: 3px; background: #e9edf2; overflow: hidden; contain: strict; isolation: isolate; }
 .ldsp b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(20,50,79,.12); }
-.ldsp b::before { content: ""; width: 4px; height: 4px; border-radius: 2px; background: #14324f; opacity: 0; transform: scaleY(.1); transition: transform .06s ease-out, opacity .03s linear; }
-.ldsp b.h::before { width: 9px; height: 3px; border-radius: 1.5px; }
-.ldsp b.on::before { opacity: 1; transform: none; }
-html.nofl .ldsp b::before { transform: none; transition: none; }
+.ldsp b::before { content: ""; width: 4px; height: 4px; border-radius: 2px; background: #14324f; opacity: 0; }
+
 @keyframes ldsp { to { transform: rotate(360deg); } }
 i.dot.ld { border-color: #14324f; animation: ldpl 1s ease-in-out infinite; } @keyframes ldpl { 50% { background: #9fb6cc; } }
 .ldf { color: #8a2a1f; font-size: .8125rem; font-weight: 700; } .ldr { color: #14324f; text-decoration: underline; cursor: pointer; }
@@ -7841,7 +7839,7 @@ inp("share").addEventListener("click", async () => { if (!hasTrip()) return; has
 inp("link").addEventListener("click", () => { hashSet(); const u = location.href; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { inp("link").textContent = "Link copied"; setTimeout(() => inp("link").textContent = "Copy link", 1800); }).catch(() => prompt("Trip link", u)); });
 inp("clr").addEventListener("click", () => { fields.forEach(k => { TR[k] = ""; inp(k).value = ""; }); TR.tn = ""; inp("tn").value = ""; TR.tal = ""; TR.etd = ""; TR.eta = ""; TR.tm = "d"; inp("etd").value = ""; inp("a2row").hidden = true; ACX = null; acxDraw(); tripSave(); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} tabsDraw(); show("dep"); routeRefresh(); altCards(); etdDraw(); });
 
-function commit(k) { const v = inp(k).value.trim().toUpperCase(); inp(k).value = v; if (TR[k] === v) return; TR[k] = v; tripSave(); if (v && (lidOf(v) || /^[A-Z0-9]{4}$/.test(v)) && window.recAdd) try { const l = lidOf(v); window.recAdd(l && D.apts[l] && D.apts[l].i || v); } catch (e) {}
+function commit(k) { const v = inp(k).value.trim().toUpperCase(); inp(k).value = v; if (TR[k] === v) return; if ((k === "dep" || k === "dest") && TR[k] && TR.rs) TR.rs = ""; /* a pasted route belongs to the old airports (Steven 2026-12-15) */ TR[k] = v; tripSave(); if (v && (lidOf(v) || /^[A-Z0-9]{4}$/.test(v)) && window.recAdd) try { const l = lidOf(v); window.recAdd(l && D.apts[l] && D.apts[l].i || v); } catch (e) {}
   // Steven 2026-12-14: no jet flight from DEP to DEST when a trip is entered (aeRouteFly kept, not called)
   if (k === "dep" && v && document.body.classList.contains("fr1")) setTimeout(() => frEnd(true), 0);
   if (!TR.dep && k !== "dep") { /* nothing to show yet */ }
@@ -8378,7 +8376,7 @@ function rXt(R, p) { if (!R.path) return xtOf(p, R.dep.c, R.dest.c, R.dist); let
 function rsBox() { const el = document.getElementById("rtpaste"); if (!el) return; const R = RT, on = el.dataset.open === "1";
   const bad = R && R.pathBad && R.pathBad.length ? R.pathBad : [];
   const line = TR.rs ? `<b>Route</b> <span class="rsv">${esc(TR.rs)}</span>${R && R.path ? ` <span class="meta">· ${fmt(Math.round(R.dist))} NM along it (great circle ${fmt(Math.round(R.gcd || R.dist))})</span>` : ` <span class="meta">· drawn as a great circle until the route data loads</span>`}${bad.length ? `<div class="rsbad">Not recognized, skipped: ${bad.map(esc).join(" ")}</div>` : ""}` : `<span class="meta">Flying the great circle.</span>`;
-  el.innerHTML = `<div class="rsl">${line} <button type="button" class="dgpb" data-rsed>${TR.rs ? "Edit route" : "Paste a route from your flight plan"} ›</button></div>`
+  el.innerHTML = `<div class="rsl">${line}</div>`
     + (on ? `<div class="rsed"><textarea id="rsin" rows="3" placeholder="Paste a route or a whole flight plan: ICAO FPL, item 15 (N0488F410 ...), FAA (KTEB..COATE.Q436...), ForeFlight, Garmin, ARINCDirect, lat/long waypoints (4020N07000W, N40W070)">${esc(TR.rs || "")}</textarea><div class="row" style="gap:8px;align-items:center"><button type="button" class="cfgbtn" data-rsuse>Use route</button>${TR.rs ? `<button type="button" class="dgpb" data-rsclr>Clear (great circle)</button>` : ""}<span class="meta" id="rsprev"></span></div></div>` : "");
   const ta = el.querySelector("#rsin"); if (ta) { const pv = () => { const n = rsNorm(ta.value, R && R.dep, R && R.dest); el.querySelector("#rsprev").textContent = n ? "Reads as: " + n : ""; }; ta.addEventListener("input", pv); pv(); } }
 document.addEventListener("click", e => { const el = document.getElementById("rtpaste"); if (!el || !el.contains(e.target)) return;
@@ -16106,14 +16104,16 @@ html body #tpw .tpbar label.tpxon>.tptg{opacity:0;transition:opacity .15s ease}
     x.addEventListener("touchstart", clr, { passive: false }); x.addEventListener("mousedown", clr); x.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); });
     ["focus", "input"].forEach(t => el.addEventListener(t, () => upd(el, x))); el.addEventListener("blur", () => upd(el, x)); }); })();
 </script>
-<script id="ldmk">/* K2 Morse lamp (Steven 2026-12-15): one clock keys the airport ident (Airport box) on every visible loading tile; dit 100 ms, dah 300, gaps 1/3/7 units */
+<script id="ldmk">/* K2 Morse lamp (Steven 2026-12-15): keys the airport ident (Airport box) on every loading tile; dit 100 ms, dah 300, gaps 1/3/7 units.
+   Pure CSS keyframes, rebuilt only when the ident changes: the tiles themselves never change, so the group-cover sync (class/childList observers) never re-fires = no tile flashing */
 (() => { const M = { A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", J: ".---", K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-", Y: "-.--", Z: "--..", 0: "-----", 1: ".----", 2: "..---", 3: "...--", 4: "....-", 5: ".....", 6: "-....", 7: "--...", 8: "---..", 9: "----." };
-  const T = document.getElementsByClassName("ldsp"), rm = matchMedia("(prefers-reduced-motion: reduce)");
-  let w = "", Q = [], i = 0, last = -1;
-  const seq = x => { const q = []; [...x].forEach((c, n) => { [...M[c]].forEach((s, j) => { if (j) q.push(0); const v = s === "." ? 1 : 2; for (let k = 0; k < (v === 1 ? 1 : 3); k++) q.push(v); }); q.push(0, 0, 0); }); q.push(0, 0, 0, 0); return q; };
-  const word = () => { const a = document.getElementById("apt"); let x = ((a && a.value) || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (!x || x.length > 4) x = "AE"; return x; };
-  setInterval(() => { if (!T.length) { i = 0; last = -1; return; } const x = word(); if (x !== w) { w = x; Q = seq(x); i = 0; } const v = rm.matches ? 1 : Q[i % Q.length]; i++;
-    for (const t of T) { const b = t.firstElementChild; if (!b) continue; const st = b._mk; if (st === v) continue; b._mk = v; b.className = !v ? (st === 2 ? "h" : "") : v === 2 ? "on h" : "on"; } }, 100);
+  const st = document.createElement("style"); st.id = "ldmkcss"; document.head.appendChild(st); let w = null;
+  const seq = x => { const q = []; [...x].forEach(c => { [...M[c]].forEach((s, j) => { if (j) q.push(0); const v = s === "." ? 1 : 2; for (let k = 0; k < (v === 1 ? 1 : 3); k++) q.push(v); }); q.push(0, 0, 0); }); q.push(0, 0, 0, 0); return q; };
+  const S = ["opacity:0;width:4px;height:4px;transform:scaleY(.1)", "opacity:1;width:4px;height:4px;transform:none", "opacity:1;width:9px;height:3px;transform:none"];
+  const build = () => { const a = document.getElementById("apt"); let x = ((a && a.value) || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (!x || x.length > 4) x = "AE"; if (x === w) return; w = x;
+    const q = seq(x), N = q.length; let k = "", pv = -1; q.forEach((v, i) => { if (v !== pv) { k += `${(i / N * 100).toFixed(3)}%{${S[v]}}`; pv = v; } }); k += `100%{${S[q[N - 1]]}}`;
+    st.textContent = `@keyframes ldmk{${k}} html:not(.nofl) .ldsp b::before{animation:ldmk ${N / 10}s step-end infinite} html.nofl .ldsp b::before{animation:ldmk ${N / 10}s step-end infinite;transform:none!important} @media (prefers-reduced-motion:reduce){html .ldsp b::before{animation:none}}`; };
+  build(); document.addEventListener("change", e => { if (e.target && e.target.id === "apt") build(); }, true); document.addEventListener("input", e => { if (e.target && e.target.id === "apt") build(); }, true); setInterval(build, 2000);
 })();
 </script>
 </body>
