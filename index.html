@@ -10172,10 +10172,11 @@ const wxaDir = d => d == null || isNaN(d) ? "" : COMP[Math.round(d / 22.5) % 16]
 const wxaLv = L => L.includes("r") ? "r" : L.includes("a") ? "a" : L.includes("i") ? "i" : "g";
 function wxaAmt(ser, conv) { return ((ser || {}).values || []).filter(v => v.value != null).map(v => ({ t: new Date(v.validTime.split("/")[0]).getTime(), v: conv(v.value) })); }
 function wxaSects(txt) {
-  const out = {}; String(txt || "").replace(/\r/g, "").split(/\n&&\s*\n/).forEach(ch => {
+  // any line-break character counts as a line break (some NWS text breaks lines with U+2028 / NEL, which shows as no space at all); odd spaces become plain ones
+  const out = {}; String(txt || "").replace(/\r\n?|[\u2028\u2029\u0085\v\f]/g, "\n").replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000\t]/g, " ").replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, "").split(/\n&&\s*\n/).forEach(ch => {
     const m = /(?:^|\n)\.([A-Z][A-Z /]+?)\s*(?:\/([^\n]*?)\/)?\s*\.\.\.\s*([\s\S]*)$/.exec(ch); if (!m) return;
     const k = m[1].trim().replace(/\s+/g, " "), body = m[3].replace(/\$\$[\s\S]*$/, "").trim(); if (!body) return;
-    const paras = body.split(/\n\s*\n/).map(p => p.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean);
+    const paras = body.split(/\n\s*\n|\n(?=[-*•]\s)/).map(p => p.replace(/\s*\n\s*/g, " ").replace(/ {2,}/g, " ").trim()).filter(Boolean); /* a bullet on its own line is its own item even with no blank line between */
     if (!out[k]) out[k] = { when: m[2] || "", paras }; });
   return out; }
 const wxaCase = t => /[a-z]/.test(t) ? t : t.toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g, (a, b, c) => b + c.toUpperCase()).replace(/\b(k[a-z]{3}|[a-z]{3}z|vfr|mvfr|ifr|lifr|taf|tafs|nws|llws|kts?)\b/gi, s => s.toUpperCase());
