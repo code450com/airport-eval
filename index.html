@@ -16714,7 +16714,7 @@ html.nofl #swh .swid .swc .tqt{width:auto!important;padding:0 .02em}html.nofl #s
 @media (prefers-reduced-motion:reduce){.tme,.tme .tmep,.tme .tmew,.tme .tmesg>i{transition:none}}
 </style>
 <script>
-// Time pop-up (Steven 2026-12-15): Keypad or Wheel, picked at the top of the pop-up and remembered on this device (localStorage "tmEntry").
+// Time pop-up (Steven 2026-12-15): Keypad or Wheel, picked at the top of the pop-up and remembered on this device (localStorage "tmEntry"). Wheel minutes step by 5 (Steven 2026-12-15).
 // Used by every time field on touch devices: trip card Time, My Trips schedule legs, dispatch legs, block times, duty on, time converter.
 (() => { const mq = matchMedia("(pointer:coarse)"), RH = 41;
   const SEL = '#tp-etd, input[data-sf="t"], input[data-f="time"], .btg input[data-k^="t"], input[data-dut="on"], input[data-cv]';
@@ -16734,20 +16734,20 @@ html.nofl #swh .swid .swc .tqt{width:auto!important;padding:0 .02em}html.nofl #s
   const fire = t => el && el.dispatchEvent(new Event(t, { bubbles: true }));
   const digits = () => ((el && el.value) || "").replace(/\D/g, "");
   const write = d => { el.value = colon(el) && d.length === 4 ? d.slice(0, 2) + ":" + d.slice(2) : d; if (!colon(el) || d.length === 4 || !d) fire("input"); };
-  const nowStr = () => { const n = new Date(), z = clk(el) !== "Local" && clk(el) !== ""; const h = z ? n.getUTCHours() : n.getHours(), m = z ? n.getUTCMinutes() : n.getMinutes(); return String(h).padStart(2, "0") + String(m).padStart(2, "0"); };
+  const nowStr = r => { const n = new Date(r ? Math.round(Date.now() / (r * 6e4)) * r * 6e4 : Date.now()), z = clk(el) !== "Local" && clk(el) !== ""; const h = z ? n.getUTCHours() : n.getHours(), m = z ? n.getUTCMinutes() : n.getMinutes(); return String(h).padStart(2, "0") + String(m).padStart(2, "0"); };
   const cols = () => [P.querySelector('[data-w="h"]'), P.querySelector('[data-w="m"]')];
-  const wheelTo = () => { let d = digits(); if (d.length < 3) d = nowStr(); d = d.padStart(4, "0"); const h = Math.min(23, +d.slice(0, -2)), m = Math.min(59, +d.slice(-2)), [H, M] = cols(); quiet = true; H.scrollTop = h * RH; M.scrollTop = m * RH; setTimeout(() => { quiet = false; }, 80); };
-  const wheelRead = () => { const [H, M] = cols(), h = Math.max(0, Math.min(23, Math.round(H.scrollTop / RH))), m = Math.max(0, Math.min(59, Math.round(M.scrollTop / RH))); return String(h).padStart(2, "0") + String(m).padStart(2, "0"); };
+  const wheelTo = () => { let d = digits(); if (d.length < 3) d = nowStr(5); d = d.padStart(4, "0"); const h = Math.min(23, +d.slice(0, -2)), m = Math.min(59, +d.slice(-2)), [H, M] = cols(); quiet = true; H.scrollTop = h * RH; M.scrollTop = Math.min(11, Math.round(m / 5)) * RH; setTimeout(() => { quiet = false; }, 80); };
+  const wheelRead = () => { const [H, M] = cols(), h = Math.max(0, Math.min(23, Math.round(H.scrollTop / RH))), m = 5 * Math.max(0, Math.min(11, Math.round(M.scrollTop / RH))); return String(h).padStart(2, "0") + String(m).padStart(2, "0"); };
   const place = () => { if (!P || !el) return; const r = el.getBoundingClientRect(), h = P.offsetHeight, below = innerHeight - r.bottom > h + 12; P.style.left = Math.max(8, Math.min(r.left, innerWidth - P.offsetWidth - 8)) + "px"; P.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + "px"; };
   const setMode = m => { try { localStorage.setItem("tmEntry", m); } catch (e) {} P.classList.toggle("whl", m === "whl"); P.querySelectorAll(".tmesg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === m))); if (m === "whl") wheelTo(); };
   const make = () => { P = document.createElement("div"); P.className = "tme"; P.setAttribute("role", "dialog"); P.setAttribute("aria-label", "Time entry");
     const n = k => `<button type="button" class="k" data-k="${k}">${k}</button>`, L = (a, b) => [...Array(b - a + 1).keys()].map(i => `<b data-i="${i}">${String(i + a).padStart(2, "0")}</b>`).join("");
     P.innerHTML = `<div class="tmeh"><span class="tmesg" role="group" aria-label="Time entry style"><i aria-hidden="true"></i><button type="button" data-m="pad">Keypad</button><button type="button" data-m="whl">Wheel</button></span><span class="kz"></span></div>`
       + `<div class="tmeb"><div class="tmep">${["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(n).join("")}<button type="button" class="k k2" data-k="now">Now</button>${n("0")}<button type="button" class="k" data-k="bk" aria-label="Delete">⌫</button><button type="button" class="k ok" data-k="ok">Done</button></div>`
-      + `<div class="tmew"><div class="tmewh"><div class="tmewc" data-w="h" aria-label="Hours"><div>${L(0, 23)}</div></div><span class="tmeco">:</span><div class="tmewc" data-w="m" aria-label="Minutes"><div>${L(0, 59)}</div></div></div><div class="tmewf"><button type="button" class="k k2" data-k="now">Now</button><button type="button" class="k ok" data-k="ok">Done</button></div></div></div>`;
+      + `<div class="tmew"><div class="tmewh"><div class="tmewc" data-w="h" aria-label="Hours"><div>${L(0, 23)}</div></div><span class="tmeco">:</span><div class="tmewc" data-w="m" aria-label="Minutes"><div>${[...Array(12).keys()].map(i => `<b data-i="${i}">${String(i * 5).padStart(2, "0")}</b>`).join("")}</div></div></div><div class="tmewf"><button type="button" class="k k2" data-k="now">Now</button><button type="button" class="k ok" data-k="ok">Done</button></div></div></div>`;
     document.body.appendChild(P);
     const hit = e => { const b = e.target.closest("button"); e.preventDefault(); e.stopPropagation(); if (!el) return; if (b.dataset.m) { setMode(b.dataset.m); return; } const k = b.dataset.k;
-      if (k === "ok") { close(false, true); return; } if (k === "now") { if (el.id === "tp-etd") { el.value = ""; fire("input"); } else write(nowStr()); fresh = false; close(); return; }
+      if (k === "ok") { close(false, true); return; } if (k === "now") { if (el.id === "tp-etd") { el.value = ""; fire("input"); } else write(P.classList.contains("whl") ? nowStr(5) : nowStr()); fresh = false; close(); return; }
       if (k === "bk") { write(fresh ? "" : digits().slice(0, -1)); fresh = false; return; }
       const cur = fresh ? "" : digits(); if (cur.length < 4) { write(cur + k); fresh = false; } if (digits().length === 4) setTimeout(close, 120); };
     const down = e => { if (e.target.closest("button")) hit(e); else e.stopPropagation(); };
