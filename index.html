@@ -12058,7 +12058,7 @@ function rlPlace(el) { el = el || document.getElementById("tp-rl"); if (!el) ret
 matchMedia("(min-width:601px)").addEventListener("change", () => rlPlace());
 function rlDraw(R) { if (R && typeof hasTrip === "function" && !hasTrip()) R = null; /* a late route answer after Clear must not bring the old route back (Steven 2026-12-15) */ let el = document.getElementById("tp-rl"); const tb = document.getElementById("tp-tabs");
   const up = matchMedia("(min-width:601px)").matches, o1 = document.querySelector("#tp-opt>.tpo1");
-  if (!el) { if (!R && !(up && o1)) return; if (!tb && !o1) return; (tb || o1).insertAdjacentHTML(tb ? "afterend" : "beforeend", `<div class="tprl" id="tp-rl" hidden><div class="rlrow"></div><div class="rlmw" hidden role="dialog" aria-label="Route map"><div class="rlmh"><span class="rlmt">ROUTE MAP</span><button type="button" class="rlmf" data-rlfull>Full Route Map ›</button><button type="button" class="xcl rlmx" data-rlmap aria-label="Close map">${XCL}</button></div><div class="rlmap"></div></div></div>`); el = document.getElementById("tp-rl"); el.addEventListener("click", rlClick); document.addEventListener("click", ev => { const p = el.querySelector(".rlp"); if (p && !p.hidden && !el.contains(ev.target)) rlClose(); const m = document.getElementById("rlmn"); if (m && m.classList.contains("on") && !ev.target.closest(".rlmn,[data-rldd]")) rlMenu(el, false); }); document.addEventListener("keydown", ev => { if (ev.key === "Escape") { rlMenu(el, false); if (el._mo && !el._open) { const b = el.querySelector(".rlrow [data-rlmap]"); if (b) b.click(); } rlClose(); } }); }
+  if (!el) { if (!R && !(up && o1)) return; if (!tb && !o1) return; (tb || o1).insertAdjacentHTML(tb ? "afterend" : "beforeend", `<div class="tprl" id="tp-rl" hidden><button type="button" class="rlfile" aria-label="File flight plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-7-7 18-2-8z"/></svg>FILE FLIGHT PLAN ›</button><div class="rlrow"></div><div class="rlmw" hidden role="dialog" aria-label="Route map"><div class="rlmh"><span class="rlmt">ROUTE MAP</span><button type="button" class="rlmf" data-rlfull>Full Route Map ›</button><button type="button" class="xcl rlmx" data-rlmap aria-label="Close map">${XCL}</button></div><div class="rlmap"></div></div></div>`); el = document.getElementById("tp-rl"); el.addEventListener("click", rlClick); document.addEventListener("click", ev => { const p = el.querySelector(".rlp"); if (p && !p.hidden && !el.contains(ev.target)) rlClose(); const m = document.getElementById("rlmn"); if (m && m.classList.contains("on") && !ev.target.closest(".rlmn,[data-rldd]")) rlMenu(el, false); }); document.addEventListener("keydown", ev => { if (ev.key === "Escape") { rlMenu(el, false); if (el._mo && !el._open) { const b = el.querySelector(".rlrow [data-rlmap]"); if (b) b.click(); } rlClose(); } }); }
   // iPad/desktop: with no route yet keep an empty route box in the card so it doesn't change height when airports go in (Steven 2026-12-15)
   if (!R) { el._R = null; if (!up) { el.hidden = true; return; } rlClose(); const row = el.querySelector(".rlrow"), vf = typeof hasTrip === "function" && hasTrip() && typeof isVfr === "function" && isVfr();
     row.innerHTML = `<span class="rlk">ROUTE</span><span class="rltx rlpe">${vf ? "VFR · no IFR route" : "Fills in once departure and destination are entered"}</span>`; el.classList.add("rle"); el.hidden = false; rlPlace(el); return; }
@@ -15538,6 +15538,106 @@ async function pxOpen(k) { const o = pxEnsure(), tok = ++PX.tok; PX.k = k; PX.D 
   if (!ok(R)) { document.getElementById("pxsc").innerHTML = `<p class="meta" style="padding:20px">Couldn't work out this trip. Check the airports and time on the trip card.</p>`; return; }
   pxGather(R, tok).catch(() => {}); }
 window.pxOpen = pxOpen;
+// ---- File a flight plan (Steven 2026-12-15, V1 from mockups/file-flight-plan: FILE FLIGHT PLAN › link above the Route box): Copy ICAO flight plan (items 7-19 from the trip + airplane profile) and "File with…" buttons.
+// Filing itself happens in the service under the pilot's own account; nothing is sent to the FAA from here. Only ForeFlight publishes a prefill link
+// (foreflightmobile://maps/search?q=route + speed kts + altitude ft + tail, foreflight.com/support/app-urls). The others have no public prefill, so the
+// button copies the route first and opens the filing page. Equipment/PBN can't be known from the profile: typical values show amber until saved per airplane.
+const FPL_TYP = { G450: "GLF4", G550: "GLF5", G500: "GA5C", G600: "GA6C", G650: "GLF6", G650ER: "GLF6", G700: "GA7C", G800: "GA8C" };
+const FPL_E10 = "SDE1E2E3FGHIJ1J3J5M1RWXYZ/LB1D1", FPL_PBN = "A1B1C1D1L1O1S2T1";
+const fplLS = () => { try { return JSON.parse(localStorage.getItem("fplIn") || "{}") || {}; } catch (e) { return {}; } };
+const fplPut = S => { try { localStorage.setItem("fplIn", JSON.stringify(S)); } catch (e) {} };
+const fplMine = () => { const S = fplLS(), k = PROF.cur || "-"; return S[k] || (S[k] = {}); };
+const fplAwy = t => /^[A-Z]{1,2}\d{1,4}[A-Z]?$/.test(t), fplProc = t => /^[A-Z]{3,6}\d[A-Z]?$/.test(t);
+const fplPt = t => t && t !== "DCT" && !fplAwy(t) && !fplProc(t);
+const fplHHMM = h => { const m = Math.max(0, Math.round(h * 60)); return String(Math.floor(m / 60)).padStart(2, "0") + String(m % 60).padStart(2, "0"); };
+const fplId4 = id => /^[A-Z]{4}$/.test(id || "") ? id : "ZZZZ";
+function fplBuild() { const R = rtNow(), P = (window.rpCur && window.rpCur()) || (document.getElementById("tp-rl") || {})._R || null; if (!R || !R.dep || !R.dest) return null;
+  const pr = profCur() || { p: {} }, p = pr.p || {}, mine = fplMine(), gaps = [], eq = PREF.eq || {};
+  // 7 aircraft identification
+  const tail = String(pr.tail || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (!tail) gaps.push(["id", "Aircraft ID is blank: add the registration (or your call sign) to this airplane's profile."]);
+  // 8 flight rules / type of flight
+  const vfr = isVfr(), i8 = (vfr ? "V" : "I") + "G";
+  // 9 type / wake
+  const ac = PREF.ac || p.ac, typ = FPL_TYP[ac] || (/^[A-Z][A-Z0-9]{1,3}$/.test(String(p.acdm || "").toUpperCase()) ? String(p.acdm).toUpperCase() : "ZZZZ"), mt = +(p.mtow || (MODELS[ac] || {}).mtow || 0);
+  const wake = mt > 300000 ? "H" : mt && mt <= 15500 ? "L" : "M"; if (typ === "ZZZZ") gaps.push(["typ", "Aircraft type designator isn't known for this airplane, so it's ZZZZ with TYP/ in item 18. Fix it in the service."]);
+  // 10 equipment (from the user, else typical)
+  const e10 = (mine.e10 || "").trim().toUpperCase() || FPL_E10, pbn = (mine.pbn || "").trim().toUpperCase() || (eq.rnav === 0 ? "" : FPL_PBN), typE = !mine.e10;
+  if (typE) gaps.push(["e10", "Equipment and PBN codes are typical for a large-cabin Gulfstream, not from your airplane. Check them below; what you type is saved for this airplane."]);
+  // 13 departure + time
+  const etd = R.etd || new Date(), z = d => String(d.getUTCHours()).padStart(2, "0") + String(d.getUTCMinutes()).padStart(2, "0"); if (!TR.etd) gaps.push(["etd", "No departure time on the trip card, so this uses right now."]);
+  const dep4 = fplId4(R.dep.id), dest4 = fplId4(R.dest.id);
+  // 15 speed, level, route
+  const sp = R.p && R.p.mach ? "M0" + String(Math.round(R.p.mach * 100)).padStart(2, "0") : "N" + String(Math.round((R.p && R.p.tas) || 0)).padStart(4, "0"), fl = +R.fl || +TR.fl || 0;
+  const lv = vfr ? "VFR" : fl >= 180 ? "F" + String(fl).padStart(3, "0") : "A" + String(fl).padStart(3, "0");
+  let toks = []; if (P && typeof rlTxt === "function") { const S = Object.fromEntries(rlTxt(P)); if (S.sid) toks.push(...S.sid.split(".")); toks.push(...String(S.en || "").split(/\s+/)); if (S.star) toks.push(...S.star.split(".")); }
+  else toks = String(TR.rs || "").split(/\s+/);
+  toks = toks.filter(t => t && t !== dep4 && t !== dest4 && t !== R.dep.id && t !== R.dest.id); const rt = [];
+  toks.forEach(t => { const last = rt[rt.length - 1]; if (t === "DCT") { if (last !== "DCT") rt.push(t); return; } if (last && fplPt(last) && fplPt(t)) rt.push("DCT"); rt.push(t); });
+  while (rt[rt.length - 1] === "DCT") rt.pop(); if (!rt.length) rt.push("DCT");
+  if (rt.join(" ") === "DCT") gaps.push(["rt", "The route is direct. Most U.S. IFR flights get an airway route: pick one in the Route box first if you want it filed."]);
+  // 16 destination, EET, alternates
+  const eet = R.ete ? fplHHMM(R.ete) : "0000", alts = (R.alts || []).slice(0, 2).map(a => fplId4(a.id)); if (!R.ete) gaps.push(["eet", "Time en route isn't worked out yet: wait for the winds to load."]);
+  // 18 other information
+  const dof = `${String(etd.getUTCFullYear()).slice(2)}${String(etd.getUTCMonth() + 1).padStart(2, "0")}${String(etd.getUTCDate()).padStart(2, "0")}`, us = !!(R.dep.us || R.dest.us);
+  const i18 = [pbn && /R/.test(e10.split("/")[0]) ? "PBN/" + pbn : "", us && eq.rnav !== 0 && /R/.test(e10.split("/")[0]) ? "NAV/RNVD1E2A1" : "", dep4 === "ZZZZ" ? "DEP/" + R.dep.id : "", dest4 === "ZZZZ" ? "DEST/" + R.dest.id : "",
+    "DOF/" + dof, tail ? "REG/" + tail : "", typ === "ZZZZ" ? "TYP/" + String(p.acdm || ac || "JET").toUpperCase().replace(/[^A-Z0-9 ]/g, "") : "", (R.alts || []).slice(0, 2).some(a => fplId4(a.id) === "ZZZZ") ? "ALTN/" + R.alts.filter(a => fplId4(a.id) === "ZZZZ").map(a => a.id).join(" ") : "",
+    (mine.rmk || "").trim() ? "RMK/" + mine.rmk.trim().toUpperCase() : ""].filter(Boolean);
+  // 19 supplementary
+  const end = (mine.end || "").replace(/\D/g, ""), pob = (mine.pob || "").replace(/\D/g, ""), pic = (mine.pic || "").trim().toUpperCase();
+  if (!end) gaps.push(["end", "Fuel endurance is blank: fill it in below (hours and minutes of fuel on board)."]); if (!pob) gaps.push(["pob", "People on board is blank, so it says TBN (to be notified)."]);
+  const i19 = [end ? "E/" + end.padStart(4, "0").slice(-4) : "", "P/" + (pob ? pob.padStart(3, "0") : "TBN"), pic ? "C/" + pic : ""].filter(Boolean);
+  const I = { 7: tail || "TAIL", 8: i8, 9: `${typ}/${wake}`, 10: e10, 13: dep4 + z(etd), 15: `${sp}${lv} ${rt.join(" ")}`, 16: [dest4 + eet, ...alts].join(" "), 18: i18.join(" ") || "0", 19: i19.join(" ") };
+  const txt = `(FPL-${I[7]}-${I[8]}\n-${I[9]}-${I[10]}\n-${I[13]}\n-${I[15]}\n-${I[16]}\n-${I[18]})` + (I[19] ? `\n${I[19]}` : "");
+  const route = [R.dep.id, ...rt.filter(t => t !== "DCT"), R.dest.id].join(" "), tas = Math.round((R.p && R.p.tas) || 0);
+  return { R, I, txt, route, tail, rt, tas, fl, vfr, gaps, typE, etd, dof }; }
+const FPL_SVC = [
+  { k: "ff", n: "ForeFlight", how: "Opens your route, altitude, speed and tail in ForeFlight Maps. Then Send to Flights › File. ETD and alternates aren't in ForeFlight's link.", pre: 1 },
+  { k: "gp", n: "Garmin Pilot", how: "No prefill link, so this copies your route and opens Garmin Pilot Web. Paste it in Flights › Route.", u: "https://pilotweb.garmin.com/" },
+  { k: "fp", n: "FltPlan.com", how: "No prefill link, so this copies your route and opens FltPlan.com. Paste it in the route box of a new flight plan.", u: "https://www.fltplan.com/" },
+  { k: "lb", n: "1800wxbrief", how: "Leidos Flight Service. No prefill link, so this copies your route and opens 1800wxbrief.com. Sign in, then Flight Plans › New.", u: "https://www.1800wxbrief.com/" },
+  { k: "ad", n: "ARINCDirect", how: "No prefill link, so this copies your route and opens ARINCDirect. Paste it in the trip's route.", u: "https://www.arincdirect.com/" }];
+const fplIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function fplFF(F) { const q = [F.route, F.tail, F.tas ? F.tas + "kts" : "", F.vfr ? "" : F.fl ? F.fl * 100 + "ft" : ""].filter(Boolean).join(" ");
+  return fplIOS() ? "foreflightmobile://maps/search?q=" + encodeURIComponent(q).replace(/%20/g, "+") : "https://plan.foreflight.com/"; }
+const fplToast = msg => { const n = document.createElement("div"); n.className = "tpgok"; n.style.zIndex = "9600"; n.textContent = msg; document.body.append(n); setTimeout(() => n.remove(), 1800); };
+function fplCopy(t, msg) { const ok = () => fplToast(msg || "Copied");
+  return (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(ok).catch(() => { try { const a = document.createElement("textarea"); a.value = t; a.style.cssText = "position:fixed;opacity:0"; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); ok(); } catch (e) {} }); }
+const fplCss = document.createElement("style"); fplCss.textContent = `
+.fplo .anxin{width:min(760px,100%)}.fplb{padding-top:12px;display:grid;gap:12px}
+.fplpre{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;line-height:1.55;background:#f5f8fb;border:1px solid var(--line);border-radius:10px;padding:10px 12px;white-space:pre-wrap;word-break:break-word;margin:0}
+.fplpre span{cursor:pointer;border-radius:4px}.fplpre span:hover{background:#e3edf9}
+.fplgap{border:1.5px solid #f0d3a6;background:#fdf6ea;border-radius:10px;padding:8px 12px;font-size:.8125rem;color:#6b4a12}.fplgap b{display:block;font-size:.6875rem;letter-spacing:.06em;margin-bottom:3px}.fplgap ul{margin:0;padding-left:18px}.fplgap li{margin:2px 0}
+.fplf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.fplf label{display:flex;flex-direction:column;font-size:.6875rem;font-weight:800;color:var(--mute);gap:3px;letter-spacing:.03em}
+.fplf input{font:inherit;font-size:.875rem;border:1.5px solid #c3cbd3;border-radius:8px;padding:6px 8px;min-width:0;font-family:ui-monospace,Menlo,monospace}.fplf input.typ{border-color:#e5b46a;background:#fffaf1}.fplf .w2{grid-column:1/-1}
+.fplsv{display:grid;gap:8px}.fplsv a{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;border:1.5px solid #c3cbd3;border-radius:12px;padding:10px 12px;text-decoration:none;color:inherit;background:#fff;cursor:pointer}
+.fplsv a:hover{border-color:var(--navy)}.fplsv a b{color:var(--navy);font-size:.9375rem}.fplsv a i{font-style:normal;font-size:.75rem;color:var(--mute);grid-column:1}.fplsv a em{grid-row:1/3;grid-column:2;font-style:normal;font-weight:800;font-size:.75rem;color:#fff;background:var(--navy);border-radius:8px;padding:6px 10px;white-space:nowrap}
+.fplsv a .pf{font-size:.625rem;font-weight:800;color:#1f7a4d;background:#e6f4ea;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:2px}
+.rlfile{display:none}html:root body #tp-rl:not(.rle) .rlfile{display:flex;position:absolute;right:2px;top:-19px;align-items:center;gap:4px;border:0;background:none;box-shadow:none;min-height:0;height:auto;width:auto;margin:0;padding:0;font:inherit;font-size:.6875rem;font-weight:800;letter-spacing:.06em;color:var(--navy);cursor:pointer;line-height:1.2;z-index:1}
+html:root body #tp-rl .rlfile svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}html:root body #tp-rl:not(.rle) .rlfile:hover{text-decoration:underline}
+.fplh{font-size:.6875rem;font-weight:800;letter-spacing:.08em;color:#8592a0;margin:0 0 6px}.fplnote{font-size:.75rem;color:var(--mute);margin:0}`;
+document.head.appendChild(fplCss);
+function fplEnsure() { let o = document.getElementById("fplo"); if (o) return o;
+  document.body.insertAdjacentHTML("beforeend", `<div id="fplo" class="anx fplo" role="dialog" aria-label="File flight plan" hidden><div class="anxin"><div class="anxh"><b>FILE FLIGHT PLAN</b><span><button type="button" id="fplcp">Copy ICAO plan</button><button type="button" id="fplx" class="xcl" aria-label="Close">${XCL}</button></span></div><div class="fplb" id="fplb"></div></div></div>`);
+  o = document.getElementById("fplo"); const close = () => { o.hidden = true; document.body.style.overflow = ""; };
+  o.addEventListener("click", e => { if (e.target === o) return close(); const s = e.target.closest("[data-fpli]"); if (s && o._F) return fplCopy(o._F.I[s.dataset.fpli], "Item " + s.dataset.fpli + " copied");
+    const a = e.target.closest("[data-fpls]"); if (a && o._F) { const F = o._F; if (a.dataset.fpls !== "ff" || !fplIOS()) { fplCopy(F.route, "Route copied"); } } });
+  o.querySelector("#fplx").addEventListener("click", close); o.querySelector("#fplcp").addEventListener("click", () => { if (o._F) fplCopy(o._F.txt, "ICAO flight plan copied"); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !o.hidden) close(); });
+  o.addEventListener("input", e => { const i = e.target.closest("[data-fplf]"); if (!i) return; const S = fplLS(), k = PROF.cur || "-", m = S[k] || (S[k] = {}); m[i.dataset.fplf] = i.value.trim(); fplPut(S); clearTimeout(o._t); o._t = setTimeout(() => fplDraw(true), 250); });
+  return o; }
+function fplDraw(soft) { const o = fplEnsure(), b = o.querySelector("#fplb"), F = fplBuild(); o._F = F;
+  if (!F) { b.innerHTML = `<p class="meta" style="padding:12px 0">Enter a departure and destination on the trip card first.</p>`; return; }
+  const ln = (k, t) => `<span data-fpli="${k}" title="Copy item ${k}">${esc(t)}</span>`, I = F.I;
+  const pre = `(FPL-${ln(7, I[7])}-${ln(8, I[8])}\n-${ln(9, I[9])}-${ln(10, I[10])}\n-${ln(13, I[13])}\n-${ln(15, I[15])}\n-${ln(16, I[16])}\n-${ln(18, I[18])})${I[19] ? "\n" + ln(19, I[19]) : ""}`;
+  const gaps = F.gaps.length ? `<div class="fplgap"><b>CHECK BEFORE FILING</b><ul>${F.gaps.map(g => `<li>${esc(g[1])}</li>`).join("")}</ul></div>` : "";
+  const svc = FPL_SVC.map(s => `<a data-fpls="${s.k}" href="${esc(s.k === "ff" ? fplFF(F) : s.u)}" target="_blank" rel="noopener"><b>${esc(s.n)}${s.pre && fplIOS() ? `<span class="pf">PREFILLS</span>` : ""}</b><i>${esc(s.k === "ff" && !fplIOS() ? "ForeFlight's prefill link only works in the iPad and iPhone app, so this copies your route and opens ForeFlight Web." : s.how)}</i><em>${s.k === "ff" && fplIOS() ? "Open" : "Copy route & open"}</em></a>`).join("");
+  const m = fplMine(), fld = (k, n, ph, v, cls) => `<label class="${cls || ""}">${n}<input data-fplf="${k}" value="${esc(v || "")}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false" class="${!v && (k === "e10" || k === "pbn") ? "typ" : ""}"></label>`;
+  const form = `<div><p class="fplh">YOUR AIRPLANE AND THIS FLIGHT</p><div class="fplf">${fld("e10", "Equipment (item 10)", FPL_E10, m.e10, "w2")}${fld("pbn", "PBN codes", FPL_PBN, m.pbn)}${fld("end", "Endurance HHMM", "e.g. 0730", m.end)}${fld("pob", "People on board", "TBN", m.pob)}${fld("pic", "Pilot in command", "name", m.pic)}${fld("rmk", "Remarks (RMK/)", "optional", m.rmk, "w2")}</div><p class="fplnote" style="margin-top:6px">Saved on this device for ${esc(profLabel(profCur()))}. Empty equipment boxes use the amber typical values.</p></div>`;
+  if (soft && o._drawn) { o.querySelector(".fplpre").innerHTML = pre; const g = o.querySelector(".fplgw"); if (g) g.innerHTML = gaps; return; }
+  b.innerHTML = `<div><p class="fplh">ICAO FLIGHT PLAN · TAP A LINE TO COPY IT</p><pre class="fplpre">${pre}</pre></div><div class="fplgw">${gaps}</div><div><p class="fplh">FILE WITH</p><div class="fplsv">${svc}</div></div>${form}<p class="fplnote">Filing happens in the service you pick, under your own account. Airport Eval doesn't send anything to the FAA. Times are UTC. EET is this trip's estimate with forecast winds.</p>`; o._drawn = 1; }
+function fplOpen() { const o = fplEnsure(); o._drawn = 0; fplDraw(); o.hidden = false; document.body.style.overflow = "hidden"; }
+window.fplOpen = fplOpen;
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest(".rlfile")) { e.preventDefault(); e.stopPropagation(); fplOpen(); } }, true);
 // ---- Saved routes (Steven 2026-12-13 picked B from mockups/favorites.html): star a trip in My Trips to keep its route
 // (departure, destination, alternates, takeoff alternate, cruise, IFR/VFR, route picks). The trip itself still ends a day after arrival;
 // the route stays under SAVED ROUTES, and Use fills the trip boxes and asks only for the new time. localStorage "savedRoutes", newest first.
