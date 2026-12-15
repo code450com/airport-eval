@@ -10277,7 +10277,8 @@ function a2hsSteps() { const ua = navigator.userAgent, ios = puEnv().ios, k = t 
   if (ios) { const phone = /iPhone|iPod/.test(ua);
     if (/CriOS|FxiOS|EdgiOS/.test(ua)) return { s: [`Tap ${SH} Share in the address bar`, `Tap ${k("Add to Home Screen")}`, `Tap ${k("Add")}`] };
     const v = +((ua.match(/Version\/(\d+)/) || [])[1] || 0);
-    if (v >= 26) return { s: [`Tap ${k("•••")} ${phone ? "at the bottom right" : "beside the address bar"}`, `Tap ${SH.replace("</span>", " Share</span>")}, then ${k("Add to Home Screen")}`, `Keep ${k("Open as Web App")} on, tap ${k("Add")}`], arrow: phone };
+    // iOS 26 Safari has three tab layouts (Compact: ••• right of the address; Bottom and Top: ≡ page menu inside the address bar). A page can't tell which, so name both and point no arrow.
+    if (v >= 26) return { s: [`Tap ${k("≡")} inside the address bar, or ${k("•••")} next to it`, `Tap ${SH.replace("</span>", " Share</span>")}, then ${k("Add to Home Screen")} (scroll down or tap ${k("More")} if it's not showing)`, `Keep ${k("Open as Web App")} on, tap ${k("Add")}`] };
     return { s: [`Tap ${SH} Share ${phone ? "at the bottom of Safari" : "at the top of Safari"}`, `Scroll down, tap ${k("Add to Home Screen")}`, `Tap ${k("Add")}`], arrow: phone }; }
   if (/Android/.test(ua)) return { s: [`Tap ${k("⋮")} at the top right of the browser`, `Tap ${k("Add to Home screen")} or ${k("Install app")}`, `Tap ${k("Install")} or ${k("Add")}`] };
   if (/Firefox\//.test(ua)) return { d: 1, s: ["Firefox on a computer can't install web apps", "Open this page in Chrome, Edge or Safari", "Then use this button again"] };
