@@ -3898,13 +3898,13 @@ const NTI = { stop: ["STOP: CAN STOP OR CHANGE THE FLIGHT", "#b3261e", 0], lim: 
 // ---- NOTAM filters (Steven picked F1 + F3 + F4, 2026-12-09): a "what I can fly" checklist in Customize, "Not for me" on each NOTAM, and profiles.
 // Filtered NOTAMs are folded (counted, one tap away), never deleted. Runway and airport closures are never folded. Saved in this browser (localStorage "ntmFilt").
 const NTF_CAN = [["ils", "ILS / LOC (CAT I)"], ["cat2", "CAT II"], ["cat3", "CAT III"], ["rnav", "RNAV (GPS) LPV / LNAV"], ["rnpar", "RNP AR"], ["vor", "VOR, NDB and TACAN approaches"], ["gls", "GLS"], ["rss", "RNAV SIDs and STARs"], ["css", "Conventional (non-RNAV) SIDs and STARs"]];
-const NTF_NEV = [["cop", "Helicopter (COPTER) procedures and helipads"], ["avg", "100LL / avgas"], ["shr", "Runways shorter than your minimum (5,000 ft or your Customize limit)"], ["gld", "Glider, parachute and ultralight activity"], ["far", "Obstacles more than 3 NM from the runways"], ["sz", "Wingspan, ADG and weight limits your airplane is under"]];
-const NTF_LAB = { ils: "ILS CAT I", cat2: "CAT II", cat3: "CAT III", rnav: "RNAV", rnpar: "RNP AR", vor: "VOR/NDB", gls: "GLS", rss: "RNAV SID/STAR", css: "conventional SID/STAR", cop: "Copter", avg: "100LL", shr: "short runway", gld: "glider/parachute", far: "distant obstacle", sz: "size limit", efvs: "EFVS", rf: "RF legs", catx: "other approach category" };
+const NTF_NEV = [["cop", "Helicopter (COPTER) procedures and helipads"], ["avg", "100LL / avgas"], ["shr", "Runways shorter than your minimum (5,000 ft or your Customize limit)"], ["gld", "Glider, parachute and ultralight activity"], ["far", "Obstacles more than 3 NM from the runways"], ["sz", "Wingspan, ADG, weight and runway strength limits your airplane is under"], ["tim", "NOTAMs not in effect at your trip time"], ["pro", "SIDs, STARs and approaches you didn't pick (yours, pasted route or D-ATIS)"], ["rwy", "Closures and items on runways you're not using (FICONs always shown)"], ["lgt", "Lighting outages when you're there in daylight"], ["obs", "Obstacles away from every approach and climb-out path"], ["tfa", "Enroute TFRs well below your cruise altitude"]];
+const NTF_LAB = { ils: "ILS CAT I", cat2: "CAT II", cat3: "CAT III", rnav: "RNAV", rnpar: "RNP AR", vor: "VOR/NDB", gls: "GLS", rss: "RNAV SID/STAR", css: "conventional SID/STAR", cop: "Copter", avg: "100LL", shr: "short runway", gld: "glider/parachute", far: "distant obstacle", sz: "size limit", tim: "not at your time", pro: "not your procedure", rwy: "runway not in use", lgt: "daylight lighting", obs: "obstacle off your paths", tfa: "TFR below you", efvs: "EFVS", rf: "RF legs", catx: "other approach category" };
 // [id, label, approaches you can fly (missing = yes), optional "never about my flight" settings]
 const NTF_PRO = [["all", "Every approach and procedure", {}], ["b1", "Bizjet: RNAV and ILS CAT I", { cat2: 0, cat3: 0, rnpar: 0, vor: 0, gls: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }], ["b2", "Bizjet with CAT II/III", { rnpar: 0, vor: 0, gls: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }], ["b3", "Bizjet: RNAV, RNP AR and CAT II/III", { vor: 0, gls: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }],
   ["tp", "Turboprop / light jet IFR: ILS CAT I, RNAV, VOR", { cat2: 0, cat3: 0, rnpar: 0, gls: 0 }, { avg: 1, shr: 0, gld: 1 }], ["pi", "Piston IFR: ILS CAT I, RNAV, VOR", { cat2: 0, cat3: 0, rnpar: 0, gls: 0, rss: 0 }, { avg: 0, shr: 0 }],
   ["vfr", "VFR only (jet or turboprop)", { ils: 0, cat2: 0, cat3: 0, rnav: 0, rnpar: 0, vor: 0, gls: 0, rss: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }], ["pvfr", "VFR only, piston (keeps 100LL and short runways)", { ils: 0, cat2: 0, cat3: 0, rnav: 0, rnpar: 0, vor: 0, gls: 0, rss: 0, css: 0 }, { avg: 0, shr: 0, gld: 0 }]];
-const NTF_DEF = () => ({ p: "all", can: Object.fromEntries(NTF_CAN.map(([k]) => [k, 1])), nev: { cop: 1, avg: 1, shr: 1, gld: 1, far: 0, sz: 1 } });
+const NTF_DEF = () => ({ p: "all", can: Object.fromEntries(NTF_CAN.map(([k]) => [k, 1])), nev: { cop: 1, avg: 1, shr: 1, gld: 1, far: 0, sz: 1, tim: 1, pro: 1, rwy: 1, lgt: 1, obs: 1, tfa: 1 } });
 const ntfGet = () => { const d = NTF_DEF(), v = ntLS("ntmFilt", null); return v ? { p: v.p || "custom", can: { ...d.can, ...(v.can || {}) }, nev: { ...d.nev, ...(v.nev || {}) } } : d; };
 const ntfSet = v => { ntLSs("ntmFilt", v); if (window.profSync) window.profSync(); };
 const ntfProfile = (F, id) => { const p = NTF_PRO.find(z => z[0] === id); if (!p) return false; F.p = id; NTF_CAN.forEach(([k]) => F.can[k] = k in p[2] ? p[2][k] : 1); if (p[3]) Object.assign(F.nev, p[3]); return true; };
@@ -3982,7 +3982,7 @@ function ntmSize(n) {
   const k = R[0].k, kn = k === "wt" ? "Weight" : k === "adg" ? "ADG" : "Wingspan";
   const h = ev.find(e => e.hit === true); if (h) return { hit: true, k: h.r.k, why: `Applies to you: limit for ${h.lim}; ${h.yours}${h.r.k === "wt" ? " (check your actual weight)" : ""}`, short: h.r.k === "wt" ? "Weight limit" : h.r.k === "adg" ? "ADG limit" : "Wingspan limit" };
   if (ev.some(e => e.hit === null)) return { hit: null, k, why: `${kn} limit: add your airplane in Customize to check it`, short: kn };
-  const e = ev[0]; return { hit: false, k, why: `${kn}: only for ${e.lim}; ${e.yours}`, short: kn };
+  const e = ev[0]; return { hit: false, k, why: `${kn}: only for ${e.lim}; ${e.yours}`, short: kn + " limit" };
 }
 // the NOTAM says something else closed or out besides the size limit: don't filter it
 const ntmSizeOnly = raw => { let t = String(raw || "").toUpperCase().replace(/\s+/g, " ");
@@ -3992,6 +3992,30 @@ const ntmSizeOnly = raw => { let t = String(raw || "").toUpperCase().replace(/\s
 const ntmSizeTx = raw => { const t = String(raw || "").toUpperCase().replace(/\s+/g, " ");
   return t.replace(/\b(CLSD|CLOSED)\s+(?:TO|FOR)\s+[^.]*/g, "CLSD").replace(/\b(?:(?:MAX|MAXIMUM) )?(?:WINGSPAN|WING SPAN|ADG|AIRPLANE DESIGN GROUP|DESIGN GROUP|WT|WEIGHT)\b[^.]*?\b(?:RESTRICTED|RSTD|LTD|LIMITED|MAX|MAXIMUM|LIMIT|LMT)\b[^.]*/g, "CLSD"); };
 window.ntmSize = ntmSize; window.ntmSizeRules = ntmSizeRules; window.ntmSpan = ntmSpan; window.ntmSizeTx = ntmSizeTx;
+// Runway strength in NOTAMs (2026-12-15): PCN / PCR codes and S-/D- weight-bearing ratings against the airplane. Under = filtered, over = flagged.
+function ntmPcn(n) { const t = String(n.raw || "").toUpperCase().replace(/\s+/g, " "); if (!/\b(PCN|PCR|WBC|WEIGHT BEARING|WT BEARING|STRENGTH)\b|\bD-\d/.test(t)) return null;
+  const gulf = typeof NOAC !== "undefined" && !NOAC && M && !PREF.acdm, wt = ntmWt(), ac = ntmAcName(); if (!wt) return { hit: null, why: "Runway strength: add your airplane in Customize to check it", short: "Strength" };
+  const m = /\b(PCN|PCR)\b(?: (?:CHANGED|CHG|IS|REDUCED|AMENDED|AMDT))?(?: TO)?\s*(\d{1,4})\s*\/?\s*([FR])\s*\/?\s*([A-D])\s*\/?\s*([WXYZ])\s*\/?\s*([TU])?\b/.exec(t);
+  if (m) { const [, cls, num, p, sg, tl] = m, code = `${cls} ${num}/${p}/${sg}/${tl}`; if (tl === "Z") return { hit: true, why: `Applies to you: ${code} tire letter Z (73 psi max) is below jet tire pressure`, short: "Runway strength" };
+    if (!gulf) return { hit: null, why: `Runway strength ${code}: check your airplane's ${cls === "PCR" ? "ACR" : "ACN"}`, short: "Strength" };
+    if (tl === "Y" && M.psi > 181) return { hit: true, why: `Applies to you: ${code} tire letter Y (181 psi max); ${ac} tires run ${M.psi} psi`, short: "Runway strength" };
+    const mx = cls === "PCR" ? pcrMax(+num, p, sg) : pcnMax(+num, p, sg); if (mx === undefined) return { hit: null, why: `${code}: the ${ac} AOM has no ${cls === "PCR" ? "ACR" : "ACN"} data; check by hand`, short: "Strength" };
+    if (mx === ANY || (mx && mx >= wt)) return { hit: false, why: `Runway strength: ${code} takes ${ac} at max takeoff ${fmt(wt)} lb`, short: "Strength OK" };
+    return { hit: true, why: `Applies to you: ${code} allows ${mx ? "about " + fmt(mx) + " lb" : "less than your lightest weight"}; ${ac} max takeoff ${fmt(wt)} lb`, short: "Runway strength" }; }
+  const d = /\b(?:D|DW|DUAL(?: WHEEL)?)\s?-?\s?(\d{1,3}(?:\.\d)?)\b/.exec(t), s = /\b(?:S|SW|SINGLE(?: WHEEL)?)\s?-?\s?(\d{1,3}(?:\.\d)?)\b/.exec(t);
+  if (d && /\b(WBC|WEIGHT BEARING|WT BEARING|STRENGTH|D-)/.test(t)) { const lim = +d[1] * 1000; return lim >= wt ? { hit: false, why: `Runway strength: dual wheel ${fmt(lim)} lb takes ${ac} at max takeoff ${fmt(wt)} lb`, short: "Strength OK" } : { hit: true, why: `Applies to you: dual wheel limit ${fmt(lim)} lb; ${ac} max takeoff ${fmt(wt)} lb (check your actual weight)`, short: "Runway strength" }; }
+  if (s && !d && /\b(WBC|WEIGHT BEARING|WT BEARING|STRENGTH)\b/.test(t)) { const lim = +s[1] * 1000 * (gulf && M.sf ? M.sf : 1); return lim >= wt ? { hit: false, why: `Runway strength: single wheel ${fmt(+s[1] * 1000)} lb${gulf && M.sf ? ` (× ${M.sf} for dual gear)` : ""} covers ${ac} at ${fmt(wt)} lb`, short: "Strength OK" } : { hit: true, why: `Applies to you: single wheel limit ${fmt(+s[1] * 1000)} lb; ${ac} max takeoff ${fmt(wt)} lb`, short: "Runway strength" }; }
+  return null; }
+// ARFF (2026-12-15): flag a reduced firefighting index below what your airplane's length needs (14 CFR 139.315: A under 90 ft, B 90-126, C 126-159, D 159-200, E 200+). Flag only, never filtered.
+const GLEN = { G450: 89.3, G550: 96.4, G500: 91.2, G600: 96.1, G650: 99.8, G650ER: 99.8, G700: 109.8, G800: 99.8 };
+const arffNeed = L => L ? (L < 90 ? "A" : L < 126 ? "B" : L < 159 ? "C" : L < 200 ? "D" : "E") : null;
+function ntmArff(n) { const t = String(n.raw || "").toUpperCase().replace(/\s+/g, " "); if (!/\b(ARFF|CFR|RFF|FIRE ?FIGHTING|CRASH FIRE)\b/.test(t)) return null;
+  const L = typeof NOAC !== "undefined" && !NOAC && M && !PREF.acdm ? GLEN[M.name] : null, need = arffNeed(L), ac = ntmAcName();
+  if (/\b(NOT AVBL|UNAVBL|U\/S|OTS|NOT AVAILABLE|CLSD|NONE)\b/.test(t) && !/\bINDEX\s?[A-E]\b|\bCAT\s?\d/.test(t)) return `ARFF not available${need ? `; ${ac} (${L} ft long) needs index ${need} for Part 121/135` : ""}`;
+  const ix = /\bINDEX\s?([A-E])\b/.exec(t); if (ix && need && ix[1] < need) return `ARFF index ${ix[1]} here; ${ac} (${L} ft long) needs index ${need} for Part 121/135`;
+  const ct = /\b(?:RFF |ARFF |FIRE ?FIGHTING )?CAT(?:EGORY)?\s?(\d{1,2})\b/.exec(t); if (ct && L && /ARFF|RFF|FIRE/.test(t)) { const m = L * 0.3048, nc = m < 9 ? 1 : m < 12 ? 2 : m < 18 ? 3 : m < 24 ? 4 : m < 28 ? 5 : m < 39 ? 6 : m < 49 ? 7 : 8; if (+ct[1] < nc) return `RFF category ${ct[1]} here; ${ac} (${L} ft long) is category ${nc}`; }
+  return null; }
+window.ntmPcn = ntmPcn; window.ntmArff = ntmArff;
 function ntmTags(n, A) {
   if (n.tg) return n.tg; const t = n.raw.toUpperCase().replace(/\s+/g, " "), T = new Set();
   if (/\bCAT II(?!I)\b|\bCAT 2\b|CAT II\/III|CAT II AND III/.test(t)) T.add("cat2");
@@ -4051,12 +4075,14 @@ function ntmFilt(NL, A, F) {
   NL.forEach(n => { const t = n.raw.toUpperCase(), clo = (n.c === "rw" && /\bCLSD\b/.test(t)) || /\bAD AP CLSD\b|\bAERODROME CLSD\b|\bAP CLSD\b/.test(t), tg = ntmTags(n, A);
     // trip role (Steven 2026-12-10): STAR NOTAMs at the departure, SID/ODP at arrival airports, departure approach NOTAMs in good weather
     // size limits (wingspan / ADG / weight, 2026-12-15): filtered with the reason when they can't touch this airplane (even a runway "closed to" one), flagged when they do
-    const sz = ntmSize(n), szf = sz && sz.hit === false && F.nev.sz && ntmSizeOnly(n.raw) ? sz : null; n.fx = sz && sz.hit === true ? sz.why : null; n.fxm = sz && sz.hit === null ? sz.why : null; n.rfs = szf ? szf.short : null;
-    const off = !clo && !szf && ntmNotMine(tg, F), lp = !clo && !off && !szf ? ntmLowFold(n, A) : null, rf = szf ? szf.why : !clo && !off ? ((window.ntmRoleFold ? window.ntmRoleFold(n, A) : null) || lp) : null; n.rf = rf; n.lp = !!(lp && rf === lp);
+    const sz = ntmSize(n) || ntmPcn(n), szf = sz && sz.hit === false && F.nev.sz && ntmSizeOnly(n.raw) ? sz : null, af = ntmArff(n); n.fx = sz && sz.hit === true ? sz.why : af ? "Applies to you: " + af : null; n.fxm = !n.fx && sz && sz.hit === null ? sz.why : null;
+    // trip folds (time, procedures, runways not in use, daylight lighting, obstacles off every path); never FICONs, never something flagged as affecting you
+    const tf = !szf && !n.fx && window.ntmTripFold ? window.ntmTripFold(n, A, F) : null; n.rfs = szf ? szf.short : tf ? tf.s : null;
+    const off = !clo && !szf && !tf && ntmNotMine(tg, F), lp = !clo && !off && !szf && !tf ? ntmLowFold(n, A) : null, rf = szf ? szf.why : tf ? tf.why : !clo && !off ? ((window.ntmRoleFold ? window.ntmRoleFold(n, A) : null) || lp) : null; n.rf = rf; n.lp = !!(lp && rf === lp);
     (off || rf ? fold : show).push(n); });
   return { show, fold, F };
 }
-const ntfWhy = (L, A) => { const c = {}; L.forEach(n => n.rf ? (k => c[k] = (c[k] || 0) + 1)("rf:" + (n.rfs ? n.rfs + " limit" : n.rf)) : ntmTags(n, A).forEach(k => c[k] = (c[k] || 0) + 1)); Object.keys(c).filter(k => k.startsWith("rf:")).forEach(k => { NTF_LAB[k] = NTF_LAB[k] || k.slice(3); }); return Object.entries(c).map(([k, v]) => `${NTF_LAB[k]} ${v}`).join(" · "); };
+const ntfWhy = (L, A) => { const c = {}; L.forEach(n => n.rf ? (k => c[k] = (c[k] || 0) + 1)("rf:" + (n.rfs || n.rf)) : ntmTags(n, A).forEach(k => c[k] = (c[k] || 0) + 1)); Object.keys(c).filter(k => k.startsWith("rf:")).forEach(k => { NTF_LAB[k] = NTF_LAB[k] || k.slice(3); }); return Object.entries(c).map(([k, v]) => `${NTF_LAB[k]} ${v}`).join(" · "); };
 let ntfLast = null; const ntfRedraw = () => { if (ntfLast && document.getElementById("ntv")) ntmView(...ntfLast); };
 
 // NOTAM table (Steven picked T2 + swipe categories, 2026-12-12): subject and condition split from the NOTAM text, the tool's own reading
@@ -4488,6 +4514,13 @@ async function loadAlerts(A, sum) {
 
 // ---------------- TFRs within 50 NM ----------------
 const TFRCOL = t => /VIP|SECURITY/i.test(t) ? "#c0392b" : /HAZARD|FIRE/i.test(t) ? "#d9822b" : /SPACE/i.test(t) ? "#6b4fa0" : "#2f6fb8";
+// TFR altitudes when the FAA feed gives them (a field named upper/ceiling/top, or text such as "SFC-3000FT", "UP TO AND INCLUDING 3000 FT"); null when it doesn't
+const tfrAlt = (...os) => { let top = null, bot = null; const num = v => { const m = /(\d{3,5})/.exec(String(v).replace(/,/g, "")); return m ? +m[1] : null; }, fl = v => { const m = /\bFL\s?(\d{3})\b/.exec(String(v)); return m ? +m[1] * 100 : null; };
+  os.filter(Boolean).forEach(o => { Object.entries(o).forEach(([k, v]) => { if (v == null || typeof v === "object") return; if (/upper|ceil|^top|alt_?high|max_?alt/i.test(k) && top == null) top = fl(v) || num(v); else if (/lower|floor|bottom|alt_?low|min_?alt/i.test(k) && bot == null) bot = /SFC|SURFACE|GND/i.test(String(v)) ? 0 : fl(v) || num(v); });
+    const tx = Object.values(o).filter(v => typeof v === "string").join(" ").toUpperCase().replace(/,/g, ""); let m;
+    if (top == null && (m = /\b(?:SFC|SURFACE|GND)\s*(?:-|TO|UP TO(?: AND INCLUDING)?|THRU)\s*(?:(\d{3,5})\s*FT|FL\s?(\d{3}))/.exec(tx))) { top = m[1] ? +m[1] : +m[2] * 100; bot = 0; }
+    if (top == null && (m = /\bUP TO AND INCLUDING\s*(?:(\d{3,5})\s*FT|FL\s?(\d{3}))/.exec(tx))) top = m[1] ? +m[1] : +m[2] * 100; });
+  return { top: top && top > 0 && top < 99999 ? top : null, bot }; };
 const tfrId = o => { if (!o) return ""; for (const k of Object.keys(o)) if (/notam/i.test(k) && o[k]) return String(o[k]).replace(/^FDC\s*/i, "").trim(); return ""; };
 async function tfrFetch() {
   const tryPair = async (l, s) => { const [L, G] = await Promise.all([hzJson(l), hzJson(s)]); return { L: Array.isArray(L) ? L : (L.data || L.tfrs || []), G: G.features || [] }; };
@@ -8858,8 +8891,11 @@ async function routeHazards(R) { if (R.HZ) return R.HZ; const H = [], errs = [],
       if (b[2] - b[0] <= 40 && b[3] - b[1] <= 40) { const J = await helper(`/pireps?bbox=${b.map(v => v.toFixed(1)).join(",")}`); (Array.isArray(J) ? J : []).map(pirOf).forEach(p => { if (!isFinite(p.lat) || p.s == null || p.s < 2) return;
         const x = rXt(R, [p.lat, p.lon]); if (x.off > lim) return; H.push({ k: "pir", lv: p.s >= 3 ? "r" : "a", t: `PIREP · ${p.t}`, d: x.off, at: x.along, sub: `${flTxt(p.fl)} · ${p.ac || "type ?"} · ${hhmm(new Date(p.at))}`, pt: [p.lat, p.lon], txt: p.raw }); }); } } catch (e) { errs.push("PIREPs"); }
   } else errs.push("G-AIRMETs and PIREPs (helper not set)");
-  try { const T = await tfrFetch(); const by = {}; T.G.forEach(f => { const id = tfrId(f.properties) || f.id || ""; (by[id] = by[id] || []).push(...hzRings(f.geometry)); });
-    Object.entries(by).forEach(([id, rings]) => { const q = polyToRoute(rings, pts, step); if (q.d <= 25) H.push({ k: "tfr", lv: "n", t: `TFR ${id}`, d: q.d, at: q.at, sub: "read the NOTAM for altitudes and times", rings }); }); } catch (e) { errs.push("TFRs"); }
+  try { const T = await tfrFetch(); const by = {}, pr = {}, info = {}; (T.L || []).forEach(x => { const id = tfrId(x); if (id) info[id] = x; }); T.G.forEach(f => { const id = tfrId(f.properties) || f.id || ""; (by[id] = by[id] || []).push(...hzRings(f.geometry)); pr[id] = pr[id] || f.properties; });
+    Object.entries(by).forEach(([id, rings]) => { const q = polyToRoute(rings, pts, step); if (q.d > 25) return; const al = tfrAlt(info[id], pr[id]), fl = +R.fl || +TR.fl || 0;
+      // TFRs well below you (Steven 2026-12-15): top known, 3,000 ft or more under cruise, and 80 NM or more from both airports (so you're level there)
+      const below = al.top != null && fl >= 180 && al.top <= fl * 100 - 3000 && q.at >= 80 && R.dist - q.at >= 80;
+      H.push({ k: "tfr", lv: "n", t: `TFR ${id}`, d: q.d, at: q.at, sub: al.top != null ? `${al.bot ? fmt(al.bot) + " ft" : "surface"} to ${fmt(al.top)} ft; read the NOTAM for times` : "read the NOTAM for altitudes and times", rings, top: al.top, flt: below ? `Top ${fmt(al.top)} ft; you're level at ${flLbl(fl)} ${Math.round(q.at)} NM along the route` : null }); }); } catch (e) { errs.push("TFRs"); }
   H.sort((a, b) => a.at - b.at); R.HZ = { H, errs }; return R.HZ; }
 
 // diversion airports along the route
@@ -11181,6 +11217,51 @@ function crPath(n, A, rw, mode) { if (n.c !== "cr" || !rw) return false; const g
 function ncList(L, A, nH) { const cr = A ? L.filter(n => n.c === "cr") : [], o = cr.length ? L.filter(n => n.c !== "cr") : L;
   return o.map(n => nH(n, A)).join("") + (cr.length ? crGroup(cr, A, n => `<code>${esc(n.raw)}</code>`, n => n.b ? ["until " + ncUntil(n.b), "now"] : n.perm ? ["permanent", "now"] : null) : ""); }
 const ncUntil = d => (Math.abs(d - Date.now()) > 18 * 36e5 ? d.toUTCString().slice(5, 11) + " " : "") + tmZ(d);
+// ---- More jet NOTAM filters (Steven 2026-12-15, "All"): time, procedures you didn't pick, runways not in use, daylight lighting, obstacles off every path.
+// Each has its own switch in NOTAM settings; each goes under Filtered with the reason. Runway FICONs are never filtered (Steven: "I do want to see runway FICONs").
+const NTM_FICON = /\bFICON\b|\bRWYCC\b|\bBA (?:POOR|MEDIUM|GOOD|NIL|FAIR)\b|\b(?:SNOW|SLUSH|ICE|WET|FROST|STANDING WATER|SN|IR|WSR|DRY SN|WET SN|COMPACTED)\b/;
+const ntmFicon = n => (n.c === "rw" || /\bRWY\b/.test(String(n.raw || "").toUpperCase())) && NTM_FICON.test(String(n.raw || "").toUpperCase().replace(/\s+/g, " "));
+const ntRwN = x => String(x || "").replace(/^0/, "");
+const ntRwRefs = t => { const o = []; t.replace(/\bRWY\s?(\d{1,2}[LRC]?)(?:\s?\/\s?(\d{1,2}[LRC]?))?/g, (m, a, b) => { o.push([ntRwN(a), b ? ntRwN(b) : null]); return m; }); return o; };
+const ntApGrp = s => /^[IL]$|ILS|LOC/.test(s) ? "I" : /^[RP]$|RNAV \(GPS\)|\bGPS\b/.test(s) ? "R" : /^H$|RNP/.test(s) ? "H" : /^[VDST]$|VOR|TACAN/.test(s) ? "V" : /^[NQ]$|NDB/.test(s) ? "N" : /^X$|LDA/.test(s) ? "X" : /^U$|SDF/.test(s) ? "U" : /^J$|GLS/.test(s) ? "J" : /^B$/.test(s) ? "I" : s;
+const ntProcNm = (t, kind) => { const re = new RegExp(`\\b([A-Z]{3,6}) ?(ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|\\d) ${kind === "D" ? "(?:RNAV )?DEPARTURE" : "(?:RNAV )?ARRIVAL"}\\b|\\b(?:${kind === "D" ? "SID" : "STAR"})\\s+([A-Z]{3,5})(\\d)\\b`).exec(t);
+  if (!re) return null; const b = re[1] || re[3], d = re[2] || re[4]; return { b, d: /\d/.test(d) ? d : String(NCW.indexOf(d)) }; };
+const ntSameProc = (x, p) => { if (!x || !p) return false; const b = p.replace(/\d$/, ""), d = (p.match(/\d$/) || [""])[0]; return x.d === d && (x.b === b || x.b.slice(0, 4) === b.slice(0, 4)); };
+// good weather at a trip airport (ceiling 3,000+ and 5 SM+ in the TAF at your time): only then are runway edge / centerline lights "daylight only"
+const ntWxGood = (lid, t) => { try { const R = RT, ro = R && R.dep && R.dep.lid === lid ? R.dep : R && R.dest && R.dest.lid === lid ? R.dest : null, T = ro && R.TAF ? R.TAF[ro.q] : null; if (!T || !T.P) return false;
+  let ok = true; for (const dt of [-36e5, 0, 36e5]) { const w = tafAt(T, new Date(t + dt)); if (!w || w.out) return false; if (!((w.wceil == null || w.wceil >= 3000) && w.wvis != null && w.wvis >= 5)) ok = false; } return ok; } catch (e) { return false; } };
+window.ntmTripFold = (n, A, F) => { if (typeof hasTrip !== "function" || !hasTrip() || !A) return null; const raw = String(n.raw || ""), t = raw.toUpperCase().replace(/\s+/g, " "), lid = lidOfA(A);
+  if (ntmFicon(n)) return null; const on = k => F && F.nev && F.nev[k];
+  const W = window.tripWhen ? window.tripWhen(lid) : null, isDep = W && W.k === "departure", isArr = W && W.k === "arrival", R = window.rpCur ? window.rpCur() : null, O = TR.rp || {};
+  const roles = ["dep", "dest", "alt", "alt2", "tal"].filter(k => TR[k] && lidOf(TR[k]) === lid); if (!roles.length) return null;
+  // 1. time: not in effect around your departure (±1 h) or arrival (1 h before to 2 h after)
+  if (on("tim") && W && W.t) { const a = n.a ? +n.a : null, b = n.b ? +n.b : null, lo = +W.t - 36e5, hi = +W.t + (isArr ? 2 : 1) * 36e5, fz = d => tmZ(new Date(d));
+    if (a && a > hi) return { why: `Not in effect at your ${W.k} (${fz(W.t)}): starts ${new Date(a).toUTCString().slice(5, 11)} ${fz(a)}`, s: "Not at your time" };
+    if (b && b < lo) return { why: `Not in effect at your ${W.k} (${fz(W.t)}): ends ${fz(b)}`, s: "Not at your time" }; }
+  const dep = R && R.dl === lid && roles.includes("dep") && !roles.includes("dest"), arr = R && R.al === lid && roles.includes("dest") && !roles.includes("dep");
+  const srcTxt = s => s === "you" ? "you picked it" : "from the D-ATIS";
+  // 2. procedures you didn't pick (only when the pick is yours, from your pasted route, or from the D-ATIS: never from a guess)
+  if (on("pro") && dep) { const x = ntProcNm(t, "D"), solid = O.sid != null || R.sidRs; if (x && solid && !ntSameProc(x, R.sid)) return { why: `Departure: SID ${x.b}${x.d} isn't yours (${R.sid ? "you're on the " + ncPN(R.sid) : "you picked no SID"})`, s: "Not your procedure" }; }
+  if (on("pro") && arr) { const x = ntProcNm(t, "E"), solid = O.star != null || R.starRs; if (x && solid && !ntSameProc(x, R.star)) return { why: `Arrival: STAR ${x.b}${x.d} isn't yours (${R.star ? "you're on the " + ncPN(R.star) : "you picked no STAR"})`, s: "Not your procedure" };
+    const iap = /\bIAP\b/.test(t) || /^!FDC\b/.test(t) && /\b(ILS|LOC|LDA|SDF|RNAV|GPS|VOR|NDB|TACAN|GLS|RNP)\b[^.]{0,40}\bRWY \d/.test(t);
+    if (iap && R.arw) { const rr = ntRwRefs(t).map(x => x[0]); const aw = ntRwN(R.arw);
+      if (rr.length && !rr.includes(aw) && (R.arwSrc === "you" || R.arwSrc === "atis")) return { why: `Arrival: approach to runway ${rr.join(", ")}; you're landing ${R.arw} (${srcTxt(R.arwSrc)})`, s: "Not your procedure" };
+      if (rr.includes(aw) && R.ap && (R.apSrc === "you" || R.apSrc === "atis")) { const ap = ncApName(R.ap), m = /\b(RNAV \(RNP\)|RNAV \(GPS\)|RNP|GLS|VOR\/DME|VOR|NDB|TACAN|GPS|RNAV|ILS|LOC|LDA|SDF)\b/.exec(t.replace(/^.*?\bIAP\b/, ""));
+        if (ap.rw && m && ntApGrp(m[1]) !== ntApGrp(ap.t) && !(/\bILS OR LOC\b/.test(t) && ntApGrp(ap.t) === "I")) return { why: `Arrival: not your approach (you're flying the ${ap.n}, ${srcTxt(R.apSrc)})`, s: "Not your procedure" }; } } }
+  // 3. runways you're not using: closures and items on other runways (never FICONs, never airport-wide)
+  if (on("rwy") && (dep || arr) && ["rw", "lt", "nv"].includes(n.c) && !/\bIAP\b|\bAD AP\b|\bAERODROME\b/.test(t)) { const mine = dep ? R.drw : R.arw, src = dep ? R.drwSrc : R.arwSrc;
+    if (mine && (src === "you" || src === "atis")) { const rr = ntRwRefs(t), m = ntRwN(mine); if (rr.length && !rr.some(([a, b]) => a === m || b === m)) return { why: `${dep ? "Departure" : "Arrival"}: runway ${rr.map(x => x[1] ? x[0] + "/" + x[1] : x[0]).join(", ")} not in use; you're ${dep ? "taking off on" : "landing"} ${mine} (${srcTxt(src)})`, s: "Runway not in use" }; } }
+  // 4. lighting outages while you're there in daylight (never approach lights, PAPI/VASI or REIL; runway edge/centerline only in good weather)
+  if (on("lgt") && W && W.t && /\b(LGT|LGTS|LIGHT|LIGHTS|LIGHTING|LGTD|BCN|ABN|BEACON|HIRL|MIRL|LIRL|RCLL|RCLS|TDZL)\b/.test(t) && /\b(U\/S|OTS|OUT OF SERVICE|UNSERVICEABLE|INOP|UNLGTD|NOT LGTD|UNAVBL|NOT AVBL|UNMNT)\b/.test(t) && !/\b(ALS|MALSR|MALSF|MALS|SSALR|SSALF|SSALS|ALSF[12]?|ODALS|LDIN|RAIL|PAPI|VASI|PVASI|AVASI|PLASI|APAP|VGSI|REIL|OBST|TOWER|CRANE|STACK|ANTENNA)\b/.test(t)) {
+    const c = aptLL(A); if (c) { const day = d => { const st = sunTimes(new Date(d), c[0], c[1]); return st.rise && st.set && +d > +st.rise + 30 * 6e4 && +d < +st.set - 30 * 6e4; };
+      if (day(+W.t) && day(+W.t + (isArr ? 36e5 : 0))) { const rwl = /\b(HIRL|MIRL|LIRL|RCLL|RCLS|TDZL|TDZ|EDGE|CL|CENTERLINE|CNTRLN|RWY)\b/.test(t) && !/\bTWY\b|\bTAXIWAY\b/.test(t);
+        if (!rwl) return { why: `Lighting outage: daylight at your ${W.k} (${tmZ(new Date(W.t))})`, s: "Daylight" };
+        if (ntWxGood(lid, +W.t)) return { why: `Runway lighting outage: daylight and good weather (TAF 3,000 ft and 5 SM or better) at your ${W.k}`, s: "Daylight" }; } } }
+  // 5. obstacles away from every approach and climb-out path (arrival and alternates; the departure already has its own rule)
+  if (on("obs") && !roles.includes("dep") && !/\bCLSD\b/.test(t) && (n.c === "cr" || /\b(OBST|OBSTN|CRANE|CRANES|TOWER|ANTENNA|STACK|WIND ?TURBINES?|BLDG|BUILDING|POLE|STRUCTURE|WATER TANK|SILO)\b/.test(t))) { const g = crGeo(raw, A);
+    if (g && g.rw.length && !g.on && g.d > 1.5) { const fake = { c: "cr", raw }, ends = g.rw.flatMap(r => r.e.map(e => String(e[0])));
+      if (!ends.some(e => crPath(fake, A, e, "ap") || crPath(fake, A, e, "dep"))) return { why: `Obstacle ${g.d.toFixed(1)} NM out, away from every approach and climb-out path`, s: "Off your paths" }; } }
+  return null; };
 const ncAct = (NL, t) => NL.filter(n => (!n.a || +n.a <= t + 36e5) && (!n.b || +n.b >= t - 36e5));
 function ncEnsure() { let o = document.getElementById("ncx"); if (o) return o;
   document.body.insertAdjacentHTML("beforeend", `<div id="ncx" class="anx ncx" role="dialog" aria-label="Route NOTAMs" hidden><div class="anxin"><div class="anxh"><b>ROUTE NOTAMS <span class="xpb" style="vertical-align:1px">Experimental</span></b><span><button type="button" id="ncxc" class="xcl" aria-label="Close">${XCL}</button></span></div><div id="ncxb"></div></div></div>`);
@@ -11255,8 +11336,9 @@ async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) ret
     { const G = take(gpsNtm(NLd, td)); if (G.length) box(gD, "GPS / WAAS", "RNAV departures and routes", G, DA0); } }
   else B.push({ g: gD, nm: "NOTAMs", sub: "didn't load", n: 0, lv: "n", h: `<p class="meta">NOTAMs didn't load. Use the NOTAMs tile.</p>` });
   const restD = NLd ? ncAct(NLd, td).filter(n => !used.has(n.key)) : []; used = new Set();
-  if (RT && AA) { let Z = null; try { Z = await routeHazards(RT); } catch (e) {} if (tok !== NC.tok) return; const T = Z ? Z.H.filter(h => h.k === "tfr") : null;
-    B.push({ g: "ENROUTE", nm: "Enroute", sub: `${fmt(RT.dist)} NM · TFRs`, n: T ? T.length : 0, lv: T == null ? "n" : T.length ? "a" : "g", h: T == null ? `<p class="meta">TFRs didn't load here.</p>` : T.length ? T.map(x => `<div class="ncn a"><b>${esc(x.t)}</b> · ${Math.round(x.d)} NM from the route · ${esc(x.sub)}</div>`).join("") : `<div class="ncok">No TFRs within 25 NM of the route</div>` }); }
+  if (RT && AA) { let Z = null; try { Z = await routeHazards(RT); } catch (e) {} if (tok !== NC.tok) return; const T0 = Z ? Z.H.filter(h => h.k === "tfr") : null, fOn = ntfGet().nev.tfa, T = T0 ? T0.filter(h => !(fOn && h.flt)) : null, TF = T0 && fOn ? T0.filter(h => h.flt) : [];
+    const tfF = TF.length ? `<details class="ntx"><summary>Filtered · ${TF.length} <span class="meta">(TFR below you)</span></summary>${TF.map(x => `<div class="meta ntrf">Filtered: ${esc(x.flt)}</div><div class="ncn"><b>${esc(x.t)}</b> · ${Math.round(x.d)} NM from the route · ${esc(x.sub)}</div>`).join("")}</details>` : "";
+    B.push({ g: "ENROUTE", nm: "Enroute", sub: `${fmt(RT.dist)} NM · TFRs`, n: T ? T.length : 0, lv: T == null ? "n" : T.length ? "a" : "g", h: T == null ? `<p class="meta">TFRs didn't load here.</p>` : (T.length ? T.map(x => `<div class="ncn a"><b>${esc(x.t)}</b> · ${Math.round(x.d)} NM from the route · ${esc(x.sub)}</div>`).join("") : `<div class="ncok">No TFRs ${TF.length ? "that reach your altitude " : ""}within 25 NM of the route</div>`) + tfF }); }
   let restA = [];
   const gA = AA ? `ARRIVAL · ${icaoOfA(AA)} · ${tmZ(new Date(ta))}` : "";
   if (AA && NLa) { const N = ncAct(NLa, ta), ap = S.ap ? ncApName(S.ap) : null;
