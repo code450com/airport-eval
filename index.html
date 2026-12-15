@@ -11287,7 +11287,9 @@ function rlTxt(R) { const L = LR.cur, en = L && L.body && L.body.length ? L.body
 function rlEnSh(v) { const n = String(v || "").split(/\s+/).filter(t => t && t !== "DCT").length; return n ? `Enroute · ${n} fix${n === 1 ? "" : "es"}` : "Direct"; } // short enroute chip text on iPhone
 // U3 (Steven 2026-12-14): on iPad/desktop the route line sits in the trip card's open space beside Plan by / Time; on iPhone it stays under the tabs
 function rlPlace(el) { el = el || document.getElementById("tp-rl"); if (!el) return; const tb = document.getElementById("tp-tabs"), o = document.querySelector("#tp-opt>.tpo1"), up = o && matchMedia("(min-width:601px)").matches;
-  if (up) { if (el.parentElement !== o) o.appendChild(el); } else if (tb && tb.nextElementSibling !== el) tb.after(el); }
+  // P1 (Steven 2026-12-15): on iPhone the route box sits in the trip card under TAS / Clear, above the flip board
+  const st = document.getElementById("tp-stub");
+  if (up) { if (el.parentElement !== o) o.appendChild(el); } else if (st) { if (st.previousElementSibling !== el) st.before(el); } else if (tb && tb.nextElementSibling !== el) tb.after(el); }
 matchMedia("(min-width:601px)").addEventListener("change", () => rlPlace());
 function rlDraw(R) { let el = document.getElementById("tp-rl"); const tb = document.getElementById("tp-tabs");
   const up = matchMedia("(min-width:601px)").matches, o1 = document.querySelector("#tp-opt>.tpo1");
@@ -14961,6 +14963,22 @@ html:root body #tpw .tqstub dt .tqbi{all:unset;box-sizing:border-box;display:inl
 html:root body #tpw .tqstub dt .tqbi::before{content:"";position:absolute;inset:-12px}
 html:root body #tpw .tqstub dt .tqbi[aria-pressed="true"]{background:#14324f!important;border-color:#14324f!important;color:#fff!important}
 html:root body #tpw .tqstub dt .tqbi>.xtab{display:none!important}
+</style>
+<style id="rlphcss">/* P1 iPhone route box in the trip card (Steven 2026-12-15) */
+@media (max-width:600px){
+html:root body #tpw .tqpass>#tp-rl{display:block;position:relative;margin:26px 0 14px!important;padding:10px 46px 10px 12px!important;border-radius:12px!important;background:#f6f8fb!important;border:1px solid #e6ebf1!important;overflow:visible}
+html:root body #tpw .tqpass>#tp-rl[hidden]{display:none!important}
+html:root body #tpw .tqpass>#tp-rl .rlrow{display:block!important}
+html:root body #tpw .tqpass>#tp-rl .rlk{display:block!important;position:absolute;left:0;top:-19px;padding:0;font-size:.625rem;font-weight:700;letter-spacing:.08em;color:#8592a0;line-height:1.2}
+html:root body #tpw .tqpass>#tp-rl .rltx{display:block!important;overflow:visible!important;white-space:normal!important;padding:0!important;margin:0!important;-webkit-mask-image:none!important;mask-image:none!important;font-size:.875rem!important;line-height:1.55!important}
+html:root body #tpw .tqpass>#tp-rl .rls{display:inline!important;padding:0!important;margin:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;white-space:normal!important;font-size:.875rem!important;font-weight:700!important;border-bottom:1.5px dashed rgba(20,50,79,.25)!important;overflow-wrap:anywhere}
+html:root body #tpw .tqpass>#tp-rl .rls.on{background:#e3ecf7!important;border-radius:6px!important;border-bottom-color:transparent!important;box-shadow:0 0 0 3px #e3ecf7!important}
+html:root body #tpw .tqpass>#tp-rl .rl-en[data-sh]{font-size:.875rem!important}html:root body #tpw .tqpass>#tp-rl .rl-en[data-sh]::after{content:none!important}
+html:root body #tpw .tqpass>#tp-rl .rl0{font-weight:600!important}
+html:root body #tpw .tqpass>#tp-rl .rlsep{display:none!important}
+html:root body #tpw .tqpass>#tp-rl .rldd{position:absolute!important;right:8px;top:8px}
+html:root body #tpw .tqpass>#tp-rl .rlp{left:0!important;right:0!important;width:auto!important}
+}
 </style>
 <style id="rlmncss">
 /* D2 route menu (Steven 2026-12-15) */
