@@ -16701,8 +16701,21 @@ html.nofl body #tpw #tp-clr .clt{gap:0}html.nofl body #tpw #tp-clr .clt>b{backgr
   b.setAttribute("aria-label", "Clear"); b.title = "Clear"; b.innerHTML = `<span class="clt clx" aria-hidden="true"><b><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></b></span>`;
   b.addEventListener("click", e => { if (ok || !b.offsetParent) return; if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("nofl")) return;
     e.stopImmediatePropagation(); e.preventDefault(); if (busy) return; busy = true; const x = b.querySelector(".clt>b"); let n = 0;
-    const tick = () => { x.classList.remove("f"); void x.offsetWidth; x.classList.add("f"); if (++n < 2) { setTimeout(tick, 90); return; }
-      setTimeout(() => { busy = false; ok = true; try { b.click(); } finally { ok = false; } }, 100); }; tick(); }, true); });
+    const fire = () => { busy = false; ok = true; try { b.click(); } finally { ok = false; } const st = document.getElementById("tp-stub"); if (st) st.querySelectorAll("[data-clw]").forEach(el => { el.style.transition = el.style.opacity = el.style.transform = ""; el.removeAttribute("data-clw"); }); if (st && st.animate) [...st.children].forEach(c => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: "ease-out" })); };
+    const tick = () => { x.classList.remove("f"); void x.offsetWidth; x.classList.add("f"); if (++n < 2) setTimeout(tick, 90); }; tick();
+    clWipe(fire); }, true); });
+// Clear wipes the boarding-pass stub row by row from the bottom up before the trip clears (Steven 2026-12-15): map fades first, then each row's tiles flap blank right to left and its labels fade
+function clWipe(done) { const st = document.getElementById("tp-stub"); const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  if (!st || !vis(st) || !st.querySelector(".tqt")) { setTimeout(done, 200); return; }
+  const fade = (el, t) => { if (!el) return; el.setAttribute("data-clw", ""); setTimeout(() => { el.style.transition = "opacity .28s ease, transform .28s ease"; el.style.opacity = "0"; }, t); };
+  let t = 0; const mp = st.querySelector(".tqmap"); if (mp && vis(mp)) { fade(mp, 0); setTimeout(() => { mp.style.transform = "translateY(6px)"; }, 0); t = 260; }
+  const rows = [...st.querySelectorAll(".tqnr, dd")].filter(vis).sort((a, c) => c.getBoundingClientRect().top - a.getBoundingClientRect().top), STEP = 150;
+  rows.forEach((r, i) => { const t0 = t + i * STEP, tl = [...r.querySelectorAll(".tqt")].reverse();
+    tl.forEach((q, k) => setTimeout(() => { q.classList.remove("clw"); void q.offsetWidth; q.classList.add("clw"); setTimeout(() => { const s2 = q.firstElementChild || q; s2.textContent = ""; }, 40); }, t0 + k * 18));
+    r.querySelectorAll(".tqu,.tqsl,.tqd,.tqbd,.tqz").forEach(el => fade(el, t0 + 60)); if (r.matches(".tqnr")) fade(r.querySelector(".tqd"), t0);
+    const dt = r.previousElementSibling; if (dt && dt.tagName === "DT") fade(dt, t0 + 60); });
+  setTimeout(done, t + rows.length * STEP + 280); }
+
 </script>
 <style>/* departure-only Clear as the same flip tiles (Steven 2026-12-15) */ html body #tp-clr0{background:none!important;border:0!important;padding:2px 0!important;min-height:0!important;margin-top:8px} html body #tp-clr0:hover{background:none!important} html body #tp-clr0 .clt{display:inline-flex;gap:1.5px;align-items:center;perspective:200px} html body #tp-clr0 .clt>b{position:relative;display:grid;place-items:center;width:14px;height:21px;border-radius:3px;background:#fbe4e1;color:#a3261b;font-weight:800;font-size:.75rem;line-height:1;overflow:hidden;font-style:normal} html body #tp-clr0 .clt>b::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(163,38,27,.14)} html body #tp-clr0 .clt>b.f{animation:tqflip .077s linear} html body #tp-clr0:hover .clt>b{background:#f8d6d1} html.nofl body #tp-clr0 .clt{gap:0} html.nofl body #tp-clr0 .clt>b{background:none!important;width:auto;font-size:.875rem} html.nofl body #tp-clr0 .clt>b::after{display:none} @media (prefers-reduced-motion:reduce){html body #tp-clr0 .clt>b.f{animation:none}} @media (min-width:601px){html body #tpw #tp-clr0{display:none!important}}</style><style id="clxcss">/* Clear = one round ✕ flap tile, same size as the ⇄ disc (option E, Steven 2026-12-15) */
 html:root body #tpw #tp-clr .clt.clx,html:root body #tpw #tp-clr0 .clt.clx{display:inline-grid;gap:0;perspective:200px}
@@ -16715,6 +16728,7 @@ html:root body #tpw #tp-clr .clt.clx>b svg,html:root body #tpw #tp-clr0 .clt.clx
 html.nofl:root body #tpw #tp-clr .clt.clx>b,html.nofl:root body #tpw #tp-clr0 .clt.clx>b{background:#fbe4e1!important;width:38px}html.nofl:root body #tpw #tp-clr .clt.clx>b::after,html.nofl:root body #tpw #tp-clr0 .clt.clx>b::after{display:none}
 html:root body #tpw .tqpass>#tp-opt #tp-clr{padding:0!important}
 @media (min-width:601px){html:root body #tpw #tp-clr .clt.clx>b{width:34px;height:34px}}
+@keyframes clwf{50%{transform:rotateX(-88deg)}}html:root body #tp-stub .tqt.clw>span{animation:clwf .08s linear}html:root body #tp-stub .tqt{perspective:200px}
 </style>
 <style>/* E2 blank board (Steven 2026-12-14) */ html body #tpw .tqstub .tqhint{font-size:.75rem;font-weight:600;color:#8592a0;margin-top:10px} html body #tpw .tqstub .tq0 .tqt{color:transparent} @media (min-width:601px) and (max-width:900px){html:root body #tpw .tqpass>#tp-opt .tpnw input{width:66px!important} html body #tpw #tp-clr .clt{gap:1.5px} html body #tpw #tp-clr .clt>b{width:14px;height:21px;font-size:.75rem;border-radius:3px} html:root body #tpw .tqpass>#tp-opt #tp-clr{padding:0 2px!important}}</style>
 <style id="tpxcss">
