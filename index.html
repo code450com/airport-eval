@@ -498,6 +498,7 @@ html body .dfw button.dfuse{font:inherit;font-size:.8125rem;font-weight:800;colo
 @media(max-width:640px){.dftb thead{display:none}.dftb,.dftb tbody,.dftb tr,.dftb td{display:block;width:auto}.dftb tr{border-bottom:1px solid #e3e8ee;padding:8px 0}.dftb td{border:0!important;padding:2px 0!important}.dftb td.dfuc{text-align:left;padding-top:6px!important}.dfl.dfrk{flex-basis:100%}html body .dfw .dfrk .uasw{display:flex}html body .dfw .dfrk .uasw button{flex:1;padding:0 6px!important}.dftop{flex-wrap:wrap}.dfl{flex:1 1 140px}html body .dfw input.dft,html body .dfw select.dflim{width:100%}}
 .dfmap .mm:not(.fs) .mmap{height:min(380px,50vh)!important}
 html body .dgpc.dfwin{width:min(1100px,96vw);max-width:none}
+html body #tpw input#tp-dest.tpaddr{text-transform:none!important}
 html body button.tpsg-df{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 12px;font-weight:700;color:#24578f;cursor:pointer;border-top:1px solid #e3e8ee}html body button.tpsg-df:hover{background:#f1f5fa}
 </style>
 <style>/* Landing fee tag (Steven 2026-12-16) */
@@ -8112,7 +8113,14 @@ inp("add2").addEventListener("click", e => { e.preventDefault(); e.stopPropagati
 // name search under each box (codes work directly)
 let sgEl = null;
 const sgHide = () => { if (sgEl) { sgEl.remove(); sgEl = null; } };
-function sgShow(k) { sgHide(); const raw = inp(k).value.trim(), q = raw.toUpperCase(); if (!q) return sgRecent(k); if (q.length < 3 || lidOf(q)) return;
+// a street address or a long place name in Destination (Steven 2026-12-16, iPad): skip the airport-name search (world.js load + full scan on every key
+// stalled the keyboard, so iOS suggestions like "Coneflower" were dropped) and keep one "Find airports near …" row, updated in place
+const sgAddr = v => /^\d+[A-Za-z]?\s+\S/.test(v) || /,/.test(v);
+function sgShow(k) { const raw0 = inp(k).value.trim();
+  if (k === "dest" && window.dfOpen && sgAddr(raw0)) { const t = `Find airports near “${esc(raw0)}” ›`; if (sgEl && sgEl.dataset.addr) { const b = sgEl.querySelector(".tpsg-df"); if (b) b.innerHTML = t; return; }
+    sgHide(); sgEl = document.createElement("div"); sgEl.className = "tpsg"; sgEl.dataset.addr = "1"; sgEl.setAttribute("role", "listbox"); sgEl.innerHTML = `<button type="button" class="tpsg-df" data-df="1">${t}</button>`; inp(k).parentElement.appendChild(sgEl);
+    sgEl.addEventListener("mousedown", e => { if (!e.target.closest("button")) return; e.preventDefault(); const v = inp(k).value.trim(); inp(k).value = TR[k] || ""; inp(k).classList.remove("tpaddr"); sgHide(); inp(k).blur(); window.dfOpen(v); }); return; }
+  sgHide(); const raw = raw0, q = raw.toUpperCase(); if (!q) return sgRecent(k); if (q.length < 3 || lidOf(q)) return;
   aptFindW(inp(k), () => sgShow(k)); const hits = aptFind(q, 7);
   // destination airport finder (Steven 2026-12-16): a town or address typed in Destination offers the airports near it
   const dfr = k === "dest" && window.dfOpen && q.length >= 4 && (!/^[A-Z0-9]{3,4}$/.test(q) || !hits.length) ? `<button type="button" class="tpsg-df" data-df="1">Find airports near “${esc(raw)}” ›</button>` : "";
@@ -8130,11 +8138,11 @@ function sgRecent(k) { let R = []; try { R = JSON.parse(localStorage.getItem("re
   sgEl.addEventListener("mousedown", e => { const b = e.target.closest("button"); e.preventDefault(); if (!b) return; inp(k).value = b.dataset.id; sgHide(); commit(k); inp(k).blur(); }); }
 let sgT = null;
 fields.forEach(k => { const el = inp(k);
-  el.addEventListener("focus", () => { if (!el.value.trim()) sgShow(k); });
-  el.addEventListener("input", () => { clearTimeout(sgT); sgT = setTimeout(() => sgShow(k), el.value.trim() ? 250 : 0); });
+  el.addEventListener("focus", () => { if (!el.value.trim() || (k === "dest" && sgAddr(el.value.trim()))) sgShow(k); });
+  el.addEventListener("input", () => { const a = k === "dest" && sgAddr(el.value.trim()); el.classList.toggle("tpaddr", a); clearTimeout(sgT); sgT = setTimeout(() => sgShow(k), el.value.trim() ? (a ? 120 : 250) : 0); });
   el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); sgHide(); const v = el.value.trim();
-      if (k === "dest" && window.dfOpen && v.length >= 4 && !lidOf(v.toUpperCase()) && !/^[A-Za-z0-9]{3,4}$/.test(v)) { el.value = TR[k] || ""; el.blur(); window.dfOpen(v); return; } commit(k); el.blur(); } if (e.key === "Escape") sgHide(); });
-  el.addEventListener("blur", () => setTimeout(() => { sgHide(); if (el.value.trim().toUpperCase() !== (TR[k] || "")) commit(k); }, 150)); });
+      if (k === "dest" && window.dfOpen && v.length >= 4 && !lidOf(v.toUpperCase()) && !/^[A-Za-z0-9]{3,4}$/.test(v)) { el.value = TR[k] || ""; el.classList.remove("tpaddr"); el.blur(); window.dfOpen(v); return; } commit(k); el.blur(); } if (e.key === "Escape") sgHide(); });
+  el.addEventListener("blur", () => setTimeout(() => { if (document.activeElement === el) return; sgHide(); if (k === "dest" && sgAddr(el.value.trim())) return; el.classList.remove("tpaddr"); if (el.value.trim().toUpperCase() !== (TR[k] || "")) commit(k); }, 150)); });
 // departure time typed in departure-airport local or Z (Steven picked D1, Dec 2026); TR.etd is always kept in Z
 let EZ = (() => { try { return localStorage.getItem("etdMode") || (PREF.tz === "z" ? "z" : "l"); } catch (e) { return "l"; } })();
 // foreign airports: world.js has no zone, so ask Open-Meteo once for the IANA zone at the airport (DST comes from the zone); kept per device
