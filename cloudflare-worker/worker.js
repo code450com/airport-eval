@@ -1208,7 +1208,7 @@ async function flowAll() { const [ev, plan, enr, rr] = await Promise.allSettled(
   if (ev.status === "fulfilled" && Array.isArray(ev.value)) b.ev = ev.value.map(flowKeep); else b.evErr = String(ev.reason && ev.reason.message || "no answer");
   if (plan.status === "fulfilled" && plan.value) b.plan = { link: plan.value.link || "", t: (plan.value.terminalPlanned || []).map(x => String(x.event || "").replace(/\t/g, " ")), e: (plan.value.enRoutePlanned || []).map(x => String(x.event || "").replace(/\t/g, " ")) };
   if (enr.status === "fulfilled") b.enr = enr.value; // shape not seen yet (none active when built): the page reads it loosely
-  if (rr.status === "fulfilled") { b.rr = flowRr(rr.value); if (!/ADVZY|Current Reroutes/.test(rr.value)) b.rrErr = "FAA reroutes page not readable: " + (String(rr.value).match(/<title>([^<]*)/i) || [, String(rr.value).slice(0, 60)])[1]; } else b.rrErr = String(rr.reason && rr.reason.message || "no answer");
+  if (rr.status === "fulfilled") { b.rr = flowRr(rr.value); if (!b.rr.length && /ADVZY/.test(rr.value)) { const t = String(rr.value), i = t.indexOf("ADVZY"); b.rrErr = "reroutes not parsed near: " + JSON.stringify(t.slice(Math.max(0, i - 150), i + 350)); } else if (!/ADVZY|Current Reroutes/.test(rr.value)) b.rrErr = "FAA reroutes page not readable: " + (String(rr.value).match(/<title>([^<]*)/i) || [, String(rr.value).slice(0, 60)])[1]; } else b.rrErr = String(rr.reason && rr.reason.message || "no answer");
   return b; }
 // Watch List FLOW trigger: ground stops and ground delay programs now in force, by FAA 3-letter id (one FAA read per 3 minutes for all lists)
 let FLW = null;
