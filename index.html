@@ -11894,7 +11894,7 @@ function snapHookL() { const L = window.L; if (!L || L._snapHook) return; L._sna
     const t = (tt ? txt(tt.getContent()) : "").replace(/<[^>]+>/g, " ").trim(); if (!t) return null; const w = t.split(/\s+/).filter(x => /^[A-Z0-9]{3,4}$/.test(x)).pop(); const l = w && lidOf(w); return l && D.apts[l] ? l : null; };
   L.circleMarker = function () { const m = orig.apply(this, arguments);
     m.on("add", () => setTimeout(() => { if (!m._map) return; const id = idOf(m); if (!id || !window.snapOpen) return; m._snapId = id; if (m.getPopup && m.getPopup()) m.unbindPopup();
-      if (!m._snapW) { m._snapW = 1; m.on("click", e => { if (e.originalEvent) L.DomEvent.stop(e.originalEvent); mcShow(m); }); }
+      if (!m._snapW) { m._snapW = 1; m.on("click", e => { if (e.originalEvent) { L.DomEvent.stop(e.originalEvent); e.originalEvent._stopped = true; } mcShow(m); }); /* _stopped: on canvas maps the same click goes on to the map, whose click closes the card (Steven 2026-12-16, KLNK) */ }
       const el = m.getElement && m.getElement(); if (el) el.classList.add("snapmk");
       const tt = m.getTooltip && m.getTooltip(), te = tt && tt.getElement && tt.getElement(); if (te && !te._snapW) { te._snapW = 1; te.classList.add("lfl-tap"); te.addEventListener("click", ev => { ev.stopPropagation(); mcShow(m); }); }
       const map = m._map; if (map && !map._snapHint) { map._snapHint = 1; const C = L.control({ position: "bottomleft" }); C.onAdd = () => { const d = L.DomUtil.create("div", "snaphint"); d.innerHTML = (window.SNI || "") + "Tap an airport for a quick look"; return d; }; C.addTo(map); } }, 0));
@@ -11932,9 +11932,9 @@ function mcShow(m) { const map = m._map, lid = m._snapId, L = window.L; if (!map
   let c = map._mc; if (!c) { c = map._mc = document.createElement("div"); c.className = "mcard"; c.setAttribute("role", "dialog"); map.getContainer().appendChild(c);
     L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c);
     c.addEventListener("click", e => { if (e.target.closest(".mcx")) { mcClose(map); return; } const mo = e.target.closest(".mcmo"); if (mo) { MC.more = mo.getAttribute("aria-expanded") !== "true"; mcMoreSet(c, MC.more, 1); setTimeout(() => mcKeepDot(map, c._m), MD + 40); } });
-    map.on("click", () => mcClose(map)); }
+    map.on("click", e => { if (Date.now() - (c._t0 || 0) < 400 || (e && e.originalEvent && e.originalEvent._stopped)) return; mcClose(map); }); }
   if (c._on && c._lid === lid) return mcKeepDot(map, m);
-  const tok = ++MC.tok, swap = c._on; c._lid = lid; c._m = m; c.setAttribute("aria-label", `${icaoOfA(D.apts[lid])} airport card`);
+  const tok = ++MC.tok, swap = c._on; c._t0 = Date.now(); c._lid = lid; c._m = m; c.setAttribute("aria-label", `${icaoOfA(D.apts[lid])} airport card`);
   if (map._mcSel) map._mcSel.classList.remove("mcsel"); const el = m.getElement && m.getElement(); if (el) { el.classList.add("mcsel"); map._mcSel = el; }
   const put = S => { const h0 = c.offsetHeight; c.innerHTML = mcHtml(lid, S); mcMoreSet(c, !!MC.more, 0);
     if (c._on && h0) { const h1 = c.offsetHeight; if (h1 !== h0) { c.style.transition = "none"; c.style.height = h0 + "px"; void c.offsetHeight; c.style.transition = ""; c.style.height = h1 + "px"; setTimeout(() => { c.style.height = ""; }, MD + 30); } } };
