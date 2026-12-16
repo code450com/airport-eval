@@ -17098,6 +17098,89 @@ function maPlan(A, G) { const R2 = Math.PI / 180, o = aptLL(A), cl = Math.cos(o[
 const MAT_DEF = { gar: 3000, malo: 1000, gs: 140 };
 // your circling minimums (Steven 2026-12-13, from Albright's company limit 1,000 ft and 3 SM)
 const CRM_DEF = { c: 1000, v: 3 }, crMyMins = () => ({ c: +PREF.cmc || CRM_DEF.c, v: +PREF.cmv || CRM_DEF.v });
+/* ---- Customize M1 (Steven picked from mockups 2026-12-16) ---- */
+(() => { try {
+  const wide = () => matchMedia("(min-width: 700px)").matches;
+  // 1. Trip & planning: one 50-box list split into short categories
+  const T = CFG_SECTIONS.find(S => S.id === "trip");
+  if (T && !CFG_SECTIONS.some(S => S.id === "tps")) {
+    const GRP = [[/^time en route/i, "tpc"], [/^takeoff climb|^missed approach/i, "tpt"], [/^circling/i, "tpcr"], [/^diversion time/i, "tpa"], [/^etp/i, "tpe"], [/^medical/i, "tpm"]];
+    const parts = () => { const t = document.createElement("template"); t.innerHTML = T.html(); const G = { tps: "", tpc: "", tpt: "", tpcr: "", tpa: "", tpe: "", tpm: "" }; let g = "tps", first = true;
+      for (const n of [...t.content.childNodes]) {
+        if (n.nodeType !== 1) { G[g] += esc(n.textContent || ""); continue; }
+        if (first && n.classList.contains("meta")) { first = false; continue; } /* the old intro; the "Blank boxes use the typical number" box says it now */
+        if (n.classList.contains("cfgsub")) { const x = n.textContent.trim(), m = GRP.find(r => r[0].test(x)); if (m) g = m[1]; G[g] += `<div class="meta cfintro">${esc(x.charAt(0).toUpperCase() + x.slice(1))}</div>`; continue; }
+        if (n.classList.contains("cfgr")) { const l = (n.firstElementChild && n.firstElementChild.textContent || "").trim(); if (/^Takeoff alternate rule/.test(l)) g = "tpa"; else if (/^(North Atlantic|Pacific) alternates/.test(l)) g = "tpe"; }
+        G[g] += n.outerHTML; }
+      return G.tpc && G.tpa && G.tpe ? G : null; };
+    if (parts()) {
+      const L = [["tps", "Speeds & fuel", "M5 17a7 7 0 1 1 14 0M12 17l4-5"], ["tpc", "Climb, descent & taxi", "M3 18h5l8-10h5M16 8l3 0 0 3"], ["tpt", "Takeoff & missed approach", "M3 19h18M5 16l12-8M14 7l4 1-1 4"],
+        ["tpcr", "Circling minimums", "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 1v6"], ["tpa", "Alternates & diversions", "M5 19V9l7-5 7 5v10M9 19v-6h6v6"], ["tpe", "ETP & oceanic", "M3 14c3-3 6 3 9 0s6 3 9 0M12 4v6"], ["tpm", "Medical service", "M12 5v14M5 12h14"]];
+      const secs = L.map(([id, t, ic]) => { CFG_ROW[id] = [t, ic]; return { id, title: t, html: () => { const x = parts(); return x ? x[id] : ""; }, wire: T.wire }; });
+      CFG_SECTIONS.splice(CFG_SECTIONS.indexOf(T), 1, ...secs);
+      const oi = CFG_ORDER.indexOf("trip"); if (oi >= 0) CFG_ORDER.splice(oi, 1, ...L.map(l => l[0]));
+      const sa = window.cfgSumAir; window.cfgSumAir = id => { try { const p = perf(), n = v => fmt(v);
+        if (id === "tps") return `${p.mach ? "M" + machTxt(p.mach) : (PREF.tas || PERF[p.ac].tas) + " KTAS"} · ${n(PREF.burn || PERF[p.ac].burn)} lb/h · OEI ${PREF.oei || PERF[p.ac].oei} kt`;
+        if (id === "tpc") return `${n(PREF.roc || PLAN_DEF.roc)} ft/min climb · taxi ${PREF.txo ?? PLAN_DEF.txo} / ${PREF.txi ?? PLAN_DEF.txi} min`;
+        if (id === "tpt") return `${PREF.aeg ? n(PREF.aeg) + " ft/NM climb" : "Climb gradients not set"} · go-around ${n(PREF.gar || MAT_DEF.gar)} ft/min`;
+        if (id === "tpcr") { const m = crMyMins(); return `${n(m.c)} ft and ${m.v} SM`; }
+        if (id === "tpa") return `Part ${PREF.toRule || 91} · within ${PREF.altR || 150} NM · ${n(PREF.minRw || 6000)} ft runway`;
+        if (id === "tpe") return `${PREF.oeiFl ? "FL" + PREF.oeiFl : "FL250"} one engine · North Atlantic and Pacific lists`;
+        if (id === "tpm") return PREF.medN || PREF.medP ? (PREF.medN || "Phone set") : "Not set";
+      } catch (e) {} return sa ? sa(id) : null; };
+    }
+  }
+  // 2. Typical / Yours line under each number box, and "Use typical for all"
+  const typLine = i => { const ph = i.placeholder, num = x => parseFloat(String(x).replace(/,/g, "")), v = i.value.trim() && !(i.placeholder && num(i.value) === num(i.placeholder)) ? i.value.trim() : "";
+    let s = i.parentElement.nextElementSibling; if (!s || !s.classList.contains("cftyp")) return;
+    i.classList.toggle("mine", !!v); s.classList.toggle("mine", !!v);
+    s.innerHTML = v ? `Yours · <button type="button" data-cftb>${ph ? "back to " + esc(ph) : "clear"}</button>` : ph ? `Typical · ${esc(ph)}` : `<span style="color:#5b6876">Not set</span>`; };
+  const back = i => { i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true })); typLine(i); };
+  const decorate = P => {
+    P.querySelectorAll(".cfgs .cfgnum").forEach(n => { const i = n.querySelector("input[data-tp]"); if (!i || n.parentElement.classList.contains("cfgctl")) return;
+      const c = document.createElement("div"); c.className = "cfgctl"; n.replaceWith(c); c.append(n); const s = document.createElement("small"); s.className = "cftyp"; s.setAttribute("aria-live", "polite"); c.append(s); typLine(i);
+      i.addEventListener("input", () => typLine(i)); s.addEventListener("click", e => { if (e.target.closest("[data-cftb]")) { back(i); i.focus(); } }); });
+    P.querySelectorAll(".cfgs").forEach(S => { const I = [...S.querySelectorAll("input[data-tp]")].filter(i => i.placeholder); const mineOf = i => i.classList.contains("mine"); if (I.length < 2 || S.querySelector(".cfsug")) return;
+      const box = document.createElement("div"); box.className = "cfsug";
+      const draw = (sure) => { const m = I.filter(mineOf).length; box.innerHTML = `<span>Blank boxes use the <b>typical</b> number shown${S.dataset.cfg === "tps" ? ` for the ${esc(perf().ac)}` : ""}. Your own AFM or FMS numbers are better.</span>`
+        + (m ? `<button type="button" class="${sure ? "sure" : ""}">${sure ? `Tap again to clear ${m} of yours` : "Use typical for all"}</button>` : ""); };
+      draw(false); let t = null;
+      box.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (!b.classList.contains("sure")) { draw(true); clearTimeout(t); t = setTimeout(() => draw(false), 4000); return; }
+        clearTimeout(t); I.forEach(i => { if (mineOf(i)) back(i); }); draw(false); });
+      S.addEventListener("input", () => { if (!box.querySelector(".sure")) draw(false); });
+      const h = S.querySelector("h4"), m = S.querySelector(":scope > .meta"); (m && m.previousElementSibling === h ? m : h).after(box); });
+  };
+  // 3. big window: sidebar + one category at a time
+  const layout = (P, sec, keepTop) => {
+    const inner = P.querySelector(".cfgin"); if (!inner) return; const W = wide();
+    if (W && !inner.querySelector(".cfgmain")) { const m = document.createElement("div"); m.className = "cfgmain"; inner.querySelectorAll(":scope > .cfgtj, :scope > .cfgs, :scope > .cfgnone").forEach(x => m.append(x)); inner.append(m);
+      const q = inner.querySelector(":scope > .cfgq"), top = inner.querySelector(".cfgtop"); if (q && top) top.insertBefore(q, top.querySelector(".cfgx"));
+      const S = [...m.querySelectorAll(".cfgs")];
+      S.forEach((s, k) => { const pn = document.createElement("div"); pn.className = "cfpn"; const nm = x => { const h = x.querySelector("h4"); return h ? h.textContent : x.dataset.cfg; };
+        pn.innerHTML = (k ? `<button type="button" data-pn="p" data-go2="${S[k - 1].dataset.cfg}">‹ ${esc(nm(S[k - 1]))}</button>` : "") + (S[k + 1] ? `<button type="button" data-pn="n" data-go2="${S[k + 1].dataset.cfg}">${esc(nm(S[k + 1]))} ›</button>` : ""); s.append(pn); });
+      m.addEventListener("click", e => { const b = e.target.closest("[data-go2]"); if (b) { const r = P.querySelector(`.cfghome [data-go="${b.dataset.go2}"]`); if (r) r.click(); } }); }
+    const m = inner.querySelector(".cfgmain");
+    if (W && !P.dataset.sec) { const f = P.querySelector(".cfghome [data-go]"); if (f) f.click(); }
+    if (m && !keepTop) m.scrollTop = 0;
+    P.querySelectorAll(".cfghome [data-go]").forEach(b => { const on = b.dataset.go === P.dataset.sec; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  };
+  const orig = cfgOpen;
+  cfgOpen = function (focus, keep) {
+    if (focus === "trip") focus = "tps";
+    const P00 = document.getElementById("cfgP"), opening = !P00 || P00.hidden;
+    const P0 = document.getElementById("cfgP"), m0 = P0 && P0.querySelector(".cfgmain"), h0 = P0 && P0.querySelector(".cfghome"), st = keep && m0 ? m0.scrollTop : 0, sh = keep && h0 ? h0.scrollTop : 0;
+    const r = orig.apply(this, arguments), P = document.getElementById("cfgP"); if (!P) return r;
+    decorate(P); layout(P, P.dataset.sec, keep);
+    if (opening) { P.classList.add("cfgopening"); setTimeout(() => P.classList.remove("cfgopening"), 250); }
+    if (keep) { const m = P.querySelector(".cfgmain"), h = P.querySelector(".cfghome"); if (m) m.scrollTop = st; if (h) h.scrollTop = sh; }
+    if (!P.dataset.m1) { P.dataset.m1 = "1";
+      new MutationObserver(() => { if (!P.hidden) layout(P, P.dataset.sec, false); }).observe(P, { attributes: true, attributeFilter: ["data-sec"] });
+      // in the big window Escape closes it (there is no "back" page), unless you're clearing a search
+      window.addEventListener("keydown", e => { if (e.key !== "Escape" || P.hidden || !wide()) return; const q = P.querySelector("#cfgQ"); if (q && q.value) return; e.stopPropagation(); cfgClose(); }, true);
+      matchMedia("(min-width: 700px)").addEventListener("change", () => { if (!P.hidden) cfgOpen(P.dataset.sec || "", true); }); }
+    return r; };
+  window.cfgOpen = cfgOpen;
+} catch (e) { console.warn("Customize M1", e); } })();
 const matGar = () => +PREF.gar || MAT_DEF.gar, matLo = () => +PREF.malo || MAT_DEF.malo;
 // summary per CIFP approach id: { top, cap, fa } from mat.js (small, daily job) or from procs.js when that is already loaded
 function matRec(lid, n) { const T = window.G5MT && G5MT.a && G5MT.a[lid], P = window.G5P && G5P.ma && G5P.ma[lid];
@@ -21442,5 +21525,61 @@ window.addEventListener("click", e => { if (!matchMedia("(max-width:600px)").mat
   const c = [...B0.querySelectorAll(".rgch [data-rgt]")].find(x => { const r = x.getBoundingClientRect(); return e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6; }); if (!c) return;
   const B = c.closest(".ckb"), P = B.nextElementSibling, t = P && P.classList.contains("ckins") && P.querySelector(`.rgtabs [data-rgt="${c.dataset.rgt}"]`); if (!t) return; e.preventDefault(); e.stopPropagation(); if (t.getAttribute("aria-selected") !== "true") t.click(); requestAnimationFrame(n6Sync); }, true);
 </script>
+<style id="cfgm1">
+/* Customize M1 (Steven picked 2026-12-16): big window with a category sidebar on iPad/desktop; Typical / Yours under every number box; no clipped boxes */
+#cfgP .cfgr > span:first-child { flex: 1; min-width: 0; }
+#cfgP .cfgnum { white-space: normal; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 6px; max-width: 58%; text-align: right; }
+#cfgP .cfgnum input { flex: none; }
+#cfgP .cfgctl { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; max-width: 58%; }
+#cfgP .cfgctl .cfgnum { max-width: 100%; }
+#cfgP .cftyp { font-size: .75rem; font-weight: 700; color: #2b6e47; }
+#cfgP .cftyp.mine { color: var(--navy); }
+#cfgP .cftyp button { font: inherit; color: #245b9e; background: none; border: 0; padding: 0; min-height: 0; text-decoration: underline; cursor: pointer; }
+#cfgP .cfgnum input.mine { border-color: var(--navy); font-weight: 700; color: var(--navy); }
+#cfgP .cfsug { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #eef4fb; border-radius: 12px; padding: 10px 12px; margin: 8px 0 6px; font-size: .8438rem; line-height: 1.4; }
+#cfgP .cfsug span { flex: 1 1 220px; }
+#cfgP .cfsug button { font: inherit; font-weight: 800; font-size: .8125rem; border: 1.5px solid var(--navy); background: #fff; color: var(--navy); border-radius: 18px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+#cfgP .cfsug button.sure { background: var(--navy); color: #fff; }
+#cfgP .cfintro { margin: 2px 0 4px; }
+#cfgP .cfpn { display: none; }
+.cfgsrch .cfsug, #cfgP .cfgsrch .cfpn { display: none !important; }
+@media (min-width: 700px) {
+  #cfgP.cfgp { justify-content: center; align-items: center; padding: 20px; box-sizing: border-box; }
+  #cfgP .cfgin { width: min(1000px, 100%); height: min(900px, 100%); border-radius: 18px; padding: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; box-shadow: 0 20px 60px rgba(20,50,79,.35); }
+  #cfgP .cfgtop { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #e3e8ee; }
+  #cfgP .cfgtop > b { font-size: 1.25rem; flex: none; }
+  #cfgP .cfgtop .cfgq { flex: 1; margin: 0; position: relative; }
+  #cfgP .cfgtop .cfgq input { width: 100%; box-sizing: border-box; }
+  #cfgP .cfghome { grid-column: 1; grid-row: 2; display: block !important; overflow-y: auto; background: #f4f6f9; border-right: 1px solid #e3e8ee; padding: 6px 8px 20px; overscroll-behavior: contain; }
+  #cfgP .cfgmain { grid-column: 2; grid-row: 2; overflow-y: auto; padding: 6px 24px 30px; overscroll-behavior: contain; }
+  #cfgP .cfghome .cfgrw { min-height: 40px; padding: 6px 8px; gap: 9px; border: 0; border-radius: 9px; margin: 1px 0; }
+  #cfgP .cfghome .cfgrw:hover { background: #e7ecf2; }
+  #cfgP .cfghome .cfgrw.on { background: var(--navy); }
+  #cfgP .cfghome .cfgrw.on .cfgrt b { color: #fff; }
+  #cfgP .cfgsrch .cfghome .cfgrw.on { background: #dfe6ee; } #cfgP .cfgsrch .cfghome .cfgrw.on .cfgrt b { color: var(--navy); } #cfgP .cfgsrch .cfghome .cfgrw.on .cfgri { background: #eef3f8; color: var(--navy); }
+  #cfgP .cfghome .cfgrw.on .cfgri { background: rgba(255,255,255,.16); color: #fff; }
+  #cfgP .cfghome .cfgri { width: 26px; height: 26px; border-radius: 7px; }
+  #cfgP .cfghome .cfgri svg { width: 15px; height: 15px; }
+  #cfgP .cfghome .cfgrt b { font-size: .875rem; font-weight: 600; }
+  #cfgP .cfghome .cfgrw.on .cfgrt b { font-weight: 800; }
+  #cfgP .cfghome .cfgrt small, #cfgP .cfghome .cfgchev { display: none; }
+  #cfgP .cfghome .cfgg { margin: 10px 4px 4px; padding: 6px 0 2px; border-top: 0; font-size: .6875rem; color: #5b6876; }
+  #cfgP .cfghome .cfgg:first-child { margin-top: 4px; }
+  #cfgP .cfghome .cfgg select { max-width: 100%; }
+  #cfgP .cfghome .cfghm { font-size: .75rem; padding: 0 6px; }
+  #cfgP .cfghome .cfgfoot { padding: 10px 6px 0; }
+  #cfgP .cfgmain .cfgback { display: none; }
+  #cfgP .cfgmain .cfgs h4 { font-size: 1.375rem; margin: 14px 0 4px; }
+  #cfgP .cfgmain .cfgr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; padding: 11px 0; }
+  #cfgP .cfgmain .cfgr > span:first-child { font-size: .9375rem; }
+  #cfgP .cfgmain .cfgr small { font-size: .8125rem; margin-top: 1px; }
+  #cfgP .cfgmain .cfgctl, #cfgP .cfgmain .cfgnum { max-width: 260px; }
+  #cfgP .cfgmain .cfgnum input { width: 96px; min-height: 38px; font-size: 1rem; border-radius: 10px; }
+  #cfgP .cfgmain .cfpn { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 12px; border-top: 1px solid #eef1f4; }
+  #cfgP .cfgmain .cfpn button { font: inherit; font-weight: 800; font-size: .875rem; color: #245b9e; background: none; border: 0; padding: 6px 0; min-height: 40px; cursor: pointer; }
+  #cfgP .cfgmain .cfpn button:only-child[data-pn="n"] { margin-left: auto; }
+}
+@media (min-width: 700px) and (prefers-reduced-motion: no-preference) { #cfgP.cfgopening .cfgin { animation: cfgm1in .16s ease-out; } @keyframes cfgm1in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } } }
+</style>
 </body>
 </html>
