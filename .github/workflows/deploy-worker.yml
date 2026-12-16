@@ -59,7 +59,7 @@ jobs:
             if [ "$c" = "000" ] || [ "$c" = "404" ] || [ "$c" -ge 500 ]; then fail=1; fi
           done
           # address search (shown, not failing the run): a public U.S. street address and a town
-          for p in "/geo?q=1600%20Pennsylvania%20Ave%20NW%2C%20Washington%2C%20DC" "/geo?q=1%20Old%20Town%20Square%2C%20Fort%20Collins%2C%20CO" "/drive?o=39.6403,-106.3742&p=39.6426,-106.9159"; do
+          for p in "/geo?q=1600%20Pennsylvania%20Ave%20NW%2C%20Washington%2C%20DC" "/geo?q=1%20Old%20Town%20Square%2C%20Fort%20Collins%2C%20CO" "/drive?o=39.6403,-106.3742&p=39.6426,-106.9159" "/drive?o=39.7392,-104.9903&p=39.8617,-104.6731&t=$(( ($(date +%s) / 86400 + 2) * 86400 + 82800 ))"; do
             c=$(curl -s -o /tmp/r -w "%{http_code}" -H "Origin: https://code450com.github.io" "$U$p" || echo 000)
             echo "$p -> HTTP $c: $(head -c 300 /tmp/r | tr '\n' ' ')"
           done
