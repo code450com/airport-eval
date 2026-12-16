@@ -70,6 +70,12 @@ def is_apt(ap):
     return bool(re.fullmatch(r"[A-Z0-9]{3,4}", ap)) and not re.fullmatch(r"K?Z[A-Z]{2}", ap)
 
 
+def gps_area(n, ap, cls):
+    t = str(n.get("text") or "")
+    return bool(re.search(r"\b(GPS|GNSS)\b", t) and re.search(r"UNREL|UNAVBL|NOT BE AVBL|NOT AVBL|MAY NOT BE AVAILABLE|INTERFERENCE|INTERFERING|JAMMING|SPOOF", t, re.I)
+                and (not is_apt(ap) or ap == "GPS" or re.search("INT", cls, re.I) or re.search(r"\bRADIUS\b|\bWI AN AREA\b|\bWI \d+NM\b", t)))
+
+
 def row(f):
     p = f.get("properties", f) if isinstance(f, dict) else {}
     c = p.get("coreNOTAMData") or {}
@@ -79,7 +85,11 @@ def row(f):
     nid = str(n.get("id") or "").replace("NMS_ID_", "")
     ap = str(n.get("icaoLocation") or n.get("location") or "").upper()
     cls = str(n.get("classification") or "")
-    if not nid or n.get("type") == "C" or re.search("INT|MIL", cls, re.I) or not is_apt(ap):
+    if n.get("type") != "C" and gps_area(n, ap, cls):
+        ap = "GPS"  # GPS interference areas, read by the Worker's /gps (2026-12-16)
+    elif not nid or n.get("type") == "C" or re.search("INT|MIL", cls, re.I) or not is_apt(ap):
+        return None
+    if not nid:
         return None
     end = str(n.get("effectiveEnd") or "")
     return {"id": nid, "cls": cls, "ap": ap, "end": "" if re.search("PERM", end, re.I) else end,

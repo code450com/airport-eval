@@ -813,6 +813,19 @@ button.wbgo[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--or); }
 details.stwhy { margin-top: 4px; font-size: 0.8125rem; } details.stwhy summary { cursor: pointer; color: #24578f; font-weight: 700; list-style: none; display: inline; } details.stwhy summary::-webkit-details-marker { display: none; } details.stwhy summary::before { content: "ⓘ "; } details.stwhy .meta { margin-top: 3px; }
 .sbn details.stwhy { display: block; } .sbn details.stwhy summary { color: inherit; opacity: .85; }
 .ststrip { position: relative; height: 18px; border-radius: 6px; background: #cfe9da; overflow: hidden; margin: 8px 0 2px; } .ststrip i { position: absolute; top: 0; bottom: 0; } .ststrip i.s0 { background: #cfe9da; } .ststrip i.s1 { background: #f2d541; } .ststrip i.s2 { background: #f29b30; } .ststrip i.s3 { background: #e0442f; } .ststrip i.s4 { background: #7d1a20; }
+/* GPS interference (2026-12-16) */
+.gpbig { font-size: 1.3rem; font-weight: 900; line-height: 1.15; color: #9a5212; } .gpbig.r { color: #c62828; }
+.gpstrip { position: relative; height: 26px; border-radius: 8px; background: #e3f2ea; overflow: hidden; margin: 8px 0 2px; }
+.gpstrip i { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; font-size: 0.6563rem; font-weight: 800; color: #fff; font-style: normal; white-space: nowrap; overflow: hidden; }
+.gpstrip .g1, .gpkey i.g1 { background: #e0a03a; } .gpstrip .g1s { background: #e0a03a; } .gpstrip .g2, .gpkey i.g2 { background: #c62828; } .gpstrip .g2s, .gpkey i.g2s { background: repeating-linear-gradient(135deg, #c62828 0 6px, #7f1717 6px 12px); }
+.gpkey { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75rem; color: var(--mute); margin-top: 4px; } .gpkey i { display: inline-block; width: 12px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.gpwhy { margin: 8px 0 4px; padding-left: 18px; } .gpwhy li { margin: 2px 0; }
+.gpap { border-top: 1px solid var(--line); padding: 7px 0; } .gpap:first-of-type { border-top: 0; } .gpap .gpsl { margin-top: 4px; }
+.gpno { color: #c62828; font-weight: 700; margin-top: 2px; } .gpmb { color: #9a5212; font-weight: 700; margin-top: 2px; }
+.gpexp { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; margin-top: 6px; } .gpexp > div { background: #f6f8fb; border-radius: 10px; padding: 8px 10px; }
+.gpexp b { display: block; font-size: 0.6875rem; letter-spacing: .06em; color: var(--mute); margin-bottom: 2px; } .gpexp ul { margin: 0; padding-left: 18px; } .gpexp li { margin: 2px 0; }
+.gpck { margin-top: 10px; }
+.gpnear { margin-top: 6px; border-radius: 10px; padding: 7px 10px; font-size: 0.8438rem; background: #fdf6ee; color: #5a3608; } .gpnear.r { background: #fdf1f1; color: #6d1414; }
 .stticks { display: flex; justify-content: space-between; font-size: 0.6875rem; color: var(--mute); } .stkey { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.75rem; color: var(--mute); margin-top: 4px; } .stkey i { display: inline-block; width: 12px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
 .stkey i.s0 { background: #cfe9da; } .stkey i.s1 { background: #f2d541; } .stkey i.s2 { background: #f29b30; } .stkey i.s3 { background: #e0442f; } .stkey i.s4 { background: #7d1a20; }
 .tsc .th { display: inline-block; margin-top: 5px; background: var(--rfill); color: #fff; font-size: 0.6875rem; font-weight: 800; letter-spacing: .5px; border-radius: 5px; padding: 2px 6px; } .tsc .tw2 { font-size: 0.6875rem; font-weight: 700; color: var(--r); margin-top: 3px; }
@@ -5688,7 +5701,8 @@ function gpsLine(NL, A, lid) { const W = apnWhen(lid), L = NL ? gpsNtm(NL, W.t) 
   const h = `<div class="gpsl"><div class="gpsh"><b>GPS / RAIM</b> <span class="chip ${c}">${st}</span></div>`
     + L.map(n => `<div class="ncn a"><b>${esc(n.head)}</b> <span class="meta">${esc(gpsWhat(n))}${n.b ? " · until " + esc(gpsDay(n.b)) : ""}</span><code>${esc(n.raw)}</code></div>`).join("")
     + `<div class="gpsr"><a class="gpsb" href="https://sapt.faa.gov/" target="_blank" rel="noopener">Check RAIM (FAA SAPT) ›</a><span class="meta">Enter <b>${esc(id)}</b> and ${W.k ? `your ${W.k} <b>${esc(gpsDay(W.t))}</b>` : `<b>${esc(gpsDay(Date.now()))}</b>`}, ±1 hour</span></div>`
-    + `<div class="cap">SAPT is the FAA's RAIM prediction for receivers without WAAS (TSO-C129). With WAAS (TSO-C145/146) no RAIM check is needed unless a WAAS NOTAM is out. Area GPS interference/testing NOTAMs filed under a center or GPS identifier aren't in this feed yet: check your briefing.</div></div>`;
+    + `<div data-gpsnear="${esc(lid)}"></div><div class="cap">SAPT is the FAA's RAIM prediction for receivers without WAAS (TSO-C129). With WAAS (TSO-C145/146) no RAIM check is needed unless a WAAS NOTAM is out. Area GPS test and interference NOTAMs, and where airplanes lost GPS yesterday, are in Route Alerts › GPS and the Route Map's GPS interference layer.</div></div>`;
+  setTimeout(() => document.querySelectorAll("[data-gpsnear]:not([data-gpd])").forEach(el => { el.dataset.gpd = 1; if (window.gpNear) window.gpNear(el).catch(() => {}); }), 60);
   return { c, s, h, L }; }
 window.gpsLine = gpsLine; window.gpsNtm = gpsNtm;
 function apNtm(NL, A, T) { const out = { byEnd: {}, gen: [], gps: [] }; if (!NL || !A) return out; T = T || Date.now();
@@ -9547,13 +9561,127 @@ async function stLayer(c) { const X = await stAll(10000); if (!X) throw new Erro
 function stDayLv(x) { return x.lhail ? 3 : x.rank >= 3 || x.hail || x.wind ? 2 : x.rank >= 1 ? 1 : 0; }
 window.stTs = { stAll, stWin, stDayLv, stWhy, stZ, SV_LV, SV_LC, SV_HEAD }; // the Thunderstorms tile (loadTs) lives in the first script block
 
+// ---- GPS interference: jamming and spoofing (Steven picked A2 + D1 + M1 + W1, 2026-12-16) ----
+// One blended GPS level for each point of the route at the time and altitude you're there: 0 none, 1 possible, 2 jamming likely, plus a
+// spoofing flag. Inputs: U.S. GPS test NOTAMs and foreign GNSS interference NOTAMs (helper /gps, from the NOTAM database), where airplanes
+// lost GPS accuracy yesterday (layers gps.json from the adsb.lol daily history, ODbL) and EASA's 7-day FIR list (same file), FIR outlines
+// from airspace.js (VATSIM, CC BY-SA). Shown in: Route Alerts (one GPS row that also holds the airports' GPS/WAAS NOTAMs and RAIM),
+// Route Map ("GPS interference" layer), the Approaches tile GPS / RAIM line (one sentence), and the Watch List (GPS trigger).
+// Hook for other sources (space weather): window.gpsHooks.push({ load: async () => data, at: (data, [lat, lon], tMs, altFt) => null | { lv: 1|2, why, src, spoof } }).
+const GPH = { hit: false };
+const GPX = { at: 0, p: null, nat: 0, np: null, F: null, hooks: window.gpsHooks || [] }; window.gpsHooks = GPX.hooks;
+const GP_LV = ["None", "Possible", "Jamming likely"];
+function gpGet() { if (GPX.p && Date.now() - GPX.at < 10 * 6e4) return GPX.p; GPX.at = Date.now();
+  GPX.p = fetch(`${WXG_URL}/gps.json`, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(J => { if (!J) return null; const M = new Map(), d = J.d || .5;
+    (J.cells || []).forEach(c => M.set(Math.round(c[0] / d) + "," + Math.round(c[1] / d), c)); J.M = M; return J; }).catch(() => null); return GPX.p; }
+// NOTAM text -> { c, R: [[altFt, radiusNm]] low to high, a, b, sch: [min0, min1] UTC, sp, num, loc, fir, txt }
+function gpParse(n) { if (!n) return null; const t = String(n.text || "").toUpperCase().replace(/\s+/g, " ");
+  const ll = s => { const m = /^(\d{2})(\d{2})(\d{2})?(?:\.\d+)?([NS])(\d{3})(\d{2})(\d{2})?(?:\.\d+)?([EW])$/.exec(s || ""); if (!m) return null; return [(+m[1] + +m[2] / 60 + (+m[3] || 0) / 3600) * (m[4] === "S" ? -1 : 1), (+m[5] + +m[6] / 60 + (+m[7] || 0) / 3600) * (m[8] === "W" ? -1 : 1)]; };
+  const cm = t.match(/\b(\d{4,6}(?:\.\d+)?[NS]\d{5,7}(?:\.\d+)?[EW])\b/); let c = cm ? ll(cm[1]) : null; if (!c && n.coordinates) c = ll(String(n.coordinates).replace(/\s/g, ""));
+  const R = [], hits = [...t.matchAll(/(\d{1,4})\s?NM RADIUS/g)];
+  hits.forEach((h, i) => { const seg = t.slice(h.index, i + 1 < hits.length ? hits[i + 1].index : h.index + 160), a = seg.match(/\bFL\s?(\d{2,3})\b|\b(\d{2,6})\s?FT\b/); R.push([a ? (a[1] ? +a[1] * 100 : +a[2]) : 99999, +h[1]]); });
+  if (!R.length) { const w = t.match(/\bWI (?:A )?(\d{1,4})\s?NM\b/); if (w) R.push([99999, +w[1]]); else if (+n.radius > 0 && +n.radius < 999) R.push([99999, +n.radius]); }
+  R.sort((x, y) => x[0] - y[0]);
+  const a = Date.parse(n.effectiveStart || "") || 0, b = /PERM/i.test(n.effectiveEnd || "") ? Infinity : Date.parse(n.effectiveEnd || "") || Infinity;
+  const s = t.match(/\bDLY (\d{2})(\d{2})-(\d{2})(\d{2})\b/) || String(n.schedule || "").toUpperCase().match(/\b(\d{2})(\d{2})-(\d{2})(\d{2})\b/), sch = s ? [+s[1] * 60 + +s[2], +s[3] * 60 + +s[4]] : null;
+  const loc = String(n.location || n.icaoLocation || "").toUpperCase();
+  return { c, R, a, b, sch, sp: /SPOOF/.test(t), num: String(n.number || ""), loc, fir: !c && /^[A-Z]{4}$/.test(loc) ? loc : null, txt: String(n.text || "") }; }
+const gpOn = (N, t) => { if (t < N.a - 6e4 || t > N.b) return false; if (!N.sch) return true; const m = Math.floor(t / 6e4) % 1440, [s0, s1] = N.sch; return s0 <= s1 ? m >= s0 && m <= s1 : m >= s0 || m <= s1; };
+const gpRad = (N, alt) => { if (!N.R.length) return 0; const r = N.R.find(x => x[0] >= alt); return (r || N.R[N.R.length - 1])[1]; };
+function gpNtm() { if (GPX.np && Date.now() - GPX.nat < 10 * 6e4) return GPX.np; GPX.nat = Date.now();
+  GPX.np = helper("/gps", 9000).then(j => !j || j.notConfigured || j.err ? null : (j.items || []).map(x => gpParse(x && x.notam)).filter(N => N && ((N.c && N.R.length) || N.fir))).catch(() => null); return GPX.np; }
+async function gpFirs() { if (GPX.F) return GPX.F; try { await needAS(); const F = {}; (window.G5AIRSPACE || []).forEach(([id, oc, la, lo, rings]) => { (F[id] = F[id] || []).push(...rings); }); GPX.F = F; } catch (e) { GPX.F = {}; } return GPX.F; }
+async function gpAll(ms) { ms = ms || 8000; const [J, N, F, H] = await Promise.all([trTO(gpGet(), ms), trTO(gpNtm(), ms), trTO(gpFirs(), ms), Promise.all(GPX.hooks.map(h => trTO(Promise.resolve().then(() => h.load ? h.load() : null), ms)))]);
+  if (!J && !N && !GPX.hooks.length) return null; const E = (J && J.easa) || {}, ez = (E.d7 || []).map(([id, sp]) => ({ id, sp: !!sp, rings: (F || {})[id] || [] })).filter(x => x.rings.length);
+  return { J, N: N || [], F: F || {}, E: ez, Eat: E.at7 || "", H, nOk: N !== null }; }
+const gpBits = m => { let k = 0; for (let i = 0; i < 7; i++) if (m & (1 << i)) k++; return k; };
+// observed: worst cell within ~25 NM (3 x 3 cells) with 5+ airplanes
+function gpObs(J, p) { if (!J || !J.M) return null; const d = J.d || .5, i0 = Math.floor(p[0] / d), j0 = Math.floor(p[1] / d); let best = null;
+  for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const c = J.M.get(i + "," + j); if (!c || c[2] < 5) continue; if (nmTo(p, [(i + .5) * d, (j + .5) * d]) > 30) continue;
+    const pc = c[3] / c[2], k10 = gpBits(c[5]), k2 = gpBits(c[4]), s = (pc >= .1 ? 2 : pc >= .02 ? 1 : 0) * 10 + k10; if (!best || s > best.s) best = { s, pc, n: c[2], k10, k2, c }; } return best; }
+// the blend at one point, time (ms) and altitude (ft)
+function gpAt(X, p, t, alt) { const out = { lv: 0, sp: false, r: [], src: [], ntm: [] }; if (!X || !p) return out; const up = (v, w, s, src) => { if (v > out.lv) out.lv = v; if (s) out.r.push([w, s]); if (src) out.src.push(src); };
+  X.N.forEach(N => { if (!gpOn(N, t)) return; let inn = false, rad = 0; if (N.c) { rad = gpRad(N, alt); inn = nmTo(p, N.c) <= rad; } else if (N.fir) inn = trPip(X.F[N.fir] || [], p[0], p[1]);
+    if (!inn) return; out.ntm.push(N); if (N.sp) out.sp = true;
+    up(2, 10, N.c ? `GPS ${N.sp ? "spoofing or " : ""}test NOTAM: unreliable within ${rad} NM${alt > 0 ? " at your altitude" : ""}` : `NOTAM: GNSS interference in the ${N.fir} FIR`, `NOTAM ${N.loc} ${N.num}`.trim()); });
+  const o = gpObs(X.J, p); if (o && o.pc >= .05 && o.c[3] >= 2) { const pct = Math.round(o.pc * 100), lv = o.pc >= .1 && o.k10 >= 3 ? 2 : 1;
+    up(lv, lv === 2 ? 8 : 4, `${pct}% of airplanes lost GPS here yesterday${o.k10 > 1 ? `, ${o.k10} of the last 7 days` : ""}`, `ADS-B ${X.J.day || "yesterday"}: ${o.c[3]} of ${o.c[2]} airplanes lost GPS accuracy (adsb.lol)`); }
+  X.E.forEach(e => { if (!trPip(e.rings, p[0], p[1])) return; if (e.sp) out.sp = true; up(1, e.sp ? 6 : 3, `EASA lists the ${e.id} FIR for jamming${e.sp ? " and spoofing" : ""} this week`, `EASA SIB 2022-02 FIR table${X.Eat ? " " + X.Eat : ""}: ${e.id}${e.sp ? " (spoofing)" : ""}`); });
+  GPX.hooks.forEach((h, i) => { try { const v = h.at && h.at(X.H[i], p, t, alt); if (v && v.lv) { if (v.sp) out.sp = true; up(Math.min(2, v.lv), v.w || 5, v.why, v.src); } } catch (e) {} });
+  out.r.sort((a, b) => b[0] - a[0]); return out; }
+// altitude along the route from the trip's climb / cruise / descent profile
+function gpAlt(R, al) { const B = R.TB, cr = (+R.fl || 410) * 100, e0 = (R.dep.A && R.dep.A.e) || 0, e1 = (R.dest.A && R.dest.A.e) || 0; if (!B || !R.dist) return cr;
+  const x = al / R.dist * B.D; return x <= B.dc ? e0 + (cr - e0) * x / Math.max(1e-6, B.dc) : x >= B.dc + B.dcr ? e1 + (cr - e1) * (B.D - x) / Math.max(1e-6, B.dd) : cr; }
+function gpRoute(R, X) { if (!X || !R || !R.dist || !R.at) return null; const n = Math.max(16, Math.min(150, Math.round(R.dist / 12))), P = [];
+  for (let i = 0; i <= n; i++) { const al = i * R.dist / n, p = rAt(R, al / R.dist), t = +R.at(al), alt = gpAlt(R, al); P.push({ al, p, t, alt, v: gpAt(X, p, t, alt) }); }
+  const top = Math.max(0, ...P.map(x => x.v.lv)), sp = P.some(x => x.v.lv && x.v.sp), hi = P.filter(x => x.v.lv >= Math.max(1, top)), lo = P.filter(x => x.v.lv >= 1);
+  return { P, top, sp, w0: hi.length ? hi[0].t : null, w1: hi.length ? hi[hi.length - 1].t : null, p0: lo.length ? lo[0].t : null, X }; }
+// A2: the airports' GPS / WAAS NOTAMs (as in the Approaches tile) and interference near each airport at its time
+async function gpAirports(R, X) { const L = [["dep", R.dep, +R.off || +R.etd], ["dest", R.dest, +R.eta], ...(R.alts || []).slice(0, 2).map(a => ["alt", a, +(a.eta || R.eta)])].filter(([, a]) => a && a.c);
+  return Promise.all(L.map(async ([k, a, t]) => { const lid = a.lid || lidOf(a.id), A = D.apts[lid], e = (a.A && a.A.e) || (A && A.e) || 0; let G = null;
+    if (A && !A.world && k !== "alt") { let NL = null; try { NL = await trTO(ntmGet(A), 9000); } catch (e2) {} try { G = gpsLine(NL, A, lid); } catch (e2) {} }
+    return { k, id: a.id, lid, t, G, v: gpAt(X, a.c, t, e + 3000), o: gpObs(X.J, a.c) }; })); }
+const gpZ = t => hhmmZ(t);
+function gpRow(Z, AP, R) { const ntA = (AP || []).filter(a => a.G && a.G.L && a.G.L.length), apH = (AP || []).filter(a => a.v.lv >= 2);
+  if ((!Z || !Z.top) && !ntA.length && !apH.length) return null; const top = Math.max(Z ? Z.top : 0, ...apH.map(a => a.v.lv), ntA.length ? 1 : 0), sp = (Z && Z.sp) || (AP || []).some(a => a.v.sp && a.v.lv);
+  const ntm = Z && Z.P.some(x => x.v.lv >= 2 && x.v.ntm.length && !x.v.r.some(r => /airplanes lost/.test(r[1])));
+  const what = top >= 2 ? (ntm ? "test NOTAM on route" : "jamming likely") : "interference possible", win = Z && Z.top ? (Z.top >= 2 ? ` ${gpZ(Z.w0)}${Z.w1 !== Z.w0 ? "–" + gpZ(Z.w1) : ""}` : ` from ${gpZ(Z.p0)}`) : "";
+  const ex = [sp ? "spoofing reported" : "", ...apH.filter(a => !Z || !Z.top).map(a => a.id + " area"), ntA.length ? `${ntA.map(a => a.id).join(", ")} GPS NOTAM` : ""].filter(Boolean);
+  return { lv: top >= 2 || sp ? "r" : "a", t: `GPS · ${what}${Z && Z.top ? win : ""}${ex.length ? " · " + ex.join(" · ") : ""}` }; }
+const GP_CHK = [["Before", ["Brief the non-GPS plan: VOR/DME and ILS at destination and alternates", "Check NOTAMs for VOR/DME outages along the affected part", "Note the time and fix where interference starts"]],
+  ["In the area", ["Cross-check position with VOR/DME or ATC radar", "GPS deselect or nav source per AFM and company procedures", "Tell ATC \"GPS interference\", and if unable RNAV", "Treat terrain warnings per AFM; don't assume a warning is false"]],
+  ["After", ["Confirm position, clock and date are right", "Report it: ATC, FAA GPS anomaly report, company", "Write up any spoofing for maintenance"]]];
+const GP_N = GP_CHK.reduce((s, g) => s + g[1].length, 0);
+const gpCk = R => { try { return JSON.parse(localStorage.getItem("gpChk") || "{}")[R.dep.id + R.dest.id] || []; } catch (e) { return []; } };
+function gpStrip(Z, R) { const L = []; let cur = null; Z.P.forEach((x, i) => { const k = x.v.lv ? x.v.lv + (x.v.sp && x.v.lv ? "s" : "") : "0"; if (!cur || cur.k !== k) { cur = { k, a: x.al, t: x.t }; L.push(cur); } cur.b = i + 1 < Z.P.length ? Z.P[i + 1].al : x.al; });
+  return `<div class="gpstrip">${L.filter(s => s.k !== "0").map(s => { const w = (s.b - s.a) / R.dist * 100; return `<i class="g${s.k}" style="left:${(s.a / R.dist * 100).toFixed(1)}%;width:${w.toFixed(1)}%">${w > 9 ? gpZ(s.t) : ""}</i>`; }).join("")}</div><div class="stticks"><span>${esc(R.dep.id)} ${gpZ(+R.at(0))}</span><span>${esc(R.dest.id)} ${gpZ(+R.at(R.dist))}</span></div>`
+    + `<div class="gpkey"><span><i class="g1"></i>Possible</span><span><i class="g2"></i>Jamming likely</span>${Z.sp ? `<span><i class="g2s"></i>and spoofing reported</span>` : ""}</div>`; }
+function gpDetail(Z, AP, R) { const out = [], X = (Z && Z.X) || {}, ck = gpCk(R);
+  if (Z && Z.top) { const fl = Math.round((+R.fl || 0)); const hd = Z.top >= 2 ? `${Z.P.some(x => x.v.lv >= 2 && x.v.ntm.length) ? "GPS unreliable" : "Jamming likely"} ${gpZ(Z.w0)}${Z.w1 !== Z.w0 ? "–" + gpZ(Z.w1) : ""}` : `Interference possible from ${gpZ(Z.p0)}`;
+    const mins = Z.top >= 2 && Z.w1 ? Math.round((Z.w1 - Z.w0) / 6e4) : 0;
+    out.push(`<div class="gpbig${Z.top >= 2 ? " r" : ""}">${esc(hd)}</div><div>${Z.sp ? "<b>Spoofing reported</b> in the same area. " : ""}${mins >= 5 ? `About ${mins} min of your flight${fl ? ` at FL${fl}` : ""}.` : ""}</div>` + gpStrip(Z, R));
+    const why = [], seen = new Set(); Z.P.filter(x => x.v.lv).forEach(x => x.v.r.forEach(r => { const k = r[1].replace(/\d+%/, "#"); if (seen.has(k)) return; seen.add(k); why.push([r[0], r[1], x.t]); }));
+    why.sort((a, b) => b[0] - a[0]); if (why.length) out.push(`<ul class="gpwhy">${why.slice(0, 5).map(w => `<li>${esc(w[1])} <span class="meta">(${gpZ(w[2])})</span></li>`).join("")}</ul>`);
+    const nt = [...new Map(Z.P.flatMap(x => x.v.ntm).map(N => [N.loc + N.num, N])).values()]; if (nt.length) out.push(`<details class="stwhy"><summary>NOTAM text</summary>${nt.slice(0, 4).map(N => `<code style="white-space:pre-wrap;display:block;margin:4px 0">${esc(N.txt)}</code>`).join("")}</details>`); }
+  else out.push(`<p>Nothing on the route itself.</p>`);
+  const ap = (AP || []).filter(a => a.G || a.v.lv);
+  if (ap.length) out.push(`<div class="xpk" style="margin-top:10px">AIRPORTS</div>` + ap.map(a => { const near = a.v.lv ? `<div class="${a.v.lv >= 2 ? "gpno" : "gpmb"}">${esc(a.v.r.slice(0, 2).map(r => r[1]).join("; "))}${a.v.lv >= 2 || (a.o && a.o.pc >= .1) ? ". RNAV (GPS) approaches may be unusable: brief a non-GPS approach." : ""}</div>` : "";
+    return `<div class="gpap"><b>${esc(a.id)}</b> <span class="meta">${a.k === "dep" ? "departure" : a.k === "dest" ? "arrival" : "alternate"} ${gpZ(a.t)}</span>${near}${a.G ? a.G.h.replace(/<div data-gpsnear="[^"]*"><\/div>/, "").replace(/<div class="cap">[\s\S]*?<\/div><\/div>$/, "</div>") : ""}</div>`; }).join("") + `<div class="cap">RAIM: SAPT is for receivers without WAAS (TSO-C129); with WAAS (TSO-C145/146) no RAIM check is needed unless a WAAS NOTAM is out.</div>`);
+  if ((Z && Z.top) || ap.some(a => a.v.lv)) {
+    out.push(`<div class="xpk" style="margin-top:10px">WHAT TO EXPECT</div><div class="gpexp"><div><b>JAMMING (GPS LOST)</b><ul><li>GPS position and RAIM lost; RNAV/RNP routes and approaches may be unusable</li><li>ADS-B Out position degrades; ATC may ask or lose you</li><li>TAWS terrain functions and GPS-fed wind or time may drop out</li></ul></div><div><b>SPOOFING (GPS LIES)</b><ul><li>Position or map jumps, wrong ground speed or wind</li><li>False terrain or "PULL UP" warnings</li><li>Clock and date jumps (FMS, datalink, logs)</li><li>Hybrid IRS position can stay wrong after you leave the area</li></ul></div></div>`);
+    let i = 0; out.push(`<div class="owcard gpck"><div class="xpk owch">CHECKLIST <span class="gpcn">${ck.filter(x => x < GP_N).length} of ${GP_N}</span></div>${GP_CHK.map(([h, L]) => `<div class="xpk" style="margin-top:6px">${h.toUpperCase()}</div>` + L.map(t => { const k = i++; return `<label class="owck"><input type="checkbox" data-gpck="${k}"${ck.includes(k) ? " checked" : ""}><span>${esc(t)}</span></label>`; }).join("")).join("")}</div>`); }
+  const src = [...new Set((Z ? Z.P.flatMap(x => x.v.src) : []).concat((AP || []).flatMap(a => a.v.src)))]; if (src.length) out.push(`<details class="stwhy"><summary>Why</summary><div class="meta">${src.slice(0, 12).map(esc).join(" · ")}</div></details>`);
+  out.push(`<p class="meta">Blended from GPS test and GNSS interference NOTAMs${X.nOk === false ? " (didn't load: check your briefing)" : ""}, where airplanes lost GPS accuracy ${X.J && X.J.day ? "on " + esc(X.J.day) : "yesterday"} (ADS-B reports, <a href="https://www.adsb.lol/docs/open-data/historical/" target="_blank" rel="noopener">adsb.lol</a>, ODbL) and <a href="https://www.easa.europa.eu/en/domains/air-operations/global-navigation-satellite-system-outages-and-alterations" target="_blank" rel="noopener">EASA's FIR list</a>. The ADS-B map is yesterday's pattern, not live; spoofing comes from EASA and NOTAMs. Conflict-zone advisories: <a href="https://www.faa.gov/air_traffic/publications/us_restrictions" target="_blank" rel="noopener">FAA</a>. Report interference: <a href="https://www.faa.gov/air_traffic/nas/gps_reports/" target="_blank" rel="noopener">FAA GPS anomaly report</a>. Reference aid · AFM and company procedures govern.</p>`);
+  return out.join(""); }
+function gpWire(d) { d.querySelectorAll("[data-gpck]").forEach(c => c.addEventListener("change", () => { const R = RA.R; if (!R) return; let all = {}; try { all = JSON.parse(localStorage.getItem("gpChk") || "{}"); } catch (e) {} const k = R.dep.id + R.dest.id, s = new Set(all[k] || []);
+  c.checked ? s.add(+c.dataset.gpck) : s.delete(+c.dataset.gpck); all[k] = [...s]; const ks = Object.keys(all); while (ks.length > 40) delete all[ks.shift()]; try { localStorage.setItem("gpChk", JSON.stringify(all)); } catch (e) {} const n = d.querySelector(".gpcn"); if (n) n.textContent = `${d.querySelectorAll("[data-gpck]:checked").length} of ${GP_N}`; })); }
+// Approaches tile GPS / RAIM line: one sentence when interference is near the airport (filled after the line is drawn)
+async function gpNear(el) { const lid = el.dataset.gpsnear, A = D.apts[lid] || (window.wlA && wlA(lid)), c = A && aptLL(A); if (!c) return; const X = await gpAll(8000); if (!X) return;
+  const W = window.tripWhen ? window.tripWhen(lid) : null, t = W && W.t ? +W.t : Date.now(), v = gpAt(X, c, t, (A.e || 0) + 3000); if (!v.lv) return;
+  el.innerHTML = `<div class="gpnear ${v.lv >= 2 ? "r" : "a"}"><b>GPS interference:</b> ${esc(v.r.slice(0, 2).map(r => r[1]).join("; "))}${v.sp ? ". <b>Spoofing reported</b>" : ""}.${v.lv >= 2 ? " RNAV (GPS) approaches may be unusable: brief a non-GPS approach." : ""}</div>`; }
+window.gpNear = gpNear;
+// Watch List: hours with GPS jamming likely at the airport (approach altitudes) count as a GPS trigger
+async function gpMarkWl(d, lid) { try { const X = await gpAll(5000); if (!X) return d; const A = wlA(lid), c = A && aptLL(A); if (!c) return d; const e = (A.e || 0) + 3000;
+    d.H.forEach(h => { const v = gpAt(X, c, h.t, e); if (v.lv >= 2) h.gp = v.r[0][1] + (v.sp ? "; spoofing reported" : ""); }); } catch (e) {} return d; }
+// M1: one GPS interference layer: observed cells, EASA FIRs (spoofing hatched darker), NOTAM circles (solid at your cruise level)
+async function gpLayer(c) { const X = await gpAll(10000); if (!X) throw new Error("no GPS data"); const G = L.layerGroup(), rd = L.canvas({ padding: .3 }), t = +(c && c.when || new Date()), R = c && c.R, fl = R ? (+R.fl || 410) * 100 : 41000;
+  X.E.forEach(e => e.rings.forEach(r => L.polygon(toLL(r), { renderer: rd, color: "#6a1b9a", weight: 1, dashArray: "4 3", fillColor: "#6a1b9a", fillOpacity: e.sp ? .16 : .06 }).bindPopup(`<b>${esc(e.id)} FIR</b> · EASA: jamming${e.sp ? " <b>and spoofing</b>" : ""} in the last 7 days${X.Eat ? " (" + esc(X.Eat) + ")" : ""}`).addTo(G)));
+  const J = X.J, d = (J && J.d) || .5; ((J && J.cells) || []).forEach(x => { if (x[2] < 5) return; const pc = x[3] / x[2]; if (pc < .05 || x[3] < 2) return; const k = gpBits(x[5]);
+    L.rectangle([[x[0], x[1]], [x[0] + d, x[1] + d]], { renderer: rd, weight: 0, fillColor: pc >= .1 ? "#d32f2f" : "#f2b233", fillOpacity: pc >= .1 ? .55 : .45 }).bindPopup(`<b>${Math.round(pc * 100)}% lost GPS</b> · ${x[3]} of ${x[2]} airplanes, ${esc(J.day || "yesterday")}${k ? ` · 10%+ on ${k} of the last 7 days` : ""}<br><span class="meta">ADS-B accuracy reports (adsb.lol, ODbL)</span>`).addTo(G); });
+  X.N.forEach(N => { if (!N.c || !(N.b > t - 12 * 36e5 && N.a < t + 12 * 36e5)) return; const on = gpOn(N, t), sel = gpRad(N, fl);
+    N.R.forEach(([alt, nm]) => L.circle(N.c, { renderer: rd, radius: nm * 1852, color: "#c62828", weight: nm === sel ? 2 : 1, dashArray: nm === sel ? null : "6 5", fillColor: "#c62828", fillOpacity: nm === sel && on ? .12 : 0 })
+      .bindPopup(`<b>GPS ${N.sp ? "spoofing/" : ""}test NOTAM ${esc(N.num)}</b> · ${nm} NM ${alt >= 99999 ? "" : alt >= 18000 ? "at FL" + Math.round(alt / 100) : "at " + fmt(alt) + " ft"}${N.sch ? ` · daily ${String(Math.floor(N.sch[0] / 60)).padStart(2, "0")}${String(N.sch[0] % 60).padStart(2, "0")}–${String(Math.floor(N.sch[1] / 60)).padStart(2, "0")}${String(N.sch[1] % 60).padStart(2, "0")}Z` : ""}${on ? "" : " · not active at the map's time"}`).addTo(G)); });
+  return G; }
+window.gpWire = gpWire; window.gpTest = { gpLayer, gpAll, gpAt };
+
 const OW_CHK = ["Life vests with locator lights for everyone on board", "Liferafts for everyone, locator lights", "Pyrotechnic signal per raft", "Portable emergency radio (survival ELT)", "Lifeline", "Ditching brief for passengers", "Long-range comms (HF, SATCOM or CPDLC) and position reports if oceanic"];
 const RA = { L: [], tok: 0, open: -1 };
 async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d) => L.push({ lv, t, d });
-  const [O, Z, S, TPc, SVz, STX] = await Promise.all([owCalc(R).catch(() => null), routeHazards(R).catch(() => null), (async () => { try { const A = D.apts[R.dest.lid]; return A ? await sunCtx(A, R.dest.lid) : null; } catch (e) { return null; } })(), trTO(trGet(), 8000), trTO(trSeas(), 8000), stAll(8000)]);
+  const [O, Z, S, TPc, SVz, STX, GPS0] = await Promise.all([owCalc(R).catch(() => null), routeHazards(R).catch(() => null), (async () => { try { const A = D.apts[R.dest.lid]; return A ? await sunCtx(A, R.dest.lid) : null; } catch (e) { return null; } })(), trTO(trGet(), 8000), trTO(trSeas(), 8000), stAll(8000), trTO(gpAll(8000).then(X => X ? gpAirports(R, X).then(AP => ({ X, AP })) : null), 15000)]);
   if (tok !== RA.tok || !live(R)) return;
   let TX = null; try { TX = trRoute(R, TPc); const tr = trRow(TX); TRP.hit = !!(tr && TX.hits.length); if (tr) push(tr.lv, tr.t, () => trDetail(TX, R)); } catch (e) {}
   try { const SZ = stRoute(R, STX), sr = stRow(SZ, R); STM.hit = !!(sr && SZ.top >= 3); if (sr) push(sr.lv, sr.t, () => stDetail(SZ, R)); } catch (e) {}
+  try { if (GPS0) { const GZ = gpRoute(R, GPS0.X), gr = gpRow(GZ, GPS0.AP, R); GPH.hit = !!(gr && GZ && GZ.top); if (gr) push(gr.lv, gr.t, () => gpDetail(GZ, GPS0.AP, R)); } else GPH.hit = false; } catch (e) {}
   if (O && O.s50) { const red = O.sB || String(PREF.toRule || "91") !== "91", SV = (() => { try { return trSeasRoute(R, SVz); } catch (e) { return null; } })(), sw = SV && SV.warn.length ? SV.warn.find(w => /hurricane|typhoon|storm/i.test(w)) || SV.warn[0] : "";
     push(red || (SV && SV.warn.length) ? "r" : "a", `OVERWATER ${owNm(O.mx.d)} NM · ${red ? "rafts, vests, signaling" : "vests"}${sw ? " · " + sw.toUpperCase() : SV && SV.max >= 12 ? ` · seas to ${SV.max} ft` : ""}`, () => owDetail(R, O) + trSeasHtml(SV)); }
   const nw = [R.dep, R.dest].filter(r => r.A ? r.A.world : (D.apts[r.lid] || {}).world); if (nw.length) push("r", "BORDER · eAPIS + customs", () => `<p>${nw.map(r => esc(r.id)).join(" and ")} ${nw.length > 1 ? "are" : "is"} outside the U.S. Private aircraft: eAPIS manifests at least 60 minutes before departure (19 CFR 122.22), CBP arrival or departure notice, and the other country's entry rules. Crossing an ADIZ needs an IFR or DVFR flight plan, an operating transponder and two-way radio (14 CFR 99).</p><p><a class="dgpb" href="https://eapis.cbp.dhs.gov/" target="_blank" rel="noopener">eAPIS ›</a> <a class="dgpb" href="https://www.cbp.gov/contact/ports" target="_blank" rel="noopener">CBP ports ›</a></p>`);
@@ -9568,7 +9696,7 @@ async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d) =>
   const fl = +R.fl || 0; // O₂ and RVSM chips removed (Steven: routine on nearly every jet flight, 2026-12-10)
   RA.L = L; RA.R = R; raDraw(); }
 function raDraw() { let el = document.getElementById("ralst"); const n = document.getElementById("rtnote"); if (!n) return; if (!el) { n.insertAdjacentHTML("afterend", `<div id="ralst" class="ralst"></div><div id="raldet" class="raldet" hidden></div>`); el = document.getElementById("ralst");
-    el.addEventListener("click", e => { const t = e.target.closest("[data-ral]"); if (!t) return; const i = +t.dataset.ral, d = document.getElementById("raldet"); const ex = () => el.querySelectorAll("[data-ral]").forEach(b => b.setAttribute("aria-expanded", String(+b.dataset.ral === RA.open && !d.hidden))); if (RA.open === i && !d.hidden) { d.hidden = true; RA.open = -1; ex(); return; } RA.open = i; d.hidden = false; d.innerHTML = RA.L[i].d(); owWire(d); ex(); }); }
+    el.addEventListener("click", e => { const t = e.target.closest("[data-ral]"); if (!t) return; const i = +t.dataset.ral, d = document.getElementById("raldet"); const ex = () => el.querySelectorAll("[data-ral]").forEach(b => b.setAttribute("aria-expanded", String(+b.dataset.ral === RA.open && !d.hidden))); if (RA.open === i && !d.hidden) { d.hidden = true; RA.open = -1; ex(); return; } RA.open = i; d.hidden = false; d.innerHTML = RA.L[i].d(); owWire(d); gpWire(d); ex(); }); }
   el.innerHTML = RA.L.length ? `<span class="ralk">ROUTE ALERTS</span>${RA.L.map((x, i) => `<button type="button" class="ra ${x.lv}" data-ral="${i}" aria-expanded="${RA.open === i && !(document.getElementById("raldet") || {}).hidden}">${esc(x.t)}</button>`).join("")}` : `<span class="ralk">ROUTE ALERTS</span><span class="meta">None found for this route</span>`; }
 function owDetail(R, O) { const rows = owRules(O), ck = (() => { try { return JSON.parse(localStorage.getItem("owChk") || "{}")[R.dep.id + R.dest.id] || []; } catch (e) { return []; } })(), tm = O.sB ? Math.round(O.sB.tot / O.gs * 60) : 0;
   return `<div class="ralg"><div><div class="xpk">THIS ROUTE</div><div style="font-size:1.5rem;font-weight:900;color:#c62828">${owNm(O.mx.d)} NM from shore</div><div>farthest point ${fmt(Math.round(O.mx.s))} NM along · beyond 50 NM for ${fmt(Math.round(O.s50.tot))} NM${O.sB ? ` · beyond ${fmt(Math.round(O.lim))} NM for about ${tm} min (${fmt(Math.round(O.sB.a))}–${fmt(Math.round(O.sB.b))} NM along)` : ""}</div>
@@ -10349,6 +10477,7 @@ function layerDefs(ctx) { const R = ctx.R, D0 = [];
   add("met", "Weather", "METARs (flight category)", "w", "#4a86c8", c => metLayer(c), "AWC through your helper, in the map view");
   add("spc", "Weather", "Storm risk", "d", "#e0442f", c => stLayer({ when: c && c.when }), "One blended storm level: SPC outlook for the map's time, and near now the watches, mesoscale discussions (dashed), NWS warnings and radar hail. Tap any area for the one-line reason");
   if (R) add("wind", "Weather", `Winds at ${flLbl(R.fl)}`, "d", "#14324f", () => windLayer(R), "Open-Meteo model winds along the route");
+  add("gps", "Airspace", "GPS interference", "d", "#c62828", c => gpLayer({ when: c && c.when, R }), "Where airplanes lost GPS yesterday (amber 5-10%, red over 10%; ADS-B accuracy reports, adsb.lol, ODbL), EASA's FIRs with jamming or spoofing this week (hatched), and GPS test NOTAM circles (solid at your cruise level). Tap any area for the reason");
   add("tfr", "Airspace", "TFRs", "d", "#d9822b", () => tfrLayer(), "FAA TFR list (directly, else your helper)");
   add("artcc", "Airspace", "ARTCC / FIR boundaries", "d", "#5b2a9a", c => artccLayer(c), "Approximate outlines from VATSIM (CC BY-SA 4.0). Not for navigation");
   if (R) { add("route", "Trip", "Route and alternates", "d", "#14324f", () => routeLayer(R)); add("div", "Trip", "Diversion airports", "d", "#2f9e64", () => divLayer(R)); }
@@ -10424,7 +10553,7 @@ async function mapUI(b, ctx) {
   let base = null; const setBase = k => { if (!BASES[k]) k = "light"; if (base) map.removeLayer(base); const [, u, o] = BASES[k]; base = L.tileLayer(u, { keepBuffer: L.Browser.mobile ? 1 : 2, updateWhenZooming: !L.Browser.mobile, ...o }).addTo(map); base.bringToBack(); PREF.base = k; try { prefSave(); } catch (e) {} W.querySelectorAll("[data-base]").forEach(x => x.classList.toggle("on", x.dataset.base === k)); };
   setBase(PREF.base); W.querySelectorAll("[data-base]").forEach(x => x.addEventListener("click", () => setBase(x.dataset.base)));
   g5FullWire(W, W.querySelector("[data-fs]"), () => { const z = map.getSize(); map.invalidateSize(); const n = map.getSize(); if (ctx.bounds && (z.x !== n.x || z.y !== n.y)) map.fitBounds(ctx.bounds, { padding: [20, 20], animate: false }); });
-  const D0 = layerDefs(ctx), skey = "mapL-" + ctx.mode; let on; try { on = JSON.parse(localStorage.getItem(skey)); } catch (e) {} if (!Array.isArray(on)) on = ctx.on; if (ctx.mode === "route" && TRP.hit && !on.includes("trop")) on = [...on, "trop"]; if (ctx.mode === "route" && STM.hit && !on.includes("spc")) on = [...on, "spc"];
+  const D0 = layerDefs(ctx), skey = "mapL-" + ctx.mode; let on; try { on = JSON.parse(localStorage.getItem(skey)); } catch (e) {} if (!Array.isArray(on)) on = ctx.on; if (ctx.mode === "route" && TRP.hit && !on.includes("trop")) on = [...on, "trop"]; if (ctx.mode === "route" && STM.hit && !on.includes("spc")) on = [...on, "spc"]; if (ctx.mode === "route" && GPH.hit && !on.includes("gps")) on = [...on, "gps"];
   const LY = {}, errs = {};
   const status = () => { const e = Object.entries(errs).map(([k, v]) => `${D0.find(d => d.key === k).label}: ${v}`); msg.innerHTML = (e.length ? `<b style="color:#8a4f0d">${esc(e.join(" · "))}.</b> ` : "") + "Awareness only, not for navigation. Times in Zulu. Map data: see the credits in the corner."; };
   const turn = async (k, yes) => { const d = D0.find(x => x.key === k); if (!d || !d.make) return; delete errs[k];
@@ -13641,7 +13770,7 @@ window.tlOpen = tlOpen;
 // ---- Watch list (Steven picked W1 + D1 cards + D2 chart + 7-day, word "WATCH" button, 2026-12-11) ----
 // localStorage "watch" = { L: [LID...], s: { gust, snow, purge, frost, dei, alerts } }. Planning aid; reuses NWS grid, alerts, and the Frost tile's rule.
 // defaults (Steven 2026-12-11): any snow, wind or gust 35 kt
-const WL_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2 };
+const WL_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1 };
 const wlGet = () => { let o = {}; try { o = JSON.parse(localStorage.getItem("watch") || "{}") || {}; } catch (e) {} const s0 = o.s || {}; if (!s0.d2 && +s0.gust === 45 && +s0.snow === 2) { s0.gust = 35; s0.snow = 0; } s0.d2 = 1; o.s = s0;
   return { L: Array.isArray(o.L) ? o.L.filter(l => D.apts[l] || /^[A-Z0-9]{4}$/.test(l) || (wlCityId(l) && wlCities()[l])) : [], s: Object.assign({}, WL_DEF, o.s || {}) }; };
 const wlPut = W => { try { localStorage.setItem("watch", JSON.stringify(W)); } catch (e) {} if (window.PUREADY) puSyncSoon(); };
@@ -13675,7 +13804,7 @@ async function wlData(lid) {
     each(G.weather && G.weather.values, (h, v) => (v || []).forEach(w => { if (w && w.weather) h.wx.push(w); }));
     const AL = ((al && al.features) || []).map(f => f.properties).filter(p => p && p.event && !/test/i.test(p.status || "")).map(p => ({ ev: p.event, sev: p.severity, hl: p.headline || "", de: p.description || "", ins: p.instruction || "", on: new Date(p.onset || p.effective || Date.now()).getTime(), en: new Date(p.ends || p.expires || Date.now() + 864e5).getTime(), snd: p.senderName || "", sent: p.sent }));
     return { tz, H, AL, at: Date.now() }; })();
-  const pt = p.then(d => trMarkWl(d, lid)).then(d => stMarkWl(d, lid)); pt.then(d => { d.lid = lid; }, () => {}); WLC[lid] = { t: Date.now(), p: pt }; pt.catch(() => { delete WLC[lid]; }); return pt;
+  const pt = p.then(d => trMarkWl(d, lid)).then(d => stMarkWl(d, lid)).then(d => gpMarkWl(d, lid)); pt.then(d => { d.lid = lid; }, () => {}); WLC[lid] = { t: Date.now(), p: pt }; pt.catch(() => { delete WLC[lid]; }); return pt;
 }
 // judge every hour against the user's triggers
 function wlJudge(d, S) {
@@ -13727,11 +13856,13 @@ function wlActs(d, S, n) {
   const de = wlWin(H, h => h.de, n); if (de.length) { const hs = H.slice(de[0].a, de[0].b + 1), ty = [...new Set(hs.flatMap(h => h.fz ? ["freezing rain"] : h.sny ? ["snow"] : ["freezing fog"]))];
     A.push({ k: "de", c: "a", t: "DEICE", w: de, why: `${ty.join(", ").replace(/^./, c => c.toUpperCase())}${snowTot >= .1 ? ` · ${snowTot.toFixed(1)} in snow total` : ""}`, src: d.world ? "Open-Meteo model forecast" : "NWS forecast grid", tile: ["dei", "Deice"] }); }
   { const x = wlSnow(d, S, n); if (x) A.push({ k: "sn", c: x.mx >= 6 || x.hard ? "r" : "a", t: "SNOW", w: [{ a: x.a, b: x.b }], why: x.why, src: x.B ? "Blended snow forecast (NWS, WPC, METAR, NOAA, Open-Meteo)" : d.world ? "Open-Meteo model forecast" : "NWS forecast grid", tile: ["snw", "Snow & Ice"] }); }
+  // GPS (2026-12-16): jamming likely at the airport at approach altitudes (GPS test NOTAM, or airplanes losing GPS there most days)
+  if (S.gps) { const gw = wlWin(H, h => h.gp, n); if (gw.length) { const g = H[gw[0].a].gp; A.push({ k: "gp", c: /spoof/i.test(g) ? "r" : "a", t: "GPS", w: gw, why: esc(g.replace(/^./, c => c.toUpperCase())) + ". RNAV (GPS) approaches may be unusable", src: "GPS test NOTAMs, ADS-B accuracy reports (adsb.lol), EASA FIR list", tile: ["apa", "Approaches"] }); } }
   if (S.alerts) { const end = d.H[0].t + n * 36e5; d.AL.filter(a => a.on < end && a.en > Date.now()).forEach(a => A.push({ k: "al", c: /Warning/.test(a.ev) || /Extreme|Severe/.test(a.sev || "") ? "r" : "v", t: a.ev.toUpperCase(), al: a,
     why: esc(a.hl.replace(/ by NWS.*$/, "")), src: a.snd || "NWS", tile: ["wal", "Weather Alerts"] })); }
   return wlAckApply(d, A, S);
 }
-const WL_TAG = { hg: "H", pu: "P", fr: "F", de: "F", al: "V", sn: "S" }, WL_SHORT = { hg: "HANGAR", pu: "PURGE", fr: "FROST", de: "DEICE", sn: "SNOW" };
+const WL_TAG = { hg: "H", pu: "P", fr: "F", de: "F", al: "V", sn: "S", gp: "G" }, WL_SHORT = { hg: "HANGAR", pu: "PURGE", fr: "FROST", de: "DEICE", sn: "SNOW", gp: "GPS" };
 const wlShort = a => a.k === "al" ? (/WARNING/.test(a.t) ? "NWS WARNING" : /WATCH/.test(a.t) ? "NWS WATCH" : "NWS ADVISORY") : WL_SHORT[a.k];
 const wlTags = A => A.length ? A.map(a => `<span class="wtg ${a.q ? "Q" : WL_TAG[a.k]}">${wlShort(a)}${a.q ? " · QUIET" : ""}</span>`).filter((x, i, s) => s.indexOf(x) === i).join("") : `<span class="wtg O">NOTHING</span>`;
 const wlDot = A => { const B = A.filter(a => !a.q); return B.some(a => a.c === "r") ? "r" : B.length ? "a" : A.length ? "q" : "g"; };
@@ -14041,6 +14172,7 @@ function wlSetHtml(S) { const st = k => `<span class="wlstp"><button type="butto
     + grp("#6a4fc4", "SNOW", row("Snow at or above", "Blended forecast, in any 12 hours; also when it's snowing hard there now. Off = no SNOW alert", st("sna")))
     + grp("#1e4f8a", "PURGE WATER", row("Low at or below", "", st("purge")))
     + grp("#b25e00", "FROST &amp; DEICE", row("Frost", "Same rule as the Frost tile", sw("frost")) + row("Deice", "Snow, freezing rain or freezing fog near 0°C", sw("dei")))
+    + grp("#c62828", "GPS", row("GPS interference", "Jamming likely near the airport: GPS test NOTAM, or airplanes losing GPS there most days", sw("gps")))
     + grp("", "", row("NWS warnings, watches, advisories", "U.S. airports only", sw("alerts")))
     + `<div class="meta wlsft">Planning flags only. Your AFM and maintenance program govern.</div></div>`; }
 async function wlDraw(keepSet) { const box = document.getElementById("wlin"); if (!box) return; const W = wlGet(), S = W.s, setOpen = keepSet && box.querySelector(".wlset") && !box.querySelector(".wlset").hidden;
@@ -14097,7 +14229,7 @@ document.head.insertAdjacentHTML("beforeend", `<style id="wlcss">
 /* close arrow stays where the open arrow was, content opens below it (Steven 2026-12-11) */
 .tasest{font-style:normal;font-size:.68rem;font-weight:800;color:#8a5a12;background:#fdf1dc;border-radius:8px;padding:1px 6px;margin-left:2px}.wlcard,.wac{padding-bottom:0!important}.wlcard>.wlchev,.wac>.wlchev{position:relative;left:auto;bottom:auto;transform:none;margin:2px auto -1px;z-index:1}.wlcard.open>.wlchev,.wac.open>.wlchev{margin-bottom:0;border-radius:11px 11px 0 0}.wlcard.open .wlxin,.wac.open .wlxin{padding-bottom:10px}
 .wlh1{display:flex;align-items:center;gap:6px;color:var(--navy)}.wlh1 span{color:#5b6b7a;font-weight:600}.wlh1 .dot{margin:0}
-.wtgs{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center}.wtg{font-size:.7rem;font-weight:900;border-radius:8px;padding:2px 8px;letter-spacing:.03em;border:1px solid}.wtg.H{background:#fdecec;color:#a61b1b;border-color:#e7b3b3}.wtg.P{background:#eaf1fb;color:#1e4f8a;border-color:#b9cff0}.wtg.F{background:#fdf6ee;color:#9a5212;border-color:#ecc9a6}.wtg.V{background:#f3eefb;color:#5b2a86;border-color:#d4c2ee}.wtg.O{background:#eef8f2;color:#1f6b45;border-color:#b5dcc5}.wtg.S{background:#f1eefb;color:#3b2582;border-color:#cbbff0}
+.wtgs{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center}.wtg{font-size:.7rem;font-weight:900;border-radius:8px;padding:2px 8px;letter-spacing:.03em;border:1px solid}.wtg.H{background:#fdecec;color:#a61b1b;border-color:#e7b3b3}.wtg.P{background:#eaf1fb;color:#1e4f8a;border-color:#b9cff0}.wtg.F{background:#fdf6ee;color:#9a5212;border-color:#ecc9a6}.wtg.V{background:#f3eefb;color:#5b2a86;border-color:#d4c2ee}.wtg.O{background:#eef8f2;color:#1f6b45;border-color:#b5dcc5}.wtg.S{background:#f1eefb;color:#3b2582;border-color:#cbbff0}.wtg.G{background:#fdecec;color:#8e1b4a;border-color:#e9b6c9}
 .wlwhy{display:block;width:100%;font-size:.78rem;color:#33404c}.wst{display:grid;gap:2px;width:100%;margin-top:4px}.wst i{height:12px;border-radius:3px;background:#e6ebf0}.wst i.r{background:#c62828}.wst i.a{background:#d9822b}.wst i.b{background:#2f6fb8}.wsl{display:flex;justify-content:space-between;width:100%;font-size:.65rem;color:#5b6b7a}
 .wlsgh{font-size:.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6b7a;padding:6px 12px 3px;background:#f7f9fb;border-bottom:1px solid #eef1f4}.wladd{display:flex;gap:6px;margin:10px 0 4px;position:relative}.wlsg{right:0;z-index:40;max-height:320px;overflow:auto}.wlsg button{border-bottom:1px solid #eef1f4;padding:10px 12px;font-size:.875rem}.wlsg button span{color:#5b6b7a;font-weight:500}.wlsg button.on{background:#eef3f8}.wlsg button[disabled]{color:#8a97a3;cursor:default}.wlsg i{font-style:normal;font-size:.75rem;color:#1f7a4d}.wladd input{flex:1;font:inherit;border:1px solid #c3cbd3;border-radius:10px;padding:7px 10px;min-width:0}
 .wlset{margin:6px 0 4px}.wlset[hidden]{display:none}.wlsg2{border:1px solid #d6dde4;border-radius:11px;margin:6px 0;overflow:hidden;background:#fff}.wlsh{display:flex;align-items:center;gap:7px;padding:5px 10px;background:#f7f9fb;border-bottom:1px solid #d6dde4;font-size:.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6b7a}.wlsh i{width:8px;height:8px;border-radius:50%}.wlsfx{color:#5b6b7a;font-size:.78rem;padding:6px 10px 2px}.wlsr{display:flex;align-items:center;gap:10px;padding:6px 10px;border-top:1px solid #eef1f4;font-size:.875rem}.wlsfx+.wlsr,.wlsh+.wlsr,.wlsg2>.wlsr:first-child{border-top:0}.wlsr .l{flex:1;min-width:0}.wlsr small{display:block;color:#5b6b7a;font-size:.75rem;line-height:1.25}.wlstp{display:inline-flex;align-items:center;border:1px solid #d6dde4;border-radius:9px;overflow:hidden;flex:none}.wlstp button{border:0;background:#f2f5f8;width:34px;height:32px;min-height:0;font:700 1.05rem/1 inherit;color:var(--navy);cursor:pointer;padding:0}.wlstp button:active{background:#dfe6ee}.wlstp b{min-width:58px;text-align:center;color:var(--navy);font-size:.875rem;font-variant-numeric:tabular-nums}.wlsx{position:relative;width:44px;height:26px;min-height:0;flex:none;border:0;border-radius:13px;background:#c9d2db;cursor:pointer;padding:0;transition:background .15s}.wlsx::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}.wlsx[aria-checked=true]{background:#1f7a4d}.wlsx[aria-checked=true]::after{left:20px}.wlsft{font-size:.75rem;margin:2px 2px 0}
