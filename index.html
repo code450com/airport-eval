@@ -7422,7 +7422,7 @@ const $ = s => document.querySelector(s);
 const R2D = 180 / Math.PI, D2R = Math.PI / 180, RNM = 3440.065;
 
 // ---------- settings (stored with the other settings in PREF) ----------
-const TP_DEF = { tas: null, burn: null, oei: null, tkCap: null, tkPen: null, toRule: "135", altR: 150, minRw: 6000, divW: 50, divRw: 5000, base: "light", fl: 410, roc: null, csp: null, dsc: null, dsp: null, rtp: null, txo: null, txi: null, aeg: null, oeg: null, gar: null, malo: null, bdOpen: false };
+const TP_DEF = { tas: null, burn: null, oei: null, tkCap: null, tkPen: null, toRule: "135", mil: "n", altR: 150, minRw: 6000, divW: 50, divRw: 5000, base: "light", fl: 410, roc: null, csp: null, dsc: null, dsp: null, rtp: null, txo: null, txi: null, aeg: null, oeg: null, gar: null, malo: null, bdOpen: false };
 Object.keys(TP_DEF).forEach(k => { if (!(k in PREF_DEF)) PREF_DEF[k] = TP_DEF[k]; if (PREF[k] === undefined) PREF[k] = TP_DEF[k]; });
 // typical values to start from, by aircraft; Customize › Trip and planning overrides them. Fuel capacity is the published maximum fuel.
 const PERF = { G450: { tas: 459, burn: 2800, oei: 350, cap: 29500 }, G550: { tas: 459, burn: 2900, oei: 360, cap: 41300 }, G500: { tas: 488, burn: 2600, oei: 380, cap: 34200 },
@@ -9081,7 +9081,11 @@ function worldAround(c, R, minRw, skip) { const G = window.G5W; if (!G || !c) re
   for (const [ic, w] of Object.entries(G.apts)) { if (skip && skip.includes(ic)) continue; if (w.la == null || Math.abs(w.la - c[0]) > R / 60 + .5) continue; const d = nmTo(c, [w.la, w.lo]); if (d > R) continue;
     const len = Math.max(0, ...(w.r || []).filter(r => W_PAVED.test(r[3] || "")).map(r => +r[1] || 0)); if (len < minRw) continue; out.push({ lid: ic, A: worldA(ic), c: [w.la, w.lo], d, id: ic, len, world: true }); }
   return out.sort((a, b) => a.d - b.d); }
-function around(c, R, minRw, skip) { const out = []; for (const [lid, A] of Object.entries(D.apts)) { if (skip && skip.includes(lid)) continue; const p = aptLL(A); if (!p) continue;
+// Private-use fields (NASR use PR: military bases like KLSV Nellis AFB, private strips) need permission, so they are never offered as alternates or
+// destinations (Steven 2026-12-16). Joint-use fields the FAA lists as public use (Charleston AFB/Intl) stay.
+const MIL_RE = /\b(AFB|AAF|NAS|NAF|NAWS|NALF|NOLF|MCAS|MCAF|ANGB|JNGB|ARB|JRB|AHP|NS|NSF|AF AUX|AIR FORCE|ARMY|NAVAL|SPACE FORCE|SPACE BASE|JOINT BASE|AIR BASE|AIR RESERVE|COAST GUARD|NATIONAL GUARD)\b/;
+const privWhy = A => MIL_RE.test(A.n || "") ? "military: permission needed" : "private use: owner's permission needed";
+function around(c, R, minRw, skip) { const out = []; for (const [lid, A] of Object.entries(D.apts)) { if (skip && skip.includes(lid)) continue; if (A.u === "PR" && !(PREF.mil === "y" && MIL_RE.test(A.n || ""))) continue; const p = aptLL(A); if (!p) continue;
   if (Math.abs(p[0] - c[0]) > R / 60 + .5) continue; const d = nmTo(c, p); if (d > R) continue; const x = X(lid); if (!(x.iap || []).length) continue; const s = suits(A, minRw); if (!s) continue;
   out.push({ lid, A, c: p, d, id: icaoOfA(A), len: s.len }); } return out.sort((a, b) => a.d - b.d); }
 
@@ -12104,6 +12108,9 @@ async function mapUI(b, ctx) {
   const W = b.querySelector(".mm"), side = W.querySelector(".mmside"), mapEl = W.querySelector(".mmap"), bot = W.querySelector(".mmbot"), msg = W.querySelector(".mmmsg"), stx = W.querySelector(".mmst");
   try { await needL(); } catch (e) { mapEl.innerHTML = SB("n", "THE MAP DIDN'T LOAD", "The map library (leaflet/) is missing from the site. Check that the leaflet folder was uploaded."); return null; }
   const map = L.map(mapEl, { zoomControl: true, worldCopyJump: true, preferCanvas: true }); ctx.map = map;
+  // the box can change size after the map is made (a window or Tools tile still opening, text wrapping, rotation): Leaflet then loads tiles only
+  // for its first size and the rest stays grey when you pan or zoom (Steven 2026-12-16, iPad drive map). Re-measure whenever the box resizes.
+  if (window.ResizeObserver) { let rz = 0; const ro = new ResizeObserver(() => { if (!document.body.contains(mapEl)) { ro.disconnect(); return; } cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { try { map.invalidateSize({ pan: false }); } catch (e) {} }); }); ro.observe(mapEl); }
   // labels that would sit on top of each other are hidden until zoomed in (first added wins: DEP/DEST, then along the route) (Steven 2026-12-11)
   { let dq = 0; const dc = () => { dq = 0; const K = []; mapEl.querySelectorAll(".leaflet-tooltip.lfl-lbl").forEach(t => { t.classList.remove("lblx"); const r = t.getBoundingClientRect(); if (!r.width) return; const hit = K.some(k => r.left < k.right + 2 && r.right > k.left - 2 && r.top < k.bottom + 1 && r.bottom > k.top - 1); if (hit) t.classList.add("lblx"); else K.push(r); }); };
     const q = () => { if (!dq) dq = requestAnimationFrame(dc); }; map.on("zoomend moveend resize layeradd layerremove overlayadd", () => { setTimeout(q, 30); setTimeout(q, 320); }); }
@@ -12383,7 +12390,7 @@ const tafDZ = d => { d = new Date(d); return d.toLocaleDateString("en-US", { tim
 const awayTxt = t => { const h = (+t - Date.now()) / 36e5; return h >= 48 ? Math.round(h / 24) + " days" : Math.round(h) + " hours"; };
 const farNote = (t, what) => tafFar(t) ? `TAFs reach only 24 to 30 hours ahead, and your ${what || "time"} (${esc(tafDZ(t))}) is ${awayTxt(t)} away. Check again after ${esc(tafDZ(+t - TAF_H * 36e5))}.` : `The TAFs don't reach your ${what || "time"} (${esc(tafDZ(t))}) yet. Check again in a few hours.`;
 const farPick = L => L.filter(a => !a.m.none && !a.m.na);
-async function falData(lid) { const A = D.apts[lid] || (window.G5W && window.G5W.apts[lid] ? worldA(lid) : null), c = aptLL(A), t0 = whenAt(lid), key = lid + "|" + Math.round(+t0 / 9e5) + "|" + PREF.altR + "|" + PREF.minRw + "|" + PCAT() + "|" + (M && M.name);
+async function falData(lid) { const A = D.apts[lid] || (window.G5W && window.G5W.apts[lid] ? worldA(lid) : null), c = aptLL(A), t0 = whenAt(lid), key = lid + "|" + Math.round(+t0 / 9e5) + "|" + PREF.altR + "|" + PREF.minRw + "|" + PREF.mil + "|" + PCAT() + "|" + (M && M.name);
   if (FALC[key]) return FALC[key];
   return (FALC[key] = (async () => { await needX(); const tas = perf().tas, C = [...around(c, +PREF.altR || 150, +PREF.minRw || 6000, [lid]), ...worldAround(c, +PREF.altR || 150, +PREF.minRw || 6000, [lid])].sort((a, b) => a.d - b.d).slice(0, 40);
     let T = {}; if (hasHelper()) T = await tafsFor(C.map(a => a.id)); else { const n = C.slice(0, 8); const r = await Promise.all(n.map(a => tafOne({ id: a.id, A: a.A }).catch(() => null))); n.forEach((a, i) => { if (r[i]) T[a.id] = r[i]; }); }
@@ -12445,8 +12452,8 @@ async function dfData(p, t) { await needX(); try { await needM(); } catch (e) {}
   // nearby fields that don't suit the jet, with the reason (only those closer than the nearest that does)
   const near0 = fit.length ? fit[0].d : R, bad = [];
   for (const [lid, A] of Object.entries(D.apts)) { const c = aptLL(A); if (!c || Math.abs(c[0] - p.c[0]) > 2) continue; const d = nmTo(p.c, c); if (d >= near0 || d > R) continue;
-    const len = Math.max(0, ...(A.r || []).map(r => r[1] || 0)); if (len < 3000 || (A.u && A.u !== "PU")) continue; if (fit.some(a => a.lid === lid)) continue;
-    const why = len < minRw ? `runway ${fmt(len)} ft, under your ${fmt(minRw)} ft` : !(X(lid).iap || []).length ? "no instrument approach" : "runway strength under your landing weight";
+    const len = Math.max(0, ...(A.r || []).map(r => r[1] || 0)); if (len < 3000 || (A.u === "PR" && !MIL_RE.test(A.n || "") && len < minRw)) continue; if (fit.some(a => a.lid === lid)) continue;
+    const why = A.u === "PR" ? privWhy(A) : len < minRw ? `runway ${fmt(len)} ft, under your ${fmt(minRw)} ft` : !(X(lid).iap || []).length ? "no instrument approach" : "runway strength under your landing weight";
     bad.push({ id: icaoOfA(A), n: A.n, d, c, why }); }
   bad.sort((a, b) => a.d - b.d);
   const ids = fit.map(a => a.id); let T = {}; if (hasHelper()) T = await tafsFor(ids); else { const n = fit.slice(0, 8), r = await Promise.all(n.map(a => tafOne({ id: a.id, A: a.A }).catch(() => null))); n.forEach((a, i) => { if (r[i]) T[a.id] = r[i]; }); }
@@ -12465,12 +12472,12 @@ function dfOrder(F) { const s = dfSort(), M = dfMust(), lim = F.lim;
   return L.sort((x, y) => f(x) - f(y)); }
 const dfWord = a => a.w && a.w.out ? "not in the TAF yet" : !a.w ? "no TAF" : a.ok == null ? "forecast only" : a.ok ? (a.wok ? "meets your lowest approach" : "meets, but a TEMPO goes below") : "below your lowest approach";
 const dfApp = n => String(n || "").replace(/\s*\((GPS|RNP)\)\s*/g, " ").replace(/\bRWY\s*/g, "").replace(/\s+/g, " ").trim();
-const dfTc = n => String(n || "").toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace(/\b(Rgnl|Intl|Muni|Fld|Co)\b/g, w => ({ Rgnl: "Regional", Intl: "International", Muni: "Municipal", Fld: "Field", Co: "County" })[w]);
+const dfTc = n => String(n || "").toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace(/\b(Afb|Aaf|Nas|Mcas|Arb|Angb|Jrb)\b/g, w => w.toUpperCase()).replace(/\b(Rgnl|Intl|Muni|Fld|Co)\b/g, w => ({ Rgnl: "Regional", Intl: "International", Muni: "Municipal", Fld: "Field", Co: "County" })[w]);
 const dfChipW = a => !a.lm && !a.world ? (a.w && !a.w.out ? `<span class="chip n">see the plate</span>` : `<span class="chip n">no TAF</span>`) : a.world ? (a.w && !a.w.out ? `<span class="chip n">forecast</span>` : `<span class="chip n">no TAF</span>`) : !a.w ? `<span class="chip n">no TAF</span>` : a.w.out ? `<span class="chip n">not in the TAF yet</span>` : `<span class="chip ${a.ok ? (a.wok ? "g" : "a") : "r"}">${a.ok ? (a.wok ? "Meets" : "Meets, TEMPO below") : "Below"}</span>`;
 const dfFit = a => { const c = (k, t) => `<span class="chip ${k}">${t}</span>`, o = [c("g", fmt(a.len) + " ft")];
   if (!a.world) o.push(c("g", "Weight OK")); if (a.lm) o.push(c(a.lm.hat <= 400 ? "g" : "b", `${esc(dfApp(a.lm.app))} · ${fmt(a.lm.hat)} ft`)); else if (a.world) o.push(c("n", "approaches: see the AIP"));
   if (a.jet != null) o.push(a.jet ? c("g", "Jet A") : c("a", "No Jet A")); if (a.twr != null) o.push(a.twr ? c("g", "Tower") : c("b", "No tower"));
-  if (a.cus != null) o.push(a.cus ? c("g", "Customs") : c("b", "No customs")); if (a.fee) o.push(c("a", "$ Fee")); if (a.ppr) o.push(c("a", "PPR"));
+  if (a.cus != null) o.push(a.cus ? c("g", "Customs") : c("b", "No customs")); if (a.fee) o.push(c("a", "$ Fee")); if (a.ppr) o.push(c("a", "PPR")); if (a.A && a.A.u === "PR") o.unshift(c("a", "Military · permission needed"));
   return o.join(" "); };
 function dfWhy(F, L) { const s = dfSort(), a = L[0]; if (!a) return "";
   const lead = s === "w" ? "Best weather" : s === "d" ? "Shortest drive" : "Best match", dt = a.v ? `${uaT(a.v.s)} drive to ${esc(F.p.n.split(",")[0])}${uaTr(a.v) ? ` leaving ${uaLv(a.v)} local` : ""}` : `${fmt(a.d)} NM away`;
@@ -12498,7 +12505,7 @@ function dfHtml() { const M = dfMust(), s = dfSort(), lim = dfLim(), W = DF.p ? 
   ${DF.p ? `<div class="dfopt"><div class="dfl dfla"><span>Landing at <span class="dflz">(${esc(dfTzL(dfTz()))})</span></span><span class="dfdt"><input type="date" class="dft dftd" value="${dp.d}" aria-label="Landing date"><input type="time" step="300" class="dft dftm" value="${dp.h}" aria-label="Landing time"></span><span class="meta dftw">${W.why === "you set" ? `<button type="button" class="dflk" data-dfauto>Back to auto</button>` : W.why === "now" ? "Set to now: change it to any date and time" : `from ${W.why}`}</span></div>${UA_TT.on ? uaBufSel("dfbuf") : ""}
     <label class="dfl"><span>Drive up to</span><select class="dflim">${DF_LIM.map(([v, t]) => `<option value="${v}"${v === lim ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <span class="dfl dfrk"><span>Rank by</span><span class="tpseg uasw dfsw" role="group" aria-label="Rank by">${[["b", "Best match"], ["w", "Weather"], ["d", "Drive time"]].map(([k, t]) => `<button type="button" data-dfs="${k}" class="${s === k ? "on" : ""}" aria-pressed="${s === k}">${t}</button>`).join("")}</span></span></div>
-  <div class="dfmust"><span class="dfmh">Must have</span>${DF_MUST.map(([k, t]) => `<button type="button" class="dfm${M.includes(k) ? " on" : ""}" data-dfm="${k}" aria-pressed="${M.includes(k)}">${M.includes(k) ? "✓ " : ""}${t}</button>`).join("")}<span class="meta">Runway length, weight bearing and an approach for your ${esc(M0name())} are always checked.</span></div>
+  <div class="dfmust"><span class="dfmh">Must have</span>${DF_MUST.map(([k, t]) => `<button type="button" class="dfm${M.includes(k) ? " on" : ""}" data-dfm="${k}" aria-pressed="${M.includes(k)}">${M.includes(k) ? "✓ " : ""}${t}</button>`).join("")}<button type="button" class="dfm${PREF.mil === "y" ? " on" : ""}" data-dfmil aria-pressed="${PREF.mil === "y"}" title="For military crews: include military bases. Also in Customize, so alternates follow it">${PREF.mil === "y" ? "✓ " : ""}Military bases OK</button><span class="meta">Runway length, weight bearing and an approach for your ${esc(M0name())} are always checked.</span></div>
   <div class="dfout"><p class="meta">Looking for airports…</p></div>` : `<p class="meta dfhelp">Type where the trip is going: a town (Vail, CO), a hotel or a street address. You'll get the nearby airports that suit your jet, the forecast when you arrive, the drive time and a drive map.</p>`}</div>`; }
 const M0name = () => (M && M.name) || "airplane";
 function dfOut(b, F) { const el = b.querySelector(".dfout"); if (!el) return; const L = dfOrder(F), hid = F.L.length - L.length, s = dfSort(), col = a => dfWx(a) === 0 ? "#2f9e64" : dfWx(a) < 1 ? "#d9a32b" : dfWx(a) >= 3 ? "#c0392b" : "#8795a3", nm = esc(F.p.n.split(",")[0]);
@@ -12544,6 +12551,7 @@ function dfWire(b) { const I = b.querySelector(".dfin"), hits = b.querySelector(
   const c = b.querySelector(".dfclr"); if (c) c.addEventListener("click", () => { set(null); const J = b.querySelector(".dfin"); if (J) J.focus(); });
   b.querySelectorAll("[data-dfs]").forEach(x => x.addEventListener("click", () => { if (x.classList.contains("on")) return; uaSet("dfSort", x.dataset.dfs); b.querySelectorAll("[data-dfs]").forEach(y => { y.classList.toggle("on", y === x); y.setAttribute("aria-pressed", y === x); }); if (DF.R) dfOut(b, DF.R); }));
   b.querySelectorAll("[data-dfm]").forEach(x => x.addEventListener("click", () => { const k = x.dataset.dfm, M0 = dfMust(), on = !M0.includes(k); uaSet("dfMust", on ? M0.concat(k) : M0.filter(y => y !== k)); x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); x.textContent = (on ? "✓ " : "") + DF_MUST.find(y => y[0] === k)[1]; if (DF.R) dfOut(b, DF.R); }));
+  const mi = b.querySelector("[data-dfmil]"); if (mi) mi.addEventListener("click", () => { PREF.mil = PREF.mil === "y" ? "n" : "y"; prefSave(); redraw(); });
   const lm = b.querySelector(".dflim"); if (lm) lm.addEventListener("change", () => { uaSet("dfLim", +lm.value); dfRun(b); });
   const td = b.querySelector(".dftd"), tm = b.querySelector(".dftm");
   const tset = () => { const t = td && tm ? dfFrom(td.value, tm.value) : null; if (t == null || t === DF.t) return; DF.t = t; const w = b.querySelector(".dftw"); if (w) w.innerHTML = `<button type="button" class="dflk" data-dfauto>Back to auto</button>`; wa(); dfRun(b); };
@@ -12789,6 +12797,7 @@ CFG_SECTIONS.push({ id: "trip", title: "Trip and planning",
       + cfgRow("Circling ceiling at least", num("cmc", PREF.cmc, CRM_DEF.c, "ft", 100))
       + cfgRow("Circling visibility at least", num("cmv", PREF.cmv, CRM_DEF.v, "SM", .5))
       + cfgRow("Takeoff alternate rule", cfgSeg("toRule", [["91", "Part 91"], ["135", "Part 135"], ["121", "Part 121"]]))
+      + cfgRow("Military airfields", cfgSeg("mil", [["n", "Hide"], ["y", "Show"]]), "Military crews: offer military bases as alternates and in the Airport finder. Joint-use fields show either way")
       + cfgRow("Alternate search distance", num("altR", PREF.altR, 150, "NM", 10))
       + cfgRow("Shortest runway for alternates", num("minRw", PREF.minRw, 6000, "ft", 100))
       + cfgRow("Diversion airports within", num("divW", PREF.divW, 50, "NM", 5), "of the route")
@@ -15404,7 +15413,7 @@ window.rpOptOpen = rpOptOpen;
 // ---- Aircraft profiles (Steven approved A1 + N-number, B1, C1, 2026-12-10) ----
 // A profile holds the airplane settings (type, kind, equipment, category, limits, planning) and the NOTAM filter. The active one is copied into PREF and
 // localStorage "ntmFilt" so every existing check keeps working; older keys are read and migrated, never cleared. Saved in "acProfiles" {cur, L:[...]}.
-const PROF_KEYS = ["ac", "cat", "catHand", "catEst", "catWhy", "xw", "tw", "rwmin", "vref", "tas", "spdM", "mach", "mcl", "cias", "dias", "burn", "oei", "tkCap", "tkPen", "toRule", "altR", "minRw", "divW", "divRw", "roc", "csp", "dsc", "dsp", "rtp", "txo", "txi", "fr", "kind", "eq", "mtow", "span", "seats", "acdm", "tasEstV", "tasEst", "aeg", "oeg", "gar", "malo", "cmc", "cmv", "oeiFl", "oeb", "dpt", "dpb", "dvLim", "dvLimC", "dvWnd", "dvApp", "dvArf", "dvOpn", "dvWx", "oaNat", "oaPac"];
+const PROF_KEYS = ["ac", "cat", "catHand", "catEst", "catWhy", "xw", "tw", "rwmin", "vref", "tas", "spdM", "mach", "mcl", "cias", "dias", "burn", "oei", "tkCap", "tkPen", "toRule", "mil", "altR", "minRw", "divW", "divRw", "roc", "csp", "dsc", "dsp", "rtp", "txo", "txi", "fr", "kind", "eq", "mtow", "span", "seats", "acdm", "tasEstV", "tasEst", "aeg", "oeg", "gar", "malo", "cmc", "cmv", "oeiFl", "oeb", "dpt", "dpb", "dvLim", "dvLimC", "dvWnd", "dvApp", "dvArf", "dvOpn", "dvWx", "oaNat", "oaPac"];
 const PROF_EQ = [["rnav", "RNAV 1 / RNP 1 (GPS)", "RNAV SIDs, STARs and approaches"], ["rf", "RF legs", "Radius-to-fix turns on RNAV procedures"], ["rnpar", "RNP AR", "Needs an authorization"], ["cat2", "ILS CAT II"], ["cat3", "ILS CAT III"], ["efvs", "EFVS"], ["gls", "GLS"], ["vor", "VOR, NDB and TACAN approaches"]];
 const PROF_KIND = [["jet", "Jet"], ["tp", "Turboprop"], ["pi", "Piston"]];
 const profLS = () => { try { const v = JSON.parse(localStorage.getItem("acProfiles") || "null"); return v && Array.isArray(v.L) && v.L.length ? v : null; } catch (e) { return null; } };
