@@ -452,6 +452,8 @@ html body #checks .ckb.rgb.rgnd[aria-expanded="false"]::after{content:"";positio
 .brst{font-size:0.65625rem;font-weight:800;letter-spacing:.04em;border-radius:6px;padding:3px 5px;text-align:center;line-height:1.25;background:#12366b;color:#fff;border:1px solid #12366b}
 .brl.cyc .brst{background:#fff4cc;color:#5c4300;border-color:#c99a00}.brl.cmp .brst{background:#e3f2ef;color:#0e5a4e;border-color:#8cc7bc}.brl.prof .brst{background:#fde7e7;color:#8e1b1b;border-color:#e39a9a}.brl.ref .brst{background:#edebf7;color:#3b2f7a;border-color:#b9b1e3}.brl.nc .brst{background:#fff;color:#444;border:1px dashed #8a8a8a}.brl.tip .brst{background:#fbf3e4;color:#6b4700;border-color:#e4cfa3}
 .brb>.brt,.brb>.brsr{grid-row:1/3}.brb>.xtab{grid-column:1;grid-row:2;justify-self:center;align-self:start;margin:0!important}
+.brpre{white-space:pre-line}
+.anxw .anxt{display:none!important}
 .brt{font-size:0.9375rem;line-height:1.42;color:#14202e;overflow-wrap:anywhere}.brsr{font-size:0.75rem;line-height:1.3;color:#4a5868;text-align:right}
 .brqw{overflow:hidden;transition:height .22s cubic-bezier(.2,.7,.3,1)}.brq{margin:0 10px 8px 152px;padding:8px 10px;background:#f3f6fa;border-radius:8px;font-size:0.84375rem;line-height:1.5;color:#2a3746;display:flex;flex-direction:column;gap:4px}.brq a{font-weight:700;color:#0b4fa8}
 @media (max-width:640px){.brb{grid-template-columns:1fr auto}.brb>.brst{grid-column:1;grid-row:1;justify-self:start;align-self:center}.brb>.brsr{grid-column:2;grid-row:1}.brb>.brt{grid-column:1/-1;grid-row:2}.brb>.xtab{grid-column:1;grid-row:1;justify-self:end;align-self:center}.brq{margin-left:10px}}
@@ -12641,7 +12643,7 @@ function anEnsure() {
   return o; }
 async function anOpen(lid0, tab0) {
   const cur = lidOf(apt.value.trim().toUpperCase()), lid = typeof lid0 === "string" ? lid0 : cur, A = lid && D.apts[lid]; if (!A) { const n = document.getElementById("aptnote"); if (n) n.textContent = "Type a U.S. airport first, then open the analysis."; return; }
-  anEnsure(); const o = document.getElementById("anx"); document.body.classList.remove("anxtrip"); o.querySelector(".anxh b").textContent = "AIRPORT ANALYSIS";
+  anEnsure(); const o = document.getElementById("anx"); document.body.classList.remove("anxtrip"); o.querySelector(".anxh b").textContent = "AIRPORT ANALYSIS"; o.classList.remove("anxw");
   o.hidden = false; document.body.classList.add("anxon"); AN.tab = tab0 || "sum";
   if (AN.lid !== lid || !AN.R || Date.now() - AN.R.made > 10 * 6e4) { AN.R = null; AN.lid = lid; anDraw(); try { AN.R = lid === cur ? await anBuild(A, lid) : await anVerdictR(lid); } catch (e) { AN.R = null; document.getElementById("anxb").innerHTML = SB("n", "ANALYSIS DIDN'T LOAD", "Try again in a moment."); return; } }
   anDraw(); }
@@ -12735,6 +12737,50 @@ function brBuild(A, lid) { brLid = String(lid || "").toUpperCase();
   const cnt = {}; L.forEach(l => { cnt[l.st] = (cnt[l.st] || 0) + 1; });
   return { A, lid, secs, kb, n: L.length, cnt, rm: rmk.length, made: Date.now() }; }
 async function brGet(A, lid) { await needX(lid); try { await needR(lid); } catch (e) {} try { await rfCnt(); NTC = null; } catch (e) {} try { await needS(lid); } catch (e) {} return brBuild(A, lid); }
+// ---- World airports: French eAIP lines (SIA, Licence Ouverte, layers job each AIRAC) + OurAirports reference data ----
+const BRW = { ix: null, ad: {} };
+const BR_FRC = new Set(["FR", "PF", "NC", "GP", "MQ", "GF", "RE", "YT", "PM", "BL", "MF", "WF"]);
+const brEix = () => BRW.ix || (BRW.ix = fetch(`${WXG_URL}/eaip/eaip.json`).then(r => r.ok ? r.json() : null).catch(() => { BRW.ix = null; return null; }));
+const brEad = icao => BRW.ad[icao] || (BRW.ad[icao] = fetch(`${WXG_URL}/eaip/ad/${icao}.json`).then(r => r.ok ? r.json() : null).catch(() => { delete BRW.ad[icao]; return null; }));
+const BR_EX = { "2.3": "ngt", "2.4": "ops", "2.6": "ops", "2.9": "rw", "2.12": "rw", "2.13": "rw", "2.14": "rw", "2.20": "loc", "2.21": "loc", "2.22": "apc", "2.23": "haz" };
+async function brWorld(icao) {
+  const G = window.G5W && G5W.apts[icao]; if (!G) return null;
+  const L = [], add = (sec, l) => L.push({ sec, w: 0, ...l }), fmt = n => Math.round(n).toLocaleString("en-US");
+  const ourU = `https://ourairports.com/airports/${encodeURIComponent(icao)}/`, ref = { st: "ref", src: "OurAirports (public domain)", d: "reference, not official", u: ourU };
+  let E = null, ix = null;
+  if (BR_FRC.has(G.s)) { ix = await brEix(); if (ix && ix.apts && ix.apts[icao]) E = await brEad(icao); }
+  if (E && E.s) {
+    const d = brDate(E.airac + "T00:00Z"), sp = typeof ntmSpan === "function" ? ntmSpan() : null, ac = typeof M !== "undefined" && M && (M.name || M.full) || "";
+    const KW = /\bPPR\b|PROHIBITED|NOT AUTHORI[SZ]ED|FORBIDDEN|RESERVED|CLOSED|CLSD|CUSTOMS|WINGSPAN|MTOW|CURFEW|SLOT/, HARD = /PROHIBITED|NOT AUTHORI|FORBIDDEN|CLOSED|CLSD|RESERVED/;
+    const pieces = r => { const out = []; r.split("\n").forEach(x => { if (/^\d+(\.\d+)+\s/.test(x) || !out.length) out.push([x]); else out[out.length - 1].push(x); }); return out.filter(g => g.length > 1 || !/^\d+(\.\d+)+\s+[^a-z]*$/.test(g[0])).map(g => g.join("\n")); };
+    E.s.forEach(([num, title, rows]) => { const sec = BR_EX[num]; if (!sec) return; let hdr = ""; const tab = /^2\.1[234]$|^2\.9$/.test(num);
+      rows.forEach(r0 => {
+        if (/\|/.test(r0) && /^(RWY|Rwy|Designation|Désignation)\b/.test(r0)) { hdr = r0; return; }
+        if (/^[\d |]+$/.test(r0) || /^Spacing:/.test(r0)) return;
+        (/^2\.2[0-3]$/.test(num) ? pieces(r0) : [r0]).forEach(r => {
+        let t = r, m = /^(\d{2}[LRC]?)\s*\|\s*([\s\S]*)$/.exec(r);
+        if (m) { const H = hdr.split(/\s*\|\s*/), V = r.split(/\s*\|\s*/); t = num === "2.13" && H.length >= 5 ? `Rwy ${m[1]}: ` + V.slice(1).map((v, i) => (H[i + 1] && i < 4 ? H[i + 1] + " " : "") + v).join(" · ") : `Rwy ${m[1]}: ${m[2].replace(/\s*\|\s*/g, " · ")}`; }
+        const U = r.toUpperCase(), hit = !tab && KW.test(U), sent = hit ? (r.split("\n").filter((x, i) => !(i === 0 && /^\d+(\.\d+)+\s/.test(x))).join(" ").split(/(?<=\.)\s+/).find(x => KW.test(x.toUpperCase())) || r) : "";
+        const short = t.length > 420 ? t.slice(0, 400).replace(/\s+\S*$/, "") + " …" : t;
+        add(sec, { st: "off", t: `${title}${/^\d+\.\d/.test(short) ? " " : ": "}${short}`, q: (hdr && tab ? hdr + "\n" : "") + r, src: `SIA eAIP AD ${num}`, d: `AIRAC ${d}`, u: E.u, w: hit ? (HARD.test(U) ? 50 : 38) : 0, kb: hit ? anCut(sent, 110) : "", pre: 1 });
+        const ws = /wingspan[^.\n]{0,40}?(?:<|>=?|≥|less than|smaller than|greater than|more than|max(?:imum)?|up to|limited to)\s*(\d{2}(?:[.,]\d+)?)\s*m\b/i.exec(r);
+        if (ws && sp) { const lim = +ws[1].replace(",", "."); if (sp > lim * 3.28084) add(sec === "loc" ? "rw" : sec, { st: "prof", t: `Your ${ac || "airplane"}: ${sp} ft (${(sp / 3.28084).toFixed(1)} m) wingspan is over a ${lim} m wingspan limit in AD ${num}. Read the source for what it covers.`, q: r, src: "Your aircraft profile", d: "today", u: E.u, w: 100, kb: `Wingspan ${lim} m limit in AD ${num}: your ${ac || "airplane"} is over it`, pre: 1 }); } }); }); });
+  }
+  if (G.e != null) add("ter", { ...ref, t: `Field elevation ${fmt(G.e)} ft.` });
+  (G.r || []).forEach(r => add("rw", { ...ref, t: `${r[0]}: ${fmt(r[1])}${r[2] ? " × " + fmt(r[2]) : ""} ft${r[3] ? ", " + r[3].toLowerCase() : ""}${r[4] ? ", lighted" : ""}.` }));
+  if (!E) add("ops", { st: "nc", t: BR_FRC.has(G.s) ? (ix ? "Not in the French eAIP aerodrome list this cycle. Check the official AIP." : "French eAIP lines didn't load. Check the official AIP.") : `Official aerodrome data for this country isn't read here yet. Check its AIP (AD 2 ${icao}) before flight.`, src: "Not checked", d: "", u: E ? E.u : "", w: 0 });
+  const secs = BR_SECS.map(([k, n]) => ({ k, n, L: L.filter(l => l.sec === k).sort((a, b) => (b.st === "prof") - (a.st === "prof") || (a.st === "ref") - (b.st === "ref") || b.w - a.w) })).filter(s => s.L.length);
+  const kb = L.filter(l => l.w >= 35).sort((a, b) => b.w - a.w).slice(0, 3).map(l => l.kb || anCut(l.t.replace(/\n/g, " "), 110));
+  const cnt = {}; L.forEach(l => { cnt[l.st] = (cnt[l.st] || 0) + 1; });
+  return { world: 1, icao, name: G.n, secs, kb, n: L.length, cnt, rm: 1, made: Date.now(),
+    cap: E ? `Official lines are the English text of the French eAIP (SIA, AIRAC ${brDate(E.airac + "T00:00Z")}, Licence Ouverte), copied word for word. Reference lines come from OurAirports and are not official. Nothing here is written from memory. Confirm with the current AIP, charts and NOTAMs before flight.` : "Reference lines come from OurAirports and are not official. Nothing here is written from memory. Confirm with the official AIP, charts and NOTAMs before flight." }; }
+window.brWorld = brWorld;
+// world airports have no Airport Analysis: the brief opens in the same window on its own
+async function brOpenWorld(icao) { anEnsure(); const o = document.getElementById("anx"), G = window.G5W && G5W.apts[icao]; if (!G) return;
+  document.body.classList.remove("anxtrip"); o.querySelector(".anxh b").textContent = "PILOT BRIEF"; o.classList.add("anxw"); o.hidden = false; document.body.classList.add("anxon"); AN.lid = null; AN.R = null;
+  const b = document.getElementById("anxb"), head = `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(G.n || icao)} <small class="meta">${esc(icao)}</small></h2><p class="meta">${esc([G.c, G.s].filter(Boolean).join(", "))} · Written ${new Date().toUTCString().slice(0, 22)} UTC</p>`;
+  b.innerHTML = head + brHtml(null); let B = null; try { B = await brWorld(icao); } catch (e) {} if (o.hidden) return; b.innerHTML = head + (B ? brHtml(B) : `<p class="meta">The brief didn't load. Try again in a minute.</p>`); }
+window.brOpenWorld = brOpenWorld;
 const BR_NM = { off: "official", cyc: "official, check cycle", cmp: "computed", prof: "your aircraft", ref: "reference data", nc: "not checked", tip: "pilot tips" };
 function brHtml(B) {
   if (!B) return `<p class="meta">Writing the brief…</p>`;
@@ -12743,9 +12789,9 @@ function brHtml(B) {
   return `<div class="brf"><div class="brhd"><span>SOURCED PILOT BRIEF</span><small>Tap a line for the source's own words</small><div class="brtl">${esc(tally)}${B.rm ? "" : " · Chart Supplement remarks load after the next data update"}</div></div>`
     + (B.kb.length ? `<div class="brkb"><div class="brk">KNOW BEFORE YOU GO</div><div class="brkr">${B.kb.map(t => `<div>${esc(t)}</div>`).join("")}</div></div>` : "")
     + B.secs.map(s => `<section class="brs"><h4>${esc(s.n)}</h4>${s.L.map(l => { const id = "brq" + (i++);
-      return `<div class="brl ${l.st}"><button type="button" class="brb" aria-expanded="false" aria-controls="${id}" data-brq="${id}"><span class="brst">${BR_ST[l.st]}</span><span class="brt">${esc(l.t)}</span><span class="brsr">${esc(l.src)}<br>${esc(l.d)}</span></button>`
-        + `<div class="brqw" id="${id}" hidden><div class="brq"><span>${l.raw && typeof ntTap === "function" ? "“" + ntTap(l.raw) + "”" : esc(l.q)}</span>${l.u ? `<a href="${esc(l.u)}" target="_blank" rel="noopener">Open the source ›</a>` : ""}</div></div></div>`; }).join("")}</section>`).join("")
-    + `<div class="cap">Copied or computed from official FAA data for the cycle shown on each line. Nothing here is written from memory. Confirm with the Chart Supplement, the plates and NOTAMs before flight.</div></div>`; }
+      return `<div class="brl ${l.st}"><button type="button" class="brb" aria-expanded="false" aria-controls="${id}" data-brq="${id}"><span class="brst">${BR_ST[l.st]}</span><span class="brt${l.pre ? " brpre" : ""}">${esc(l.t)}</span><span class="brsr">${esc(l.src)}<br>${esc(l.d)}</span></button>`
+        + `<div class="brqw" id="${id}" hidden><div class="brq"><span${l.pre ? ' class="brpre"' : ""}>${l.raw && typeof ntTap === "function" ? "“" + ntTap(l.raw) + "”" : esc(l.q)}</span>${l.u ? `<a href="${esc(l.u)}" target="_blank" rel="noopener">Open the source ›</a>` : ""}</div></div></div>`; }).join("")}</section>`).join("")
+    + `<div class="cap">${esc(B.cap || "Copied or computed from official FAA data for the cycle shown on each line. Nothing here is written from memory. Confirm with the Chart Supplement, the plates and NOTAMs before flight.")}</div></div>`; }
 // smooth open/close of one line's source text (Steven 2026-12-11: no jumps)
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".brb[data-brq]"); if (!b) return; e.preventDefault(); const w = document.getElementById(b.dataset.brq); if (!w) return;
   const open = b.getAttribute("aria-expanded") !== "true"; b.setAttribute("aria-expanded", String(open));
@@ -13651,6 +13697,10 @@ function rwpNtm(A, Z) { if (A.world) return "";
     metGet(A).then(M0 => { g = M0 && M0.now ? M0.now.g : null; st = M0 ? M0.st : ""; draw(); }).catch(() => { g = null; draw(); });
     if (!A.world) needX(lid).then(() => { draw(); if ((X(lid).iap || []).length) return needM(lid).then(draw); }).catch(() => {}); };
   // P2 (sourced pilot brief, Steven 2026-12-16): one line, "Brief: N things to know", and a red line when your airplane is over a published limit
+  const popBrW = (icao, el) => { if (!el || !window.brWorld) return; el.hidden = false; el.innerHTML = `<div class="apmr"><span class="tx"><small>Writing the brief…</small></span></div>`;
+    window.brWorld(icao).then(B => { if (!el.isConnected) return; if (!B || !B.n) { el.innerHTML = ""; el.hidden = true; return; } const pr = B.secs.flatMap(s => s.L).filter(l => l.st === "prof"), n = B.kb.length, fr = (B.cnt.off || 0) > 0;
+      el.innerHTML = `<button type="button" class="apmr apbrb" role="menuitem" data-apm="brfw"><span class="ii"><svg class="apmi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg></span><span class="tx"><b>${n ? `Brief: ${n} thing${n > 1 ? "s" : ""} to know` : "Brief"}</b><small>${B.n} sourced lines · ${fr ? "French eAIP (SIA) with dates" : "reference data, official AIP not read"}</small></span><span class="chev">›</span></button>`
+        + pr.map(l => `<button type="button" class="apbrp" role="menuitem" data-apm="brfw">${esc(l.t)}</button>`).join(""); }).catch(() => { el.hidden = true; }); };
   const popBr = (A, lid, el) => { if (!el || !window.brGet) return; window.brGet(A, lid).then(B => { if (!el.isConnected || !B || !B.n) return; const pr = B.secs.flatMap(s => s.L).filter(l => l.st === "prof"), n = B.kb.length;
     el.innerHTML = `<button type="button" class="apmr apbrb" role="menuitem" data-apm="brf"><span class="ii"><svg class="apmi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg></span><span class="tx"><b>${n ? `Brief: ${n} thing${n > 1 ? "s" : ""} to know` : "Brief"}</b><small>${B.n} sourced lines · FAA data with dates</small></span><span class="chev">›</span></button>`
       + pr.map(l => `<button type="button" class="apbrp" role="menuitem" data-apm="brf">${esc(l.t)}</button>`).join("") + '<div class="apms"></div>';
@@ -13662,10 +13712,16 @@ function rwpNtm(A, Z) { if (A.world) return "";
   const dotOf = b => { const i = b && b.querySelector("i"); return i && /\b(r|a|g)\b/.test(i.className) ? i.className.match(/\b(r|a|g)\b/)[1] : ""; };
   const sync = () => document.querySelectorAll("#tpw .tpob").forEach(o => { const l = o.parentElement; let x = l.querySelector(":scope>.apx");
     if (!x) { x = document.createElement("button"); x.type = "button"; x.className = "apx"; x.setAttribute("aria-haspopup", "menu"); x.setAttribute("aria-expanded", "false"); x.innerHTML = `<span class="k">${CV}<i></i></span>`; l.querySelector(":scope>input").after(x); }
-    const ok = !o.hidden, d = ok ? dotOf(o.querySelector(".anb")) : ""; x.disabled = !ok; x.querySelector("i").className = d ? "bd " + d : "";
+    const ok = !o.hidden || !!(window.G5W && G5W.apts[(TR[o.dataset.ob] || "").trim().toUpperCase()]), d = ok && !o.hidden ? dotOf(o.querySelector(".anb")) : ""; x.disabled = !ok; x.querySelector("i").className = d ? "bd " + d : "";
     x.setAttribute("aria-label", ok ? `Actions for ${TR[o.dataset.ob] || "this airport"}${d ? " · " + VS[d] : ""}` : "Type an airport first");
     if (!ok && cur === x) close(); });
-  const open = x => { const l = x.parentElement, o = l.querySelector(":scope>.tpob"), k = o.dataset.ob, lid = lidOf(TR[k] || ""), A = D.apts[lid]; if (!A) return;
+  const open = x => { const l = x.parentElement, o = l.querySelector(":scope>.tpob"), k = o.dataset.ob, lid = lidOf(TR[k] || ""), A = D.apts[lid];
+    if (!A) { const wi = (TR[k] || "").trim().toUpperCase(), W = window.G5W && G5W.apts[wi]; if (!W) return; // world airport: header + sourced brief line only
+      menu.innerHTML = `<div class="apmh"><b>${esc(wi)}</b><span>${esc(W.n || "")}</span></div><div class="apbrf" hidden></div>`; popBrW(wi, menu.querySelector(".apbrf"));
+      menu.hidden = false; const r = x.getBoundingClientRect(), w = Math.min(400, innerWidth - 16); menu.style.width = w + "px";
+      const left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w + 14)); menu.style.left = (left + scrollX) + "px"; menu.style.top = (l.querySelector(":scope>input").getBoundingClientRect().bottom + scrollY + 10) + "px";
+      menu.style.setProperty("--ax", (r.left + r.width / 2 - left) + "px"); menu.dataset.k = k;
+      cur = x; x.classList.add("on"); x.setAttribute("aria-expanded", "true"); requestAnimationFrame(() => menu.classList.add("on")); return; }
     const ms = l.querySelector(":scope>.msab"), an = o.querySelector(".anb"), alt = o.querySelector(".obalt"), ak = alt ? alt.dataset.obk : "m", ad = dotOf(alt), av = dotOf(an);
     const msaV = ms && !ms.hidden ? (ms.textContent || "").replace(/[^\d,]/g, "") : "";
     const row = (id, ii, t, sub, extra) => `<button type="button" class="apmr" role="menuitem" data-apm="${id}"><span class="ii">${ii}</span><span class="tx"><b>${t}</b><small>${sub}</small></span>${extra || '<span class="chev">›</span>'}</button>`;
@@ -13686,6 +13742,7 @@ function rwpNtm(A, Z) { if (A.world) return "";
     const r = e.target.closest && e.target.closest("#apm [data-apm]");
     if (r) { e.preventDefault(); e.stopPropagation(); const k = menu.dataset.k, l = document.querySelector(`#tpw .tpob[data-ob="${k}"]`).parentElement, id = r.dataset.apm; close();
       if (id === "dg") { const lid = lidOf(TR[k] || ""); if (lid) dgmPop(lid, window.tripDgList ? window.tripDgList() : null); return; }
+      if (id === "brfw") { if (window.brOpenWorld) window.brOpenWorld((TR[k] || "").trim().toUpperCase()); return; }
       if (id === "brf") { const lid = lidOf(TR[k] || ""); if (lid && window.anOpenFor) window.anOpenFor(lid, "brief"); return; }
       if (id === "sun") { const tb = document.querySelector(`#tp-tabs [data-t="${k}"]`), sw = tb && !tb.classList.contains("on"); if (sw) tb.click(); setTimeout(() => tjGo("sr"), sw ? 450 : 0); return; }
       const t = id === "msa" ? l.querySelector(":scope>.msab") : id === "an" ? l.querySelector(".anb") : id === "sn" ? l.querySelector(".obsn") : l.querySelector(".obalt"); if (t) t.click(); return; }
