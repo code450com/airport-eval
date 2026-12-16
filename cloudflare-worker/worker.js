@@ -339,7 +339,10 @@ async function pushSend(env, sub, msg) {
   return r.status; }
 const subId = async ep => [...new Uint8Array(await crypto.subtle.digest("SHA-256", te(ep)))].slice(0, 12).map(b => b.toString(16).padStart(2, "0")).join("");
 const okSub = s => s && typeof s.endpoint === "string" && /^https:\/\//.test(s.endpoint) && s.endpoint.length < 1000 && s.keys && typeof s.keys.p256dh === "string" && typeof s.keys.auth === "string";
-const cleanTrips = T => (Array.isArray(T) ? T : []).slice(0, 12).map(t => ({ k: String(t.k || "").slice(0, 40), label: String(t.label || "").slice(0, 40), url: /^https:\/\/code450com\.github\.io\//.test(t.url || "") ? String(t.url).slice(0, 300) : "https://code450com.github.io/airport-eval/", sum: String(t.sum || "").slice(0, 120), slots: (Array.isArray(t.slots) ? t.slots : []).slice(0, 6).map(s => ({ n: String(s.n || "").slice(0, 30), at: +s.at || 0 })).filter(s => s.at) })).filter(t => t.k && t.slots.length);
+const cleanTrips = T => (Array.isArray(T) ? T : []).slice(0, 12).map(t => ({ k: String(t.k || "").slice(0, 40), label: String(t.label || "").slice(0, 40), url: /^https:\/\/code450com\.github\.io\//.test(t.url || "") ? String(t.url).slice(0, 300) : "https://code450com.github.io/airport-eval/", sum: String(t.sum || "").slice(0, 120), slots: (Array.isArray(t.slots) ? t.slots : []).slice(0, 6).map(s => ({ n: String(s.n || "").slice(0, 30), at: +s.at || 0 })).filter(s => s.at), g: swxGeo(t.g) })).filter(t => t.k && (t.slots.length || t.g));
+// space weather (2026-12-16): a trip's ends, times and level, for SPACE WX alerts
+const swxGeo = g => { if (!g || !Array.isArray(g.d) || !Array.isArray(g.a)) return undefined; const n = v => +v, ok = p => p.length === 2 && p.every(v => isFinite(+v)) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
+  if (!ok(g.d) || !ok(g.a) || !(+g.t1 > +g.t0)) return undefined; return { d: g.d.map(n), a: g.a.map(n), t0: +g.t0, t1: +g.t1, fl: Math.max(50, Math.min(510, +g.fl || 410)) }; };
 async function pushRoute(path, request, env) {
   if (!env.PUSH) return { notConfigured: true };
   if (path === "/push/key") return { key: (await vapidKeys(env)).pub };
@@ -372,11 +375,60 @@ async function pushCron(env) {
         try { const st = await pushSend(env, S.sub, { title: `${t.label} · ${s.n} briefing`, body: `Ready to write with fresh data.${t.sum ? " Last briefing: " + t.sum : ""} Tap to open.`, tag: t.k, url: t.url }); if (st === 404 || st === 410) gone = true; } catch (e) {} }
       if (!gone && S.wl && S.wl.L && S.wl.L.length && now - (S.wlAt || 0) >= 55 * 6e4) { try { const A = await wlxCheck(env, S, budget); if (A) { S.wlAt = now; ch = true;
           for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } } catch (e) { S.wlAt = now - 45 * 6e4; ch = true; } }
+      if (!gone && (S.trips || []).some(t => t.g && t.g.t1 > now) && now - (S.swAt || 0) >= 14 * 6e4) { S.swAt = now; ch = true; try { const A = await swxCheck(S, now);
+          for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } catch (e) {} }
       if (gone) { await env.PUSH.delete(k.name); continue; }
-      const keep = (S.trips || []).filter(t => t.slots.some(s => s.at > now - 2 * 864e5)); if (keep.length !== (S.trips || []).length) { S.trips = keep; ch = true; }
+      const keep = (S.trips || []).filter(t => t.slots.some(s => s.at > now - 2 * 864e5) || (t.g && t.g.t1 > now - 864e5)); if (keep.length !== (S.trips || []).length) { S.trips = keep; ch = true; }
       Object.keys(S.sent).forEach(x => { if (S.sent[x] < now - 3 * 864e5) { delete S.sent[x]; ch = true; } });
       if (ch) await env.PUSH.put(k.name, JSON.stringify(S), { expirationTtl: 60 * 864e2 }); } }
   while (cursor); }
+
+// ===== Space weather alerts (W1, 2026-12-16) =====
+// Every ~15 min per phone: each saved trip (with its ends, times and level) is checked against the ICAO space weather advisories
+// (HF COM, GNSS, RADIATION) and NOAA's S scale from the layers job (swx.json). One alert when the trip is first touched, one when it clears.
+// The dose comes from the CARI-7 table (cari-dose.json) along a great circle at the trip's level. State per trip in S.swx.
+const SWX_W = { at: 0, j: null, cat: 0, c: null };
+async function swxData() { if (Date.now() - SWX_W.at > 10 * 6e4) { SWX_W.at = Date.now(); try { const r = await fetch("https://code450com.github.io/airport-eval-layers/swx.json", { cf: { cacheTtl: 300 } }); SWX_W.j = r.ok ? await r.json() : SWX_W.j; } catch (e) {} }
+  if (Date.now() - SWX_W.cat > 6 * 36e5) { SWX_W.cat = Date.now(); try { const r = await fetch("https://code450com.github.io/airport-eval-layers/cari-dose.json", { cf: { cacheTtl: 3600 } }); SWX_W.c = r.ok ? await r.json() : SWX_W.c; } catch (e) {} }
+  return { J: SWX_W.j, T: SWX_W.c }; }
+const SWX_BAND = { HNH: [60, 90], MNH: [30, 60], EQN: [0, 30], EQS: [-30, 0], MSH: [-60, -30], HSH: [-90, -60] }, SWX_R = Math.PI / 180;
+function swxDz(dz, now) { const m = /^(\d{2})\/(\d{2})(\d{2})Z$/.exec(dz || ""); if (!m) return null; const n = new Date(now); let t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), +m[1], +m[2], +m[3]);
+  if (t > now + 15 * 864e5) t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - 1, +m[1], +m[2], +m[3]); else if (t < now - 15 * 864e5) t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, +m[1], +m[2], +m[3]); return t; }
+function swxSun(la, lo, t) { const d = new Date(t), n = (t - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5, g = 2 * Math.PI / 365 * n, dec = .006918 - .399912 * Math.cos(g) + .070257 * Math.sin(g) - .006758 * Math.cos(2 * g) + .000907 * Math.sin(2 * g),
+    eq = 229.18 * (.000075 + .001868 * Math.cos(g) - .032077 * Math.sin(g) - .014615 * Math.cos(2 * g) - .040849 * Math.sin(2 * g)), ha = ((d.getUTCHours() * 60 + d.getUTCMinutes() + eq + 4 * lo) / 4 - 180) * SWX_R;
+  return Math.sin(la * SWX_R) * Math.sin(dec) + Math.cos(la * SWX_R) * Math.cos(dec) * Math.cos(ha) > -0.1; }
+function swxIn(x, la, lo, t, ft) { if (!x || x.none) return false; if (x.flLo != null && ft < x.flLo * 100) return false; if (x.flHi != null && ft > x.flHi * 100) return false;
+  if (x.poly && x.poly.length > 2) { if (!wlxPip([x.poly.map(p => [p[1], p[0]])], la, lo)) return false; }
+  else if (x.bands && x.bands.length) { if (!x.bands.some(b => SWX_BAND[b] && la >= SWX_BAND[b][0] && la <= SWX_BAND[b][1])) return false;
+    if (x.lon) { const [w, e] = x.lon; if (!(Math.abs(w - e) >= 359 || (w <= e ? lo >= w && lo <= e : lo >= w || lo <= e))) return false; } }
+  else if (!x.day) return false;
+  return !x.day || swxSun(la, lo, t); }
+function swxGc(a, b, f) { const [p1, l1, p2, l2] = [a[0], a[1], b[0], b[1]].map(v => v * SWX_R), d = 2 * Math.asin(Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin((l2 - l1) / 2) ** 2)); if (d < 1e-9) return a;
+  const A = Math.sin((1 - f) * d) / Math.sin(d), B = Math.sin(f * d) / Math.sin(d), x = A * Math.cos(p1) * Math.cos(l1) + B * Math.cos(p2) * Math.cos(l2), y = A * Math.cos(p1) * Math.sin(l1) + B * Math.cos(p2) * Math.sin(l2), z = A * Math.sin(p1) + B * Math.sin(p2);
+  return [Math.atan2(z, Math.sqrt(x * x + y * y)) / SWX_R, Math.atan2(y, x) / SWX_R]; }
+const swxMlat = (la, lo) => Math.asin(Math.sin(la * SWX_R) * Math.sin(80.8 * SWX_R) + Math.cos(la * SWX_R) * Math.cos(80.8 * SWX_R) * Math.cos((lo + 72.7) * SWX_R)) / SWX_R;
+function swxRate(T, la, lo, ft) { if (!T || !T.v) { const rc = 14.9 * Math.cos(swxMlat(la, lo) * SWX_R) ** 4, p = ft < 36089 ? 1013.25 * Math.pow(1 - 6.8756e-6 * ft, 5.2559) : 226.32 * Math.exp(-(ft - 36089) / 20806); return 7.2 * Math.exp((221 - p * 1.0197) / 180) * (.25 + .75 / (1 + (rc / 4) ** 2)); }
+  const [la0, dla, nla] = T.lat, [lo0, dlo, nlo] = T.lon, F = T.fl, fl = Math.max(0, ft / 100); let k = 0; while (k < F.length - 2 && fl > F[k + 1]) k++;
+  const fk = Math.min(1.3, Math.max(0, (fl - F[k]) / (F[k + 1] - F[k]))), y = Math.min(nla - 1.0001, Math.max(0, (la - la0) / dla)), i = Math.floor(y), fy = y - i; let x = ((lo - lo0) / dlo) % nlo; if (x < 0) x += nlo; const j = Math.floor(x), fx = x - j, j2 = (j + 1) % nlo;
+  const g = (f, ii, jj) => T.v[(f * nla + ii) * nlo + jj], bil = f => (g(f, i, j) * (1 - fx) + g(f, i, j2) * fx) * (1 - fy) + (g(f, i + 1, j) * (1 - fx) + g(f, i + 1, j2) * fx) * fy, a = Math.max(1, bil(k)), b = Math.max(1, bil(k + 1));
+  return Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * fk) / 1000; }
+const swxZ = t => { const d = new Date(t); return String(d.getUTCHours()).padStart(2, "0") + String(d.getUTCMinutes()).padStart(2, "0") + "Z"; };
+function swxTrip(g, J, T, now) { const A = ((J && J.adv && J.adv.list) || []).map(a => ({ ...a, at: (a.at || []).map(x => ({ ...x, t: swxDz(x.dz, now) })) })), S0 = +((((J || {}).scales || {})["0"] || {}).S || {}).n || 0;
+  const n = 30, h = (g.t1 - g.t0) / 36e5, cr = g.fl * 100, tc = Math.min(h * .45, cr / 2500 / 60), td = Math.min(h * .45, cr / 2200 / 60), out = { hf: [], rad: [], gps: [], dose: 0 }; let last = null;
+  for (let i = 0; i <= n; i++) { const hh = i * h / n, p = swxGc(g.d, g.a, i / n), t = g.t0 + hh * 36e5, ft = hh < tc ? cr * hh / tc : hh > h - td ? cr * (h - hh) / td : cr, r = swxRate(T, p[0], p[1], ft); let rv = 0;
+    A.forEach(a => { let best = null, bd = 3.01 * 36e5; a.at.forEach(x => { if (x.t && Math.abs(t - x.t) < bd) { bd = Math.abs(t - x.t); best = x; } }); if (!best || !swxIn(best, p[0], p[1], t, ft)) return; const lv = a.sev === "SEV" ? 3 : 2, k = /HF/.test(a.kind) ? "hf" : /GNSS/.test(a.kind) ? "gps" : /RADIATION/.test(a.kind) ? "rad" : null; if (k) { out[k].push([t, lv]); if (k === "rad") rv = Math.max(rv, lv); } });
+    if (S0 >= 2 && Math.abs(swxMlat(p[0], p[1])) >= 60 && t - now < 864e5) out.hf.push([t, S0 >= 3 ? 3 : 2]);
+    const e = rv ? (rv >= 3 ? 120 : 55) - r : 0; if (last) out.dose += ((r + last.r) / 2 + Math.max(0, (e + last.e) / 2)) * h / n; last = { r, e }; }
+  const sp = (L, w) => L.length ? `${w}${Math.max(...L.map(x => x[1])) >= 3 ? " SEV" : ""} ${swxZ(L[0][0])}${L[L.length - 1][0] - L[0][0] > 9e5 ? "–" + swxZ(L[L.length - 1][0]) : ""}` : "";
+  const parts = [sp(out.hf, "HF poor"), sp(out.rad, "radiation MOD at your level").replace("MOD at your level SEV", "SEV at your level")].filter(Boolean); // GPS (GNSS advisories) alerts come from the GPS row's own trigger
+  const sc = ((J || {}).scales || {})["0"] || {}, head = S0 ? `S${S0} radiation storm` : (sc.R && sc.R.n) ? `R${sc.R.n} radio blackout` : (sc.G && sc.G.n) ? `G${sc.G.n} geomagnetic storm` : "Space weather advisory";
+  return { parts, head, sig: [out.hf.length ? "hf" : "", out.rad.length ? "rad" : ""].join(""), dose: out.dose }; }
+async function swxCheck(S, now) { const { J, T } = await swxData(); if (!J) return []; const out = []; S.swx = S.swx || {};
+  for (const t of S.trips || []) { if (!t.g || t.g.t1 < now) continue; const X = swxTrip(t.g, J, T, now), st = S.swx[t.k];
+    if (X.parts.length && (!st || st.clr || st.sig !== X.sig)) { S.swx[t.k] = { at: now, sig: X.sig };
+      out.push({ title: `${t.label} · SPACE WX`, body: `${X.head} now. ${t.label}: ${X.parts.join(", ")}, dose ≈ ${Math.round(X.dose)} µSv (estimate). Tap for the route alert.`, tag: "swx-" + t.k.replace(/[^A-Za-z0-9]/g, "").slice(0, 20), url: t.url }); }
+    else if (!X.parts.length && st && !st.clr) { S.swx[t.k] = { at: now, clr: 1 }; out.push({ title: `${t.label} · SPACE WX clear`, body: `Storm over for ${t.label}: HF and radiation back to normal on your route.`, tag: "swx-" + t.k.replace(/[^A-Za-z0-9]/g, "").slice(0, 20), url: t.url }); } }
+  Object.keys(S.swx).forEach(k => { if (!(S.trips || []).some(t => t.k === k)) delete S.swx[k]; }); return out; }
 
 // ===== Watch List alerts (2026-12-12) =====
 // Parked stops (T2): the page also sends each airport where the airplane sits between trips with its time window {a, b}; only those hours count.

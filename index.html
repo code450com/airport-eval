@@ -9675,6 +9675,178 @@ async function gpLayer(c) { const X = await gpAll(10000); if (!X) throw new Erro
       .bindPopup(`<b>GPS ${N.sp ? "spoofing/" : ""}test NOTAM ${esc(N.num)}</b> · ${nm} NM ${alt >= 99999 ? "" : alt >= 18000 ? "at FL" + Math.round(alt / 100) : "at " + fmt(alt) + " ft"}${N.sch ? ` · daily ${String(Math.floor(N.sch[0] / 60)).padStart(2, "0")}${String(N.sch[0] % 60).padStart(2, "0")}–${String(Math.floor(N.sch[1] / 60)).padStart(2, "0")}${String(N.sch[1] % 60).padStart(2, "0")}Z` : ""}${on ? "" : " · not active at the map's time"}`).addTo(G)); });
   return G; }
 window.gpWire = gpWire; window.gpTest = { gpLayer, gpAll, gpAt };
+// ---- Space weather (Steven 2026-12-16, "as recommended" of mockups/space-weather: A2 D1 W1 B1 C1 C2 C3 M1): one blended SPACE WX answer.
+// Inputs (layers job, hourly): swx.json = NOAA R/S/G scales now + 3-day forecast, ICAO space weather advisories (HF COM, GNSS, RADIATION;
+// MOD/SEV, areas by latitude band + longitude + flight levels, observed and +6/12/18/24 h), D-RAP HF absorption grid (now), Kp, sunspots;
+// cari-dose.json = FAA CARI-7 effective dose rate (ICRP 103, galactic cosmic rays, this month's sun) on a 4°x10° grid at 12 levels.
+// Shown in: Route Alerts (A2 one purple SPACE WX row, only when a storm or advisory touches the trip; it carries the dose), its opened view
+// (D1 HF and RAD lanes along the route at your times, dose with quiet-sun and lower-level bars, HF help, advisory text), a purple banner
+// above the trip tabs (B1, ✕ hides it for that storm), Watch List pushes from the helper for saved trips (W1, worker.js), and My Trips ›
+// Radiation (C1 yearly bars per person, C2 legs by month, C3 opt-in pregnancy tracking; all kept on this device, localStorage "radLog").
+// ?swxdemo=1 loads swx-demo.json (an S2 storm on the North Atlantic, times moved to now); ?swxdemo=0 turns it off.
+const SPW = { at: 0, p: null, cp: null, hit: false, row: null };
+const SW_LV = ["normal", "fair", "poor", "out"], SW_SC = { R: "radio", S: "radiation", G: "geomagnetic" };
+const swDemoOn = () => { try { const q = new URLSearchParams(location.search).get("swxdemo"); if (q != null) sessionStorage.setItem("swDemo", q === "0" ? "" : "1"); return !!sessionStorage.getItem("swDemo"); } catch (e) { return false; } };
+// demo times are written for a base of 2026-12-16 00:00Z; shift so that base falls 1 hour ago
+function swDemoShift(J) { const dt = Math.floor(Date.now() / 36e5) * 36e5 - 36e5 - Date.parse("2026-12-16T00:00:00Z");
+  ((J.adv || {}).list || []).forEach(a => { a.at.forEach(x => { if (x.t) x.t += dt; }); if (a.t0) a.t0 += dt; });
+  if (J.started) J.started += dt; J.made = new Date().toISOString().slice(0, 16) + "Z"; J.demo = 1; return J; }
+function swGet() { if (SPW.p && Date.now() - SPW.at < 5 * 6e4) return SPW.p; SPW.at = Date.now();
+  SPW.p = (swDemoOn() ? fetch("swx-demo.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(J => J && swDemoShift(J)) : fetch(`${WXG_URL}/swx.json`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(J => J && swPrep(J))).catch(() => null);
+  return SPW.p; }
+function swCari() { if (!SPW.cp) SPW.cp = fetch(`${WXG_URL}/cari-dose.json`).then(r => r.ok ? r.json() : null).then(T => T && Array.isArray(T.v) && T.v.length === T.fl.length * T.lat[2] * T.lon[2] ? T : null).catch(() => null); return SPW.cp; }
+// advisory times "16/1200Z" -> ms (the month nearest to now)
+function swDz(dz) { const m = /^(\d{2})\/(\d{2})(\d{2})Z$/.exec(dz || ""); if (!m) return null; const n = new Date(); let t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), +m[1], +m[2], +m[3]);
+  if (t > Date.now() + 15 * 864e5) t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - 1, +m[1], +m[2], +m[3]); else if (t < Date.now() - 15 * 864e5) t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, +m[1], +m[2], +m[3]); return t; }
+function swPrep(J) { const A = (J.adv && J.adv.list) || [], latest = {};
+  A.forEach(a => { a.at.forEach(x => { x.t = swDz(x.dz); }); a.t0 = Math.min(...a.at.map(x => x.t).filter(Boolean)); });
+  // keep the newest advisory per center + effect; an advisory whose areas all say NO SPW EXP ends that effect
+  A.sort((a, b) => (b.t0 || 0) - (a.t0 || 0)).forEach(a => { const k = a.ctr + "|" + a.kind; if (!latest[k]) latest[k] = a; });
+  J.adv = { list: Object.values(latest).filter(a => a.at.some(x => !x.none && x.t && x.t > Date.now() - 6 * 36e5)) }; return J; }
+const SW_BAND = { HNH: [60, 90], MNH: [30, 60], EQN: [0, 30], EQS: [-30, 0], MSH: [-60, -30], HSH: [-90, -60] };
+function swSunUp(la, lo, t) { const d = new Date(t), n = (t - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5, g = 2 * Math.PI / 365 * n, dec = .006918 - .399912 * Math.cos(g) + .070257 * Math.sin(g) - .006758 * Math.cos(2 * g) + .000907 * Math.sin(2 * g),
+    eq = 229.18 * (.000075 + .001868 * Math.cos(g) - .032077 * Math.sin(g) - .014615 * Math.cos(2 * g) - .040849 * Math.sin(2 * g)), ha = ((d.getUTCHours() * 60 + d.getUTCMinutes() + eq + 4 * lo) / 4 - 180) * D2R;
+  return Math.sin(la * D2R) * Math.sin(dec) + Math.cos(la * D2R) * Math.cos(dec) * Math.cos(ha) > -0.1; }
+function swIn(x, la, lo, t, ft) { if (!x || x.none) return false;
+  if (x.flLo != null && ft < x.flLo * 100) return false; if (x.flHi != null && ft > x.flHi * 100) return false;
+  if (x.poly && x.poly.length > 2) { if (!trPip([x.poly.map(p => [p[1], p[0]])], la, lo)) return false; }
+  else if (x.bands && x.bands.length) { if (!x.bands.some(b => SW_BAND[b] && la >= SW_BAND[b][0] && la <= SW_BAND[b][1])) return false;
+    if (x.lon) { const [w, e] = x.lon; if (!(Math.abs(w - e) >= 359 || (w <= e ? lo >= w && lo <= e : lo >= w || lo <= e))) return false; } }
+  else if (!x.day) return false;
+  if (x.day && !swSunUp(la, lo, t)) return false; return true; }
+// the advisory area in force at time t: the block nearest t (blocks are 6 h apart), within 3 h
+function swAdvAt(a, la, lo, t, ft) { let best = null, bd = 3.01 * 36e5; a.at.forEach(x => { if (!x.t) return; const d = Math.abs(t - x.t); if (d < bd) { bd = d; best = x; } }); return best && swIn(best, la, lo, t, ft) ? best : null; }
+// D-RAP highest affected frequency (MHz) near now
+function swDrap(J, la, lo, t) { const G = J && J.drap; if (!G || !G.lats || !G.lons || Math.abs(t - Date.now()) > 90 * 6e4) return 0;
+  let i = 0, j = 0, bi = 1e9, bj = 1e9; G.lats.forEach((v, k) => { if (Math.abs(v - la) < bi) { bi = Math.abs(v - la); i = k; } }); G.lons.forEach((v, k) => { const d = Math.abs(((v - lo + 540) % 360) - 180); if (d < bj) { bj = d; j = k; } });
+  return +((G.v[i] || [])[j]) || 0; }
+const swScale = (J, k, t) => { const S = J && J.scales; if (!S) return 0; const now = S["0"] || {}, d = t ? Math.floor((t - Date.now()) / 864e5) : 0, f = d >= 1 && S[String(Math.min(3, d))];
+  const v = (now[k] && now[k].n) || 0; if (!f) return v; return k === "S" ? ((+f.pS1 || 0) >= 50 ? Math.max(1, v) : 0) : k === "R" ? ((+f.pMajor || 0) >= 50 ? 3 : (+f.pMinor || 0) >= 50 ? 1 : 0) : (f.G && f.G.n) || 0; };
+// geomagnetic latitude (centered dipole, IGRF-2025 pole 80.8N 72.7W)
+const swMlat = (la, lo) => { const pl = 80.8 * D2R, pn = -72.7 * D2R, a = la * D2R, b = lo * D2R; return Math.asin(Math.sin(a) * Math.sin(pl) + Math.cos(a) * Math.cos(pl) * Math.cos(b - pn)) / D2R; };
+// effective dose rate, microsieverts per hour: CARI-7 table (M1), or the fitted formula (M2) if the table hasn't loaded
+function swRate(T, la, lo, ft) { if (T) { const [la0, dla, nla] = T.lat, [lo0, dlo, nlo] = T.lon, F = T.fl, fl = Math.max(0, ft / 100); let k = 0; while (k < F.length - 2 && fl > F[k + 1]) k++;
+    const fk = Math.min(1.3, Math.max(0, (fl - F[k]) / (F[k + 1] - F[k]))), y = Math.min(nla - 1.0001, Math.max(0, (la - la0) / dla)), i = Math.floor(y), fy = y - i; let x = ((lo - lo0) / dlo) % nlo; if (x < 0) x += nlo; const j = Math.floor(x), fx = x - j, j2 = (j + 1) % nlo;
+    const g = (f, ii, jj) => T.v[(f * nla + ii) * nlo + jj], bil = f => (g(f, i, j) * (1 - fx) + g(f, i, j2) * fx) * (1 - fy) + (g(f, i + 1, j) * (1 - fx) + g(f, i + 1, j2) * fx) * fy, a = Math.max(1, bil(k)), b = Math.max(1, bil(k + 1));
+    return Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * fk) / 1000; }
+  const rc = 14.9 * Math.cos(swMlat(la, lo) * D2R) ** 4, p = ft < 36089 ? 1013.25 * Math.pow(1 - 6.8756e-6 * ft, 5.2559) : 226.32 * Math.exp(-(ft - 36089) / 20806), X = p * 1.0197;
+  return 7.2 * Math.exp((221 - X) / 180) * (.25 + .75 / (1 + (rc / 4) ** 2)); }
+// altitude along the route from the trip timing (climb, cruise, descent)
+function swFtAt(R, al, cr) { const B = R.TB; cr = cr || (+R.fl || 410) * 100; const e0 = (R.dep.A && R.dep.A.e) || 0, e1 = (R.dest.A && R.dest.A.e) || 0; if (!B || !R.dist) return cr;
+  const x = al / R.dist * B.D, dc = Math.max(1, B.dc), dd = Math.max(1, B.dd); return x < dc ? e0 + (cr - e0) * x / dc : x > B.D - dd ? e1 + (cr - e1) * Math.max(0, B.D - x) / dd : cr; }
+// the route against the blend: lanes (0 normal, 1 fair, 2 poor/MOD, 3 out/SEV) and dose
+function swRoute(R, J, T) { if (!R || !R.dist || !R.at) return null; const n = Math.max(30, Math.min(240, Math.round(R.dist / 12))), A = (J && J.adv && J.adv.list) || [], P = [], cr = (+R.fl || 410) * 100, S0 = swScale(J, "S");
+  const lowFt = Math.max(25000, cr - 4000); let dose = 0, quiet = 0, lower = 0, xlo = 0, xhi = 0;
+  for (let i = 0; i <= n; i++) { const al = i * R.dist / n, p = rAt(R, al / R.dist), t = +R.at(al), ft = swFtAt(R, al, cr), ml = Math.abs(swMlat(p[0], p[1])), o = { al, p, t, ft, hf: 0, rad: 0, gps: 0, why: [] };
+    A.forEach(a => { const x = swAdvAt(a, p[0], p[1], t, ft); if (!x) return; const lv = a.sev === "SEV" ? 3 : 2; if (/HF/.test(a.kind)) { o.hf = Math.max(o.hf, lv); o.hfa = 1; } else if (/GNSS/.test(a.kind)) o.gps = Math.max(o.gps, lv); else if (/RADIATION/.test(a.kind)) o.rad = Math.max(o.rad, lv); });
+    const haf = swDrap(J, p[0], p[1], t); if (haf >= 15) o.hf = Math.max(o.hf, 3); else if (haf >= 10) o.hf = Math.max(o.hf, 2); else if (haf >= 5) o.hf = Math.max(o.hf, 1); o.haf = haf;
+    { const Sx = t - Date.now() < 864e5 ? S0 : swScale(J, "S", t); if (Sx >= 1 && ml >= 60) { o.hf = Math.max(o.hf, Sx >= 3 ? 3 : Sx >= 2 ? 2 : 1); o.pca = 1; } } // polar cap absorption during a radiation storm
+    o.r = swRate(T, p[0], p[1], ft); o.rl = swRate(T, p[0], p[1], Math.min(ft, lowFt)); P.push(o); }
+  for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], h = Math.max(0, (b.t - a.t) / 36e5), r = (a.r + b.r) / 2, rl = (a.rl + b.rl) / 2; quiet += r * h; lower += rl * h;
+    const rv = Math.max(a.rad, b.rad); if (rv) { xlo += Math.max(0, (rv >= 3 ? 80 : 30) - r) * h * (rv >= 3 ? 1 : .5); xhi += Math.max(0, (rv >= 3 ? 160 : 80) - r) * h; } }
+  const xmid = (xlo + xhi) / 2; dose = quiet + xmid;
+  const span = k => { const L = P.filter(o => o[k] >= 2); return L.length ? [L[0].t, L[L.length - 1].t] : null; };
+  const top = Math.max(0, ...P.map(o => Math.max(o.hf, o.rad)));
+  const hiLat = P.some(o => Math.abs(swMlat(o.p[0], o.p[1])) >= 55 && o.ft >= 25000), dT = +R.at(0), sc = { R: swScale(J, "R", dT), S: swScale(J, "S", dT), G: swScale(J, "G", dT) };
+  return { P, top, dose, quiet, lower, lowFt, xlo, xhi, hf: span("hf"), rad: span("rad"), gps: span("gps"), sc, hiLat, J, T, demo: J && J.demo }; }
+const swU = v => v >= 100 ? fmt(Math.round(v / 5) * 5) : String(Math.round(v));
+function swHead(Z) { const s = Z.sc; return s.S >= 1 ? `S${s.S} radiation storm` : s.R >= 1 ? `R${s.R} radio blackout` : s.G >= 1 ? `G${s.G} geomagnetic storm` : "space weather advisory"; }
+function swRow(Z) { if (!Z) return null; const s = Z.sc, storm = Z.top >= 2 || (Z.hiLat && (s.S >= 2 || s.G >= 3)) || s.R >= 3; if (!storm) return null;
+  const pt = [swHead(Z)]; if (Z.hf) pt.push(`HF ${Math.max(...Z.P.map(o => o.hf)) >= 3 ? "out" : "poor"} ${stZ(Z.hf[0])}${Z.hf[1] - Z.hf[0] > 9e5 ? "–" + stZ(Z.hf[1]) : ""}`); if (Z.rad) pt.push(`radiation ${Math.max(...Z.P.map(o => o.rad)) >= 3 ? "SEV" : "MOD"}`);
+  return { lv: "p", t: `SPACE WX · ${pt.join(" · ")} · ≈ ${swU(Z.dose)} µSv` }; }
+function swLane(Z, R, k, lab) { const L = []; let cur = null; Z.P.forEach((x, i) => { if (!cur || cur.v !== x[k]) { cur = { v: x[k], a: x.al }; L.push(cur); } cur.b = i + 1 < Z.P.length ? Z.P[i + 1].al : x.al; });
+  const nm = k === "hf" ? SW_LV : ["none", "low", "MOD", "SEV"];
+  return `<div class="pswln"><b>${lab}</b><div class="pswst">${L.map(s => { const w = (s.b - s.a) / R.dist * 100; return `<i class="v${s.v}" style="left:${(s.a / R.dist * 100).toFixed(1)}%;width:${w.toFixed(1)}%">${w > 12 && (s.v || L.length === 1) ? nm[s.v] : ""}</i>`; }).join("")}</div></div>`; }
+function swYear() { try { const L = radLog(), me = L.P[0], y = new Date().getUTCFullYear(); return L.L.filter(x => new Date(x.t).getUTCFullYear() === y && (x.c || [me]).includes(me)).reduce((s, x) => s + x.u, 0) / 1000; } catch (e) { return 0; } }
+function swDetail(Z, R) { const s = Z.sc, hfm = Math.max(...Z.P.map(o => o.hf)), radm = Math.max(...Z.P.map(o => o.rad)), gpm = Math.max(...Z.P.map(o => o.gps)), ratio = Z.quiet ? Z.dose / Z.quiet : 1;
+  const parts = []; if (hfm >= 2) parts.push(`HF ${hfm >= 3 ? "out" : "poor"}${Z.hf ? ` ${stZ(Z.hf[0])}–${stZ(Z.hf[1])}` : ""}`); if (radm >= 2) parts.push(`radiation ${radm >= 3 ? "SEV" : "MOD"} at your level`); if (ratio >= 1.1) parts.push(`dose about ${ratio.toFixed(1)}× normal`);
+  const big = `${swHead(Z).replace(/^./, c => c.toUpperCase())}${parts.length ? ": " + parts.join(", ") : ""}`, J = Z.J || {}, mid = Z.P[Math.floor(Z.P.length / 2)];
+  const bar = (lab, v, cls) => `<div class="pswcb"><span>${lab}</span><i class="${cls}" style="width:${Math.max(4, Math.min(100, v / Math.max(Z.dose, Z.quiet, Z.lower) * 100)).toFixed(0)}%"></i><b>${swU(v)}</b></div>`;
+  const hfTxt = hfm >= 1 ? `<div class="xpk pswk">HF RADIO</div><p><b>${hfm >= 3 ? "Likely unusable" : hfm >= 2 ? "Poor" : "Fair"}${Z.hf ? ` ${stZ(Z.hf[0])}–${stZ(Z.hf[1])}` : ""}.</b> ${[Z.P.some(o => o.hfa) ? `ICAO HF COM advisory (${Math.max(...Z.P.filter(o => o.hfa).map(o => o.hf)) >= 3 ? "SEV" : "MOD"}) on this part of the route.` : "", Z.P.some(o => o.pca) ? "Solar protons are soaking up HF over the polar cap (polar cap absorption)." : "", Z.P.some(o => o.haf >= 5) && s.R >= 1 ? "A solar flare is soaking up HF on the sunlit side." : ""].filter(Boolean).join(" ")}${Z.P.some(o => o.haf) ? ` D-RAP now: frequencies up to about ${Math.round(Math.max(...Z.P.map(o => o.haf)))} MHz absorbed along the route.` : ""}</p><ul><li>Start with the highest frequency in your assigned family; absorption hits low frequencies hardest</li><li>Plan CPDLC and ADS-C for position reports, SATCOM voice as backup; check the logon before you lose VHF</li><li>Expect slow SELCAL checks; relay through other airplanes on 123.45 if needed</li></ul>` : "";
+  const gpTxt = gpm >= 1 ? `<p class="meta"><b>GPS:</b> an ICAO GNSS advisory touches the route${Z.gps ? ` ${stZ(Z.gps[0])}–${stZ(Z.gps[1])}` : ""}; it shows in the GPS row.</p>` : "";
+  const adv = ((J.adv && J.adv.list) || []).filter(a => Z.P.some(o => swAdvAt(a, o.p[0], o.p[1], o.t, o.ft)));
+  return `<div class="pswd"><div class="xpk">SPACE WEATHER ON THIS TRIP</div><div class="pswbig">${esc(big)}</div><div class="meta">NOAA now: ${["R", "S", "G"].map(k => `${k}${swScale(J, k)} ${SW_SC[k]}`).join(" · ")}${J.made ? ` · checked ${esc(String(J.made).slice(11, 16))}Z` : ""}</div>
+    ${swLane(Z, R, "hf", "HF")}${swLane(Z, R, "rad", "RAD")}<div class="pswtk"><span>${esc(R.dep.id)} ${stZ(+R.at(0))}</span><span>${stZ(mid.t)}</span><span>${esc(R.dest.id)} ${stZ(+R.at(R.dist))}</span></div>
+    <div class="xpk pswk">YOUR DOSE THIS FLIGHT (ESTIMATE)</div><div class="pswdose"><span class="pswn">≈ ${swU(Z.dose)}</span> <span class="meta">µSv${Z.xhi > 0 ? ` · ≈ ${swU(Z.quiet)} with a quiet sun; the storm adds ≈ ${swU(Z.dose - Z.quiet)} (could be ${swU(Z.xlo)} to ${swU(Z.xhi)})` : ""}</span></div>
+    <div class="pswcmp">${bar("This flight", Z.dose, "")}${Z.xhi > 0 ? bar("Same flight, quiet sun", Z.quiet, "q") : ""}${bar(`At ${flLbl(Z.lowFt / 100)} instead`, Z.lower + (Z.xhi > 0 ? (Z.xlo + Z.xhi) / 2 * (Z.lowFt < 37000 ? .3 : .8) : 0), "l")}</div>
+    <p class="meta">About ${(Z.dose / 8.5).toFixed(Z.dose / 8.5 < 3 ? 1 : 0)} days of natural background radiation at ground level (U.S. average, 3.1 mSv a year). ${(() => { const v = swYear(); return v > 0 ? `Your ${new Date().getFullYear()} total so far: ${v.toFixed(2)} mSv.` : ""; })()} <button type="button" class="pswmt" data-swmt>My Trips › Radiation</button></p>
+    ${hfTxt}${gpTxt}${adv.length ? `<details class="stwhy"><summary>ICAO advisories (${adv.length})</summary>${adv.map(a => `<pre class="pswadv">${esc(a.raw)}</pre>`).join("")}</details>` : ""}
+    <p class="meta">${Z.demo ? "<b>Sample storm (demo), not real.</b> " : ""}NOAA SWPC scales, ICAO space weather advisories (SWPC, PECASUS, ACFJ), NOAA D-RAP. Dose: ${Z.T ? `FAA CARI-7 for ${esc(Z.T.month || "this month")}` : "a fitted cosmic-ray formula (CARI-7 table not loaded), about ±25%"}, along your climb, cruise and descent; storm extra from the ICAO radiation areas (MOD 30+ µSv/h, SEV 80+)${Z.xhi > 0 ? ", which are coarse (30° latitude bands, 6-hour steps) and often larger than the event, so it leans high" : ""}. Estimates for planning, not a measurement and not medical advice.</p></div>`; }
+// B1: purple banner above the trip tabs while the storm touches the open trip; ✕ hides it for that storm
+function swBanner(Z, R) { let b = document.getElementById("pswban"); const row = Z && swRow(Z), key = row ? swHead(Z) + "|" + ((Z.J && Z.J.adv && Z.J.adv.list) || []).map(a => a.id).join(",") : "";
+  let hid = ""; try { hid = sessionStorage.getItem("swBanX") || localStorage.getItem("swBanX") || ""; } catch (e) {}
+  if (!row || hid === key) { if (b) b.remove(); return; } const tabs = document.getElementById("tp-tabs"); if (!tabs) return;
+  if (!b) { b = document.createElement("div"); b.id = "pswban"; b.className = "pswban"; b.setAttribute("role", "status"); tabs.parentNode.insertBefore(b, tabs); }
+  const s = Z.sc, sub = [s.S && `S${s.S} radiation`, s.R && `R${s.R} radio`, s.G >= 2 && `G${s.G} geomagnetic`].filter(Boolean).join(", ");
+  b.innerHTML = `<button type="button" class="pswbgo" data-swgo><b>Solar storm</b><span>${esc(sub || "ICAO advisory")}. Affects ${esc(R.dep.id)} → ${esc(R.dest.id)}: ${esc(row.t.replace(/^SPACE WX · [^·]+· ?/, "").replace(/ · ≈ .*$/, "") || "see Route Alerts")}.</span></button><button type="button" class="pswbx" data-swx aria-label="Hide for this storm">${XCL}</button>`;
+  b.dataset.key = key; }
+document.addEventListener("click", e => { const g = e.target.closest("[data-swgo]"), x = e.target.closest("[data-swx]"), m = e.target.closest("[data-swmt]");
+  if (x) { const b = document.getElementById("pswban"); if (b) { try { localStorage.setItem("swBanX", b.dataset.key); } catch (er) {} b.remove(); } return; }
+  if (g) { const t = document.querySelector('#tp-tabs [data-v="rt"]'); if (t && !t.classList.contains("on")) t.click(); setTimeout(() => { const i = RA.L.findIndex(r => /^SPACE WX/.test(r.t)), btn = i >= 0 && document.querySelector(`#ralst [data-ral="${i}"]`); if (btn) { if (RA.open !== i) btn.click(); const r = btn.getBoundingClientRect(); if (window.glideTo) glideTo(scrollY + r.top - 120); else btn.scrollIntoView({ behavior: "smooth", block: "center" }); } }, 150); return; }
+  if (m) { try { localStorage.setItem(SCH.tabK, "rad"); } catch (er) {} if (window.wlOpen) { WL.lid = null; WL.tile = null; WL.trip = null; wlOpen(); } } });
+// GPS lives in one place: ICAO GNSS advisories feed the GPS row (GPS jamming module) through its hook, not a space weather GPS lane
+try { (window.gpsHooks = window.gpsHooks || []).push({ load: () => swGet(), at: (J, p, t, alt) => { let v = null; ((J && J.adv && J.adv.list) || []).forEach(a => { if (!/GNSS/.test(a.kind) || !swAdvAt(a, p[0], p[1], t, alt)) return; const sev = a.sev === "SEV";
+  if (!v || sev) v = { lv: sev ? 2 : 1, w: sev ? 7 : 4, why: `space weather (solar storm): ICAO GNSS advisory ${a.sev || "MOD"}, accuracy and WAAS vertical guidance may be degraded`, src: `ICAO space weather advisory ${a.ctr} ${a.id}: GNSS ${a.sev}` }; }); return v; } }); } catch (e) {}
+async function swCompute(R) { const [J, T] = await Promise.all([trTO(swGet(), 8000), trTO(swCari(), 8000)]); const Z = swRoute(R, J, T); SPW.Z = Z; return Z; }
+
+// ---- My Trips › Radiation (C1 yearly bars per person, C2 legs by month, C3 opt-in pregnancy tracking). localStorage "radLog":
+// { P: [people, first = this device's owner], L: [{ k, d, a, t (takeoff ms), h (hours), fl, u (µSv), q (quiet-sun µSv), c: [people], sw }], pg: { on, from, who } }
+// A My Trips trip is logged once it has landed (My Trips drops trips a day after arrival, so the log keeps them). Kept on this device only.
+function radLog() { let L = null; try { L = JSON.parse(localStorage.getItem("radLog") || "null"); } catch (e) {} if (!L || !Array.isArray(L.L)) L = { P: ["Me"], L: [], pg: { on: 0 } }; if (!L.P || !L.P.length) L.P = ["Me"]; L.pg = L.pg || { on: 0 }; return L; }
+function radPut(L) { L.L.sort((a, b) => b.t - a.t); L.L = L.L.filter(x => x.t > Date.now() - 6 * 365 * 864e5); try { localStorage.setItem("radLog", JSON.stringify(L)); } catch (e) {} }
+// dose for a saved trip: great circle, climb/cruise/descent from its times and level
+async function radLeg(dep, dest, t0, t1, fl) { const [a, b] = await Promise.all([resolve(dep).catch(() => null), resolve(dest).catch(() => null)]); if (!a || !b || !a.c || !b.c || !(t1 > t0)) return null;
+  const [J, T] = await Promise.all([trTO(swGet(), 6000), trTO(swCari(), 8000)]), dist = nmTo(a.c, b.c), h = (t1 - t0) / 36e5, cr = (+fl || 410) * 100, gs = dist / Math.max(.3, h);
+  const tc = Math.min(h * .45, cr / 2500 / 60), td = Math.min(h * .45, cr / 2200 / 60), A = (J && J.adv && J.adv.list) || [], n = Math.max(20, Math.min(160, Math.round(h * 12))); let q = 0, x = 0, last = null;
+  for (let i = 0; i <= n; i++) { const hh = i * h / n, p = gcAt(a.c, b.c, Math.min(1, hh * gs / Math.max(1, dist))), ft = hh < tc ? cr * hh / tc : hh > h - td ? cr * (h - hh) / td : cr, t = t0 + hh * 36e5, r = swRate(T, p[0], p[1], ft);
+    let rv = 0; A.forEach(ad => { if (/RADIATION/.test(ad.kind) && swAdvAt(ad, p[0], p[1], t, ft)) rv = Math.max(rv, ad.sev === "SEV" ? 3 : 2); });
+    const e = rv ? Math.max(0, (rv >= 3 ? 120 : 55) - r) : 0; if (last) { const dh = h / n; q += (r + last.r) / 2 * dh; x += (e + last.e) / 2 * dh; } last = { r, e }; }
+  return { u: q + x, q, dist, h }; }
+let radBusy = false;
+async function radScan() { if (radBusy || !window.TLREADY) return; radBusy = true; try { const L = radLog(), have = new Set(L.L.map(x => x.k)), now = Date.now(); let ch = false;
+    for (const x of tlTripsList()) { const T = x.T; if (!T.etd) continue; const eta = T.eta || T.etd + 3 * 36e5, k = x.k + "|" + T.etd; if (eta > now || have.has(k) || eta < now - 3 * 864e5) continue;
+      const r = await radLeg(x.dep, x.dest, T.etd, eta, (T.trip && T.trip.fl) || 410); if (!r) continue; const J = await trTO(swGet(), 3000), s = J ? swScale(J, "S") : 0;
+      L.L.push({ k, d: x.dep, a: x.dest, t: T.etd, h: Math.round(r.h * 100) / 100, fl: +((T.trip && T.trip.fl) || 410), u: Math.round(r.u * 10) / 10, q: Math.round(r.q * 10) / 10, c: [L.P[0]], sw: s ? "S" + s : "" }); ch = true; }
+    if (ch) { radPut(L); if (document.getElementById("radv")) radDraw(); } } catch (e) {} radBusy = false; }
+setTimeout(radScan, 9000); setInterval(radScan, 30 * 6e4); window.radScan = radScan;
+const RDV = { who: null, m: null, add: false, msg: "" };
+const radMsv = u => (u / 1000).toFixed(u >= 10000 ? 1 : 2);
+function radSum(L, who, from, to) { return L.L.filter(x => x.t >= from && x.t < to && (x.c || []).includes(who)).reduce((s, x) => s + x.u, 0); }
+window.RADHTML = () => { const L = radLog(), y = new Date().getFullYear(), y0 = new Date(y, 0, 1).getTime(), y1 = new Date(y + 1, 0, 1).getTime(), who = RDV.who && L.P.includes(RDV.who) ? RDV.who : L.P[0], pg = L.pg;
+  const tot = p => radSum(L, p, y0, y1), sc = Math.max(6, ...L.P.map(p => tot(p) / 1000 * 1.15)), pct = u => Math.min(100, u / 1000 / sc * 100).toFixed(1);
+  const n = L.L.filter(x => x.t >= y0).length, rows = L.P.map(p => { const v = tot(p); return `<button type="button" class="rdrow${p === who ? " on" : ""}" data-rdwho="${esc(p)}"><b>${esc(p)}</b><span class="rdbar"><i style="width:${pct(v)}%"></i><u style="left:${pct(1000)}%"></u><u class="l" style="left:${pct(2700)}%"></u></span><span class="rdv">${radMsv(v)} mSv</span></button>`; }).join("");
+  const mo = RDV.m != null ? RDV.m : new Date().getMonth(), m0 = new Date(y, mo, 1).getTime(), m1 = new Date(y, mo + 1, 1).getTime(), legs = L.L.filter(x => x.t >= m0 && x.t < m1), mt = radSum(L, who, m0, m1);
+  const mn = new Date(y, mo, 1).toLocaleString([], { month: "long" }), dt = t => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
+  const legH = legs.length ? `<table class="rdlt">${legs.map(x => `<tr><td>${esc(dt(x.t))}</td><td>${esc(x.d)} → ${esc(x.a)} · ${esc(flLbl(x.fl))}<div class="rdppl">${L.P.map(p => `<button type="button" class="rdp${(x.c || []).includes(p) ? " on" : ""}" data-rdtog="${esc(x.k)}" data-rdp="${esc(p)}" aria-pressed="${(x.c || []).includes(p)}">${esc(p)}</button>`).join("")}</div></td><td>${swU(x.u)} µSv${x.sw ? ` <span class="rdsw">${esc(x.sw)}</span>` : ""}</td><td><button type="button" class="rddel" data-rddel="${esc(x.k)}" aria-label="Remove this leg">${XCL}</button></td></tr>`).join("")}</table>` : `<p class="meta">No legs logged in ${esc(mn)}.</p>`;
+  const pgH = pg.on ? (() => { const w = L.P.includes(pg.who) ? pg.who : L.P[0], f = +pg.from || Date.now(), t = radSum(L, w, f, Date.now() + 864e5), mm = radSum(L, w, Math.max(f, new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime()), Date.now() + 864e5);
+      return `<div class="rdpg"><div class="rdh"><b>Pregnancy tracking</b><span class="rdtag">On · this device only</span></div><div class="rdrow rdst"><b>Since ${esc(dt(f))}</b><span class="rdbar"><i style="width:${Math.min(100, t / 10).toFixed(1)}%"></i></span><span class="rdv">${radMsv(t)} / 1 mSv</span></div><div class="rdrow rdst"><b>This month</b><span class="rdbar"><i class="a" style="width:${Math.min(100, mm / 5).toFixed(1)}%"></i></span><span class="rdv">${radMsv(mm)} / 0.5</span></div>
+        <div class="rdpgf"><label>For <select data-rdpgw>${L.P.map(p => `<option${p === w ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label><label>Counting from <input type="date" data-rdpgf value="${new Date(f - new Date(f).getTimezoneOffset() * 6e4).toISOString().slice(0, 10)}"></label><button type="button" class="rdlk" data-rdpg="0">Turn off</button></div>
+        <p class="meta">FAA recommended limit once a pregnancy is declared: 1 mSv for the pregnancy, no more than 0.5 mSv in any month. A planned trip that would pass either gets a RADIATION row in Route Alerts. Estimates for planning, not a measurement and not medical advice: talk to your doctor or AME.</p></div>`; })() : `<button type="button" class="rdlk" data-rdpg="1">Pregnancy tracking…</button>`;
+  const addH = RDV.add ? `<div class="rdadd"><input data-rdf="d" placeholder="From" autocapitalize="characters" autocomplete="off"><input data-rdf="a" placeholder="To" autocapitalize="characters" autocomplete="off"><input data-rdf="t" type="date" value="${new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10)}"><input data-rdf="h" inputmode="decimal" placeholder="Hours (e.g. 5.5)"><input data-rdf="fl" inputmode="numeric" placeholder="FL (e.g. 430)"><button type="button" class="rdok" data-rdaddgo>Add</button>${RDV.msg ? `<span class="meta">${esc(RDV.msg)}</span>` : ""}</div>` : "";
+  return `<div class="rdh"><b>Radiation · ${y}</b><span class="meta">${n} logged leg${n === 1 ? "" : "s"}</span></div>${rows}<div class="rdax"><span>0</span><span style="left:${pct(1000)}%">1</span><span style="left:${pct(2700)}%">2.7</span><span style="left:auto;right:0;transform:none">${Math.round(sc)} mSv</span></div>
+    <p class="meta">Marks: 1 mSv = public limit · 2.7 mSv = average airline crew year (UNSCEAR). FAA recommends crew stay under 20 mSv a year averaged over 5 years, and no more than 50 in any one year. <button type="button" class="rdlk" data-rdpadd>Add a person</button></p>
+    <div class="rdh"><button type="button" class="rdmv" data-rdm="-1" aria-label="Previous month">‹</button><b>${esc(who)} · ${esc(mn)}</b><button type="button" class="rdmv" data-rdm="1" aria-label="Next month"${mo >= new Date().getMonth() && y === new Date().getFullYear() ? " disabled" : ""}>›</button><span class="meta">${radMsv(mt)} mSv this month</span></div>${legH}
+    <div class="rdfoot"><button type="button" class="rdlk" data-rdadd>${RDV.add ? "Cancel" : "Add a flight by hand"}</button></div>${addH}${pgH}
+    <p class="meta">Flown My Trips legs are added once they land, for ${esc(L.P[0])}; tap names on a leg for who was on board. Dose from FAA CARI-7 for that month along a great circle, climb and descent included, plus any ICAO radiation advisory then. Kept on this device only (not synced, not sent to Dispatch). Estimates, not a measurement and not medical advice.</p>`; };
+function radDraw() { const v = document.getElementById("radv"); if (v) v.innerHTML = RADHTML(); }
+document.addEventListener("click", async e => { const t = e.target; if (!t.closest || !t.closest("#radv")) return; const L = radLog(), d = s => t.closest(s);
+  if (d("[data-rdwho]")) { RDV.who = d("[data-rdwho]").dataset.rdwho; return radDraw(); }
+  if (d("[data-rdm]")) { const n = new Date().getMonth(); RDV.m = Math.max(0, Math.min(n, (RDV.m != null ? RDV.m : n) + +d("[data-rdm]").dataset.rdm)); return radDraw(); }
+  if (d("[data-rdtog]")) { const b = d("[data-rdtog]"), x = L.L.find(z => z.k === b.dataset.rdtog); if (!x) return; const p = b.dataset.rdp, s = new Set(x.c || []); s.has(p) ? s.delete(p) : s.add(p); x.c = [...s]; radPut(L); return radDraw(); }
+  if (d("[data-rddel]")) { L.L = L.L.filter(z => z.k !== d("[data-rddel]").dataset.rddel); radPut(L); return radDraw(); }
+  if (d("[data-rdpadd]")) { const b = d("[data-rdpadd]"); b.outerHTML = `<span class="rdpn"><input data-rdpn placeholder="Name or initials" maxlength="24" autocomplete="off"><button type="button" class="rdok" data-rdpok>Add</button></span>`; const i = document.querySelector("[data-rdpn]"); if (i) i.focus(); return; }
+  if (d("[data-rdpok]")) { const i = document.querySelector("[data-rdpn]"), v = i && i.value.trim().slice(0, 24); if (v && !L.P.includes(v)) { L.P.push(v); radPut(L); } return radDraw(); }
+  if (d("[data-rdpg]")) { L.pg = d("[data-rdpg]").dataset.rdpg === "1" ? { on: 1, from: L.pg.from || Date.now(), who: L.pg.who || L.P[0] } : { on: 0 }; radPut(L); return radDraw(); }
+  if (d("[data-rdadd]")) { RDV.add = !RDV.add; RDV.msg = ""; return radDraw(); }
+  if (d("[data-rdaddgo]")) { const f = k => (document.querySelector(`#radv [data-rdf="${k}"]`) || {}).value || "", dep = f("d").trim().toUpperCase(), dest = f("a").trim().toUpperCase(), h = parseFloat(f("h")), fl = parseInt(f("fl"), 10) || 410, day = Date.parse(f("t") + "T12:00:00Z");
+    if (!dep || !dest || !(h > 0 && h < 20) || !isFinite(day)) { RDV.msg = "Fill in From, To, the date and hours."; return radDraw(); } RDV.msg = "Working it out…"; radDraw();
+    const r = await radLeg(dep, dest, day, day + h * 36e5, fl); if (!r) { RDV.msg = `Can't find ${dep} or ${dest}.`; return radDraw(); }
+    L.L.push({ k: "hand|" + Date.now(), d: dep, a: dest, t: day, h, fl, u: Math.round(r.u * 10) / 10, q: Math.round(r.q * 10) / 10, c: [RDV.who && L.P.includes(RDV.who) ? RDV.who : L.P[0]] }); radPut(L); RDV.add = false; RDV.msg = ""; RDV.m = new Date(day).getMonth(); return radDraw(); } });
+document.addEventListener("change", e => { const t = e.target; if (!t.closest || !t.closest("#radv")) return; const L = radLog();
+  if (t.matches("[data-rdpgw]")) { L.pg.who = t.value; radPut(L); radDraw(); } if (t.matches("[data-rdpgf]")) { const v = Date.parse(t.value + "T00:00:00"); if (isFinite(v)) { L.pg.from = v; radPut(L); radDraw(); } } });
+// C3: a planned trip that would pass the pregnancy guideline (only when tracking is on, for the device owner's planned trips)
+function radPgRow(Z) { const L = radLog(), pg = L.pg; if (!pg || !pg.on || !Z) return null; const w = L.P.includes(pg.who) ? pg.who : L.P[0], f = +pg.from || 0, now = Date.now(), t = radSum(L, w, f, now + 864e5) + Z.dose, mm = radSum(L, w, Math.max(f, new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime()), now + 864e5) + Z.dose;
+  if (t <= 1000 && mm <= 500) return null; return { lv: "p", t: `RADIATION · past the pregnancy guideline (${t > 1000 ? radMsv(t) + " of 1 mSv" : radMsv(mm) + " of 0.5 mSv this month"})`, d: () => `<p>With this flight (≈ ${swU(Z.dose)} µSv), ${esc(w)} would reach <b>${radMsv(t)} mSv</b> since ${esc(new Date(f).toLocaleDateString())} and <b>${radMsv(mm)} mSv</b> this month. FAA recommended limit once a pregnancy is declared: 1 mSv for the pregnancy, no more than 0.5 mSv in any month. ${Z.lower < Z.dose * .9 ? `At ${esc(flLbl(Z.lowFt / 100))} the flight would be about ${swU(Z.lower)} µSv.` : ""}</p><p class="meta">Estimate from My Trips › Radiation, kept on this device only. Not medical advice: talk to your doctor or AME.</p>` }; }
 
 // ---- International ops check (Steven picked A1 + D1 + M1 + W1 + L1 + S1 + WL1 from mockups/intl-ops, 2026-12-16): one INTL OPS row in
 // Route Alerts for polar legs (north of 78°N), magnetic unreliability (true heading), fuel temperature vs freeze point, polar alternates,
@@ -9782,11 +9954,12 @@ function ioLayer(R) { const G = L.layerGroup(), ring = [], b0 = 0; let pl = null
 const OW_CHK = ["Life vests with locator lights for everyone on board", "Liferafts for everyone, locator lights", "Pyrotechnic signal per raft", "Portable emergency radio (survival ELT)", "Lifeline", "Ditching brief for passengers", "Long-range comms (HF, SATCOM or CPDLC) and position reports if oceanic"];
 const RA = { L: [], tok: 0, open: -1 };
 async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d) => L.push({ lv, t, d });
-  const [O, Z, S, TPc, SVz, STX, GPS0] = await Promise.all([owCalc(R).catch(() => null), routeHazards(R).catch(() => null), (async () => { try { const A = D.apts[R.dest.lid]; return A ? await sunCtx(A, R.dest.lid) : null; } catch (e) { return null; } })(), trTO(trGet(), 8000), trTO(trSeas(), 8000), stAll(8000), trTO(gpAll(8000).then(X => X ? gpAirports(R, X).then(AP => ({ X, AP })) : null), 15000)]);
+  const [O, Z, S, TPc, SVz, STX, GPS0, SWZ] = await Promise.all([owCalc(R).catch(() => null), routeHazards(R).catch(() => null), (async () => { try { const A = D.apts[R.dest.lid]; return A ? await sunCtx(A, R.dest.lid) : null; } catch (e) { return null; } })(), trTO(trGet(), 8000), trTO(trSeas(), 8000), stAll(8000), trTO(gpAll(8000).then(X => X ? gpAirports(R, X).then(AP => ({ X, AP })) : null), 15000), trTO(swCompute(R), 9000)]);
   if (tok !== RA.tok || !live(R)) return;
   let TX = null; try { TX = trRoute(R, TPc); const tr = trRow(TX); TRP.hit = !!(tr && TX.hits.length); if (tr) push(tr.lv, tr.t, () => trDetail(TX, R)); } catch (e) {}
   try { const SZ = stRoute(R, STX), sr = stRow(SZ, R); STM.hit = !!(sr && SZ.top >= 3); if (sr) push(sr.lv, sr.t, () => stDetail(SZ, R)); } catch (e) {}
   try { if (GPS0) { const GZ = gpRoute(R, GPS0.X), gr = gpRow(GZ, GPS0.AP, R); GPH.hit = !!(gr && GZ && GZ.top); if (gr) push(gr.lv, gr.t, () => gpDetail(GZ, GPS0.AP, R)); } else GPH.hit = false; } catch (e) {}
+  try { const sw = swRow(SWZ); SPW.hit = !!sw; if (sw) push(sw.lv, sw.t, () => swDetail(SWZ, R)); const pr = radPgRow(SWZ); if (pr) push(pr.lv, pr.t, pr.d); swBanner(SWZ, R); } catch (e) {}
   if (O && O.s50) { const red = O.sB || String(PREF.toRule || "91") !== "91", SV = (() => { try { return trSeasRoute(R, SVz); } catch (e) { return null; } })(), sw = SV && SV.warn.length ? SV.warn.find(w => /hurricane|typhoon|storm/i.test(w)) || SV.warn[0] : "";
     push(red || (SV && SV.warn.length) ? "r" : "a", `OVERWATER ${owNm(O.mx.d)} NM · ${red ? "rafts, vests, signaling" : "vests"}${sw ? " · " + sw.toUpperCase() : SV && SV.max >= 12 ? ` · seas to ${SV.max} ft` : ""}`, () => owDetail(R, O) + trSeasHtml(SV)); }
   try { const I = await ioCompute(R, O); if (tok !== RA.tok || !live(R)) return; RA.IO = I; RA.LRN = !!I.LR; const ir = ioRow(I); if (ir) push(ir.lv, ir.t, () => ioDetail(I, R)); } catch (e) { RA.IO = null; RA.LRN = false; }
@@ -9814,7 +9987,7 @@ function owDetail(R, O) { const rows = owRules(O), ck = (() => { try { return JS
     <div class="owcard"><div class="xpk owch">CHECKLIST <span class="owcn">${ck.filter(i => i < OW_CHK.length).length} of ${OW_CHK.length}</span></div>${OW_CHK.map((t, i) => `<label class="owck"><input type="checkbox" data-owck="${i}"${ck.includes(i) ? " checked" : ""}><span>${esc(t)}</span></label>`).join("")}</div></div>`; }
 function owWire(d) { d.querySelectorAll("[data-owck]").forEach(c => c.addEventListener("change", () => { const R = RA.R; if (!R) return; let all = {}; try { all = JSON.parse(localStorage.getItem("owChk") || "{}"); } catch (e) {} const k = R.dep.id + R.dest.id, s = new Set(all[k] || []); c.checked ? s.add(+c.dataset.owck) : s.delete(+c.dataset.owck); all[k] = [...s]; try { localStorage.setItem("owChk", JSON.stringify(all)); } catch (e) {} const n = d.querySelector(".owcn"); if (n) n.textContent = `${d.querySelectorAll("[data-owck]:checked").length} of ${OW_CHK.length}`; })); }
 async function tbrRal() { if (!RT) return { c: "n", s: "Waiting for the route", m: "" }; for (let i = 0; i < 40 && RA.R !== RT; i++) await new Promise(r => setTimeout(r, 250));
-  const L = RA.R === RT ? RA.L : []; return { c: L.some(x => x.lv === "r") ? "r" : L.some(x => x.lv === "a") ? "a" : "g", s: L.length ? L.map(x => x.t).slice(0, 4).join(" · ") + (L.length > 4 ? " …" : "") : "None found", m: L.length ? L.map(x => `<div style="margin:6px 0"><span class="ra ${x.lv}">${esc(x.t)}</span><div>${x.d()}</div></div>`).join("") : "" }; }
+  const L = RA.R === RT ? RA.L : []; return { c: L.some(x => x.lv === "r") ? "r" : L.some(x => x.lv === "a" || x.lv === "p") ? "a" : "g", s: L.length ? L.map(x => x.t).slice(0, 4).join(" · ") + (L.length > 4 ? " …" : "") : "None found", m: L.length ? L.map(x => `<div style="margin:6px 0"><span class="ra ${x.lv}">${esc(x.t)}</span><div>${x.d()}</div></div>`).join("") : "" }; }
 // ---- ETP explorer (Steven picked P1 + P2): equal time points between two airports, all engines / one engine / depressurized, winds at each altitude ----
 let ETPV = null;
 const flHpa = fl => { const h = fl * 100, p = h < 36089 ? 1013.25 * Math.pow(1 - 6.8756e-6 * h, 5.2559) : 226.32 * Math.exp(-(h - 36089) / 20806); return [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150].reduce((b, x) => Math.abs(x - p) < Math.abs(b - p) ? x : b, 1000); };
@@ -14300,9 +14473,10 @@ async function wlDraw(keepSet) { const box = document.getElementById("wlin"); if
   box.innerHTML = `<div class="dgph"><b class="wlt">MY TRIPS</b><span style="flex:1"></span><button type="button" class="wlb xt xti" data-wlset aria-expanded="${setOpen ? "true" : "false"}">Triggers</button>${x}</div>${wlSetHtml(S)}
     <div id="wlseq">${window.TLREADY ? tlSeqHtml() : ""}</div><div id="wlsr">${window.SRHTML ? SRHTML() : ""}</div><div class="wlsec">ALSO WATCH <span>${W.L.length ? W.L.length + (W.L.some(wlCityId) ? " place" : " airport") + (W.L.length > 1 ? "s" : "") + ", any time" : "optional: home base, a hangar, a city"}</span></div>
     <div id="wllist">${W.L.length ? W.L.map(l => `<div class="wlcard" data-wlcard="${l}"><div class="wlsw" data-sw="${l}"><button type="button" class="wlsdel" data-wlrm="${l}" tabindex="-1">Remove</button><button type="button" class="wlt1" data-wlo="${l}" id="wl-${l}"><span class="wlh1"><i class="dot"></i><b>${esc(wlIcao(l))}</b> <span>${esc(wlNm(l))}</span></span><span class="wtgs"><span class="meta">Loading…</span></span></button></div><div class="wlrpw" data-wlrpw="${l}"></div>${wlCatHtml(l)}</div>`).join("") : `<div class="meta" style="margin:10px 0">Optional. Trips already watch the airports where the airplane is parked. Add others here, such as home base. Each one shows whether a hangar, a water purge, frost removal or deicing looks needed in the next 3 days, from the NWS forecast and alerts (outside the U.S., the Open-Meteo model forecast).</div>`}</div>
-    <div class="wladd"><input id="wlq" placeholder="Add an airport or a city" autocomplete="off"><button type="button" class="wlb p" data-wladd>Add</button></div><div class="meta">Strip = next 3 days in 6-hour blocks: red hangar, amber frost or deice, blue at or below your purge temperature. Tap an airport for the chart and details${matchMedia("(pointer: coarse)").matches ? "; swipe left to remove" : ""}.</div><div class="tlpush wlpush"></div>`; { const st = box.querySelector(".wlset"), sch = window.SCHHTML && schTab() === "sch", P = document.getElementById("wlp");
-    st.insertAdjacentHTML("afterend", `<div class="mttabs" role="tablist"><button type="button" role="tab" data-mtt="trips" aria-selected="${!sch}">Trips</button><button type="button" role="tab" data-mtt="sch" aria-selected="${sch}">Schedule</button></div><div class="mtbody"></div>`);
-    const mb = box.querySelector(".mtbody"); if (sch) { [...box.children].filter(n => n !== mb && !n.matches(".dgph, .wlset, .mttabs")).forEach(n => n.remove()); mb.innerHTML = `<div id="schv">${SCHHTML()}</div>`; }
+    <div class="wladd"><input id="wlq" placeholder="Add an airport or a city" autocomplete="off"><button type="button" class="wlb p" data-wladd>Add</button></div><div class="meta">Strip = next 3 days in 6-hour blocks: red hangar, amber frost or deice, blue at or below your purge temperature. Tap an airport for the chart and details${matchMedia("(pointer: coarse)").matches ? "; swipe left to remove" : ""}.</div><div class="tlpush wlpush"></div>`; { const st = box.querySelector(".wlset"), sch = window.SCHHTML && schTab() === "sch", rad = window.RADHTML && schTab() === "rad", P = document.getElementById("wlp");
+    st.insertAdjacentHTML("afterend", `<div class="mttabs" role="tablist"><button type="button" role="tab" data-mtt="trips" aria-selected="${!sch && !rad}">Trips</button><button type="button" role="tab" data-mtt="sch" aria-selected="${sch}">Schedule</button>${window.RADHTML ? `<button type="button" role="tab" data-mtt="rad" aria-selected="${rad}">Radiation</button>` : ""}</div><div class="mtbody"></div>`);
+    const mb = box.querySelector(".mtbody"); if (rad) { [...box.children].filter(n => n !== mb && !n.matches(".dgph, .wlset, .mttabs")).forEach(n => n.remove()); mb.innerHTML = `<div id="radv">${RADHTML()}</div>`; if (P) P.classList.remove("schw"); if (setOpen) box.querySelector(".wlset").hidden = false; if (window.radScan) radScan(); return; }
+    if (sch) { [...box.children].filter(n => n !== mb && !n.matches(".dgph, .wlset, .mttabs")).forEach(n => n.remove()); mb.innerHTML = `<div id="schv">${SCHHTML()}</div>`; }
     else [...box.children].filter(n => n !== mb && !n.matches(".dgph, .wlset, .mttabs")).forEach(n => mb.append(n));
     if (P) P.classList.toggle("schw", !!sch && matchMedia("(min-width: 900px)").matches); if (sch) { if (setOpen) box.querySelector(".wlset").hidden = false; const w = box.querySelector(".schside .sched"); if (w) schHint(w); schFill(); if (window.PUREADY) puDraw(); return; } }
   if (window.PUREADY) puDraw(); if (window.TLREADY) wlStopsFill();
@@ -16496,7 +16670,7 @@ function tlTripLoad(k) { const T = tlAll()[k]; if (!T || !T.trip || k === tlKey(
 // with it); "Add to schedule" under the trip briefing sends the planning-page trip here. Weather: NWS grid 7 days (Watch List data), then an
 // Open-Meteo model "early look" to 16 days, then "too far out". Legs show which forecast reaches them (TAF inside 30 h).
 const SCH = { open: null, om: {}, tabK: "mtTab", tz: {}, tzT: {}, mo: 0 };
-const schTab = () => { try { return localStorage.getItem(SCH.tabK) === "sch" ? "sch" : "trips"; } catch (e) { return "trips"; } };
+const schTab = () => { try { const v = localStorage.getItem(SCH.tabK); return v === "sch" || v === "rad" ? v : "trips"; } catch (e) { return "trips"; } };
 const schTabSet = v => { try { localStorage.setItem(SCH.tabK, v); } catch (e) {} };
 const schLid = c => (typeof lidOf === "function" && lidOf(c)) || c;
 const schTz = c => tlTz(c) || (SCH.tz[c] ? tzP(SCH.tz[c]) : null);
@@ -16657,7 +16831,7 @@ function schDraw() { const v = document.getElementById("schv"); if (!v) return; 
 window.schDraw = schDraw; window.schBusy = () => !!SCH.open;
 window.schFill = schFill;
 document.addEventListener("click", e => { const t = e.target; if (!t.closest || !t.closest("#wlp")) return;
-  const tb = t.closest("[data-mtt]"); if (tb) { e.stopPropagation(); const v = tb.dataset.mtt; if (v === schTab()) return; schTabSet(v); WL.lid = null; WL.trip = null; wlDraw(); const b = document.getElementById("wlin"), m = b && b.querySelector(".mtbody"); if (m && m.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) m.animate([{ opacity: 0, transform: `translateX(${v === "sch" ? 18 : -18}px)` }, { opacity: 1, transform: "none" }], { duration: 240, easing: ME || "ease" }); return; }
+  const tb = t.closest("[data-mtt]"); if (tb) { e.stopPropagation(); const v = tb.dataset.mtt; if (v === schTab()) return; schTabSet(v); WL.lid = null; WL.trip = null; wlDraw(); const b = document.getElementById("wlin"), m = b && b.querySelector(".mtbody"); if (m && m.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) m.animate([{ opacity: 0, transform: `translateX(${v === "rad" || (v === "sch" && schTab() !== "rad") ? 18 : -18}px)` }, { opacity: 1, transform: "none" }], { duration: 240, easing: ME || "ease" }); return; }
   if (!t.closest("#schv")) return;
   if (t.closest("[data-schadd]")) { e.stopPropagation(); if (SCH.open === "new") schEdClose(); else schEdOpen(null); return; }
   if (t.closest("[data-schfp]")) { e.stopPropagation(); schFromPlan(); schDraw(); return; }
@@ -16815,21 +16989,26 @@ function puHash(T) { const t = T.trip || {}, p = n => String(n).padStart(2, "0")
   const L = [t.dep, t.dest, t.alt, t.alt2].filter(Boolean); if (t.tm === "a" && T.eta) { const s = d(T.eta).split("-"); L.push(s[0], "ARR" + s[1]); } else if (T.etd) L.push(d(T.etd)); if (t.fl) L.push("FL" + t.fl); if (t.fr === "vfr") L.push("VFR"); return L.join("-"); }
 function puTrips() { const base = "https://code450com.github.io/airport-eval/"; return tlTripsList().filter(x => x.T.etd).map(x => { const done = new Set((x.T.L || []).map(b => b.k)), L = x.T.L || [], last = L[L.length - 1];
   const c = last ? Object.values(last.it).map(v => v[0]) : [], r = c.filter(v => v === "r").length, a = c.filter(v => v === "a").length;
-  return { k: x.k, label: `${x.dep} → ${x.dest}`, url: base + "?al=1#" + puHash(x.T), sum: last ? ([r && `${r} red`, a && `${a} amber`].filter(Boolean).join(", ") || "nothing flagged") + "." : "", slots: tlSched(x.T).filter(s => !s.skip && !done.has(s.k) && s.at > Date.now()).map(s => ({ n: s.n, at: s.at })) }; }).filter(t => t.slots.length); }
+  return { k: x.k, label: `${x.dep} → ${x.dest}`, url: base + "?al=1#" + puHash(x.T), sum: last ? ([r && `${r} red`, a && `${a} amber`].filter(Boolean).join(", ") || "nothing flagged") + "." : "", slots: tlSched(x.T).filter(s => !s.skip && !done.has(s.k) && s.at > Date.now()).map(s => ({ n: s.n, at: s.at })), g: puGeo(x) }; }).filter(t => t.slots.length || t.g); }
+// W1 space weather (2026-12-16): the trip's ends, times and level so the helper can check ICAO space weather advisories along it
+function puGeo(x) { const T = x.T, t1 = T.eta || (T.etd ? T.etd + 3 * 36e5 : 0); if (!T.etd || t1 < Date.now() || T.etd > Date.now() + 4 * 864e5) return undefined;
+  const ll = c => { try { const A = wlA((typeof lidOf === "function" && lidOf(c)) || c), q = A && aptLL(A); return q ? [+q[0].toFixed(3), +q[1].toFixed(3)] : null; } catch (e) { return null; } }, d = ll(x.dep), a = ll(x.dest);
+  return d && a ? { d, a, t0: T.etd, t1, fl: +((T.trip && T.trip.fl) || 410) || 410 } : undefined; }
+async function puTripsA() { try { if (tlTripsList().some(x => x.T.etd && wlW((typeof lidOf === "function" && lidOf(x.dest)) || x.dest))) await needW(); } catch (e) {} return puTrips(); }
 async function puWl() { const W = wlGet(), ST = tlStops().filter(s => !W.L.includes(s.l)); if (!W.L.length && !ST.length) return null; if (W.L.some(wlW) || ST.some(s => wlW(s.l))) await needW().catch(() => {});
   const one = (l, a, b) => { const A = wlA(l), c = A && aptLL(A); return c ? { l: a ? `${l}@${Math.round(a / 6e4)}` : l, id: wlIcao(l), lat: +c[0].toFixed(4), lon: +c[1].toFixed(4), us: !wlW(l), a: a || 0, b: b || 0, url: "https://code450com.github.io/airport-eval/?wl=" + encodeURIComponent(l) } : null; };
   const L = [...W.L.map(l => one(l)), ...ST.map(s => one(s.l, s.a, s.b))].filter(Boolean);
   return L.length ? { L, s: W.s, ack: wlAckWire() } : null; }
 async function puSub() { const reg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready; return { reg, sub: await reg.pushManager.getSubscription() }; }
 async function puSync() { if (!puOn() || !hasHelper()) return; const E = puEnv(); if (!E.sup || E.perm !== "granted") return; await wlAckFromSw();
-  try { const { sub } = await puSub(); if (!sub) { localStorage.removeItem("pushOn"); puDraw(); return; } await puPost("/push/sub", { sub: sub.toJSON(), trips: puTrips(), wl: await puWl() }); } catch (e) {} }
+  try { const { sub } = await puSub(); if (!sub) { localStorage.removeItem("pushOn"); puDraw(); return; } await puPost("/push/sub", { sub: sub.toJSON(), trips: await puTripsA(), wl: await puWl() }); } catch (e) {} }
 const puSyncSoon = () => { clearTimeout(PU.t); PU.t = setTimeout(puSync, 1500); };
 async function puTurnOn() { if (PU.busy) return; PU.busy = true; puDraw("Turning on…");
   try { const p = await Notification.requestPermission(); if (p !== "granted") throw new Error(p === "denied" ? "blocked" : "not allowed");
     const k = await (await fetch(HELPER_URL + "/push/key")).json(); if (k.notConfigured) throw new Error("helper");
     const { reg } = await puSub(); let sub = await reg.pushManager.getSubscription();
     if (!sub) { const raw = atob(k.key.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((k.key.length + 3) % 4)); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) }); }
-    const r = await puPost("/push/sub", { sub: sub.toJSON(), trips: puTrips(), wl: await puWl(), test: true }); if (r.err) throw new Error(r.err);
+    const r = await puPost("/push/sub", { sub: sub.toJSON(), trips: await puTripsA(), wl: await puWl(), test: true }); if (r.err) throw new Error(r.err);
     localStorage.setItem("pushOn", "1"); PU.busy = false; puDraw(); }
   catch (e) { PU.busy = false; puDraw(e.message === "blocked" ? "Notifications are blocked for this site. Allow them in Settings › Notifications, then try again." : e.message === "helper" ? "Alerts aren't set up on the helper yet." : "Couldn't turn alerts on. Try again in a minute."); } }
 async function puTurnOff() { localStorage.removeItem("pushOn"); try { const { sub } = await puSub(); if (sub) { await puPost("/push/off", { endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch (e) {} puDraw(); }
@@ -17915,6 +18094,44 @@ body.cfg-open #navb,body.kpon #navb{opacity:0;pointer-events:none}
 <style id="rccss">
 .ralst{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:0 0 8px}.ralk{font-size:0.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6b7a;margin-right:4px}
 .ra{font:inherit;font-size:0.75rem;font-weight:800;border-radius:8px;padding:3px 9px;border:1.5px solid;cursor:pointer;background:#fff;display:inline-block}.ra.r{color:#a61b1b;border-color:#e08a8a;background:#fdf1f1}.ra.a{color:#9a5212;border-color:#e3b07e;background:#fdf6ee}.ra.b{color:#1e4f8a;border-color:#9bbbe6;background:#eef4fc}.ra.g{color:#1f6b45;border-color:#9fd1b3;background:#eef8f2}
+.ra.p{color:#5b2d91;border-color:#b79be0;background:#f6f1fd}
+.pswd .pswbig{font-size:1.25rem;font-weight:900;line-height:1.2;color:#5b2d91;margin:2px 0}
+.pswln{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;align-items:center;font-size:.6875rem;font-weight:800;color:#5b6b7a;margin-top:4px}
+.pswst{position:relative;height:20px;border-radius:6px;background:#cfe9da;overflow:hidden}
+.pswst i{position:absolute;top:0;bottom:0;display:grid;place-items:center;font-size:.625rem;font-weight:800;color:#fff;font-style:normal;white-space:nowrap;overflow:hidden}
+.pswst i.v0{background:#4f9d6f}.pswst i.v1{background:#e0a03a}.pswst i.v2{background:#c62828}.pswst i.v3{background:#7d1a20}
+.pswtk{display:flex;justify-content:space-between;font-size:.6875rem;color:#5b6b7a;margin:2px 0 0 50px}
+.pswk{margin-top:12px}
+.pswdose{margin:4px 0}.pswn{font-size:1.9rem;font-weight:900;line-height:1;color:#14324f}
+.pswcmp{display:grid;gap:4px;margin:6px 0;font-size:.78rem}
+.pswcb{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 46px;gap:8px;align-items:center}
+.pswcb i{display:block;height:10px;border-radius:5px;background:#7a3fb8}.pswcb i.q{background:#b9a3d6}.pswcb i.l{background:#4f9d6f}.pswcb b{text-align:right}
+.pswd ul{margin:4px 0 0;padding-left:18px}.pswd li{margin:2px 0}
+.pswadv{font:.72rem/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;background:#f5f7fa;border-radius:8px;padding:8px 10px;margin:6px 0;color:#2a3b4c}
+.pswmt,.rdlk{font:inherit;font-size:.75rem;font-weight:700;border:0;border-radius:999px;padding:2px 9px;background:#efe6fa;color:#5b2d91;cursor:pointer;min-height:0}
+.pswban{display:flex;align-items:center;gap:6px;background:#5b2d91;color:#fff;border-radius:12px;margin:0 0 8px;padding:2px 4px 2px 2px}
+.pswbgo{flex:1;display:flex;gap:10px;align-items:baseline;text-align:left;font:inherit;font-size:.84rem;color:#fff;background:none;border:0;padding:7px 10px;cursor:pointer;min-height:0}
+.pswbgo b{font-size:.875rem;white-space:nowrap}
+.pswbx{background:none;border:0;color:#fff;opacity:.8;padding:8px;cursor:pointer;min-height:0}.pswbx .xci svg path{stroke:#fff}
+@media(max-width:600px){.pswbgo{flex-direction:column;gap:0}.pswcb{grid-template-columns:minmax(0,104px) minmax(0,1fr) 40px}}
+#radv{padding:4px 0}
+.rdh{display:flex;align-items:center;gap:8px;margin:10px 0 6px;flex-wrap:wrap}.rdh b{font-size:.95rem}.rdh .meta{margin-left:auto}
+.rdrow{display:grid;grid-template-columns:minmax(0,96px) minmax(0,1fr) 84px;gap:8px;align-items:center;width:100%;font:inherit;font-size:.82rem;background:none;border:0;border-top:1px solid #edf0f3;padding:7px 2px;text-align:left;cursor:pointer;min-height:0;color:inherit}
+.rdrow.on b{color:#5b2d91}.rdrow b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rdrow.rdst{cursor:default}
+.rdbar{position:relative;height:14px;border-radius:7px;background:#edf0f3}.rdbar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:#7a3fb8}.rdbar i.a{background:#e0a03a}
+.rdbar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#14324f}.rdbar u.l{opacity:.35}
+.rdv{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rdax{position:relative;height:14px;font-size:.65rem;color:#5b6b7a;margin:0 92px 0 104px}.rdax span{position:absolute;transform:translateX(-50%);white-space:nowrap}.rdax span:first-child{left:0}
+.rdmv{font:inherit;font-weight:800;border:1px solid #c8d3de;background:#fff;color:#14324f;border-radius:8px;width:30px;height:28px;padding:0;cursor:pointer;min-height:0}.rdmv:disabled{opacity:.35}
+.rdlt{width:100%;border-collapse:collapse;font-size:.8rem}.rdlt td{padding:6px 4px;border-top:1px solid #edf0f3;vertical-align:top}.rdlt td:first-child{white-space:nowrap;font-weight:700}.rdlt td:nth-child(3){white-space:nowrap;text-align:right}
+.rdppl{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}.rdp{font:inherit;font-size:.68rem;font-weight:700;border:1px solid #c8d3de;background:#fff;color:#5b6b7a;border-radius:999px;padding:1px 8px;cursor:pointer;min-height:0}.rdp.on{background:#5b2d91;border-color:#5b2d91;color:#fff}
+.rdsw{font-size:.65rem;font-weight:800;border-radius:999px;padding:1px 6px;background:#efe6fa;color:#5b2d91}
+.rddel{background:none;border:0;padding:2px;cursor:pointer;opacity:.55;min-height:0}
+.rdfoot{margin:8px 0}.rdadd{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px}.rdadd input{width:96px;font-size:16px;padding:6px 8px;border:1px solid #c8d3de;border-radius:8px}
+.rdok{font:inherit;font-size:.8rem;font-weight:800;border:0;border-radius:8px;background:#5b2d91;color:#fff;padding:7px 12px;cursor:pointer;min-height:0}
+.rdpn{display:inline-flex;gap:6px;align-items:center}.rdpn input{width:140px;font-size:16px;padding:4px 8px;border:1px solid #c8d3de;border-radius:8px}
+.rdpg{background:#f6f1fd;border-radius:12px;padding:8px 12px;margin:10px 0}.rdtag{font-size:.7rem;font-weight:800;border-radius:999px;padding:2px 8px;background:#efe6fa;color:#5b2d91;margin-left:auto}
+.rdpgf{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0;font-size:.8rem}.rdpgf select,.rdpgf input{font-size:16px;padding:3px 6px;border:1px solid #c8d3de;border-radius:8px}
 .trico{background:none;border:0}.trx{background:none;border:0;font-size:18px;line-height:18px;text-align:center}.trlb{background:none;border:0}.trlb span{display:inline-block;white-space:nowrap;background:#14324f;color:#fff;font:700 12px/1.2 system-ui;padding:4px 8px;border-radius:8px;box-shadow:0 1px 4px #0003}.trctl{display:flex;align-items:center;gap:6px;background:#fff;border-radius:999px;box-shadow:0 1px 5px #0003;padding:3px;font:700 12px system-ui;color:#14324f}.trctl button{width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:#e6eef6;color:#14324f;font-size:12px;cursor:pointer}.trsea{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.trsea p{margin:4px 0}.trsz{margin:6px 0}
 .raldet{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:0.8438rem}.ralg{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px}@media(max-width:700px){.ralg{grid-template-columns:1fr}}.owcard{background:#f5f7fa;border:1px solid #e1e6ec;border-radius:10px;padding:10px 12px}.owch{display:flex;align-items:center;gap:8px}.owcn{margin-left:auto;font-size:.75rem;font-weight:700;color:#5b6b7c;letter-spacing:0}html body .raldet label.owck{display:flex;gap:9px;align-items:flex-start;margin:0;padding:5px 0;font-size:0.8438rem;font-weight:500;line-height:1.3;color:#1f2d3a;text-transform:none;letter-spacing:0;cursor:pointer}html body .raldet label.owck input[type=checkbox]{-webkit-appearance:checkbox;appearance:auto;width:18px!important;height:18px!important;min-height:0!important;min-width:0;padding:0!important;margin:1px 0 0!important;flex:0 0 18px;border:0;border-radius:4px;background:none!important;box-shadow:none;accent-color:#14324f}html body .raldet label.owck:has(input:checked) span{color:#7a8794}.ralg{align-items:start}
 .iobig{font-size:1.35rem;font-weight:900;line-height:1.15;color:#a61b1b;margin:2px 0 4px}.iost{position:relative;height:30px;border-radius:8px;background:#e9eef4;overflow:hidden;margin:6px 0 2px}.iost i{position:absolute;display:grid;place-items:center;font-size:0.625rem;font-weight:800;color:#fff;font-style:normal;white-space:nowrap;overflow:hidden}.iost .a{background:#d99a33}.iost .r{background:#c62828}.iotk{display:flex;justify-content:space-between;font-size:0.6875rem;color:#5b6b7a;margin-bottom:8px}
