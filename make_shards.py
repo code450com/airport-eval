@@ -39,10 +39,12 @@ def main():
         return 0
     M = load("mins.js", "G5M") or {"apts": {}}
     S = load("msa.js", "G5S") or {"apts": {}}
+    try: R = json.load(open(os.path.join(HERE, "brief.json"), encoding="utf-8"))  # every Chart Supplement remark (sourced pilot brief)
+    except Exception: R = {"apts": {}}
     has = sorted({k for a in X["apts"].values() if isinstance(a, dict) for k in a})
-    out = [{"v": 1, "n": N, "cycle": X.get("cycle"), "tpp": M.get("tpp"), "cx": M.get("cx"), "cifp": S.get("cifp"), "has": has,
-            "x": {}, "m": {}, "s": {}} for _ in range(N)]
-    for key, src in (("x", X), ("m", M), ("s", S)):
+    out = [{"v": 1, "n": N, "cycle": X.get("cycle"), "tpp": M.get("tpp"), "cx": M.get("cx"), "cifp": S.get("cifp"), "has": has, "cs": R.get("cs"),
+            "x": {}, "m": {}, "s": {}, "r": {}} for _ in range(N)]
+    for key, src in (("x", X), ("m", M), ("s", S), ("r", R)):
         for lid, v in src["apts"].items():
             out[bucket(lid)][key][lid] = v
     d = os.path.join(HERE, "shards")

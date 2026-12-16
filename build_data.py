@@ -481,6 +481,8 @@ def add_checks(z, apts):
         t = r["REMARK"].strip()
         el = r.get("ELEMENT", "").strip()
         tt = (("RWY " if "/" in el or el[:1].isdigit() else "") + el + ": " + t) if el and not el.startswith("H") else t
+        # sourced pilot brief (Steven picked F1/P1/P2, 2026-12-16): every Chart Supplement remark, word for word, kept in brief.json + shards
+        if t and [el, t] not in a.setdefault("brk", []): a["brk"].append([el, t])
         for k, rx in RMK_SETS.items():
             if rx.search(t) and tt not in a.setdefault(k, []): a[k].append(tt)
     for a in apts.values():
@@ -1524,12 +1526,17 @@ if __name__ == "__main__":
         except Exception as e: print("frequencies not added:", e)
         add_gacustoms(data["apts"])
     # the quick checks' extra data goes in checks.js, loaded only when a check other than Weight Bearing runs
+    BRK = {lid: a.pop("brk") for lid, a in data["apts"].items() if "brk" in a}
     X = {}
     for lid, a in data["apts"].items():
         x = {k: a.pop(k) for k in CHECK_KEYS if k in a}
         if x: X[lid] = x
     with open(os.path.join(HERE, "checks.js"), "w") as f:
         f.write("window.G5X=" + json.dumps({"cycle": data["cycle"], "apts": X}, separators=(",", ":")) + ";\n")
+    # every remark for the airports that have checks, read only through the per-airport shards (make_shards.py) so no page loads the whole file
+    with open(os.path.join(HERE, "brief.json"), "w") as f:
+        json.dump({"cycle": data["cycle"], "cs": data.get("cs_ed"), "apts": {l: v for l, v in BRK.items() if l in X}}, f, separators=(",", ":"))
+    print(f"brief.json: remarks for {sum(1 for l in BRK if l in X)} airports ({os.path.getsize(os.path.join(HERE, 'brief.json')) // 1024} KB)")
     try: build_world()
     except Exception as e: print("world.js not rebuilt:", e)
     try: add_enroute()
