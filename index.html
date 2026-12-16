@@ -1404,8 +1404,9 @@ const yMax = (n, p, s) => { if (!ACRY) return undefined; const w = inv(YW, ACRY[
 
 const fmt = n => Math.round(n).toLocaleString("en-US");
 // ---- personal settings from the Customize panel, saved in this browser only (localStorage "prefs") ----
-const PREF_KEY = "prefs", PREF_DEF = { aud: "off", ac: "", home: "", tz: "local", len: "ft", alt: "inhg", xw: null, tw: null, rwmin: null, cat: "C", view: "std", ts: "n", layout: "grid", fmm: "dec", fmt: "dec", fmn: "dec" };
+const PREF_KEY = "prefs", PREF_DEF = { aud: "off", ac: "", home: "", tz: "local", len: "ft", alt: "inhg", xw: null, tw: null, rwmin: null, cat: "C", view: "std", ts: "n", layout: "grid", fmm: "dec", fmt: "dec", fmn: "dec", psym: "paper" };
 let PREF = (() => { try { const v = JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); return { ...PREF_DEF, ...(v && typeof v === "object" ? v : {}) }; } catch (e) { return { ...PREF_DEF }; } })();
+window.geoPref = () => PREF; // the location script (end of page) reads Position symbol
 function prefSave() { try { localStorage.setItem(PREF_KEY, JSON.stringify(PREF)); } catch (e) {} if (window.profSync) window.profSync(); }
 const PCAT = () => (/^[ABCD]$/.test(PREF.cat) ? PREF.cat : "C");
 const ZULU = () => PREF.tz === "z", tzP = tz => ZULU() ? "UTC" : tz, tzLbl = () => ZULU() ? "ZULU" : "AIRPORT LOCAL";
@@ -1740,7 +1741,7 @@ function diagram(A, an, osm, wt, ov, z) {
   const north = `<g transform="translate(${nPos[0]},${nPos[1]})"><path d="M0,-18 L7,6 L0,1 L-7,6 Z" fill="#14324f"/><text y="20" text-anchor="middle" font-size="11" font-weight="800" fill="#14324f" stroke="#fff" stroke-width="3" paint-order="stroke">N</text></g>`;
   const scale = `<g transform="translate(${sPos[0].toFixed(1)},${sPos[1]})"><rect width="${bpx.toFixed(1)}" height="5" fill="#14324f"/><text y="-5" font-size="11" fill="#5b6b7a" stroke="#fff" stroke-width="3" paint-order="stroke">${fmt(bar)} ft</text></g>`;
   const ovS = ov ? ov(ll => T(P([0, ll[0], ll[1]]))) : ""; // FICON pills (ficdg) go on top of the light chips and labels
-  return `<svg viewBox="0 0 ${W} ${H}" data-lid="${esc(lidOfA(A) || "")}" data-tf="${k0.toFixed(6)},${ox0.toFixed(2)},${oy0.toFixed(2)},${k.toFixed(6)},${ox.toFixed(2)},${oy.toFixed(2)}" role="img" aria-label="Diagram of ${esc(A.n)}, runways colored by ${cust ? "surface" : "G500 result"}"><defs><clipPath id="dclip"><rect width="${W}" height="${H}" rx="10"/></clipPath></defs><rect width="${W}" height="${H}" fill="#f7f9fb" rx="10"/><g clip-path="url(#dclip)">${gnd}</g>${g}${tl}${ovS.replace(/<g class="ficdg"[\s\S]*?<\/g>/g, "")}${chips}${endl}${lab}${(ovS.match(/<g class="ficdg"[\s\S]*?<\/g>/g) || []).join("")}${north}${scale}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" data-lid="${esc(lidOfA(A) || "")}" data-gll="${lat0.toFixed(6)},${lon0.toFixed(6)},${cx.toFixed(6)},${F}" data-tf="${k0.toFixed(6)},${ox0.toFixed(2)},${oy0.toFixed(2)},${k.toFixed(6)},${ox.toFixed(2)},${oy.toFixed(2)}" role="img" aria-label="Diagram of ${esc(A.n)}, runways colored by ${cust ? "surface" : "G500 result"}"><defs><clipPath id="dclip"><rect width="${W}" height="${H}" rx="10"/></clipPath></defs><rect width="${W}" height="${H}" fill="#f7f9fb" rx="10"/><g clip-path="url(#dclip)">${gnd}</g>${g}${tl}${ovS.replace(/<g class="ficdg"[\s\S]*?<\/g>/g, "")}${chips}${endl}${lab}${(ovS.match(/<g class="ficdg"[\s\S]*?<\/g>/g) || []).join("")}${north}${scale}</svg>`;
 }
 
 // taxiway weight-limit callout (from the remarks), shown under the diagram
@@ -6845,9 +6846,10 @@ CFG_SECTIONS.unshift({
   html: () => cfgRow("Layout", cfgSeg("layout", [["grid", "Grid"], ["brief", "Briefing"]]), "Briefing: conditions and weather on the left, runway, approach and operations on the right")
     + cfgRow("Look", cfgSeg("view", [["std", "Standard"], ["compact", "Compact"], ["dark", "Dark"]]), "Compact shows smaller tiles with just the headline")
     + cfgRow("Text size", cfgSeg("ts", [["n", '<span class="tsa tsa1" aria-label="Normal">A</span>'], ["l", '<span class="tsa tsa2" aria-label="Large">A</span>'], ["x", '<span class="tsa tsa3" aria-label="Larger">A</span>']]), "Normal, Large or Larger. This device only")
+    + cfgRow("Position symbol", `<div class="cfgseg cfgpsym" data-pref="psym">${(window.geoSymKeys ? geoSymKeys() : []).map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${(PREF.psym || "paper") === v}" aria-label="${l}" title="${l}">${geoSymIcon(v)}</button>`).join("")}</div>`, "You on the maps when moving over 50 kt")
     + cfgRow("Flip letters", `<div class="cfgseg" data-pref="flp">${[["on", "On"], ["off", "Off"]].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${(PREF.flp === "off" ? "off" : "on") === v}">${l}</button>`).join("")}</div>`, "Departures-board tiles that flip in the trip card, header, clock and logo. Off shows plain text. This device only"),
   // Text size (Steven picked T1, 2026-12-13): no reload needed, so a text size tap keeps whatever reload flag was there before
-  wire: P => { let keep = false; P.querySelectorAll('.cfgseg[data-pref="ts"],.cfgseg[data-pref="flp"]').forEach(T => T.addEventListener("click", () => { keep = cfgNeedReload; }, true)); cfgWireSeg(P, k => { if (k === "ts" || k === "flp") cfgNeedReload = keep; }); }
+  wire: P => { let keep = false; P.querySelectorAll('.cfgseg[data-pref="ts"],.cfgseg[data-pref="flp"],.cfgseg[data-pref="psym"]').forEach(T => T.addEventListener("click", () => { keep = cfgNeedReload; }, true)); cfgWireSeg(P, k => { if (k === "ts" || k === "flp" || k === "psym") cfgNeedReload = keep; if (k === "psym" && window.geoRedraw) geoRedraw(); }); }
 }, {
   // Report formats (Steven 2026-12-12): one switch for all three, or each on its own; the opened METAR, TAF and NOTAM views have the same switch on top
   id: "fmt", title: "Report formats",
@@ -9582,7 +9584,7 @@ function g5FullWire(W, btn, after) {
 const LCDN = "https://unpkg.com/leaflet@1.9.4/dist/";
 const needL = () => (window.L ? Promise.resolve() : needJs("leaflet/leaflet.js", "leaflet/leaflet.css")
   .catch(() => needJs("leaflet.js", "leaflet.css"))
-  .catch(() => needJs(LCDN + "leaflet.js", LCDN + "leaflet.css"))).then(() => { snapHookL(); tfHookL(); });
+  .catch(() => needJs(LCDN + "leaflet.js", LCDN + "leaflet.css"))).then(() => { snapHookL(); tfHookL(); if (window.geoHookL) geoHookL(); });
 // Two fingers move the map (Steven 2026-12-11): on touch screens one finger on a map scrolls the page and swipes tabs like anywhere
 // else; two fingers pan and pinch (Leaflet's pinch also moves the map). A short hint shows when one finger drags on a map. Mouse unchanged.
 function tfHookL() { const L = window.L; if (!L || L._tfHook) return; L._tfHook = 1; if (!matchMedia("(pointer: coarse)").matches) return;
@@ -17878,6 +17880,139 @@ ${n ? `<h6 class="wsec">${fm(R.dist)} NM = ${fm(n)} NAM</h6><p>Nautical air mile
     if (e.target.closest && e.target.closest("#nampop")) { e.stopPropagation(); if (e.target.closest(".nmx")) { e.preventDefault(); close(); } return; } if (pop && pop.classList.contains("on")) close(); }, true);
   document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
   addEventListener("scroll", e => { if (!cur || (pop && e.target && e.target.nodeType === 1 && pop.contains(e.target))) return; const r = cur.getBoundingClientRect(); if (Math.abs(r.top - cur._y) > 6 || Math.abs(r.left - cur._x) > 6) close(); }, { passive: true, capture: true }); addEventListener("resize", close);
+})();
+</script>
+<style id="geocss">/* You are here (location) */
+.geobtn{width:40px;height:40px;border-radius:12px;border:1px solid #d5dde5;background:rgba(255,255,255,.94);color:#5d6b7a;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.14);-webkit-tap-highlight-color:transparent;transition:color .2s,background .2s}
+.geobtn[data-gs=on],.geobtn[data-gs=follow],.geobtn[data-gs=search]{color:#0a7aff}.geobtn[data-gs=stale]{color:#8a939e}.geobtn[data-gs=no]{color:#c62828}
+.geobtn[data-gs=search] svg{animation:geopu 1.2s ease-in-out infinite}@keyframes geopu{50%{opacity:.35}}
+.geobtn.geod{position:absolute;right:10px;bottom:10px;z-index:3}
+.geoctl{display:flex;flex-direction:column;align-items:flex-end;gap:6px;position:relative}
+.geochip{background:rgba(20,50,79,.9);color:#fff;font-size:.72rem;border-radius:999px;padding:3px 9px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
+.geomsg{position:absolute;right:0;bottom:48px;width:min(290px,80vw);background:#14324f;color:#fff;font-size:.8rem;line-height:1.35;border-radius:12px;padding:9px 11px;opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s;pointer-events:none;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.geobtn.geod+.geomsg,.geod~.geomsg{right:10px;bottom:58px}.geomsg.on{opacity:1;transform:none}
+.leaflet-div-icon.geoicon,.leaflet-div-icon.geotk{background:none;border:0}.geoicon svg{display:block;overflow:visible}
+.geotk span{position:absolute;transform:translate(-50%,-50%);font:700 10px/1 -apple-system,system-ui,sans-serif;color:#d81b60;text-shadow:0 0 2px #fff,0 0 2px #fff}
+.georw{margin:8px 0 0;border-radius:10px;padding:8px 12px;font-size:.86rem;font-weight:600;font-variant-numeric:tabular-nums;transition:background .3s,color .3s}
+.georw.g{background:#eaf5ee;color:#1d6b42}.georw.a{background:#fff4e0;color:#8a5200}.georw.w{background:#fde8e8;color:#a31d1d}
+.cfgseg .geosi{width:26px;height:26px;display:block;margin:auto}
+.cfgpsym button[aria-pressed=true] .geosi{filter:brightness(0) invert(1)}
+@media (prefers-reduced-motion:reduce){.geobtn[data-gs=search] svg{animation:none}}
+</style>
+<script>
+// ---- You are here (Steven 2026-12-15): device location on the app's maps and diagrams. S4: blue dot on the ground, the chosen symbol + a
+// time-ahead line once over 50 kt; second tap on a map follows you. T2: runway line under the opened airport diagram. Awareness only.
+// Nothing asks for location until the locate button is tapped; after that, if the browser says it's allowed, it starts by itself next visit.
+(function () {
+  const R = Math.PI / 180, FT = 3.28084, KT = 1.943844, AIR_KT = 50;
+  const G = { st: "off", fix: null, prev: null, trk: null, trail: [], wid: null, follow: new WeakSet(), maps: new Set(), msgAt: 0, rough: false };
+  const brg = (a, b) => { const y = Math.sin((b[1] - a[1]) * R) * Math.cos(b[0] * R), x = Math.cos(a[0] * R) * Math.sin(b[0] * R) - Math.sin(a[0] * R) * Math.cos(b[0] * R) * Math.cos((b[1] - a[1]) * R); return (Math.atan2(y, x) / R + 360) % 360; };
+  const dM = (a, b) => { const dl = (b[0] - a[0]) * R, dn = (b[1] - a[1]) * R, h = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * R) * Math.cos(b[0] * R) * Math.sin(dn / 2) ** 2; return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h))); };
+  const dest = (p, b, m) => { const d = m / 6371000, la = p[0] * R, lo = p[1] * R, t = b * R, la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(t)); return [la2 / R, (lo + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2))) / R]; };
+  const age = () => G.fix ? (Date.now() - G.fix.t) / 1000 : 1e9, stale = () => age() > 30, gone = () => age() > 300;
+  const air = () => G.fix && G.fix.kt != null && G.fix.kt >= AIR_KT;
+  // ---- symbols (Customize > View > Position symbol). Each drawn around 0,0 pointing to north, then turned to the track ----
+  const BLUE = "#0a7aff", GREY = "#8a939e";
+  const AEJ = "M209 775C209 773 218 765 225 762C227 761 229 759 230 759C231 758 234 755 237 753C243 748 246 744 252 724C254 718 257 710 259 706C261 702 264 695 265 690C267 685 269 680 270 678C271 675 274 668 277 662C279 655 282 646 284 642C289 631 298 607 299 602C300 600 302 596 303 592C305 588 308 580 310 574C313 568 316 560 317 556C326 536 331 522 334 514C335 509 338 503 339 501C340 499 342 492 345 485C348 478 351 468 353 463C357 454 357 453 357 442C357 432 356 431 354 428C350 425 338 424 333 426C327 430 326 434 326 453C326 471 326 472 320 477C317 479 316 479 312 479C306 479 277 478 268 479C264 479 260 479 257 478C249 475 239 473 228 472C204 470 201 469 194 466C185 462 184 459 184 449C184 437 182 435 173 433C168 432 162 427 161 424C160 423 160 419 160 416C160 406 156 403 135 402C122 401 118 402 117 405C116 406 114 409 111 413C109 417 105 422 103 424C86 448 82 453 77 456C75 457 72 461 70 464C66 469 51 492 43 504C42 506 40 510 39 512C38 520 35 523 30 523C29 523 26 524 24 525C20 527 12 528 4 526C-1 524 -2 521 3 519C7 517 8 514 9 508C10 506 11 502 13 500C15 497 16 494 17 490C18 487 19 484 19 483C20 482 21 479 22 476C23 474 24 470 26 468C29 464 33 455 34 446C35 441 38 435 41 428C45 421 47 416 47 413C47 412 48 408 48 406C52 399 50 395 43 392C39 391 38 390 38 388C38 386 39 385 43 384C50 381 52 377 49 370C48 368 47 364 47 363C47 360 45 355 41 348C38 341 35 335 34 330C33 321 29 312 26 308C24 306 23 302 22 300C21 297 20 294 19 293C19 292 18 289 17 286C16 282 15 279 13 276C11 274 10 270 9 268C9 262 6 258 3 257C-2 255 -1 252 4 250C12 248 20 249 24 251C26 252 29 253 30 253C35 253 38 256 39 264C40 266 42 270 43 272C51 284 66 307 70 312C72 315 75 319 77 320C82 323 86 328 103 352C105 354 109 359 111 363C114 367 116 370 117 371C118 374 122 375 135 374C156 373 160 370 160 360C160 357 160 353 161 352C162 349 168 344 173 343C182 341 184 339 184 327C184 317 185 314 194 310C201 307 204 306 228 304C239 303 249 301 257 298C260 297 264 297 268 297C277 298 306 297 312 297C316 297 317 297 320 299C326 304 326 305 326 323C326 342 327 346 333 350C338 352 350 351 354 348C356 345 357 344 357 334C357 323 357 322 353 313C351 308 348 298 345 291C342 284 340 277 339 275C338 273 335 267 334 262C331 254 326 240 317 220C316 216 313 208 310 202C308 196 305 188 303 184C302 180 300 176 299 174C298 169 289 145 284 134C282 130 279 121 277 114C274 108 271 101 270 98C269 96 267 91 265 86C264 81 261 74 259 70C257 66 254 58 252 52C246 32 243 28 237 23C234 21 231 18 230 17C229 17 227 15 225 14C218 11 209 3 209 1C209 0 212 -0 216 -0C222 -0 223 0 224 2C226 4 228 6 235 8C240 9 245 11 248 13C250 14 256 17 261 18C277 24 275 23 292 45C294 48 298 54 300 57C303 60 306 65 308 67C310 69 312 71 312 72C312 73 314 75 315 77C317 79 321 83 323 87C325 90 329 95 332 98C334 101 336 103 336 104C336 104 338 107 341 110C344 114 346 117 346 117C346 118 348 120 350 123C353 125 356 129 357 131C360 135 379 159 385 166C387 168 390 173 392 176C400 185 405 192 408 196C410 198 415 204 420 209C424 215 429 221 432 224C434 226 437 230 438 232C439 234 442 237 444 240C446 242 450 247 454 252C458 257 462 262 464 265C466 267 471 273 476 279C481 285 487 292 490 295C492 298 497 304 500 307C502 310 507 316 510 319C512 322 517 328 520 331C533 348 536 350 551 350C569 350 598 351 601 352C604 352 606 352 609 351C612 350 618 350 646 351C664 351 683 351 688 352C709 352 724 355 733 360C735 361 739 363 742 363C746 364 751 365 756 368C764 372 776 375 782 375C783 375 786 377 788 380C791 383 793 384 796 385C800 385 800 386 800 388C800 390 800 391 796 391C793 392 791 393 788 396C786 399 783 401 782 401C776 401 764 404 756 408C751 411 746 412 742 413C739 413 735 415 733 416C724 421 709 424 688 424C683 425 664 425 646 425C618 426 612 426 609 425C606 424 604 424 601 424C598 425 569 426 551 426C536 426 533 428 520 445C517 448 512 454 510 457C507 460 502 466 500 469C497 472 492 478 490 481C487 484 481 491 476 497C471 503 466 509 464 511C462 514 458 519 454 524C450 529 446 534 444 536C442 539 439 542 438 544C437 546 434 550 432 552C429 555 424 561 420 567C415 572 410 578 408 580C405 584 400 591 392 600C390 603 387 608 385 610C379 617 360 641 357 645C356 647 353 651 350 653C348 656 346 658 346 659C346 659 344 662 341 666C338 669 336 672 336 672C336 673 334 675 332 678C329 681 325 686 323 689C321 693 317 697 315 699C314 701 312 703 312 704C312 705 310 707 308 709C306 711 303 716 300 719C298 722 294 728 292 731C275 753 277 752 261 758C256 759 250 762 248 763C245 765 240 767 235 768C228 770 226 772 224 774C223 776 222 776 216 776C212 776 209 776 209 775Z";
+  const JETO = "M0,-15 C1.6,-15 2.2,-12 2.2,-9 L2.2,-3 L13,3.5 L13,6 L2.2,3.5 L1.8,10 L5.5,13 L5.5,15 L0,13.8 L-5.5,15 L-5.5,13 L-1.8,10 L-2.2,3.5 L-13,6 L-13,3.5 L-2.2,-3 L-2.2,-9 C-2.2,-12 -1.6,-15 0,-15Z";
+  const PAPER = "M9,-9 L-9,-1.5 L-1.5,1.5 L1.5,9Z M-8,8 L-1.5,1.5";
+  const SYM = {
+    paper: { n: "Paper airplane", r: -45, s: c => `<path d="${PAPER}" fill="none" stroke="#fff" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round" transform="scale(1.5)"/><path d="${PAPER}" fill="rgba(255,255,255,.85)" stroke="${c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" transform="scale(1.5)"/>` },
+    logo: { n: "Logo jet", r: -90, s: c => `<path d="${AEJ}" fill="${c}" stroke="#fff" stroke-width="34" stroke-linejoin="round" paint-order="stroke" transform="scale(.052) translate(-400,-388)"/>` },
+    arrow: { n: "Arrow", r: 0, s: c => `<path d="M0,-16 L12,15 L0,8 L-12,15Z" fill="${c}" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>` },
+    jet: { n: "Jet outline", r: 0, s: c => `<path d="${JETO}" fill="#fff" stroke="${c}" stroke-width="1.9" stroke-linejoin="round" transform="scale(1.35)"/>` },
+    ring: { n: "Ring", r: 0, s: c => `<line x1="0" y1="-9" x2="0" y2="-22" stroke="#fff" stroke-width="7" stroke-linecap="round"/><line x1="0" y1="-9" x2="0" y2="-22" stroke="${c}" stroke-width="3.6" stroke-linecap="round"/><circle r="9" fill="#fff" stroke="${c}" stroke-width="3.6"/><circle r="3.6" fill="${c}"/>` } };
+  const symKey = () => { const P = window.geoPref ? geoPref() : {}; return SYM[P.psym] ? P.psym : "paper"; };
+  window.geoSymIcon = k => { const S = SYM[k]; return `<svg class="geosi" viewBox="-24 -24 48 48" aria-hidden="true"><g transform="rotate(${45 + S.r})">${S.s(BLUE)}</g></svg>`; };
+  window.geoSymKeys = () => Object.keys(SYM).map(k => [k, SYM[k].n]);
+  const DEF = `<defs><radialGradient id="geocone" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="scale(34)"><stop offset="0" stop-color="${BLUE}" stop-opacity=".5"/><stop offset="1" stop-color="${BLUE}" stop-opacity="0"/></radialGradient></defs>`;
+  // the marker drawn in a 120 x 120 box with you at the middle
+  function markSvg(accPx) { const f = G.fix, c = stale() ? GREY : BLUE;
+    if (air() && G.trk != null) { const S = SYM[symKey()]; return `<svg class="geomk" width="120" height="120" viewBox="-60 -60 120 120" aria-hidden="true"><g transform="rotate(${(G.trk + S.r).toFixed(1)})" style="filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))">${S.s(c)}</g></svg>`; }
+    const a = Math.max(0, Math.min(56, accPx || 0)), w = G.trk != null && f.kt != null && f.kt > 2;
+    return `<svg class="geomk" width="120" height="120" viewBox="-60 -60 120 120" aria-hidden="true">${DEF}${a > 10 ? `<circle r="${a.toFixed(1)}" fill="${c}" fill-opacity=".13" stroke="${c}" stroke-opacity=".35"/>` : ""}${w && !stale() ? `<path d="M0 0 L-15 -30 A34 34 0 0 1 15 -30Z" fill="url(#geocone)" transform="rotate(${G.trk.toFixed(1)})"/>` : ""}<circle r="9" fill="#fff" style="filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))"/><circle r="6.2" fill="${c}"/></svg>`; }
+  const chipTxt = () => { const f = G.fix; if (!f) return ""; if (stale()) return `Last fix ${age() < 90 ? Math.round(age()) + " s" : Math.round(age() / 60) + " min"} ago`;
+    const p = []; p.push(f.kt != null ? (f.kt < 2 ? "Stopped" : `GS ${Math.round(f.kt)} kt`) : "");
+    if (air() && f.alt != null) p.push(`GPS alt ${(Math.round(f.alt / 10) * 10).toLocaleString()} ft`); else p.push(`±${f.acc < 1852 ? Math.round(f.acc * FT).toLocaleString() + " ft" : (f.acc / 1852).toFixed(1) + " NM"}`);
+    return p.filter(Boolean).join(" · "); };
+  // ---- the locate button ----
+  const ICO = { off: '<path d="M21 3 L3 10.5 L10.5 13.5 L13.5 21Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+    on: '<path d="M21 3 L3 10.5 L10.5 13.5 L13.5 21Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+    follow: '<path d="M12 2 L20 21 L12 16.5 L4 21Z" fill="currentColor"/>',
+    no: '<path d="M21 3 L3 10.5 L10.5 13.5 L13.5 21Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="4" y1="20" x2="20" y2="4" stroke="currentColor" stroke-width="2"/>' };
+  function btnState(b, map) { const s = G.st === "on" && stale() ? "stale" : G.st, fol = map && G.st === "on" && G.follow.has(map);
+    b.dataset.gs = fol ? "follow" : s; b.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">${ICO[fol ? "follow" : s === "on" || s === "stale" ? "on" : s === "search" ? "off" : s === "no" ? "no" : "off"]}</svg>`;
+    b.setAttribute("aria-label", fol ? "Following your position. Tap to stop showing it" : s === "off" ? "Show where you are" : s === "search" ? "Finding your position" : s === "no" ? "Location isn't allowed. Tap for how to turn it on" : map ? "Showing where you are. Tap to follow" : "Showing where you are. Tap to hide"); }
+  const mkBtn = (cls, map) => { const b = document.createElement("button"); b.type = "button"; b.className = "geobtn " + (cls || ""); btnState(b, map); b._map = map || null; return b; };
+  function msg(b, t) { let m = b.parentElement && b.parentElement.querySelector(".geomsg"); if (!m) { m = document.createElement("div"); m.className = "geomsg"; b.after(m); }
+    m.textContent = t; m.classList.add("on"); clearTimeout(m._t); m._t = setTimeout(() => m.classList.remove("on"), 7000); }
+  const NO_TXT = "Location is off for this site. On iPhone or iPad: Settings › Privacy & Security › Location Services › Safari Websites › While Using, then tap again.";
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".geobtn"); if (!b) return; e.preventDefault(); e.stopPropagation(); const m = b._map;
+    if (G.st === "no") { if (navigator.geolocation) start(true); msg(b, NO_TXT); return; }
+    if (G.st === "off") { start(true); if (m) G.follow.delete(m); return; }
+    if (G.st === "search") return;
+    if (m && !G.follow.has(m)) { G.follow.add(m); if (G.fix) m.setView([G.fix.lat, G.fix.lon], Math.max(m.getZoom(), air() ? 8 : 15), { animate: true }); paint(); return; }
+    stop(); }, true);
+  // ---- location watch ----
+  function start(user) { if (!navigator.geolocation) { G.st = "no"; paint(); return; } if (G.wid != null) return; G.st = "search"; paint();
+    if (user) try { localStorage.setItem("geoOn", "1"); } catch (e) {}
+    G.wid = navigator.geolocation.watchPosition(onFix, onErr, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 }); }
+  function stop() { if (G.wid != null) navigator.geolocation.clearWatch(G.wid); G.wid = null; G.st = "off"; G.fix = G.prev = null; G.trk = null; G.trail = []; G.follow = new WeakSet(); try { localStorage.removeItem("geoOn"); } catch (e) {} paint(); }
+  function onFix(p) { const c = p.coords, t = p.timestamp || Date.now(), f = { lat: c.latitude, lon: c.longitude, acc: c.accuracy || 9999, alt: c.altitude != null ? c.altitude * FT : null, kt: c.speed != null && c.speed >= 0 ? c.speed * KT : null, hd: c.heading != null && !isNaN(c.heading) && c.heading >= 0 ? c.heading : null, t };
+    const q = G.prev, pt = [f.lat, f.lon];
+    if (q) { const d = dM([q.lat, q.lon], pt), dt = (t - q.t) / 1000; if (f.kt == null && dt > 0.5 && d > f.acc) f.kt = d / dt * KT; if (f.hd == null && d > Math.max(15, f.acc)) f.hd = brg([q.lat, q.lon], pt); }
+    if (f.kt != null && f.kt < 2) G.trk = null; else if (f.hd != null) G.trk = f.hd;
+    if (!q || dM([q.lat, q.lon], pt) > Math.max(15, f.acc) || t - q.t > 20000) G.prev = f;
+    const L = G.trail[G.trail.length - 1]; if (!L || dM(L, pt) > 40) { G.trail.push(pt); if (G.trail.length > 400) G.trail.shift(); }
+    G.fix = f; G.st = "on"; paint(); }
+  function onErr(e) { if (e && e.code === 1) { if (G.wid != null) navigator.geolocation.clearWatch(G.wid); G.wid = null; G.st = "no"; try { localStorage.removeItem("geoOn"); } catch (er) {} const b = document.querySelector(".geobtn"); if (b) msg(b, NO_TXT); paint(); } }
+  setInterval(() => { if (G.st === "on") paint(); }, 5000);
+  try { if (localStorage.getItem("geoOn") === "1" && navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: "geolocation" }).then(r => { if (r.state === "granted") start(false); }).catch(() => {}); } catch (e) {}
+  // ---- Leaflet maps (Route Map with radar, circling maps) ----
+  window.geoHookL = function () { const L = window.L; if (!L || L._geoHook) return; L._geoHook = 1;
+    L.Map.addInitHook(function () { const m = this; if (m.options.zoomControl === false) return; G.maps.add(m);
+      const Ctl = L.Control.extend({ options: { position: "bottomright" }, onAdd: () => { const d = L.DomUtil.create("div", "geoctl"); d.append(mkBtn("geol", m)); const ch = L.DomUtil.create("div", "geochip", d); ch.hidden = true; L.DomEvent.disableClickPropagation(d); return d; } });
+      m.addControl(new Ctl()); m.on("dragstart", () => { if (G.follow.has(m)) { G.follow.delete(m); paint(); } }); m.on("zoomend", () => mapPaint(m)); m.whenReady(() => mapPaint(m)); }); };
+  const TICKS = [[1, 2, 5], [5, 10, 20], [10, 20, 40], [20, 40, 60]];
+  function mapPaint(m) { const L = window.L; if (!L || !m._loaded) return; const c = m.getContainer(); if (!c.isConnected) { G.maps.delete(m); return; }
+    const ctl = c.querySelector(".geoctl"); if (ctl) { btnState(ctl.querySelector(".geobtn"), m); const ch = ctl.querySelector(".geochip"); ch.hidden = !(G.st === "on" && G.fix && !gone()); ch.textContent = chipTxt(); }
+    let lg = m._geoLg; if (!lg) { lg = m._geoLg = L.layerGroup().addTo(m); }
+    lg.clearLayers(); if (G.st !== "on" || !G.fix || gone()) return; const f = G.fix, p = [f.lat, f.lon];
+    if (G.trail.length > 1) L.polyline(G.trail.concat([p]), { color: BLUE, weight: 2.5, opacity: .45, interactive: false }).addTo(lg);
+    if (air() && G.trk != null && !stale()) { const z = m.getZoom(), ppm = (() => { const a = m.latLngToContainerPoint(p), b = m.latLngToContainerPoint(dest(p, G.trk, f.kt / 60 * 1852)); return Math.hypot(b.x - a.x, b.y - a.y); })();
+      const T = TICKS.find(t => ppm * t[2] >= 70) || TICKS[3], end = dest(p, G.trk, f.kt / 60 * 1852 * T[2]); L.polyline([p, end], { color: "#d81b60", weight: 2.6, opacity: .95, interactive: false }).addTo(lg);
+      T.forEach(mn => { const q = dest(p, G.trk, f.kt / 60 * 1852 * mn), qp = m.latLngToContainerPoint(q), dx = Math.sin(G.trk * R) * 6, dy = -Math.cos(G.trk * R) * 6;
+        L.polyline([m.containerPointToLatLng([qp.x + dy, qp.y - dx]), m.containerPointToLatLng([qp.x - dy, qp.y + dx])], { color: "#d81b60", weight: 2.2, interactive: false }).addTo(lg);
+        L.marker(m.containerPointToLatLng([qp.x - dy * 2.1, qp.y + dx * 2.1]), { interactive: false, keyboard: false, icon: L.divIcon({ className: "geotk", html: `<span>${mn}</span>`, iconSize: [0, 0] }) }).addTo(lg); }); }
+    const mpp = (() => { const a = m.latLngToContainerPoint(p), b = m.latLngToContainerPoint([f.lat + 0.001, f.lon]); return Math.abs(b.y - a.y) / 111.32; })();
+    L.marker(p, { interactive: false, keyboard: false, zIndexOffset: 2000, icon: L.divIcon({ className: "geoicon", html: markSvg(f.acc * mpp), iconSize: [120, 120], iconAnchor: [60, 60] }) }).addTo(lg);
+    if (G.follow.has(m) && !stale()) { const cp = m.latLngToContainerPoint(p), s = m.getSize(); if (Math.abs(cp.x - s.x / 2) > 2 || Math.abs(cp.y - s.y / 2) > 2) m.panTo(p, { animate: true, duration: .8, easeLinearity: .5, noMoveStart: true }); } }
+  // ---- the app's own airport diagrams (svg[data-gll]) + T2 runway line under the opened one ----
+  function rwyLine(A, f) { if (!A || !f) return null; const pt = [f.lat, f.lon], on = [], near = [];
+    for (const r of A.r || []) { const E = (r[14] || []).filter(e => e[1] != null && e[2] != null); if (E.length !== 2) continue; const a = [E[0][1], E[0][2]], b = [E[1][1], E[1][2]], len = dM(a, b) * FT, w = +r[2] || 150, br = brg(a, b), d = dM(a, pt) * FT, bp = brg(a, pt), al = d * Math.cos((bp - br) * R), cr = d * Math.sin((bp - br) * R), nm = "RWY " + r[0];
+      if (Math.abs(cr) <= w / 2 + 25 && al >= -150 && al <= len + 150) { let left = null; if (G.trk != null && f.kt > 2) { const rel = ((G.trk - br + 540) % 360) - 180; if (Math.abs(rel) < 45) left = len - al; else if (Math.abs(rel) > 135) left = al; } on.push({ nm, left }); }
+      else if (Math.abs(cr) <= w / 2 + 450 && al > 0 && al < len && G.trk != null && f.kt > 1) { const tow = (br + (cr > 0 ? -90 : 90) + 360) % 360, rel = ((G.trk - tow + 540) % 360) - 180; if (Math.abs(rel) < 60) near.push({ nm, ft: Math.max(0, Math.abs(cr) - w / 2) }); } }
+    const r10 = v => (Math.round(v / 10) * 10).toLocaleString();
+    if (on.length > 1) return ["w", `Crossing ${on.map(o => o.nm).join(" and ")}`];
+    if (on.length) return ["a", `On ${on[0].nm}${on[0].left != null && on[0].left > 0 ? ` · ${r10(on[0].left)} ft ahead` : ""}`];
+    if (near.length) { near.sort((x, y) => x.ft - y.ft); return ["w", `${near[0].nm} ahead · ${r10(near[0].ft)} ft`]; }
+    return ["g", "Clear of runways"]; }
+  function dgPaint() { const svgs = document.querySelectorAll("svg[data-gll][data-tf]");
+    svgs.forEach(s => { let g = s.querySelector(":scope > g.geog"), host = s.parentElement; const W = s.viewBox && s.viewBox.baseVal ? s.viewBox.baseVal.width : 0, H = s.viewBox.baseVal.height, big = s.getBoundingClientRect().width >= 280;
+      if (big && host && !host.querySelector(":scope > .geobtn")) { if (getComputedStyle(host).position === "static") host.style.position = "relative"; host.append(mkBtn("geod")); }
+      if (big && host) { const b = host.querySelector(":scope > .geobtn"); if (b) btnState(b); }
+      const on = G.st === "on" && G.fix && !gone(); let rl = host && host.querySelector(":scope > .georw");
+      if (!on) { if (g) g.remove(); if (rl) rl.remove(); return; }
+      const [la0, lo0, cx, F] = s.dataset.gll.split(",").map(Number), tf = s.dataset.tf.split(",").map(Number), k = tf[3], ox = tf[4], oy = tf[5], f = G.fix;
+      const x = (f.lon - lo0) * cx * F * k + ox, y = -(f.lat - la0) * F * k + oy, inside = x > -20 && y > -20 && x < W + 20 && y < H + 20;
+      if (!g) { g = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.setAttribute("class", "geog"); s.append(g); }
+      g.innerHTML = inside ? `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${Math.max(.6, Math.min(1.2, W / 700)).toFixed(2)}) translate(-60,-60)">${markSvg(f.acc * FT * k / Math.max(.6, Math.min(1.2, W / 700)))}</g>` : "";
+      if (big && host) { const A = window.G5DATA && G5DATA.apts[s.dataset.lid], near = A && inside; if (!near) { if (rl) rl.remove(); return; } const [lv, t] = rwyLine(A, f); if (!rl) { rl = document.createElement("div"); rl.className = "georw"; rl.setAttribute("role", "status"); s.after(rl); } rl.className = "georw " + lv; rl.textContent = (lv === "g" ? "✓ " : lv === "w" ? "⚠ " : "") + t + (stale() ? " · old fix" : ""); } }); 
+    document.querySelectorAll(".geobtn.geod").forEach(b => { const r = b.parentElement && b.parentElement.querySelector(":scope > .georw"); b.style.bottom = (r ? r.offsetHeight + 18 : 10) + "px"; }); }
+  // ---- repaint everything that shows the position ----
+  let raf = 0; function paint() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; G.maps.forEach(mapPaint); dgPaint(); document.querySelectorAll(".geobtn").forEach(b => { if (!b._map) btnState(b); }); }); }
+  window.geoRedraw = paint;
+  new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches("svg[data-gll]") || n.querySelector && n.querySelector("svg[data-gll]"))))) paint(); }).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
 </body>
