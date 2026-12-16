@@ -4,6 +4,7 @@
 //   pcRoute = { k, dep, dest, P: [[id, lat, lon, oceanic 0|1]], tas, at }   last route the app sent (the offline page uses it)
 //   pcLog   = { k: [{ wp, t, la, lo, x, a, kind: "A"|"M"|"L", acc }] }       checks per trip (dep-dest), last 12 trips
 //   pcSt    = { k, on, leg, due: { i, wp, at, fix }, every, amb, chime }     running state, so a reload picks up where it was
+//   pcSt.src = "gps" (this device's location) | "fms" (pilot taps Passed at the waypoint, then types the FMS present position: Wi-Fi-only iPads)
 // The iPad fix is an independent cross-check, not an approved LRNS. Not for navigation.
 (function () {
 if (window.PCW) return;
@@ -39,6 +40,7 @@ function readPos(s) { const t = String(s || "").toUpperCase().trim(); return ari
 // ---- state ----
 const S = { route: ls.get("pcRoute", null), st: ls.get("pcSt", {}), fix: null, wid: null, err: "", tick: null, wake: null, views: new Set(), land: null, landUrl: "land.json", trail: [] };
 const saveSt = () => ls.set("pcSt", S.st);
+const fms = () => S.st.src === "fms", isOn = () => S.wid != null || (fms() && !!S.st.on);
 const key = () => S.route ? S.route.k : "";
 const logOf = () => (ls.get("pcLog", {})[key()] || []);
 function logAdd(e) { const L = ls.get("pcLog", {}), k = key(); (L[k] = L[k] || []).push(e); const ks = Object.keys(L); if (ks.length > 12) ks.slice(0, ks.length - 12).forEach(x => delete L[x]); ls.set("pcLog", L); paint(); }
@@ -57,29 +59,37 @@ function onFix(f) { S.fix = f; S.err = ""; if (!S.route) return paint(); const P
   if (S.st.k !== key() || S.st.leg == null) { S.st = { ...S.st, k: key(), leg: o.i, due: null }; saveSt(); }
   // move along: passing the end of the leg we're on = waypoint passage
   let i = S.st.leg; for (let n = 0; n < 4 && i < P.length - 1; n++) { const r = xa(P[i], P[i + 1], p); if (r.at < r.d - 0.3 || Math.abs(r.x) > 100) break;
-    const w = i + 1; if (w >= P.length - 1) { i = w; break; } i = w; if (checkAt(w)) S.st.due = { i: w, wp: S.route.P[w][0], at: f.t + TEN, past: f.t }; }
+    const w = i + 1; if (w >= P.length - 1) { i = w; break; } i = w; if (checkAt(w) && !f.typed) S.st.due = { i: w, wp: S.route.P[w][0], at: f.t + TEN, past: f.t }; }
   if (i !== S.st.leg) { S.st.leg = Math.min(i, P.length - 2); saveSt(); }
   paint(); }
 function tick() { const d = S.st.due; if (!d) return paintClock(); const now = Date.now();
+  if (fms()) { if (now >= d.at && !d.ask) { d.ask = 1; saveSt(); chime(); paint(); } return paintClock(); }
   if (now >= d.at && !d.fix && S.fix) { d.fix = { la: S.fix.la, lo: S.fix.lo, t: now, acc: S.fix.acc }; saveSt(); chime(); paint(); }
   if (d.fix && now >= d.at + AUTO) { plot("A", d.fix); return; }
   paintClock(); }
 function plot(kind, f) { f = f || S.fix; if (!f) return false; const o = offRoute([f.la, f.lo]), d = S.st.due;
-  const wp = d && (kind !== "M" || Date.now() >= d.at - 60000) ? d.wp : lastWp();
+  const early = kind === "F" ? 180000 : 60000, wp = d && (kind !== "M" && kind !== "F" || Date.now() >= d.at - early) ? d.wp : lastWp();
   logAdd({ wp, t: f.t || Date.now(), la: f.la, lo: f.lo, x: o ? +o.x.toFixed(2) : null, a: o ? Math.round(o.at) : null, kind, acc: f.acc ? Math.round(f.acc) : null });
-  if (kind !== "L" && d && Date.now() >= d.at - 60000) { S.st.due = null; saveSt(); } paint(); return true; }
+  if (kind !== "L" && d && Date.now() >= d.at - early) { S.st.due = null; saveSt(); } paint(); return true; }
+// FMS mode: the pilot taps Passed at the waypoint (or types the time); the check is due 10 min later
+function nextChk() { if (!S.route) return -1; const P = S.route.P, from = S.st.k === key() && S.st.leg != null ? S.st.leg : 0; for (let i = from + 1; i < P.length - 1; i++) if (checkAt(i)) return i; return -1; }
+function passed(i, t) { if (!S.route || i < 1) return; t = t || Date.now(); S.st = { ...S.st, k: key(), leg: Math.min(i, S.route.P.length - 2), due: { i, wp: S.route.P[i][0], at: t + TEN, past: t } }; if (!S.st.on) { S.st.on = 1; if (!S.tick) S.tick = setInterval(tick, 1000); wake(); } saveSt(); tick(); paint(); }
+function typed(la, lo) { const f = { la, lo, t: Date.now(), typed: 1 }; S.st.ff = f; onFix(f); plot("F", f); }
+function setSrc(v) { if (v === S.st.src || (v === "gps" && !S.st.src)) return; const on = isOn(); if (S.wid != null) { navigator.geolocation.clearWatch(S.wid); S.wid = null; }
+  S.st.src = v; S.err = ""; S.fix = v === "fms" && S.st.ff && S.st.k === key() ? S.st.ff : null; S.trail = []; saveSt(); if (on) start(true); else paint(); }
 function lastWp() { if (!S.route || S.st.leg == null) return "Manual"; return S.route.P[Math.max(0, Math.min(S.st.leg, S.route.P.length - 1))][0]; }
 let AC = null; function chime() { if (S.st.chime === false) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.0001, AC.currentTime); g.gain.exponentialRampToValueAtTime(0.18, AC.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + 0.6); o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.65); } catch (e) {} }
-async function wake() { if (!S.wid || !("wakeLock" in navigator) || document.visibilityState !== "visible" || S.wake) return; try { S.wake = await navigator.wakeLock.request("screen"); S.wake.addEventListener("release", () => { S.wake = null; }); } catch (e) {} }
+async function wake() { if (!isOn() || !("wakeLock" in navigator) || document.visibilityState !== "visible" || S.wake) return; try { S.wake = await navigator.wakeLock.request("screen"); S.wake.addEventListener("release", () => { S.wake = null; }); } catch (e) {} }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") wake(); });
-function start(user) { if (!navigator.geolocation) { S.err = "This device has no location."; return paint(); }
+function start(user) { if (fms()) { S.st.on = 1; if (S.st.k !== key() || S.st.leg == null) S.st = { ...S.st, k: key(), leg: 0, due: null }; saveSt(); if (!S.tick) S.tick = setInterval(tick, 1000); if (user) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {} } wake(); return paint(); }
+  if (!navigator.geolocation) { S.err = "This device has no location."; return paint(); }
   if (user) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {} }
   if (S.wid == null) S.wid = navigator.geolocation.watchPosition(p => { const c = p.coords; onFix({ la: c.latitude, lo: c.longitude, acc: c.accuracy, kt: c.speed != null && c.speed >= 0 ? c.speed * 1.943844 : null, t: p.timestamp || Date.now() }); },
-    e => { S.err = e && e.code === 1 ? "Location is turned off for this site. Allow it in Settings > Privacy > Location Services > Safari Websites." : "Waiting for GPS…"; if (e && e.code === 1) stop(); paint(); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
+    e => { S.err = e && e.code === 1 ? "Location is turned off for this site. Allow it in Settings > Privacy > Location Services > Safari Websites." : "No GPS fix"; if (e && e.code === 1) stop(); paint(); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
   S.st.on = 1; saveSt(); if (!S.tick) S.tick = setInterval(tick, 1000); wake(); paint(); }
 function stop() { if (S.wid != null) navigator.geolocation.clearWatch(S.wid); S.wid = null; S.st.on = 0; saveSt(); clearInterval(S.tick); S.tick = null; if (S.wake) { S.wake.release().catch(() => {}); S.wake = null; } paint(); }
 // resume after a reload when the page already has location permission
-function resume() { if (!S.st.on || S.wid != null) return; try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: "geolocation" }).then(r => { if (r.state === "granted") start(false); }).catch(() => {}); } catch (e) {} if (!S.tick && S.st.due) S.tick = setInterval(tick, 1000); }
+function resume() { if (fms()) { if (S.st.ff && S.st.k === key() && !S.fix) S.fix = S.st.ff; if (S.st.on && !S.tick) start(false); return; } if (!S.st.on || S.wid != null) return; try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: "geolocation" }).then(r => { if (r.state === "granted") start(false); }).catch(() => {}); } catch (e) {} if (!S.tick && S.st.due) S.tick = setInterval(tick, 1000); }
 function setRoute(r) { if (!r || !r.P || r.P.length < 2) return; const same = S.route && S.route.k === r.k && JSON.stringify(S.route.P) === JSON.stringify(r.P); S.route = r; ls.set("pcRoute", r); if (!same && S.st.k !== r.k) { S.st = { ...S.st, k: r.k, leg: null, due: null }; saveSt(); S.trail = []; } paint(); }
 // ---- chart (drawn here, no map tiles, so it works with no internet) ----
 function needLand() { if (S.land || S.landP) return; S.landP = fetch(S.landUrl).then(r => r.ok ? r.json() : null).then(j => { S.land = j || []; paint(); }).catch(() => { S.land = []; }); }
@@ -135,6 +145,11 @@ const CSS = `.pcw{--pn:#14324f;--pm:#5d6b7a;--pl:#dfe5eb;font-size:.875rem;color
 .pcw .pcb.p{background:var(--pn);border-color:var(--pn);color:#fff}.pcw .pcb:focus-visible{outline:2px solid #0a7aff;outline-offset:2px}.pcw .pcb[disabled]{opacity:.45;cursor:default}
 .pcw .pcr{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
 .pcw .pcl{border:1px solid var(--pl);border-radius:10px;background:#f7f9fb;padding:8px;margin:0 0 8px}
+.pcw .pcsrc{display:flex;align-items:center;gap:2px;background:#eef2f6;border-radius:999px;padding:3px;margin:0 0 8px;width:fit-content;max-width:100%}.pcw .pcsrc span{font-size:.72rem;color:var(--pm);font-weight:600;padding:0 8px 0 6px}
+.pcw .pcsrc button{all:unset;cursor:pointer;font-size:.78rem;font-weight:700;color:var(--pm);padding:6px 12px;border-radius:999px;transition:background .2s,color .2s}.pcw .pcsrc button[aria-pressed=true]{background:#fff;color:var(--pn);box-shadow:0 1px 3px rgba(20,50,79,.16)}
+.pcw .pcfr{display:flex;align-items:center;gap:5px;margin:0 0 6px}.pcw .pcfr i{font-style:normal;color:var(--pm);font-weight:700;margin-right:6px}
+.pcw .pcfr input{box-sizing:border-box;width:56px!important;flex:none;font:600 18px/1.2 ui-monospace,Menlo,monospace!important;text-align:center;border:1px solid var(--pl);border-radius:8px;padding:8px 4px;min-height:44px;background:#fff;color:#1d2733}.pcw .pcfr input.w3{width:66px!important}.pcw .pcfr input[data-f$=m]{width:72px!important}
+.pcw .pcfr .pcb{margin-left:auto}.pcw .pch{all:unset;cursor:pointer;box-sizing:border-box;width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--pn);color:#fff;font:700 18px/1 ui-monospace,Menlo,monospace}
 .pcw .pcl input{box-sizing:border-box;width:100%;font:600 16px/1.3 ui-monospace,Menlo,monospace;border:1px solid var(--pl);border-radius:8px;padding:8px;min-height:40px;text-transform:uppercase;background:#fff;color:#1d2733}
 .pcw table{border-collapse:collapse;width:100%;font-size:.78rem;font-variant-numeric:tabular-nums}.pcw th{text-align:left;color:var(--pm);font-weight:700;border-bottom:1px solid var(--pl);padding:4px 4px;background:none}.pcw td{border-bottom:1px solid #eef2f6;padding:5px 4px;vertical-align:top}
 .pcw td.g{color:#1d7a4a;font-weight:700}.pcw td.a{color:#9a5a00;font-weight:700}.pcw td.r{color:#c62828;font-weight:700}.pcw td small{color:var(--pm);font-weight:500}
@@ -146,58 +161,91 @@ const CSS = `.pcw{--pn:#14324f;--pm:#5d6b7a;--pl:#dfe5eb;font-size:.875rem;color
 @media print{body.pcprint>*:not(#pcprint){display:none!important}#pcprint{display:block!important;font:12px -apple-system,Segoe UI,Roboto,sans-serif}#pcprint table{border-collapse:collapse;width:100%}#pcprint td,#pcprint th{border:1px solid #bbb;padding:4px;text-align:left}}
 @media(prefers-reduced-motion:reduce){#pcban{transition:none}}`;
 function css() { if (document.getElementById("pccss")) return; const s = document.createElement("style"); s.id = "pccss"; s.textContent = CSS; document.head.appendChild(s); }
-function banner() { let b = document.getElementById("pcban"); const d = S.st.due, show = !!(d && d.fix);
+function banner() { let b = document.getElementById("pcban"); const d = S.st.due, show = !!(d && (d.fix || (fms() && d.ask)));
   if (!b) { if (!show) return; b = document.createElement("div"); b.id = "pcban"; b.setAttribute("role", "alert"); document.body.appendChild(b);
-    b.addEventListener("click", e => { const t = e.target.closest("button"); if (!t) return; if (t.dataset.a === "plot") plot("M"); else { b.classList.remove("on"); b._hid = S.st.due && S.st.due.at; } }); }
-  if (show && b._hid !== d.at) { b.innerHTML = `<span>10-min check due · after ${esc(d.wp)}<br><small style="font-weight:500;color:#5d6b7a">Logs itself at ${hz(d.at + AUTO)} if you don't tap</small></span><button type="button" data-a="plot">Plot</button><button type="button" class="x" aria-label="Hide">✕</button>`; requestAnimationFrame(() => b.classList.add("on")); }
+    b.addEventListener("click", e => { const t = e.target.closest("button"); if (!t) return; if (t.dataset.a === "plot") plot("M"); else if (t.dataset.a === "fms") focusFms(); else { b.classList.remove("on"); b._hid = S.st.due && S.st.due.at; } }); }
+  if (show && b._hid !== d.at && fms()) { b.innerHTML = `<span>10-min check due · after ${esc(d.wp)}<br><small style="font-weight:500;color:#5d6b7a">Type the FMS present position</small></span><button type="button" data-a="fms">Enter</button><button type="button" class="x" aria-label="Hide">✕</button>`; requestAnimationFrame(() => b.classList.add("on")); }
+  else if (show && b._hid !== d.at) { b.innerHTML = `<span>10-min check due · after ${esc(d.wp)}<br><small style="font-weight:500;color:#5d6b7a">Logs itself at ${hz(d.at + AUTO)} if you don't tap</small></span><button type="button" data-a="plot">Plot</button><button type="button" class="x" aria-label="Hide">✕</button>`; requestAnimationFrame(() => b.classList.add("on")); }
   else if (!show) b.classList.remove("on"); }
 function statusHtml() { const f = S.fix;
   if (!S.route) return `<i></i>No route yet<small>Open Position checks in Airport Eval with your trip entered once, on the ground.</small>`;
-  if (S.wid == null) return `<i></i>Checks are off<small>Tap Start checks. Uses this device's GPS.</small>`;
-  if (S.err && !f) return `<i class="a"></i>${esc(S.err)}`;
-  if (!f) return `<i></i>Waiting for GPS…`;
-  const o = offRoute([f.la, f.lo]), age = (Date.now() - f.t) / 1000, old = age > 60 ? `<small>last fix ${Math.round(age / 60)} min ago</small>` : "";
+  if (fms() && !f) return `<i></i>No FMS position yet<small>Tap Passed at each ocean waypoint, then type the FMS position when the check is due.</small>`;
+  if (!fms() && S.wid == null) return `<i></i>Checks are off<small>Tap Start checks. Uses this device's GPS.</small>`;
+  if (!fms() && !f) return `<i class="${S.err ? "a" : ""}"></i>${esc(S.err || "Waiting for GPS…")}<small>Wi-Fi-only iPad?</small><button type="button" class="pcb" data-a="tofms" style="min-height:30px;padding:0 10px;font-size:.78rem">Type FMS position instead</button>`;
+  const o = offRoute([f.la, f.lo]), age = (Date.now() - f.t) / 1000, old = f.typed ? `<small>· FMS ${hz(f.t)}${age > 60 ? `, ${Math.round(age / 60)} min ago` : ""}</small>` : age > 60 ? `<small>last fix ${Math.round(age / 60)} min ago</small>` : "";
   if (!o || o.m > 150) return `<i></i>Not on the route yet<small>${o ? Math.round(o.m).toLocaleString("en-US") + " NM away" : ""}</small>${old}`;
   const c = cls(o.x), P = S.route.P, nx = S.st.leg != null ? P[Math.min(P.length - 1, S.st.leg + 1)] : null, gs = f.kt > 100 ? f.kt : null, nd = nx ? dist([f.la, f.lo], [nx[1], nx[2]]) : 0;
   return `<i class="${c}"></i>${offTxt(o.x)} of cleared track${c === "g" && o.x > amb() ? " · SLOP?" : ""}${c === "r" ? " · 10 NM+ (GNE)" : ""}${nx ? `<small>· next ${esc(nx[0])} ${Math.round(nd)} NM${gs ? ` · ${hz(f.t + nd / gs * 3600000)}` : ""}</small>` : ""}${f.acc > 100 ? `<small>· GPS ±${Math.round(f.acc)} m</small>` : ""}${old}`; }
 function dueHtml() { const d = S.st.due, now = Date.now();
-  if (d) { const r = Math.max(0, Math.round((d.at - now) / 1000)); return d.fix || r === 0 ? `<div class="pcd now"><div><div class="l1">Check due now</div><div class="l2">10 min after ${esc(d.wp)}</div></div><b class="ct">Plot</b></div>` : `<div class="pcd"><div><div class="l1">Next check · ${hz(d.at)}</div><div class="l2">10 min after ${esc(d.wp)}</div></div><b class="ct" data-pcct>${Math.floor(r / 60)}:${z2(r % 60)}</b></div>`; }
-  if (S.route && S.fix && S.st.leg != null) { const P = S.route.P; for (let i = S.st.leg + 1; i < P.length - 1; i++) if (checkAt(i)) { const gs = S.fix.kt > 100 ? S.fix.kt : S.route.tas || 470, r = Math.round(dist([S.fix.la, S.fix.lo], [P[i][1], P[i][2]]) / gs * 3600 + 600);
+  if (d) { const r = Math.max(0, Math.round((d.at - now) / 1000)); return d.fix || r === 0 ? `<div class="pcd now"><div><div class="l1">Check due now</div><div class="l2">10 min after ${esc(d.wp)}</div></div>${fms() ? `<b class="ct" style="font-size:1.05rem">Type FMS</b>` : `<b class="ct">Plot</b>`}</div>` : `<div class="pcd"><div><div class="l1">Next check · ${hz(d.at)}</div><div class="l2">10 min after ${esc(d.wp)}</div></div><b class="ct" data-pcct>${Math.floor(r / 60)}:${z2(r % 60)}</b></div>`; }
+  if (fms() && S.route) { const i = nextChk(); if (i > 0) return `<div class="pcd"><div><div class="l1">Next check</div><div class="l2">10 min after ${esc(S.route.P[i][0])}</div></div><b class="ct" style="font-size:.9rem">Tap Passed<br>at ${esc(S.route.P[i][0])}</b></div>`; }
+  if (S.route && S.fix && S.st.leg != null && !fms()) { const P = S.route.P; for (let i = S.st.leg + 1; i < P.length - 1; i++) if (checkAt(i)) { const gs = S.fix.kt > 100 ? S.fix.kt : S.route.tas || 470, r = Math.round(dist([S.fix.la, S.fix.lo], [P[i][1], P[i][2]]) / gs * 3600 + 600);
       return `<div class="pcd"><div><div class="l1">Next check · about ${hz(now + r * 1000)}</div><div class="l2">10 min after ${esc(P[i][0])}</div></div><b class="ct">${r > 5940 ? Math.round(r / 3600 * 10) / 10 + " h" : Math.floor(r / 60) + ":" + z2(r % 60)}</b></div>`; } }
   const n = S.route ? S.route.P.filter((p, i) => checkAt(i)).length : 0;
   return `<div class="pcd"><div><div class="l1">Checks</div><div class="l2">${n ? `${n} waypoint${n === 1 ? "" : "s"} get a 10 min check` : S.st.every ? "No waypoints between the airports" : "No ocean waypoints on this route"}</div></div><b class="ct">${n || "–"}</b></div>`; }
 function logHtml() { const L = logOf(); if (!L.length) return `<p class="pcm">No checks yet. Each one is saved on this device with the trip.</p>`;
   return `<table><thead><tr><th>After</th><th>Time</th><th>Position</th><th>Off track</th></tr></thead><tbody>${L.map((l, i) => { const c = l.x == null ? "" : cls(l.x);
-    return `<tr><td>${esc(l.wp)}${l.kind === "L" ? " <small>LRNS 2</small>" : l.kind === "A" ? " <small>auto</small>" : ""}</td><td>${hz(l.t)}</td><td>${pos(l.la, l.lo)}</td><td class="${c}">${l.x == null ? "–" : offTxt(l.x)}${c === "r" ? " · GNE" : ""}</td></tr>`; }).join("")}</tbody></table>`; }
-function logText() { const r = S.route, L = logOf(); return `Position checks ${r ? r.dep + "-" + r.dest : ""} (iPad GPS cross-check, not an approved LRNS)\n` + L.map(l => `${hz(l.t)}  after ${l.wp}${l.kind === "L" ? " (LRNS 2)" : l.kind === "A" ? " (auto)" : ""}  ${pos(l.la, l.lo)}  ${l.x == null ? "" : offTxt(l.x) + (Math.abs(l.x) >= 10 ? " GNE" : "")}`).join("\n"); }
+    return `<tr><td>${esc(l.wp)}${l.kind === "L" ? " <small>LRNS 2</small>" : l.kind === "F" ? " <small>FMS</small>" : l.kind === "A" ? " <small>auto</small>" : ""}</td><td>${hz(l.t)}</td><td>${pos(l.la, l.lo)}</td><td class="${c}">${l.x == null ? "–" : offTxt(l.x)}${c === "r" ? " · GNE" : ""}</td></tr>`; }).join("")}</tbody></table>`; }
+function logText() { const r = S.route, L = logOf(); return `Position checks ${r ? r.dep + "-" + r.dest : ""} (${L.some(l => l.kind !== "F" && l.kind !== "L") ? "iPad GPS cross-check, not an approved LRNS" : "typed from the FMS"})\n` + L.map(l => `${hz(l.t)}  after ${l.wp}${l.kind === "L" ? " (LRNS 2)" : l.kind === "F" ? " (FMS)" : l.kind === "A" ? " (auto)" : ""}  ${pos(l.la, l.lo)}  ${l.x == null ? "" : offTxt(l.x) + (Math.abs(l.x) >= 10 ? " GNE" : "")}`).join("\n"); }
 function render(el) { const v = el._pcv; if (!el.isConnected) { S.views.delete(el); return; }
   if (!S.route) { el.innerHTML = `<div class="pcs">${statusHtml()}</div>`; return; }
-  const on = S.wid != null, f = S.fix;
+  const on = isOn(), f = S.fix, F = fms(), nc = F ? (S.st.due && !S.st.due.ask && Date.now() < S.st.due.at ? -1 : nextChk()) : -1;
   el.innerHTML = `<div class="pcs" data-pcs>${statusHtml()}</div><div class="pcg"><div><div class="pcc">${chart(v)}<div class="pcz" role="group" aria-label="Chart view"><button type="button" data-z="route" aria-pressed="${v.zoom !== "me"}">Route</button><button type="button" data-z="me" aria-pressed="${v.zoom === "me"}"${f ? "" : " disabled"}>Near me</button></div><div class="pcn">Not for navigation · cross-check only</div></div></div>
-<div><div data-pcdue>${dueHtml()}</div><div class="pcr"><button type="button" class="pcb${on ? "" : " p"}" data-a="go">${on ? "Stop checks" : "Start checks"}</button><button type="button" class="pcb${on ? " p" : ""}" data-a="plot"${f ? "" : " disabled"}>Plot now</button><button type="button" class="pcb" data-a="lr">Add LRNS 2 position</button></div>
+<div><div class="pcsrc" role="group" aria-label="Position from"><span>Position from</span><button type="button" data-src="gps" aria-pressed="${!F}">iPad GPS</button><button type="button" data-src="fms" aria-pressed="${F}">FMS (type in)</button></div><div data-pcdue>${dueHtml()}</div>
+${F ? `<div class="pcr">${nc > 0 ? `<button type="button" class="pcb p" data-a="pass" data-i="${nc}">Passed ${esc(S.route.P[nc][0])}</button><button type="button" class="pcb" data-a="pase">Passed earlier…</button>` : ""}<button type="button" class="pcb" data-a="go">${on ? "Stop checks" : "Start checks"}</button><button type="button" class="pcb" data-a="lr">Add LRNS 2 position</button></div>
+<div class="pcl" data-pebox${v.pe && nc > 0 ? "" : " hidden"}><div class="pcm" style="margin:0 0 4px">Time you passed ${nc > 0 ? esc(S.route.P[nc][0]) : ""} (UTC)</div><div class="pcr" style="margin:0"><input data-pein inputmode="numeric" maxlength="4" placeholder="HHMM" autocomplete="off" style="width:96px;flex:none">Z<button type="button" class="pcb p" data-a="peok">Set</button></div><div class="pcm" data-pemsg></div></div>
+<div class="pcl pcf" data-fbox><div class="pcm" style="margin:0 0 6px"><b>FMS present position</b>${S.st.due && S.st.due.ask ? ` · check due after ${esc(S.st.due.wp)}` : ""}</div>
+<div class="pcfr"><button type="button" class="pch" data-h="ns">${v.ns || hemi().ns}</button><input data-f="lad" inputmode="numeric" maxlength="2" placeholder="51" aria-label="Latitude degrees" autocomplete="off"><i>°</i><input data-f="lam" inputmode="decimal" maxlength="4" placeholder="04.2" aria-label="Latitude minutes" autocomplete="off"><i>'</i></div>
+<div class="pcfr"><button type="button" class="pch" data-h="ew">${v.ew || hemi().ew}</button><input data-f="lod" inputmode="numeric" maxlength="3" placeholder="038" aria-label="Longitude degrees" autocomplete="off" class="w3"><i>°</i><input data-f="lom" inputmode="decimal" maxlength="4" placeholder="04.9" aria-label="Longitude minutes" autocomplete="off"><i>'</i><button type="button" class="pcb p" data-a="fok">Plot</button></div>
+<div class="pcm" data-fmsg>Tap N/S or E/W to switch. You can also paste N5104.2 W03804.9 into the first box.</div></div>` : `<div class="pcr"><button type="button" class="pcb${on ? "" : " p"}" data-a="go">${on ? "Stop checks" : "Start checks"}</button><button type="button" class="pcb${on ? " p" : ""}" data-a="plot"${f ? "" : " disabled"}>Plot now</button><button type="button" class="pcb" data-a="lr">Add LRNS 2 position</button></div>`}
 <div class="pcl" data-lrbox${v.lr ? "" : " hidden"}><div style="font-size:.75rem;color:#5d6b7a;margin-bottom:4px">Non-steering LRNS position (type or paste)</div><div class="pcr" style="margin:0"><input data-lrin placeholder="N5104.2 W03804.9" autocomplete="off" spellcheck="false" style="flex:1;min-width:0" value="${esc(v.lrv || "")}"><button type="button" class="pcb p" data-a="lrok">Plot it</button></div><div class="pcm" data-lrmsg>Reads N5104.2 W03804.9, 5104.2N03804.9W, 51 04.2N 038 04.9W, 51.07 -38.08 and ARINC 5150N.</div></div>
 <div data-pclog>${logHtml()}</div><div class="pcr" style="margin-top:8px"><button type="button" class="pcb" data-a="copy"${logOf().length ? "" : " disabled"}>Copy log</button><button type="button" class="pcb" data-a="print"${logOf().length ? "" : " disabled"}>Print / PDF</button>${logOf().length ? `<button type="button" class="pcb" data-a="clr">Clear</button>` : ""}</div>
 <div class="pco"><label>Amber from <select data-o="amb">${[0.5, 1, 2, 5].map(n => `<option value="${n}"${amb() === n ? " selected" : ""}>${n} NM</option>`).join("")}</select></label><label><input type="checkbox" data-o="every"${S.st.every ? " checked" : ""}> Check after every waypoint</label><label><input type="checkbox" data-o="chime"${S.st.chime === false ? "" : " checked"}> Chime</label></div>
-<p class="pcm">Green under ${amb()} NM, or up to 2 NM right (could be SLOP) · amber to 10 NM · red 10 NM or more (NAT gross navigation error). <b>The iPad fix is a cross-check, not an approved LRNS.</b> Safari stops location when the screen locks or you switch apps, so the screen stays on while checks run. Wi-Fi-only iPads have no GPS.</p></div></div>`;
+<p class="pcm">Green under ${amb()} NM, or up to 2 NM right (could be SLOP) · amber to 10 NM · red 10 NM or more (NAT gross navigation error). ${F ? `Positions you type are measured against the cleared route; the timer runs from when you tap Passed. Works on a Wi-Fi-only iPad, with no internet.` : `<b>The iPad fix is a cross-check, not an approved LRNS.</b> Safari stops location when the screen locks or you switch apps, so the screen stays on while checks run. Wi-Fi-only iPads have no GPS: switch to FMS (type in).`}</p></div></div>`;
   wire(el); }
 function wire(el) { const v = el._pcv;
   el.querySelectorAll("[data-z]").forEach(b => b.addEventListener("click", () => { v.zoom = b.dataset.z; render(el); }));
   el.querySelectorAll("[data-a]").forEach(b => b.addEventListener("click", () => { const a = b.dataset.a;
     if (a === "go") { S.wid != null ? stop() : start(true); }
     else if (a === "plot") plot("M");
+    else if (a === "tofms") setSrc("fms");
+    else if (a === "pass") passed(+b.dataset.i);
+    else if (a === "pase") { v.pe = !v.pe; render(el); if (v.pe) { const i = el.querySelector("[data-pein]"); if (i) i.focus(); } }
+    else if (a === "peok") { const i = el.querySelector("[data-pein]"), m = /^(\d{2})(\d{2})$/.exec((i && i.value || "").trim()), n = nextChk(); if (!m || +m[1] > 23 || +m[2] > 59 || n < 1) { const g = el.querySelector("[data-pemsg]"); if (g) g.innerHTML = `<b style="color:#c62828">Type the time as HHMM, like 1432.</b>`; return; }
+      const d = new Date(), t0 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +m[1], +m[2]), t = t0 > Date.now() + 120000 ? t0 - 86400000 : t0; v.pe = false; if (document.activeElement) document.activeElement.blur(); passed(n, t); }
+    else if (a === "fok") fmsOk(el);
     else if (a === "lr") { v.lr = !v.lr; render(el); if (v.lr) { const i = el.querySelector("[data-lrin]"); if (i) i.focus(); } }
     else if (a === "lrok") { const i = el.querySelector("[data-lrin]"), p = readPos(i && i.value); if (!p || Math.abs(p[0]) > 90 || Math.abs(p[1]) > 180) { const m = el.querySelector("[data-lrmsg]"); if (m) m.innerHTML = `<b style="color:#c62828">Couldn't read that position.</b> Try N5104.2 W03804.9.`; return; } v.lr = false; v.lrv = ""; if (document.activeElement) document.activeElement.blur(); plot("L", { la: p[0], lo: p[1], t: Date.now() }); render(el); }
     else if (a === "copy") { const t = logText(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy log"; }, 1500); }).catch(() => { b.textContent = "Couldn't copy"; }); }
     else if (a === "print") printLog();
     else if (a === "clr") { if (b.dataset.sure) logClear(); else { b.dataset.sure = 1; b.textContent = "Tap again to clear"; } } }));
+  el.querySelectorAll("[data-src]").forEach(b => b.addEventListener("click", () => setSrc(b.dataset.src)));
+  el.querySelectorAll("[data-h]").forEach(b => b.addEventListener("click", () => { const h = b.dataset.h, c = b.textContent; v[h] = h === "ns" ? (c === "N" ? "S" : "N") : (c === "E" ? "W" : "E"); b.textContent = v[h]; }));
+  const fi = [...el.querySelectorAll("[data-f]")], full = { lad: /^\d{2}$/, lam: /^\d{2}\.\d$/, lod: /^\d{3}$/, lom: /^\d{2}\.\d$/ };
+  fi.forEach((i, n) => { i.value = (v.fv || {})[i.dataset.f] || "";
+    i.addEventListener("input", () => { i.value = i.value.replace(i.dataset.f.endsWith("m") ? /[^\d.]/g : /\D/g, ""); (v.fv = v.fv || {})[i.dataset.f] = i.value; if (full[i.dataset.f].test(i.value)) { const nx = fi[n + 1] || el.querySelector('[data-a="fok"]'); if (nx) nx.focus(); } });
+    i.addEventListener("keydown", e => { if (e.key === "Enter") fmsOk(el); else if (e.key === "Backspace" && !i.value && n) { e.preventDefault(); fi[n - 1].focus(); } });
+    if (!n) i.addEventListener("paste", e => { const t = (e.clipboardData || window.clipboardData).getData("text"), p = readPos(t); if (!p) return; e.preventDefault(); fillFms(el, p); }); });
   const lin = el.querySelector("[data-lrin]"); if (lin) { lin.addEventListener("input", () => { v.lrv = lin.value; }); lin.addEventListener("keydown", e => { if (e.key === "Enter") { const k = el.querySelector('[data-a="lrok"]'); if (k) k.click(); } }); }
   el.querySelectorAll("[data-o]").forEach(i => i.addEventListener("change", () => { const o = i.dataset.o; if (o === "amb") S.st.amb = +i.value; else if (o === "every") S.st.every = i.checked; else S.st.chime = i.checked; saveSt(); paint(); })); }
+// hemisphere default: where the next check point is (N/W on the North Atlantic)
+function hemi() { const P = S.route ? S.route.P : [], i = Math.max(0, nextChk()), p = P[i] || P[0] || [0, 1, -1]; return { ns: p[1] < 0 ? "S" : "N", ew: p[2] > 0 ? "E" : "W" }; }
+function fillFms(el, p) { const v = el._pcv, a = Math.abs(p[0]), o = Math.abs(p[1]), dm = x => { let d = Math.floor(x), m = Math.round((x - d) * 600) / 10; if (m >= 60) { d++; m = 0; } return [d, m.toFixed(1).padStart(4, "0")]; }, A = dm(a), O = dm(o);
+  v.ns = p[0] < 0 ? "S" : "N"; v.ew = p[1] < 0 ? "W" : "E"; v.fv = { lad: String(A[0]).padStart(2, "0"), lam: A[1], lod: String(O[0]).padStart(3, "0"), lom: O[1] }; render(el); const k = el.querySelector('[data-a="fok"]'); if (k) k.focus(); }
+function fmsOk(el) { const v = el._pcv, g = k => ((v.fv || {})[k] || "").trim(), m = el.querySelector("[data-fmsg]"), bad = t => { if (m) m.innerHTML = `<b style="color:#c62828">${t}</b>`; };
+  const lad = g("lad"), lam = g("lam") || "0", lod = g("lod"), lom = g("lom") || "0";
+  if (!/^\d{1,2}$/.test(lad) || !/^\d{1,3}$/.test(lod)) return bad("Type the degrees for both latitude and longitude.");
+  if (!/^\d{1,2}(\.\d+)?$/.test(lam) || !/^\d{1,2}(\.\d+)?$/.test(lom) || +lam >= 60 || +lom >= 60) return bad("Minutes go from 00.0 to 59.9.");
+  const la = (+lad + +lam / 60) * ((v.ns || hemi().ns) === "S" ? -1 : 1), lo = (+lod + +lom / 60) * ((v.ew || hemi().ew) === "W" ? -1 : 1);
+  if (Math.abs(la) > 90 || Math.abs(lo) > 180) return bad("That position is off the globe. Check the degrees.");
+  v.fv = {}; if (document.activeElement) document.activeElement.blur(); typed(la, lo); }
+function focusFms() { const el = [...S.views].find(e => e.isConnected); if (!el) return; if (!fms()) setSrc("fms"); requestAnimationFrame(() => { const b = el.querySelector("[data-fbox]"), i = el.querySelector('[data-f="lad"]'); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); if (i) setTimeout(() => i.focus(), 300); }); }
 function printLog() { const r = S.route, w = document.createElement("div"); w.id = "pcprint"; w.style.display = "none";
-  w.innerHTML = `<h2>Position checks ${r ? esc(r.dep + " – " + r.dest) : ""}</h2><p>10 minutes after each oceanic waypoint. iPad GPS cross-check, not an approved LRNS. Not for navigation.</p><table><tr><th>After</th><th>Time</th><th>Position</th><th>Off cleared track</th></tr>${logOf().map(l => `<tr><td>${esc(l.wp)}${l.kind === "L" ? " (LRNS 2)" : l.kind === "A" ? " (auto)" : ""}</td><td>${hz(l.t)}</td><td>${pos(l.la, l.lo)}</td><td>${l.x == null ? "" : offTxt(l.x) + (Math.abs(l.x) >= 10 ? " · GNE" : "")}</td></tr>`).join("")}</table><div style="margin-top:12px">${S.route ? chart({ zoom: "route", h: 420 }) : ""}</div>`;
+  w.innerHTML = `<h2>Position checks ${r ? esc(r.dep + " – " + r.dest) : ""}</h2><p>10 minutes after each oceanic waypoint. ${logOf().some(l => l.kind !== "F" && l.kind !== "L") ? "iPad GPS cross-check, not an approved LRNS." : "Positions typed from the FMS."} Not for navigation.</p><table><tr><th>After</th><th>Time</th><th>Position</th><th>Off cleared track</th></tr>${logOf().map(l => `<tr><td>${esc(l.wp)}${l.kind === "L" ? " (LRNS 2)" : l.kind === "F" ? " (FMS)" : l.kind === "A" ? " (auto)" : ""}</td><td>${hz(l.t)}</td><td>${pos(l.la, l.lo)}</td><td>${l.x == null ? "" : offTxt(l.x) + (Math.abs(l.x) >= 10 ? " · GNE" : "")}</td></tr>`).join("")}</table><div style="margin-top:12px">${S.route ? chart({ zoom: "route", h: 420 }) : ""}</div>`;
   document.body.appendChild(w); document.body.classList.add("pcprint"); const done = () => { document.body.classList.remove("pcprint"); w.remove(); window.removeEventListener("afterprint", done); }; window.addEventListener("afterprint", done); setTimeout(() => { try { window.print(); } catch (e) {} setTimeout(done, 1500); }, 50); }
 let raf = 0; function paint() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; S.views.forEach(el => { const a = document.activeElement; if (el.contains(a) && a.matches("input,select")) { const s = el.querySelector("[data-pcs]"), d = el.querySelector("[data-pcdue]"), g = el.querySelector("[data-pclog]"); if (s) s.innerHTML = statusHtml(); if (d) d.innerHTML = dueHtml(); if (g) g.innerHTML = logHtml(); } else render(el); }); banner(); }); }
 function paintClock() { S.views.forEach(el => { const d = el.querySelector("[data-pcdue]"); if (d) d.innerHTML = dueHtml(); }); banner(); }
 function mount(el, o) { if (!el) return; css(); o = o || {}; if (o.landUrl) S.landUrl = o.landUrl; el.classList.add("pcw"); el._pcv = el._pcv || { zoom: "route" }; S.views.add(el); render(el); resume(); }
-window.PCW = { mount, setRoute, start, stop, plot, parse: readPos, xa, route: () => S.route, state: () => ({ ...S.st, fix: S.fix, on: S.wid != null }), _fix: onFix, _tick: tick };
+window.PCW = { mount, setRoute, start, stop, plot, parse: readPos, xa, route: () => S.route, state: () => ({ ...S.st, fix: S.fix, on: isOn() }), setSrc, passed, typed, _fix: onFix, _tick: tick };
 css(); resume(); if (S.st.due) banner();
 })();
