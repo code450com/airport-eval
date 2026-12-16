@@ -492,13 +492,13 @@ async function swxCheck(S, now) { const { J, T } = await swxData(); if (!J) retu
 // Once an hour per phone: Open-Meteo hourly forecast for all its Watch List airports in one request (+ NWS alerts per U.S. airport),
 // judged with the same rules as the page's Watch List (its outside-the-U.S. path), next 72 hours. One alert when a trigger first trips;
 // it can alert again only after that trigger has been gone for two checks in a row.
-const WLX_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1, ash: 1, smk: 1, brd: 1, fuel: 1 };
+const WLX_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1, ash: 1, smk: 1, brd: 1, fuel: 1, flow: 1 };
 // Alert replies (Steven 2026-12-12, plain wording T3). Same table as index.html WL_RP: [label, ends early if it gets worse, longest quiet in hours].
 // A reply keeps that trigger at that airport quiet until it clears (gone two checks in a row), until the time cap (then one "still on" alert),
 // or, for the "if worse" ones, until it gets worse (gusts +10 kt, snow total doubles and +1 in., storms/hail/freezing rain appear, low 5°C colder).
 // S.ack = { airport: { trigger: { r, at, u, b } } }; r "" = undone or ended (kept 3 days so an older copy from the page can't bring it back).
 const WLX_RP = { hgd: ["Hangared", 0, 72], tie: ["Tied down", 1, 72], cov: ["Covers installed", 1, 72], pur: ["Water purged", 0, 72], heat: ["Heat on", 1, 72], dei: ["Deice ordered", 0, 72], fue: ["Fuel arranged", 0, 72], mon: ["Continue monitoring", 1, 12] };
-const WLX_BTN = { hg: ["hgd", "mon"], pu: ["pur", "mon"], fr: ["cov", "mon"], de: ["dei", "mon"], sn: ["cov", "mon"], gp: ["mon"], as: ["mon"], sm: ["mon"], bd: ["mon"], fu: ["fue", "mon"] };
+const WLX_BTN = { hg: ["hgd", "mon"], pu: ["pur", "mon"], fr: ["cov", "mon"], de: ["dei", "mon"], sn: ["cov", "mon"], gp: ["mon"], as: ["mon"], sm: ["mon"], bd: ["mon"], fu: ["fue", "mon"], fl: ["mon"] };
 const cleanAck = A => { const out = {}; if (!A || typeof A !== "object") return out;
   Object.keys(A).slice(0, 30).forEach(l => { const M = A[l]; if (!M || typeof M !== "object") return; const o = {};
     Object.keys(M).slice(0, 10).forEach(k => { const x = M[k]; if (!x || !isFinite(+x.at)) return; const r = String(x.r || ""); o[String(k).slice(0, 60)] = { r: WLX_RP[r] ? r : "", at: +x.at }; });
@@ -634,6 +634,7 @@ function wlxJudge(H, S) {
   if (S.ash) { const a0 = first(h => h.ash); if (a0) A.as = { t: "ASH", why: a0.ash, at: a0.t }; }
   if (S.smk) { const s0 = first(h => h.smk); if (s0) { const hs = H.filter(h => h.smk), lo = Math.min(...hs.map(h => h.smk.lo)), hi = Math.max(...hs.map(h => h.smk.hi)); A.sm = { t: "SMOKE", why: `smoke, visibility about ${wlxSmV(lo)}${wlxSmV(lo) === wlxSmV(hi) ? "" : "-" + wlxSmV(hi)} SM`, at: s0.t }; } }
   if (S.fuel) { const u0 = first(h => h.fu); if (u0) A.fu = { t: "FUEL", why: u0.fu, at: u0.t }; }
+  if (S.flow) { const l0 = first(h => h.fl); if (l0) A.fl = { t: "FLOW", why: l0.fl, at: l0.t }; }
   const p0 = first(h => h.pu); if (p0) { const lo = H.reduce((m, h) => h.T != null && (m == null || h.T < m.T) ? h : m, null); A.pu = { t: "PURGE WATER", why: `low ${Math.round(lo.T)}°C (${Math.round(lo.T * 9 / 5 + 32)}°F)`, at: p0.t, v: { lo: Math.round(lo.T) } }; }
   const f0 = first(h => h.fr); if (f0) A.fr = { t: "FROST", why: "frost likely", at: f0.t };
   const d0 = first(h => h.de); if (d0) { const ds = H.filter(h => h.de); A.de = { t: "DEICE", why: d0.fz ? "freezing rain" : d0.sny ? "snow near freezing" : "freezing fog", at: d0.t, v: { sn: Math.round(snowTot * 10) / 10, fz: ds.some(h => h.fz) ? 1 : 0 } }; }
@@ -648,7 +649,7 @@ async function wlxCheck(env, S, budget) { // returns alerts to send; updates S.w
   const r = await fetch(u, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)" } }); if (!r.ok) throw new Error("Open-Meteo " + r.status);
   let J = await r.json(); if (!Array.isArray(J)) J = [J]; const now = Date.now(), t0 = Math.floor(now / 36e5) * 36e5;
   const ALs = await Promise.all(L.map(a => !W.s.alerts || !a.us ? null : fetch(`https://api.weather.gov/alerts/active?point=${a.lat.toFixed(4)},${a.lon.toFixed(4)}`, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)", Accept: "application/geo+json" } }).then(x => x.ok ? x.json() : null).catch(() => null)));
-  S.wls = S.wls || {}; const TRO = await wlxTrop(), STO = await wlxStorm(), GPO = W.s.gps ? await wlxGps(env) : null, HZO = W.s.ash || W.s.smk ? await wlxHz() : null, FUO = W.s.fuel ? await wlxFuel(env, L) : null;
+  S.wls = S.wls || {}; const TRO = await wlxTrop(), STO = await wlxStorm(), GPO = W.s.gps ? await wlxGps(env) : null, HZO = W.s.ash || W.s.smk ? await wlxHz() : null, FUO = W.s.fuel ? await wlxFuel(env, L) : null, FLO = W.s.flow ? await wlxFlow() : null;
   const BRD = W.s.brd ? await Promise.all(L.map(a => a.us && !a.a ? wlxBirds(env, a.l.split("@")[0]) : null)) : [];
   L.forEach((a, i) => { const j = J[i]; if (!j || !j.hourly) return; const Hh = j.hourly, off = j.utc_offset_seconds || 0, H = [];
     // a parked stop (T2): only the hours the airplane is there; otherwise the next 72 h
@@ -656,6 +657,7 @@ async function wlxCheck(env, S, budget) { // returns alerts to send; updates S.w
     Hh.time.forEach((ts, k) => { const t = ts * 1000; if (t < w0 || t >= w1) return; H.push({ t, T: Hh.temperature_2m[k], Td: Hh.dew_point_2m[k], cc: Hh.cloud_cover[k], w: Hh.wind_speed_10m[k], g: Hh.wind_gusts_10m[k], wc: Hh.weather_code[k], sn: Hh.snowfall[k] || 0 }); });
     if (!H.length) return; if (TRO) H.forEach(h => { const k = wlxTrK(TRO, h.t, a.lat, a.lon); if (k) { h.trk = k.k; h.trn = k.n; } }); if (STO) H.forEach(h => { const k = wlxStK(STO, h.t, a.lat, a.lon); if (k) h.svr = k; }); if (GPO) H.forEach(h => { const k = wlxGpK(GPO, h.t, a.lat, a.lon); if (k) h.gp = k; }); if (HZO) H.forEach(h => { if (W.s.ash && h.t < now + 24 * 36e5) { const k = wlxAsK(HZO, h.t, a.lat, a.lon); if (k) h.ash = k; } if (W.s.smk) { const k = wlxSmK(HZO, h.t, a.lat, a.lon); if (k) h.smk = k; } });
     if (FUO) H.forEach(h => { const k = wlxFuK(FUO, a.id, h.t); if (k) h.fu = k; });
+    if (FLO) { const o = FLO[String(a.id || "").toUpperCase().replace(/^K(?=[A-Z0-9]{3}$)/, "")]; if (o) H.forEach(h => { if (h.t + 36e5 > o.t0 && h.t < o.t1) h.fl = o.why; }); }
     const A = wlxJudge(H, W.s), end = t0 + 72 * 36e5; if (BRD[i]) A.bd = { t: "BIRDS", why: "NOTAM " + BRD[i], at: now };
     ((ALs[i] && ALs[i].features) || []).map(f => f.properties).filter(p => p && p.event && !/test/i.test(p.status || "") && new Date(p.onset || p.effective || now).getTime() < Math.min(end, a.b || 9e15) && new Date(p.ends || p.expires || now + 864e5).getTime() > Math.max(now, a.a || 0))
       .forEach(p => { A["al:" + p.event] = { t: p.event.toUpperCase(), why: "NWS alert", at: Math.max(now, new Date(p.onset || p.effective || now).getTime()) }; });
@@ -1176,6 +1178,58 @@ async function sCron(env) { if (!env.DISPATCH || new Date().getUTCMinutes() >= 5
   await DB.batch([DB.prepare("DELETE FROM s_codes WHERE exp < ? AND last < ?").bind(now, now - 36e5), DB.prepare("DELETE FROM s_rate WHERE t < ?").bind(now - 864e5),
     DB.prepare("DELETE FROM s_items WHERE del = 1 AND upd < ?").bind(now - 90 * 864e5), DB.prepare("DELETE FROM s_devs WHERE seen < ?").bind(now - 365 * 864e5)]); }
 
+
+// ============================== Flow programs (Steven picked the flow control helper "as recommended", 2026-12-16) ==============================
+// /flow -> one answer for the page: FAA NAS Status airport events (ground stops, delay programs with the FAA's delay-by-arrival-time table,
+// delays, closures, arrival rates), en route events (AFPs, CTOPs), the Operations Plan (planned and possible programs) and the current
+// reroutes / FCAs list. All public FAA pages (nasstatus.faa.gov, fly.faa.gov). Cached 60 s.
+// /flowhist?a=SFO -> which days that airport had a ground stop or delay program, from the helper's own log (cron, every 15 min, kept 400 days).
+const FLOW_UA = { "User-Agent": "Mozilla/5.0 (airport-eval helper)", "Accept": "application/json, text/html;q=0.9" };
+async function flowJ(url) { const r = await fetch(url, { headers: FLOW_UA }); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }
+const flowKeep = a => { const o = { a: a.airportId, n: a.airportLongName || "", la: +a.latitude, lo: +a.longitude };
+  const g = a.groundDelay, s = a.groundStop, f = g && g.fuelFlowAdvisoryDelayTime;
+  if (g) o.gdp = { c: g.impactingCondition || "", avg: g.avgDelay, mx: g.maxDelay, t0: g.startTime, t1: g.endTime, ctr: g.center || "", sc: g.departureScope, inc: g.includedFacilities || null, fl: g.includedFlights || "", adv: g.advisoryUrl || "",
+    das: f && f.dasDelays && Array.isArray(f.dasDelays.dasDelay) ? { t0: f.dasDelays.delayTimeAmount || f.startTime, d: f.dasDelays.dasDelay.slice().sort((x, y) => x.seq - y.seq).map(x => x.delay) } : null, cmp: !!g.compression };
+  if (s) o.gs = { c: s.impactingCondition || "", t0: s.startTime, t1: s.endTime || s.programExpirationTime, ctr: s.center || "", inc: s.includedFacilities || null, fl: s.includedFlights || "", pe: s.probabilityOfExtension || "", adv: s.advisoryUrl || "" };
+  for (const [k, v] of [["arr", a.arrivalDelay], ["dep", a.departureDelay]]) if (v) { const ad = v.arrivalDeparture || {}; o[k] = { why: v.reason || "", avg: +v.averageDelay || null, mn: ad.min || "", mx: ad.max || "", tr: v.trend || ad.trend || "", at: v.updateTime || "" }; }
+  if (a.airportClosure) o.cl = { t0: a.airportClosure.startTime, t1: a.airportClosure.endTime, tx: a.airportClosure.text || "", raw: a.airportClosure.simpleText || "" };
+  if (a.freeForm) o.ff = { t0: a.freeForm.startTime, t1: a.freeForm.endTime, tx: a.freeForm.text || "", raw: a.freeForm.simpleText || "" };
+  if (a.deicing) o.ice = { t0: a.deicing.eventTime, t1: a.deicing.expTime };
+  if (a.airportConfig) o.cfg = { ar: a.airportConfig.arrivalRunwayConfig || "", dr: a.airportConfig.departureRunwayConfig || "", aar: a.airportConfig.arrivalRate || null };
+  return o; };
+// "ATCSCC ADVZY 092 DCC 12/16/2026 FCA RQD / NAME: FCA006:LAKE_ERIE_WEST_PARTIAL / CONSTRAINED AREA: CZY / VALID: FCA ENTRY TIME FROM 161900 TO 170400"
+function flowRr(html) { const t = String(html || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|tr|td|div)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/[ \t]+/g, " ");
+  const out = []; const re = /ATCSCC ADVZY (\d+) (\S+) (\d{2}\/\d{2}\/\d{4}) ([^\n]*?)\s*\n\s*NAME:\s*([^\n]+?)\s*\n\s*CONSTRAINED AREA:\s*([^\n]+?)\s*\n\s*VALID:\s*([^\n]+)/g; let m;
+  while ((m = re.exec(t)) && out.length < 80) { const v = m[7].match(/(\d{6})\s+TO\s+(\d{6})/); out.push({ n: +m[1], fac: m[2], d: m[3], k: m[4].trim(), nm: m[5].trim(), ar: m[6].trim(), v: m[7].trim(), t0: v ? v[1] : "", t1: v ? v[2] : "" }); }
+  return out; }
+async function flowAll() { const [ev, plan, enr, rr] = await Promise.allSettled([flowJ("https://nasstatus.faa.gov/api/airport-events"), flowJ("https://nasstatus.faa.gov/api/operations-plan"), flowJ("https://nasstatus.faa.gov/api/enroute-events"),
+    fetch("https://www.fly.faa.gov/current_reroutes/index", { headers: FLOW_UA }).then(r => r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status)))]);
+  const b = { at: new Date().toISOString() };
+  if (ev.status === "fulfilled" && Array.isArray(ev.value)) b.ev = ev.value.map(flowKeep); else b.evErr = String(ev.reason && ev.reason.message || "no answer");
+  if (plan.status === "fulfilled" && plan.value) b.plan = { link: plan.value.link || "", t: (plan.value.terminalPlanned || []).map(x => String(x.event || "").replace(/\t/g, " ")), e: (plan.value.enRoutePlanned || []).map(x => String(x.event || "").replace(/\t/g, " ")) };
+  if (enr.status === "fulfilled") b.enr = enr.value; // shape not seen yet (none active when built): the page reads it loosely
+  if (rr.status === "fulfilled") b.rr = flowRr(rr.value); else b.rrErr = String(rr.reason && rr.reason.message || "no answer");
+  return b; }
+// Watch List FLOW trigger: ground stops and ground delay programs now in force, by FAA 3-letter id (one FAA read per 3 minutes for all lists)
+let FLW = null;
+async function wlxFlow() { if (FLW && Date.now() - FLW.at < 18e4) return FLW.m; const m = {}; try { const b = await flowAll(); (b.ev || []).forEach(o => { const x = o.gs || o.gdp; if (!x) return; const t0 = Date.parse(x.t0) || Date.now(), t1 = Date.parse(x.t1) || t0 + 2 * 36e5, z = t => new Date(t).toISOString().slice(11, 16).replace(":", "") + "Z";
+      m[o.a] = { t0, t1, why: o.gs ? `ground stop until ${z(t1)} (${String(o.gs.c || "").toLowerCase()}), chance of extension ${String(o.gs.pe || "not given").toLowerCase()}` : `ground delay program, average ${Math.round(+o.gdp.avg || 0)} min, until ${z(t1)} (${String(o.gdp.c || "").toLowerCase()})` }; }); } catch (e) { return FLW ? FLW.m : null; }
+  FLW = { at: Date.now(), m }; return m; }
+async function flowLog(env) { if (!env.DISPATCH) return; const b = await flowAll(); if (!b.ev) return;
+  await env.DISPATCH.prepare("CREATE TABLE IF NOT EXISTS flowlog (day TEXT NOT NULL, a TEXT NOT NULL, k TEXT NOT NULL, c TEXT, avg REAL, mx INTEGER, t0 TEXT, t1 TEXT, n INTEGER DEFAULT 1, PRIMARY KEY (day, a, k)) WITHOUT ROWID").run();
+  const day = b.at.slice(0, 10), Q = [];
+  b.ev.forEach(o => { for (const k of ["gdp", "gs"]) { const x = o[k]; if (!x) continue;
+    Q.push(env.DISPATCH.prepare("INSERT INTO flowlog (day, a, k, c, avg, mx, t0, t1, n) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT(day, a, k) DO UPDATE SET avg = MAX(COALESCE(avg, 0), COALESCE(excluded.avg, 0)), mx = MAX(COALESCE(mx, 0), COALESCE(excluded.mx, 0)), c = excluded.c, t0 = MIN(t0, excluded.t0), t1 = MAX(t1, excluded.t1), n = n + 1")
+      .bind(day, o.a, k, x.c || "", x.avg == null ? null : +x.avg, x.mx == null ? null : +x.mx, x.t0 || "", x.t1 || "")); } });
+  Q.push(env.DISPATCH.prepare("INSERT INTO flowlog (day, a, k, n) VALUES (?, '*', 'log', 1) ON CONFLICT(day, a, k) DO UPDATE SET n = n + 1").bind(day));
+  Q.push(env.DISPATCH.prepare("DELETE FROM flowlog WHERE day < ?").bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)));
+  await env.DISPATCH.batch(Q); }
+async function flowHist(env, a) { if (!env.DISPATCH) return { notConfigured: true }; if (!/^[A-Z0-9]{3,4}$/.test(a)) return { err: "bad airport" };
+  try { const r = await env.DISPATCH.prepare("SELECT day, k, c, avg, mx, t0, t1 FROM flowlog WHERE a = ? ORDER BY day DESC LIMIT 400").bind(a).all();
+    const L = await env.DISPATCH.prepare("SELECT MIN(day) AS d0, COUNT(*) AS n FROM flowlog WHERE a = '*'").first();
+    return { a, since: L && L.d0 || null, days: L && L.n || 0, rows: (r.results || []).map(x => [x.day, x.k, x.c, x.avg, x.mx, x.t0, x.t1]) }; }
+  catch (e) { return { a, since: null, days: 0, rows: [] }; } }
+
 export default {
   // cron trigger (every 3 minutes, store mode only): pull the NOTAM changes into the database
   // briefing alerts (any cron schedule; needs PUSH): send the alerts that came due
@@ -1183,6 +1237,7 @@ export default {
     if (env.PUSH) ctx.waitUntil(pushCron(env).catch(() => {}));
     if (env.DISPATCH) ctx.waitUntil(dCron(env).catch(() => {}));
     if (env.DISPATCH) ctx.waitUntil(sCron(env).catch(() => {}));
+    if (env.DISPATCH && new Date().getUTCMinutes() % 15 < 3) ctx.waitUntil(flowLog(env).catch(() => {})); // flow program history, every 15 min (cron runs every 3)
     if (!env.DB || !env.FAA_CLIENT_ID || !env.FAA_CLIENT_SECRET) return;
     try { await nmsDelta(env); }
     catch (e) { try { await env.DB.batch([metaSet(env, "delta_err", String(e.message || e) + " " + new Date().toISOString())]); } catch (e2) {} throw e; }
@@ -1284,6 +1339,15 @@ export default {
         const o = new Response(out.body, out); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o; }
       let b, ttl = 0; try { const R = await ttRoute(u, env, ctx); b = R.b; ttl = R.ttl || 0; } catch (e) { b = { err: String(e.message || e) }; }
       return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": b && !b.err && ttl ? `public, max-age=${Math.min(ttl, 3600)}` : "no-store" } }); }
+    if (u.pathname === "/flow" || u.pathname === "/flowhist") {
+      const J = (b, ttl) => new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": ttl ? `public, max-age=${ttl}` : "no-store" } });
+      if (u.pathname === "/flowhist") { const a = (u.searchParams.get("a") || "").toUpperCase(), b = await flowHist(env, a); return J(b, b.err ? 0 : 900); }
+      const key = new Request("https://flow-cache.invalid/v1"), fresh = u.searchParams.get("fresh") === "1"; let hit = fresh ? null : await caches.default.match(key);
+      if (hit) { const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o; }
+      let b; try { b = await flowAll(); } catch (e) { b = { err: String(e.message || e) }; }
+      if (b.ev) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } })));
+      return J(b, b.ev ? 60 : 0);
+    }
     if (u.pathname === "/drive" || u.pathname === "/geo") {
       const J = (b, ttl) => new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": ttl ? `public, max-age=${ttl}` : "no-store" } });
       let key, make, ttl;

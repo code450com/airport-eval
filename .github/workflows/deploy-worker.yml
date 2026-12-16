@@ -70,5 +70,9 @@ jobs:
             if [ "${p#/tt/suggest}" != "$p" ]; then q=$(python3 -c "import json,urllib.parse;r=json.load(open('/tmp/r'))['r'][0];print('t='+r['t']+'&id='+urllib.parse.quote(r['id']))" 2>/dev/null || true)
               [ -n "$q" ] && { c=$(curl -s -o /tmp/r2 -w "%{http_code}" -H "Origin: https://code450com.github.io" "$U/tt/place?$q" || echo 000); echo "/tt/place -> HTTP $c: $(head -c 200 /tmp/r2)"; }; fi
           done
+          # flow programs (shown only): counts of what the helper read from the FAA, and the en route events shape
+          c=$(curl -s -o /tmp/f -w "%{http_code}" -H "Origin: https://code450com.github.io" "$U/flow?fresh=1" || echo 000)
+          echo "/flow -> HTTP $c: $(python3 -c "import json;b=json.load(open('/tmp/f'));print({k:(len(v) if isinstance(v,list) else v) for k,v in b.items() if k!='plan'}, 'plan', (b.get('plan') or {}).get('t'), 'gdp', [(o['a'],o['gdp'].get('avg'),len((o['gdp'].get('das') or {}).get('d') or [])) for o in b.get('ev',[]) if o.get('gdp')], 'rr', [(r['k'],r['nm']) for r in b.get('rr',[])][:5], 'enr', json.dumps(b.get('enr'))[:600])" 2>&1 | head -c 2500)"
+          c=$(curl -s -o /tmp/f -w "%{http_code}" -H "Origin: https://code450com.github.io" "$U/flowhist?a=JFK" || echo 000); echo "/flowhist -> HTTP $c: $(head -c 300 /tmp/f)"
           c=$(curl -s -o /tmp/t.png -w "%{http_code} %{content_type} %{size_download}" -H "Origin: https://code450com.github.io" "$U/tt/tile/flow/12/1206/1539.png" || echo 000); echo "/tt/tile/flow -> $c"
           exit $fail
