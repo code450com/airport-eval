@@ -1203,12 +1203,12 @@ function flowRr(html) { const t = String(html || "").replace(/<script[\s\S]*?<\/
   while ((m = re.exec(t)) && out.length < 80) { const v = m[7].match(/(\d{6})\s+TO\s+(\d{6})/); out.push({ n: +m[1], fac: m[2], d: m[3], k: m[4].trim(), nm: m[5].trim(), ar: m[6].trim(), v: m[7].trim(), t0: v ? v[1] : "", t1: v ? v[2] : "" }); }
   return out; }
 async function flowAll() { const [ev, plan, enr, rr] = await Promise.allSettled([flowJ("https://nasstatus.faa.gov/api/airport-events"), flowJ("https://nasstatus.faa.gov/api/operations-plan"), flowJ("https://nasstatus.faa.gov/api/enroute-events"),
-    fetch("https://www.fly.faa.gov/current_reroutes/index", { headers: FLOW_UA }).then(r => r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status)))]);
+    fetch("https://www.fly.faa.gov/current_reroutes/index", { headers: { "User-Agent": FLOW_UA["User-Agent"], "Accept": "text/html" } }).then(r => r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status)))]);
   const b = { at: new Date().toISOString() };
   if (ev.status === "fulfilled" && Array.isArray(ev.value)) b.ev = ev.value.map(flowKeep); else b.evErr = String(ev.reason && ev.reason.message || "no answer");
   if (plan.status === "fulfilled" && plan.value) b.plan = { link: plan.value.link || "", t: (plan.value.terminalPlanned || []).map(x => String(x.event || "").replace(/\t/g, " ")), e: (plan.value.enRoutePlanned || []).map(x => String(x.event || "").replace(/\t/g, " ")) };
   if (enr.status === "fulfilled") b.enr = enr.value; // shape not seen yet (none active when built): the page reads it loosely
-  if (rr.status === "fulfilled") b.rr = flowRr(rr.value); else b.rrErr = String(rr.reason && rr.reason.message || "no answer");
+  if (rr.status === "fulfilled") { b.rr = flowRr(rr.value); if (!/ADVZY|Current Reroutes/.test(rr.value)) b.rrErr = "FAA reroutes page not readable: " + (String(rr.value).match(/<title>([^<]*)/i) || [, String(rr.value).slice(0, 60)])[1]; } else b.rrErr = String(rr.reason && rr.reason.message || "no answer");
   return b; }
 // Watch List FLOW trigger: ground stops and ground delay programs now in force, by FAA 3-letter id (one FAA read per 3 minutes for all lists)
 let FLW = null;
