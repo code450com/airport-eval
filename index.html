@@ -9241,7 +9241,7 @@ const trLink = S => S.src === "JTWC" ? "https://www.metoc.navy.mil/jtwc/jtwc.htm
 // regional centers: linked, not ingested (their terms vary)
 const TR_RSMC = { WP: [["Japan Meteorological Agency", "https://www.jma.go.jp/bosai/map.html#contents=typhoon&lang=en"], ["PAGASA (Philippines)", "https://bagong.pagasa.dost.gov.ph/tropical-cyclone/severe-weather-bulletin"], ["Hong Kong Observatory", "https://www.hko.gov.hk/en/wxinfo/currwx/tc_pos.htm"]],
   IO: [["India Meteorological Department", "https://mausam.imd.gov.in/"]], SH: [["Bureau of Meteorology (Australia)", "http://www.bom.gov.au/cyclone/"], ["Météo-France La Réunion", "https://meteofrance.re/fr/cyclone"], ["Fiji Meteorological Service", "https://www.met.gov.fj/"]] };
-const trRsmc = S => (TR_RSMC[S.basin] || []).map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" · ");
+const trRsmc = S => (S.basin === "SH" ? (S.lo >= 30 && S.lo < 90 ? [TR_RSMC.SH[1]] : S.lo >= 90 && S.lo < 160 ? [TR_RSMC.SH[0]] : [TR_RSMC.SH[2], ["MetService New Zealand", "https://www.metservice.com/warnings/tropical-cyclone-activity"]]) : TR_RSMC[S.basin] || []).map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" · ");
 
 // The trip against every storm: closest pass, winds on the route at the time you're there, airports, recon, outlook
 function trRoute(R, T) { if (!T || !R || !R.dist) return null; const n = Math.max(12, Math.min(160, Math.round(R.dist / 15))), step = R.dist / n, gs = R.gs || (R.p && R.p.tas) || 450;
