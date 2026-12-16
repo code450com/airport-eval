@@ -52,5 +52,6 @@ jobs:
             echo "No changes"
           else
             git commit -m "Update FAA data ($(date -u +%Y-%m-%d))"
-            git push
+            # code may be pushed to main while this job runs: put the data commit on top of it and try again
+            for i in 1 2 3 4; do git push && break; sleep $((i * 10)); git pull --rebase -X theirs origin main || { git rebase --abort; exit 1; }; done
           fi

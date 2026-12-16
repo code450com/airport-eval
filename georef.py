@@ -112,14 +112,14 @@ def fit_diagram(path, rw):
         W, H = pg.rect.width, pg.rect.height
         D = pg.get_drawings()
     S = _rw_shapes(D)
-    ends = [(e[1], e[2]) for r in rw for e in (r[14] if len(r) > 14 and r[14] else []) if e[1] is not None and e[2] is not None]
+    ends = [(e[1], e[2]) for r in rw for e in (r[14] if len(r) > 14 and r[14] else []) if len(e) > 2 and e[1] is not None and e[2] is not None]
     if len(ends) < 2 or not S: return None, "no runways"
     lat0 = sum(e[0] for e in ends) / len(ends); lon0 = sum(e[1] for e in ends) / len(ends)
     kx = math.cos(math.radians(lat0)) * FT_DEG
     Wf = lambda la, lo: complex((lo - lon0) * kx, (la - lat0) * FT_DEG)
     R = []
     for r in rw:
-        E = [e for e in (r[14] if len(r) > 14 and r[14] else []) if e[1] is not None and e[2] is not None]
+        E = [e for e in (r[14] if len(r) > 14 and r[14] else []) if len(e) > 2 and e[1] is not None and e[2] is not None]
         if len(E) == 2: R.append((Wf(E[0][1], E[0][2]), Wf(E[1][1], E[1][2])))
     R.sort(key=lambda t: -abs(t[1] - t[0]))
     if not R: return None, "no runways"
@@ -383,10 +383,10 @@ def main(only=None):
     jobs = []
     for lid, A in data["apts"].items():
         if only and lid not in only: continue
-        ends = [(e[1], e[2]) for r in A.get("r") or [] for e in (r[14] if len(r) > 14 and r[14] else []) if e[1] is not None]
+        ends = [(e[1], e[2]) for r in A.get("r") or [] for e in (r[14] if len(r) > 14 and r[14] else []) if len(e) > 2 and e[1] is not None and e[2] is not None]
         if not ends: continue
         alat = sum(e[0] for e in ends) / len(ends); alon = sum(e[1] for e in ends) / len(ends)
-        rends = [("~" + e[0], e[1], e[2]) for r in A.get("r") or [] for e in (r[14] if len(r) > 14 and r[14] else []) if e[1] is not None]
+        rends = [("~" + e[0], e[1], e[2]) for r in A.get("r") or [] for e in (r[14] if len(r) > 14 and r[14] else []) if len(e) > 2 and e[1] is not None and e[2] is not None]
         if A.get("ad"):
             jobs.append(("d", lid, A["ad"], f"{GV}|{tpp}", (A.get("r"),)))
         for name, pdf in (X.get(lid) or {}).get("iap", []):
