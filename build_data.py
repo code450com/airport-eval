@@ -483,6 +483,8 @@ def add_checks(z, apts):
         tt = (("RWY " if "/" in el or el[:1].isdigit() else "") + el + ": " + t) if el and not el.startswith("H") else t
         # sourced pilot brief (Steven picked F1/P1/P2, 2026-12-16): every Chart Supplement remark, word for word, kept in brief.json + shards
         if t and [el, t] not in a.setdefault("brk", []): a["brk"].append([el, t])
+        # landing fee (Steven 2026-12-16): the NASR yes/no flag (b.lf) is stale at some fields (KVNY says N, its remark says LDG FEES), so a remark that names a landing fee counts too
+        if re.search(r"\b(?:LDG|LNDG|LANDING) FEES?\b", t, re.I): a.setdefault("b", {})["lfr"] = "Y"
         for k, rx in RMK_SETS.items():
             if rx.search(t) and tt not in a.setdefault(k, []): a[k].append(tt)
     for a in apts.values():
