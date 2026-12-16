@@ -353,7 +353,7 @@ html body #tp-tbr .aup .auc button.on{background:#e3eefb;border-color:#2f6fb5;co
 .rrpv{font-size:0.8125rem;margin:7px 0 2px;color:#1b2733;line-height:1.5}.rrpv .ok{color:#1f7a4d;font-weight:800}.rrpv i{font-style:normal;display:inline-block;font-size:0.75rem;font-weight:700;border-radius:6px;padding:1px 7px;margin:1px 4px 1px 0;background:#e8eef5;color:var(--navy);word-break:break-word}.rrpv i.sid{background:#e3f2ea;color:#1f7a4d}.rrpv i.star{background:#efe8f8;color:#5b3aa0}.rrpv .bad{color:#8a5a00;display:block}.rrpv .m{color:#5b6b7b;display:block}
 .rrpbt{display:flex;flex-wrap:wrap;gap:8px;margin-top:7px}.rrpbt button{font:inherit;font-size:0.8125rem;font-weight:600;border:1px solid #c3cbd3;background:#fff;color:#1b2733;border-radius:8px;padding:7px 13px;cursor:pointer;min-height:0;height:auto;box-shadow:none}.rrpbt .rrpu{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}.rrpbt .rrpu:disabled{opacity:.45;cursor:default}.rrpbt .rrpc{margin-left:auto;color:#c62828;border-color:#e8b4b4}
 .rrh{display:flex;align-items:center;gap:8px;margin-bottom:4px}.rrh b{color:var(--navy);font-size:0.9375rem}.rrh .rqnb{margin-left:auto}
-.rqnb{font-size:0.6875rem;font-weight:800;border-radius:9px;padding:1px 7px;color:#8a4a00;background:#fbecd7}.rqnb.r{color:#a61b1b;background:#fdeceb}
+.rqnb{font-size:0.6875rem;font-weight:800;border-radius:9px;padding:1px 7px;color:#8a4a00;background:#fbecd7}.rqnb.r{color:#a61b1b;background:#fdeceb}.rqnb.n{color:#5b6875;background:#edf0f3}
 .rrl{position:relative}.rrl::before{content:"";position:absolute;left:10px;top:16px;bottom:16px;width:2px;background:#d6dde4;border-radius:1px}
 .rrs{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:0 9px;align-items:start;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:9px;padding:6px 6px 6px 0;margin:1px 0;cursor:pointer;min-height:0;height:auto;box-shadow:none;position:relative;transition:background .2s ease,opacity .25s}
 .rrs:hover{background:#f6f8fa}.rrs.on{background:#f1f5f9}
@@ -4099,6 +4099,15 @@ const NTM_PART = [[/\b(AUTOPILOT|AUTO PILOT|A\/P)\b[^.]{0,30}\b(COUPLED|CPLD)\b|
 const ntmCatNa = t => { const m = /\b(?:CAT|CATS|CATEGORY|CATEGORIES) ([A-E](?:(?:\/|,|, | AND )[A-E])*)\b[^.]{0,30}\b(NA|NOT AUTHORIZED)\b/.exec(String(t || "").toUpperCase()); return !!m && m[1].split(/\/|,|AND/).map(x => x.trim()).includes(PREF.cat || "D"); };
 function ntmPartNa(t) { if (ntmCatNa(t)) return null; t = String(t || "").toUpperCase().replace(/\s+/g, " "); for (const [re, w] of NTM_PART) if (re.test(t)) return w; return null; }
 window.ntmPartNa = ntmPartNa;
+// true when the outage is only a marker beacon (IM, MM, OM, LOM, LMM, BC marker, fan marker), not the localizer, glide slope or DME itself
+const NTM_OUT = "(?:U\\/S|OTS|UNSERVICEABLE|INOP|UNUSABLE|DECOMMISSIONED|NOT AVBL|UNAVBL)";
+function ntmMkrOnly(t) { const mk = "(?:IM|MM|OM|LOM|LMM|MKR|BCM|FM|(?:INNER|MIDDLE|OUTER|BACK ?COURSE|FAN) (?:MARKER|MKR)(?: BEACON)?|MARKER(?: BEACON)?)";
+  if (!new RegExp(`\\b${mk}\\b`).test(t)) return false;
+  // strip marker words and see if anything else is called out of service (e.g. "LOC/GP U/S", "DME U/S")
+  const rest = t.replace(new RegExp(`\\b${mk}\\b`, "g"), " ").replace(/\bILS(?:\/DME)? RWY \d{1,2}[LRC]?\b/g, " ").replace(/\b(?:LOC|ILS)(?:\/DME)? (?:RWY )?\d{1,2}[LRC]?\b(?= )/g, " ");
+  return !new RegExp(`\\b(LOC|LOCALIZER|GP|GS|GLIDESLOPE|GLIDE SLOPE|GLIDEPATH|DME|VOR|NDB|WAAS|LPV|GPS|ALS|MALSR|ALSF[12]?|SSALR|RAIL|ILS) ${NTM_OUT}\\b`).test(rest)
+    && !new RegExp(`\\b(LOC|LOCALIZER|GP|GS|GLIDESLOPE|GLIDE SLOPE|GLIDEPATH)\\b[^.]{0,20}\\b${NTM_OUT}`).test(rest); }
+window.ntmMkrOnly = ntmMkrOnly;
 function ntmImpact(n, A) {
   const t = n.raw.toUpperCase().replace(/\s+/g, " ");
   const rwM = t.match(/\bRWY (\d{2}[LRC]?)(?:\/(\d{2}[LRC]?))?/), rw = rwM && (A.r || []).find(r => String(r[0]).split("/").some(e => e === rwM[1] || e === rwM[2]));
@@ -4108,6 +4117,12 @@ function ntmImpact(n, A) {
   if (n.c === "rw" && /\bCLSD\b/.test(t) && !/\b(TWY|BTN|EXC|WINGSPAN|TO ACFT|TO SINGLE|PPR|TO TKOF|TO LDG|FIRST|LAST|FT)\b/.test(t)) return "stop";
   const naw = /\bNA\b|NOT AUTHORIZED/.test(t);
   if (naw && !out && ntmPartNa(t)) return "lim"; // part of an approach only (coupled, PT, one minimums line, circling, a transition...)
+  // marker beacons (Steven 2026-12-16 "Aren't ILS IM low priority?"). AIM 1-1-9: an MM is no longer required; an IM is required only for CAT II without a
+  // radio altitude minimum; an OM "or suitable substitute" (DME, a fix, GPS) marks the FAF. So a marker outage alone is low priority (grey, sorts last),
+  // except an OM / LOM for an airplane with no RNAV (GPS) that could stand in for it. LOC or GS outages in the same NOTAM still rank by the rules below.
+  // a signal unusable only in some sectors / beyond a distance / below an altitude: the approach itself still works (limits, not a stop)
+  if (out && !/\b(U\/S|OTS|UNSERVICEABLE|INOP)\b/.test(t.replace(/\b(IM|MM|OM|LOM|LMM|MKR) (U\/S|OTS)\b/g, "")) && /\bUNUSABLE\b[^.;]{0,12}\b(BYD|BEYOND|BLW|BELOW|ABV|ABOVE|WI|WITHIN|BTN|BETWEEN|\d+ DEG|\d{3}-\d{3})\b/.test(t)) return "lim";
+  if (out && ntmMkrOnly(t)) return /\b(OM|LOM|OUTER MARKER|OUTER MKR)\b/.test(t) && !ntfGet().can.rnav ? "lim" : "min";
   if (out && /\b(GP|GS|GLIDESLOPE|GLIDE SLOPE|GLIDEPATH|DME|WAAS|LPV)\b/.test(t) && !/\b(LOC|LOCALIZER)\b[^.]{0,20}\b(U\/S|OTS|UNSERVICEABLE|INOP|UNUSABLE)\b/.test(t)) return "lim"; // other approaches or lines still work
   if (/\b(ILS|LOC|LOCALIZER|GP|GS|GLIDESLOPE|GLIDEPATH|DME|VOR|WAAS|LPV|GPS)\b/.test(t) && (out || naw)) return "stop";
   if (/\bIAP\b/.test(t) && /\bNA\b|NOT AUTHORIZED|PROCEDURE NA/.test(t)) return "stop";
@@ -13904,7 +13919,11 @@ function crPath(n, A, rw, mode) { if (n.c !== "cr" || !rw) return false; const g
   const ux = mode === "ap" ? dx / L : -dx / L, uy = mode === "ap" ? dy / L : -dy / L, p0 = mode === "ap" ? th : ot, al = (g.o[0] - p0[0]) * ux + (g.o[1] - p0[1]) * uy, lat = Math.abs(-(g.o[0] - p0[0]) * uy + (g.o[1] - p0[1]) * ux);
   return mode === "ap" ? al >= -L && al <= 10 && lat <= 0.5 + Math.max(0, al) * 0.1 : al >= -L && al <= CR_CLIMB.out && lat <= CR_CLIMB.lat; }
 // one NOTAM list for a NOTAM-check / Routing pick: obstacles in the folded numbered-map group, the rest as rows
-function ncList(L, A, nH) { const cr = A ? L.filter(n => n.c === "cr") : [], o = cr.length ? L.filter(n => n.c !== "cr") : L;
+// worst level of a NOTAM list: red if any can stop the flight, amber if any limits it, grey when every one is minor (marker beacon outages etc.)
+const ntmLv = (L, A) => L.some(n => ntmImpact(n, A) === "stop") ? "r" : L.some(n => ntmImpact(n, A) === "lim") ? "a" : "n";
+const NTM_RK = { stop: 0, lim: 1, min: 2, jet: 3 };
+function ncList(L, A, nH) { if (A) L = L.map((n, i) => [n, NTM_RK[ntmImpact(n, A)], i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]).map(x => x[0]);
+  const cr = A ? L.filter(n => n.c === "cr") : [], o = cr.length ? L.filter(n => n.c !== "cr") : L;
   return o.map(n => nH(n, A)).join("") + (cr.length ? crGroup(cr, A, n => `<code>${esc(n.raw)}</code>`, n => n.b ? ["until " + ncUntil(n.b), "now"] : n.perm ? ["permanent", "now"] : null) : ""); }
 const ncUntil = d => (Math.abs(d - Date.now()) > 18 * 36e5 ? d.toUTCString().slice(5, 11) + " " : "") + tmZ(d);
 // ---- More jet NOTAM filters (Steven 2026-12-15, "All"): time, procedures you didn't pick, runways not in use, daylight lighting, obstacles off every path.
@@ -14014,8 +14033,8 @@ async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) ret
   const own = A => [icaoOfA(A), lidOfA(A), A.i || ""].filter(Boolean);
   const fxOf = (T, tr, rw) => { if (!T) return []; const L = []; Object.entries(T).forEach(([t, v]) => { if (t === "" || t === "ALL" || t === tr || (rw && /^RW/.test(t) && t.slice(2).replace(/^0/, "").startsWith(rw.replace(/^0/, "").replace(/[LRC]$/, "")))) L.push(...v.split(" ")); }); return [...new Set(L)]; };
   // V2 route strip (Steven, 2026-12-10): departure-to-landing as a chain of boxes colored by their worst NOTAM; tap a box for its NOTAMs
-  const B = [], nH = (n, A) => { const im = ntmImpact(n, A); return `<div class="ncn ${im === "stop" ? "r" : "a"}"><b>${esc(n.head)}</b>${n.b ? ` <span class="meta">until ${esc(ncUntil(n.b))}</span>` : n.perm ? ` <span class="meta">permanent</span>` : ""}<code>${esc(n.raw)}</code></div>`; };
-  const box = (g, nm, sub, L, A, ok) => B.push({ g, nm, sub, n: L.length, lv: L.length ? (L.some(n => ntmImpact(n, A) === "stop") ? "r" : "a") : "g", h: L.length ? ncList(L, A, nH) : `<div class="ncok">${esc(ok || "No NOTAMs")}</div>` });
+  const B = [], nH = (n, A) => { const im = ntmImpact(n, A); return `<div class="ncn ${im === "stop" ? "r" : im === "lim" ? "a" : "n"}"><b>${esc(n.head)}</b>${n.b ? ` <span class="meta">until ${esc(ncUntil(n.b))}</span>` : n.perm ? ` <span class="meta">permanent</span>` : ""}<code>${esc(n.raw)}</code></div>`; };
+  const box = (g, nm, sub, L, A, ok) => B.push({ g, nm, sub, n: L.length, lv: L.length ? ntmLv(L, A) : "g", h: L.length ? ncList(L, A, nH) : `<div class="ncok">${esc(ok || "No NOTAMs")}</div>` });
   let out = "", used = new Set();
   const take = L => L.filter(n => !used.has(n.key) && used.add(n.key));
   const gD = `DEPARTURE · ${icaoOfA(DA0)} · ${tmZ(new Date(td))}`;
@@ -14045,7 +14064,7 @@ async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) ret
   const nr = B.filter(b => b.lv === "r").length, na = B.filter(b => b.lv === "a").length;
   out += `<div class="ncsum">${nr ? `<span class="chip r">${nr} box${nr > 1 ? "es" : ""} with stop-level NOTAMs</span>` : ""}${na ? `<span class="chip a">${na} to check</span>` : ""}${!nr && !na ? `<span class="chip g">Nothing found along your route</span>` : ""}<span class="meta">Tap a box for its NOTAMs</span></div>`;
   let gPrev = ""; out += `<div class="ncs" role="tablist">` + B.map((b, k) => { const gh = b.g !== gPrev ? `<div class="ncsg">${esc(b.g)}</div>` : ""; gPrev = b.g;
-    return `${gh && k ? `<span class="ncsx" aria-hidden="true"></span>` : ""}<div class="ncsc">${gh}<button type="button" role="tab" class="ncsb ${b.lv}${k === NC.pick ? " on" : ""}" data-ncb="${k}" aria-selected="${k === NC.pick}"><b>${esc(b.nm)}</b><small>${esc(b.sub)}</small><span>${b.lv === "n" ? "—" : b.n ? `${b.n} NOTAM${b.n > 1 ? "s" : ""}` : "clear"}</span></button></div>`; }).join(`<span class="ncsa" aria-hidden="true">›</span>`) + `</div>`;
+    return `${gh && k ? `<span class="ncsx" aria-hidden="true"></span>` : ""}<div class="ncsc">${gh}<button type="button" role="tab" class="ncsb ${b.lv}${k === NC.pick ? " on" : ""}" data-ncb="${k}" aria-selected="${k === NC.pick}"><b>${esc(b.nm)}</b><small>${esc(b.sub)}</small><span>${b.lv === "n" && !b.n ? "—" : b.n ? `${b.n}${b.lv === "n" ? " minor" : ""} NOTAM${b.n > 1 ? "s" : ""}` : "clear"}</span></button></div>`; }).join(`<span class="ncsa" aria-hidden="true">›</span>`) + `</div>`;
   out += `<div id="ncdet" class="ncdet ${(B[NC.pick] || {}).lv || "n"}" role="tabpanel" aria-roledescription="carousel"><div class="ncdv" data-k="${NC.pick}">${ncDet(NC.pick)}</div></div>`;
   out += `<div class="gpsr" style="margin-top:12px"><a class="gpsb" href="https://sapt.faa.gov/" target="_blank" rel="noopener">Check RAIM (FAA SAPT) ›</a><span class="meta">for ${esc(icaoOfA(DA0))} at ${esc(gpsDay(td))}${AA ? ` and ${esc(icaoOfA(AA))} at ${esc(gpsDay(ta))}` : ""}, ±1 hour (receivers without WAAS)</span></div>`;
   [[restD, DA0], [restA, AA]].forEach(([rest, A]) => { if (A && rest.length) out += `<details class="ncrest"><summary>${rest.length} other ${esc(icaoOfA(A))} NOTAMs didn't match anything you picked</summary>${ncList(rest, A, n => `<div class="ncn"><b>${esc(n.head)}</b><code>${esc(n.raw)}</code></div>`)}</details>`; });
@@ -14274,9 +14293,9 @@ function rwpNtm(A, Z) { if (A.world) return "";
   const head = `<div class="rwpbh">Runway and ILS NOTAMs<span>${W ? "at your " + W.k : "in effect now"}</span></div>`;
   if (N === undefined) return `<div class="rwpblk">${head}<div class="rwpnt">Loading NOTAMs…</div></div>`;
   if (!N) return `<div class="rwpblk">${head}<div class="rwpnt">Live NOTAMs aren't available here. Analysis and the NOTAMs tile have the links.</div></div>`;
-  const L = N.filter(n => (n.c === "rw" || n.c === "nv") && (!n.a || +n.a <= t) && (!n.b || +n.b > t)).map(n => ({ n, im: ntmImpact(n, A) })).sort((a, b) => (a.im === "stop" ? 0 : a.im === "lim" ? 1 : 2) - (b.im === "stop" ? 0 : b.im === "lim" ? 1 : 2));
-  const cr = L.filter(x => x.n.c === "rw").length, cn = L.length - cr;
-  const cnt = `${cr} runway · ${cn} ILS/NAV`;
+  const L = N.filter(n => (n.c === "rw" || n.c === "nv" || (n.c === "lt" && /\b(ALS|ALSF[12]?|MALSR|MALSF|MALS|SSALR|SSALF|SSALS|ODALS|RAIL)\b/.test(n.body || ""))) && (!n.a || +n.a <= t) && (!n.b || +n.b > t)).map(n => ({ n, im: ntmImpact(n, A) })).sort((a, b) => (a.im === "stop" ? 0 : a.im === "lim" ? 1 : 2) - (b.im === "stop" ? 0 : b.im === "lim" ? 1 : 2));
+  const cr = L.filter(x => x.n.c === "rw").length, cn = L.length - cr, cm = L.filter(x => x.im === "min").length;
+  const cnt = `${cr} runway · ${cn} ILS/NAV${cm ? ` · ${cm} minor` : ""}`;
   if (!L.length) return `<div class="rwpblk"><div class="rwpbh">Runway and ILS NOTAMs<span>none ${W ? "at your " + W.k : "now"}</span></div><div class="rwpnt"><i class="g"></i>No runway or ILS NOTAMs ${W ? "at your " + W.k : "in effect now"}</div></div>`;
   return `<div class="rwpblk" role="button" tabindex="0" data-apm="an"><div class="rwpbh">Runway and ILS NOTAMs<span>${cnt}</span></div>${L.slice(0, 3).map(x => `<div class="rwpnt"><i class="${x.im === "stop" ? "r" : x.im === "lim" ? "a" : "n"}"></i>${esc(x.n.head)}</div>`).join("")}${L.length > 3 ? `<div class="rwpmore">${L.length - 3} more in Analysis ›</div>` : ""}</div>`; }
 // Airport menu D1 (Steven, 2026-12-12): each trip field shows the airport and one V2 arrow disc; the arrow opens a floating menu with MSA (M1 row), Analysis, Snapshot and the alternate check. The old buttons stay hidden in the label and do the work, so every feature behaves as before.
@@ -14647,7 +14666,7 @@ async function rqNotams(R) { try { await needX(); } catch (e) {}
   const Wd = window.tripWin(dl), Wa = window.tripWin(al), td = Wd ? Wd.t : Date.now(), ta = Wa ? Wa.t : Date.now();
   const own = A => [icaoOfA(A), lidOfA(A), A.i || ""].filter(Boolean);
   const fxOf = (T, tr, rw) => { if (!T) return []; const L = []; Object.entries(T).forEach(([t, v]) => { if (t === "" || t === "ALL" || t === tr || (rw && /^RW/.test(t) && t.slice(2).replace(/^0/, "").startsWith(rw.replace(/^0/, "").replace(/[LRC]$/, "")))) L.push(...v.split(" ")); }); return [...new Set(L)]; };
-  const B = {}, lv = (L, A) => L.length ? (L.some(n => ntmImpact(n, A) === "stop") ? "r" : "a") : "g";
+  const B = {}, lv = (L, A) => L.length ? ntmLv(L, A) : "g";
   const put = (k, L, A, ok) => { B[k] = { L, A, lv: lv(L, A), n: L.length, ok }; };
   let used = new Set(); const take = L => L.filter(n => !used.has(n.key) && used.add(n.key));
   let rest = 0;
@@ -15122,7 +15141,7 @@ function rqRender(e, R) { { const a = document.activeElement; if (RP.paste && a 
     ap: op("", R.aps.length ? "Visual / none" : "No approach list", R.ap) + R.aps.map(a => op(a.id, a.n + (a.no ? ` (${a.no})` : ""), R.ap, !!a.no)).join(""),
     arw: R.pa.ends.map(x => op(x, "RWY " + x + fOp("arw", x), R.arw)).join("") };
   const box = k => `<button type="button" class="rqb ${lvOf(k)} s${src[k] === "atis" ? "a" : src[k] === "you" ? "u" : "d"}${RP.open === k ? " on" : ""}${k === "en" ? " en" : ""}" data-rpbx="${k}" aria-expanded="${RP.open === k}"><span class="rqk">${esc(lab[k])}${NB && NB[k] && NB[k].n && k !== "en" ? ` <i>${NB[k].n}</i>` : ""}</span><b>${esc(val[k])}</b>${k === "drw" || k === "arw" ? fT(k) : ""}<small>${esc(sub(k))}</small></button>`;
-  const nH = (n, A) => { const im = ntmImpact(n, A); return `<div class="ncn ${im === "stop" ? "r" : "a"}"><b>${esc(n.head)}</b>${n.b ? ` <span class="meta">until ${esc(ncUntil(n.b))}</span>` : n.perm ? ` <span class="meta">permanent</span>` : ""}<code>${esc(n.raw)}</code></div>`; };
+  const nH = (n, A) => { const im = ntmImpact(n, A); return `<div class="ncn ${im === "stop" ? "r" : im === "lim" ? "a" : "n"}"><b>${esc(n.head)}</b>${n.b ? ` <span class="meta">until ${esc(ncUntil(n.b))}</span>` : n.perm ? ` <span class="meta">permanent</span>` : ""}<code>${esc(n.raw)}</code></div>`; };
   let det = ""; const k = RP.open;
   const rqList = kk => { const dep = kk === "sid", L = dep ? R.sids : R.stars, curP = dep ? R.sid : R.star, curT = dep ? R.sidt : R.start, best = L.find(x => !x.no), other = icaoOfA(dep ? R.AA : R.DA0);
     if (!L.length) return `<p class="meta">${(dep ? R.pd : R.pa).hasP ? (dep ? `No SID for runway ${esc(R.drw)}: vectors or the ODP.` : "No STAR here: expect vectors.") : "The procedure list comes with the daily data job (procs.js)."}</p>`;
@@ -15144,10 +15163,10 @@ function rqRender(e, R) { { const a = document.activeElement; if (RP.paste && a 
     return k === "en" ? `<div class="rqdet">${lrCard(R)}<div class="lrtfr"><b>TFRs near the route</b>${list}</div></div>` : `<div class="rqdet">${pick}${why}${fxH}${fxH && b && !b.err && !b.L.length ? "" : list}</div>`; }
   // P3 route ribbon (Steven, 2026-12-12: "P3"): on the Routing page of the header swipe, the route as one vertical line of steps from departure
   // runway to landing runway, each dot colored by its worst NOTAM. Tap a step to open its picks and NOTAMs in place; tap again to close.
-  const nTot = NB ? RQ_K.filter(x => x !== "en").reduce((t, x) => t + ((NB[x] && NB[x].n) || 0), 0) : 0, worst = NB && RQ_K.some(x => x !== "en" && (NB[x] || {}).lv === "r") ? "r" : "a";
+  const nTot = NB ? RQ_K.filter(x => x !== "en").reduce((t, x) => t + ((NB[x] && NB[x].n) || 0), 0) : 0, worst = NB && RQ_K.some(x => x !== "en" && (NB[x] || {}).lv === "r") ? "r" : NB && RQ_K.some(x => x !== "en" && (NB[x] || {}).lv === "a") ? "a" : "n";
   const rLab = { drw: "DEPARTURE RUNWAY · " + icaoOfA(R.DA0), sid: "SID", en: "ENROUTE", star: "STAR", ap: "APPROACH", arw: "LANDING RUNWAY · " + icaoOfA(R.AA) };
   const rVal = { ...val, drw: "RWY " + R.drw, arw: "RWY " + R.arw, en: val.en + (RT && RT.dist && LR.cur && !/NM$/.test(val.en) ? ` · ${fmt(RT.dist)} NM` : "") };
-  const rSt = kk => { if (!NB) return "checking…"; const b = NB[kk]; if (!b || b.err) return kk === "en" ? "TFRs n/a" : "NOTAMs n/a"; if (kk === "en") return b.n ? `${b.n} TFR${b.n > 1 ? "s" : ""}` : "clear"; return b.n ? `${b.n} NOTAM${b.n > 1 ? "s" : ""}` : "clear"; };
+  const rSt = kk => { if (!NB) return "checking…"; const b = NB[kk]; if (!b || b.err) return kk === "en" ? "TFRs n/a" : "NOTAMs n/a"; if (kk === "en") return b.n ? `${b.n} TFR${b.n > 1 ? "s" : ""}` : "clear"; return b.n ? `${b.n}${b.lv === "n" ? " minor" : ""} NOTAM${b.n > 1 ? "s" : ""}` : "clear"; };
   const rSub = kk => kk === "en" && LR.cur ? `<small>${esc(lrConf(LR.cur, LR.cur.S, LR.cur.F).sh)}</small>` : "";
   // P2 paste (Steven, 2026-12-13: "I need a way to paste a route from arinc or ForeFlight ... want it to be clearer"): the button sits in the Enroute step, the box opens right there
   const CLIP = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></svg>`;
