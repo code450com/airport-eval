@@ -963,6 +963,60 @@ async function sMail(env, to, code) {
       text: `Your Airport Eval sign-in code is ${code}\n\nType it on the device you're signing in on. It works once and expires in 10 minutes.\n\nDidn't ask for it? Ignore this email: nobody can sign in without the code.\n\nAirport Eval · https://code450com.github.io/airport-eval/`,
       html: `<div style="font:16px/1.5 -apple-system,Segoe UI,sans-serif;color:#1d2a36;max-width:460px"><p>Your Airport Eval sign-in code:</p><p style="font:800 32px/1 ui-monospace,Menlo,monospace;letter-spacing:.18em;color:#14324f;margin:16px 0">${code}</p><p>Type it on the device you're signing in on. It works once and expires in 10 minutes.</p><p style="color:#5b6876;font-size:14px">Didn't ask for it? Ignore this email: nobody can sign in without the code.</p><p style="color:#5b6876;font-size:13px">Airport Eval · <a href="https://code450com.github.io/airport-eval/" style="color:#1f5fa8">code450com.github.io/airport-eval</a></p></div>` }) });
   if (!r.ok) { let t = ""; try { t = (await r.text()).slice(0, 200); } catch (e) {} throw new Error("mail " + r.status + " " + t); } }
+// ---- Pilot tips (word of mouth, Steven picked W1 2026-12-16): signed-in pilots send a tip, Steven approves it,
+// pilots tap Still true / Outdated. Greyed after 12 months without a Still true, hidden at 18 months or 3 Outdated.
+// Admin = the signed-in Sync user whose email is the Worker variable TIP_ADMIN (set in the Cloudflare dashboard).
+const T_SQL = [
+  "CREATE TABLE IF NOT EXISTS t_tips (id TEXT PRIMARY KEY, apt TEXT NOT NULL, txt TEXT NOT NULL, role TEXT, name TEXT, uid TEXT, at INTEGER, st TEXT, still INTEGER DEFAULT 0, outd INTEGER DEFAULT 0, conf INTEGER, by TEXT, jat INTEGER)",
+  "CREATE INDEX IF NOT EXISTS t_tips_apt ON t_tips (apt, st)",
+  "CREATE TABLE IF NOT EXISTS t_votes (tip TEXT NOT NULL, uid TEXT NOT NULL, v INTEGER, at INTEGER, PRIMARY KEY (tip, uid))",
+];
+let tReady = false;
+const T_ROLES = ["Captain", "First officer", "Pilot", "Dispatcher", "Flight attendant", "Mechanic", "Line service", "Airport staff"];
+const tApt = s => { s = String(s || "").trim().toUpperCase(); return /^[A-Z0-9]{3,4}$/.test(s) ? s : ""; };
+const tOut = r => ({ id: r.id, apt: r.apt, txt: r.txt, role: r.role, name: r.name || "", at: r.at, conf: r.conf || r.jat || r.at, still: r.still || 0, outd: r.outd || 0 });
+async function tRoute(path, request, env) {
+  if (!env.DISPATCH) return { notConfigured: true };
+  if (request.method !== "POST") return { err: "POST only" };
+  let j; try { j = JSON.parse((await request.text()).slice(0, 2e4)); } catch (e) { return { err: "Bad request" }; }
+  await sInit(env); if (!tReady) { await env.DISPATCH.batch(T_SQL.map(q => env.DISPATCH.prepare(q))); tReady = true; }
+  const DB = env.DISPATCH, now = Date.now(), Y = 365.25 * 864e5;
+  if (path === "/t/list") { const apt = tApt(j.apt); if (!apt) return { err: "Which airport?" };
+    const R = (await DB.prepare("SELECT * FROM t_tips WHERE apt = ? AND st = 'ok' AND outd < 3 ORDER BY COALESCE(conf, jat, at) DESC LIMIT 30").bind(apt).all()).results || [];
+    const tips = R.map(tOut).filter(t => now - t.conf < 1.5 * Y);
+    let mine = {}, admin = false, wait = 0;
+    const me = j.k ? await sMe(env, j.k) : null;
+    if (me) { if (tips.length) { const V = (await DB.prepare(`SELECT tip, v FROM t_votes WHERE uid = ? AND tip IN (${tips.map(() => "?").join(",")})`).bind(me.uid, ...tips.map(t => t.id)).all()).results || []; V.forEach(v => { mine[v.tip] = v.v; }); }
+      admin = !!env.TIP_ADMIN && me.email === String(env.TIP_ADMIN).trim().toLowerCase();
+      if (admin) wait = (await DB.prepare("SELECT COUNT(*) AS n FROM t_tips WHERE st = 'new'").first()).n || 0; }
+    return { tips, mine, signed: !!me, admin, wait }; }
+  const me = await sMe(env, j.k); if (!me) return { err: "Sign in first: Customize › Sync my devices.", out: true };
+  if (path === "/t/add") { const apt = tApt(j.apt), txt = String(j.txt || "").replace(/\s+/g, " ").trim();
+    if (!apt) return { err: "Which airport?" }; if (txt.length < 12) return { err: "Write a little more: what should the next crew know?" }; if (txt.length > 600) return { err: "Keep it under 600 characters." };
+    const role = T_ROLES.includes(j.role) ? j.role : "Pilot", name = j.showName ? String(j.name || "").replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 40) : "";
+    if (!(await sRate(DB, "tip:" + me.uid, 10, 864e5))) return { err: "That's 10 tips today. Try again tomorrow." };
+    const id = dId(); await DB.prepare("INSERT INTO t_tips (id, apt, txt, role, name, uid, at, st) VALUES (?, ?, ?, ?, ?, ?, ?, 'new')").bind(id, apt, txt, role, name, me.uid, now).run();
+    if (env.TIP_ADMIN && env.RESEND_KEY) { try { await fetch(env.RESEND_URL || "https://api.resend.com/emails", { method: "POST", headers: { "Authorization": "Bearer " + env.RESEND_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: env.SYNC_FROM || "Airport Eval <onboarding@resend.dev>", to: [String(env.TIP_ADMIN).trim()], subject: `New pilot tip for ${apt}`,
+        text: `A ${role} sent a pilot tip for ${apt}:\n\n${txt}\n\nApprove or turn it down in Airport Eval: open the brief for any airport while signed in, Pilot tips › Waiting for you.` }) }); } catch (e) {} }
+    return { ok: true, id }; }
+  if (path === "/t/vote") { const id = String(j.id || ""), v = j.v === 1 ? 1 : j.v === -1 ? -1 : 0;
+    const t = await DB.prepare("SELECT * FROM t_tips WHERE id = ? AND st = 'ok'").bind(id).first(); if (!t) return { err: "That tip is gone." };
+    if (!(await sRate(DB, "tv:" + me.uid, 60, 864e5))) return { err: "That's a lot of votes today. Try again tomorrow." };
+    const old = await DB.prepare("SELECT v FROM t_votes WHERE tip = ? AND uid = ?").bind(id, me.uid).first();
+    if (old && old.v === v) return { ok: true, tip: tOut(t), v };
+    const dS = (v === 1) - (old && old.v === 1 ? 1 : 0), dO = (v === -1) - (old && old.v === -1 ? 1 : 0);
+    if (v) await DB.prepare("INSERT INTO t_votes (tip, uid, v, at) VALUES (?, ?, ?, ?) ON CONFLICT (tip, uid) DO UPDATE SET v = excluded.v, at = excluded.at").bind(id, me.uid, v, now).run();
+    else await DB.prepare("DELETE FROM t_votes WHERE tip = ? AND uid = ?").bind(id, me.uid).run();
+    const r = await DB.prepare(`UPDATE t_tips SET still = MAX(0, still + ?), outd = MAX(0, outd + ?)${v === 1 ? ", conf = ?" : ""} WHERE id = ? RETURNING *`).bind(...(v === 1 ? [dS, dO, now, id] : [dS, dO, id])).first();
+    return { ok: true, tip: tOut(r), v }; }
+  const admin = !!env.TIP_ADMIN && me.email === String(env.TIP_ADMIN).trim().toLowerCase();
+  if (!admin) return { err: "Only the app's owner can approve tips." };
+  if (path === "/t/queue") { const R = (await DB.prepare("SELECT * FROM t_tips WHERE st = 'new' ORDER BY at LIMIT 50").all()).results || []; return { tips: R.map(tOut) }; }
+  if (path === "/t/judge") { const id = String(j.id || ""), st = j.ok ? "ok" : "no";
+    await DB.prepare("UPDATE t_tips SET st = ?, by = ?, jat = ? WHERE id = ?").bind(st, me.email, now, id).run(); return { ok: true }; }
+  if (path === "/t/remove") { await DB.prepare("UPDATE t_tips SET st = 'no', by = ?, jat = ? WHERE id = ?").bind(me.email, now, String(j.id || "")).run(); return { ok: true }; }
+  return { err: "Unknown" }; }
 async function sRoute(path, request, env) {
   if (!env.DISPATCH) return { notConfigured: true };
   if (request.method !== "POST") return { err: "POST only" };
@@ -1051,6 +1105,8 @@ export default {
     if (u.pathname.startsWith("/d/")) { let b; try { b = await dRoute(u.pathname, request, env); } catch (e) { b = { err: String(e.message || e) }; }
       return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
     if (u.pathname.startsWith("/s/")) { let b; try { b = await sRoute(u.pathname, request, env); } catch (e) { b = { err: "The helper had a problem. Try again." , why: String(e.message || e) }; }
+      return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
+    if (u.pathname.startsWith("/t/")) { let b; try { b = await tRoute(u.pathname, request, env); } catch (e) { b = { err: "The helper had a problem. Try again.", why: String(e.message || e) }; }
       return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
     if (u.pathname.startsWith("/push/")) { let b; try { b = await pushRoute(u.pathname, request, env); } catch (e) { b = { err: String(e.message || e) }; }
       return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }

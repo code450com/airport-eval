@@ -452,6 +452,14 @@ html body #checks .ckb.rgb.rgnd[aria-expanded="false"]::after{content:"";positio
 .brst{font-size:0.65625rem;font-weight:800;letter-spacing:.04em;border-radius:6px;padding:3px 5px;text-align:center;line-height:1.25;background:#12366b;color:#fff;border:1px solid #12366b}
 .brl.cyc .brst{background:#fff4cc;color:#5c4300;border-color:#c99a00}.brl.cmp .brst{background:#e3f2ef;color:#0e5a4e;border-color:#8cc7bc}.brl.prof .brst{background:#fde7e7;color:#8e1b1b;border-color:#e39a9a}.brl.ref .brst{background:#edebf7;color:#3b2f7a;border-color:#b9b1e3}.brl.nc .brst{background:#fff;color:#444;border:1px dashed #8a8a8a}.brl.tip .brst{background:#fbf3e4;color:#6b4700;border-color:#e4cfa3}
 .brb>.brt,.brb>.brsr{grid-row:1/3}.brb>.xtab{grid-column:1;grid-row:2;justify-self:center;align-self:start;margin:0!important}
+.brtips{background:#fbf6ec;border-color:#ecdcb8}.brtips h4{color:#6b4700}
+.tipl{padding:8px 10px;border-radius:9px;margin:0 0 6px;background:#fff;border:1px solid #efe2c6;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:start}.tipl .brst{background:#fbf3e4;color:#6b4700;border-color:#d9b874;grid-row:1/3}
+.tipl.old{opacity:.62}.tipt{font-size:0.9375rem;line-height:1.42;color:#14202e}.tipm{font-size:0.75rem;color:#6a5a3a}.tipb{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}
+.tipb button,.tipab,.tipq,.tipsend{min-height:34px;padding:5px 12px!important;border-radius:999px!important;border:1px solid #d9b874!important;background:#fff!important;color:#6b4700!important;font:inherit!important;font-size:0.8125rem!important;font-weight:700!important;cursor:pointer;box-shadow:none!important;width:auto!important;margin:0!important}
+.tipb button[aria-pressed=true]{background:#6b4700!important;color:#fff!important}.tipq{display:block;margin:0 0 8px!important;background:#6b4700!important;color:#fff!important}
+.tipadd{margin:8px 0 4px}.tipf{margin-top:8px;display:flex;flex-direction:column;gap:6px}.tipf textarea{width:100%;box-sizing:border-box;font:inherit;font-size:1rem;padding:8px;border:1px solid #d9b874;border-radius:9px}
+.tipr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tipr select,.tipr input[type=text]{font:inherit;font-size:1rem;padding:6px 8px;border:1px solid #d9b874;border-radius:8px}.tipr label{display:inline-flex!important;align-items:center;gap:6px;margin:0!important;font-size:0.875rem;color:#4a3a1a}.tipr input[type=checkbox]{width:18px!important;height:18px!important;margin:0!important}.tipab.on{background:#6b4700!important;color:#fff!important}
+@media print{.brtips{display:none}}
 .brpre{white-space:pre-line}
 .anxw .anxt{display:none!important}
 .brt{font-size:0.9375rem;line-height:1.42;color:#14202e;overflow-wrap:anywhere}.brsr{font-size:0.75rem;line-height:1.3;color:#4a5868;text-align:right}
@@ -12781,6 +12789,47 @@ async function brOpenWorld(icao) { anEnsure(); const o = document.getElementById
   const b = document.getElementById("anxb"), head = `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(G.n || icao)} <small class="meta">${esc(icao)}</small></h2><p class="meta">${esc([G.c, G.s].filter(Boolean).join(", "))} · Written ${new Date().toUTCString().slice(0, 22)} UTC</p>`;
   b.innerHTML = head + brHtml(null); let B = null; try { B = await brWorld(icao); } catch (e) {} if (o.hidden) return; b.innerHTML = head + (B ? brHtml(B) : `<p class="meta">The brief didn't load. Try again in a minute.</p>`); }
 window.brOpenWorld = brOpenWorld;
+// ---- Pilot tips · not official (Steven picked W1, 2026-12-16): helper /t/list, /t/add, /t/vote, /t/queue, /t/judge ----
+const TIPR = ["Captain", "First officer", "Pilot", "Dispatcher", "Flight attendant", "Mechanic", "Line service", "Airport staff"];
+const tipK = () => { try { return localStorage.getItem("synK") || ""; } catch (e) { return ""; } };
+const tipPost = async (path, b) => { if (typeof HELPER_URL !== "string" || !HELPER_URL) throw new Error("no helper"); const r = await fetch(HELPER_URL + path, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(b) }); return r.json(); };
+const TIPS = {};
+function tipSec(apt) { apt = String(apt || "").toUpperCase(); if (!apt) return ""; setTimeout(tipFill, 0);
+  return `<section class="brs brtips" data-tapt="${esc(apt)}"><h4>Pilot tips · not official</h4><div class="tipw"><p class="meta">Loading pilot tips…</p></div></section>`; }
+const tipMo = t => new Date(t).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+function tipDraw(el) { const apt = el.dataset.tapt, T = TIPS[apt], w = el.querySelector(".tipw"); if (!w) return;
+  if (!T || T.err) { w.innerHTML = `<p class="meta">Pilot tips didn't load${T && T.err ? ": " + esc(T.err) : ""}.</p>`; return; }
+  const now = Date.now(), Y = 365.25 * 864e5, signed = T.signed;
+  const list = T.tips.map(t => { const old = now - t.conf > Y, mv = T.mine[t.id] || 0;
+    return `<div class="tipl${old ? " old" : ""}" data-tid="${esc(t.id)}"><span class="brst">PILOT TIP</span><div class="tipt">${esc(t.txt)}</div>`
+      + `<div class="tipm">${esc(t.role || "Pilot")}${t.name ? " · " + esc(t.name) : ""} · ${tipMo(t.at)}${t.conf !== t.at ? ` · last confirmed ${tipMo(t.conf)}` : ""}${old ? " · over a year old, may be out of date" : ""}</div>`
+      + `<div class="tipb"><button type="button" data-tv="1" aria-pressed="${mv === 1}">Still true${t.still ? " · " + t.still : ""}</button><button type="button" data-tv="-1" aria-pressed="${mv === -1}">Outdated${t.outd ? " · " + t.outd : ""}</button>${T.admin ? `<button type="button" data-trm="1">Remove</button>` : ""}</div></div>`; }).join("");
+  const q = T.admin && T.wait ? `<button type="button" class="tipq" data-tq="1">Waiting for you: ${T.wait} tip${T.wait > 1 ? "s" : ""} to approve</button><div class="tipqw"></div>` : "";
+  w.innerHTML = q + (list || `<p class="meta">No pilot tips for ${esc(apt)} yet.</p>`)
+    + `<div class="tipadd"><button type="button" class="tipab" data-ta="1">Add a tip</button><div class="tipf" hidden>`
+    + (signed ? `<label class="meta" for="tipx-${esc(apt)}">What should the next crew know about ${esc(apt)}?</label><textarea id="tipx-${esc(apt)}" maxlength="600" rows="3" placeholder="For example: FBO ramp fills up on holiday weekends, call a day ahead for parking."></textarea>`
+      + `<div class="tipr"><select aria-label="Your role">${TIPR.map(r => `<option>${r}</option>`).join("")}</select><label><input type="checkbox" class="tipsn"> Show my name</label><input type="text" class="tipnm" maxlength="40" placeholder="Name" hidden></div>`
+      + `<div class="tipr"><button type="button" class="tipsend" data-ts="1">Send for review</button><span class="meta tipmsg" role="status"></span></div>`
+      + `<p class="meta">Each tip is checked before it shows. Tips never change an official limit, and they stay off Know before you go, print and the Watch List. Only your role shows unless you choose your name.</p>`
+      : `<p class="meta">Sign in under Customize › Sync my devices to add a tip or tap Still true / Outdated.</p>`) + `</div></div>`
+    + `<p class="meta">Tips come from pilots and crews, not from official sources. A tip greys out after 12 months without a Still true and is hidden at 18 months or after 3 Outdated taps.</p>`; }
+async function tipFill() { for (const el of document.querySelectorAll(".brtips:not([data-done])")) { el.dataset.done = "1"; const apt = el.dataset.tapt;
+  try { TIPS[apt] = await tipPost("/t/list", { apt, k: tipK() }); } catch (e) { TIPS[apt] = { err: "the helper didn't answer" }; } tipDraw(el); } }
+document.addEventListener("change", e => { const c = e.target.closest && e.target.closest(".brtips .tipsn"); if (c) { const n = c.closest(".tipr").querySelector(".tipnm"); n.hidden = !c.checked; if (c.checked) n.focus(); } });
+document.addEventListener("click", async e => { const el = e.target.closest && e.target.closest(".brtips"); if (!el) return; const apt = el.dataset.tapt, T = TIPS[apt];
+  const a = e.target.closest("[data-ta]"); if (a) { const f = el.querySelector(".tipf"), op = f.hidden; f.hidden = !op; a.classList.toggle("on", op); if (op) { const x = f.querySelector("textarea"); if (x) x.focus(); } return; }
+  const sd = e.target.closest("[data-ts]"); if (sd) { const f = el.querySelector(".tipf"), m = f.querySelector(".tipmsg"), txt = f.querySelector("textarea").value; sd.disabled = true; m.textContent = "Sending…";
+    try { const r = await tipPost("/t/add", { k: tipK(), apt, txt, role: f.querySelector("select").value, showName: f.querySelector(".tipsn").checked, name: f.querySelector(".tipnm").value });
+      if (r.err) { m.textContent = r.err; sd.disabled = false; return; } f.querySelector("textarea").value = ""; m.textContent = "Thanks. It shows here once it's checked."; } catch (er) { m.textContent = "Didn't send. Try again in a minute."; } sd.disabled = false; return; }
+  const v = e.target.closest("[data-tv]"); if (v && T) { if (!T.signed) { const f = el.querySelector(".tipf"); f.hidden = false; el.querySelector("[data-ta]").classList.add("on"); return; }
+    const id = v.closest("[data-tid]").dataset.tid, want = +v.dataset.tv, cur = T.mine[id] || 0; v.disabled = true;
+    try { const r = await tipPost("/t/vote", { k: tipK(), id, v: cur === want ? 0 : want }); if (r.tip) { T.tips = T.tips.map(t => t.id === id ? r.tip : t).filter(t => t.outd < 3); T.mine[id] = r.v; } } catch (er) {} tipDraw(el); return; }
+  const rm = e.target.closest("[data-trm]"); if (rm && T) { const id = rm.closest("[data-tid]").dataset.tid; rm.disabled = true; try { await tipPost("/t/remove", { k: tipK(), id }); T.tips = T.tips.filter(t => t.id !== id); } catch (er) {} tipDraw(el); return; }
+  const q = e.target.closest("[data-tq]"); if (q) { const w = el.querySelector(".tipqw"); w.innerHTML = `<p class="meta">Loading…</p>`;
+    try { const r = await tipPost("/t/queue", { k: tipK() }); w.innerHTML = (r.tips || []).map(t => `<div class="tipl" data-tid="${esc(t.id)}"><span class="brst">${esc(t.apt)}</span><div class="tipt">${esc(t.txt)}</div><div class="tipm">${esc(t.role || "Pilot")}${t.name ? " · " + esc(t.name) : ""} · ${tipMo(t.at)}</div><div class="tipb"><button type="button" data-tj="1">Approve</button><button type="button" data-tj="0">Turn down</button></div></div>`).join("") || `<p class="meta">Nothing waiting.</p>`; }
+    catch (er) { w.innerHTML = `<p class="meta">Didn't load.</p>`; } return; }
+  const j = e.target.closest("[data-tj]"); if (j) { const row = j.closest("[data-tid]"); j.disabled = true;
+    try { const r = await tipPost("/t/judge", { k: tipK(), id: row.dataset.tid, ok: j.dataset.tj === "1" }); if (r.ok) { row.innerHTML = `<p class="meta">${j.dataset.tj === "1" ? "Approved" : "Turned down"}.</p>`; if (T) T.wait = Math.max(0, T.wait - 1); } } catch (er) { j.disabled = false; } } });
 const BR_NM = { off: "official", cyc: "official, check cycle", cmp: "computed", prof: "your aircraft", ref: "reference data", nc: "not checked", tip: "pilot tips" };
 function brHtml(B) {
   if (!B) return `<p class="meta">Writing the brief…</p>`;
@@ -12791,6 +12840,7 @@ function brHtml(B) {
     + B.secs.map(s => `<section class="brs"><h4>${esc(s.n)}</h4>${s.L.map(l => { const id = "brq" + (i++);
       return `<div class="brl ${l.st}"><button type="button" class="brb" aria-expanded="false" aria-controls="${id}" data-brq="${id}"><span class="brst">${BR_ST[l.st]}</span><span class="brt${l.pre ? " brpre" : ""}">${esc(l.t)}</span><span class="brsr">${esc(l.src)}<br>${esc(l.d)}</span></button>`
         + `<div class="brqw" id="${id}" hidden><div class="brq"><span${l.pre ? ' class="brpre"' : ""}>${l.raw && typeof ntTap === "function" ? "“" + ntTap(l.raw) + "”" : esc(l.q)}</span>${l.u ? `<a href="${esc(l.u)}" target="_blank" rel="noopener">Open the source ›</a>` : ""}</div></div></div>`; }).join("")}</section>`).join("")
+    + tipSec(B.world ? B.icao : (B.A && typeof icaoOfA === "function" ? icaoOfA(B.A) : B.lid))
     + `<div class="cap">${esc(B.cap || "Copied or computed from official FAA data for the cycle shown on each line. Nothing here is written from memory. Confirm with the Chart Supplement, the plates and NOTAMs before flight.")}</div></div>`; }
 // smooth open/close of one line's source text (Steven 2026-12-11: no jumps)
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".brb[data-brq]"); if (!b) return; e.preventDefault(); const w = document.getElementById(b.dataset.brq); if (!w) return;
