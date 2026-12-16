@@ -968,7 +968,7 @@ const llOk = (la, lo) => isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && M
 // airport (landing + the deplaning buffer). With the TOMTOM_KEY secret set, the 12 shortest drives get TomTom's typical traffic for that
 // weekday and time (live traffic blends in near now). Adds "s0" (no-traffic seconds, same TomTom route) and "lv" (leave time, local at
 // the airport, "HH:MM"). Others keep the OSRM no-traffic time with s0 null. Without the key nothing changes. Each answer is kept 1 day.
-function driveT(q, n) { if (!q) return null; const t = String(q).split(";").map(x => Math.round(+x / 900) * 900); if (!t.length || t.some(x => !isFinite(x) || x < 1.6e9 || x > 2.2e9)) return null;
+function driveT(q, n) { if (!q) return null; const t = String(q).split(";").map(x => Math.round(+x / 300) * 300); if (!t.length || t.some(x => !isFinite(x) || x < 1.6e9 || x > 2.2e9)) return null;
   return t.length === 1 ? Array(n).fill(t[0]) : t.length === n ? t : null; }
 async function driveTraffic(o, P, T, b, env, ctx) { const out = { ...b, s: b.s.slice(), m: (b.m || []).slice(), s0: P.map(() => null), lv: P.map(() => null), src: b.src + "+tomtom" };
   const idx = P.map((_, i) => i).filter(i => b.s[i] != null).sort((x, y) => b.s[x] - b.s[y]).slice(0, 12), now = Date.now() / 1000;

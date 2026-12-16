@@ -497,7 +497,7 @@ html body #checks .ckb.rgb.rgnd>.ndt{display:block;flex:0 0 auto;font-size:.72re
 html body #checks .ckb.rgb.rgnd[aria-expanded="false"]::after{content:"";position:absolute;right:15px;top:50%;width:6px;height:6px;border-right:1.8px solid #6b7a89;border-bottom:1.8px solid #6b7a89;transform:translateY(-70%) rotate(45deg)}
 </style>
 <style>/* Destination airport finder (Steven 2026-12-16) */
-.uabr{display:flex;align-items:center;gap:6px;font-size:.875rem;color:var(--mute)}.uabr select{font-size:16px}.dfhelp{margin:4px 0 2px}.dfopt{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin:0 0 8px}.dfl{display:flex;flex-direction:column;gap:3px;margin:0}.dfl>span:first-child{font-size:.6875rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.dfdt{display:flex;gap:6px}html body .dfw .dfdt input.dftd{width:auto;flex:1 1 150px;min-width:0}html body .dfw .dfdt input.dftm{width:104px;flex:none}.dfla .dftw{font-size:.75rem;min-height:1em;align-self:flex-start;text-align:left}html body .dfla .dftw .dflk{margin:0;padding:0}.dflz{text-transform:none;letter-spacing:0;font-weight:700}.uabr{display:flex;align-items:center;gap:6px;font-size:.875rem;color:var(--mute)}.uabr select{font-size:16px}.dfhelp{margin:4px 0 2px}.dfopt{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin:0 0 8px}.dfl{display:flex;flex-direction:column;gap:3px;margin:0}.dfl>span:first-child{font-size:.6875rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 html body .dfw input.dft,html body .dfw select.dflim,html body select.uabuf{font:inherit;font-size:16px;height:36px;min-height:0;padding:0 8px;border:1.5px solid #c9d3dd;border-radius:10px;background:#fff;color:var(--navy);margin:0;box-sizing:border-box}
 .dftw{align-self:center;padding-top:14px}html body button.dflk{all:unset;cursor:pointer;color:#24578f;font-weight:700;text-decoration:underline}
 html body .dfw .uasw{display:inline-flex;gap:2px;margin:0;padding:3px;border:0;border-radius:10px;background:#eef1f4;height:36px;box-sizing:border-box}html body .dfw .uasw button{height:30px;min-height:0!important;padding:0 12px!important;border:0!important;border-radius:8px!important;background:none!important;color:#6b7785!important;font:inherit;font-size:.8125rem!important;font-weight:700;box-shadow:none!important;white-space:nowrap;cursor:pointer}
@@ -12235,7 +12235,7 @@ const UADC = {};
 // T = when the drive leaves (ms): one time, or one per airport (landing + "Drive starts N min after landing"). The Worker adds typical
 // traffic for that weekday and time when it has a TomTom key (s0 = same drive with no traffic, lv = leave time, local "HH:MM").
 function uaDrive(o, L, T) { if (!hasHelper() || !o || !L.length) return Promise.resolve(null); const P = L.map(a => a.c).filter(Boolean); if (P.length !== L.length) return Promise.resolve(null);
-  const q = t => Math.round(+t / 9e5) * 900, TT = T == null ? null : Array.isArray(T) ? T.map(q) : [q(T)], tq = TT && TT.every(isFinite) ? `&t=${(TT.every(x => x === TT[0]) ? [TT[0]] : TT).join(";")}` : "";
+  const q = t => Math.round(+t / 3e5) * 300, TT = T == null ? null : Array.isArray(T) ? T.map(q) : [q(T)], tq = TT && TT.every(isFinite) ? `&t=${(TT.every(x => x === TT[0]) ? [TT[0]] : TT).join(";")}` : "";
   const f4 = v => (+v).toFixed(4), u = `${HELPER_URL}/drive?o=${f4(o[0])},${f4(o[1])}&p=${P.map(c => f4(c[0]) + "," + f4(c[1])).join(";")}${tq}`;
   if (UADC[u]) return UADC[u];
   return (UADC[u] = fetch(u).then(r => r.ok ? r.json() : null).then(j => { if (!j || !Array.isArray(j.s)) throw 0; const R = {}; L.forEach((a, i) => { if (j.s[i] != null) R[a.id] = { s: j.s[i], m: j.m ? j.m[i] : null, s0: j.s0 ? j.s0[i] : null, lv: j.lv ? j.lv[i] : null }; });
@@ -12383,7 +12383,16 @@ const DF = { q: "", p: null, t: null, map: true, R: null, tok: 0 };
 const DF_MUST = [["jet", "Jet A"], ["cus", "Customs"], ["twr", "Tower"], ["ils", "ILS or low approach"], ["ppr", "No PPR"], ["fee", "No landing fee"]];
 const DF_LIM = [[1800, "30 min"], [3600, "1 hour"], [5400, "1½ hours"], [7200, "2 hours"], [10800, "3 hours"]];
 const dfMust = () => uaLS("dfMust", ["jet"]), dfLim = () => +uaLS("dfLim", 7200) || 7200, dfSort = () => uaLS("dfSort", "b");
-const dfLoc = t => new Date(t).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
+// Landing at is in the destination's own time zone (Steven 2026-12-16: 7:00 AM at the World Trade Center read as Denver time on his iPad)
+const dfTzK = () => DF.p && DF.p.c ? `df|${(+DF.p.c[0]).toFixed(2)},${(+DF.p.c[1]).toFixed(2)}` : "";
+const dfTz = () => { const k = dfTzK(); return k && typeof WTZ !== "undefined" && WTZ[k] || null; };
+const dfTzGet = () => DF.p && DF.p.c ? wTzOf({ id: dfTzK(), c: DF.p.c }) : Promise.resolve(null);
+const dfTzL = tz => tz ? tz.split("/").pop().replace(/_/g, " ") + " time" : "your device's time";
+const dfShift = (t, tz) => { const o = tz ? tzOff(tz, new Date(t)) : null; return o == null ? -new Date(t).getTimezoneOffset() : o; };
+const dfParts = t => { t = Math.round(t / 3e5) * 3e5; const z = new Date(t + dfShift(t, dfTz()) * 6e4).toISOString(); return { d: z.slice(0, 10), h: z.slice(11, 16) }; };
+const dfFrom = (d, h) => { if (!/^\d{4}-\d\d-\d\d$/.test(d) || !/^\d{1,2}:\d\d$/.test(h)) return null; const n = Date.parse(`${d}T${h.padStart(5, "0")}:00Z`); if (isNaN(n)) return null; const tz = dfTz();
+  let t = n - dfShift(n, tz) * 6e4; t = n - dfShift(t, tz) * 6e4; return t; };
+const dfLoc = t => new Date(t).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", ...(dfTz() ? { timeZone: dfTz() } : {}) });
 // arrival time: the one you set, else your trip's departure + flight time to the place, else your trip's arrival, else now
 function dfWhen() { if (DF.t) return { t: DF.t, why: "you set" };
   if (RT && RT.etd && RT.dep && RT.dep.c && DF.p) { const p = RT.p || perf(); return { t: +RT.etd + (nmTo(RT.dep.c, DF.p.c) / Math.max(150, p.tas || 450) + .25) * 36e5, why: `your ${esc(RT.dep.id)} departure + flight time` }; }
@@ -12445,9 +12454,9 @@ async function dfMapDraw(el, F, LL) { if (!el || el.hidden) return; const L0 = L
         window.L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 2, fillColor: col, fillOpacity: 1 }).bindTooltip(`${esc(a.id)} ${t}`, { permanent: true, direction: "right", className: "lfl-lbl" }).addTo(LG); });
       return LG; } }] });
   mk.innerHTML = `${L0.map((a, i) => `<span class="ualeg"><i style="background:${UA_COL[i % UA_COL.length]}"></i>${esc(a.id)} ${uaTr(a.v) || R.s[i] == null ? uaT(a.v.s) : uaT(R.s[i])}</span>`).join("")}<br>${L0.some(a => uaTr(a.v)) ? "Times include typical traffic when you leave; the line is the fastest road route at normal speeds (OpenStreetMap routing)." : "Fastest road route at normal speeds, no traffic (OpenStreetMap routing)."} Roads closed in winter may still be drawn.`; }
-function dfHtml() { const M = dfMust(), s = dfSort(), lim = dfLim(), W = DF.p ? dfWhen() : null, iso = W ? (d => new Date(+d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16))(new Date(W.t)) : "";
+function dfHtml() { const M = dfMust(), s = dfSort(), lim = dfLim(), W = DF.p ? dfWhen() : null, dp = W ? dfParts(W.t) : { d: "", h: "" };
   return `<div class="dfw"><div class="uapx dfbar"><label class="uapl"><span>Where are you going?</span><span class="uapi"><input type="text" class="uain dfin" placeholder="Town, hotel or street address" value="${esc(DF.p ? DF.p.n : DF.q)}" autocomplete="off" enterkeyhint="search" aria-label="Where are you going?">${DF.p || DF.q ? `<button type="button" class="uaclr dfclr" aria-label="Clear"><i aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6"></path></svg></i></button>` : ""}</span></label><button type="button" class="uamapb dfgo">Find airports</button><div class="uahits dfhits"></div></div>
-  ${DF.p ? `<div class="dfopt"><label class="dfl"><span>Landing at</span><input type="datetime-local" class="dft" value="${iso}"></label><span class="meta dftw">${W.why === "you set" ? `<button type="button" class="dflk" data-dfauto>Back to auto</button>` : W.why === "now" ? "Set to now: change it to any future date and time" : `from ${W.why}`}</span>${UA_TT.on ? uaBufSel("dfbuf") : ""}
+  ${DF.p ? `<div class="dfopt"><div class="dfl dfla"><span>Landing at <span class="dflz">(${esc(dfTzL(dfTz()))})</span></span><span class="dfdt"><input type="date" class="dft dftd" value="${dp.d}" aria-label="Landing date"><input type="time" step="300" class="dft dftm" value="${dp.h}" aria-label="Landing time"></span><span class="meta dftw">${W.why === "you set" ? `<button type="button" class="dflk" data-dfauto>Back to auto</button>` : W.why === "now" ? "Set to now: change it to any date and time" : `from ${W.why}`}</span></div>${UA_TT.on ? uaBufSel("dfbuf") : ""}
     <label class="dfl"><span>Drive up to</span><select class="dflim">${DF_LIM.map(([v, t]) => `<option value="${v}"${v === lim ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <span class="dfl dfrk"><span>Rank by</span><span class="tpseg uasw dfsw" role="group" aria-label="Rank by">${[["b", "Best match"], ["w", "Weather"], ["d", "Drive time"]].map(([k, t]) => `<button type="button" data-dfs="${k}" class="${s === k ? "on" : ""}" aria-pressed="${s === k}">${t}</button>`).join("")}</span></span></div>
   <div class="dfmust"><span class="dfmh">Must have</span>${DF_MUST.map(([k, t]) => `<button type="button" class="dfm${M.includes(k) ? " on" : ""}" data-dfm="${k}" aria-pressed="${M.includes(k)}">${M.includes(k) ? "✓ " : ""}${t}</button>`).join("")}<span class="meta">Runway length, weight bearing and an approach for your ${esc(M0name())} are always checked.</span></div>
@@ -12474,6 +12483,7 @@ function dfUse(id, F) { if (typeof window.dfSetDest !== "function") return; wind
   if (XP.host && XP.host.isConnected && XP.hostT === "AIRPORT FINDER") { try { tlClose(); } catch (e) {} } else xpClose();
 }
 async function dfRun(b) { const tok = ++DF.tok, el = b.querySelector(".dfout"); if (!el || !DF.p) return; let F;
+  if (!dfTz()) { try { await dfTzGet(); } catch (e) {} if (tok !== DF.tok || !el.isConnected) return; const z = b.querySelector(".dflz"); if (z && dfTz()) { z.textContent = `(${dfTzL(dfTz())})`; const W = dfWhen(), P = dfParts(W.t), td = b.querySelector(".dftd"), tm = b.querySelector(".dftm"); if (td) td.value = P.d; if (tm) tm.value = P.h; } }
   try { F = await dfData(DF.p, dfWhen().t); } catch (e) { console.warn(e); if (tok === DF.tok && el.isConnected) el.innerHTML = `<p class="meta">Didn't load. Try again in a moment.</p>`; return; }
   if (tok !== DF.tok || !el.isConnected) return; DF.R = F; dfOut(b, F);
   if (UA_TT.on && !b.querySelector(".dfbuf")) { const w = b.querySelector(".dftw"); if (w) w.insertAdjacentHTML("afterend", uaBufSel("dfbuf")); }
@@ -12494,7 +12504,9 @@ function dfWire(b) { const I = b.querySelector(".dfin"), hits = b.querySelector(
   b.querySelectorAll("[data-dfs]").forEach(x => x.addEventListener("click", () => { if (x.classList.contains("on")) return; uaSet("dfSort", x.dataset.dfs); b.querySelectorAll("[data-dfs]").forEach(y => { y.classList.toggle("on", y === x); y.setAttribute("aria-pressed", y === x); }); if (DF.R) dfOut(b, DF.R); }));
   b.querySelectorAll("[data-dfm]").forEach(x => x.addEventListener("click", () => { const k = x.dataset.dfm, M0 = dfMust(), on = !M0.includes(k); uaSet("dfMust", on ? M0.concat(k) : M0.filter(y => y !== k)); x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); x.textContent = (on ? "✓ " : "") + DF_MUST.find(y => y[0] === k)[1]; if (DF.R) dfOut(b, DF.R); }));
   const lm = b.querySelector(".dflim"); if (lm) lm.addEventListener("change", () => { uaSet("dfLim", +lm.value); dfRun(b); });
-  const ti = b.querySelector(".dft"); if (ti) ti.addEventListener("change", () => { const d = new Date(ti.value); if (!isNaN(d)) { DF.t = +d; const w = b.querySelector(".dftw"); if (w) w.innerHTML = `<button type="button" class="dflk" data-dfauto>Back to auto</button>`; wa(); dfRun(b); } });
+  const td = b.querySelector(".dftd"), tm = b.querySelector(".dftm");
+  const tset = () => { const t = td && tm ? dfFrom(td.value, tm.value) : null; if (t == null || t === DF.t) return; DF.t = t; const w = b.querySelector(".dftw"); if (w) w.innerHTML = `<button type="button" class="dflk" data-dfauto>Back to auto</button>`; wa(); dfRun(b); };
+  [td, tm].forEach(x => x && ["change", "input"].forEach(ev => x.addEventListener(ev, () => { if (ev === "input" && x === tm && !/^\d\d:\d\d$/.test(tm.value)) return; tset(); })));
   const wa = () => { const a = b.querySelector("[data-dfauto]"); if (a) a.addEventListener("click", () => { DF.t = null; redraw(); }); }; wa(); }
 // open the finder: in its own window, or in the Tools tile (XP.host)
 function dfOpen(q) { if (q != null) XP.host = null; if (q != null && q !== DF.q && (!DF.p || q !== DF.p.n)) { DF.q = q; DF.p = null; DF.t = null; }
@@ -20760,11 +20772,11 @@ html.nofl #swh .swid .swc .tqt{width:auto!important;padding:0 .02em}html.nofl #s
 // Time pop-up (Steven 2026-12-15): Keypad or Wheel, picked at the top of the pop-up and remembered on this device (localStorage "tmEntry"). Wheel minutes step by 5 (Steven 2026-12-15).
 // Used by every time field on touch devices: trip card Time, My Trips schedule legs, dispatch legs, block times, duty on, time converter.
 (() => { const mq = matchMedia("(pointer:coarse)"), RH = 41;
-  const SEL = '#tp-etd, input[data-sf="t"], input[data-f="time"], .btg input[data-k^="t"], input[data-dut="on"], input[data-cv]';
+  const SEL = 'input.dftm, #tp-etd, input[data-sf="t"], input[data-f="time"], .btg input[data-k^="t"], input[data-dut="on"], input[data-cv]';
   const clk = el => { if (el.id === "tp-etd") { const l = document.querySelector(".tqf-ez .tpez .on, .tpez button.on"); return l ? l.textContent.trim() : ""; }
     if (el.matches('[data-sf="t"]')) { const b = el.closest(".sched"), z = b && b.querySelector('[data-sz="z"]'); return z && z.getAttribute("aria-pressed") === "true" ? "Z" : "Local"; }
     if (el.matches(".btg input")) { const s = document.querySelector('select[data-k="bz"]'); return s && s.value === "l" ? "Local" : "Z"; }
-    if (el.matches("[data-cv]")) return ""; return "Z"; };
+    if (el.matches("[data-cv]")) return ""; if (el.matches(".dftm")) { const z = document.querySelector(".dflz"); return z ? z.textContent.replace(/[()]/g, "").replace(/ time$/, "") : "Local"; } return "Z"; };
   const colon = el => el.dataset.tmc === "1";
   const prep = el => { if (!el || el._tme) return; el._tme = 1; if (el._tmM === undefined) el._tmM = el.getAttribute("inputmode");
     if (mq.matches) { if (el.type === "time") { const v = el.value; el.dataset.tmc = "1"; el.type = "text"; el.value = v; el.setAttribute("maxlength", "5"); } el.inputMode = "none"; el.setAttribute("autocomplete", "off"); }
@@ -20777,7 +20789,7 @@ html.nofl #swh .swid .swc .tqt{width:auto!important;padding:0 .02em}html.nofl #s
   const fire = t => el && el.dispatchEvent(new Event(t, { bubbles: true }));
   const digits = () => ((el && el.value) || "").replace(/\D/g, "");
   const write = d => { el.value = colon(el) && d.length === 4 ? d.slice(0, 2) + ":" + d.slice(2) : d; if (!colon(el) || d.length === 4 || !d) fire("input"); };
-  const nowStr = r => { const n = new Date(r ? Math.round(Date.now() / (r * 6e4)) * r * 6e4 : Date.now()), z = clk(el) !== "Local" && clk(el) !== ""; const h = z ? n.getUTCHours() : n.getHours(), m = z ? n.getUTCMinutes() : n.getMinutes(); return String(h).padStart(2, "0") + String(m).padStart(2, "0"); };
+  const nowStr = r => { if (el && el.matches(".dftm") && typeof dfParts === "function") return dfParts(Date.now()).h.replace(":", ""); const n = new Date(r ? Math.round(Date.now() / (r * 6e4)) * r * 6e4 : Date.now()), z = clk(el) !== "Local" && clk(el) !== ""; const h = z ? n.getUTCHours() : n.getHours(), m = z ? n.getUTCMinutes() : n.getMinutes(); return String(h).padStart(2, "0") + String(m).padStart(2, "0"); };
   const cols = () => [P.querySelector('[data-w="h"]'), P.querySelector('[data-w="m"]')];
   const wheelTo = () => { let d = digits(); if (d.length < 3) d = nowStr(5); d = d.padStart(4, "0"); const h = Math.min(23, +d.slice(0, -2)), m = Math.min(59, +d.slice(-2)), [H, M] = cols(); quiet = true; H.scrollTop = h * RH; M.scrollTop = Math.min(11, Math.round(m / 5)) * RH; setTimeout(() => { quiet = false; }, 80); };
   const wheelRead = () => { const [H, M] = cols(), h = Math.max(0, Math.min(23, Math.round(H.scrollTop / RH))), m = 5 * Math.max(0, Math.min(11, Math.round(M.scrollTop / RH))); return String(h).padStart(2, "0") + String(m).padStart(2, "0"); };
