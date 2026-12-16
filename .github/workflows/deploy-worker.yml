@@ -1,0 +1,61 @@
+name: Deploy Cloudflare Worker
+# Deploys cloudflare-worker/worker.js to the airport-eval-wx Worker whenever it changes on main
+# (or by hand: Actions > Deploy Cloudflare Worker > Run workflow).
+# Bindings, crons and settings are copied from the live Worker first (make_wrangler_config.py),
+# so a deploy changes only the code. Secrets stay in Cloudflare, never in this repo.
+on:
+  push:
+    branches: [main]
+    paths:
+      - cloudflare-worker/worker.js
+      - cloudflare-worker/make_wrangler_config.py
+      - .github/workflows/deploy-worker.yml
+  workflow_dispatch:
+concurrency: deploy-worker
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+      WRANGLER_HIDE_BANNER: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the Cloudflare secrets are set
+        id: chk
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Not deployed: add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Settings > Secrets and variables > Actions."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.chk.outputs.ok == 'true'
+        with:
+          node-version: "20"
+      - name: Check the code parses
+        if: steps.chk.outputs.ok == 'true'
+        run: node --check cloudflare-worker/worker.js
+      - name: Copy the live Worker's settings
+        if: steps.chk.outputs.ok == 'true'
+        run: python3 cloudflare-worker/make_wrangler_config.py
+      - name: Deploy
+        if: steps.chk.outputs.ok == 'true'
+        run: npx --yes wrangler@4 deploy --config cloudflare-worker/wrangler.json
+      - name: Check the live Worker answers
+        if: steps.chk.outputs.ok == 'true'
+        run: |
+          sleep 5
+          U=https://airport-eval-wx.steven-f5b.workers.dev
+          fail=0
+          for p in "/tfr/list" "/storm" "/popular" "/push/key" "/notam?id=KTEB"; do
+            c=$(curl -s -o /tmp/r -w "%{http_code}" -H "Origin: https://code450com.github.io" "$U$p" || echo 000)
+            echo "$p -> HTTP $c: $(head -c 120 /tmp/r | tr '\n' ' ')"
+            if [ "$c" = "000" ] || [ "$c" = "404" ] || [ "$c" -ge 500 ]; then fail=1; fi
+          done
+          exit $fail

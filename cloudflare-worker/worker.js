@@ -1,0 +1,956 @@
+// Code450 Airport Eval helper: fetches PIREPs from aviationweather.gov, TFRs from tfr.faa.gov, D-ATIS text,
+// FAA airport status (ground stops, delays) from nasstatus.faa.gov, NOTAMs from the FAA NOTAM API,
+// METAR/TAF lists, PIREPs by area and G-AIRMETs from aviationweather.gov, and the SPC Day 1 outlook,
+// for the Airport Eval page, which can't call those sites directly from a browser.
+// Briefing alerts (/push/key, /push/sub, /push/off, /push/ack + the cron): web push to phones; needs a KV namespace bound as PUSH (see the end of SETUP.md).
+// Feature use counts (/use, /popular, /stats): anonymous tile/tool open counts per day in the same D1 database (DISPATCH); /stats needs the secret STATS_KEY.
+// Sync my devices (/s/...): email sign-in code + trips/airplanes/Watch List synced across devices; same D1 database (DISPATCH), plus secret RESEND_KEY and var SYNC_FROM (see the end of SETUP.md).
+// Dispatch (/d/...): operator roster, invite links, dispatched trips and crew answers; needs a D1 database bound as DISPATCH (see the end of SETUP.md).
+// It only answers the routes below, only to the allowed site, and caches answers for a few minutes.
+// NOTAMs need the FAA NMS-API key: add FAA_CLIENT_ID and FAA_CLIENT_SECRET as Worker secrets (see SETUP.md).
+// Until then /notam answers {"notConfigured": true} and the page keeps its FAA NOTAM search link.
+// Two NOTAM modes:
+//  - test mode (no D1 database bound): asks the NMS test system per airport, cached 10 minutes.
+//  - store mode (a D1 database bound as DB): production. A cron trigger every 3 minutes pulls only the changes
+//    (the FAA allows one change pull per 3 minutes), the daily GitHub job (notam_sync.py) does the full refresh,
+//    and /notam answers from the database without calling the FAA at all.
+
+const ALLOWED_ORIGINS = [
+  "https://code450com.github.io", // the GitHub Pages site (also what the Squarespace page shows inside its frame)
+];
+
+const ROUTES = {
+  // /pirep?id=KDEN  -> PIREPs within 50 nm, last 3 hours
+  "/pirep": (q) => {
+    const id = (q.get("id") || "").toUpperCase();
+    if (!/^[A-Z0-9]{3,4}$/.test(id)) return null;
+    return { url: `https://aviationweather.gov/api/data/pirep?id=${id}&distance=50&age=3&format=json`, ttl: 300 };
+  },
+  // /tfr/list    -> the FAA's list of active TFRs
+  "/tfr/list": () => ({ url: "https://tfr.faa.gov/tfrapi/exportTfrList", ttl: 600 }),
+  // /tfr/shapes  -> the outline of every TFR (GeoJSON)
+  "/tfr/shapes": () => ({ url: "https://tfr.faa.gov/geoserver/TFR/ows?service=WFS&version=1.1.0&request=GetFeature&typeName=TFR:V_TFR_LOC&maxFeatures=1000&outputFormat=application/json&srsname=EPSG:4326", ttl: 600 }),
+  // /datis?id=KTEB -> the airport's D-ATIS text (FAA D-ATIS, via the free community feed datis.clowd.io)
+  "/datis": (q) => {
+    const id = (q.get("id") || "").toUpperCase();
+    if (!/^[A-Z0-9]{3,4}$/.test(id)) return null;
+    return { url: `https://datis.clowd.io/api/${id}`, ttl: 120 };
+  },
+  // /flown?dep=KTEB&arr=KPBI -> flights that actually flew this city pair in the last 7 days, with a thinned track each (OpenSky Network).
+  // Optional Worker secrets OPENSKY_CLIENT_ID / OPENSKY_CLIENT_SECRET (a free OpenSky account's API client). Without them it tries
+  // OpenSky's anonymous allowance, which is small and shared. Answers are cached for 12 hours per city pair.
+  "/flown": (q) => {
+    const dep = (q.get("dep") || "").toUpperCase(), arr = (q.get("arr") || "").toUpperCase();
+    if (!/^[A-Z][A-Z0-9]{3}$/.test(dep) || !/^[A-Z][A-Z0-9]{3}$/.test(arr) || dep === arr) return null;
+    return { flown: true, dep, arr, ttl: 43200 };
+  },
+  // /fa?ident=UAL123 (or ?test=1) -> FlightAware AeroAPI on the CALLER'S OWN key, sent in the X-FA-Key header.
+  // The Worker never stores, logs or caches the key or the answer; it only relays, because FlightAware blocks calls straight from a browser.
+  "/fa": (q) => {
+    if (q.get("test")) return { fa: true, test: true };
+    const id = (q.get("ident") || "").toUpperCase().replace(/\s+/g, "");
+    if (!/^[A-Z0-9]{2,8}$/.test(id)) return null;
+    return { fa: true, ident: id };
+  },
+  // /gateguess?dep=KDEN&cs=UAL123 -> where that callsign was first heard on the ground at the departure airport on recent days (OpenSky), for the page's gate guess.
+  "/gateguess": (q) => {
+    const dep = (q.get("dep") || "").toUpperCase(), cs = (q.get("cs") || "").toUpperCase().replace(/\s+/g, "");
+    if (!/^[A-Z][A-Z0-9]{3}$/.test(dep) || !/^[A-Z]{3}\d{1,4}[A-Z]?$/.test(cs)) return null;
+    return { gg: true, dep, cs, ttl: 43200 };
+  },
+  // /nas         -> FAA national airspace status: ground stops, delay programs, delays, closures (XML)
+  "/nas": () => ({ url: "https://nasstatus.faa.gov/api/airport-status-information", ttl: 120, type: "application/xml", accept: "application/xml" }),
+  // /notam?id=KTEB -> NOTAMs for the airport from the FAA NOTAM Management Service (NMS-API, OAuth2).
+  // Needs FAA_CLIENT_ID (the KEY from the FAA spreadsheet) and FAA_CLIENT_SECRET (the SECRET) as Worker secrets.
+  // Optional plain variable FAA_NMS_HOST; default is the staging (test) host the FAA gave first.
+  "/notam": (q, env) => {
+    const id = (q.get("id") || "").toUpperCase();
+    if (!/^[A-Z0-9]{3,4}$/.test(id)) return null;
+    if (!env.FAA_CLIENT_ID || !env.FAA_CLIENT_SECRET) return { notConfigured: true };
+    return { nms: true, id, ttl: 600 };
+  },
+  // ---- trip, route and map data (added Dec 8) ----
+  // /metar?ids=KDEN,KCOS -> latest METARs for a list of airports (up to 60)
+  "/metar": (q) => { const ids = idList(q); return ids ? { url: `https://aviationweather.gov/api/data/metar?ids=${ids}&format=json`, ttl: 300 } : null; },
+  // /taf?ids=KDEN,KCOS   -> current TAFs for a list of airports (up to 60)
+  "/taf": (q) => { const ids = idList(q); return ids ? { url: `https://aviationweather.gov/api/data/taf?ids=${ids}&format=json`, ttl: 600 } : null; },
+  // /metars?bbox=lat0,lon0,lat1,lon1 -> METARs inside a box (flight category dots on the map)
+  "/metars": (q) => { const b = bbox(q); return b ? { url: `https://aviationweather.gov/api/data/metar?bbox=${b}&format=json`, ttl: 300 } : null; },
+  // /pireps?bbox=lat0,lon0,lat1,lon1 -> PIREPs inside a box, last 3 hours (route and map)
+  "/pireps": (q) => { const b = bbox(q); return b ? { url: `https://aviationweather.gov/api/data/pirep?bbox=${b}&age=3&format=json`, ttl: 300 } : null; },
+  // /gairmet -> current G-AIRMETs (Sierra, Tango, Zulu), every forecast hour
+  "/gairmet": () => ({ url: "https://aviationweather.gov/api/data/gairmet?format=json", ttl: 900 }),
+  // /cwa -> current Center Weather Advisories (added Dec 9)
+  "/cwa": () => ({ url: "https://aviationweather.gov/api/data/cwa?format=json", ttl: 300 }),
+  // /isigmet -> current international SIGMETs (added Dec 9)
+  "/isigmet": () => ({ url: "https://aviationweather.gov/api/data/isigmet?format=json", ttl: 600 }),
+  // /spc -> SPC Day 1 convective outlook areas (GeoJSON)
+  // /trauma?p=layers or /trauma?p=<n>/query&where=...  -> HIFLD Open hospitals (trauma levels), archived copy on NASA's ArcGIS server.
+  // Used by the daily GitHub job (build_data.py), because NASA's server doesn't answer GitHub's machines. Cached for a day.
+  "/trauma": (q) => {
+    const p = q.get("p") || "layers"; if (!/^(layers|\d{1,2}\/query)$/.test(p)) return null;
+    const qs = new URLSearchParams(); for (const [k, v] of q) if (k !== "p" && /^(where|outFields|returnGeometry|outSR|f|resultOffset|resultRecordCount)$/.test(k)) qs.set(k, v); qs.set("f", "json");
+    return { url: `https://maps.nccs.nasa.gov/mapping/rest/services/hifld_open/public_health/MapServer/${p}?${qs}`, ttl: 86400 };
+  },
+  // /nat -> FAA's public North Atlantic track message page (plain text in HTML); the page parses it. Cached 15 minutes, shared.
+  "/nat": () => ({ url: "https://notams.aim.faa.gov/nat.html", ttl: 900, accept: "text/html,text/plain", type: "text/plain; charset=utf-8" }),
+  "/spc": () => ({ url: "https://www.spc.noaa.gov/products/outlook/day1otlk_cat.nolyr.geojson", ttl: 900 }),
+  // /tpp?c=2612&f=00375AD.PDF -> one FAA d-TPP chart PDF (airport diagram), so the page can draw it in place (hot spots, 2026-12-12).
+  // Only aeronav d-TPP file names; a cycle's charts don't change, so the shared copy is kept a day.
+  "/tpp": (q) => { const c = q.get("c") || "", f = q.get("f") || "";
+    return /^\d{4}$/.test(c) && /^[A-Z0-9_-]{1,40}\.PDF$/i.test(f) ? { url: `https://aeronav.faa.gov/d-tpp/${c}/${f.toUpperCase()}`, ttl: 86400, accept: "application/pdf", type: "application/pdf" } : null; },
+};
+
+// ---- Severe storms, live (/storm) ----
+const ST_UA = { "User-Agent": "airport-eval-helper", "Accept": "*/*" };
+const stR2 = v => Math.round(v * 100) / 100;
+function stRings(g) { if (!g) return []; const P = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+  return P.flatMap(p => p.map(r => { const o = []; r.forEach(([x, y]) => { const q = [stR2(x), stR2(y)]; if (!o.length || o[o.length - 1][0] !== q[0] || o[o.length - 1][1] !== q[1]) o.push(q); }); return o; })).filter(r => r.length >= 4); }
+const stQ = (svc, layer, where, fields) => `https://mapservices.weather.noaa.gov/${svc}/MapServer/${layer}/query?` + new URLSearchParams({ where, outFields: fields, returnGeometry: "true", maxAllowableOffset: "0.02", geometryPrecision: "2", outSR: "4326", f: "geojson" });
+async function stJson(u) { const r = await fetch(u, { headers: ST_UA, cf: { cacheTtl: 120 } }); if (!r.ok) throw new Error(r.status + " " + u.split("?")[0]); return r.json(); }
+async function stText(u) { const r = await fetch(u, { headers: ST_UA, cf: { cacheTtl: 120 } }); if (!r.ok) throw new Error(r.status + " " + u.split("?")[0]); return r.text(); }
+function stMdParse(t, now) { t = t.replace(/<[^>]+>/g, "").replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&"); const g = rx => { const m = t.match(rx); return m ? m[1] : null; }, cl = s => (s || "").replace(/\s+/g, " ").trim();
+  const v = t.match(/Valid\s+(\d{2})(\d{2})(\d{2})Z\s*-\s*(\d{2})(\d{2})(\d{2})Z/i), vt = (d, h, m) => { const x = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), +d, +h, +m)); if (x - now > 15 * 864e5) x.setUTCMonth(x.getUTCMonth() - 1); return x.toISOString(); };
+  const p = g(/Probability of Watch Issuance\.\.\.(\d+)\s*percent/i);
+  return { pct: p ? +p : null, con: cl(g(/Concerning\.\.\.([\s\S]*?)\n\s*\n/i)), sum: cl(g(/SUMMARY\.\.\.([\s\S]*?)\n\s*\n/i)).slice(0, 400), v0: v ? vt(v[1], v[2], v[3]) : null, v1: v ? vt(v[4], v[5], v[6]) : null }; }
+function stReports(t, now) { const b = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 12)); if (now.getUTCHours() < 12) b.setUTCDate(b.getUTCDate() - 1); let k = null; const out = [];
+  t.split(/\r?\n/).forEach(ln => { const c = ln.split(",").map(x => x.trim()); if (/^time$/i.test(c[0] || "")) { const h = (c[1] || "").toLowerCase(); k = /scale/.test(h) ? "T" : /speed/.test(h) ? "W" : /size/.test(h) ? "H" : null; return; }
+    if (!k || c.length < 7 || !/^\d{3,4}$/.test(c[0])) return; const la = +c[5], lo = +c[6]; if (!isFinite(la) || !isFinite(lo)) return;
+    const hh = +c[0].slice(0, -2) || 0, mm = +c[0].slice(-2), at = new Date(b); at.setUTCHours(hh, mm); if (hh < 12) at.setUTCDate(at.getUTCDate() + 1);
+    const m = k === "H" ? (isFinite(+c[1]) ? +c[1] / 100 : null) : k === "W" ? (isFinite(+c[1]) ? +c[1] : null) : c[1]; out.push({ k, t: +at, m, la, lo, loc: `${c[2]}, ${c[4]}` }); });
+  return out; }
+async function stormLive() { const now = new Date(), errs = [], out = { made: now.toISOString(), live: 1 };
+  const [W, M, R] = await Promise.allSettled([stJson(stQ("eventdriven/rest/services/WWA/watch_warn_adv", 1, "phenom IN ('TO','SV') AND sig='A'", "phenom,event,expiration,ends,onset,url")),
+    stJson(stQ("vector/rest/services/outlooks/spc_mesoscale_discussion", 0, "1=1", "name,folderpath,popupinfo")), stText("https://www.spc.noaa.gov/climo/reports/today.csv")]);
+  if (W.status === "fulfilled") { const by = {}; (W.value.features || []).forEach(f => { const p = f.properties || {}, end = p.ends || p.expiration, k = p.phenom + "|" + end;
+      const w = by[k] || (by[k] = { ph: p.phenom, ev: p.event, end, on: p.onset, rings: [] }); w.rings.push(...stRings(f.geometry)); const m = String(p.url || "").match(/(?:WW|watch)\D{0,6}(\d{1,4})/i); if (m && w.n == null) w.n = +m[1]; });
+    out.ww = Object.values(by); } else errs.push("watches: " + W.reason);
+  if (M.status === "fulfilled") { out.md = []; for (const f of (M.value.features || []).slice(0, 12)) { const p = f.properties || {}, s = [p.name, p.popupinfo, p.folderpath].join(" "), m = s.match(/md(\d{3,4})\.html/i) || String(p.name || "").match(/(\d{3,4})/); if (!m) continue;
+      const d = { n: +m[1], rings: stRings(f.geometry) }; try { Object.assign(d, stMdParse(await stText(`https://www.spc.noaa.gov/products/md/md${String(d.n).padStart(4, "0")}.html`), now)); } catch (e) { errs.push(`MD ${d.n}: ${e.message}`); } out.md.push(d); } }
+  else errs.push("MDs: " + M.reason);
+  if (R.status === "fulfilled") out.rpt = stReports(R.value, now); else errs.push("reports: " + R.reason);
+  out.errs = errs; return out; }
+
+// ---- FAA NMS-API (NOTAMs) ----
+const NMS_STAGING = "https://api-staging.cgifederal-aim.com";
+const nmsHost = env => String(env.FAA_NMS_HOST || NMS_STAGING).replace(/\/+$/, "").replace(/\/nmsapi.*$/, "");
+let NMS_TOKEN = null; // { host, tok, until } kept while this Worker copy stays warm
+async function nmsToken(env, fresh) {
+  const host = nmsHost(env);
+  if (!fresh && NMS_TOKEN && NMS_TOKEN.host === host && NMS_TOKEN.until > Date.now()) return NMS_TOKEN.tok;
+  const r = await fetch(host + "/v1/auth/token", { method: "POST",
+    headers: { "Authorization": "Basic " + btoa(env.FAA_CLIENT_ID + ":" + env.FAA_CLIENT_SECRET), "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=client_credentials" });
+  if (!r.ok) throw new Error("token " + r.status);
+  const j = await r.json();
+  if (!j.access_token) throw new Error("token missing");
+  // tokens last 1,799 s; renew 2 minutes early
+  NMS_TOKEN = { host, tok: j.access_token, until: Date.now() + (Math.max(300, Number(j.expires_in) || 1799) - 120) * 1000 };
+  return NMS_TOKEN.tok;
+}
+async function nmsNotams(env, id) {
+  const host = nmsHost(env), url = `${host}/nmsapi/v1/notams?location=${id}`;
+  const call = tok => fetch(url, { headers: { "Authorization": "Bearer " + tok, "nmsResponseFormat": "GEOJSON", "Accept": "application/json", "User-Agent": "Code450-AirportEval/1.0" } });
+  let r = await call(await nmsToken(env));
+  if (r.status === 401) r = await call(await nmsToken(env, true)); // token expired early: get a new one once
+  if (!r.ok) throw new Error("notams " + r.status);
+  const j = await r.json();
+  if (j.status && j.status !== "Success") throw new Error("notams " + j.status);
+  const items = (j.data && j.data.geojson) || [];
+  return { source: "NMS", test: host !== "https://api-nms.aim.faa.gov", location: id, at: new Date().toISOString(), items };
+}
+
+// ---- NOTAM store (D1) ----
+// Table (see SETUP.md): notams(id PK, cls, ap, eff_end, cxl, upd, j) WITHOUT ROWID, index on ap; meta(k PK, v).
+// ap = icaoLocation, else location. j = the NOTAM's coreNOTAMData (notam + notamTranslation) as JSON.
+const NMS_PROD = "https://api-nms.aim.faa.gov";
+const isAptId = ap => /^[A-Z0-9]{3,4}$/.test(ap) && !/^K?Z[A-Z]{2}$/.test(ap); // airports only, not ARTCCs
+function nmsRow(f) {
+  const c = (f && f.properties && f.properties.coreNOTAMData) || (f && f.coreNOTAMData) || null, n = c && c.notam;
+  if (!n) return null;
+  const id = String(n.id || "").replace(/^NMS_ID_/, ""), ap = String(n.icaoLocation || n.location || "").toUpperCase(), cls = String(n.classification || "");
+  if (!id) return null;
+  const skip = n.type === "C" || /INT|MIL/i.test(cls) || !isAptId(ap); // cancel notices, foreign and military, non-airport locations
+  return { id, cls, ap, skip, end: n.effectiveEnd && !/PERM/i.test(n.effectiveEnd) ? String(n.effectiveEnd) : "", cxl: n.cancelationDate ? String(n.cancelationDate) : "",
+    upd: String(n.lastUpdated || n.issued || ""), j: JSON.stringify({ notam: n, notamTranslation: c.notamTranslation || [] }) };
+}
+async function metaGet(env, k) { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = ?").bind(k).first(); return r ? r.v : null; }
+const metaSet = (env, k, v) => env.DB.prepare("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(k, String(v));
+// token kept in the database between cron runs (each run may start a fresh copy of the Worker)
+async function storeToken(env, fresh) {
+  if (!fresh) { const t = await metaGet(env, "tok"), u = +(await metaGet(env, "tok_until") || 0); if (t && u > Date.now()) return t; }
+  const tok = await nmsToken(env, true); await env.DB.batch([metaSet(env, "tok", tok), metaSet(env, "tok_until", NMS_TOKEN.until)]); return tok;
+}
+// cron: one change pull, from the last pull minus a minute of overlap (FAA's advice), at most 24 hours back
+async function nmsDelta(env) {
+  const host = nmsHost(env), now = Date.now(), last = Date.parse(await metaGet(env, "delta_at") || "") || now - 15 * 6e4;
+  const since = new Date(Math.max(last - 6e4, now - 24 * 36e5 + 6e4)).toISOString().replace(/\.\d+Z$/, "Z");
+  const get = async (u, tok) => fetch(u, { headers: { "Authorization": "Bearer " + tok, "nmsResponseFormat": "GEOJSON", "Accept": "application/json", "User-Agent": "Code450-AirportEval/1.0" } });
+  const url = `${host}/nmsapi/v1/notams?lastUpdatedDate=${encodeURIComponent(since)}`;
+  let tok = await storeToken(env), r = await get(url, tok);
+  if (r.status === 401) { tok = await storeToken(env, true); r = await get(url, tok); }
+  if (r.status === 429) { await env.DB.batch([metaSet(env, "delta_err", "429 rate limit " + new Date().toISOString())]); return; }
+  if (!r.ok) throw new Error("delta " + r.status);
+  let j = await r.json();
+  if (j && j.data && j.data.url && !(j.data.geojson || []).length) { const r2 = await get(host + j.data.url, tok); if (!r2.ok) throw new Error("delta content " + r2.status); j = await r2.json(); }
+  const feats = (j && j.data && j.data.geojson) || (j && j.features) || (Array.isArray(j) ? j : []);
+  const rows = feats.map(nmsRow).filter(Boolean), st = [];
+  const up = env.DB.prepare("INSERT INTO notams (id, cls, ap, eff_end, cxl, upd, j) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET cls = excluded.cls, ap = excluded.ap, eff_end = excluded.eff_end, cxl = excluded.cxl, upd = excluded.upd, j = excluded.j");
+  const del = env.DB.prepare("DELETE FROM notams WHERE id = ?");
+  rows.forEach(x => st.push(x.skip ? del.bind(x.id) : up.bind(x.id, x.cls, x.ap, x.end, x.cxl, x.upd, x.j)));
+  st.push(metaSet(env, "delta_at", new Date(now).toISOString()), metaSet(env, "delta_n", rows.length));
+  for (let i = 0; i < st.length; i += 90) await env.DB.batch(st.slice(i, i + 90));
+}
+// /notam in store mode: the airport's NOTAMs straight from the database (no FAA call)
+async function storeNotams(env, id) {
+  const ids = [id]; if (id.length === 4 && id[0] === "K") ids.push(id.slice(1)); else if (id.length === 3) ids.push("K" + id);
+  const now = new Date().toISOString();
+  const q = await env.DB.prepare(`SELECT j FROM notams WHERE ap IN (${ids.map(() => "?").join(",")}) AND (eff_end = '' OR eff_end > ?) AND (cxl = '' OR cxl > ?) LIMIT 1000`).bind(...ids, now, now).all();
+  const at = await metaGet(env, "delta_at"), full = await metaGet(env, "full_at");
+  return `{"source":"NMS","store":true,"test":${nmsHost(env) !== NMS_PROD},"location":${JSON.stringify(id)},"asOf":${JSON.stringify(at || full || "")},"fullAt":${JSON.stringify(full || "")},"items":[${(q.results || []).map(r => r.j).join(",")}]}`;
+}
+
+// a comma list of 3-4 character airport codes, at most 60
+function idList(q) {
+  const L = String(q.get("ids") || "").toUpperCase().split(",").map(s => s.trim()).filter(Boolean);
+  if (!L.length || L.length > 60 || !L.every(s => /^[A-Z0-9]{3,4}$/.test(s))) return null;
+  return L.join(",");
+}
+// lat0,lon0,lat1,lon1, at most 40 degrees across, rounded so nearby requests share the cache
+function bbox(q) {
+  const v = String(q.get("bbox") || "").split(",").map(Number);
+  if (v.length !== 4 || v.some(x => !isFinite(x))) return null;
+  const [a, b, c, d] = v; if (a < -90 || c > 90 || a >= c || b >= d || c - a > 40 || d - b > 40) return null;
+  return [a, b, c, d].map(x => x.toFixed(1)).join(",");
+}
+
+
+// ---- OpenSky flown tracks (/flown) ----
+const OS_API = "https://opensky-network.org/api", OS_TOKEN_URL = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token";
+let OS_TOK = { t: "", until: 0 };
+async function osHeaders(env) {
+  if (!env.OPENSKY_CLIENT_ID || !env.OPENSKY_CLIENT_SECRET) return {};
+  if (!OS_TOK.t || Date.now() > OS_TOK.until) {
+    const r = await fetch(OS_TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "client_credentials", client_id: env.OPENSKY_CLIENT_ID, client_secret: env.OPENSKY_CLIENT_SECRET }) });
+    if (!r.ok) throw new Error("OpenSky sign-in " + r.status);
+    const j = await r.json(); OS_TOK = { t: j.access_token, until: Date.now() + Math.max(60, (j.expires_in || 1800) - 120) * 1000 };
+  }
+  return { Authorization: "Bearer " + OS_TOK.t };
+}
+async function osGet(env, path) {
+  const r = await fetch(OS_API + path, { headers: { ...(await osHeaders(env)), "User-Agent": "Code450-AirportEval/1.0" } });
+  if (r.status === 404) return [];
+  if (r.status === 429) { const e = new Error("OpenSky daily limit reached"); e.limit = 1; throw e; }
+  if (!r.ok) throw new Error("OpenSky " + r.status);
+  return r.json();
+}
+// every departure from an airport in the last 7 days, cached for 12 hours per airport (shared by /flown and /gateguess to save OpenSky credits)
+async function osDepartures(env, dep) {
+  const end = Math.floor(Date.now() / 86400000) * 86400, key = new Request(`https://os-deps.invalid/${dep}/${end}`), C = caches.default;
+  const hit = await C.match(key); if (hit) return hit.json();
+  // OpenSky builds flight lists overnight, so the newest is yesterday. Departures are asked in 2-day windows (its limit).
+  const F = [];
+  for (let k = 0; k < 4; k++) {
+    const e = end - k * 2 * 86400, b = Math.max(e - 2 * 86400, end - 7 * 86400); if (b >= e) break;
+    const L = await osGet(env, `/flights/departure?airport=${dep}&begin=${b}&end=${e}`);
+    (Array.isArray(L) ? L : []).forEach(f => { if (f.icao24 && !F.some(g => g.icao24 === f.icao24 && g.firstSeen === f.firstSeen)) F.push({ icao24: f.icao24, firstSeen: f.firstSeen, cs: (f.callsign || "").trim(), arr: f.estArrivalAirport || "" }); });
+  }
+  try { await C.put(key, new Response(JSON.stringify(F), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=43200" } })); } catch (e) {}
+  return F;
+}
+async function gateGuess(env, dep, cs) {
+  const F = (await osDepartures(env, dep)).filter(f => f.cs === cs).sort((a, b) => b.firstSeen - a.firstSeen).slice(0, 5), out = [];
+  for (const f of F) { let p = null, g = false;
+    try { const t = await osGet(env, `/tracks/all?icao24=${f.icao24}&time=${f.firstSeen + 300}`); const P = (t && t.path || []).filter(x => x[1] != null && x[2] != null);
+      const q = P.find(x => x[5]) || P[0]; if (q) { p = [Math.round(q[1] * 1e5) / 1e5, Math.round(q[2] * 1e5) / 1e5]; g = !!q[5]; } } catch (e) { if (e.limit) break; }
+    out.push({ t: f.firstSeen, p, g }); }
+  return { asOf: new Date().toISOString(), cs, dep, n: F.length, f: out };
+}
+async function flown(env, dep, arr) {
+  const F = (await osDepartures(env, dep)).filter(f => f.arr === arr);
+  F.sort((a, b) => b.firstSeen - a.firstSeen);
+  const out = [];
+  for (const f of F.slice(0, 12)) { // tracks for the 12 most recent flights (each track costs credits)
+    let p = [];
+    try { const t = await osGet(env, `/tracks/all?icao24=${f.icao24}&time=${f.firstSeen + 600}`);
+      const P = (t && t.path || []).filter(x => x[1] != null && x[2] != null), n = Math.max(1, Math.ceil(P.length / 80));
+      p = P.filter((x, i) => i % n === 0 || i === P.length - 1).map(x => [Math.round(x[1] * 1000) / 1000, Math.round(x[2] * 1000) / 1000, x[3] != null ? Math.round(x[3] * 3.28084 / 100) : null]);
+    } catch (e) { if (e.limit) break; }
+    out.push({ t: f.firstSeen, cs: f.cs || "", p });
+  }
+  return { asOf: new Date().toISOString(), days: 7, n: F.length, f: out, acct: !!env.OPENSKY_CLIENT_ID };
+}
+
+
+// ---- FlightAware relay (/fa): caller's own key, nothing kept ----
+async function faRelay(key, target) {
+  const u = target.test ? "https://aeroapi.flightaware.com/aeroapi/account/usage" : `https://aeroapi.flightaware.com/aeroapi/flights/${target.ident}?max_pages=1`;
+  const r = await fetch(u, { headers: { "x-apikey": key, "Accept": "application/json" } });
+  if (r.status === 401 || r.status === 403) return { err: "FlightAware refused the key" };
+  if (r.status === 429) return { err: "FlightAware rate limit, try again in a minute" };
+  if (!r.ok) return { err: "FlightAware " + r.status };
+  if (target.test) return { ok: true };
+  const j = await r.json(), c = o => (o && (o.code_icao || o.code)) || "";
+  return { flights: (j.flights || []).slice(0, 15).map(f => ({ id: f.ident, o: c(f.origin), d: c(f.destination), go: f.gate_origin || "", gd: f.gate_destination || "", to: f.terminal_origin || "", td: f.terminal_destination || "",
+    sout: f.scheduled_out || null, eout: f.estimated_out || null, aout: f.actual_out || null, reg: f.registration || "", type: f.aircraft_type || "", status: f.status || "", cancelled: !!f.cancelled })) };
+}
+
+// ===== Briefing alerts (web push, 2026-12-12) =====
+// Needs a KV namespace bound as PUSH and a cron trigger (every 5 minutes). No secret: the Worker makes its own VAPID key pair
+// the first time and keeps it in KV. The page sends each phone's push subscription plus the times of its trips' scheduled briefings;
+// the cron sends one short alert when each comes due (encrypted per RFC 8291, signed per RFC 8292). Tapping it opens the page,
+// which writes the briefing with fresh data. Nothing else is kept: no names, only airports, times and the browser's push address.
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+const cat = (...a) => { const n = a.reduce((x, b) => x + b.length, 0), o = new Uint8Array(n); let i = 0; a.forEach(b => { o.set(b, i); i += b.length; }); return o; };
+const te = s => new TextEncoder().encode(s);
+async function hmac(key, data) { const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]); return new Uint8Array(await crypto.subtle.sign("HMAC", k, data)); }
+async function vapidKeys(env) {
+  let v = await env.PUSH.get("vapid", "json"); if (v && v.pub && v.jwk) return v;
+  const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  v = { pub: b64u(await crypto.subtle.exportKey("raw", kp.publicKey)), jwk: await crypto.subtle.exportKey("jwk", kp.privateKey) };
+  await env.PUSH.put("vapid", JSON.stringify(v)); return v; }
+async function vapidAuth(env, endpoint) {
+  const v = await vapidKeys(env), aud = new URL(endpoint).origin, now = Math.floor(Date.now() / 1000);
+  const h = b64u(te(JSON.stringify({ typ: "JWT", alg: "ES256" }))), c = b64u(te(JSON.stringify({ aud, exp: now + 12 * 3600, sub: "https://code450com.github.io/airport-eval/" })));
+  const key = await crypto.subtle.importKey("jwk", v.jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, te(h + "." + c));
+  return `vapid t=${h}.${c}.${b64u(sig)}, k=${v.pub}`; }
+async function pushEncrypt(sub, text) { // RFC 8291 aes128gcm, one record
+  const ua = unb64u(sub.keys.p256dh), auth = unb64u(sub.keys.auth), salt = crypto.getRandomValues(new Uint8Array(16));
+  const as = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]), asPub = new Uint8Array(await crypto.subtle.exportKey("raw", as.publicKey));
+  const uaKey = await crypto.subtle.importKey("raw", ua, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const ecdh = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, as.privateKey, 256));
+  const ikm = await hmac(await hmac(auth, ecdh), cat(te("WebPush: info\0"), ua, asPub, new Uint8Array([1])));
+  const prk = await hmac(salt, ikm), cek = (await hmac(prk, cat(te("Content-Encoding: aes128gcm\0"), new Uint8Array([1])))).slice(0, 16), nonce = (await hmac(prk, cat(te("Content-Encoding: nonce\0"), new Uint8Array([1])))).slice(0, 12);
+  const k = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, k, cat(te(text), new Uint8Array([2]))));
+  return cat(salt, new Uint8Array([0, 0, 16, 0]), new Uint8Array([65]), asPub, ct); }
+async function pushSend(env, sub, msg) {
+  const body = await pushEncrypt(sub, JSON.stringify(msg));
+  const r = await fetch(sub.endpoint, { method: "POST", body, headers: { Authorization: await vapidAuth(env, sub.endpoint), TTL: "21600", Urgency: "high", "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", Topic: String(msg.tag || "brief").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) } });
+  return r.status; }
+const subId = async ep => [...new Uint8Array(await crypto.subtle.digest("SHA-256", te(ep)))].slice(0, 12).map(b => b.toString(16).padStart(2, "0")).join("");
+const okSub = s => s && typeof s.endpoint === "string" && /^https:\/\//.test(s.endpoint) && s.endpoint.length < 1000 && s.keys && typeof s.keys.p256dh === "string" && typeof s.keys.auth === "string";
+const cleanTrips = T => (Array.isArray(T) ? T : []).slice(0, 12).map(t => ({ k: String(t.k || "").slice(0, 40), label: String(t.label || "").slice(0, 40), url: /^https:\/\/code450com\.github\.io\//.test(t.url || "") ? String(t.url).slice(0, 300) : "https://code450com.github.io/airport-eval/", sum: String(t.sum || "").slice(0, 120), slots: (Array.isArray(t.slots) ? t.slots : []).slice(0, 6).map(s => ({ n: String(s.n || "").slice(0, 30), at: +s.at || 0 })).filter(s => s.at) })).filter(t => t.k && t.slots.length);
+async function pushRoute(path, request, env) {
+  if (!env.PUSH) return { notConfigured: true };
+  if (path === "/push/key") return { key: (await vapidKeys(env)).pub };
+  if (request.method !== "POST") return { err: "POST only" };
+  let j; try { j = JSON.parse(await request.text()); } catch (e) { return { err: "Bad request" }; }
+  if (path === "/push/sub") { if (!okSub(j.sub)) return { err: "Bad subscription" };
+    const id = await subId(j.sub.endpoint), old = await env.PUSH.get("s:" + id, "json"), trips = cleanTrips(j.trips);
+    const sent = old && old.sent || {}, wl = cleanWl(j.wl), keepL = wl ? new Set(wl.L.map(a => a.l)) : new Set(), wls = {};
+    Object.entries(old && old.wls || {}).forEach(([l, v]) => { if (keepL.has(l)) wls[l] = v; });
+    const same = old && old.wl && wl && JSON.stringify(old.wl.s) === JSON.stringify(wl.s) && wl.L.every(a => old.wls && old.wls[a.l]);
+    const ack = wlxAckMerge(old && old.ack, cleanAck(j.wl && j.wl.ack));
+    await env.PUSH.put("s:" + id, JSON.stringify({ sub: { endpoint: j.sub.endpoint, keys: { p256dh: j.sub.keys.p256dh, auth: j.sub.keys.auth } }, trips, sent, wl, wls, ack, wlAt: same ? old.wlAt || 0 : 0, at: Date.now() }), { expirationTtl: 60 * 864e2 });
+    if (j.test) { const st = await pushSend(env, j.sub, { title: "Airport Eval alerts are on", body: "You'll get a note when each scheduled trip briefing is ready.", tag: "test", url: "https://code450com.github.io/airport-eval/" }); return { id, test: st }; }
+    return { id, n: trips.length, wl: wl ? wl.L.length : 0 }; }
+  if (path === "/push/ack") { // a reply tapped on the alert itself (Chrome/Android/desktop buttons), sent by sw.js
+    if (typeof j.endpoint !== "string" || typeof j.l !== "string" || !Array.isArray(j.ks)) return { err: "Bad request" };
+    const r = String(j.r || ""); if (r && !WLX_RP[r]) return { err: "Bad reply" };
+    const key = "s:" + await subId(j.endpoint), S = await env.PUSH.get(key, "json"); if (!S) return { err: "Not found" };
+    const l = j.l.slice(0, 24), now = Date.now(); S.ack = S.ack || {}; const M = S.ack[l] = S.ack[l] || {};
+    j.ks.slice(0, 8).forEach(k => { k = String(k).slice(0, 60); M[k] = r ? { r, at: now } : { r: "", at: now }; });
+    await env.PUSH.put(key, JSON.stringify(S), { expirationTtl: 60 * 864e2 }); return { ok: true }; }
+  if (path === "/push/off") { if (typeof j.endpoint !== "string") return { err: "Bad request" }; await env.PUSH.delete("s:" + await subId(j.endpoint)); return { off: true }; }
+  return { err: "Not found" }; }
+async function pushCron(env) {
+  if (!env.PUSH) return; const now = Date.now(), budget = { n: 35 }; let cursor;
+  do { const L = await env.PUSH.list({ prefix: "s:", cursor }); cursor = L.list_complete ? null : L.cursor;
+    for (const k of L.keys) { const S = await env.PUSH.get(k.name, "json"); if (!S || !S.sub) continue; let ch = false, gone = false;
+      for (const t of S.trips || []) for (const s of t.slots) { const id = t.k + "|" + s.n; if (S.sent[id] || s.at > now || s.at < now - 30 * 6e4) continue;
+        S.sent[id] = now; ch = true; if (gone) continue;
+        try { const st = await pushSend(env, S.sub, { title: `${t.label} · ${s.n} briefing`, body: `Ready to write with fresh data.${t.sum ? " Last briefing: " + t.sum : ""} Tap to open.`, tag: t.k, url: t.url }); if (st === 404 || st === 410) gone = true; } catch (e) {} }
+      if (!gone && S.wl && S.wl.L && S.wl.L.length && now - (S.wlAt || 0) >= 55 * 6e4) { try { const A = await wlxCheck(env, S, budget); if (A) { S.wlAt = now; ch = true;
+          for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } } catch (e) { S.wlAt = now - 45 * 6e4; ch = true; } }
+      if (gone) { await env.PUSH.delete(k.name); continue; }
+      const keep = (S.trips || []).filter(t => t.slots.some(s => s.at > now - 2 * 864e5)); if (keep.length !== (S.trips || []).length) { S.trips = keep; ch = true; }
+      Object.keys(S.sent).forEach(x => { if (S.sent[x] < now - 3 * 864e5) { delete S.sent[x]; ch = true; } });
+      if (ch) await env.PUSH.put(k.name, JSON.stringify(S), { expirationTtl: 60 * 864e2 }); } }
+  while (cursor); }
+
+// ===== Watch List alerts (2026-12-12) =====
+// Parked stops (T2): the page also sends each airport where the airplane sits between trips with its time window {a, b}; only those hours count.
+// Once an hour per phone: Open-Meteo hourly forecast for all its Watch List airports in one request (+ NWS alerts per U.S. airport),
+// judged with the same rules as the page's Watch List (its outside-the-U.S. path), next 72 hours. One alert when a trigger first trips;
+// it can alert again only after that trigger has been gone for two checks in a row.
+const WLX_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2 };
+// Alert replies (Steven 2026-12-12, plain wording T3). Same table as index.html WL_RP: [label, ends early if it gets worse, longest quiet in hours].
+// A reply keeps that trigger at that airport quiet until it clears (gone two checks in a row), until the time cap (then one "still on" alert),
+// or, for the "if worse" ones, until it gets worse (gusts +10 kt, snow total doubles and +1 in., storms/hail/freezing rain appear, low 5°C colder).
+// S.ack = { airport: { trigger: { r, at, u, b } } }; r "" = undone or ended (kept 3 days so an older copy from the page can't bring it back).
+const WLX_RP = { hgd: ["Hangared", 0, 72], tie: ["Tied down", 1, 72], cov: ["Covers installed", 1, 72], pur: ["Water purged", 0, 72], heat: ["Heat on", 1, 72], dei: ["Deice ordered", 0, 72], mon: ["Continue monitoring", 1, 12] };
+const WLX_BTN = { hg: ["hgd", "mon"], pu: ["pur", "mon"], fr: ["cov", "mon"], de: ["dei", "mon"], sn: ["cov", "mon"] };
+const cleanAck = A => { const out = {}; if (!A || typeof A !== "object") return out;
+  Object.keys(A).slice(0, 30).forEach(l => { const M = A[l]; if (!M || typeof M !== "object") return; const o = {};
+    Object.keys(M).slice(0, 10).forEach(k => { const x = M[k]; if (!x || !isFinite(+x.at)) return; const r = String(x.r || ""); o[String(k).slice(0, 60)] = { r: WLX_RP[r] ? r : "", at: +x.at }; });
+    if (Object.keys(o).length) out[String(l).slice(0, 24)] = o; }); return out; };
+function wlxAckMerge(old, nu) { const out = {}; old = old || {};
+  new Set([...Object.keys(old), ...Object.keys(nu)]).forEach(l => { const a = old[l] || {}, b = nu[l] || {}, M = {};
+    new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => { const x = a[k], y = b[k]; M[k] = !y ? x : !x || y.at > x.at ? y : x; });
+    out[l] = M; }); return out; }
+const wlxWorse = (c, b) => !!(c && b && ((c.g || 0) >= (b.g || 0) + 10 || (c.sn || 0) >= Math.max(2 * (b.sn || 0), (b.sn || 0) + 1) || (c.ts && !b.ts) || (c.hl || 0) > (b.hl || 0) || (c.fz && !b.fz) || (c.lo != null && b.lo != null && c.lo <= b.lo - 5)));
+const cleanWl = w => { if (!w || !Array.isArray(w.L)) return null; const s = Object.assign({}, WLX_DEF); Object.keys(WLX_DEF).forEach(k => { if (w.s && isFinite(+w.s[k])) s[k] = +w.s[k]; });
+  const L = w.L.slice(0, 20).map(a => ({ l: String(a.l || "").slice(0, 24), id: String(a.id || a.l || "").slice(0, 24), lat: +a.lat, lon: +a.lon, us: !!a.us, a: +a.a || 0, b: +a.b || 0, url: /^https:\/\/code450com\.github\.io\//.test(a.url || "") ? String(a.url).slice(0, 300) : "https://code450com.github.io/airport-eval/" })).filter(a => a.l && isFinite(a.lat) && isFinite(a.lon) && Math.abs(a.lat) <= 90 && Math.abs(a.lon) <= 180);
+  return L.length ? { L, s } : null; };
+// Tropics (2026-12-16): storms from the airport-eval-layers job (NHC, CPHC, JTWC). Hours inside a storm's 34 kt wind radii count as HANGAR, with the storm named.
+const WLX_TR = { at: 0, j: null };
+async function wlxTrop() { if (Date.now() - WLX_TR.at < 15 * 6e4) return WLX_TR.j; WLX_TR.at = Date.now();
+  try { const r = await fetch("https://code450com.github.io/airport-eval-layers/tropics.json", { cf: { cacheTtl: 600 } }); WLX_TR.j = r.ok ? await r.json() : null; } catch (e) { WLX_TR.j = null; } return WLX_TR.j; }
+function wlxTrK(T, t, la, lo) { let best = null; const r = Math.PI / 180;
+  ((T && T.storms) || []).forEach(S => { const P = S.trk || []; if (!P.length || t < P[0].t - 3 * 36e5 || t > P[P.length - 1].t) return; let s = P[0];
+    for (let i = 1; i < P.length; i++) if (t <= P[i].t) { const a = P[i - 1], b = P[i], f = Math.max(0, (t - a.t) / (b.t - a.t || 1)), q = k => (a[k] || b[k]) ? [0, 1, 2, 3].map(j => ((a[k] || [0, 0, 0, 0])[j]) + (((b[k] || [0, 0, 0, 0])[j]) - ((a[k] || [0, 0, 0, 0])[j])) * f) : null; s = { la: a.la + (b.la - a.la) * f, lo: a.lo + (((b.lo - a.lo + 540) % 360) - 180) * f, r34: q("r34"), r50: q("r50"), r64: q("r64") }; break; }
+    const dl = r * (la - s.la), dn = r * (lo - s.lo), h = Math.sin(dl / 2) ** 2 + Math.cos(r * s.la) * Math.cos(r * la) * Math.sin(dn / 2) ** 2, d = 2 * 3440.1 * Math.asin(Math.sqrt(h));
+    const y = Math.sin(dn) * Math.cos(r * la), x = Math.cos(r * s.la) * Math.sin(r * la) - Math.sin(r * s.la) * Math.cos(r * la) * Math.cos(dn), qd = Math.floor(((Math.atan2(y, x) / r + 360) % 360) / 90) % 4;
+    const k = s.r64 && d <= s.r64[qd] ? 64 : s.r50 && d <= s.r50[qd] ? 50 : s.r34 && d <= s.r34[qd] ? 34 : 0;
+    if (k && (!best || k > best.k)) best = { k, n: S.name ? S.name.charAt(0) + S.name.slice(1).toLowerCase() : (S.id || "storm").toUpperCase() }; });
+  return best; }
+// Severe storms (2026-12-16): the blended storm forecast's strong cases count as HANGAR, named: SPC Enhanced risk or higher on that day,
+// a tornado or severe thunderstorm watch at the airport, or an SPC mesoscale discussion there with a watch 60%+ likely. From the layers job (storms.json).
+const WLX_ST = { at: 0, j: null };
+async function wlxStorm() { if (Date.now() - WLX_ST.at < 10 * 6e4) return WLX_ST.j; WLX_ST.at = Date.now();
+  try { const r = await fetch("https://code450com.github.io/airport-eval-layers/storms.json", { cf: { cacheTtl: 300 } }); WLX_ST.j = r.ok ? await r.json() : null; } catch (e) { WLX_ST.j = null; } return WLX_ST.j; }
+function wlxPip(rings, la, lo) { let ins = false; (rings || []).forEach(r => { for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > la) !== (yj > la) && lo < (xj - xi) * (la - yi) / (yj - yi || 1e-9) + xi) ins = !ins; } }); return ins; }
+const WLX_CAT = ["", "general thunderstorms", "SPC Marginal risk", "SPC Slight risk", "SPC Enhanced risk", "SPC Moderate risk", "SPC High risk"];
+function wlxStK(S, t, la, lo) { if (!S) return null; const now = Date.now(), O = S.otlk || {};
+  for (const w of S.ww || []) { const e = Date.parse(w.end); if ((!e || t <= e) && t >= now - 36e5 && wlxPip(w.rings, la, lo)) return (w.ph === "TO" ? "tornado watch" : "severe thunderstorm watch") + (w.n ? " " + w.n : ""); }
+  for (const m of S.md || []) { const e = Date.parse(m.v1 || "") + 2 * 36e5; if ((m.pct || 0) >= 60 && t >= now - 36e5 && t <= e && wlxPip(m.rings, la, lo)) return `watch ${m.pct}% likely (SPC MD ${m.n})`; }
+  for (const k of ["d1", "d2", "d3"]) { const d = O[k]; if (!d || !d.cat || !(t >= Date.parse(d.valid) && t < Date.parse(d.exp))) continue; let c = 0; d.cat.forEach(([v, R]) => { if (v > c && wlxPip(R, la, lo)) c = v; }); return c >= 4 ? WLX_CAT[c] : null; }
+  return null; }
+const NOHRSC = "https://mapservices.weather.noaa.gov/raster/rest/services/snow/NOHRSC_Snow_Analysis/MapServer", SNW_UA = { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)" };
+const SNW_LEG = { at: 0, unit: null };
+async function snowUnit() { if (Date.now() - SNW_LEG.at < 864e5 && SNW_LEG.at) return SNW_LEG.unit; SNW_LEG.at = Date.now();
+  try { const r = await fetch(`${NOHRSC}/legend?f=json`, { headers: SNW_UA }), j = r.ok ? await r.json() : null, L = ((j && j.layers) || []).filter(l => l.layerId <= 3).map(l => [l.layerName, ...(l.legend || []).map(x => x.label)].join(" ")).join(" ");
+    SNW_LEG.unit = /inch|\bin\b|"/i.test(L) ? "in" : /\bcm\b|centimet/i.test(L) ? "cm" : /\bmm\b|millimet/i.test(L) ? "mm" : /\bm\b|meter|metre/i.test(L) ? "m" : null; SNW_LEG.legend = L.slice(0, 300); } catch (e) { SNW_LEG.unit = null; }
+  return SNW_LEG.unit; }
+async function snowDepth(la, lo) {
+  const q = new URLSearchParams({ geometry: `${lo},${la}`, geometryType: "esriGeometryPoint", sr: "4326", layers: "all:3", tolerance: "0", mapExtent: `${lo - .1},${la - .1},${lo + .1},${la + .1}`, imageDisplay: "200,200,96", returnGeometry: "false", f: "json" });
+  const [r, unit, fp] = await Promise.all([fetch(`${NOHRSC}/identify?${q}`, { headers: SNW_UA }), snowUnit(), fetch(`${NOHRSC}/2/query?where=1%3D1&outFields=idp_validtime&orderByFields=idp_validtime+DESC&resultRecordCount=1&returnGeometry=false&f=json`, { headers: SNW_UA }).then(x => x.ok ? x.json() : null).catch(() => null)]);
+  if (!r.ok) throw new Error("NOAA snow analysis " + r.status); const j = await r.json(), at0 = fp && fp.features && fp.features[0] && fp.features[0].attributes ? +fp.features[0].attributes.idp_validtime || null : null;
+  const a = ((j.results || [])[0] || {}).attributes || {}, raw = +(a["Pixel Value"] ?? a["Stretched value"] ?? a.value ?? NaN); if (!isFinite(raw)) return { in: null, at: at0, unit, raw: null, err: "no value here" };
+  const k = { in: 1, cm: 1 / 2.54, mm: 1 / 25.4, m: 39.37 }[unit]; return { in: k ? Math.max(0, Math.round(raw * k * 10) / 10) : null, at: at0, unit, raw, legend: unit ? undefined : SNW_LEG.legend }; }
+function wlxJudge(H, S) {
+  H.forEach(h => { const c = h.wc; h.ts = c >= 95; h.hail = c === 99 ? 2 : c === 96 ? 1 : 0; h.fz = [56, 57, 66, 67].includes(c); h.sny = (c >= 71 && c <= 77) || c === 85 || c === 86 || (h.sn || 0) > 0;
+    h.gw = Math.max(h.g || 0, h.w || 0) >= S.gust; const tF = h.T != null ? h.T * 9 / 5 + 32 : 99, sp = h.T != null && h.Td != null ? (h.T - h.Td) * 9 / 5 : 99;
+    h.fr = !!S.frost && tF <= 36 && sp <= 4 && (h.cc == null || h.cc <= 50) && (h.w == null || h.w * 1.151 <= 7);
+    h.de = !!S.dei && ((h.sny && h.T != null && h.T <= 1) || h.fz || ((c === 45 || c === 48) && h.T != null && h.T <= 0)); h.pu = h.T != null && h.T <= S.purge; h.hg = h.ts || h.hail > 0 || h.gw || h.fz || h.trk >= 34 || !!h.svr; });
+  const snowTot = H.reduce((s, h) => s + (h.sn || 0), 0), snAny = !(+S.snow > 0), snowHg = snAny ? (snowTot > 0 || H.some(h => h.sny)) : snowTot >= S.snow, A = {};
+  const first = f => H.find(f);
+  const hgF = h => h.hg || (snowHg && (h.sny || (snAny && h.sn > 0))), h0 = first(hgF);
+  if (h0) { const hs = H.filter(hgF), why = [], tk = hs.filter(h => h.trk); if (tk.length) why.push(`${tk[0].trn}: ${Math.max(...tk.map(h => h.trk)) >= 64 ? "hurricane" : "tropical-storm"} winds`); { const sv = hs.find(h => h.svr); if (sv) why.push("severe storms: " + sv.svr); } if (hs.some(h => h.hail === 2)) why.push("large hail possible"); else if (hs.some(h => h.hail)) why.push("hail possible"); if (hs.some(h => h.ts)) why.push("thunderstorms");
+    const gm = Math.max(0, ...hs.map(h => Math.max(h.g || 0, h.w || 0))); if (gm >= S.gust) why.push(`gusts to ${Math.round(gm)} kt`); if (hs.some(h => h.fz)) why.push("freezing rain or drizzle"); if (snowHg && hs.some(h => h.sny || (snAny && h.sn > 0))) why.push(snowTot >= .1 ? `snow ${snowTot.toFixed(1)} in.` : "snow");
+    A.hg = { t: "HANGAR", why: why.join(", "), at: h0.t, v: { g: Math.round(gm), sn: Math.round(snowTot * 10) / 10, ts: hs.some(h => h.ts) ? 1 : 0, hl: Math.max(0, ...hs.map(h => h.hail || 0)), fz: hs.some(h => h.fz) ? 1 : 0 } }; }
+  const p0 = first(h => h.pu); if (p0) { const lo = H.reduce((m, h) => h.T != null && (m == null || h.T < m.T) ? h : m, null); A.pu = { t: "PURGE WATER", why: `low ${Math.round(lo.T)}°C (${Math.round(lo.T * 9 / 5 + 32)}°F)`, at: p0.t, v: { lo: Math.round(lo.T) } }; }
+  const f0 = first(h => h.fr); if (f0) A.fr = { t: "FROST", why: "frost likely", at: f0.t };
+  const d0 = first(h => h.de); if (d0) { const ds = H.filter(h => h.de); A.de = { t: "DEICE", why: d0.fz ? "freezing rain" : d0.sny ? "snow near freezing" : "freezing fog", at: d0.t, v: { sn: Math.round(snowTot * 10) / 10, fz: ds.some(h => h.fz) ? 1 : 0 } }; }
+  // SNOW (2026-12-16): the most snow in any 12 hours at or above the user's amount (default 2 in, 0 = off), same rule as the page
+  if (+S.sna > 0) { let mx = 0, at = null; for (let i = 0; i < H.length; i++) { let s = 0; for (let j = i; j < Math.min(H.length, i + 12); j++) s += H[j].sn || 0; if (s > mx) { mx = s; at = H[i].t; } }
+    if (mx >= +S.sna) A.sn = { t: "SNOW", why: `${mx >= 10 ? Math.round(mx) : Math.round(mx * 2) / 2} in of snow in 12 hours`, at, v: { sn: Math.round(mx * 10) / 10 } }; }
+  return A; }
+const wlxWhen = (t, off) => { const d = new Date(t + off * 1000), dn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()], h = d.getUTCHours(); return `${dn} ${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`; };
+async function wlxCheck(env, S, budget) { // returns alerts to send; updates S.wls (seen state)
+  const W = S.wl, L = W.L, out = []; if (budget.n < 1 + L.filter(a => a.us).length) return null; budget.n -= 1 + (W.s.alerts ? L.filter(a => a.us).length : 0);
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${L.map(a => a.lat.toFixed(4)).join(",")}&longitude=${L.map(a => a.lon.toFixed(4)).join(",")}&hourly=temperature_2m,dew_point_2m,cloud_cover,wind_speed_10m,wind_gusts_10m,weather_code,snowfall&wind_speed_unit=kn&precipitation_unit=inch&timezone=auto&timeformat=unixtime&forecast_days=4`;
+  const r = await fetch(u, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)" } }); if (!r.ok) throw new Error("Open-Meteo " + r.status);
+  let J = await r.json(); if (!Array.isArray(J)) J = [J]; const now = Date.now(), t0 = Math.floor(now / 36e5) * 36e5;
+  const ALs = await Promise.all(L.map(a => !W.s.alerts || !a.us ? null : fetch(`https://api.weather.gov/alerts/active?point=${a.lat.toFixed(4)},${a.lon.toFixed(4)}`, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)", Accept: "application/geo+json" } }).then(x => x.ok ? x.json() : null).catch(() => null)));
+  S.wls = S.wls || {}; const TRO = await wlxTrop(), STO = await wlxStorm();
+  L.forEach((a, i) => { const j = J[i]; if (!j || !j.hourly) return; const Hh = j.hourly, off = j.utc_offset_seconds || 0, H = [];
+    // a parked stop (T2): only the hours the airplane is there; otherwise the next 72 h
+    const w0 = Math.max(t0, a.a ? Math.floor(a.a / 36e5) * 36e5 : 0), w1 = Math.min(t0 + 72 * 36e5, a.b || 9e15);
+    Hh.time.forEach((ts, k) => { const t = ts * 1000; if (t < w0 || t >= w1) return; H.push({ t, T: Hh.temperature_2m[k], Td: Hh.dew_point_2m[k], cc: Hh.cloud_cover[k], w: Hh.wind_speed_10m[k], g: Hh.wind_gusts_10m[k], wc: Hh.weather_code[k], sn: Hh.snowfall[k] || 0 }); });
+    if (!H.length) return; if (TRO) H.forEach(h => { const k = wlxTrK(TRO, h.t, a.lat, a.lon); if (k) { h.trk = k.k; h.trn = k.n; } }); if (STO) H.forEach(h => { const k = wlxStK(STO, h.t, a.lat, a.lon); if (k) h.svr = k; }); const A = wlxJudge(H, W.s), end = t0 + 72 * 36e5;
+    ((ALs[i] && ALs[i].features) || []).map(f => f.properties).filter(p => p && p.event && !/test/i.test(p.status || "") && new Date(p.onset || p.effective || now).getTime() < Math.min(end, a.b || 9e15) && new Date(p.ends || p.expires || now + 864e5).getTime() > Math.max(now, a.a || 0))
+      .forEach(p => { A["al:" + p.event] = { t: p.event.toUpperCase(), why: "NWS alert", at: Math.max(now, new Date(p.onset || p.effective || now).getTime()) }; });
+    const seen = S.wls[a.l] || {}, nu = [], lid = a.l.split("@")[0], AK = (S.ack = S.ack || {})[lid] || {}, quiet = new Set(), worse = [], still = [];
+    // replies: quiet, worse (ends the reply, alerts again), time cap reached (one "still on" alert), cleared (reply ends with the event)
+    Object.keys(A).forEach(k => { const x = AK[k]; if (!x || !x.r) return; const R = WLX_RP[x.r] || WLX_RP.mon, v = A[k].v || {};
+      if (!x.b) { x.b = v; x.u = x.at + R[2] * 36e5; }
+      if (now >= x.u) { still.push(k); AK[k] = { r: "", at: now }; } else if (R[1] && wlxWorse(v, x.b)) { worse.push(k); AK[k] = { r: "", at: now }; } else quiet.add(k); });
+    Object.keys(A).forEach(k => { if ((!seen[k] || seen[k].gone) && !quiet.has(k) && !worse.includes(k) && !still.includes(k)) nu.push(k); seen[k] = { at: now, miss: 0 }; });
+    Object.keys(seen).forEach(k => { if (A[k]) return; seen[k].miss = (seen[k].miss || 0) + 1; if (seen[k].miss >= 2) { seen[k].gone = 1; if (AK[k] && AK[k].r) AK[k] = { r: "", at: now }; } if (seen[k].miss > 48) delete seen[k]; });
+    Object.keys(AK).forEach(k => { if (!AK[k].r && AK[k].at < now - 3 * 864e5) delete AK[k]; }); if (Object.keys(AK).length) S.ack[lid] = AK; else delete S.ack[lid];
+    S.wls[a.l] = seen;
+    const ks = [...nu, ...worse, ...still]; if (!ks.length) return;
+    const tt = k => A[k].t + (worse.includes(k) ? " WORSE" : still.includes(k) ? " STILL ON" : "");
+    const btn = ks.length === 1 && WLX_BTN[ks[0]] ? WLX_BTN[ks[0]] : ks.length === 1 ? ["mon", "hgd"] : ["hgd", "mon"];
+    out.push({ title: `${a.id}${a.a ? " (parked)" : ""} · ${ks.map(tt).join(", ")}`, body: ks.map(k => { const v = A[k]; return `${tt(k)}: ${v.why}${v.at > now + 36e5 ? ", from " + wlxWhen(v.at, off) : ", now"}`; }).join(". ") + ". Tap to reply or see My Trips.", tag: "wl-" + a.l, url: a.url,
+      acts: btn.map(r => ({ action: r, title: WLX_RP[r][0] })), ack: { l: lid, ks } }); });
+  return out; }
+
+// ===== Dispatch (2026-12-12): operator roster, invite links, dispatched trips, crew accept/decline =====
+// Needs a D1 database bound as DISPATCH (airport-eval-dispatch). Alerts reuse the push code above (PUSH binding for the VAPID key) and the cron.
+// No passwords: a one-time invite link links a device to a roster name; the device keeps a random key and the database keeps only its SHA-256.
+// Kept: operator name, people (name, initials, roles), aircraft (tail, type), trips (legs, seats, notes, history). No phone numbers, emails or passenger data.
+const D_SQL = [
+  "CREATE TABLE IF NOT EXISTS ops (id TEXT PRIMARY KEY, name TEXT, rec TEXT, keep INTEGER DEFAULT 30, n INTEGER DEFAULT 0, at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS people (id TEXT PRIMARY KEY, op TEXT, name TEXT, ini TEXT, roles TEXT, at INTEGER)",
+  "CREATE INDEX IF NOT EXISTS people_op ON people(op)",
+  "CREATE TABLE IF NOT EXISTS devs (h TEXT PRIMARY KEY, person TEXT, op TEXT, at INTEGER, seen INTEGER, sub TEXT)",
+  "CREATE INDEX IF NOT EXISTS devs_person ON devs(person)",
+  "CREATE TABLE IF NOT EXISTS invites (h TEXT PRIMARY KEY, person TEXT, op TEXT, exp INTEGER)",
+  "CREATE TABLE IF NOT EXISTS aircraft (id TEXT PRIMARY KEY, op TEXT, tail TEXT, type TEXT, at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS trips (id TEXT PRIMARY KEY, op TEXT, tn TEXT, st TEXT, ac TEXT, legs TEXT, note TEXT, dnote TEXT, by TEXT, upd INTEGER, t0 INTEGER, t1 INTEGER, hist TEXT)",
+  "CREATE INDEX IF NOT EXISTS trips_op ON trips(op, t1)",
+  "CREATE TABLE IF NOT EXISTS seats (trip TEXT, seat TEXT, person TEXT, show INTEGER, st TEXT, at INTEGER, why TEXT, chg TEXT, rem INTEGER DEFAULT 0, PRIMARY KEY (trip, seat))",
+  "CREATE INDEX IF NOT EXISTS seats_person ON seats(person)",
+  "CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT, msg TEXT, at INTEGER)",
+];
+const D_ROLES = ["admin", "disp", "pic", "sic", "fa", "mx", "view"];
+const D_SEATS = ["PIC", "SIC", "FA", "FA2", "MX", "CK"];
+const D_URL = "https://code450com.github.io/airport-eval/";
+const dHex = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", te(s)))].map(b => b.toString(16).padStart(2, "0")).join("");
+const dRand = (n, abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789") => { const r = crypto.getRandomValues(new Uint8Array(n)); return [...r].map(b => abc[b % abc.length]).join(""); };
+const dId = () => dRand(12, "abcdefghijkmnopqrstuvwxyz23456789");
+const dStr = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+const dIcao = s => { s = dStr(s, 5).toUpperCase(); return /^[A-Z0-9]{3,5}$/.test(s) ? s : ""; };
+const dRolesOk = r => (Array.isArray(r) ? r : []).filter(x => D_ROLES.includes(x));
+const dHas = (me, ...r) => r.some(x => me.roles.includes(x));
+const dJ = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; } };
+let dReady = false;
+async function dInit(env) { if (dReady) return; await env.DISPATCH.batch(D_SQL.map(s => env.DISPATCH.prepare(s)));
+  // fleet airplane profiles (2026-12-14): added columns; the ALTER fails harmlessly once they exist
+  for (const c of ["prof TEXT", "pv INTEGER"]) { try { await env.DISPATCH.prepare("ALTER TABLE aircraft ADD COLUMN " + c).run(); } catch (e) {} }
+  dReady = true; }
+// an airplane profile as the page keeps it: { name, p: {settings}, ntf: {NOTAM filter} }; performance settings only, no phone lists
+function dProf(x) { if (!x || typeof x !== "object" || !x.p || typeof x.p !== "object") return null; const o = { name: dStr(x.name, 40), p: x.p, ntf: x.ntf && typeof x.ntf === "object" ? x.ntf : null }; const t = JSON.stringify(o); return t.length > 12000 ? null : t; }
+async function dDevice(env, op, person) { const k = dRand(32, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"), now = Date.now();
+  await env.DISPATCH.prepare("INSERT INTO devs (h, person, op, at, seen) VALUES (?, ?, ?, ?, ?)").bind(await dHex(k), person, op, now, now).run();
+  const old = await env.DISPATCH.prepare("SELECT h FROM devs WHERE person = ? ORDER BY at DESC LIMIT -1 OFFSET 3").bind(person).all(); // up to 3 devices a person
+  for (const r of old.results || []) await env.DISPATCH.prepare("DELETE FROM devs WHERE h = ?").bind(r.h).run();
+  return k; }
+async function dMe(env, k) { if (typeof k !== "string" || k.length < 20) return null;
+  const r = await env.DISPATCH.prepare("SELECT d.h, d.seen, p.id, p.op, p.name, p.ini, p.roles, o.name AS opname, o.keep FROM devs d JOIN people p ON p.id = d.person JOIN ops o ON o.id = d.op WHERE d.h = ?").bind(await dHex(k)).first();
+  if (!r) return null; if (Date.now() - (r.seen || 0) > 36e5) await env.DISPATCH.prepare("UPDATE devs SET seen = ? WHERE h = ?").bind(Date.now(), r.h).run();
+  return { h: r.h, id: r.id, op: r.op, name: r.name, ini: r.ini, roles: (r.roles || "").split(",").filter(Boolean), opname: r.opname, keep: r.keep }; }
+const dQueue = (env, person, msg) => env.DISPATCH.prepare("INSERT INTO outbox (person, msg, at) VALUES (?, ?, ?)").bind(person, JSON.stringify(msg), Date.now());
+const dTripLabel = legs => legs.length ? [legs[0].dep, ...legs.map(l => l.dest)].join(" → ") : "";
+const dZ = t => { const d = new Date(t); return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()] + " " + String(d.getUTCHours()).padStart(2, "0") + String(d.getUTCMinutes()).padStart(2, "0") + "Z"; };
+function dCleanLegs(L) { return (Array.isArray(L) ? L : []).slice(0, 8).map(l => ({ dep: dIcao(l.dep), dest: dIcao(l.dest), alt: dIcao(l.alt), etd: Math.round(+l.etd || 0), eta: Math.round(+l.eta || 0) || null, fl: Math.max(0, Math.min(600, Math.round(+l.fl || 0))) || null, pax: Math.max(0, Math.min(99, Math.round(+l.pax || 0))), note: dStr(l.note, 200) }))
+  .filter(l => l.dep && l.dest && l.etd > 1.6e12); }
+// what changed for the crew: airports, ETD by more than 15 min, aircraft, leg count. Notes don't count.
+function dChanges(o, n) { const out = [];
+  if ((o.ac.tail || "") !== (n.ac.tail || "")) out.push(`Aircraft ${o.ac.tail || "none"} → ${n.ac.tail || "none"}`);
+  if (o.legs.length !== n.legs.length) out.push(`${o.legs.length} → ${n.legs.length} legs`);
+  n.legs.forEach((l, i) => { const p = o.legs[i]; if (!p) return; const L = n.legs.length > 1 ? `Leg ${i + 1} ` : "";
+    if (p.dep !== l.dep || p.dest !== l.dest) out.push(`${L}${p.dep} → ${p.dest} is now ${l.dep} → ${l.dest}`);
+    if (Math.abs(p.etd - l.etd) > 15 * 6e4) out.push(`${L}ETD ${dZ(p.etd)} → ${dZ(l.etd)}`);
+    if (p.alt !== l.alt) out.push(`${L}alternate ${p.alt || "none"} → ${l.alt || "none"}`); });
+  return out; }
+async function dTripsFor(env, me) { const now = Date.now(), DB = env.DISPATCH;
+  const sees = dHas(me, "admin", "disp", "view");
+  const T = sees ? (await DB.prepare("SELECT * FROM trips WHERE op = ? AND t1 > ? ORDER BY t0 LIMIT 200").bind(me.op, now - 7 * 864e5).all()).results
+    : (await DB.prepare("SELECT t.* FROM trips t JOIN seats s ON s.trip = t.id WHERE s.person = ? AND t.t1 > ? AND t.st != 'draft' GROUP BY t.id ORDER BY t.t0 LIMIT 100").bind(me.id, now - 864e5).all()).results;
+  if (!T.length) return [];
+  const S = (await DB.prepare(`SELECT * FROM seats WHERE trip IN (${T.map(() => "?").join(",")})`).bind(...T.map(t => t.id)).all()).results;
+  return T.map(t => ({ id: t.id, tn: t.tn, st: t.st, ac: dJ(t.ac, {}), legs: dJ(t.legs, []), note: t.note || "", dnote: dHas(me, "admin", "disp") ? t.dnote || "" : undefined, by: t.by, upd: t.upd, t0: t.t0, t1: t.t1,
+    hist: dHas(me, "admin", "disp") ? dJ(t.hist, []).slice(-20) : undefined,
+    seats: S.filter(s => s.trip === t.id).sort((a, b) => D_SEATS.indexOf(a.seat) - D_SEATS.indexOf(b.seat)).map(s => ({ seat: s.seat, person: s.person, show: s.show, st: s.st, at: s.at, why: s.why || "", chg: dJ(s.chg, []) })) })); }
+async function dState(env, me) { const DB = env.DISPATCH, out = { me: { id: me.id, name: me.name, ini: me.ini, roles: me.roles }, op: { id: me.op, name: me.opname, keep: me.keep } };
+  const P = (await DB.prepare("SELECT p.id, p.name, p.ini, p.roles, (SELECT COUNT(*) FROM devs d WHERE d.person = p.id) AS nd, (SELECT MAX(exp) FROM invites i WHERE i.person = p.id) AS inv FROM people p WHERE p.op = ? ORDER BY p.name").bind(me.op).all()).results;
+  out.people = P.map(p => ({ id: p.id, name: p.name, ini: p.ini, roles: (p.roles || "").split(",").filter(Boolean), linked: dHas(me, "admin") ? p.nd : p.nd ? 1 : 0, inv: dHas(me, "admin") && p.inv > Date.now() ? p.inv : 0 }));
+  out.aircraft = (await DB.prepare("SELECT id, tail, type, prof, pv FROM aircraft WHERE op = ? ORDER BY tail").bind(me.op).all()).results.map(a => ({ id: a.id, tail: a.tail, type: a.type, prof: dJ(a.prof, null), pv: a.pv || 0 }));
+  out.trips = await dTripsFor(env, me); return out; }
+async function dRoute(path, request, env) {
+  if (!env.DISPATCH) return { notConfigured: true };
+  if (request.method !== "POST") return { err: "POST only" };
+  let j; try { j = JSON.parse(await request.text()); } catch (e) { return { err: "Bad request" }; }
+  await dInit(env); const DB = env.DISPATCH, now = Date.now();
+  // --- no device key yet ---
+  if (path === "/d/setup") { const op = dStr(j.op, 60), name = dStr(j.name, 40); if (!op || !name) return { err: "Operator name and your name are needed" };
+    const oid = dId(), pid = dId(), rec = "R-" + dRand(16);
+    await DB.batch([DB.prepare("INSERT INTO ops (id, name, rec, keep, n, at) VALUES (?, ?, ?, 30, 0, ?)").bind(oid, op, await dHex(oid + rec), now),
+      DB.prepare("INSERT INTO people (id, op, name, ini, roles, at) VALUES (?, ?, ?, ?, ?, ?)").bind(pid, oid, name, dStr(j.ini, 3).toUpperCase() || name.split(/\s+/).map(w => w[0]).join("").slice(0, 3).toUpperCase(), "admin,disp", now)]);
+    return { k: await dDevice(env, oid, pid), rec: oid + "." + rec }; }
+  if (path === "/d/peek" || path === "/d/join") { const code = dStr(j.code, 20).toUpperCase().replace(/[^A-Z0-9]/g, ""); if (code.length < 8) return { err: "That invite code isn't complete" };
+    const iv = await DB.prepare("SELECT i.h, i.person, i.op, i.exp, p.name, p.roles, o.name AS opname FROM invites i JOIN people p ON p.id = i.person JOIN ops o ON o.id = i.op WHERE i.h = ?").bind(await dHex(code)).first();
+    if (!iv || iv.exp < now) return { err: "This invite has expired or was already used. Ask your dispatcher for a new one." };
+    if (path === "/d/peek") return { op: iv.opname, name: iv.name, roles: (iv.roles || "").split(",").filter(Boolean) };
+    await DB.prepare("DELETE FROM invites WHERE h = ?").bind(iv.h).run(); return { k: await dDevice(env, iv.op, iv.person) }; }
+  if (path === "/d/recover") { const [oid, rec] = dStr(j.code, 60).split("."); const o = oid && await DB.prepare("SELECT id, rec FROM ops WHERE id = ?").bind(oid).first();
+    if (!o || o.rec !== await dHex(oid + rec)) return { err: "That recovery code doesn't match" };
+    const a = await DB.prepare("SELECT id FROM people WHERE op = ? AND roles LIKE '%admin%' ORDER BY at LIMIT 1").bind(oid).first(); if (!a) return { err: "No admin on this operator" };
+    return { k: await dDevice(env, oid, a.id) }; }
+  // --- everything else needs a linked device ---
+  const me = await dMe(env, j.k); if (!me) return { err: "signed-out" };
+  if (path === "/d/state") return await dState(env, me);
+  if (path === "/d/signout") { await DB.prepare("DELETE FROM devs WHERE h = ?").bind(me.h).run(); return { ok: true }; }
+  if (path === "/d/sub") { const s = j.sub && okSub(j.sub) ? JSON.stringify({ endpoint: j.sub.endpoint, keys: { p256dh: j.sub.keys.p256dh, auth: j.sub.keys.auth } }) : null;
+    await DB.prepare("UPDATE devs SET sub = ? WHERE h = ?").bind(s, me.h).run(); return { ok: true, on: !!s }; }
+  if (path === "/d/seen" || path === "/d/answer") { const s = await DB.prepare("SELECT s.*, t.tn, t.legs, t.op, t.by FROM seats s JOIN trips t ON t.id = s.trip WHERE s.trip = ? AND s.person = ?").bind(dStr(j.trip, 20), me.id).all();
+    if (!s.results.length) return { err: "Not on this trip" };
+    for (const r of s.results) {
+      if (path === "/d/seen") { if (r.st === "sent") await DB.prepare("UPDATE seats SET st = 'seen', at = ? WHERE trip = ? AND seat = ?").bind(now, r.trip, r.seat).run(); continue; }
+      const a = j.a === "acc" ? "acc" : j.a === "dec" ? "dec" : null; if (!a) return { err: "Bad answer" };
+      const why = a === "dec" ? dStr(j.why, 120) : ""; await DB.prepare("UPDATE seats SET st = ?, at = ?, why = ?, chg = NULL WHERE trip = ? AND seat = ?").bind(a, now, why, r.trip, r.seat).run();
+      const hist = dJ((await DB.prepare("SELECT hist FROM trips WHERE id = ?").bind(r.trip).first()).hist, []); hist.push({ t: now, w: me.name, x: a === "acc" ? `accepted ${r.seat}` : `declined ${r.seat}${why ? ": " + why : ""}` });
+      await DB.prepare("UPDATE trips SET hist = ? WHERE id = ?").bind(JSON.stringify(hist.slice(-60)), r.trip).run();
+      if (a === "dec") { const D = (await DB.prepare("SELECT id FROM people WHERE op = ? AND roles LIKE '%disp%' AND id != ?").bind(me.op, me.id).all()).results, legs = dJ(r.legs, []);
+        const msg = { title: `${me.name} ${a === "acc" ? "accepted" : "declined"} ${r.seat} · Trip #${r.tn}`, body: `${dTripLabel(legs)}${legs[0] ? " " + dZ(legs[0].etd) : ""}${why ? ` · "${why}"` : ""}`, tag: "d-" + r.trip, url: D_URL + "?dsp=" + r.trip };
+        for (const d of D) await dQueue(env, d.id, msg).run(); } }
+    return { ok: true, state: await dState(env, me) }; }
+  // --- admin and dispatcher ---
+  const isA = dHas(me, "admin"), isD = isA || dHas(me, "disp");
+  if (path === "/d/person") { if (!isA) return { err: "Admins only" }; const p = j.p || {}, name = dStr(p.name, 40); if (!name) return { err: "Name needed" };
+    let roles = dRolesOk(p.roles); if (p.id === me.id && !roles.includes("admin")) roles.push("admin"); // can't remove your own admin
+    const ini = dStr(p.ini, 3).toUpperCase() || name.split(/\s+/).map(w => w[0]).join("").slice(0, 3).toUpperCase();
+    if (p.id) { const r = await DB.prepare("UPDATE people SET name = ?, ini = ?, roles = ? WHERE id = ? AND op = ?").bind(name, ini, roles.join(","), p.id, me.op).run(); if (!r.meta.changes) return { err: "Not found" }; }
+    else { const n = await DB.prepare("SELECT COUNT(*) AS n FROM people WHERE op = ?").bind(me.op).first(); if (n.n >= 200) return { err: "Roster is full (200)" };
+      await DB.prepare("INSERT INTO people (id, op, name, ini, roles, at) VALUES (?, ?, ?, ?, ?, ?)").bind(dId(), me.op, name, ini, roles.join(","), now).run(); }
+    return await dState(env, me); }
+  if (path === "/d/person/del") { if (!isA) return { err: "Admins only" }; if (j.id === me.id) return { err: "You can't remove yourself" };
+    await DB.batch([DB.prepare("DELETE FROM devs WHERE person = ? AND op = ?").bind(j.id, me.op), DB.prepare("DELETE FROM invites WHERE person = ? AND op = ?").bind(j.id, me.op),
+      DB.prepare("DELETE FROM outbox WHERE person = ?").bind(j.id), DB.prepare("UPDATE seats SET person = NULL, st = 'open' WHERE person = ? AND trip IN (SELECT id FROM trips WHERE op = ?)").bind(j.id, me.op),
+      DB.prepare("DELETE FROM people WHERE id = ? AND op = ?").bind(j.id, me.op)]); return await dState(env, me); }
+  if (path === "/d/invite") { if (!isA) return { err: "Admins only" }; const p = await DB.prepare("SELECT id, name FROM people WHERE id = ? AND op = ?").bind(j.id, me.op).first(); if (!p) return { err: "Not found" };
+    const st = [DB.prepare("DELETE FROM invites WHERE person = ?").bind(p.id)]; if (j.reset) st.push(DB.prepare("DELETE FROM devs WHERE person = ?").bind(p.id));
+    const code = dRand(10); st.push(DB.prepare("INSERT INTO invites (h, person, op, exp) VALUES (?, ?, ?, ?)").bind(await dHex(code), p.id, me.op, now + 7 * 864e5)); await DB.batch(st);
+    return { code, url: D_URL + "#join=" + code, name: p.name, op: me.opname, state: await dState(env, me) }; }
+  if (path === "/d/aircraft") { if (!isD) return { err: "Dispatchers only" }; const a = j.a || {}, tail = dStr(a.tail, 10).toUpperCase(), type = dStr(a.type, 30); if (!tail) return { err: "Tail number needed" };
+    const hasP = "prof" in a, pj = hasP ? dProf(a.prof) : null; if (hasP && a.prof && !pj) return { err: "That profile is too large to share" };
+    if (a.id) { if (hasP) await DB.prepare("UPDATE aircraft SET tail = ?, type = ?, prof = ?, pv = ? WHERE id = ? AND op = ?").bind(tail, type, pj, pj ? now : null, a.id, me.op).run();
+      else await DB.prepare("UPDATE aircraft SET tail = ?, type = ? WHERE id = ? AND op = ?").bind(tail, type, a.id, me.op).run(); }
+    else await DB.prepare("INSERT INTO aircraft (id, op, tail, type, at, prof, pv) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(dId(), me.op, tail, type, now, pj, pj ? now : null).run();
+    return await dState(env, me); }
+  if (path === "/d/aircraft/del") { if (!isD) return { err: "Dispatchers only" }; await DB.prepare("DELETE FROM aircraft WHERE id = ? AND op = ?").bind(j.id, me.op).run(); return await dState(env, me); }
+  if (path === "/d/trip") { if (!isD) return { err: "Dispatchers only" }; const t = j.t || {}, legs = dCleanLegs(t.legs); if (!legs.length) return { err: "Add at least one leg with airports and an ETD" };
+    const ac = { tail: dStr(t.ac && t.ac.tail, 10).toUpperCase(), type: dStr(t.ac && t.ac.type, 30) }, note = dStr(t.note, 1000), dnote = dStr(t.dnote, 1000), send = !!j.send;
+    const P = new Set((await DB.prepare("SELECT id FROM people WHERE op = ?").bind(me.op).all()).results.map(p => p.id));
+    const seats = (Array.isArray(t.seats) ? t.seats : []).filter(s => D_SEATS.includes(s.seat)).slice(0, 6).map(s => ({ seat: s.seat, person: P.has(s.person) ? s.person : null, show: Math.round(+s.show || 0) || legs[0].etd - 36e5 }));
+    const t0 = Math.min(...legs.map(l => l.etd)), t1 = Math.max(...legs.map(l => l.eta || l.etd + 3 * 36e5));
+    let old = t.id ? await DB.prepare("SELECT * FROM trips WHERE id = ? AND op = ?").bind(t.id, me.op).first() : null; if (t.id && !old) return { err: "Trip not found" };
+    const id = old ? old.id : dId(); let tn = dStr(t.tn, 12);
+    if (!tn) { const o = await DB.prepare("UPDATE ops SET n = n + 1 WHERE id = ? RETURNING n").bind(me.op).first(); tn = String(1000 + (o ? o.n : 1)); }
+    const hist = old ? dJ(old.hist, []) : [], oldT = old ? { ac: dJ(old.ac, {}), legs: dJ(old.legs, []) } : null, ch = oldT ? dChanges(oldT, { ac, legs }) : [];
+    const wasSent = old && old.st !== "draft", st = old && old.st === "cxl" ? "cxl" : send || wasSent ? "sent" : "draft";
+    hist.push({ t: now, w: me.name, x: !old ? (send ? "built and sent" : "built (draft)") : ch.length ? ch.join("; ") : send && !wasSent ? "sent to crew" : "edited" });
+    const OS = old ? (await DB.prepare("SELECT * FROM seats WHERE trip = ?").bind(id).all()).results : [], st2 = [], label = dTripLabel(legs);
+    st2.push(DB.prepare("INSERT INTO trips (id, op, tn, st, ac, legs, note, dnote, by, upd, t0, t1, hist) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET tn = excluded.tn, st = excluded.st, ac = excluded.ac, legs = excluded.legs, note = excluded.note, dnote = excluded.dnote, by = excluded.by, upd = excluded.upd, t0 = excluded.t0, t1 = excluded.t1, hist = excluded.hist")
+      .bind(id, me.op, tn, st, JSON.stringify(ac), JSON.stringify(legs), note, dnote, me.name, now, t0, t1, JSON.stringify(hist.slice(-60))));
+    st2.push(DB.prepare("DELETE FROM seats WHERE trip = ?").bind(id));
+    const live = st === "sent";
+    for (const s of seats) { const o = OS.find(x => x.seat === s.seat && x.person === s.person); let sst = o ? o.st : "new", chg = o ? o.chg : null, at = o ? o.at : now;
+      if (!s.person) sst = "open";
+      else if (live && (!o || o.st === "new" || o.st === "open")) { sst = "sent"; at = now; st2.push(dQueue(env, s.person, { title: `New trip #${tn} · you're ${s.seat}`, body: `${label} · ${dZ(legs[0].etd)}${ac.tail ? " · " + ac.tail : ""}. Tap to accept.`, tag: "d-" + id, url: D_URL + "?dsp=" + id })); }
+      else if (live && ch.length && ["acc", "seen", "sent", "chg"].includes(o.st)) { sst = o.st === "sent" ? "sent" : "chg"; chg = JSON.stringify(ch.slice(0, 6)); at = now;
+        st2.push(dQueue(env, s.person, { title: `Trip #${tn} changed`, body: `${ch.slice(0, 2).join(" · ")}. Tap to confirm.`, tag: "d-" + id, url: D_URL + "?dsp=" + id })); }
+      st2.push(DB.prepare("INSERT INTO seats (trip, seat, person, show, st, at, why, chg, rem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, s.seat, s.person, s.show, sst, at, o ? o.why : "", chg, o && o.show === s.show ? o.rem : 0)); }
+    if (live) for (const o of OS) if (o.person && !seats.some(s => s.person === o.person) && o.st !== "new") st2.push(dQueue(env, o.person, { title: `Removed from trip #${tn}`, body: `${label}. You're no longer on this trip.`, tag: "d-" + id, url: D_URL }));
+    await DB.batch(st2); return { id, tn, state: await dState(env, me) }; }
+  if (path === "/d/trip/cancel" || path === "/d/trip/del") { if (!isD) return { err: "Dispatchers only" }; const old = await DB.prepare("SELECT * FROM trips WHERE id = ? AND op = ?").bind(j.id, me.op).first(); if (!old) return { err: "Trip not found" };
+    const S = (await DB.prepare("SELECT * FROM seats WHERE trip = ?").bind(old.id).all()).results, legs = dJ(old.legs, []), st = [];
+    if (old.st !== "draft" && old.st !== "cxl") S.filter(s => s.person && s.st !== "new").forEach(s => st.push(dQueue(env, s.person, { title: `Trip #${old.tn} cancelled`, body: `${dTripLabel(legs)}${legs[0] ? " " + dZ(legs[0].etd) : ""} is cancelled.`, tag: "d-" + old.id, url: D_URL })));
+    if (path === "/d/trip/del") st.push(DB.prepare("DELETE FROM seats WHERE trip = ?").bind(old.id), DB.prepare("DELETE FROM trips WHERE id = ?").bind(old.id));
+    else { const hist = dJ(old.hist, []); hist.push({ t: now, w: me.name, x: "cancelled" }); st.push(DB.prepare("UPDATE trips SET st = 'cxl', upd = ?, hist = ?, t1 = MIN(t1, ?) WHERE id = ?").bind(now, JSON.stringify(hist), now + 864e5, old.id)); }
+    await DB.batch(st); return await dState(env, me); }
+  if (path === "/d/op") { if (!isA) return { err: "Admins only" }; const keep = Math.max(7, Math.min(90, Math.round(+j.keep || 30))), name = dStr(j.name, 60);
+    await DB.prepare("UPDATE ops SET keep = ?, name = COALESCE(NULLIF(?, ''), name) WHERE id = ?").bind(keep, name, me.op).run(); return await dState(env, me); }
+  return { err: "Not found" }; }
+// cron: send queued Dispatch alerts, remind dispatchers about seats not accepted 12 h before show, delete old trips
+async function dCron(env) { if (!env.DISPATCH) return; await dInit(env); const DB = env.DISPATCH, now = Date.now();
+  const R = (await DB.prepare("SELECT s.trip, s.seat, s.person, t.tn, t.op, t.legs, p.name FROM seats s JOIN trips t ON t.id = s.trip JOIN people p ON p.id = s.person WHERE s.st IN ('sent','seen','chg') AND s.rem = 0 AND t.st = 'sent' AND s.show < ? AND s.show > ?").bind(now + 12 * 36e5, now).all()).results;
+  for (const r of R) { const D = (await DB.prepare("SELECT id FROM people WHERE op = ? AND roles LIKE '%disp%'").bind(r.op).all()).results, legs = dJ(r.legs, []);
+    for (const d of D) await dQueue(env, d.id, { title: `No answer yet: ${r.name}, ${r.seat} · Trip #${r.tn}`, body: `${dTripLabel(legs)}${legs[0] ? " " + dZ(legs[0].etd) : ""}`, tag: "d-rem-" + r.trip, url: D_URL + "?dsp=" + r.trip }).run();
+    await DB.prepare("UPDATE seats SET rem = 1 WHERE trip = ? AND seat = ?").bind(r.trip, r.seat).run(); }
+  const Q = (await DB.prepare("SELECT o.id, o.person, o.msg, o.at FROM outbox o ORDER BY o.id LIMIT 40").all()).results;
+  for (const q of Q) { await DB.prepare("DELETE FROM outbox WHERE id = ?").bind(q.id).run(); if (q.at < now - 864e5 || !env.PUSH) continue;
+    const devs = (await DB.prepare("SELECT h, sub FROM devs WHERE person = ? AND sub IS NOT NULL").bind(q.person).all()).results, m = dJ(q.msg, null); if (!m) continue;
+    for (const d of devs) { try { const st = await pushSend(env, dJ(d.sub, null), m); if (st === 404 || st === 410) await DB.prepare("UPDATE devs SET sub = NULL WHERE h = ?").bind(d.h).run(); } catch (e) {} } }
+  if (new Date(now).getUTCMinutes() < 5) { // once an hour: delete trips past each operator's keep days, and expired invites
+    await DB.batch([DB.prepare("DELETE FROM seats WHERE trip IN (SELECT t.id FROM trips t JOIN ops o ON o.id = t.op WHERE t.t1 < ? - o.keep * 86400000)").bind(now),
+      DB.prepare("DELETE FROM trips WHERE id IN (SELECT t.id FROM trips t JOIN ops o ON o.id = t.op WHERE t.t1 < ? - o.keep * 86400000)").bind(now),
+      DB.prepare("DELETE FROM invites WHERE exp < ?").bind(now)]); } }
+
+// ---- Feature use counts (Steven 2026-12-12): anonymous counts of tile and tool opens per day, in the Dispatch D1 database (DISPATCH),
+// table use_day. No user ID, no IP address, no airport, no time of day: only the tile's short name and the date (UTC).
+//   POST /use      body {"k":["met","crc"],"v":1} (the page's sendBeacon, once per visit per tile) -> +1 per name for today; v:1 also adds one visit ("_v")
+//   GET  /popular  -> the most used names over the last 7 days as % of the top one (no raw numbers), empty below 25 opens; cached 1 hour
+//   GET  /stats?days=7  (header X-Stats-Key = the Worker secret STATS_KEY) -> every name with counts, the period before, and daily counts
+let uReady = false;
+async function uInit(env) { if (uReady) return; await env.DISPATCH.prepare("CREATE TABLE IF NOT EXISTS use_day (day TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, k)) WITHOUT ROWID").run(); uReady = true; }
+const uDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+const uSame = (a, b) => { if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
+async function useRoute(path, request, env) {
+  if (!env.DISPATCH) return { notConfigured: true };
+  await uInit(env); const DB = env.DISPATCH;
+  if (path === "/use") {
+    if (request.method !== "POST") return { err: "POST only" };
+    let b; try { b = JSON.parse((await request.text()).slice(0, 2000)); } catch (e) { return { err: "bad body" }; }
+    const K = [...new Set((Array.isArray(b && b.k) ? b.k : []).filter(k => typeof k === "string" && /^[a-z0-9]{2,8}$/.test(k)))].slice(0, 40);
+    if (b && b.v === 1) K.push("_v");
+    if (!K.length) return { ok: true, n: 0 };
+    const d = uDay(), st = DB.prepare("INSERT INTO use_day (day, k, n) VALUES (?, ?, 1) ON CONFLICT (day, k) DO UPDATE SET n = n + 1");
+    await DB.batch(K.map(k => st.bind(d, k))); return { ok: true, n: K.length };
+  }
+  if (path === "/popular") {
+    const r = await DB.prepare("SELECT k, SUM(n) AS n FROM use_day WHERE day >= ? AND k <> '_v' GROUP BY k ORDER BY n DESC LIMIT 12").bind(uDay(Date.now() - 6 * 864e5)).all();
+    const L = r.results || [], tot = L.reduce((a, x) => a + x.n, 0), top = L.length ? L[0].n : 1;
+    return { days: 7, top: tot < 25 ? [] : L.map(x => [x.k, Math.max(1, Math.round(x.n * 100 / top))]) };
+  }
+  if (path === "/stats") {
+    if (!env.STATS_KEY) return { err: "STATS_KEY is not set on the helper" };
+    if (!uSame(request.headers.get("X-Stats-Key") || "", env.STATS_KEY)) return { err: "key", denied: true };
+    const days = Math.max(0, Math.min(3650, parseInt(new URL(request.url).searchParams.get("days") || "7", 10) || 0)), now = Date.now();
+    const from = days ? uDay(now - (days - 1) * 864e5) : "0000-00-00", pfrom = days ? uDay(now - (2 * days - 1) * 864e5) : null;
+    const cur = (await DB.prepare("SELECT k, SUM(n) AS n FROM use_day WHERE day >= ? GROUP BY k").bind(from).all()).results || [];
+    const prev = pfrom ? (await DB.prepare("SELECT k, SUM(n) AS n FROM use_day WHERE day >= ? AND day < ? GROUP BY k").bind(pfrom, from).all()).results || [] : [];
+    const dfrom = days && days <= 90 ? from : uDay(now - 89 * 864e5);
+    const daily = ((await DB.prepare("SELECT day, k, n FROM use_day WHERE day >= ? ORDER BY day").bind(dfrom).all()).results || []).map(x => [x.day, x.k, x.n]);
+    const P = Object.fromEntries(prev.map(x => [x.k, x.n])), first = await DB.prepare("SELECT MIN(day) AS d FROM use_day").first();
+    return { days, from, to: uDay(now), since: first && first.d, rows: cur.map(x => ({ k: x.k, n: x.n, p: pfrom ? (P[x.k] || 0) : null })).sort((a, b) => b.n - a.n), daily };
+  }
+  return { err: "not found" };
+}
+
+// ---- Sync my devices (Steven picked L5b, 2026-12-15): sign in with an emailed 6-digit code, and My Trips, the briefing schedule,
+// saved routes, airplanes and the Watch List follow you to every device signed in with the same email. Stored in the Dispatch D1
+// database (DISPATCH), tables s_*, made automatically. Email goes out through Resend: Worker secret RESEND_KEY, plain variable SYNC_FROM
+// (for example "Airport Eval <signin@code7700.com>"). Without RESEND_KEY, /s/start answers {notConfigured:true}.
+// The stored copy is readable by whoever can open this D1 database (only the Cloudflare account owner). Codes and device keys are kept
+// only as SHA-256 hashes. Limits: a code every 45 s and 5 an hour per email, 12 an hour per IP, 90 a day in all (Resend free = 100/day),
+// 5 tries per code, 10 minutes per code, 10 devices per account.
+//   POST /s/start  {email}                      -> {ok} (emails a code)
+//   POST /s/verify {email, code, name}          -> {k, email} (k = this device's key, kept by the page)
+//   POST /s/sync   {k, since, items:[{k,v,upd,del}]} -> {rev, items:[{k,v,upd,del,by}], email}
+//   POST /s/devs   {k}                          -> {devs:[{id,name,seen,me}]}
+//   POST /s/out    {k, dev?}                    -> sign out this device, or another device by id
+//   POST /s/wipe   {k}                          -> delete the account, every device and the stored copy
+const S_SQL = [
+  "CREATE TABLE IF NOT EXISTS s_users (id TEXT PRIMARY KEY, email TEXT UNIQUE, at INTEGER, rev INTEGER NOT NULL DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS s_codes (email TEXT PRIMARY KEY, h TEXT, exp INTEGER, tries INTEGER, last INTEGER, hr INTEGER, n INTEGER)",
+  "CREATE TABLE IF NOT EXISTS s_devs (h TEXT PRIMARY KEY, uid TEXT, name TEXT, at INTEGER, seen INTEGER)",
+  "CREATE TABLE IF NOT EXISTS s_items (uid TEXT NOT NULL, k TEXT NOT NULL, v TEXT, upd INTEGER, rev INTEGER, del INTEGER, by TEXT, PRIMARY KEY (uid, k)) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS s_items_rev ON s_items (uid, rev)",
+  "CREATE TABLE IF NOT EXISTS s_rate (k TEXT PRIMARY KEY, n INTEGER, t INTEGER) WITHOUT ROWID",
+];
+let sReady = false;
+async function sInit(env) { if (sReady) return; await env.DISPATCH.batch(S_SQL.map(s => env.DISPATCH.prepare(s))); sReady = true; }
+const sEmail = s => { s = String(s || "").trim().toLowerCase(); return s.length <= 120 && /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/.test(s) ? s : ""; };
+async function sRate(DB, k, max, win) { const now = Date.now(), r = await DB.prepare("SELECT n, t FROM s_rate WHERE k = ?").bind(k).first();
+  if (r && now - r.t < win) { if (r.n >= max) return false; await DB.prepare("UPDATE s_rate SET n = n + 1 WHERE k = ?").bind(k).run(); return true; }
+  await DB.prepare("INSERT INTO s_rate (k, n, t) VALUES (?, 1, ?) ON CONFLICT (k) DO UPDATE SET n = 1, t = excluded.t").bind(k, now).run(); return true; }
+async function sMe(env, k) { if (typeof k !== "string" || k.length < 20) return null;
+  const r = await env.DISPATCH.prepare("SELECT d.h, d.uid, d.name, d.seen, u.email FROM s_devs d JOIN s_users u ON u.id = d.uid WHERE d.h = ?").bind(await dHex("s:" + k)).first();
+  if (!r) return null; if (Date.now() - (r.seen || 0) > 6e5) await env.DISPATCH.prepare("UPDATE s_devs SET seen = ? WHERE h = ?").bind(Date.now(), r.h).run(); return r; }
+async function sMail(env, to, code) {
+  const r = await fetch(env.RESEND_URL || "https://api.resend.com/emails", { method: "POST", headers: { "Authorization": "Bearer " + env.RESEND_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: env.SYNC_FROM || "Airport Eval <onboarding@resend.dev>", to: [to], subject: `${code} is your Airport Eval code`,
+      text: `Your Airport Eval sign-in code is ${code}\n\nType it on the device you're signing in on. It works once and expires in 10 minutes.\n\nDidn't ask for it? Ignore this email: nobody can sign in without the code.\n\nAirport Eval · https://code450com.github.io/airport-eval/`,
+      html: `<div style="font:16px/1.5 -apple-system,Segoe UI,sans-serif;color:#1d2a36;max-width:460px"><p>Your Airport Eval sign-in code:</p><p style="font:800 32px/1 ui-monospace,Menlo,monospace;letter-spacing:.18em;color:#14324f;margin:16px 0">${code}</p><p>Type it on the device you're signing in on. It works once and expires in 10 minutes.</p><p style="color:#5b6876;font-size:14px">Didn't ask for it? Ignore this email: nobody can sign in without the code.</p><p style="color:#5b6876;font-size:13px">Airport Eval · <a href="https://code450com.github.io/airport-eval/" style="color:#1f5fa8">code450com.github.io/airport-eval</a></p></div>` }) });
+  if (!r.ok) { let t = ""; try { t = (await r.text()).slice(0, 200); } catch (e) {} throw new Error("mail " + r.status + " " + t); } }
+async function sRoute(path, request, env) {
+  if (!env.DISPATCH) return { notConfigured: true };
+  if (request.method !== "POST") return { err: "POST only" };
+  let j; try { j = JSON.parse((await request.text()).slice(0, 2e6)); } catch (e) { return { err: "Bad request" }; }
+  await sInit(env); const DB = env.DISPATCH, now = Date.now();
+  if (path === "/s/start") { if (!env.RESEND_KEY) return { notConfigured: true };
+    const em = sEmail(j.email); if (!em) return { err: "That email address doesn't look complete." };
+    const c = await DB.prepare("SELECT * FROM s_codes WHERE email = ?").bind(em).first();
+    if (c && now - (c.last || 0) < 45e3) return { err: "A code was just sent. Check your email, or try again in a minute." };
+    const hrN = c && now - (c.hr || 0) < 36e5 ? (c.n || 0) : 0; if (hrN >= 5) return { err: "Too many codes for this email in the last hour. Try again later." };
+    const ip = request.headers.get("CF-Connecting-IP") || "?";
+    if (!(await sRate(DB, "ip:" + ip, 12, 36e5))) return { err: "Too many sign-in emails from here in the last hour. Try again later." };
+    if (!(await sRate(DB, "day", 90, 864e5))) return { err: "The sign-in email limit for today is used up. Try again tomorrow." };
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0");
+    await DB.prepare("INSERT INTO s_codes (email, h, exp, tries, last, hr, n) VALUES (?, ?, ?, 0, ?, ?, ?) ON CONFLICT (email) DO UPDATE SET h = excluded.h, exp = excluded.exp, tries = 0, last = excluded.last, hr = excluded.hr, n = excluded.n")
+      .bind(em, await dHex(em + ":" + code), now + 6e5, now, hrN ? c.hr : now, hrN + 1).run();
+    try { await sMail(env, em, code); } catch (e) { return { err: "The email couldn't be sent. Try again in a minute.", why: String(e.message || e) }; }
+    return { ok: true }; }
+  if (path === "/s/verify") { const em = sEmail(j.email), code = String(j.code || "").replace(/\D/g, ""); if (!em || code.length !== 6) return { err: "Type the 6-digit code from the email." };
+    const c = await DB.prepare("SELECT * FROM s_codes WHERE email = ?").bind(em).first();
+    if (!c || !c.h || c.exp < now || c.tries >= 5) return { err: "That code has expired. Tap Send a new code." };
+    if (!uSame(await dHex(em + ":" + code), c.h)) { await DB.prepare("UPDATE s_codes SET tries = tries + 1 WHERE email = ?").bind(em).run(); return { err: c.tries >= 4 ? "Too many wrong tries. Tap Send a new code." : "That code isn't right. Check the newest email." }; }
+    await DB.prepare("UPDATE s_codes SET h = NULL WHERE email = ?").bind(em).run();
+    let u = await DB.prepare("SELECT id FROM s_users WHERE email = ?").bind(em).first();
+    if (!u) { u = { id: dId() }; await DB.prepare("INSERT INTO s_users (id, email, at, rev) VALUES (?, ?, ?, 0)").bind(u.id, em, now).run(); }
+    const k = dRand(40, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
+    await DB.prepare("INSERT INTO s_devs (h, uid, name, at, seen) VALUES (?, ?, ?, ?, ?)").bind(await dHex("s:" + k), u.id, dStr(j.name, 30) || "Device", now, now).run();
+    const old = (await DB.prepare("SELECT h FROM s_devs WHERE uid = ? ORDER BY seen DESC LIMIT -1 OFFSET 10").bind(u.id).all()).results || [];
+    for (const r of old) await DB.prepare("DELETE FROM s_devs WHERE h = ?").bind(r.h).run();
+    return { k, email: em }; }
+  const me = await sMe(env, j.k); if (!me) return { err: "signed out", out: true };
+  if (path === "/s/sync") { const since = Math.max(0, +j.since || 0), IN = (Array.isArray(j.items) ? j.items : []).slice(0, 300)
+      .filter(x => x && typeof x.k === "string" && /^[a-z]{1,8}(:[^\u0000-\u001f]{1,120})?$/.test(x.k) && (x.del || (typeof x.v === "string" && x.v.length <= 200000)));
+    const lose = [];
+    if (IN.length) { const have = {};
+      for (let i = 0; i < IN.length; i += 90) { const part = IN.slice(i, i + 90), R = (await DB.prepare(`SELECT k, upd FROM s_items WHERE uid = ? AND k IN (${part.map(() => "?").join(",")})`).bind(me.uid, ...part.map(x => x.k)).all()).results || []; R.forEach(r => have[r.k] = r.upd); }
+      const win = IN.filter(x => !(x.k in have) || (+x.upd || 0) >= have[x.k]); IN.filter(x => !win.includes(x)).forEach(x => lose.push(x.k));
+      if (win.length) { const top = (await DB.prepare("UPDATE s_users SET rev = rev + ? WHERE id = ? RETURNING rev").bind(win.length, me.uid).first()).rev; let r0 = top - win.length;
+        const st = DB.prepare("INSERT INTO s_items (uid, k, v, upd, rev, del, by) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (uid, k) DO UPDATE SET v = excluded.v, upd = excluded.upd, rev = excluded.rev, del = excluded.del, by = excluded.by");
+        const B = win.map(x => st.bind(me.uid, x.k, x.del ? null : x.v, Math.round(+x.upd || now), ++r0, x.del ? 1 : 0, me.name));
+        for (let i = 0; i < B.length; i += 50) await DB.batch(B.slice(i, i + 50)); } }
+    const u = await DB.prepare("SELECT rev FROM s_users WHERE id = ?").bind(me.uid).first();
+    let R = (await DB.prepare("SELECT k, v, upd, rev, del, by FROM s_items WHERE uid = ? AND rev > ? ORDER BY rev LIMIT 400").bind(me.uid, since).all()).results || [];
+    const more = R.length === 400, rev = more ? R[R.length - 1].rev : u.rev;
+    if (lose.length) { const seen = new Set(R.map(r => r.k)), L2 = lose.filter(k => !seen.has(k));
+      for (let i = 0; i < L2.length; i += 90) { const part = L2.slice(i, i + 90); R = R.concat((await DB.prepare(`SELECT k, v, upd, rev, del, by FROM s_items WHERE uid = ? AND k IN (${part.map(() => "?").join(",")})`).bind(me.uid, ...part).all()).results || []); } }
+    return { rev, more, email: me.email, me: me.name, items: R.map(r => ({ k: r.k, v: r.del ? undefined : r.v, upd: r.upd, del: r.del ? 1 : 0, by: r.by || "" })) }; }
+  if (path === "/s/devs") { const R = (await DB.prepare("SELECT h, name, seen, at FROM s_devs WHERE uid = ? ORDER BY seen DESC").bind(me.uid).all()).results || [];
+    return { email: me.email, devs: R.map(r => ({ id: r.h.slice(0, 12), name: r.name, seen: r.seen, me: r.h === me.h })) }; }
+  if (path === "/s/out") { const d = dStr(j.dev, 12);
+    if (d) { if (d.length < 12) return { err: "Bad device" }; await DB.prepare("DELETE FROM s_devs WHERE uid = ? AND substr(h, 1, 12) = ?").bind(me.uid, d).run(); }
+    else await DB.prepare("DELETE FROM s_devs WHERE h = ?").bind(me.h).run();
+    return { ok: true }; }
+  if (path === "/s/wipe") { await DB.batch([DB.prepare("DELETE FROM s_items WHERE uid = ?").bind(me.uid), DB.prepare("DELETE FROM s_devs WHERE uid = ?").bind(me.uid),
+      DB.prepare("DELETE FROM s_codes WHERE email = ?").bind(me.email), DB.prepare("DELETE FROM s_users WHERE id = ?").bind(me.uid)]); return { ok: true }; }
+  return { err: "not found" }; }
+// hourly tidy: spent codes, old rate rows, deletions older than 90 days, devices unused for a year
+async function sCron(env) { if (!env.DISPATCH || new Date().getUTCMinutes() >= 5) return; await sInit(env); const DB = env.DISPATCH, now = Date.now();
+  await DB.batch([DB.prepare("DELETE FROM s_codes WHERE exp < ? AND last < ?").bind(now, now - 36e5), DB.prepare("DELETE FROM s_rate WHERE t < ?").bind(now - 864e5),
+    DB.prepare("DELETE FROM s_items WHERE del = 1 AND upd < ?").bind(now - 90 * 864e5), DB.prepare("DELETE FROM s_devs WHERE seen < ?").bind(now - 365 * 864e5)]); }
+
+export default {
+  // cron trigger (every 3 minutes, store mode only): pull the NOTAM changes into the database
+  // briefing alerts (any cron schedule; needs PUSH): send the alerts that came due
+  async scheduled(event, env, ctx) {
+    if (env.PUSH) ctx.waitUntil(pushCron(env).catch(() => {}));
+    if (env.DISPATCH) ctx.waitUntil(dCron(env).catch(() => {}));
+    if (env.DISPATCH) ctx.waitUntil(sCron(env).catch(() => {}));
+    if (!env.DB || !env.FAA_CLIENT_ID || !env.FAA_CLIENT_SECRET) return;
+    try { await nmsDelta(env); }
+    catch (e) { try { await env.DB.batch([metaSet(env, "delta_err", String(e.message || e) + " " + new Date().toISOString())]); } catch (e2) {} throw e; }
+  },
+  async fetch(request, env, ctx) {
+    const cache_om = () => caches.default;
+    const origin = request.headers.get("Origin") || "";
+    const allow = ALLOWED_ORIGINS.includes(origin);
+    const cors = {
+      "Access-Control-Allow-Origin": allow ? origin : ALLOWED_ORIGINS[0],
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "X-FA-Key, X-Stats-Key, Content-Type",
+      "Vary": "Origin",
+    };
+    if (request.method === "OPTIONS") return new Response(null, { status: allow ? 204 : 403, headers: cors });
+    if (!allow) return new Response("Not allowed from this site", { status: 403, headers: cors });
+    const u = new URL(request.url);
+    if (u.pathname.startsWith("/d/")) { let b; try { b = await dRoute(u.pathname, request, env); } catch (e) { b = { err: String(e.message || e) }; }
+      return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
+    if (u.pathname.startsWith("/s/")) { let b; try { b = await sRoute(u.pathname, request, env); } catch (e) { b = { err: "The helper had a problem. Try again." , why: String(e.message || e) }; }
+      return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
+    if (u.pathname.startsWith("/push/")) { let b; try { b = await pushRoute(u.pathname, request, env); } catch (e) { b = { err: String(e.message || e) }; }
+      return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
+    if (u.pathname === "/use" || u.pathname === "/popular" || u.pathname === "/stats") {
+      const pc = u.pathname === "/popular" && request.method === "GET", key = new Request("https://use-cache.invalid/popular");
+      if (pc) { const hit = await caches.default.match(key); if (hit) { const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o; } }
+      let b; try { b = await useRoute(u.pathname, request, env); } catch (e) { b = { err: String(e.message || e) }; }
+      const res = new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": pc && !b.err ? "public, max-age=3600" : "no-store" } });
+      if (pc && !b.err && !b.notConfigured) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } })));
+      return res;
+    }
+    if (request.method !== "GET") return new Response("Only GET", { status: 405, headers: cors });
+
+    // Open-Meteo forecast relay with a shared 20-minute cache (Steven 2026-12-15): the route winds, upper air and cloud calls
+    // ask for 12 points at once, which Open-Meteo counts as 12+ calls each; many visitors and refreshes share one answer here.
+    if (u.pathname === "/om") {
+      const q = u.searchParams.get("q") || "";
+      if (!q || q.length > 4000 || !/^[A-Za-z0-9_.,&=%:-]+$/.test(q) || !/(^|&)latitude=/.test(q)) return new Response('{"err":"bad query"}', { status: 400, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      const up = "https://api.open-meteo.com/v1/forecast?" + q, key = new Request("https://om-cache.invalid/v1/forecast?" + q);
+      let res = await cache_om().match(key), hit = !!res;
+      if (!res) {
+        let r; try { r = await fetch(up, { headers: { "User-Agent": "airport-eval-helper" } }); } catch (e) { return new Response('{"err":"Open-Meteo didn\'t answer"}', { status: 502, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
+        if (!r.ok) return new Response(await r.text(), { status: r.status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+        res = new Response(await r.text(), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=1200" } });
+        ctx.waitUntil(cache_om().put(key, res.clone()));
+      }
+      const out = new Response(res.body, res);
+      Object.entries(cors).forEach(([k, v]) => out.headers.set(k, v)); out.headers.set("X-OM-Cache", hit ? "hit" : "miss");
+      return out;
+    }
+
+    // Snow depth now at a point (Steven 2026-12-16, blended snow forecast): NOAA NOHRSC snow analysis (1 km, lower 48, ~4 updates a day).
+    // Answers { in, at, unit, raw }; "in" is null when the map service's legend doesn't say the units, so the page falls back to METAR / Open-Meteo.
+    if (u.pathname === "/snow") {
+      const la = +u.searchParams.get("lat"), lo = +u.searchParams.get("lon"), J = (b, ttl) => new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } });
+      if (!(la > 18 && la < 60 && lo > -170 && lo < -50)) return J({ in: null, err: "outside the NOAA snow analysis" }, 86400);
+      const key = new Request(`https://snow-cache.invalid/${la.toFixed(2)}/${lo.toFixed(2)}`); let hit = await caches.default.match(key);
+      if (hit) { const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o; }
+      let body; try { body = await snowDepth(la, lo); } catch (e) { body = { in: null, err: String(e.message || e) }; }
+      const res = new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${body.in == null ? 900 : 3 * 3600}` } });
+      ctx.waitUntil(caches.default.put(key, res.clone())); const o = new Response(res.body, res); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o;
+    }
+
+    // Severe storms, live (Steven 2026-12-16, blended storm forecast): tornado/severe thunderstorm watches in force (NWS GIS, county areas),
+    // SPC mesoscale discussions with the chance of a watch, and SPC storm reports since 12Z. The hourly layers job (storms.json) has the
+    // same plus the SPC outlooks and MRMS; this is the fresher copy. Shared 5-minute cache.
+    if (u.pathname === "/storm") {
+      const key = new Request("https://storm-cache.invalid/v1"); let hit = await caches.default.match(key);
+      if (!hit) { let body; try { body = await stormLive(); } catch (e) { body = { err: String(e.message || e) }; }
+        hit = new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${body.err ? 120 : 300}` } }); ctx.waitUntil(caches.default.put(key, hit.clone())); }
+      const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o;
+    }
+
+    const route = ROUTES[u.pathname];
+    const target = route ? route(u.searchParams, env || {}) : null;
+    if (!target) return new Response("Not found", { status: 404, headers: cors });
+    if (target.notConfigured) return new Response('{"notConfigured":true}', { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "public, max-age=300" } });
+
+    if (target.fa) {
+      const key = request.headers.get("X-FA-Key") || "";
+      if (!/^[A-Za-z0-9]{10,100}$/.test(key)) return new Response('{"err":"No FlightAware key sent"}', { status: 400, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      let body; try { body = await faRelay(key, target); } catch (e) { body = { err: "FlightAware didn't answer" }; }
+      return new Response(JSON.stringify(body), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
+    // Shared cache, so many visitors make one upstream request every few minutes.
+    const cache = caches.default;
+    if (target.gg) {
+      const key = new Request(`https://gg-cache.invalid/${target.dep}/${target.cs}`);
+      let res = await cache.match(key);
+      if (!res) {
+        let body;
+        try { body = JSON.stringify(await gateGuess(env, target.dep, target.cs)); }
+        catch (e) { return new Response(JSON.stringify({ err: String(e.message || e) }), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "public, max-age=900" } }); }
+        res = new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${target.ttl}` } });
+        ctx.waitUntil(cache.put(key, res.clone()));
+      }
+      const out = new Response(res.body, res);
+      Object.entries(cors).forEach(([k, v]) => out.headers.set(k, v));
+      return out;
+    }
+    if (target.flown) {
+      const key = new Request(`https://flown-cache.invalid/${target.dep}/${target.arr}`);
+      let res = await cache.match(key);
+      if (!res) {
+        let body;
+        try { body = JSON.stringify(await flown(env, target.dep, target.arr)); }
+        catch (e) { return new Response(JSON.stringify({ err: String(e.message || e), acct: !!env.OPENSKY_CLIENT_ID }), { status: 200, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "public, max-age=900" } }); }
+        res = new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${target.ttl}` } });
+        ctx.waitUntil(cache.put(key, res.clone()));
+      }
+      const out = new Response(res.body, res);
+      Object.entries(cors).forEach(([k, v]) => out.headers.set(k, v));
+      return out;
+    }
+    if (target.nms) {
+      // cached per airport for 10 minutes, so each airport is asked for at most once per 10 minutes per data center
+      const key = new Request(`https://nms-cache.invalid/notam/${target.id}?h=${encodeURIComponent(nmsHost(env))}&s=${env.DB ? 1 : 0}`);
+      let res = await cache.match(key);
+      if (!res) {
+        let body;
+        try { body = env.DB ? await storeNotams(env, target.id) : JSON.stringify(await nmsNotams(env, target.id)); }
+        catch (e) { return new Response(`NOTAM service: ${String(e.message || e)}`, { status: 502, headers: cors }); }
+        res = new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${env.DB ? 60 : target.ttl}` } });
+        ctx.waitUntil(cache.put(key, res.clone()));
+      }
+      const out = new Response(res.body, res);
+      Object.entries(cors).forEach(([k, v]) => out.headers.set(k, v));
+      return out;
+    }
+    const key = new Request(target.url);
+    let res = await cache.match(key);
+    // ?fresh=1 (the page's Refresh METAR & ATIS button, 2026-12-11): skip the shared copy if it is more than 20 s old, so one tap gets the newest report
+    // without letting repeated taps hammer the upstream. Old copies saved before this change have no X-Got, so they count as old.
+    if (res && u.searchParams.get("fresh") === "1" && Date.now() - (+res.headers.get("X-Got") || 0) > 20000) res = null;
+    if (!res) {
+      const up = await fetch(target.url, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)", "Accept": target.accept || "application/json", ...(target.headers || {}) } });
+      if (!up.ok) return new Response(`Upstream ${up.status}`, { status: 502, headers: cors });
+      res = new Response(await up.arrayBuffer(), { headers: { "Content-Type": target.type || "application/json", "Cache-Control": `public, max-age=${target.ttl}`, "X-Got": String(Date.now()) } });
+      ctx.waitUntil(cache.put(key, res.clone()));
+    }
+    const out = new Response(res.body, res);
+    Object.entries(cors).forEach(([k, v]) => out.headers.set(k, v));
+    return out;
+  },
+};
