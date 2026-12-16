@@ -1198,9 +1198,9 @@ const flowKeep = a => { const o = { a: a.airportId, n: a.airportLongName || "", 
   if (a.airportConfig) o.cfg = { ar: a.airportConfig.arrivalRunwayConfig || "", dr: a.airportConfig.departureRunwayConfig || "", aar: a.airportConfig.arrivalRate || null };
   return o; };
 // "ATCSCC ADVZY 092 DCC 12/16/2026 FCA RQD / NAME: FCA006:LAKE_ERIE_WEST_PARTIAL / CONSTRAINED AREA: CZY / VALID: FCA ENTRY TIME FROM 161900 TO 170400"
-function flowRr(html) { const t = String(html || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|tr|td|div)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/[ \t]+/g, " ");
-  const out = []; const re = /ATCSCC ADVZY (\d+) (\S+) (\d{2}\/\d{2}\/\d{4}) ([^\n]*?)\s*\n\s*NAME:\s*([^\n]+?)\s*\n\s*CONSTRAINED AREA:\s*([^\n]+?)\s*\n\s*VALID:\s*([^\n]+)/g; let m;
-  while ((m = re.exec(t)) && out.length < 80) { const v = m[7].match(/(\d{6})\s+TO\s+(\d{6})/); out.push({ n: +m[1], fac: m[2], d: m[3], k: m[4].trim(), nm: m[5].trim(), ar: m[6].trim(), v: m[7].trim(), t0: v ? v[1] : "", t1: v ? v[2] : "" }); }
+function flowRr(html) { const t = String(html || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ");
+  const out = []; const re = /ATCSCC ADVZY (\d+) (\S+) (\d{2}\/\d{2}\/\d{4}) (.*?) NAME: ?(\S+) CONSTRAINED AREA: ?(\S+) VALID: ?(.*?)(?= Show Advisory| ATCSCC ADVZY|$)/g; let m;
+  while ((m = re.exec(t)) && out.length < 80) { const v = m[7].match(/(\d{6})\s+TO\s+(\d{6})/); out.push({ n: +m[1], fac: m[2], d: m[3], k: m[4].trim(), nm: m[5].trim(), ar: m[6].trim(), v: m[7].trim().slice(0, 120), t0: v ? v[1] : "", t1: v ? v[2] : "" }); }
   return out; }
 async function flowAll() { const [ev, plan, enr, rr] = await Promise.allSettled([flowJ("https://nasstatus.faa.gov/api/airport-events"), flowJ("https://nasstatus.faa.gov/api/operations-plan"), flowJ("https://nasstatus.faa.gov/api/enroute-events"),
     fetch("https://www.fly.faa.gov/current_reroutes/index", { headers: { "User-Agent": FLOW_UA["User-Agent"], "Accept": "text/html" } }).then(r => r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status)))]);
