@@ -456,13 +456,13 @@ async function swxCheck(S, now) { const { J, T } = await swxData(); if (!J) retu
 // Once an hour per phone: Open-Meteo hourly forecast for all its Watch List airports in one request (+ NWS alerts per U.S. airport),
 // judged with the same rules as the page's Watch List (its outside-the-U.S. path), next 72 hours. One alert when a trigger first trips;
 // it can alert again only after that trigger has been gone for two checks in a row.
-const WLX_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1 };
+const WLX_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1, ash: 1, smk: 1, brd: 1 };
 // Alert replies (Steven 2026-12-12, plain wording T3). Same table as index.html WL_RP: [label, ends early if it gets worse, longest quiet in hours].
 // A reply keeps that trigger at that airport quiet until it clears (gone two checks in a row), until the time cap (then one "still on" alert),
 // or, for the "if worse" ones, until it gets worse (gusts +10 kt, snow total doubles and +1 in., storms/hail/freezing rain appear, low 5°C colder).
 // S.ack = { airport: { trigger: { r, at, u, b } } }; r "" = undone or ended (kept 3 days so an older copy from the page can't bring it back).
 const WLX_RP = { hgd: ["Hangared", 0, 72], tie: ["Tied down", 1, 72], cov: ["Covers installed", 1, 72], pur: ["Water purged", 0, 72], heat: ["Heat on", 1, 72], dei: ["Deice ordered", 0, 72], mon: ["Continue monitoring", 1, 12] };
-const WLX_BTN = { hg: ["hgd", "mon"], pu: ["pur", "mon"], fr: ["cov", "mon"], de: ["dei", "mon"], sn: ["cov", "mon"], gp: ["mon"] };
+const WLX_BTN = { hg: ["hgd", "mon"], pu: ["pur", "mon"], fr: ["cov", "mon"], de: ["dei", "mon"], sn: ["cov", "mon"], gp: ["mon"], as: ["mon"], sm: ["mon"], bd: ["mon"] };
 const cleanAck = A => { const out = {}; if (!A || typeof A !== "object") return out;
   Object.keys(A).slice(0, 30).forEach(l => { const M = A[l]; if (!M || typeof M !== "object") return; const o = {};
     Object.keys(M).slice(0, 10).forEach(k => { const x = M[k]; if (!x || !isFinite(+x.at)) return; const r = String(x.r || ""); o[String(k).slice(0, 60)] = { r: WLX_RP[r] ? r : "", at: +x.at }; });
@@ -523,6 +523,25 @@ function wlxGpK(G, t, la, lo) { if (!G) return null; const r = Math.PI / 180, nm
   if (G.M) { const d = G.d, i0 = Math.floor(la / d), j0 = Math.floor(lo / d); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const c = G.M.get(i + "," + j); if (!c || c[2] < 5 || c[3] / c[2] < .1) continue;
       let k = 0; for (let b = 0; b < 7; b++) if (c[5] & (1 << b)) k++; if (k >= 3 && nm([la, lo], [(i + .5) * d, (j + .5) * d]) <= 30) return `${Math.round(c[3] / c[2] * 100)}% of airplanes lost GPS nearby yesterday, ${k} of the last 7 days`; } }
   return null; }
+// ASH, SMOKE, BIRDS (2026-12-16, same rules as the page): ash.json + smoke.json from the layers job, bird NOTAMs from the NOTAM store
+const WLX_HZ = { at: 0, j: null };
+async function wlxHz() { if (Date.now() - WLX_HZ.at < 15 * 6e4) return WLX_HZ.j; WLX_HZ.at = Date.now(); const out = { C: [], S: null };
+  const get = f => fetch("https://code450com.github.io/airport-eval-layers/" + f, { cf: { cacheTtl: 900 } }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const [A, S] = await Promise.all([get("ash.json"), get("smoke.json")]);
+  ((A && A.adv) || []).filter(a => !/STATUS:\s*(TEST|EXER)/i.test(a.raw || "")).forEach(a => (a.cl || []).forEach(c => { if (c.r && c.r.length >= 3) out.C.push({ v: a.volc, t: Date.parse(c.t) || 0, b: +c.b || 0, tp: +c.tp || 60000, r: c.r }); }));
+  if (S && S.g && S.hrrr) out.S = { g: S.g, H: (S.hrrr.hrs || []).map(h => ({ t: Date.parse(h.t), m: new Map((h.c || []).map(x => [x[0], x[1]])) })) };
+  WLX_HZ.j = out; return out; }
+const wlxPipLL = (r, la, lo) => { let inn = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [ya, xa] = r[i], [yb, xb] = r[j]; if ((ya > la) !== (yb > la) && lo < (xb - xa) * (la - ya) / (yb - ya) + xa) inn = !inn; } return inn; };
+const wlxFl = ft => ft <= 0 ? "SFC" : "FL" + String(Math.round(ft / 100)).padStart(3, "0");
+function wlxAsK(Z, t, la, lo) { if (!Z || !Z.C.length) return null; let best = null; Z.C.forEach(c => { const d = Math.abs(c.t - t); if (d <= 3.5 * 36e5 && c.b <= 10000 && wlxPipLL(c.r, la, lo) && (!best || d < best.d)) best = { c, d }; });
+  if (!best) return null; const c = best.c, v = String(c.v || "").toLowerCase().replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase()); return `ash ${wlxFl(c.b)}-${c.tp >= 60000 ? "top" : c.b > 0 ? wlxFl(c.tp).replace("FL", "") : wlxFl(c.tp)} over the field${v ? " from " + v : ""}`; }
+function wlxSmK(Z, t, la, lo) { const S = Z && Z.S; if (!S || la >= 52 || lo >= -62) return null; let b = null; S.H.forEach(h => { if (Math.abs(h.t - t) <= 2 * 36e5 && (!b || Math.abs(h.t - t) < Math.abs(b.t - t))) b = h; }); if (!b) return null;
+  const g = S.g, r = Math.round((la - g.la0) / g.d), q = Math.round((lo - g.lo0) / g.d); if (r < 0 || q < 0 || r >= g.nr || q >= g.nc) return null; const s = b.m.get(r * g.nc + q) || 0; if (s < 35) return null;
+  const lo2 = Math.min(10, 3912 / (5 * s + 30) / 1.609), hi = Math.min(10, 3912 / (3 * s + 30) / 1.609); return lo2 <= 3 ? { lo: lo2, hi } : null; }
+const wlxSmV = v => v >= 10 ? "10+" : v >= 3 ? String(Math.round(v)) : v >= 1 ? String(Math.round(v * 2) / 2) : v >= .5 ? "1/2" : "1/4";
+async function wlxBirds(env, lid) { if (!env.DB) return null; try { const ids = [lid]; if (lid.length === 4 && lid[0] === "K") ids.push(lid.slice(1)); else if (lid.length === 3) ids.push("K" + lid); const now = new Date().toISOString();
+    const q = await env.DB.prepare(`SELECT j FROM notams WHERE ap IN (${ids.map(() => "?").join(",")}) AND (eff_end = '' OR eff_end > ?) AND (cxl = '' OR cxl > ?) AND (UPPER(j) LIKE '%BIRD%' OR UPPER(j) LIKE '%WILDLIFE%') LIMIT 5`).bind(...ids, now, now).all();
+    for (const x of q.results || []) { let n; try { n = JSON.parse(x.j); n = n.notam || n; } catch (e) { continue; } const t = String(n.text || n.icaoMessage || "").replace(/\s+/g, " "); if (/\b(BIRDS?|WILDLIFE)\b/i.test(t)) return t.slice(0, 120); } } catch (e) {} return null; }
 const NOHRSC = "https://mapservices.weather.noaa.gov/raster/rest/services/snow/NOHRSC_Snow_Analysis/MapServer", SNW_UA = { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)" };
 const SNW_LEG = { at: 0, unit: null };
 async function snowUnit() { if (Date.now() - SNW_LEG.at < 864e5 && SNW_LEG.at) return SNW_LEG.unit; SNW_LEG.at = Date.now();
@@ -547,6 +566,8 @@ function wlxJudge(H, S) {
     const gm = Math.max(0, ...hs.map(h => Math.max(h.g || 0, h.w || 0))); if (gm >= S.gust) why.push(`gusts to ${Math.round(gm)} kt`); if (hs.some(h => h.fz)) why.push("freezing rain or drizzle"); if (snowHg && hs.some(h => h.sny || (snAny && h.sn > 0))) why.push(snowTot >= .1 ? `snow ${snowTot.toFixed(1)} in.` : "snow");
     A.hg = { t: "HANGAR", why: why.join(", "), at: h0.t, v: { g: Math.round(gm), sn: Math.round(snowTot * 10) / 10, ts: hs.some(h => h.ts) ? 1 : 0, hl: Math.max(0, ...hs.map(h => h.hail || 0)), fz: hs.some(h => h.fz) ? 1 : 0 } }; }
   if (S.gps) { const g0 = first(h => h.gp); if (g0) A.gp = { t: "GPS", why: g0.gp, at: g0.t }; }
+  if (S.ash) { const a0 = first(h => h.ash); if (a0) A.as = { t: "ASH", why: a0.ash, at: a0.t }; }
+  if (S.smk) { const s0 = first(h => h.smk); if (s0) { const hs = H.filter(h => h.smk), lo = Math.min(...hs.map(h => h.smk.lo)), hi = Math.max(...hs.map(h => h.smk.hi)); A.sm = { t: "SMOKE", why: `smoke, visibility about ${wlxSmV(lo)}${wlxSmV(lo) === wlxSmV(hi) ? "" : "-" + wlxSmV(hi)} SM`, at: s0.t }; } }
   const p0 = first(h => h.pu); if (p0) { const lo = H.reduce((m, h) => h.T != null && (m == null || h.T < m.T) ? h : m, null); A.pu = { t: "PURGE WATER", why: `low ${Math.round(lo.T)}°C (${Math.round(lo.T * 9 / 5 + 32)}°F)`, at: p0.t, v: { lo: Math.round(lo.T) } }; }
   const f0 = first(h => h.fr); if (f0) A.fr = { t: "FROST", why: "frost likely", at: f0.t };
   const d0 = first(h => h.de); if (d0) { const ds = H.filter(h => h.de); A.de = { t: "DEICE", why: d0.fz ? "freezing rain" : d0.sny ? "snow near freezing" : "freezing fog", at: d0.t, v: { sn: Math.round(snowTot * 10) / 10, fz: ds.some(h => h.fz) ? 1 : 0 } }; }
@@ -561,12 +582,14 @@ async function wlxCheck(env, S, budget) { // returns alerts to send; updates S.w
   const r = await fetch(u, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)" } }); if (!r.ok) throw new Error("Open-Meteo " + r.status);
   let J = await r.json(); if (!Array.isArray(J)) J = [J]; const now = Date.now(), t0 = Math.floor(now / 36e5) * 36e5;
   const ALs = await Promise.all(L.map(a => !W.s.alerts || !a.us ? null : fetch(`https://api.weather.gov/alerts/active?point=${a.lat.toFixed(4)},${a.lon.toFixed(4)}`, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)", Accept: "application/geo+json" } }).then(x => x.ok ? x.json() : null).catch(() => null)));
-  S.wls = S.wls || {}; const TRO = await wlxTrop(), STO = await wlxStorm(), GPO = W.s.gps ? await wlxGps(env) : null;
+  S.wls = S.wls || {}; const TRO = await wlxTrop(), STO = await wlxStorm(), GPO = W.s.gps ? await wlxGps(env) : null, HZO = W.s.ash || W.s.smk ? await wlxHz() : null;
+  const BRD = W.s.brd ? await Promise.all(L.map(a => a.us && !a.a ? wlxBirds(env, a.l.split("@")[0]) : null)) : [];
   L.forEach((a, i) => { const j = J[i]; if (!j || !j.hourly) return; const Hh = j.hourly, off = j.utc_offset_seconds || 0, H = [];
     // a parked stop (T2): only the hours the airplane is there; otherwise the next 72 h
     const w0 = Math.max(t0, a.a ? Math.floor(a.a / 36e5) * 36e5 : 0), w1 = Math.min(t0 + 72 * 36e5, a.b || 9e15);
     Hh.time.forEach((ts, k) => { const t = ts * 1000; if (t < w0 || t >= w1) return; H.push({ t, T: Hh.temperature_2m[k], Td: Hh.dew_point_2m[k], cc: Hh.cloud_cover[k], w: Hh.wind_speed_10m[k], g: Hh.wind_gusts_10m[k], wc: Hh.weather_code[k], sn: Hh.snowfall[k] || 0 }); });
-    if (!H.length) return; if (TRO) H.forEach(h => { const k = wlxTrK(TRO, h.t, a.lat, a.lon); if (k) { h.trk = k.k; h.trn = k.n; } }); if (STO) H.forEach(h => { const k = wlxStK(STO, h.t, a.lat, a.lon); if (k) h.svr = k; }); if (GPO) H.forEach(h => { const k = wlxGpK(GPO, h.t, a.lat, a.lon); if (k) h.gp = k; }); const A = wlxJudge(H, W.s), end = t0 + 72 * 36e5;
+    if (!H.length) return; if (TRO) H.forEach(h => { const k = wlxTrK(TRO, h.t, a.lat, a.lon); if (k) { h.trk = k.k; h.trn = k.n; } }); if (STO) H.forEach(h => { const k = wlxStK(STO, h.t, a.lat, a.lon); if (k) h.svr = k; }); if (GPO) H.forEach(h => { const k = wlxGpK(GPO, h.t, a.lat, a.lon); if (k) h.gp = k; }); if (HZO) H.forEach(h => { if (W.s.ash && h.t < now + 24 * 36e5) { const k = wlxAsK(HZO, h.t, a.lat, a.lon); if (k) h.ash = k; } if (W.s.smk) { const k = wlxSmK(HZO, h.t, a.lat, a.lon); if (k) h.smk = k; } });
+    const A = wlxJudge(H, W.s), end = t0 + 72 * 36e5; if (BRD[i]) A.bd = { t: "BIRDS", why: "NOTAM " + BRD[i], at: now };
     ((ALs[i] && ALs[i].features) || []).map(f => f.properties).filter(p => p && p.event && !/test/i.test(p.status || "") && new Date(p.onset || p.effective || now).getTime() < Math.min(end, a.b || 9e15) && new Date(p.ends || p.expires || now + 864e5).getTime() > Math.max(now, a.a || 0))
       .forEach(p => { A["al:" + p.event] = { t: p.event.toUpperCase(), why: "NWS alert", at: Math.max(now, new Date(p.onset || p.effective || now).getTime()) }; });
     const seen = S.wls[a.l] || {}, nu = [], lid = a.l.split("@")[0], AK = (S.ack = S.ack || {})[lid] || {}, quiet = new Set(), worse = [], still = [];
