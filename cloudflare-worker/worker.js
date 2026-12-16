@@ -933,6 +933,7 @@ async function useRoute(path, request, env) {
 //   GET  /altpicks?d=KTEB -> {"d":"KTEB","p":[["KHPN",9],...]} only alternates picked by 5 or more devices; cached 1 hour
 //   GET  /drive?o=lat,lon&p=lat,lon;lat,lon... -> drive from each p to o: {"s":[seconds|null...],"m":[meters|null...],"src":"osrm"}
 //                  OSRM public server (light use only), OpenRouteService when the ORS_KEY secret is set and OSRM fails. Cached 30 days.
+//                  &t=unix seconds (leave time): typical traffic from TomTom when the TOMTOM_KEY secret is set (see driveTraffic).
 //   GET  /geo?q=address -> [{"n":name,"lat":..,"lon":..}] from OpenStreetMap Nominatim (1 request a second, never search-as-you-type:
 //                  the page only asks on Enter). The address is not logged or stored, only cached at the edge for a day.
 let apReady = false;
@@ -963,6 +964,25 @@ async function driveRoutes(o, P, env, ctx) { const out = { r: [], s: [], m: [] }
     out.r.push(j ? j.c : null); out.s.push(j ? j.s : null); out.m.push(j ? j.m : null); }
   return out; }
 const llOk = (la, lo) => isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180;
+// ---- Time-of-day traffic (Steven picked T1, 2026-12-16): /drive&t=unix seconds (one, or one per p) = when the drive leaves each
+// airport (landing + the deplaning buffer). With the TOMTOM_KEY secret set, the 12 shortest drives get TomTom's typical traffic for that
+// weekday and time (live traffic blends in near now). Adds "s0" (no-traffic seconds, same TomTom route) and "lv" (leave time, local at
+// the airport, "HH:MM"). Others keep the OSRM no-traffic time with s0 null. Without the key nothing changes. Each answer is kept 1 day.
+function driveT(q, n) { if (!q) return null; const t = String(q).split(";").map(x => Math.round(+x / 900) * 900); if (!t.length || t.some(x => !isFinite(x) || x < 1.6e9 || x > 2.2e9)) return null;
+  return t.length === 1 ? Array(n).fill(t[0]) : t.length === n ? t : null; }
+async function driveTraffic(o, P, T, b, env, ctx) { const out = { ...b, s: b.s.slice(), m: (b.m || []).slice(), s0: P.map(() => null), lv: P.map(() => null), src: b.src + "+tomtom" };
+  const idx = P.map((_, i) => i).filter(i => b.s[i] != null).sort((x, y) => b.s[x] - b.s[y]).slice(0, 12), now = Date.now() / 1000;
+  const one = async i => { const p = P[i], t = T[i], ck = new Request(`https://tt-cache.invalid/${p.map(v => v.toFixed(3)).join(",")}/${o.map(v => v.toFixed(3)).join(",")}/${t}`); let j = null;
+    const hit = await caches.default.match(ck); if (hit) { try { j = await hit.json(); } catch (e) {} }
+    if (!j) { const dep = t < now + 300 ? "now" : new Date(t * 1000).toISOString().slice(0, 19) + "Z";
+      try { const r = await fetch(`https://api.tomtom.com/routing/1/calculateRoute/${p[0].toFixed(5)},${p[1].toFixed(5)}:${o[0].toFixed(5)},${o[1].toFixed(5)}/json?key=${encodeURIComponent(env.TOMTOM_KEY)}&departAt=${dep}&traffic=true&travelMode=car&routeType=fastest&computeTravelTimeFor=all&routeRepresentation=summaryOnly`, AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {});
+        const x = r.ok ? await r.json() : null, S = x && x.routes && x.routes[0] && x.routes[0].summary;
+        if (S && S.travelTimeInSeconds) { j = { s: S.travelTimeInSeconds, s0: S.noTrafficTravelTimeInSeconds || null, m: S.lengthInMeters || null, lv: (/T(\d\d:\d\d)/.exec(S.departureTime || "") || [])[1] || null };
+          ctx.waitUntil(caches.default.put(ck, new Response(JSON.stringify(j), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=86400" } }))); } } catch (e) {} }
+    if (j) { out.s[i] = j.s; out.s0[i] = j.s0 || b.s[i]; if (j.m) out.m[i] = j.m; out.lv[i] = j.lv; } };
+  for (let k = 0; k < idx.length; k += 4) await Promise.all(idx.slice(k, k + 4).map(one)); // free plan allows a few requests a second
+  if (!out.s0.some(x => x != null)) { out.src = b.src; out.ttErr = "TomTom didn't answer"; }
+  return out; }
 async function driveTimes(o, P, env) {
   const pts = [o, ...P];
   try { const url = `https://router.project-osrm.org/table/v1/driving/${pts.map(x => `${x[1].toFixed(5)},${x[0].toFixed(5)}`).join(";")}?sources=${P.map((_, i) => i + 1).join(";")}&destinations=0&annotations=duration,distance`;
@@ -1228,7 +1248,12 @@ export default {
       if (u.pathname === "/drive") {
         const pt = x => { const [a, b] = String(x || "").split(",").map(Number); return llOk(a, b) ? [a, b] : null; }, o = pt(u.searchParams.get("o")), P = String(u.searchParams.get("p") || "").split(";").filter(Boolean).map(pt);
         if (!o || !P.length || P.length > 40 || P.some(x => !x)) return J({ err: "bad points" }, 0);
-        key = new Request(`https://drive-cache.invalid/${o.map(v => v.toFixed(3)).join(",")}/${P.map(x => x.map(v => v.toFixed(3)).join(",")).join(";")}`); ttl = 30 * 86400; make = () => driveTimes(o, P, env);
+        const k0 = `${o.map(v => v.toFixed(3)).join(",")}/${P.map(x => x.map(v => v.toFixed(3)).join(",")).join(";")}`, T = driveT(u.searchParams.get("t"), P.length);
+        key = new Request(`https://drive-cache.invalid/${k0}`); ttl = 30 * 86400; make = () => driveTimes(o, P, env);
+        if (T && env.TOMTOM_KEY) { const base = key; key = new Request(`https://drive-cache.invalid/tt/${k0}/${T.join(";")}`); ttl = 86400;
+          make = async () => { let b = null; const hit = await caches.default.match(base); if (hit) { try { b = await hit.json(); } catch (e) {} }
+            if (!b || b.err) { b = await driveTimes(o, P, env); if (!b.err) ctx.waitUntil(caches.default.put(base, J(b, 30 * 86400))); }
+            if (b.err) return b; return driveTraffic(o, P, T, b, env, ctx); }; }
       } else {
         const q = String(u.searchParams.get("q") || "").trim().slice(0, 200); if (q.length < 3) return J({ err: "too short" }, 0);
         key = new Request("https://geo-cache.invalid/" + encodeURIComponent(q.toLowerCase())); ttl = 86400;
@@ -1248,7 +1273,7 @@ export default {
       }
       const hit = await caches.default.match(key); if (hit) { const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o; }
       let b; try { b = await make(); } catch (e) { b = { err: String(e.message || e) }; }
-      if (!b.err && !b.none) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } })));
+      if (!b.err && !b.none && !b.ttErr) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } })));
       return J(b, b.err ? 0 : 3600);
     }
 

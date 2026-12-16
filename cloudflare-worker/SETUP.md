@@ -173,3 +173,15 @@ Without RESEND_KEY the page says "Email sign-in isn't switched on in the site's 
 Paste the new worker.js (Edit code, select all, paste, Deploy). Nothing else to set up: no keys, no bindings.
 - `/storm` gives the page live tornado/severe thunderstorm watches (NWS GIS), SPC mesoscale discussions with the chance of a watch, and SPC storm reports, cached 5 minutes. Without it the page uses the hourly copy from the airport-eval-layers job (storms.json), so it still works, just up to an hour behind.
 - The Watch List alert cron now also reads storms.json: an SPC Enhanced risk or higher, a watch, or a "watch 60%+ likely" discussion at a watched airport counts as HANGAR, with the reason named.
+
+## Drive times with typical traffic (TomTom, optional)
+
+Drive times from an airport to the destination or the passengers' address use typical traffic for the day and time the drive starts
+(landing + "Drive starts N min after landing"). Without a key they stay no-traffic times (OSRM), so nothing breaks.
+
+1. Make a free account at https://developer.tomtom.com (no credit card). The free plan gives 20,000 routes a month.
+2. In the TomTom dashboard, copy your API key (the default "My first API key" is fine).
+3. Cloudflare dashboard → Workers & Pages → airport-eval-wx → Settings → Variables and Secrets → Add → Type **Secret**,
+   Name `TOMTOM_KEY`, Value = the key → Deploy.
+
+The Worker asks TomTom only for the 12 shortest drives in each list, and keeps each answer for 1 day.
