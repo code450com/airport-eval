@@ -497,7 +497,7 @@ html body #checks .ckb.rgb.rgnd>.ndt{display:block;flex:0 0 auto;font-size:.72re
 html body #checks .ckb.rgb.rgnd[aria-expanded="false"]::after{content:"";position:absolute;right:15px;top:50%;width:6px;height:6px;border-right:1.8px solid #6b7a89;border-bottom:1.8px solid #6b7a89;transform:translateY(-70%) rotate(45deg)}
 </style>
 <style>/* Destination airport finder (Steven 2026-12-16) */
-.dfdt{display:flex;gap:6px}html body .dfw .dfdt input.dftd{width:auto;flex:1 1 150px;min-width:0}html body .dfw .dfdt input.dftm{width:104px;flex:none}.dfla .dftw{font-size:.75rem;min-height:1em;align-self:flex-start;text-align:left}html body .dfla .dftw .dflk{margin:0;padding:0}.dflz{text-transform:none;letter-spacing:0;font-weight:700}.uabr{display:flex;align-items:center;gap:6px;font-size:.875rem;color:var(--mute)}.uabr select{font-size:16px}.dfhelp{margin:4px 0 2px}.dfopt{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin:0 0 8px}.dfl{display:flex;flex-direction:column;gap:3px;margin:0}.dfl>span:first-child{font-size:.6875rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.ttsg{text-align:left}.ttsg small{display:block;font-weight:400;color:var(--mute);font-size:.75rem}.ttby{display:block;width:100%;font-size:.6875rem;text-align:right}.ttrb{color:#a3361f!important;font-weight:700}.ttin{display:block}.dfdt{display:flex;gap:6px}html body .dfw .dfdt input.dftd{width:auto;flex:1 1 150px;min-width:0}html body .dfw .dfdt input.dftm{width:104px;flex:none}.dfla .dftw{font-size:.75rem;min-height:1em;align-self:flex-start;text-align:left}html body .dfla .dftw .dflk{margin:0;padding:0}.dflz{text-transform:none;letter-spacing:0;font-weight:700}.uabr{display:flex;align-items:center;gap:6px;font-size:.875rem;color:var(--mute)}.uabr select{font-size:16px}.dfhelp{margin:4px 0 2px}.dfopt{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin:0 0 8px}.dfl{display:flex;flex-direction:column;gap:3px;margin:0}.dfl>span:first-child{font-size:.6875rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 html body .dfw input.dft,html body .dfw select.dflim,html body select.uabuf{font:inherit;font-size:16px;height:36px;min-height:0;padding:0 8px;border:1.5px solid #c9d3dd;border-radius:10px;background:#fff;color:var(--navy);margin:0;box-sizing:border-box}
 .dftw{align-self:center;padding-top:14px}html body button.dflk{all:unset;cursor:pointer;color:#24578f;font-weight:700;text-decoration:underline}
 html body .dfw .uasw{display:inline-flex;gap:2px;margin:0;padding:3px;border:0;border-radius:10px;background:#eef1f4;height:36px;box-sizing:border-box}html body .dfw .uasw button{height:30px;min-height:0!important;padding:0 12px!important;border:0!important;border-radius:8px!important;background:none!important;color:#6b7785!important;font:inherit;font-size:.8125rem!important;font-weight:700;box-shadow:none!important;white-space:nowrap;cursor:pointer}
@@ -12035,6 +12035,9 @@ function layerDefs(ctx) { const R = ctx.R, D0 = [];
   if (R) { add("route", "Trip", "Route and alternates", "d", "#14324f", () => routeLayer(R)); add("div", "Trip", "Diversion airports", "d", "#2f9e64", () => divLayer(R)); }
   if (R && window.dvMapOn && window.dvMapOn(R)) add("dvc", "Trip", "Diversion circles", "d", "#1f7a4d", () => window.dvLayer(R), "Rings at your diversion time limit and one-engine-out speed (still air) around the adequate airports that cover the route; the route is red where it leaves them");
   if (R && window.ioMapOn && window.ioMapOn(R)) add("polar", "Trip", "Polar & magnetic", "d", "#c07a1a", () => window.ioLayer(R), "78°N polar area, the FAA magnetic unreliability area (fly TRUE) and polar alternates colored by the TAF at your ETA");
+  if (hasHelper()) { // TomTom (Steven 2026-12-16): tiles come through the helper so the key isn't in the page; shown from city zoom (5+)
+    add("traf", "Roads", "Traffic now (TomTom)", "w", "#e0752d", () => L.tileLayer(`${HELPER_URL}/tt/tile/flow/{z}/{x}/{y}.png`, { minZoom: 5, maxZoom: 18, opacity: .9, crossOrigin: "anonymous", zIndex: 350, attribution: "© TomTom" }), "Live traffic from TomTom: green moving, amber slow, red stopped. Shows when zoomed in to a region or closer. Traffic now, not at your trip time");
+    add("trinc", "Roads", "Road closures and accidents (TomTom)", "w", "#c0392b", () => L.tileLayer(`${HELPER_URL}/tt/tile/inc/{z}/{x}/{y}.png`, { minZoom: 5, maxZoom: 18, crossOrigin: "anonymous", zIndex: 351, attribution: "© TomTom" }), "TomTom incidents now: closures, road works, accidents. Shows when zoomed in to a region or closer"); }
   (ctx.extra || []).forEach(x => D0.push(x));
   add("ice", "Weather", "Icing by altitude (NOAA IFI)", "d", "#3d8fd6", c => gridLayer(c, "ice"), "NOAA 3 km icing severity, drawn hourly by your airport-eval-layers job. Pick the altitude below");
   add("turb", "Weather", "Turbulence by altitude (NOAA GTG)", "d", "#e08a2b", c => gridLayer(c, "turb"), "NOAA 3 km turbulence (EDR), drawn hourly by your airport-eval-layers job. Pick the altitude below");
@@ -12240,7 +12243,38 @@ function uaDrive(o, L, T) { if (!hasHelper() || !o || !L.length) return Promise.
   if (UADC[u]) return UADC[u];
   return (UADC[u] = fetch(u).then(r => r.ok ? r.json() : null).then(j => { if (!j || !Array.isArray(j.s)) throw 0; const R = {}; L.forEach((a, i) => { if (j.s[i] != null) R[a.id] = { s: j.s[i], m: j.m ? j.m[i] : null, s0: j.s0 ? j.s0[i] : null, lv: j.lv ? j.lv[i] : null }; });
     if (j.s0 && j.s0.some(x => x != null)) UA_TT.on = true; return R; }).catch(() => { delete UADC[u]; return null; })); }
-const UA_TT = { on: false }; document.addEventListener("change", e => { const x = e.target; if (!x.classList || !x.classList.contains("dfbuf")) return; uaSet("drvBuf", +x.value); const b = x.closest(".dfw"); if (b) dfRun(b.parentElement && b.parentElement.querySelector(".dfout") ? b.parentElement : b); }); // true once the Worker has answered with traffic (TomTom key set): shows the "Drive starts" control
+const UA_TT = { on: false };
+// TomTom place suggestions as you type (Steven 2026-12-16): after 3 letters and a short pause. Tap one, or Enter takes the first.
+// The old lookup (uaFind: Open-Meteo towns, Census / Photon / Nominatim via /geo) stays for Enter when there are no suggestions.
+function ttSug(inp, hits, near, pick) { if (!inp || !hits || !hasHelper()) return; let tmr = 0, seq = 0, R = [], RQ = "";
+  const use = async r => { hits.innerHTML = `<span class="meta">Finding it on the map…</span>`; let j = null; try { const x = await fetch(`${HELPER_URL}/tt/place?t=${encodeURIComponent(r.t)}&id=${encodeURIComponent(r.id)}`); j = x.ok ? await x.json() : null; } catch (e) {}
+    if (!j || !isFinite(j.lat)) { hits.innerHTML = `<span class="meta">Couldn't place that one. Press Enter to search another way.</span>`; R = []; return; } R = []; hits.innerHTML = ""; pick({ n: [r.n, r.s].filter(Boolean).join(", "), c: [+j.lat, +j.lon] }); };
+  const draw = () => { hits.innerHTML = R.length ? R.map((r, i) => `<button type="button" class="uahit ttsg" data-tts="${i}"><b>${esc(r.n)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ""}</button>`).join("") + `<span class="meta ttby">Suggestions by TomTom · or press Enter</span>` : "";
+    hits.querySelectorAll("[data-tts]").forEach(b => b.addEventListener("click", () => use(R[+b.dataset.tts]))); };
+  inp.addEventListener("input", () => { clearTimeout(tmr); const q = inp.value.trim(); if (q.length < 3) { R = []; hits.innerHTML = ""; return; }
+    tmr = setTimeout(async () => { const k = ++seq; let j = null; try { const x = await fetch(`${HELPER_URL}/tt/suggest?q=${encodeURIComponent(q)}${near ? `&near=${(+near[0]).toFixed(2)},${(+near[1]).toFixed(2)}` : ""}`); j = x.ok ? await x.json() : null; } catch (e) {}
+      if (k !== seq || inp.value.trim() !== q || !j || !Array.isArray(j.r)) return; R = j.r; RQ = q; draw(); }, 350); });
+  inp._ttFirst = () => R.length && RQ === inp.value.trim() ? (use(R[0]), true) : false; }
+// Road trouble along each drive (Steven 2026-12-16): TomTom closures, accidents, road works within about 300 m of the road route.
+// Leaving within 6 hours: what's happening now and still going then. Further out: only planned ones (start and end times) in force then.
+const UATR = {}, TT_SEV = ["Road closed", "Accident", "Lane closed", "Flooding", "Ice", "Dangerous conditions", "Broken-down vehicle", "Road works"];
+const ttSegKm = (p, a, b) => { const k = Math.cos(p[0] * Math.PI / 180), ax = a[1] * k, ay = a[0], bx = b[1] * k, by = b[0], px = p[1] * k, py = p[0], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0; return Math.hypot(px - (ax + t * dx), py - (ay + t * dy)) * 111.2; };
+const ttNear = (p, line) => { for (let i = 1; i < line.length; i++) if (ttSegKm(p, line[i - 1], line[i]) < .3) return true; return false; };
+function uaTrouble(to, L, T) { if (!UA_TT.on || !hasHelper() || !to || !L || !L.length) return null; L = L.filter(a => a.c).slice(0, 8); if (!L.length) return null; T = +T || Date.now();
+  const key = `${(+to[0]).toFixed(3)},${(+to[1]).toFixed(3)}|${L.map(a => a.id).join(",")}|${Math.round(T / 9e5)}`; if (UATR[key]) return UATR[key];
+  const pr = UATR[key] = (async () => { const R = await uaRoutes(to, L); if (!R) return null; const pts = R.r.flat().filter(Boolean); if (!pts.length) return null;
+    const la = pts.map(p => p[0]), lo = pts.map(p => p[1]), b = [Math.min(...la) - .02, Math.min(...lo) - .02, Math.max(...la) + .02, Math.max(...lo) + .02].map(v => v.toFixed(3)).join(",");
+    const x = await fetch(`${HELPER_URL}/tt/inc?b=${b}`), j = x.ok ? await x.json() : null; if (!j || !Array.isArray(j.i)) return null;
+    const now = Date.now(), soon = T - now < 6 * 36e5, ok = i => { const s = i.s ? Date.parse(i.s) : null, e = i.e ? Date.parse(i.e) : null; return soon ? (!e || e > T) && (!s || s < T + 3 * 36e5) : s != null && e != null && s <= T && e >= T; };
+    const I = j.i.filter(i => i.g && i.g.length && ok(i)), out = {};
+    L.forEach((a, k) => { const line = R.r[k]; if (!line || line.length < 2) return; const ys = line.map(p => p[0]), xs = line.map(p => p[1]), y0 = Math.min(...ys) - .01, y1 = Math.max(...ys) + .01, x0 = Math.min(...xs) - .01, x1 = Math.max(...xs) + .01;
+      const hit = I.filter(i => i.g.some(p => p[0] > y0 && p[0] < y1 && p[1] > x0 && p[1] < x1 && ttNear(p, line))).sort((p, q) => TT_SEV.indexOf(p.c) - TT_SEV.indexOf(q.c) || q.m - p.m); if (hit.length) out[a.id] = hit; });
+    return out; })().then(v => { pr.v = v || {}; return pr.v; }).catch(() => { delete UATR[key]; return null; });
+  return pr; }
+const ttTxt = i => `${i.c}${i.r ? " · " + i.r : ""}${i.f ? ` near ${i.f}` : ""}`;
+const ttRow = (H, cls) => H && H.length ? `<div class="meta ttrb ${cls || ""}" title="${esc(H.map(i => ttTxt(i) + (i.d && i.d !== i.c ? ": " + i.d : "") + (i.e ? ` (until ${new Date(i.e).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })})` : "")).join("\n"))}">⚠ ${esc(ttTxt(H[0]))}${H.length > 1 ? ` · +${H.length - 1} more` : ""}</div>` : "";
+const ttMarks = (LG, H) => { const seen = new Set(); Object.values(H || {}).flat().forEach(i => { if (seen.has(i)) return; seen.add(i); const p = i.g[Math.floor(i.g.length / 2)], col = /closed|Accident/.test(i.c) ? "#c0392b" : "#d9822b";
+  window.L.circleMarker(p, { radius: 7, color: "#fff", weight: 2, fillColor: col, fillOpacity: 1 }).bindTooltip(esc(ttTxt(i) + (i.d && i.d !== i.c ? ": " + i.d : "")), { sticky: true }).addTo(LG); }); return seen.size; }; document.addEventListener("change", e => { const x = e.target; if (!x.classList || !x.classList.contains("dfbuf")) return; uaSet("drvBuf", +x.value); const b = x.closest(".dfw"); if (b) dfRun(b.parentElement && b.parentElement.querySelector(".dfout") ? b.parentElement : b); }); // true once the Worker has answered with traffic (TomTom key set): shows the "Drive starts" control
 const uaBuf = () => { const v = +uaLS("drvBuf", 20); return [0, 10, 15, 20, 30, 45, 60].includes(v) ? v : 20; };
 const uaBufSel = cls => `<label class="dfl uabl"><span>Drive starts</span><span class="uabr"><select class="uabuf ${cls || ""}" aria-label="Minutes after landing the drive starts">${[0, 10, 15, 20, 30, 45, 60].map(v => `<option value="${v}"${v === uaBuf() ? " selected" : ""}>${v ? v + " min" : "right"}</option>`).join("")}</select><span>after landing</span></span></label>`;
 const uaLv = v => { if (!v || !v.lv) return ""; const [h, m] = v.lv.split(":").map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -12281,7 +12315,8 @@ async function uaInfo(F, lid, wait) { const d = icaoOfA(F.A), pax = TR.pax && TR
   const T = L.map(a => +(a.eta || F.t0 || Date.now()) + uaBuf() * 6e4), job = Promise.all([uaPicks(d), uaDrive(F.c, L, T), pax ? uaDrive(pax.c, L, T) : null]);
   let r = null; try { r = await (wait ? Promise.race([job, new Promise(res => setTimeout(() => res(null), wait))]) : job); } catch (e) {}
   const [pk, dv, dp] = r || [{}, null, null], top = Object.entries(pk || {}).filter(([k]) => F.L.some(a => a.id === k)).sort((x, y) => y[1] - x[1])[0];
-  return { d, pax, pk: pk || {}, dv, dp, top: top ? top[0] : null, mine: uaMine(d), typ: uaTyp(F.L, dv), job }; }
+  const D0 = dp || dv, trj = D0 ? uaTrouble(pax ? pax.c : F.c, L.filter(a => D0[a.id]).sort((x, y) => D0[x.id].s - D0[y.id].s), Math.min(...T)) : null;
+  return { d, pax, pk: pk || {}, dv, dp, top: top ? top[0] : null, mine: uaMine(d), typ: uaTyp(F.L, dv), job, trj, tr: trj && trj.v || null }; }
 const uaSort = () => uaLS("altSort", "w");
 function uaOrder(F, U) { if (uaSort() !== "d") return F.L; const D0 = U.dp || U.dv; if (!D0) return F.L;
   const b = a => F.far ? (a.m.none || a.m.na ? 2 : 0) : a.ok ? 0 : a.ok == null ? 1 : 2;
@@ -12290,8 +12325,8 @@ const uaShort = U => U.pax ? String(U.pax.n || "").split(",")[0].slice(0, 28) : 
 // drive cell for the table, and the short line for the lists and the trip card
 function uaDriveCell(a, U, F) { const to = U.pax ? U.pax.c : F.c, v = (U.dp || U.dv || {})[a.id], ps = uaPass(a.c, to, F.t0);
   if (!(U.dp || U.dv)) return `<span class="meta">${hasHelper() ? "…" : "—"}</span>`;
-  return v ? `${uaTr(v) ? `<b>${uaT(v.s)} drive</b> <span class="meta">· leaving ${uaLv(v)} local</span><div class="meta">${uaT(v.s0)} no traffic · ${uaMi(v.m)} · <a href="${uaMaps(a.c, to)}" target="_blank" rel="noopener">Maps</a></div>` : `<b>${uaT(v.s)}</b> <span class="meta">${uaMi(v.m)}</span><div class="meta">no traffic · <a href="${uaMaps(a.c, to)}" target="_blank" rel="noopener">Maps</a></div>`}${ps ? `<div class="meta uapc" title="The routing doesn't know this road closes in winter, so its time may be a summer time. Check the state road report.">May cross ${esc(ps)}, closed in winter: allow longer</div>` : ""}${U.pax && U.dv && U.dv[a.id] ? `<div class="meta">${uaT(U.dv[a.id].s)} to ${esc(U.d)}</div>` : ""}` : `<span class="meta">no road route</span>`; }
-const uaDriveM = (a, U, F) => { const to = U.pax ? U.pax.c : F.c, v = (U.dp || U.dv || {})[a.id], ps = v && uaPass(a.c, to, F.t0); return v ? `<div class="meta uadm"><b>${uaT(v.s)}</b> drive to ${esc(uaShort(U))} · ${uaTr(v) ? `leaving ${uaLv(v)} local · ${uaT(v.s0)} no traffic` : "no traffic"} · <a href="${uaMaps(a.c, to)}" target="_blank" rel="noopener">Maps</a>${ps ? `<br><span style="color:#8a4f0d">May cross ${esc(ps)}, closed in winter: allow longer</span>` : ""}</div>` : ""; };
+  return v ? `${uaTr(v) ? `<b>${uaT(v.s)} drive</b> <span class="meta">· leaving ${uaLv(v)} local</span><div class="meta">${uaT(v.s0)} no traffic · ${uaMi(v.m)} · <a href="${uaMaps(a.c, to)}" target="_blank" rel="noopener">Maps</a></div>` : `<b>${uaT(v.s)}</b> <span class="meta">${uaMi(v.m)}</span><div class="meta">no traffic · <a href="${uaMaps(a.c, to)}" target="_blank" rel="noopener">Maps</a></div>`}${ps ? `<div class="meta uapc" title="The routing doesn't know this road closes in winter, so its time may be a summer time. Check the state road report.">May cross ${esc(ps)}, closed in winter: allow longer</div>` : ""}${U.pax && U.dv && U.dv[a.id] ? `<div class="meta">${uaT(U.dv[a.id].s)} to ${esc(U.d)}</div>` : ""}${U.tr ? ttRow(U.tr[a.id]) : ""}` : `<span class="meta">no road route</span>`; }
+const uaDriveM = (a, U, F) => { const to = U.pax ? U.pax.c : F.c, v = (U.dp || U.dv || {})[a.id], ps = v && uaPass(a.c, to, F.t0); return v ? `<div class="meta uadm"><b>${uaT(v.s)}</b> drive to ${esc(uaShort(U))} · ${uaTr(v) ? `leaving ${uaLv(v)} local · ${uaT(v.s0)} no traffic` : "no traffic"} · <a href="${uaMaps(a.c, to)}" target="_blank" rel="noopener">Maps</a>${ps ? `<br><span style="color:#8a4f0d">May cross ${esc(ps)}, closed in winter: allow longer</span>` : ""}${U.tr && U.tr[a.id] ? ttRow(U.tr[a.id], "ttin") : ""}</div>` : ""; };
 const uaLine = (a, U) => { const v = (U.dp || U.dv || {})[a.id]; return v ? ` · ${uaT(v.s)} drive${U.pax ? " to " + esc(uaShort(U)) : ""}` : ""; };
 // "Passengers going to" box (saved with the trip) + Weather / Drive time sort
 function uaPaxBar(U) { const s = uaSort(); return `<div class="uapx"><label class="uapl"><span>Passengers going to</span><span class="uapi"><input type="text" class="uain" placeholder="Address, hotel or town (optional)" value="${esc(U.pax ? U.pax.n : "")}" autocomplete="off" enterkeyhint="search" aria-label="Where the passengers are going">${U.pax ? `<button type="button" class="uaclr" aria-label="Clear"><i aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6"></path></svg></i></button>` : ""}</span></label><span class="tpseg uasw" role="group" aria-label="Sort"><button type="button" data-uas="w" class="${s === "w" ? "on" : ""}">Weather</button><button type="button" data-uas="d" class="${s === "d" ? "on" : ""}">Drive time</button></span>${hasHelper() ? `<button type="button" class="uamapb xt xti${UA_MAP.on ? " on" : ""}" aria-expanded="${UA_MAP.on}">Drive map ${UA_MAP.on ? "▴" : "▾"}</button>` : ""}${UA_TT.on ? uaBufSel() : ""}<div class="uahits"></div></div><div class="uadmap"${UA_MAP.on ? "" : " hidden"}></div>`; }
@@ -12315,7 +12350,8 @@ function uaWire(root, redraw, d) { if (!root) return; const bar = root.querySele
     if (R.length === 1) return set({ n: R[0].n, c: R[0].c, d });
     hits.innerHTML = R.map((p, i) => `<button type="button" class="uahit" data-uah="${i}">${esc(p.n)}</button>`).join("");
     hits.querySelectorAll("[data-uah]").forEach(b => b.addEventListener("click", () => { const p = R[+b.dataset.uah]; set({ n: p.n, c: p.c, d }); })); };
-  inpt.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+  inpt.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (inpt._ttFirst && inpt._ttFirst()) return; go(); } });
+  { const l = d && lidOf(d), A = l && D.apts[l], c0 = A ? aptLL(A) : null; ttSug(inpt, hits, c0, p => set({ n: p.n, c: p.c, d })); }
   inpt.addEventListener("change", () => { if (!inpt.value.trim() && TR.pax) set(null); });
   const c = bar.querySelector(".uaclr"); if (c) c.addEventListener("click", () => set(null));
   bar.querySelectorAll("[data-uas]").forEach(b => b.addEventListener("click", () => { if (b.classList.contains("on")) return; uaSet("altSort", b.dataset.uas); redraw(); })); }
@@ -12329,14 +12365,15 @@ async function uaMapDraw(el, F, U) { if (!el || el.hidden) return; const to = U.
   el.innerHTML = `<div class="uamap"></div><div class="meta uamk">Loading the road routes…</div>`;
   const R = await uaRoutes(to, L0); if (!el.isConnected) return; const mk = el.querySelector(".uamk");
   if (!R) { mk.textContent = "The road routes didn't load. Try again in a moment."; return; }
+  const TRB = U.trj ? await U.trj : null; if (!el.isConnected) return;
   const pts = [to, ...L0.map(a => a.c)], la = pts.map(p => p[0]), lo = pts.map(p => p[1]);
   await mapUI(el.querySelector(".uamap"), { mode: "drv", center: to, bounds: [[Math.min(...la), Math.min(...lo)], [Math.max(...la), Math.max(...lo)]], on: ["drv"],
     extra: [{ key: "drv", grp: "Drive", label: "Drive routes", st: "d", sw: "#1f6fd1", make: () => { const G = L.layerGroup(), dk = L.circleMarker(to, { radius: 8, color: "#fff", weight: 2.5, fillColor: "#14324f", fillOpacity: 1 }).bindTooltip(esc(U.pax ? uaShort(U) : U.d), { permanent: true, direction: "left", className: "lfl-lbl" }).addTo(G);
       L0.forEach((a, i) => { const c = R.r[i], col = UA_COL[i % UA_COL.length], t = uaTr(D0[a.id]) ? uaT(D0[a.id].s) : R.s[i] != null ? uaT(R.s[i]) : D0[a.id] ? uaT(D0[a.id].s) : "";
         if (c && c.length > 1) L.polyline(c, { color: col, weight: 4, opacity: .85 }).bindTooltip(`${esc(a.id)} · ${t}`, { sticky: true }).addTo(G);
         L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 2, fillColor: col, fillOpacity: 1 }).bindTooltip(`${esc(a.id)} ${t}`, { permanent: true, direction: "right", className: "lfl-lbl" }).addTo(G); });
-      return G; } }] });
-  mk.innerHTML = `${L0.map((a, i) => `<span class="ualeg"><i style="background:${UA_COL[i % UA_COL.length]}"></i>${esc(a.id)} ${uaTr(D0[a.id]) ? uaT(D0[a.id].s) : R.s[i] != null ? uaT(R.s[i]) : ""}</span>`).join("")}<br>${L0.some(a => uaTr(D0[a.id])) ? "Times include typical traffic when you leave; the line is the fastest road route at normal speeds (OpenStreetMap routing)." : "Fastest road route at normal speeds, no traffic (OpenStreetMap routing)."} Roads closed in winter may still be drawn.${R.r.some(x => !x) ? " Some routes didn't load." : ""}`; }
+      ttMarks(G, TRB); return G; } }] });
+  mk.innerHTML = `${L0.map((a, i) => `<span class="ualeg"><i style="background:${UA_COL[i % UA_COL.length]}"></i>${esc(a.id)} ${uaTr(D0[a.id]) ? uaT(D0[a.id].s) : R.s[i] != null ? uaT(R.s[i]) : ""}</span>`).join("")}<br>${L0.some(a => uaTr(D0[a.id])) ? "Times include typical traffic when you leave; the line is the fastest road route at normal speeds (OpenStreetMap routing)." : "Fastest road route at normal speeds, no traffic (OpenStreetMap routing)."} Roads closed in winter may still be drawn.${R.r.some(x => !x) ? " Some routes didn't load." : ""}${TRB && Object.keys(TRB).length ? " Red and amber dots: road trouble on the way (TomTom)." : ""}`; }
 const uaStarBtn = (a, U) => `<button type="button" class="uastb${U.mine === a.id ? " on" : ""}" data-uastar="${esc(a.id)}" aria-pressed="${U.mine === a.id}" aria-label="${U.mine === a.id ? "Remove" : "Make"} ${esc(a.id)} my usual alternate for ${esc(U.d)}" title="My usual alternate for ${esc(U.d)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.7l-6.2 3.7 1.6-7L2 9.7l7.1-.6z"/></svg></button>`;
 const UA_AC = {};
 const FALC = {};
@@ -12372,7 +12409,8 @@ function falTbDraw(b, F, lid, col, U) { const el = b.querySelector("#faltb"); if
   const mb = el.querySelector(".uamapb"), me = el.querySelector(".uadmap"); if (mb) mb.addEventListener("click", () => { UA_MAP.on = !UA_MAP.on; mb.classList.toggle("on", UA_MAP.on); mb.setAttribute("aria-expanded", UA_MAP.on); mb.textContent = "Drive map " + (UA_MAP.on ? "▴" : "▾"); me.hidden = !UA_MAP.on; if (UA_MAP.on) uaMapDraw(me, F, U); else me.innerHTML = ""; });
   if (UA_MAP.on && me && (U.dv || U.dp)) uaMapDraw(me, F, U); }
 async function falTbRun(b, F, lid, col) { const U0 = await uaInfo(F, lid, 60); if (!b.isConnected) return; falTbDraw(b, F, lid, col, U0); if (U0.dv && (!U0.pax || U0.dp)) return;
-  await U0.job; if (!b.isConnected || document.getElementById("falbox") !== b) return; falTbDraw(b, F, lid, col, await uaInfo(F, lid)); }
+  await U0.job; if (!b.isConnected || document.getElementById("falbox") !== b) return; const U1 = await uaInfo(F, lid); falTbDraw(b, F, lid, col, U1);
+  if (U1.trj && !U1.tr) { await U1.trj; if (b.isConnected && document.getElementById("falbox") === b) falTbDraw(b, F, lid, col, await uaInfo(F, lid)); } }
 // ============================== Destination airport finder (Steven picked D3 + R1 + M1, 2026-12-16) ==============================
 // Type a town, hotel or address: the airports near it that suit the jet (runway, weight bearing, an approach), with the forecast at your arrival,
 // the no-traffic drive time to the place (Worker /drive, OSRM) and a drive map, ranked Best match (weather, then drive, then fit) with one line on
@@ -12445,6 +12483,7 @@ async function dfMapDraw(el, F, LL) { if (!el || el.hidden) return; const L0 = L
   el.innerHTML = `<div class="uamap"></div><div class="meta uamk">Loading the road routes…</div>`;
   const R = await uaRoutes(to, L0); if (!el.isConnected) return; const mk = el.querySelector(".uamk");
   if (!R) { mk.textContent = "The road routes didn't load. Try again in a moment."; return; }
+  const TRB = F.tr || null;
   const pts = [to, ...L0.map(a => a.c)], la = pts.map(p => p[0]), lo = pts.map(p => p[1]);
   await mapUI(el.querySelector(".uamap"), { mode: "drv", center: to, bounds: [[Math.min(...la), Math.min(...lo)], [Math.max(...la), Math.max(...lo)]], on: ["drv"],
     extra: [{ key: "drv", grp: "Drive", label: "Drive routes", st: "d", sw: "#1f6fd1", make: () => { const LG = window.L.layerGroup();
@@ -12452,7 +12491,7 @@ async function dfMapDraw(el, F, LL) { if (!el || el.hidden) return; const L0 = L
       L0.forEach((a, i) => { const c = R.r[i], col = UA_COL[i % UA_COL.length], t = uaTr(a.v) || R.s[i] == null ? uaT(a.v.s) : uaT(R.s[i]);
         if (c && c.length > 1) window.L.polyline(c, { color: col, weight: 4, opacity: .85 }).bindTooltip(`${esc(a.id)} · ${t}`, { sticky: true }).addTo(LG);
         window.L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 2, fillColor: col, fillOpacity: 1 }).bindTooltip(`${esc(a.id)} ${t}`, { permanent: true, direction: "right", className: "lfl-lbl" }).addTo(LG); });
-      return LG; } }] });
+      ttMarks(LG, TRB); return LG; } }] });
   mk.innerHTML = `${L0.map((a, i) => `<span class="ualeg"><i style="background:${UA_COL[i % UA_COL.length]}"></i>${esc(a.id)} ${uaTr(a.v) || R.s[i] == null ? uaT(a.v.s) : uaT(R.s[i])}</span>`).join("")}<br>${L0.some(a => uaTr(a.v)) ? "Times include typical traffic when you leave; the line is the fastest road route at normal speeds (OpenStreetMap routing)." : "Fastest road route at normal speeds, no traffic (OpenStreetMap routing)."} Roads closed in winter may still be drawn.`; }
 function dfHtml() { const M = dfMust(), s = dfSort(), lim = dfLim(), W = DF.p ? dfWhen() : null, dp = W ? dfParts(W.t) : { d: "", h: "" };
   return `<div class="dfw"><div class="uapx dfbar"><label class="uapl"><span>Where are you going?</span><span class="uapi"><input type="text" class="uain dfin" placeholder="Town, hotel or street address" value="${esc(DF.p ? DF.p.n : DF.q)}" autocomplete="off" enterkeyhint="search" aria-label="Where are you going?">${DF.p || DF.q ? `<button type="button" class="uaclr dfclr" aria-label="Clear"><i aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6"></path></svg></i></button>` : ""}</span></label><button type="button" class="uamapb dfgo">Find airports</button><div class="uahits dfhits"></div></div>
@@ -12470,7 +12509,7 @@ function dfOut(b, F) { const el = b.querySelector(".dfout"); if (!el) return; co
     ${hasHelper() && F.drive ? `<button type="button" class="uamapb dfmapb${DF.map ? " on" : ""}" aria-pressed="${DF.map}">Drive map ${DF.map ? "▴" : "▾"}</button>` : ""}</div>
     <div class="uadmap dfmap"${DF.map && F.drive ? "" : " hidden"}></div>
     ${out.length ? `<div style="overflow-x:auto"><table class="tpt fatb dftb"><thead><tr><th>Airport</th><th>Drive to ${nm}</th><th>Forecast at ${esc(dfLoc(F.t))}</th><th>Fits your ${esc(M0name())}</th><th></th></tr></thead><tbody>${out.map(a => `<tr data-dfa="${esc(a.id)}"><td><span class="uaid"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${col(a)}"></i> ${window.navApt ? navApt(a.id) : `<b>${esc(a.id)}</b>`}</span><div class="meta">${esc(dfTc(a.A.n))} · ${fmt(a.d)} NM</div></td>
-      <td class="dfdc">${a.v ? `<b>${uaT(a.v.s)}${uaTr(a.v) ? " drive" : ""}</b> <span class="meta">${uaTr(a.v) ? `· leaving ${uaLv(a.v)} local` : uaMi(a.v.m)}</span><div class="meta">${uaTr(a.v) ? `${uaT(a.v.s0)} no traffic · ${uaMi(a.v.m)} · ` : ""}<a href="${uaMaps(a.c, F.p.c)}" target="_blank" rel="noopener">Maps</a>${uaPass(a.c, F.p.c, F.t) ? ` · <span style="color:#8a4f0d">may cross ${esc(uaPass(a.c, F.p.c, F.t))}, closed in winter</span>` : ""}</div>` : `<span class="meta">${F.drive ? "no road route" : "—"}</span>`}</td>
+      <td class="dfdc">${a.v ? `<b>${uaT(a.v.s)}${uaTr(a.v) ? " drive" : ""}</b> <span class="meta">${uaTr(a.v) ? `· leaving ${uaLv(a.v)} local` : uaMi(a.v.m)}</span><div class="meta">${uaTr(a.v) ? `${uaT(a.v.s0)} no traffic · ${uaMi(a.v.m)} · ` : ""}<a href="${uaMaps(a.c, F.p.c)}" target="_blank" rel="noopener">Maps</a>${uaPass(a.c, F.p.c, F.t) ? ` · <span style="color:#8a4f0d">may cross ${esc(uaPass(a.c, F.p.c, F.t))}, closed in winter</span>` : ""}</div>${F.tr ? ttRow(F.tr[a.id]) : ""}` : `<span class="meta">${F.drive ? "no road route" : "—"}</span>`}</td>
       <td>${dfChipW(a)}${a.w && !a.w.out ? `<div class="meta">${esc(wxLine(a.w.st))}</div>` : ""}</td><td><div class="dffit">${dfFit(a)}</div></td>
       <td class="dfuc"><button type="button" class="dfuse" data-dfuse="${esc(a.id)}">Use as destination</button></td></tr>`).join("")}</tbody></table></div>` : ""}
     ${hid > 0 ? `<p class="meta">${hid} more airport${hid > 1 ? "s" : ""} in range ${F.drive ? `${hid > 1 ? "are" : "is"} past your ${uaT(F.lim)} drive or ` : ""}${hid > 1 ? "miss" : "misses"} a must-have.</p>` : ""}
@@ -12486,6 +12525,7 @@ async function dfRun(b) { const tok = ++DF.tok, el = b.querySelector(".dfout"); 
   if (!dfTz()) { try { await dfTzGet(); } catch (e) {} if (tok !== DF.tok || !el.isConnected) return; const z = b.querySelector(".dflz"); if (z && dfTz()) { z.textContent = `(${dfTzL(dfTz())})`; const W = dfWhen(), P = dfParts(W.t), td = b.querySelector(".dftd"), tm = b.querySelector(".dftm"); if (td) td.value = P.d; if (tm) tm.value = P.h; } }
   try { F = await dfData(DF.p, dfWhen().t); } catch (e) { console.warn(e); if (tok === DF.tok && el.isConnected) el.innerHTML = `<p class="meta">Didn't load. Try again in a moment.</p>`; return; }
   if (tok !== DF.tok || !el.isConnected) return; DF.R = F; dfOut(b, F);
+  if (UA_TT.on && F.drive && !F.tr) { const pr = uaTrouble(F.p.c, dfOrder(F).filter(a => a.v).slice(0, 8), +F.t + uaBuf() * 6e4); const tr = pr ? await pr : null; if (tok !== DF.tok || !el.isConnected) return; if (tr) { F.tr = tr; dfOut(b, F); } }
   if (UA_TT.on && !b.querySelector(".dfbuf")) { const w = b.querySelector(".dftw"); if (w) w.insertAdjacentHTML("afterend", uaBufSel("dfbuf")); }
   // PPR (Chart Supplement remarks) for the airports in reach, then redraw once
   const P = F.L.filter(a => !a.world && (!F.drive || (a.v && a.v.s <= F.lim))).slice(0, 16); if (!P.length) return;
@@ -12498,7 +12538,8 @@ function dfWire(b) { const I = b.querySelector(".dfin"), hits = b.querySelector(
     if (R.length === 1) return set(R[0]);
     hits.innerHTML = `<span class="meta">Which one?</span>` + R.map((p, i) => `<button type="button" class="uahit" data-uah="${i}">${esc(p.n)}</button>`).join("");
     hits.querySelectorAll("[data-uah]").forEach(x => x.addEventListener("click", () => set(R[+x.dataset.uah]))); };
-  I.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+  I.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (I._ttFirst && I._ttFirst()) return; go(); } });
+  { const l = TR.dest && lidOf(TR.dest), A = l && D.apts[l]; ttSug(I, hits, A ? aptLL(A) : null, set); }
   b.querySelector(".dfgo").addEventListener("click", go);
   const c = b.querySelector(".dfclr"); if (c) c.addEventListener("click", () => { set(null); const J = b.querySelector(".dfin"); if (J) J.focus(); });
   b.querySelectorAll("[data-dfs]").forEach(x => x.addEventListener("click", () => { if (x.classList.contains("on")) return; uaSet("dfSort", x.dataset.dfs); b.querySelectorAll("[data-dfs]").forEach(y => { y.classList.toggle("on", y === x); y.setAttribute("aria-pressed", y === x); }); if (DF.R) dfOut(b, DF.R); }));
