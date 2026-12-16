@@ -339,7 +339,10 @@ async function pushSend(env, sub, msg) {
   return r.status; }
 const subId = async ep => [...new Uint8Array(await crypto.subtle.digest("SHA-256", te(ep)))].slice(0, 12).map(b => b.toString(16).padStart(2, "0")).join("");
 const okSub = s => s && typeof s.endpoint === "string" && /^https:\/\//.test(s.endpoint) && s.endpoint.length < 1000 && s.keys && typeof s.keys.p256dh === "string" && typeof s.keys.auth === "string";
-const cleanTrips = T => (Array.isArray(T) ? T : []).slice(0, 12).map(t => ({ k: String(t.k || "").slice(0, 40), label: String(t.label || "").slice(0, 40), url: /^https:\/\/code450com\.github\.io\//.test(t.url || "") ? String(t.url).slice(0, 300) : "https://code450com.github.io/airport-eval/", sum: String(t.sum || "").slice(0, 120), slots: (Array.isArray(t.slots) ? t.slots : []).slice(0, 6).map(s => ({ n: String(s.n || "").slice(0, 30), at: +s.at || 0 })).filter(s => s.at), g: swxGeo(t.g) })).filter(t => t.k && (t.slots.length || t.g));
+const cleanTrips = T => (Array.isArray(T) ? T : []).slice(0, 12).map(t => ({ k: String(t.k || "").slice(0, 40), label: String(t.label || "").slice(0, 40), url: /^https:\/\/code450com\.github\.io\//.test(t.url || "") ? String(t.url).slice(0, 300) : "https://code450com.github.io/airport-eval/", sum: String(t.sum || "").slice(0, 120), slots: (Array.isArray(t.slots) ? t.slots : []).slice(0, 6).map(s => ({ n: String(s.n || "").slice(0, 30), at: +s.at || 0 })).filter(s => s.at), g: swxGeo(t.g), fr: frGeo(t.fr) })).filter(t => t.k && (t.slots.length || t.g || t.fr));
+// FRAT (2026-12-16, W1): a signed flight risk score and its TAF items, so a new TAF that moves it into another band sends one push
+const frGeo = f => { if (!f || typeof f !== "object") return undefined; const id = x => /^[A-Z0-9]{3,5}$/.test(String(x || "")) ? String(x) : "", n = v => Math.max(0, Math.min(99, Math.round(+v || 0))), b = o => { const r = {}; ["ts", "hra", "fz", "w30", "low"].forEach(k => { if (o && o[k]) r[k] = 1; }); return r; };
+  if (!id(f.d) || !id(f.i) || !(+f.t1 > +f.t0)) return undefined; return { s: n(f.s), g: n(f.g), a: n(f.a), d: id(f.d), i: id(f.i), t0: +f.t0, t1: +f.t1, p: Object.fromEntries(["ts", "hra", "fz", "w30", "low"].map(k => [k, n((f.p || {})[k])])), h: { d: b(f.h && f.h.d), a: b(f.h && f.h.a) } }; };
 // space weather (2026-12-16): a trip's ends, times and level, for SPACE WX alerts
 const swxGeo = g => { if (!g || !Array.isArray(g.d) || !Array.isArray(g.a)) return undefined; const n = v => +v, ok = p => p.length === 2 && p.every(v => isFinite(+v)) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
   if (!ok(g.d) || !ok(g.a) || !(+g.t1 > +g.t0)) return undefined; return { d: g.d.map(n), a: g.a.map(n), t0: +g.t0, t1: +g.t1, fl: Math.max(50, Math.min(510, +g.fl || 410)), x: g.x ? 1 : 0 }; };
@@ -354,7 +357,7 @@ async function pushRoute(path, request, env) {
     Object.entries(old && old.wls || {}).forEach(([l, v]) => { if (keepL.has(l)) wls[l] = v; });
     const same = old && old.wl && wl && JSON.stringify(old.wl.s) === JSON.stringify(wl.s) && wl.L.every(a => old.wls && old.wls[a.l]);
     const ack = wlxAckMerge(old && old.ack, cleanAck(j.wl && j.wl.ack));
-    await env.PUSH.put("s:" + id, JSON.stringify({ sub: { endpoint: j.sub.endpoint, keys: { p256dh: j.sub.keys.p256dh, auth: j.sub.keys.auth } }, trips, sent, wl, wls, ack, wlAt: same ? old.wlAt || 0 : 0, at: Date.now() }), { expirationTtl: 60 * 864e2 });
+    await env.PUSH.put("s:" + id, JSON.stringify({ sub: { endpoint: j.sub.endpoint, keys: { p256dh: j.sub.keys.p256dh, auth: j.sub.keys.auth } }, trips, sent, wl, wls, ack, wlAt: same ? old.wlAt || 0 : 0, frw: old && old.frw || {}, frAt: old && old.frAt || 0, at: Date.now() }), { expirationTtl: 60 * 864e2 });
     if (j.test) { const st = await pushSend(env, j.sub, { title: "Airport Eval alerts are on", body: "You'll get a note when each scheduled trip briefing is ready.", tag: "test", url: "https://code450com.github.io/airport-eval/" }); return { id, test: st }; }
     return { id, n: trips.length, wl: wl ? wl.L.length : 0 }; }
   if (path === "/push/ack") { // a reply tapped on the alert itself (Chrome/Android/desktop buttons), sent by sw.js
@@ -377,11 +380,44 @@ async function pushCron(env) {
           for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } } catch (e) { S.wlAt = now - 45 * 6e4; ch = true; } }
       if (!gone && (S.trips || []).some(t => t.g && t.g.t1 > now) && now - (S.swAt || 0) >= 14 * 6e4) { S.swAt = now; ch = true; try { const A = [...await swxCheck(S, now).catch(() => []), ...await czCheck(S, now).catch(() => [])];
           for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } catch (e) {} }
+      if (!gone && (S.trips || []).some(t => t.fr && t.fr.t1 > now) && now - (S.frAt || 0) >= 29 * 6e4 && budget.n >= 1) { S.frAt = now; ch = true; try { for (const m of await frCheck(S, now)) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } catch (e) {} }
       if (gone) { await env.PUSH.delete(k.name); continue; }
-      const keep = (S.trips || []).filter(t => t.slots.some(s => s.at > now - 2 * 864e5) || (t.g && t.g.t1 > now - 864e5)); if (keep.length !== (S.trips || []).length) { S.trips = keep; ch = true; }
+      const keep = (S.trips || []).filter(t => t.slots.some(s => s.at > now - 2 * 864e5) || (t.g && t.g.t1 > now - 864e5) || (t.fr && t.fr.t1 > now)); if (keep.length !== (S.trips || []).length) { S.trips = keep; ch = true; }
       Object.keys(S.sent).forEach(x => { if (S.sent[x] < now - 3 * 864e5) { delete S.sent[x]; ch = true; } });
       if (ch) await env.PUSH.put(k.name, JSON.stringify(S), { expirationTtl: 60 * 864e2 }); } }
   while (cursor); }
+
+// ===== FRAT band change (W1, 2026-12-16) =====
+// Every ~30 min per phone: each trip with a signed FRAT re-reads the TAFs (aviationweather.gov) at its ETD and ETA for the same weather items
+// the page scored (thunderstorms, heavy rain, frozen precipitation, wind over 30 kt, and at the destination ceiling under 500 ft or visibility
+// under 2 SM), TEMPO and PROB groups included. Score now = signed score - points that cleared + points that appeared. One push when it moves into
+// another band than the last one told (starts at the signed band). State per trip in S.frw.
+const FR_BW = { g: "GREEN", a: "AMBER", r: "RED" }, FR_N = { ts: "thunderstorms", hra: "heavy rain", fz: "frozen precipitation", w30: "wind over 30 kt", low: "ceiling under 500 ft or visibility under 2 SM" };
+function frTafAt(raw, iss, t, dest) { const T = String(raw || "").replace(/^TAF\s+(AMD\s+|COR\s+)?/, "").replace(/=$/, "").trim().split(/\s+/); if (T.length < 3) return null; const I = new Date(iss || Date.now());
+  const mk = (dd, hh, mm) => { let d = Date.UTC(I.getUTCFullYear(), I.getUTCMonth(), +dd, +hh, +(mm || 0)); if (d - I > 15 * 864e5) d = Date.UTC(I.getUTCFullYear(), I.getUTCMonth() - 1, +dd, +hh, +(mm || 0)); else if (I - d > 15 * 864e5) d = Date.UTC(I.getUTCFullYear(), I.getUTCMonth() + 1, +dd, +hh, +(mm || 0)); return d; };
+  const per = x => { const m = /^(\d{2})(\d{2})\/(\d{2})(\d{2})$/.exec(x || ""); return m ? [mk(m[1], m[2]), mk(m[3], m[4])] : null; };
+  let i = 2; while (i < T.length && !per(T[i])) i++; const V = per(T[i++]); if (!V || t < V[0] - 36e5 || t >= V[1]) return null;
+  const G = []; let cur = { k: "base", a: V[0], b: V[1], x: [] };
+  for (; i < T.length; i++) { const x = T[i]; let m; if ((m = /^FM(\d{2})(\d{2})(\d{2})$/.exec(x))) { G.push(cur); cur = { k: "FM", a: mk(m[1], m[2], m[3]), x: [] }; continue; }
+    if (/^(TEMPO|BECMG|PROB\d{2})$/.test(x)) { let k = x, j = i; if (/^PROB/.test(x) && T[i + 1] === "TEMPO") j++; const p = per(T[j + 1]); if (p) { i = j + 1; G.push(cur); cur = { k, a: p[0], b: p[1], x: [] }; continue; } } cur.x.push(x); }
+  G.push(cur); let base = null; G.forEach(g => { if ((g.k === "base" || g.k === "FM") && g.a <= t) base = g; }); const act = G.filter(g => g !== base && g.k !== "FM" && g.k !== "base" && g.a <= t && (g.k === "BECMG" || t < g.b));
+  const S = [base, ...act].filter(Boolean), tok = S.flatMap(g => g.x), o = {}, wx = tok.filter(x => /^(\+|-|VC)?(MI|PR|BC|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)*$/.test(x) && /[A-Z]{2}/.test(x) && !/^(NSW|SKC|CLR|NSC|CAVOK)$/.test(x));
+  o.ts = wx.some(x => /TS/.test(x)) || tok.some(x => /CB$/.test(x)); o.hra = wx.some(x => /^\+.*RA/.test(x)); o.fz = wx.some(x => /SN|SG|PL|GS|GR|IC|FZ/.test(x));
+  o.w30 = tok.some(x => { const m = /^(\d{3}|VRB)(\d{2,3})(G(\d{2,3}))?KT$/.exec(x); return m && Math.max(+m[2], +(m[4] || 0)) > 30; });
+  if (dest) { const ceil = tok.map(x => /^(BKN|OVC|VV)(\d{3})/.exec(x)).filter(Boolean).map(m => +m[2] * 100); let vis = null;
+    S.forEach(g => g.x.forEach((x, k) => { let v = null, m; if ((m = /^P?(\d+)SM$/.exec(x))) v = +m[1]; else if ((m = /^(\d)\/(\d)SM$/.exec(x))) v = +m[1] / +m[2] + (/^\d$/.test(g.x[k - 1] || "") ? +g.x[k - 1] : 0); else if (/^\d{4}$/.test(x)) v = +x / 1609; if (v != null && (vis == null || v < vis)) vis = v; }));
+    o.low = (ceil.length && Math.min(...ceil) < 500) || (vis != null && vis < 2); }
+  return o; }
+async function frCheck(S, now) { const L = (S.trips || []).filter(t => t.fr && t.fr.t1 > now && t.fr.t0 < now + 30 * 36e5); if (!L.length) return []; S.frw = S.frw || {};
+  const ids = [...new Set(L.flatMap(t => [t.fr.d, t.fr.i]))].slice(0, 40), r = await fetch(`https://aviationweather.gov/api/data/taf?ids=${ids.join(",")}&format=json`, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)" } });
+  if (!r.ok) return []; const J = await r.json(), TAF = {}; (Array.isArray(J) ? J : []).forEach(x => { const id = x.icaoId || x.stationId; if (id && !TAF[id]) TAF[id] = x; }); const out = [];
+  for (const t of L) { const f = t.fr, band = v => v <= f.g ? "g" : v <= f.a ? "a" : "r", st = S.frw[t.k] || { b: band(f.s), s: f.s }, td = TAF[f.d], ta = TAF[f.i];
+    const now0 = td ? frTafAt(td.rawTAF, td.issueTime, f.t0, false) : null, now1 = ta ? frTafAt(ta.rawTAF, ta.issueTime, f.t1, true) : null; if (!now0 && !now1) continue;
+    let v = f.s; const gone = [], nu = []; ["ts", "hra", "fz", "w30", "low"].forEach(k => { const p = f.p[k] || 0; if (!p) return; [["d", now0], ["a", now1]].forEach(([e, o]) => { if (!o || (k === "low" && e === "d")) return; const was = !!f.h[e][k], is = !!o[k]; if (was && !is) { v -= p; gone.push(`${FR_N[k]} at ${e === "d" ? f.d : f.i}`); } if (!was && is) { v += p; nu.push(`${FR_N[k]} at ${e === "d" ? f.d : f.i}`); } }); });
+    v = Math.max(0, v); const b = band(v);
+    if (b !== st.b) { out.push({ title: `${t.label} · FRAT ${v} ${FR_BW[b]}`, body: `Signed at ${f.s}; the latest TAF makes it ${v}.${nu.length ? " New: " + nu.join(", ") + "." : ""}${gone.length ? " Gone: " + gone.join(", ") + "." : ""} Open the FRAT to look it over and sign again.`, tag: "fr-" + t.k.replace(/[^A-Za-z0-9]/g, "").slice(0, 20), url: t.url }); st.b = b; }
+    st.s = v; S.frw[t.k] = st; }
+  Object.keys(S.frw).forEach(k => { if (!(S.trips || []).some(t => t.k === k && t.fr)) delete S.frw[k]; }); return out; }
 
 // ===== Conflict zones and eAPIS reminder (WL1, 2026-12-16) =====
 // Each saved trip (great circle at its level) against the layers job's conflict.json: one push when an FAA prohibition / advisory or EASA area
@@ -656,6 +692,9 @@ const D_SQL = [
   "CREATE TABLE IF NOT EXISTS seats (trip TEXT, seat TEXT, person TEXT, show INTEGER, st TEXT, at INTEGER, why TEXT, chg TEXT, rem INTEGER DEFAULT 0, PRIMARY KEY (trip, seat))",
   "CREATE INDEX IF NOT EXISTS seats_person ON seats(person)",
   "CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT, msg TEXT, at INTEGER)",
+  // FRAT sign-offs (2026-12-16, D1): a signed flight risk assessment a crew member sends; a dispatcher approves, asks for a change or declines
+  "CREATE TABLE IF NOT EXISTS frats (id TEXT PRIMARY KEY, op TEXT, by TEXT, byname TEXT, trip TEXT, lbl TEXT, sc INTEGER, band TEXT, snap TEXT, st TEXT, at INTEGER, ans TEXT, ans_at INTEGER, why TEXT, esc INTEGER DEFAULT 0)",
+  "CREATE INDEX IF NOT EXISTS frats_op ON frats(op, at)",
 ];
 const D_ROLES = ["admin", "disp", "pic", "sic", "fa", "mx", "view"];
 const D_SEATS = ["PIC", "SIC", "FA", "FA2", "MX", "CK"];
@@ -672,6 +711,7 @@ let dReady = false;
 async function dInit(env) { if (dReady) return; await env.DISPATCH.batch(D_SQL.map(s => env.DISPATCH.prepare(s)));
   // fleet airplane profiles (2026-12-14): added columns; the ALTER fails harmlessly once they exist
   for (const c of ["prof TEXT", "pv INTEGER"]) { try { await env.DISPATCH.prepare("ALTER TABLE aircraft ADD COLUMN " + c).run(); } catch (e) {} }
+  try { await env.DISPATCH.prepare("ALTER TABLE ops ADD COLUMN frt TEXT").run(); } catch (e) {} // company FRAT template (2026-12-16)
   dReady = true; }
 // an airplane profile as the page keeps it: { name, p: {settings}, ntf: {NOTAM filter} }; performance settings only, no phone lists
 function dProf(x) { if (!x || typeof x !== "object" || !x.p || typeof x.p !== "object") return null; const o = { name: dStr(x.name, 40), p: x.p, ntf: x.ntf && typeof x.ntf === "object" ? x.ntf : null }; const t = JSON.stringify(o); return t.length > 12000 ? null : t; }
@@ -711,7 +751,12 @@ async function dState(env, me) { const DB = env.DISPATCH, out = { me: { id: me.i
   const P = (await DB.prepare("SELECT p.id, p.name, p.ini, p.roles, (SELECT COUNT(*) FROM devs d WHERE d.person = p.id) AS nd, (SELECT MAX(exp) FROM invites i WHERE i.person = p.id) AS inv FROM people p WHERE p.op = ? ORDER BY p.name").bind(me.op).all()).results;
   out.people = P.map(p => ({ id: p.id, name: p.name, ini: p.ini, roles: (p.roles || "").split(",").filter(Boolean), linked: dHas(me, "admin") ? p.nd : p.nd ? 1 : 0, inv: dHas(me, "admin") && p.inv > Date.now() ? p.inv : 0 }));
   out.aircraft = (await DB.prepare("SELECT id, tail, type, prof, pv FROM aircraft WHERE op = ? ORDER BY tail").bind(me.op).all()).results.map(a => ({ id: a.id, tail: a.tail, type: a.type, prof: dJ(a.prof, null), pv: a.pv || 0 }));
-  out.trips = await dTripsFor(env, me); return out; }
+  out.trips = await dTripsFor(env, me);
+  try { const o = await DB.prepare("SELECT frt FROM ops WHERE id = ?").bind(me.op).first(); out.op.frt = o && o.frt ? dJ(o.frt, null) : null;
+    const F = dHas(me, "admin", "disp") ? (await DB.prepare("SELECT * FROM frats WHERE op = ? AND at > ? ORDER BY at DESC LIMIT 30").bind(me.op, Date.now() - 3 * 864e5).all()).results
+      : (await DB.prepare("SELECT * FROM frats WHERE by = ? AND at > ? ORDER BY at DESC LIMIT 20").bind(me.id, Date.now() - 7 * 864e5).all()).results;
+    out.frats = F.map(f => ({ id: f.id, by: f.by, byname: f.byname, trip: f.trip, lbl: f.lbl, sc: f.sc, band: f.band, st: f.st, at: f.at, ans: f.ans || "", ans_at: f.ans_at || 0, why: f.why || "", snap: dHas(me, "admin", "disp") ? dJ(f.snap, {}) : undefined })); } catch (e) { out.frats = []; }
+  return out; }
 async function dRoute(path, request, env) {
   if (!env.DISPATCH) return { notConfigured: true };
   if (request.method !== "POST") return { err: "POST only" };
@@ -804,6 +849,20 @@ async function dRoute(path, request, env) {
     if (path === "/d/trip/del") st.push(DB.prepare("DELETE FROM seats WHERE trip = ?").bind(old.id), DB.prepare("DELETE FROM trips WHERE id = ?").bind(old.id));
     else { const hist = dJ(old.hist, []); hist.push({ t: now, w: me.name, x: "cancelled" }); st.push(DB.prepare("UPDATE trips SET st = 'cxl', upd = ?, hist = ?, t1 = MIN(t1, ?) WHERE id = ?").bind(now, JSON.stringify(hist), now + 864e5, old.id)); }
     await DB.batch(st); return await dState(env, me); }
+  if (path === "/d/frat/send") { const f = j.f && typeof j.f === "object" ? j.f : null; if (!f || !f.trip || !isFinite(+f.sc)) return { err: "No signed FRAT" }; const snap = JSON.stringify(f); if (snap.length > 12000) return { err: "FRAT too large" };
+    const id = dId(), tr = f.trip, lbl = dStr(`${dIcao(tr.dep)} → ${dIcao(tr.dest)}`, 20), sc = Math.max(0, Math.min(99, Math.round(+f.sc))), band = /^[gar]$/.test(f.band) ? f.band : "a";
+    await DB.prepare("INSERT INTO frats (id, op, by, byname, trip, lbl, sc, band, snap, st, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pend', ?)").bind(id, me.op, me.id, me.name, dStr(j.trip, 20), lbl, sc, band, snap, now).run();
+    const top = (Array.isArray(f.hits) ? f.hits : []).slice().sort((a, b) => (+b[1] || 0) - (+a[1] || 0)).slice(0, 3).map(h => dStr(h[2], 50)).join(", ");
+    const D = (await DB.prepare("SELECT id FROM people WHERE op = ? AND (roles LIKE '%disp%' OR roles LIKE '%admin%') AND id != ?").bind(me.op, me.id).all()).results;
+    for (const d of D) await dQueue(env, d.id, { title: `FRAT ${sc} · ${lbl} needs sign-off`, body: `${me.name} signed${tr.etd ? ", ETD " + dZ(+tr.etd) : ""}.${top ? " " + top + "." : ""}`, tag: "fr-" + id, url: D_URL + "?dsp=fratsignoff" }).run();
+    return { id, state: await dState(env, me) }; }
+  if (path === "/d/frat/ans") { if (!isD) return { err: "Dispatchers only" }; const f = await DB.prepare("SELECT * FROM frats WHERE id = ? AND op = ?").bind(dStr(j.id, 20), me.op).first(); if (!f) return { err: "Not found" };
+    const a = ["ok", "chg", "dec"].includes(j.a) ? j.a : null; if (!a) return { err: "Bad answer" }; const why = dStr(j.why, 120);
+    await DB.prepare("UPDATE frats SET st = ?, ans = ?, ans_at = ?, why = ? WHERE id = ?").bind(a, me.name, now, why, f.id).run();
+    await dQueue(env, f.by, { title: `FRAT ${f.sc} · ${f.lbl} ${a === "ok" ? "approved" : a === "chg" ? "needs a change" : "declined"}`, body: `${me.name}${why ? `: "${why}"` : ""}`, tag: "fr-" + f.id, url: D_URL }).run();
+    return await dState(env, me); }
+  if (path === "/d/frat/tpl") { if (!isD) return { err: "Dispatchers only" }; const t = j.t && typeof j.t === "object" ? j.t : null; const s = t ? JSON.stringify(t) : ""; if (!t || s.length > 10000 || !isFinite(+t.g) || !isFinite(+t.a)) return { err: "Bad template" };
+    await DB.prepare("UPDATE ops SET frt = ? WHERE id = ?").bind(s, me.op).run(); return await dState(env, me); }
   if (path === "/d/op") { if (!isA) return { err: "Admins only" }; const keep = Math.max(7, Math.min(90, Math.round(+j.keep || 30))), name = dStr(j.name, 60);
     await DB.prepare("UPDATE ops SET keep = ?, name = COALESCE(NULLIF(?, ''), name) WHERE id = ?").bind(keep, name, me.op).run(); return await dState(env, me); }
   return { err: "Not found" }; }
@@ -813,6 +872,11 @@ async function dCron(env) { if (!env.DISPATCH) return; await dInit(env); const D
   for (const r of R) { const D = (await DB.prepare("SELECT id FROM people WHERE op = ? AND roles LIKE '%disp%'").bind(r.op).all()).results, legs = dJ(r.legs, []);
     for (const d of D) await dQueue(env, d.id, { title: `No answer yet: ${r.name}, ${r.seat} · Trip #${r.tn}`, body: `${dTripLabel(legs)}${legs[0] ? " " + dZ(legs[0].etd) : ""}`, tag: "d-rem-" + r.trip, url: D_URL + "?dsp=" + r.trip }).run();
     await DB.prepare("UPDATE seats SET rem = 1 WHERE trip = ? AND seat = ?").bind(r.trip, r.seat).run(); }
+  // FRAT sign-offs nobody answered in 30 min also go to the admins (chief pilot)
+  try { const FE = (await DB.prepare("SELECT * FROM frats WHERE st = 'pend' AND esc = 0 AND at < ? AND at > ?").bind(now - 30 * 6e4, now - 864e5).all()).results;
+    for (const f of FE) { const A = (await DB.prepare("SELECT id FROM people WHERE op = ? AND roles LIKE '%admin%' AND id != ?").bind(f.op, f.by).all()).results;
+      for (const a of A) await dQueue(env, a.id, { title: `Still waiting: FRAT ${f.sc} · ${f.lbl}`, body: `${f.byname} sent it 30 minutes ago and no one has answered.`, tag: "fr-" + f.id, url: D_URL + "?dsp=fratsignoff" }).run();
+      await DB.prepare("UPDATE frats SET esc = 1 WHERE id = ?").bind(f.id).run(); } } catch (e) {}
   const Q = (await DB.prepare("SELECT o.id, o.person, o.msg, o.at FROM outbox o ORDER BY o.id LIMIT 40").all()).results;
   for (const q of Q) { await DB.prepare("DELETE FROM outbox WHERE id = ?").bind(q.id).run(); if (q.at < now - 864e5 || !env.PUSH) continue;
     const devs = (await DB.prepare("SELECT h, sub FROM devs WHERE person = ? AND sub IS NOT NULL").bind(q.person).all()).results, m = dJ(q.msg, null); if (!m) continue;
@@ -820,7 +884,7 @@ async function dCron(env) { if (!env.DISPATCH) return; await dInit(env); const D
   if (new Date(now).getUTCMinutes() < 5) { // once an hour: delete trips past each operator's keep days, and expired invites
     await DB.batch([DB.prepare("DELETE FROM seats WHERE trip IN (SELECT t.id FROM trips t JOIN ops o ON o.id = t.op WHERE t.t1 < ? - o.keep * 86400000)").bind(now),
       DB.prepare("DELETE FROM trips WHERE id IN (SELECT t.id FROM trips t JOIN ops o ON o.id = t.op WHERE t.t1 < ? - o.keep * 86400000)").bind(now),
-      DB.prepare("DELETE FROM invites WHERE exp < ?").bind(now)]); } }
+      DB.prepare("DELETE FROM invites WHERE exp < ?").bind(now), DB.prepare("DELETE FROM frats WHERE at < ?").bind(now - 30 * 864e5)]); } }
 
 // ---- Feature use counts (Steven 2026-12-12): anonymous counts of tile and tool opens per day, in the Dispatch D1 database (DISPATCH),
 // table use_day. No user ID, no IP address, no airport, no time of day: only the tile's short name and the date (UTC).

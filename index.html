@@ -8546,8 +8546,8 @@ async function swxWx(r, t, role) { if (!r) return "";
   return s ? `${c != null ? swxDot(c) : ""}<span class="swxt">${s}</span>` : ""; }
 async function swxBuild(k) { const R = typeof RT !== "undefined" && RT && RT.dep && RT.dest && RT.dep.q === String(TR.dep || "").toUpperCase() && RT.dest.q === String(TR.dest || "").toUpperCase() ? RT : null;
   if (k === "rt") { if (!R || !R.TB) return null; const p = R.p || {}, sp = p.mach ? `M${machTxt(p.mach)}` : p.tas ? `${Math.round(p.tas)} KTAS` : "";
-    const a = R.W ? Math.round(R.W.avg) : null, w = a == null ? "" : `<span class="swxwd ${a < 0 ? "hw" : a > 0 ? "tw" : ""}"><span class="swxw">AVG WIND </span>${a ? `${Math.abs(a)} KT ${a < 0 ? "HEAD" : "TAIL"}<span class="swxn">WIND</span>` : "CALM"}<button type="button" class="nami wnd" aria-label="Average wind details" aria-pressed="false">i</button></span>`;
-    return [`<span class="swxl">ETE</span><span class="swxt"><b>${durTxt(R.ete)}</b><span class="swxw"> · <b>${fmt(Math.round(R.dist))}</b> NM${namOf(R) ? ` · <b>${fmt(namOf(R))}</b> NAM${namI()}` : ""}</span> · <b>${esc(flLbl(R.fl))}</b>${sp ? " " + esc(sp) : ""}</span>`, w]; }
+    const a = R.W ? Math.round(R.W.avg) : null, w = a == null ? "" : `<span class="swxwd ${a < 0 ? "hw" : a > 0 ? "tw" : ""}"><span class="swxw">AVG WIND </span>${a ? `${Math.abs(a)} KT ${a < 0 ? "HEAD" : "TAIL"}<span class="swxn">WIND</span>` : "CALM"}<button type="button" class="nami wnd" aria-label="Average wind details" aria-pressed="false">i</button></span>`, fk = window.frtHead ? window.frtHead() : "";
+    return [`<span class="swxl">ETE</span><span class="swxt"><b>${durTxt(R.ete)}</b><span class="swxw"> · <b>${fmt(Math.round(R.dist))}</b> NM${namOf(R) ? ` · <b>${fmt(namOf(R))}</b> NAM${namI()}` : ""}</span> · <b>${esc(flLbl(R.fl))}</b>${sp ? " " + esc(sp) : ""}</span>`, w + fk]; }
   const q = String(TR[k] || "").toUpperCase(); if (!q) return null; const r = k === "dep" && R ? R.dep : k === "dest" && R ? R.dest : await resolve(q); if (!r) return null;
   let t = null; if (k === "dep") t = R ? R.etd : parseEtd(TR.etd) || null; else if (R) { if (k === "dest") t = R.eta; else { const a = (R.alts || []).find(x => x.q === q); t = a && a.eta || null; } }
   const tz = await swxTz(r), l1 = k === "dep" && !t ? `<span class="swxl">ETD</span><span class="swxt"><b>now</b></span>` : t ? `<span class="swxl">${k === "dep" ? "ETD" : "ETA"}</span><span class="swxt">${swxTm(t, tz)}</span>` : "";
@@ -10401,8 +10401,255 @@ async function fuTank(R) { const lid = R.dest.lid || lidOf(R.dest.id); await fuG
 window.fuTest = { fuMarkWl, fuJudge, fuParse, fuRoute, fuGet };
 // the rest of the page (other script blocks) reaches these by bare name
 Object.assign(window, { FUC, fuJetN, fuPut, fuGet, fuJudge, fuSpot, fuCap, fuWhen, fuMarkWl, fuTank });
+// ============================== Smart FRAT (Steven picked L1 F1 Q1 M1 D1 W1 T1, 2026-12-16) ==============================
+// A flight risk assessment that fills itself in from the trip: the FAA's sample FRAT (InFO 07015, 3 Jul 2007: 38 items, 2 to 5 points each)
+// scored from the TAF at ETD/ETA, FICON NOTAMs, plates (mins.js), NASR (tower, elevation, MSA), sun angle and the route checks. The pilot answers
+// only what the app can't know. Shows changes that really lower it (re-scored at another ETD), takes company-credit mitigations, then a signature
+// freezes a copy into the trip (tbrTL[key].frat). Above the green band a linked Dispatch crew member sends it for sign-off (/d/frat/*).
+// Bands are the operator's: the FAA sets none; defaults 0-20 / 21-25 / 26+ follow its worked example (chief pilot review above 20, no flight above 25).
+// Template: company (Dispatch op.frt) > this device (localStorage "fratT") > "FAA sample + Airport Eval extras". Answers per trip: "fratA".
+// Mountainous = highest MSA sector at least 5,000 ft above the field (an approximation of 14 CFR 95.11, stated in the panel).
+const FRT_I = [ // key, group, title, points, kind (a auto, q question, qa auto when known else question), extra?, default on in "FAA + extras"
+  ["c200", "crew", "Captain under 200 h in type", 5, "q"], ["f200", "crew", "First officer under 200 h in type", 5, "q"], ["sp", "crew", "Single pilot", 5, "q"],
+  ["c90", "crew", "Captain under 100 h in the last 90 days", 3, "q"], ["f90", "crew", "First officer under 100 h in the last 90 days", 3, "q"],
+  ["duty", "crew", "Duty day over 12 h", 4, "qa"], ["ft", "crew", "Flight time over 8 h in the duty day", 4, "qa"], ["rest", "crew", "Crew rest under 10 h before the duty day", 5, "q"],
+  ["nvg", "env", "No vertical guidance on the best approach", 3, "a"], ["circ", "env", "Circling approach", 4, "a"], ["noap", "env", "No published approaches", 4, "a"],
+  ["mtn", "env", "Mountainous airport", 5, "a"], ["twr", "env", "Control tower closed at ETD or ETA", 3, "a"], ["unc", "env", "Uncontrolled airport", 5, "a"],
+  ["noalt", "env", "No alternate selected", 4, "a"], ["elev", "env", "Airport elevation over 5,000 ft", 3, "a"], ["wet", "env", "Wet runway", 3, "a"],
+  ["cont", "env", "Contaminated runway", 3, "a"], ["wint", "env", "Winter operation", 3, "a"], ["twi", "env", "Twilight operation", 2, "a"], ["night", "env", "Night operation", 5, "a"],
+  ["stop", "env", "Landing distance over 80% of the runway", 5, "q"], ["repo", "env", "Repositioning flight (no passengers or cargo)", 5, "qa"], ["pop", "env", "Pop-up trip (under 4 h notice)", 3, "q"],
+  ["intl", "env", "International operation", 2, "a"], ["nowx", "env", "No weather reporting at the destination", 5, "a"], ["ts", "env", "Thunderstorms at departure or destination", 4, "a"],
+  ["turb", "env", "Severe turbulence", 5, "a"], ["low", "env", "Ceiling under 500 ft or visibility under 2 SM at the destination", 3, "a"], ["hra", "env", "Heavy rain at departure or destination", 5, "a"],
+  ["fz", "env", "Frozen precipitation at departure or destination", 3, "a"], ["ice", "env", "Icing, moderate to severe", 5, "a"], ["w30", "env", "Surface wind over 30 kt", 4, "a"],
+  ["xw", "env", "Crosswind over 15 kt", 4, "a"], ["ba", "env", "Braking action less than good", 5, "a"],
+  ["ferry", "eq", "Special flight permit (ferry)", 3, "q"], ["mel", "eq", "MEL or CDL items that affect this flight", 2, "q"], ["afm", "eq", "Special limits from AFM equipment", 2, "q"],
+  ["ims", "ext", "Anyone tired, ill, or on medication (IMSAFE)", 5, "q", 1, 1], ["first", "ext", "First time at the destination in 12 months for both pilots", 3, "q", 1, 1],
+  ["gps", "ext", "GPS jamming or spoofing on the route", 3, "a", 1, 0], ["cz", "ext", "Conflict zone on the route", 5, "a", 1, 0]];
+const FRT_G = { crew: "Pilot qualifications and experience", env: "Operating environment", eq: "Equipment", ext: "Airport Eval extras (not in the FAA sample)", cus: "Your own items" };
+const FRT_Q = { c200: "Captain under 200 hours in type?", f200: "First officer under 200 hours in type?", sp: "Single pilot?", c90: "Captain under 100 hours in the last 90 days?", f90: "First officer under 100 hours in the last 90 days?",
+  duty: "Will the duty day go over 12 hours?", ft: "Flight time over 8 hours today, all legs?", rest: "Crew rest under 10 hours before this duty day?", stop: "Landing distance over 80% of the runway available?",
+  repo: "Repositioning, with no passengers or cargo?", pop: "Pop-up trip, under 4 hours' notice?", ferry: "Flying on a special flight permit (ferry)?", mel: "MEL or CDL items that affect this flight?",
+  afm: "Special AFM equipment limits on this flight?", ims: "Anyone tired, ill, or on medication? (IMSAFE)", first: "First time at the destination in 12 months for both pilots?" };
+const FRT_MEM = ["c200", "f200", "sp", "c90", "f90"]; // carried over from the last FRAT (shown as answered, change any)
+const FRT_TD = ["night", "twi", "twr", "ts", "hra", "fz", "wet", "low", "w30", "xw", "wint"]; // change with the time (what-if ETD)
+const FRK = { F: null, cur: null, R: null, view: "", tok: 0, busy: false, msg: "" };
+const frtLs = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
+const frtPut = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const frtDef = k => FRT_I.find(x => x[0] === k);
+function frtPreset(id) { const T = { n: id === "faa" ? "FAA sample (InFO 07015)" : id === "blank" ? "Blank" : "FAA sample + Airport Eval extras", pre: id, at: Date.now(), p: {}, off: {}, g: 20, a: 25, cus: [] };
+  FRT_I.forEach(x => { if (id === "blank" || (x[5] && (id === "faa" || !x[6]))) T.off[x[0]] = 1; }); return T; }
+function frtTpl() { const c = typeof DSP !== "undefined" && DSP.k && DSP.S && DSP.S.op && DSP.S.op.frt; if (c && c.g != null) return Object.assign({ p: {}, off: {}, cus: [] }, c, { co: DSP.S.op.name });
+  const L = frtLs("fratT", null); return L && L.g != null ? Object.assign({ p: {}, off: {}, cus: [] }, L) : frtPreset("fx"); }
+const frtPts = (T, k) => { const c = (T.cus || []).find(x => x.k === k); if (c) return +c.p || 0; const v = T.p[k]; return v != null && isFinite(+v) ? +v : (frtDef(k) || [])[3] || 0; };
+const frtOn = (T, k) => (T.cus || []).some(x => x.k === k) || !T.off[k];
+const frtBand = (T, s) => s <= T.g ? "g" : s <= T.a ? "a" : "r", FRT_BW = { g: "GREEN", a: "AMBER", r: "RED" };
+const frtKey = () => { try { return typeof tlKey === "function" ? tlKey() : ""; } catch (e) { return ""; } };
+// sun elevation (degrees) at a time and place: NOAA's short formula, good to a few tenths of a degree
+function frtSun(t, c) { const d = new Date(+t), n = (+t - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5, g = 2 * Math.PI / 365 * n, r = Math.PI / 180;
+  const dec = .006918 - .399912 * Math.cos(g) + .070257 * Math.sin(g) - .006758 * Math.cos(2 * g) + .000907 * Math.sin(2 * g) - .002697 * Math.cos(3 * g) + .00148 * Math.sin(3 * g);
+  const eq = 229.18 * (.000075 + .001868 * Math.cos(g) - .032077 * Math.sin(g) - .014615 * Math.cos(2 * g) - .040849 * Math.sin(2 * g)), ha = ((d.getUTCHours() * 60 + d.getUTCMinutes() + eq + 4 * c[1]) / 4 - 180) * r;
+  return Math.asin(Math.sin(c[0] * r) * Math.sin(dec) + Math.cos(c[0] * r) * Math.cos(dec) * Math.cos(ha)) / r; }
+// ---------- facts: everything that doesn't change with the clock, loaded once per route ----------
+async function frtEndF(r) { const A = r.A || D.apts[r.lid] || {}, lid = r.lid, us = !A.world, o = { id: r.id, lid, A, us, c: r.c || aptLL(A), e: +A.e || 0 };
+  await Promise.all([tafOne(r).then(T => { o.T = T; }).catch(() => {}), us ? needX(lid).catch(() => {}) : 0, us ? needS(lid).catch(() => {}) : 0, us ? needM(lid).catch(() => {}) : 0,
+    us ? sunCtx(A, lid).then(s => { o.sun = s; }).catch(() => {}) : 0, us ? ntmGet(A).then(N => { o.N = N; }).catch(() => {}) : 0, metGet(A).then(m => { o.M = m; o.Mok = 1; }).catch(() => {}),
+    omGet(A).then(j => { o.om = j; }).catch(() => {})]);
+  if (us) { const x = X(lid), T = x.twr || {}; o.twrHas = !!(T.c || /^ATCT/.test(T.ft || "")); o.tw = o.sun && o.sun.tw;
+    try { const L = msaList(lid), hi = Math.max(0, ...L.flatMap(m => m.s.map(z => +z[2] || 0))); o.msa = hi || null; } catch (e) {}
+    const I = x.iap || [], M = (typeof G5M !== "undefined" && G5M && G5M.apts && G5M.apts[lid]) || null, cat = PCAT(); let st = false, vg = false, known = false;
+    const IA = I.filter(([n]) => !/VISUAL|\bCVFP\b|COPTER/.test(n)); IA.forEach(([n, p]) => { const rows = M && M[p]; if (rows && rows.length) known = true; (rows || []).forEach(rw => { if (/CIRCLING|SIDESTEP/.test(rw.l)) return; const v = rw.v.find(v => catIn(v[0], cat)); if (!v || v[2] === "NA" || !v[1]) return; st = true; if ((/\bDA\b|ILS|GLS/.test(rw.l)) && !/^RNP 0/.test(rw.l)) vg = true; }); });
+    if (!known) IA.forEach(([n]) => { if (/^(ILS|GLS)/.test(n)) { st = true; vg = true; } else if (!/-[A-Z]$/.test(n.trim()) && st === false) st = null; }); // no minimums read for this airport: go by the names (VOR-A, LOC/DME-E = circling only)
+    o.iap = IA.length; o.st = st; o.vg = vg; o.ik = known; o.best = (() => { try { const b = minsLowest(lid, I); return b ? b.n : ""; } catch (e) { return ""; } })();
+    if (o.N) { const F = rccParse(o.N); o.fic = F; } }
+  if (o.om && o.om.hourly) { const H = o.om.hourly, off = (o.om.utc_offset_seconds || 0) * 1000; o.tmp = (H.time || []).map((s, i) => [Date.parse(s + "Z") - off, H.temperature_2m[i]]); }
+  return o; }
+async function frtFacts(R) { const [dep, dest] = await Promise.all([frtEndF(R.dep), frtEndF(R.dest)]); return { R, dep, dest, at: Date.now() }; }
+// ---------- one end at one time ----------
+function frtWx(o, t, dest) { const out = {}; if (!o.T || !o.T.P) return null; const w = tafAt(o.T, new Date(t)); if (!w || w.out) return null;
+  const G = (o.T.P.G || []).filter(g => g.b && g.k !== "BECMG" && +g.a <= t && t < +g.b), S = [w.st, ...G.map(g => mergeG(w.st, g.g))];
+  const codes = S.flatMap(s => (s.wx || []).map(x => typeof x === "string" ? x : x.c || "")), cb = S.some(s => (s.cl || []).some(c => c.t === "CB"));
+  const has = re => codes.find(c => re.test(c)); out.ts = has(/TS/) || (cb ? "CB" : ""); out.hra = has(/^\+.*RA/) || ""; out.fz = has(/SN|SG|PL|GS|GR|IC|FZ/) || ""; out.wet = !out.fz && has(/RA|DZ/) || "";
+  const ws = Math.max(...S.map(s => Math.max(+s.ws || 0, +s.wg || 0))); out.w30 = ws > 30 ? ws : 0;
+  if (dest) out.low = (w.wceil != null && w.wceil < 500) || (w.wvis != null && w.wvis < 2) ? `${w.wceil != null ? ceilTxt(w.wceil) : "no ceiling"}, ${visTxt(w.wvis)}${w.tk ? " (" + w.tk + ")" : ""}` : "";
+  let xw = 0, xr = ""; S.forEach(s => { if (s.ws == null || s.wd == null || s.wd === "VRB") return; try { const b = rwyWindBest(o.A, { wd: +s.wd, ws: +s.ws, wg: s.wg }); if (b) { const v = Math.round(Math.max(b.xw, b.gx || 0)); if (v > xw) { xw = v; xr = b.nm; } } } catch (e) {} });
+  out.xw = xw > 15 ? `${xw} kt on RWY ${xr}` : ""; out.xwv = xw; out.st = w.st; return out; }
+function frtTwr(o, t) { if (!o.us) return null; if (!o.twrHas) return "none"; const tw = o.tw; if (!tw) return null; if (tw.all) return "open"; if (tw.a == null || !o.sun || !o.sun.minOf) return null;
+  const m = o.sun.minOf(new Date(t)); return (tw.a < tw.b ? m >= tw.a && m < tw.b : m >= tw.a || m < tw.b) ? "open" : "closed"; }
+const frtTemp = (o, t) => { if (!o.tmp || !o.tmp.length) return null; let b = null, bd = 1e15; o.tmp.forEach(([x, v]) => { const d = Math.abs(x - t); if (d < bd) { bd = d; b = v; } }); return bd <= 3 * 36e5 ? b : null; };
+const frtSunW = (t, c) => { if (!c) return null; const a = frtSun(t, c); return a < -6 ? "n" : a < 0 ? "t" : "d"; };
+// ---------- score: every item with v true / false / null (couldn't check) ----------
+function frtEval(F, sh) { sh = sh || 0; const R = F.R, d = F.dep, a = F.dest, t0 = +R.etd + sh, t1 = +(R.eta || R.etd) + sh, I = {}, put = (k, v, why, src) => { I[k] = { v, why: why || "", src: src || "" }; };
+  const z = t => hhmmZ(t), sw0 = frtSunW(t0, d.c), sw1 = frtSunW(t1, a.c);
+  put("night", sw0 == null || sw1 == null ? null : sw0 === "n" || sw1 === "n", sw1 === "n" ? `Lands ${z(t1)} after the end of civil twilight at ${a.id}.` : sw0 === "n" ? `Departs ${z(t0)} in the dark at ${d.id}.` : "", "SUN");
+  put("twi", sw0 == null || sw1 == null ? null : !I.night.v && (sw0 === "t" || sw1 === "t"), sw1 === "t" ? `Lands ${z(t1)} in twilight at ${a.id}.` : `Departs ${z(t0)} in twilight at ${d.id}.`, "SUN");
+  const tw0 = frtTwr(d, t0), tw1 = frtTwr(a, t1);
+  put("unc", tw0 == null && tw1 == null ? null : tw0 === "none" || tw1 === "none", `No control tower at ${[tw0 === "none" && d.id, tw1 === "none" && a.id].filter(Boolean).join(" and ")}.`, "NASR");
+  put("twr", tw0 == null || tw1 == null ? (tw0 === "closed" || tw1 === "closed" ? true : null) : tw0 === "closed" || tw1 === "closed", tw1 === "closed" ? `${a.id} tower closed at your ${z(t1)} arrival.` : `${d.id} tower closed at your ${z(t0)} departure.`, "NASR");
+  put("elev", (d.e > 5000) || (a.e > 5000), `${[d.e > 5000 && `${d.id} ${fmt(d.e)} ft`, a.e > 5000 && `${a.id} ${fmt(a.e)} ft`].filter(Boolean).join(", ")}.`, "NASR");
+  const mt = o => o.msa != null && o.msa - o.e >= 5000; put("mtn", d.msa == null && a.msa == null ? (d.us || a.us ? false : null) : mt(d) || mt(a), [d, a].filter(mt).map(o => `${o.id} MSA ${fmt(o.msa)} ft, ${fmt(o.msa - o.e)} ft above the field`).join("; ") + ".", "MSA");
+  if (a.us) { put("noap", !a.iap, `No instrument approach at ${a.id} in the FAA charts.`, "PLATES");
+    put("circ", !a.iap ? false : a.st === false, `Every approach at ${a.id} is circling only for Cat ${PCAT()}.`, "PLATES");
+    put("nvg", !a.iap || a.st === false ? (a.iap ? true : false) : a.st == null || !a.ik ? (a.vg ? false : null) : !a.vg, `Best approach at ${a.id} has an MDA only${a.best ? ` (${a.best})` : ""}.`, "PLATES"); }
+  else ["noap", "circ", "nvg"].forEach(k => put(k, null, "", "PLATES"));
+  const fic = (o, f) => o.fic ? o.fic.filter(f) : null, cmin = r => r.codes ? Math.min(...r.codes) : 6;
+  const cA = [d, a].map(o => fic(o, r => cmin(r) < 6 || /snow|slush|ice|frost/i.test(r.what))), bA = [d, a].map(o => fic(o, r => cmin(r) <= 4 || /POOR|MEDIUM|NIL/.test(r.ba)));
+  const fx = (L, ids) => L.map((x, i) => x && x.length ? `${ids[i]} RWY ${x[0].rw} ${x[0].codes ? x[0].codes.join("/") + " " : ""}${x[0].what}` : "").filter(Boolean).join("; ");
+  put("cont", cA.every(x => x == null) ? null : cA.some(x => x && x.length), "FICON " + fx(cA, [d.id, a.id]) + ".", "NOTAM");
+  put("ba", bA.every(x => x == null) ? null : bA.some(x => x && x.length), "FICON " + fx(bA, [d.id, a.id]) + ".", "NOTAM");
+  const W0 = frtWx(d, t0, false), W1 = frtWx(a, t1, true), wk = (k, why) => { const h = [W0 && W0[k] && `${d.id} ${W0[k]}`, W1 && W1[k] && `${a.id} ${W1[k]}`].filter(Boolean); put(k, !W0 && !W1 ? null : h.length > 0, h.length ? `TAF ${h.join(", ")}${why || ""}.` : "", "TAF"); };
+  wk("ts"); wk("hra"); wk("fz"); wk("w30", " kt"); wk("xw");
+  const fw = [d, a].map(o => fic(o, r => /wet/i.test(r.what))); { const h = [W0 && W0.wet && `${d.id} ${W0.wet}`, W1 && W1.wet && `${a.id} ${W1.wet}`].filter(Boolean), fh = fw.some(x => x && x.length);
+    put("wet", !W0 && !W1 && fw.every(x => x == null) ? null : !I.cont.v && (h.length > 0 || fh), h.length ? `TAF ${h.join(", ")}.` : "FICON wet runway.", h.length ? "TAF" : "NOTAM"); }
+  put("low", W1 ? !!W1.low : null, W1 && W1.low ? `TAF ${a.id} at ${z(t1)}: ${W1.low}.` : "", "TAF");
+  const tp = [frtTemp(d, t0), frtTemp(a, t1)], lowT = Math.min(...tp.filter(v => v != null)); put("wint", tp.every(v => v == null) ? null : lowT <= 37, `${Math.round(lowT)}°F (${Math.round((lowT - 32) * 5 / 9)}°C) at ${tp[1] != null && tp[1] === lowT ? a.id : d.id} at your time.`, "FCST");
+  put("noalt", !(R.alts && R.alts.length), "No alternate on the trip card.", "TRIP");
+  put("intl", !!(d.A.world || a.A.world), "Outside the U.S.", "TRIP");
+  const M = a.M; put("nowx", !a.Mok ? null : !M || M.dist > 0, !M ? `No weather report found for ${a.id}.` : `Nearest report ${M.st || ""} ${Math.round(M.dist || 0)} NM away.`, "METAR");
+  const P = RC.rcs, Z = F.Z, tz = Z && Z.H ? Z.H.filter(h => h.k !== "tfr" && h.k !== "pir" && /TURB|TANGO/i.test(h.t + " " + (h.sub || "")) && h.lv === "r") : [];
+  put("turb", !P && !Z ? null : (P && P.turb && P.turb.v >= 3) || tz.length > 0, tz.length ? tz[0].t + (tz[0].sub ? " · " + tz[0].sub : "") + "." : "Severe turbulence on the route profile (GTG).", "ROUTE");
+  const iz = Z && Z.H ? Z.H.filter(h => h.k !== "pir" && /ICE|ICING|ZULU/i.test(h.t + " " + (h.sub || "")) && h.lv === "r") : [];
+  put("ice", !P && !Z ? null : (P && P.ice && P.ice.v >= 3) || iz.length > 0, iz.length ? iz[0].t + "." : "Moderate or heavier icing on your climb, cruise or descent (CIP/FIP).", "ROUTE");
+  put("gps", typeof GPH !== "undefined" ? !!GPH.hit : null, "GPS interference reported along the route (GPS row).", "ROUTE"); put("cz", typeof CZ !== "undefined" ? !!CZ.hit : null, "Prohibited airspace on the route (CONFLICT ZONE row).", "ROUTE");
+  const ete = R.ete || (R.eta && R.etd ? (R.eta - R.etd) / 36e5 : 0); put("ft", ete > 8 ? true : null, `This leg alone is ${durTxt(ete)}.`, "TRIP");
+  let du = null; try { const v = String(TM.dOn || "").replace(/\D/g, ""); if (v.length >= 3) { const hh = +v.slice(0, -2), mm = +v.slice(-2), e0 = new Date(+R.etd); let on = Date.UTC(e0.getUTCFullYear(), e0.getUTCMonth(), e0.getUTCDate(), hh, mm); if (on > +R.etd) on -= 864e5; du = (+(R.eta || R.etd) + 15 * 6e4 - on) / 36e5; } } catch (e) {}
+  put("duty", du == null ? null : du > 12, du == null ? "" : `On duty ${String(TM.dOn).padStart(4, "0")}Z to block-in + 15 min = ${durTxt(du)} (Tools › Duty and rest).`, "DUTY");
+  put("repo", null, "", "TRIP"); try { const T0 = tlAll()[frtKey()], dp = T0 && T0.disp && DSP.S && (DSP.S.trips || []).find(x => x.id === T0.disp.id), lg = dp && dp.legs[T0.disp.i]; if (lg && lg.pax != null) put("repo", !+lg.pax, `Dispatch shows ${+lg.pax} passengers.`, "DISPATCH"); } catch (e) {}
+  return I; }
+// the score from items + answers + mitigations
+function frtScore(F, I, T, A, mit) { const L = [], q = [], unk = []; let raw = 0;
+  FRT_I.forEach(([k, g, t, , kind]) => { if (!frtOn(T, k)) return; const p = frtPts(T, k), it = I[k] || { v: null }; let v = it.v, src = it.src, why = it.why, ans = null;
+    if (kind === "q" || ((kind === "qa" || kind === "a") && v == null)) { if (A[k] != null) { v = !!A[k]; ans = A[k]; src = "YOU"; } else if (kind === "a") { unk.push(k); return; } else { q.push(k); return; } }
+    L.push({ k, t, p, v, why, src, ans, g }); if (v) raw += p; });
+  (T.cus || []).forEach(c => { if (A[c.k] != null) { L.push({ k: c.k, t: c.t, p: +c.p || 0, v: !!A[c.k], src: "YOU", ans: A[c.k], g: "cus" }); if (A[c.k]) raw += +c.p || 0; } else q.push(c.k); });
+  const mc = Math.min(raw, (mit || []).reduce((s, m) => s + (+m.p || 0), 0)), sc = raw - mc; return { L, q, unk, raw, mc, sc, band: frtBand(T, sc) }; }
+const frtAnsAll = () => frtLs("fratA", {});
+function frtAns() { const A = frtAnsAll()[frtKey()] || {}, last = frtLs("fratLast", {}), o = { ...A }; FRT_MEM.forEach(k => { if (o[k] == null && last[k] != null) { o[k] = last[k]; o["_m" + k] = 1; } }); return o; }
+function frtAnsSet(k, v) { const all = frtAnsAll(), key = frtKey(); if (!key) return; const A = all[key] = all[key] || {}; if (v == null) delete A[k]; else A[k] = v; A._t = Date.now(); const ks = Object.keys(all).sort((x, y) => (all[y]._t || 0) - (all[x]._t || 0)); ks.slice(30).forEach(x => delete all[x]); frtPut("fratA", all);
+  if (FRT_MEM.includes(k)) { const l = frtLs("fratLast", {}); if (v == null) delete l[k]; else l[k] = v; frtPut("fratLast", l); } }
+const frtMit = () => { const A = frtAnsAll()[frtKey()] || {}; return Array.isArray(A._mit) ? A._mit : []; };
+function frtMitSet(L) { const all = frtAnsAll(), key = frtKey(); if (!key) return; all[key] = all[key] || {}; all[key]._mit = L; all[key]._t = Date.now(); frtPut("fratA", all); }
+const frtSigned = () => { try { const T = tlAll()[frtKey()]; return T && T.frat || null; } catch (e) { return null; } };
+// ---------- what would lower it: re-run the time items at other departure times ----------
+function frtFixes(F, T, A, base) { if (!F || !F.R || !F.R.etd) return []; const out = [], now = Date.now(), pts = I => FRT_TD.reduce((s, k) => s + (frtOn(T, k) && I[k] && I[k].v ? frtPts(T, k) : 0), 0);
+  const I0 = frtEval(F, 0), p0 = pts(I0); if (!p0) return out; let best = null;
+  for (let m = -8 * 60; m <= 12 * 60; m += 15) { if (!m) continue; const sh = m * 6e4; if (+F.R.etd + sh < now + 20 * 6e4) continue; const I = frtEval(F, sh);
+    FRT_TD.forEach(k => { if (I[k] && I[k].v == null && I0[k]) I[k] = I0[k]; }); const p = pts(I), gain = p0 - p; if (gain < 2) continue;
+    if (!best || gain > best.gain || (gain === best.gain && Math.abs(m) < Math.abs(best.m))) best = { m, sh, gain, I }; }
+  if (best) { const cl = FRT_TD.filter(k => frtOn(T, k) && I0[k] && I0[k].v && !(best.I[k] && best.I[k].v)).map(k => (t => t[0].toLowerCase() + t.slice(1))(frtDef(k)[2]).replace(/ at departure or destination| at the destination/, "")), t0 = +F.R.etd + best.sh, t1 = +(F.R.eta || F.R.etd) + best.sh, h = Math.abs(best.m) / 60;
+    out.push({ d: best.gain, t: `${best.m < 0 ? "Leave by" : "Leave at"} ${hhmmZ(t0)}`, s: `${h >= 1 ? Math.floor(h) + " h " : ""}${Math.abs(best.m) % 60 ? Math.abs(best.m) % 60 + " min " : ""}${best.m < 0 ? "earlier" : "later"}, lands ${hhmmZ(t1)}. Clears: ${cl.join(", ")}.${best.m > 0 && FRT_TD.some(k => ["ts", "hra", "fz", "low", "w30", "xw", "wet"].includes(k) && I0[k] && I0[k].v) ? " Based on the TAF; check it again before you go." : ""}`, etd: t0 }); }
+  if (frtOn(T, "noalt") && I0.noalt && I0.noalt.v) out.push({ d: frtPts(T, "noalt"), t: "Add an alternate", s: "Type one in the trip card's Alternate box.", alt: 1 });
+  if (frtOn(T, "cont") && I0.cont && I0.cont.v) out.push({ d: frtPts(T, "cont"), t: "Wait for the next FICON", s: "If the runway is treated or cleared, the new FICON re-scores this. Not counted until it comes in.", pend: 1 });
+  return out; }
+// ---------- compute (called from raCompute with the route hazards) ----------
+function frtPre(R) { if (!FRK.P || FRK.P.R !== R) FRK.P = { R, p: frtFacts(R) }; return FRK.P.p; }
+async function frtCompute(R, Z) { const tok = ++FRK.tok, F = await frtPre(R); if (tok !== FRK.tok || !F) return null; FRK.F = F; F.Z = Z || F.Z; return frtRun(); }
+function frtRun() { const F = FRK.F; if (!F) return null; const T = frtTpl(), A = frtAns(), I = frtEval(F, 0), S = frtScore(F, I, T, A, frtMit()); FRK.cur = { F, T, A, I, S }; return FRK.cur; }
+function frtRow(C) { if (!C) return null; const S = C.S, sg = frtSigned(), n = S.q.length, b = S.band, ch = sg && (sg.sc !== S.sc || sg.band !== b);
+  return { lv: b === "g" ? "g" : b, t: `FRAT ${S.sc} · ${FRT_BW[b]}${n ? ` · ${n} QUESTION${n > 1 ? "S" : ""} LEFT` : sg ? (ch ? ` · SIGNED ${sg.sc} · RE-SIGN` : sg.disp && sg.disp.st === "ok" ? " · APPROVED" : " · SIGNED") : ""}`, d: () => frtDetail(), cls: "fkra" }; }
+// refresh the row and the open panel without re-running the route (answers, mitigations, template, profile/route data arriving later)
+function frtRe(keepPanel) { const C = frtRun(); if (!C) return; const i = RA.L.findIndex(x => x.cls === "fkra"), r = frtRow(C); if (i >= 0) { RA.L[i].t = r.t; RA.L[i].lv = r.lv; const keep = RA.open; raDraw(); RA.open = keep; }
+  const d = document.getElementById("raldet"); if (keepPanel !== false && d && !d.hidden && RA.open === i && i >= 0) { const y = d.getBoundingClientRect().top; d.innerHTML = frtDetail(); frtWire(d); const dy = d.getBoundingClientRect().top - y; if (Math.abs(dy) > 1) scrollTo(0, scrollY + dy); }
+  try { swInfo(); } catch (e) {} }
+window.frtRe = frtRe;
+// ---------- panel ----------
+const frtBar = (T, s, was) => { const mx = Math.max(40, T.a + 12), x = v => Math.min(v, mx) / mx * 100;
+  return `<div class="fkbar"><i style="width:${x(T.g)}%" class="g"></i><i style="width:${x(T.a) - x(T.g)}%" class="a"></i><i style="width:${100 - x(T.a)}%" class="r"></i>${was != null && was !== s ? `<u class="was" style="left:${x(was)}%"></u>` : ""}<u style="left:${x(s)}%"></u>${[0, T.g, T.a].map(v => `<s style="left:${x(v)}%">${v}</s>`).join("")}<s style="left:100%">${mx}</s></div>`; };
+const frtSrc = s => s ? `<span class="fksrc${s === "YOU" ? " you" : ""}">${esc(s)}</span>` : "";
+const frtYN = (k, v, mem) => `<span class="fkyn" role="group" aria-label="Answer"><button type="button" data-fkq="${esc(k)}" data-v="1" aria-pressed="${v === 1}"${v === 1 ? ' class="y"' : ""}>Yes</button><button type="button" data-fkq="${esc(k)}" data-v="0" aria-pressed="${v === 0}"${v === 0 ? ' class="on"' : ""}>No</button></span>`;
+function frtQrow(k, C, note) { const c = (C.T.cus || []).find(x => x.k === k), t = c ? c.t + "?" : FRT_Q[k] || frtDef(k)[2] + "?", p = frtPts(C.T, k), v = C.A[k] == null ? null : +C.A[k];
+  return `<div class="fkq"><span>${esc(t)} <span class="meta">· ${p} if yes${note ? " · " + note : ""}</span></span>${frtYN(k, v)}</div>`; }
+function frtDetail() { const C = FRK.cur; if (!C) return `<p class="meta">Scoring…</p>`; if (FRK.view === "tpl") return frtTplHtml(); const { T, S, F } = C, sg = frtSigned(), b = S.band, R = F.R;
+  const hits = S.L.filter(x => x.v && x.src !== "YOU"), you = S.L.filter(x => x.v && x.src === "YOU"), clean = S.L.filter(x => !x.v && x.src !== "YOU"), mit = frtMit();
+  const sub = b === "r" ? `Above ${T.a}: don't go as planned. Change the plan or add mitigations to get it to ${T.a} or less, then a dispatcher or chief pilot signs.` : b === "a" ? `${T.g + 1} to ${T.a}: a dispatcher or chief pilot signs before you go.` : `${T.g} or less.`;
+  const it = x => `<div class="fkit"><span class="fkpt${x.p >= 5 ? " r" : ""}">${x.p}</span><div><b>${esc(x.t)}</b>${x.why ? `<div class="meta">${esc(x.why)}</div>` : ""}</div>${frtSrc(x.src)}</div>`;
+  const qs = S.q.filter(k => !C.A[k]), ansd = S.L.filter(x => x.src === "YOU"), mem = ansd.filter(x => C.A["_m" + x.k]);
+  let h = `<div class="fkp"><div class="fkhd"><span class="fkn ${b}">${S.sc}</span><div class="fkhw"><b>${FRT_BW[b]}${b === "r" ? " · don't go as planned" : b === "a" ? " · needs sign-off" : ""}</b><div class="meta">${esc(sub)}${S.mc ? ` Mitigations take off ${S.mc} (found ${S.raw}).` : ""}</div>${frtBar(T, S.sc, S.mc ? S.raw : sg && sg.sc !== S.sc ? sg.sc : null)}</div></div>`;
+  if (sg && (sg.sc !== S.sc || sg.band !== b)) h += `<div class="fkban">Signed at <b>${sg.sc}</b> (${esc(hhmmZ(sg.at))}); it's <b>${S.sc}</b> now. Look it over and sign again.</div>`;
+  h += `<div class="xpk fkk">FOUND FOR YOU · ${hits.reduce((s, x) => s + x.p, 0)}</div>${hits.length ? hits.map(it).join("") : `<p class="meta">Nothing in the template scored from the trip data.</p>`}`;
+  h += `<details class="fkcl"><summary>${clean.length} item${clean.length === 1 ? "" : "s"} checked, 0 points${S.unk.length ? ` · ${S.unk.length} couldn't be checked` : ""}</summary><div class="meta">${clean.map(x => esc(x.t)).join(" · ")}</div>${S.unk.length ? `<div class="fkq0">Couldn't check: answer these yourself.</div>${S.unk.map(k => frtQrow(k, C)).join("")}` : ""}</details>`;
+  h += `<div class="xpk fkk fkqh"><span>FOR YOU${qs.length ? ` · ${qs.length} LEFT` : you.length ? ` · ${you.reduce((s, x) => s + x.p, 0)}` : ""}</span>${qs.length > 1 ? `<button type="button" class="dgpb" data-fknone>No to all ${qs.length}</button>` : ""}</div>${S.q.map(k => frtQrow(k, C)).join("")}${(S.q.length ? ansd : ansd.filter(x => x.v)).map(x => frtQrow(x.k, C, C.A["_m" + x.k] ? "from your last FRAT" : "")).join("")}${!S.q.length && ansd.some(x => !x.v) ? `<details class="fkcl"><summary>${ansd.filter(x => !x.v).length} answered No</summary>${ansd.filter(x => !x.v).map(x => frtQrow(x.k, C, C.A["_m" + x.k] ? "from your last FRAT" : "")).join("")}</details>` : ""}`;
+  if (mem.length && !S.q.length) h += `<div class="meta">Crew hours are carried over from your last FRAT: change any that are different on this trip.</div>`;
+  const fx = b !== "g" || S.mc ? frtFixes(F, T, C.A, S) : [];
+  if (b !== "g" || mit.length) { h += `<div class="xpk fkk">WHAT WOULD LOWER IT</div>${fx.length ? fx.map(f => `<div class="fkfix"><b class="fkd">−${f.d}</b><div><b>${esc(f.t)}</b><div class="meta">${esc(f.s)}</div>${f.etd ? `<button type="button" class="dgpb fkuse" data-fketd="${+f.etd}">Use ${esc(hhmmZ(f.etd))}</button>` : ""}</div></div>`).join("") : `<p class="meta">No departure time in the next 12 hours scores lower on the time items (night, tower hours, TAF).</p>`}
+    <div class="xpk fkk">MITIGATIONS YOU ADD · CREDIT SET BY YOUR COMPANY</div>${mit.map((m, i) => `<div class="fkfix"><b class="fkd n">−${+m.p}</b><div><b>${esc(m.t)}</b></div><button type="button" class="dslink" data-fkmd="${i}">Remove</button></div>`).join("")}
+    <div class="fkadd"><input type="text" maxlength="120" placeholder="e.g. Both pilots review the airport briefing" data-fkmt><select data-fkmp aria-label="Credit">${[1, 2, 3, 4, 5].map(v => `<option${v === 2 ? " selected" : ""}>${v}</option>`).join("")}</select><button type="button" class="dgpb" data-fkma>Add</button></div>`; }
+  const nm = frtLs("fratNm", "") || (typeof DSP !== "undefined" && DSP.S && DSP.S.me ? DSP.S.me.name : ""), ok = !S.q.length, ch = sg && (sg.sc !== S.sc || sg.band !== b);
+  if (sg && !ch) { const ds = sg.disp, dd = ds && typeof DSP !== "undefined" && DSP.S && (DSP.S.frats || []).find(x => x.id === ds.id), st = dd ? dd.st : ds && ds.st;
+    h += `<div class="fksig"><div class="meta">PIC</div><div class="fknm">${esc(sg.by)}</div><div class="meta">Signed ${esc(hhmmZ(sg.at))} · FRAT ${sg.sc} · ${esc(sg.dt || "")}</div>${st ? `<div class="fkst ${st}">${st === "ok" ? `Approved${dd && dd.ans ? " by " + esc(dd.ans) : ""}` : st === "chg" ? `Dispatch asks for a change${dd && dd.why ? ": " + esc(dd.why) : ""}` : st === "dec" ? `Declined${dd && dd.why ? ": " + esc(dd.why) : ""}` : "Sent to dispatch · waiting"}</div>` : ""}</div>
+      <div class="fkacts">${b !== "g" && typeof DSP !== "undefined" && DSP.k && (!st || st === "chg") ? `<button type="button" class="cfgbtn" data-fksend>Send to dispatcher for sign-off</button>` : ""}<button type="button" class="dgpb" data-fkshare>Share</button><button type="button" class="dgpb" data-fkun>Sign again</button></div>`; }
+  else h += `<div class="fksig"><label class="meta">PIC <input type="text" data-fknm maxlength="40" value="${esc(nm)}" placeholder="Your name"></label><button type="button" class="cfgbtn" data-fksign${ok ? "" : " disabled"}>${ok ? `Sign · FRAT ${S.sc}` : `Answer ${S.q.length} more to sign`}</button><div class="meta">Signing saves a copy with this trip in My Trips, with the TAF, FICON and NOTAM times used.${b !== "g" && typeof DSP !== "undefined" && DSP.k ? " Then send it to your dispatcher." : b !== "g" ? " Then share it with your chief pilot." : ""}</div></div>`;
+  if (FRK.msg) h += `<p class="meta fkmsg">${esc(FRK.msg)}</p>`;
+  h += `<p class="meta fkft">${esc(T.n || "FAA sample")}${T.co ? ` · ${esc(T.co)} template` : ""} · bands 0–${T.g} / ${T.g + 1}–${T.a} / ${T.a + 1}+ · <button type="button" class="dslink" data-fktpl>${T.co && !(typeof dIsD === "function" && dIsD()) ? "See template" : "Edit template"}</button> · Items and points from the <a href="https://www.faa.gov/sites/faa.gov/files/other_visit/aviation_industry/airline_operators/airline_safety/inFO07015.pdf" target="_blank" rel="noopener">FAA sample FRAT (InFO 07015)</a>; the FAA leaves bands to each operator. Mountainous = MSA 5,000 ft or more above the field. A planning aid: the PIC decides.</p></div>`;
+  return h; }
+// ---------- template editor (T1) ----------
+function frtTplHtml() { const T = FRK.E || (FRK.E = JSON.parse(JSON.stringify(frtTpl()))), ro = T.co && !(typeof dIsD === "function" && dIsD()), dis = ro ? " disabled" : "";
+  const rows = g => FRT_I.filter(x => x[1] === g).map(x => `<tr><td>${esc(x[2])}</td><td><input type="number" min="0" max="10" inputmode="numeric" data-fktp="${x[0]}" value="${frtPts(T, x[0])}"${dis}></td><td><input type="checkbox" class="fktg" data-fkto="${x[0]}"${frtOn(T, x[0]) ? " checked" : ""}${dis} aria-label="On"></td></tr>`).join("");
+  return `<div class="fkp fktpl"><div class="fkhd2"><b>Flight risk template</b>${T.co ? `<span class="meta">${esc(T.co)} · company template</span>` : `<span class="meta">This device</span>`}<button type="button" class="dgpb" data-fktplx>Done</button></div>
+    ${ro ? `<p class="meta">Your dispatcher sets this template for the company.</p>` : `<div class="fkpre">${[["faa", "FAA sample (InFO 07015)"], ["fx", "FAA sample + Airport Eval extras"], ["blank", "Blank"]].map(([k, n]) => `<button type="button" class="lyr${T.pre === k ? " on" : ""}" data-fkpre="${k}">${esc(n)}</button>`).join("")}</div>`}
+    <div class="fkbands"><label>Green up to <input type="number" min="0" max="99" data-fkg value="${T.g}"${dis}></label><label>Amber up to <input type="number" min="1" max="99" data-fka value="${T.a}"${dis}></label><span class="meta">Above amber is red. Amber needs a dispatcher or chief pilot to sign.</span></div>
+    <table class="fktb">${Object.keys(FRT_G).filter(g => g !== "cus").map(g => `<tr><th colspan="3">${esc(FRT_G[g])}</th></tr>${rows(g)}`).join("")}
+    <tr><th colspan="3">${FRT_G.cus}</th></tr>${(T.cus || []).map((c, i) => `<tr><td>${esc(c.t)}</td><td><input type="number" min="0" max="10" data-fkcp="${i}" value="${+c.p}"${dis}></td><td>${ro ? "" : `<button type="button" class="dslink" data-fkcd="${i}">Remove</button>`}</td></tr>`).join("")}</table>
+    ${ro ? "" : `<div class="fkadd"><input type="text" maxlength="100" placeholder="Add your own yes/no question" data-fkct><select data-fkcpp aria-label="Points">${[1, 2, 3, 4, 5].map(v => `<option${v === 3 ? " selected" : ""}>${v}</option>`).join("")}</select><button type="button" class="dgpb" data-fkca>Add</button></div>
+    <div class="fkacts"><button type="button" class="cfgbtn" data-fktsave>Save${T.co ? " for " + esc(T.co) : " on this device"}</button>${!T.co && typeof DSP !== "undefined" && DSP.k && typeof dIsD === "function" && dIsD() ? `<button type="button" class="dgpb" data-fktco>Save for the whole company</button>` : ""}</div>`}
+    <p class="meta">Every signed FRAT keeps the template's name and date. The FAA's InFO 07015 says to set points and thresholds that fit your operation; if every flight comes out green, the thresholds are probably too high.</p></div>`; }
+// ---------- signing ----------
+const frtIss = o => { const m = o.T && /\b\d{2}(\d{4})Z\b/.exec(o.T.raw || ""); return m ? `TAF ${o.id} ${m[1]}Z` : ""; };
+function frtSnap(C, by) { const { S, T, F } = C, R = F.R, dt = [frtIss(F.dep), frtIss(F.dest), F.dest.N && F.dest.N.asOf && `NOTAMs ${hhmmZ(F.dest.N.asOf)}`].filter(Boolean).join(", ");
+  const W = ["ts", "hra", "fz", "w30", "low"], wp = {}; W.forEach(k => { wp[k] = frtOn(T, k) ? frtPts(T, k) : 0; });
+  const e0 = frtWx(F.dep, +R.etd, false) || {}, e1 = frtWx(F.dest, +(R.eta || R.etd), true) || {}, h = { d: {}, a: {} }; W.forEach(k => { if (k !== "low" && e0[k]) h.d[k] = 1; if (e1[k]) h.a[k] = 1; });
+  return { v: 1, at: Date.now(), by, sc: S.sc, raw: S.raw, band: S.band, g: T.g, a: T.a, tpl: { n: T.n, at: T.at, co: T.co || "" }, dt,
+    trip: { dep: R.dep.id, dest: R.dest.id, alt: (R.alts || []).map(x => x.id).join(" "), etd: +R.etd, eta: +(R.eta || R.etd), tail: (typeof PROF !== "undefined" && (PROF.L.find(x => x.id === PROF.cur) || {}).tail) || "" },
+    hits: S.L.filter(x => x.v).map(x => [x.k, x.p, x.t, x.why, x.src]), mit: frtMit().map(m => [m.t, +m.p]), wx: { p: wp, h } }; }
+function frtSave(snap) { const k = frtKey(); if (!k) return; let A; try { A = JSON.parse(localStorage.getItem("tbrTL") || "{}") || {}; } catch (e) { A = {}; }
+  const T = A[k] || { made: Date.now(), L: [] }; if (!T.trip) { T.trip = { tn: TR.tn || "", dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, eta: TR.eta, tm: TR.tm, fl: TR.fl, fr: TR.fr, rp: TR.rp, rs: TR.rs }; T.etd = tlHasEtd() && RT && RT.etd ? +RT.etd : null; T.eta = T.etd && RT.eta ? +RT.eta : null; }
+  if (snap) T.frat = snap; else delete T.frat; A[k] = T; try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (e) {} if (window.PUREADY) puSyncSoon(); try { wlBtnUpd(); } catch (e) {} }
+const frtTxt = s => `FRAT ${s.sc} (${FRT_BW[s.band]}) · ${s.trip.dep} → ${s.trip.dest}${s.trip.tail ? " · " + s.trip.tail : ""} · ETD ${hhmmZ(s.trip.etd)}\n${s.hits.map(h => `${h[1]}  ${h[2]}${h[3] ? " (" + h[3] + ")" : ""}`).join("\n")}${s.mit.length ? "\nMitigations: " + s.mit.map(m => `−${m[1]} ${m[0]}`).join("; ") : ""}\nSigned ${s.by} ${hhmmZ(s.at)} · ${s.tpl.n}${s.dt ? " · " + s.dt : ""}`;
+// ---------- events ----------
+function frtWire(d) { const tb = d.querySelector("[data-fknm]"); if (tb) tb.addEventListener("change", () => frtPut("fratNm", tb.value.trim())); }
+document.addEventListener("click", async e => { const t = e.target, d = t.closest && t.closest("#raldet"); if (!d || !t.closest(".fkp")) return; const C = FRK.cur; let b;
+  if ((b = t.closest("[data-fkq]"))) { const k = b.dataset.fkq, v = +b.dataset.v; frtAnsSet(k, C && C.A[k] === v && !C.A["_m" + k] ? null : v); FRK.msg = ""; return frtRe(); }
+  if (t.closest("[data-fknone]")) { if (C) C.S.q.forEach(k => frtAnsSet(k, 0)); return frtRe(); }
+  if ((b = t.closest("[data-fkma]"))) { const x = d.querySelector("[data-fkmt]"), p = +d.querySelector("[data-fkmp]").value; if (!x || !x.value.trim()) { if (x) x.focus(); return; } frtMitSet([...frtMit(), { t: x.value.trim().slice(0, 120), p }]); return frtRe(); }
+  if ((b = t.closest("[data-fkmd]"))) { const L = frtMit(); L.splice(+b.dataset.fkmd, 1); frtMitSet(L); return frtRe(); }
+  if ((b = t.closest("[data-fketd]"))) { const t0 = +b.dataset.fketd; TR.tm = "d"; TR.eta = ""; TR.etd = dEtdStr(t0); try { tripSave(); } catch (x) {} try { etdDraw(); } catch (x) { inp("etd").value = TR.etd; } try { hashSet(); } catch (x) {} alertLite(`ETD set to ${hhmmZ(t0)}`); FRK.F = null; FRK.P = null; routeRefresh(); return; }
+  if (t.closest("[data-fksign]")) { if (!C || C.S.q.length) return; const nm = (d.querySelector("[data-fknm]") || {}).value; const by = String(nm || "").trim(); if (!by) { const i = d.querySelector("[data-fknm]"); if (i) i.focus(); FRK.msg = "Type your name to sign."; return frtRe(); }
+    frtPut("fratNm", by); frtSave(frtSnap(C, by)); FRK.msg = ""; return frtRe(); }
+  if (t.closest("[data-fkun]")) { frtSave(null); return frtRe(); }
+  if (t.closest("[data-fkshare]")) { const s = frtSigned(); if (!s) return; const txt = frtTxt(s); try { if (navigator.share) { await navigator.share({ title: `FRAT ${s.trip.dep} → ${s.trip.dest}`, text: txt }); return; } } catch (x) { if (x && x.name === "AbortError") return; } try { await navigator.clipboard.writeText(txt); alertLite("FRAT copied"); } catch (x) {} return; }
+  if (t.closest("[data-fksend]")) { const s = frtSigned(); if (!s) return; FRK.msg = "Sending…"; frtRe(); try { const T0 = tlAll()[frtKey()], r = await dPost("/d/frat/send", { f: s, trip: T0 && T0.disp ? T0.disp.id : "" }); s.disp = { id: r.id, st: "pend", at: Date.now() }; frtSave(s); if (r.state) dSave(r.state); FRK.msg = "Sent. Your dispatchers got a notification."; } catch (x) { FRK.msg = x.message || "Couldn't send."; } return frtRe(); }
+  if (t.closest("[data-fktpl]")) { FRK.view = "tpl"; FRK.E = null; return frtRe(); }
+  if (t.closest("[data-fktplx]")) { FRK.view = ""; FRK.E = null; return frtRe(); }
+  const E = FRK.E; if (!E) return;
+  if ((b = t.closest("[data-fkpre]"))) { FRK.E = frtPreset(b.dataset.fkpre); if (E.co) FRK.E.co = E.co; return frtRe(); }
+  if ((b = t.closest("[data-fkca]"))) { const x = d.querySelector("[data-fkct]"); if (!x || !x.value.trim()) { if (x) x.focus(); return; } E.cus = E.cus || []; E.cus.push({ k: "u" + Date.now().toString(36), t: x.value.trim().replace(/\?$/, "").slice(0, 100), p: +d.querySelector("[data-fkcpp]").value }); return frtRe(); }
+  if ((b = t.closest("[data-fkcd]"))) { E.cus.splice(+b.dataset.fkcd, 1); return frtRe(); }
+  if (t.closest("[data-fktsave]") || t.closest("[data-fktco]")) { const co = !!t.closest("[data-fktco]") || !!E.co; E.at = Date.now(); if (E.a < E.g) E.a = E.g;
+    if (co) { try { const o = { ...E }; delete o.co; const r = await dPost("/d/frat/tpl", { t: o }); dSave(r); } catch (x) { FRK.msg = x.message || "Couldn't save."; return frtRe(); } }
+    else { const o = { ...E }; delete o.co; frtPut("fratT", o); } FRK.view = ""; FRK.E = null; FRK.msg = co ? "Saved for the company: crew get it next time they open the app." : "Template saved on this device."; return frtRe(); } });
+document.addEventListener("change", e => { const t = e.target, E = FRK.E; if (!E || !t.closest || !t.closest(".fktpl")) return;
+  if (t.dataset.fktp) { E.p[t.dataset.fktp] = Math.max(0, Math.min(10, Math.round(+t.value || 0))); E.pre = ""; }
+  else if (t.dataset.fkto) { if (t.checked) delete E.off[t.dataset.fkto]; else E.off[t.dataset.fkto] = 1; E.pre = ""; }
+  else if (t.dataset.fkcp != null) E.cus[+t.dataset.fkcp].p = Math.max(0, Math.min(10, Math.round(+t.value || 0)));
+  else if ("fkg" in t.dataset) E.g = Math.max(0, Math.min(99, Math.round(+t.value || 0)));
+  else if ("fka" in t.dataset) E.a = Math.max(0, Math.min(99, Math.round(+t.value || 0))); });
+// the routing page of the trip header shows the score beside the average wind (L1); tap opens the FRAT row
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-fkhd]"); if (!b) return; e.preventDefault(); e.stopPropagation(); const i = RA.L.findIndex(x => x.cls === "fkra"), el = document.getElementById("ralst"); if (i < 0 || !el) return;
+  const btn = el.querySelector(`[data-ral="${i}"]`); if (btn) { if (!(RA.open === i && !document.getElementById("raldet").hidden)) btn.click(); const top = () => el.getBoundingClientRect().top + scrollY - 90; if (window.glideTo) glideTo(top); else scrollTo(0, top()); } }, true);
+window.frtHead = () => { const C = FRK.cur; if (!C || !RT || C.F.R !== RT) return ""; const S = C.S; return `<button type="button" class="fkhp ${S.band}" data-fkhd aria-label="Flight risk ${S.sc}, ${FRT_BW[S.band]}">FRAT ${S.sc}</button>`; };
+// Dispatch: FRATs waiting for sign-off on the dispatcher board (D1), answered with Approve / Ask to change / Decline
+window.frtDspHtml = () => { if (typeof DSP === "undefined" || !DSP.S || !dIsD()) return ""; const L = (DSP.S.frats || []).filter(f => f.st === "pend" || Date.now() - (f.ans_at || 0) < 6 * 36e5); if (!L.length) return "";
+  return `<div class="fkdsp"><div class="dsday">FRAT SIGN-OFFS</div>${L.map(f => { const s = f.snap || {}, tr = s.trip || {};
+    return `<div class="fkdc" data-fkid="${esc(f.id)}"><div class="dsct"><b>${esc(tr.dep || "")} → ${esc(tr.dest || "")}${tr.tail ? " · " + esc(tr.tail) : ""}</b><span class="fkhp ${esc(s.band || "a")}">FRAT ${+f.sc}</span></div>
+      <div class="meta">ETD ${tr.etd ? esc(hhmmZ(tr.etd)) : "—"} · PIC ${esc(f.byname || s.by || "")} signed ${f.at ? esc(hhmmZ(f.at)) : ""}${s.mit && s.mit.length ? ` · mitigations ${s.mit.map(m => "−" + m[1] + " " + m[0]).map(esc).join("; ")}` : ""}</div>
+      <div class="fkdl">${(s.hits || []).slice().sort((a, b) => b[1] - a[1]).map(h => `<span><b>${+h[1]}</b> ${esc(h[2])}</span>`).join("")}</div>
+      ${f.st === "pend" ? `<div class="dsacts"><button type="button" class="dsok" data-fkda="ok">Approve</button><button type="button" class="dgpb" data-fkda="chg">Ask to change</button><button type="button" class="dsno" data-fkda="dec">Decline</button><input type="text" class="dswhy" maxlength="120" placeholder="Note to the crew (optional)" data-fkdw></div>` : `<div class="fkst ${esc(f.st)}">${f.st === "ok" ? "Approved" : f.st === "chg" ? "Asked to change" : "Declined"} by ${esc(f.ans || "")}${f.why ? ": " + esc(f.why) : ""}</div>`}</div>`; }).join("")}</div>`; };
+document.addEventListener("click", async e => { const b = e.target.closest && e.target.closest("[data-fkda]"); if (!b) return; const c = b.closest("[data-fkid]"), w = c.querySelector("[data-fkdw]");
+  c.querySelectorAll("button").forEach(x => { x.disabled = true; }); try { dSave(await dPost("/d/frat/ans", { id: c.dataset.fkid, a: b.dataset.fkda, why: w ? w.value.trim() : "" })); } catch (x) { alertLite(x.message || "Couldn't send"); c.querySelectorAll("button").forEach(x => { x.disabled = false; }); } });
+// W1: the signed FRAT's weather items ride with the trip so the helper can push when a new TAF moves it into another band
+window.frtPu = T => { const s = T && T.frat; if (!s || !s.wx || !s.trip || s.trip.eta < Date.now()) return undefined; return { s: s.sc, g: s.g, a: s.a, d: s.trip.dep, i: s.trip.dest, t0: s.trip.etd, t1: s.trip.eta, p: s.wx.p, h: s.wx.h }; };
+
 async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d, cls) => L.push({ lv, t, d, cls });
-  const fuP = fuRoute(R).catch(() => null), czP = czRoute(R).catch(() => null), bdP = bdCompute(R).catch(() => null), mdP = mdCompute(R).catch(() => null);
+  frtPre(R).catch(() => null); const fuP = fuRoute(R).catch(() => null), czP = czRoute(R).catch(() => null), bdP = bdCompute(R).catch(() => null), mdP = mdCompute(R).catch(() => null);
   const [O, Z, S, TPc, SVz, STX, GPS0, SWZ] = await Promise.all([owCalc(R).catch(() => null), routeHazards(R).catch(() => null), (async () => { try { const A = D.apts[R.dest.lid]; return A ? await sunCtx(A, R.dest.lid) : null; } catch (e) { return null; } })(), trTO(trGet(), 8000), trTO(trSeas(), 8000), stAll(8000), trTO(gpAll(8000).then(X => X ? gpAirports(R, X).then(AP => ({ X, AP })) : null), 15000), trTO(swCompute(R), 9000)]);
   const [ASX, SMZ] = await Promise.all([trTO(asGet(), 8000), trTO(smRoute(R).catch(() => null), 15000)]);
   if (tok !== RA.tok || !live(R)) return;
@@ -10427,10 +10674,11 @@ async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d, cl
   const M = MEAV && MEAV.dep === R.dep.id && MEAV.dest === R.dest.id ? MEAV : null, te = M ? Math.max(0, ...M.S.filter(p => p.e != null).map(p => p.e)) : 0;
   // HIGH TERRAIN and SUNSET chips removed (Steven, 2026-12-10)
   const fl = +R.fl || 0; // O₂ and RVSM chips removed (Steven: routine on nearly every jet flight, 2026-12-10)
-  RA.L = L; RA.R = R; raDraw(); }
+  try { const FC = await trTO(frtCompute(R, Z), 15000); if (tok !== RA.tok || !live(R)) return; const fr = frtRow(FC); if (fr) L.unshift(fr); } catch (e) {}
+  RA.L = L; RA.R = R; raDraw(); try { swInfo(); } catch (e) {} }
 function raDraw() { let el = document.getElementById("ralst"); const n = document.getElementById("rtnote"); if (!n) return; if (!el) { n.insertAdjacentHTML("afterend", `<div id="ralst" class="ralst"></div><div id="raldet" class="raldet" hidden></div>`); el = document.getElementById("ralst");
-    el.addEventListener("click", e => { const t = e.target.closest("[data-ral]"); if (!t) return; const i = +t.dataset.ral, d = document.getElementById("raldet"); const ex = () => el.querySelectorAll("[data-ral]").forEach(b => b.setAttribute("aria-expanded", String(+b.dataset.ral === RA.open && !d.hidden))); if (RA.open === i && !d.hidden) { d.hidden = true; RA.open = -1; ex(); return; } RA.open = i; d.hidden = false; d.innerHTML = RA.L[i].d(); owWire(d); gpWire(d); ioWire(d); mdWire(d); bdWire(d); ex(); }); }
-  if (RA.ioRe) { RA.ioRe = 0; const d = document.getElementById("raldet"); if (d && !d.hidden) { const j = RA.L.findIndex(x => /^INTL OPS/.test(x.t)); if (j >= 0) { RA.open = j; d.innerHTML = RA.L[j].d(); owWire(d); gpWire(d); ioWire(d); mdWire(d); bdWire(d); } else { d.hidden = true; RA.open = -1; } } }
+    el.addEventListener("click", e => { const t = e.target.closest("[data-ral]"); if (!t) return; const i = +t.dataset.ral, d = document.getElementById("raldet"); const ex = () => el.querySelectorAll("[data-ral]").forEach(b => b.setAttribute("aria-expanded", String(+b.dataset.ral === RA.open && !d.hidden))); if (RA.open === i && !d.hidden) { d.hidden = true; RA.open = -1; ex(); return; } RA.open = i; d.hidden = false; d.innerHTML = RA.L[i].d(); owWire(d); gpWire(d); ioWire(d); mdWire(d); bdWire(d); frtWire(d); ex(); }); }
+  if (RA.ioRe) { RA.ioRe = 0; const d = document.getElementById("raldet"); if (d && !d.hidden) { const j = RA.L.findIndex(x => /^INTL OPS/.test(x.t)); if (j >= 0) { RA.open = j; d.innerHTML = RA.L[j].d(); owWire(d); gpWire(d); ioWire(d); mdWire(d); bdWire(d); frtWire(d); } else { d.hidden = true; RA.open = -1; } } }
   const lr = RA.LRN && RA.R ? ioLrns(RA.R) : 0, lrH = lr ? `<span class="iolr" role="group" aria-label="Long-range nav systems working"><span>LRNS</span><button type="button" data-iolr="2" aria-pressed="${lr === 2}"${lr === 2 ? ' class="on"' : ""}>2</button><button type="button" data-iolr="1" aria-pressed="${lr === 1}"${lr === 1 ? ' class="on"' : ""} title="Set 1 when one long-range nav system is inoperative (MEL)">1</button></span>` : "";
   el.innerHTML = (RA.L.length ? `<span class="ralk">ROUTE ALERTS</span>${RA.L.map((x, i) => `<button type="button" class="ra ${x.lv}${x.cls ? " " + x.cls : ""}" data-ral="${i}" aria-expanded="${RA.open === i && !(document.getElementById("raldet") || {}).hidden}">${esc(x.t)}</button>`).join("")}` : `<span class="ralk">ROUTE ALERTS</span><span class="meta">None found for this route</span>`) + lrH; }
 function owDetail(R, O) { const rows = owRules(O), ck = (() => { try { return JSON.parse(localStorage.getItem("owChk") || "{}")[R.dep.id + R.dest.id] || []; } catch (e) { return []; } })(), tm = O.sB ? Math.round(O.sB.tot / O.gs * 60) : 0;
@@ -10596,7 +10844,7 @@ function profSvg(R, F) { const W = 640, H = 230, X = a => 36 + (W - 46) * a / R.
   { const M = MEAV && MEAV.dep === R.dep.id && MEAV.dest === R.dest.id ? MEAV : null; if (M) M.legs.forEach(l => { const v = l.mea || l.buf; if (!v) return; const k = R.dist / (M.dist || 1); g += `<line x1="${X(l.s0 * k).toFixed(1)}" x2="${X(l.s1 * k).toFixed(1)}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${l.mea ? "#1e5fb3" : "#d9822b"}" stroke-width="2.4"${l.mea ? "" : ' stroke-dasharray="6 4"'}/>`; }); }
   g += `<text x="36" y="${H - 6}" font-size="10" fill="#14324f">${esc(R.dep.id)}</text><text x="${W - 10}" y="${H - 6}" font-size="10" fill="#14324f" text-anchor="end">${esc(R.dest.id)}</text><text x="${(W + 26) / 2}" y="${H - 6}" font-size="9" fill="#5b6b7c" text-anchor="middle">${fmt(R.dist)} NM</text>`;
   return g + `</svg>`; }
-function profCover(R) { routeProfile(R).then(F => { if (!live(R)) return; const S = profSum(R, F);
+function profCover(R) { routeProfile(R).then(F => { if (!live(R)) return; const S = profSum(R, F); RC.rcs = S; setTimeout(() => { try { if (FRK.F && FRK.F.R === R) frtRe(); } catch (e) {} }, 0);
     const iceC = S.ice.v >= 3 ? "r" : S.ice.v >= 2 || S.ice.v === -1 ? "a" : "g", tuC = S.turb ? (S.turb.v >= 2 ? (S.turb.v >= 3 ? "r" : "a") : "g") : "n";
     const ch = `<span class="chip ${iceC}">${S.ice.v === -1 ? "Icing possible" : S.ice.v ? ICEN[S.ice.v] + " icing" : "No icing on path"}</span>${S.turb ? ` <span class="chip ${tuC}">${S.turb.v ? TURN[S.turb.v] + " turb" : "Smooth"}</span>` : ""}`;
     rtAns("rci", { t: "", c: iceC === "r" || tuC === "r" ? "r" : iceC === "a" || tuC === "a" ? "a" : "g", h: sunb(ch, S.fz ? `0°C at ${fmt(Math.round(S.fz[0] / 500) * 500)}${S.fz[1] - S.fz[0] > 1000 ? "–" + fmt(Math.round(S.fz[1] / 500) * 500) : ""} ft` : "", S.cl ? `In cloud between about ${fmt(Math.round(S.cl[0] / 1000) * 1000)} and ${fmt(Math.round(S.cl[1] / 1000) * 1000)} ft` : "Mostly clear of cloud on the path") }); })
@@ -17467,7 +17715,7 @@ function puHash(T) { const t = T.trip || {}, p = n => String(n).padStart(2, "0")
   const L = [t.dep, t.dest, t.alt, t.alt2].filter(Boolean); if (t.tm === "a" && T.eta) { const s = d(T.eta).split("-"); L.push(s[0], "ARR" + s[1]); } else if (T.etd) L.push(d(T.etd)); if (t.fl) L.push("FL" + t.fl); if (t.fr === "vfr") L.push("VFR"); return L.join("-"); }
 function puTrips() { const base = "https://code450com.github.io/airport-eval/"; return tlTripsList().filter(x => x.T.etd).map(x => { const done = new Set((x.T.L || []).map(b => b.k)), L = x.T.L || [], last = L[L.length - 1];
   const c = last ? Object.values(last.it).map(v => v[0]) : [], r = c.filter(v => v === "r").length, a = c.filter(v => v === "a").length;
-  return { k: x.k, label: `${x.dep} → ${x.dest}`, url: base + "?al=1#" + puHash(x.T), sum: last ? ([r && `${r} red`, a && `${a} amber`].filter(Boolean).join(", ") || "nothing flagged") + "." : "", slots: tlSched(x.T).filter(s => !s.skip && !done.has(s.k) && s.at > Date.now()).map(s => ({ n: s.n, at: s.at })), g: puGeo(x) }; }).filter(t => t.slots.length || t.g); }
+  return { k: x.k, label: `${x.dep} → ${x.dest}`, url: base + "?al=1#" + puHash(x.T), sum: last ? ([r && `${r} red`, a && `${a} amber`].filter(Boolean).join(", ") || "nothing flagged") + "." : "", slots: tlSched(x.T).filter(s => !s.skip && !done.has(s.k) && s.at > Date.now()).map(s => ({ n: s.n, at: s.at })), g: puGeo(x), fr: window.frtPu ? window.frtPu(x.T) : undefined }; }).filter(t => t.slots.length || t.g || t.fr); }
 // W1 space weather (2026-12-16): the trip's ends, times and level so the helper can check ICAO space weather advisories along it
 function puGeo(x) { const T = x.T, t1 = T.eta || (T.etd ? T.etd + 3 * 36e5 : 0); if (!T.etd || t1 < Date.now() || T.etd > Date.now() + 4 * 864e5) return undefined;
   const ll = c => { try { const A = wlA((typeof lidOf === "function" && lidOf(c)) || c), q = A && aptLL(A); return q ? [+q[0].toFixed(3), +q[1].toFixed(3)] : null; } catch (e) { return null; } }, d = ll(x.dep), a = ll(x.dest);
@@ -17558,7 +17806,7 @@ const dRoute = T => T.legs.length ? [T.legs[0].dep, ...T.legs.map(l => l.dest)].
 const dAv = (p, cls) => `<span class="dsav${cls ? " " + cls : ""}" style="background:${p ? "hsl(" + ([...p.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 360) + " 32% 42%)" : "#c9d1da"}">${p ? esc(p.ini || "?") : "?"}</span>`;
 async function dPost(path, b) { if (!hasHelper()) throw new Error("No helper"); const r = await fetch(HELPER_URL + path, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(Object.assign({ k: DSP.k }, b || {})) });
   let j; try { j = await r.json(); } catch (e) { throw new Error("Dispatch isn't set up on the helper yet."); } if (j.notConfigured) throw new Error("Dispatch isn't set up on the helper yet."); if (j.err === "signed-out") { dSignedOut(); throw new Error("This device was signed out of Dispatch."); } if (j.err) throw new Error(j.err); return j; }
-function dSave(S) { if (S && S.me) { DSP.S = S; try { localStorage.setItem("dspS", JSON.stringify(S)); } catch (e) {} } dLegsSync(); dFleetSync(); dBtnPlace(); dDraw(); try { if (document.getElementById("wlp") && !document.getElementById("wlp").hidden) tlTripsDraw(); } catch (e) {} wlBtnBadge(); }
+function dSave(S) { if (S && S.me) { DSP.S = S; try { localStorage.setItem("dspS", JSON.stringify(S)); } catch (e) {} } dLegsSync(); dFleetSync(); dBtnPlace(); dDraw(); try { if (FRK.cur) frtRe(); } catch (e) {} try { if (document.getElementById("wlp") && !document.getElementById("wlp").hidden) tlTripsDraw(); } catch (e) {} wlBtnBadge(); }
 // ---------- fleet airplane profiles (Steven 2026-12-14, P1): a dispatcher attaches an airplane profile to a company tail on Dispatch › Aircraft;
 // everyone on the roster gets it read-only in the airplane menu under the company ("d:" + aircraft id, P.fleet = operator name). Update pushes changes.
 // Opening a dispatched trip in My Trips switches to that tail's profile (dTripProf).
@@ -17618,7 +17866,7 @@ function dBtnPlace() { const h = document.getElementById("hbar"); let b = docume
   if (!dShow()) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "dspBtn"; b.className = "wlbtn dspbtn"; b.title = "Dispatch: build trips and assign crew"; b.innerHTML = `<span>Dispatch</span>`; b.addEventListener("click", e => { e.stopPropagation(); DSP.rec = null; dOpen(); }); }
   const w = document.getElementById("wlBtn"); if (w && w.parentElement === h) { if (w.previousElementSibling !== b) h.insertBefore(b, w); } else if (b.parentElement !== h) h.prepend(b);
-  let n = 0; (DSP.S && dIsD() ? DSP.S.trips || [] : []).forEach(T => { if (T.st === "sent" && T.t1 > Date.now()) n += T.seats.filter(s => s.st === "dec" || s.st === "open").length; });
+  let n = 0; (DSP.S && dIsD() ? DSP.S.trips || [] : []).forEach(T => { if (T.st === "sent" && T.t1 > Date.now()) n += T.seats.filter(s => s.st === "dec" || s.st === "open").length; }); if (DSP.S && dIsD()) n += (DSP.S.frats || []).filter(f => f.st === "pend").length;
   let d = b.querySelector(".dsbd"); if (n) { if (!d) { d = document.createElement("span"); d.className = "dsbd"; b.appendChild(d); } d.textContent = n; d.title = n + " seat" + (n > 1 ? "s" : "") + " to fill"; } else if (d) d.remove(); }
 function dOpen(view, id) { let P = document.getElementById("dspp");
   if (!P) { document.body.insertAdjacentHTML("beforeend", `<div id="dspp" class="dgp dspp" role="dialog" aria-label="Dispatch" hidden><div class="dgpc"><div id="dspin"></div></div></div>`); P = document.getElementById("dspp");
@@ -17641,7 +17889,7 @@ function dBoardHtml() { const now = Date.now(), S = DSP.S, tab = DSP.tab;
   const selT = (S.trips || []).find(T => T.id === DSP.day), a = selT ? selT.t0 : new Date().setHours(0, 0, 0, 0), b = selT ? selT.t1 : a + 864e5;
   const side = (S.people || []).filter(p => !p.roles.every(r => r === "admin" || r === "disp" || r === "view")).map(p => { const bz = dBusy(p.id, a, b, selT && selT.id), on = selT && selT.seats.some(s => s.person === p.id);
     return `<div class="dsprow">${dAv(p)}<span class="dspn">${esc(p.name)}</span><span class="meta">${p.roles.filter(r => ["pic", "sic", "fa", "mx"].includes(r)).map(r => D_ROLEN[r]).join(" ")}</span><span class="dsav2 ${on ? "on" : bz ? "busy" : ""}">${on ? "THIS TRIP" : bz ? "#" + esc(bz.tn) : "FREE"}</span></div>`; }).join("") || `<p class="meta">No crew on the roster yet.</p>`;
-  return `<div class="dsd1"><div class="dsboard">${rows}</div><div class="dsside"><div class="dssh">CREW · ${esc(selT ? dDay(selT.t0).toUpperCase() + " · #" + selT.tn : "TODAY")}</div>${side}
+  return `<div class="dsd1"><div class="dsboard">${window.frtDspHtml ? window.frtDspHtml() : ""}${rows}</div><div class="dsside"><div class="dssh">CREW · ${esc(selT ? dDay(selT.t0).toUpperCase() + " · #" + selT.tn : "TODAY")}</div>${side}
     <div class="dssbtn">${dHas("admin") ? `<button type="button" class="dsgh" data-dsp="roster">Roster &amp; invites</button>` : ""}${dIsD() ? `<button type="button" class="dsgh" data-dsp="aircraft">Aircraft</button>` : ""}${dHas("admin") ? `<button type="button" class="dsgh" data-dsp="settings">Settings</button>` : ""}</div></div></div>
     <div class="dslgd"><span><i class="dsst s-acc"></i>accepted</span><span><i class="dsst s-seen"></i>seen</span><span><i class="dsst s-sent"></i>sent</span><span><i class="dsst s-chg"></i>changed</span><span><i class="dsst s-dec"></i>declined</span><span class="dsl2">Dispatch gets a reminder if a seat isn't accepted 12 h before show.</span></div>`; }
 function dEdit(T) { const E = T ? JSON.parse(JSON.stringify(T)) : { id: "", tn: "", st: "draft", ac: {}, legs: [], note: "", dnote: "", seats: [{ seat: "PIC", person: null }, { seat: "SIC", person: null }], hist: [] };
@@ -17864,7 +18112,7 @@ CFG_SECTIONS.push({ id: "bdg", title: "Icon badge", grp: "you",
   wire: P => { if (!P) return; P.addEventListener("click", e => { const b = e.target.closest("[data-bdg]"); if (!b) return; try { localStorage.setItem("iconBadge", b.dataset.bdg); } catch (x) {} P.querySelectorAll("[data-bdg]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); const t = P.querySelector("[data-bdgtxt]"); if (t) t.textContent = BDG_TXT[b.dataset.bdg]; bdgUpd(); }); } });
 document.head.insertAdjacentHTML("beforeend", `<style id="bdgcss">.bdgrow{display:grid;gap:6px}.bdgl{font-weight:700}.bdgseg{display:flex;border:1.5px solid var(--navy);border-radius:8px;overflow:hidden;max-width:420px}.bdgseg button{flex:1 1 0;font:inherit;font-size:.7812rem;font-weight:700;border:0;background:#fff;color:var(--navy);padding:8px 4px;min-height:36px;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}.bdgseg button+button{border-left:1px solid var(--navy)}.bdgseg button[aria-pressed="true"]{background:var(--navy);color:#fff}@media (prefers-reduced-motion:reduce){.bdgseg button{transition:none}}</style>`);
 { const q = new URLSearchParams(location.search).get("dsp"); if (q && /^[a-z0-9]{8,20}$/.test(q)) { try { const u = new URL(location.href); u.searchParams.delete("dsp"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) {}
-  setTimeout(async () => { await dRefresh(); if (dIsD()) dOpen("edit", q); else { try { WL.lid = null; WL.tile = null; wlOpen(); } catch (e) {} } }, 1500); } }
+  setTimeout(async () => { await dRefresh(); if (dIsD()) dOpen(q === "fratsignoff" ? "" : "edit", q === "fratsignoff" ? "" : q); else { try { WL.lid = null; WL.tile = null; wlOpen(); } catch (e) {} } }, 1500); } }
 { const hp = hbarPlace; hbarPlace = function () { hp.apply(this, arguments); dBtnPlace(); }; }
 // Clear my data on this device (Steven 2026-12-12, for public computers). There's no sign-in: everything lives in this browser. One tap + an in-panel
 // confirm wipes it all: localStorage and sessionStorage (trips, prefs, tiles, airplane profiles, Watch List, Dispatch link, keys), alerts (helper told to
@@ -18569,6 +18817,50 @@ body.cfg-open #navb,body.kpon #navb{opacity:0;pointer-events:none}
 @media (pointer:coarse){.dgp>.dgpc::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:#c9d1d9;margin:-4px auto 6px}}
 @media (prefers-reduced-motion:reduce){.tcur,.wxas div,.rfs i::before,.nswt{transition:none}}
 .mmbot [data-play]{width:10em;text-align:center;white-space:nowrap}
+</style>
+<style id="frcss">
+/* Smart FRAT (Steven picked L1 F1 Q1 M1 D1 W1 T1, 2026-12-16) */
+.fkp{font-size:0.875rem}
+.fkhd{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:2px}
+.fkn{font-size:2.6rem;font-weight:900;line-height:1;min-width:2.2ch;text-align:center}.fkn.r{color:#b4232c}.fkn.a{color:#b8660b}.fkn.g{color:#1f7a4d}
+.fkhw{flex:1 1 240px}
+.fkbar{position:relative;height:10px;border-radius:5px;display:flex;margin:14px 4px 20px}
+.fkbar i{display:block;height:100%}.fkbar i.g{background:#4f9d6f;border-radius:5px 0 0 5px}.fkbar i.a{background:#e0a03a}.fkbar i.r{background:#c62828;border-radius:0 5px 5px 0}
+.fkbar u{position:absolute;top:-6px;width:4px;height:22px;margin-left:-2px;border-radius:2px;background:#14324f;text-decoration:none;transition:left .3s ease}.fkbar u.was{background:#9fb0c0}
+.fkbar s{position:absolute;top:14px;font-size:0.65rem;color:#5b6b7a;text-decoration:none;transform:translateX(-50%);white-space:nowrap}
+.fkk{margin:12px 0 2px}.fkqh{display:flex;align-items:center;justify-content:space-between;gap:8px}.fkqh .dgpb{font-size:0.75rem;letter-spacing:0}
+.fkit,.fkq{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 0;border-top:1px solid #edf0f3}
+.fkq{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.fkpt{font-weight:900;text-align:center;border-radius:7px;padding:1px 0;background:#fdf0e1;color:#9a5a17}.fkpt.r{background:#fbe5e6;color:#b4232c}
+.fksrc{font-size:0.65rem;font-weight:800;border-radius:5px;padding:1px 6px;background:#e6eef6;color:#14324f;white-space:nowrap}.fksrc.you{background:#efe6fa;color:#5b2d91}
+.fkyn{display:flex;gap:4px}.fkyn button{font:inherit;font-size:0.8rem;font-weight:800;min-width:46px;min-height:34px;border:1.5px solid #c8d3de;border-radius:8px;background:#fff;color:#14324f;cursor:pointer}
+.fkyn button.on{background:#14324f;border-color:#14324f;color:#fff}.fkyn button.y{background:#b8660b;border-color:#b8660b;color:#fff}
+.fkcl{margin:6px 0}.fkcl summary{cursor:pointer;color:#24578f;font-weight:700;font-size:0.8rem}.fkcl .meta{margin:4px 0}.fkq0{font-weight:700;font-size:0.8rem;margin-top:6px}
+.fkfix{display:flex;gap:10px;align-items:flex-start;background:#f6f8fb;border-radius:10px;padding:8px 10px;margin:6px 0}
+.fkfix>div{flex:1}.fkd{flex:none;min-width:28px;font-size:0.95rem;color:#1f7a4d;font-weight:900}.fkd.n{color:#14324f}
+.fkuse{margin-top:4px}
+.fkx{border:0;background:none;cursor:pointer;padding:4px;color:#5b6b7a}
+.fkadd{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}.fkadd input[type=text]{flex:1 1 200px;font:inherit;font-size:1rem;padding:6px 9px;border:1.5px solid #c8d3de;border-radius:8px;min-width:0}
+.fkadd select{font:inherit;font-size:1rem;padding:5px;border:1.5px solid #c8d3de;border-radius:8px;background:#fff}
+.fksig{border:1.5px dashed #b9c6d3;border-radius:10px;padding:8px 10px;margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.fksig label input{font:inherit;font-size:1rem;padding:5px 8px;border:1.5px solid #c8d3de;border-radius:8px;margin-left:6px;width:14em;max-width:60vw}
+.fksig .cfgbtn{align-self:flex-start}.fksig .cfgbtn[disabled]{opacity:.55;cursor:default}
+.fknm{font:italic 600 1.35rem/1.2 "Snell Roundhand","Segoe Script","Brush Script MT",cursive;color:#14324f}
+.fkst{font-weight:800;font-size:0.8rem;border-radius:7px;padding:3px 8px;align-self:flex-start;background:#e6eef6;color:#14324f}.fkst.ok{background:#e3f2ea;color:#1f7a4d}.fkst.chg{background:#fdf0e1;color:#9a5a17}.fkst.dec{background:#fbe5e6;color:#b4232c}
+.fkacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.fkban{background:#fdf0e1;color:#7a4510;border-radius:9px;padding:6px 10px;margin:4px 0}
+.fkft{margin-top:10px}.fkmsg{font-weight:700;color:#14324f}
+.fkhp{font:inherit;font-size:0.72rem;font-weight:900;border-radius:999px;padding:1px 8px;border:0;cursor:pointer;margin-left:6px;vertical-align:1px;background:#fbe5e6;color:#a61b1b;pointer-events:auto}
+.fkhp.a{background:#fdf0e1;color:#9a5212}.fkhp.g{background:#e3f2ea;color:#1f6b45}
+.fkhd2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.fkhd2 b{font-size:1rem}.fkhd2 .dgpb{margin-left:auto}
+.fkpre{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.fkpre .lyr{font:inherit;font-size:0.8rem;font-weight:700;border:1.5px solid #c8d3de;border-radius:999px;padding:4px 11px;background:#fff;color:#14324f;cursor:pointer}.fkpre .lyr.on{background:#14324f;border-color:#14324f;color:#fff}
+.fkbands{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.fkbands input{font:inherit;font-size:1rem;width:4em;padding:4px 6px;border:1.5px solid #c8d3de;border-radius:7px;margin-left:4px}
+.fktb{width:100%;border-collapse:collapse}.fktb th{background:none;text-align:left;font-size:0.7rem;letter-spacing:.06em;color:#5b6b7a;padding:10px 0 3px;text-transform:uppercase}.fktb td{padding:3px 4px;border-top:1px solid #edf0f3;vertical-align:middle}
+.fktb td:nth-child(2),.fktb td:nth-child(3){width:1%;text-align:center}.fktb input[type=number]{font:inherit;font-size:1rem;width:3.4em;text-align:center;font-weight:800;padding:2px;border:1.5px solid #c8d3de;border-radius:6px}
+.fktb input.fktg{width:20px;height:20px;margin:0;accent-color:#1f7a4d}
+.fkdsp{margin-bottom:10px}.fkdc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0}
+.fkdc .dsct{display:flex;gap:8px;align-items:center;justify-content:space-between}.fkdl{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:0.8rem;margin:6px 0}.fkdl b{color:#9a5212}
+.fkdc .dswhy{flex:1 1 180px}
 </style>
 <style id="rccss">
 .ralst{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:0 0 8px}.ralk{font-size:0.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6b7a;margin-right:4px}
