@@ -806,6 +806,15 @@ button.wbgo[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--or); }
 .tsc .tv { font-size: 0.875rem; font-weight: 800; margin-top: 6px; color: var(--navy); } .tsc .tp { font-size: 0.7188rem; color: #33404c; margin-top: 2px; }
 .tsc.t1, .coldkey i.ts1 { background: #fff6e6; } .tsc.t2, .coldkey i.ts2 { background: #fde3b8; } .tsc.t3, .tsc.t4, .coldkey i.ts3 { background: #f6b766; }
 .tsc.hail { border: 2px solid var(--rfill); } .coldkey i.tsh { background: #fff; border: 2px solid var(--rfill); }
+/* blended storm level (2026-12-16): None, Low, Moderate, High, Severe */
+.tsc.stl.t0, .coldkey i.ts0.stl { background: #fff; } .tsc.stl.t1, .coldkey i.ts1.stl { background: #fbf3c9; } .tsc.stl.t2, .coldkey i.ts2.stl { background: #fde3c4; } .tsc.stl.t3, .coldkey i.ts3.stl { background: #f8c9cc; } .tsc.stl.t4, .coldkey i.ts4.stl { background: #7d1a20; }
+.tsc.stl.t4 * { color: #fff !important; } .tsc.stl .tv { font-weight: 800; }
+.stp { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 0.75rem; font-weight: 700; } .stp.s0 { background: #e3f2ea; color: #1f7a4d; } .stp.s1 { background: #fbf3c9; color: #7a6510; } .stp.s2 { background: #fde3c4; color: #9a5a17; } .stp.s3 { background: #f8c9cc; color: #b4232c; } .stp.s4 { background: #7d1a20; color: #fff; }
+details.stwhy { margin-top: 4px; font-size: 0.8125rem; } details.stwhy summary { cursor: pointer; color: #24578f; font-weight: 700; list-style: none; display: inline; } details.stwhy summary::-webkit-details-marker { display: none; } details.stwhy summary::before { content: "ⓘ "; } details.stwhy .meta { margin-top: 3px; }
+.sbn details.stwhy { display: block; } .sbn details.stwhy summary { color: inherit; opacity: .85; }
+.ststrip { position: relative; height: 18px; border-radius: 6px; background: #cfe9da; overflow: hidden; margin: 8px 0 2px; } .ststrip i { position: absolute; top: 0; bottom: 0; } .ststrip i.s0 { background: #cfe9da; } .ststrip i.s1 { background: #f2d541; } .ststrip i.s2 { background: #f29b30; } .ststrip i.s3 { background: #e0442f; } .ststrip i.s4 { background: #7d1a20; }
+.stticks { display: flex; justify-content: space-between; font-size: 0.6875rem; color: var(--mute); } .stkey { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.75rem; color: var(--mute); margin-top: 4px; } .stkey i { display: inline-block; width: 12px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.stkey i.s0 { background: #cfe9da; } .stkey i.s1 { background: #f2d541; } .stkey i.s2 { background: #f29b30; } .stkey i.s3 { background: #e0442f; } .stkey i.s4 { background: #7d1a20; }
 .tsc .th { display: inline-block; margin-top: 5px; background: var(--rfill); color: #fff; font-size: 0.6875rem; font-weight: 800; letter-spacing: .5px; border-radius: 5px; padding: 2px 6px; } .tsc .tw2 { font-size: 0.6875rem; font-weight: 700; color: var(--r); margin-top: 3px; }
 .snc { border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; background: #fff; } .snc .ln1 { font-size: 0.75rem; font-weight: 800; color: var(--navy); } .snc .ln2 { font-size: 0.6875rem; color: var(--mute); }
 .snc .sv { font-size: 0.9375rem; font-weight: 800; margin-top: 6px; color: var(--navy); } .snc .tp { font-size: 0.6875rem; color: #33404c; } .snc .th { display: inline-block; margin-top: 5px; background: var(--rfill); color: #fff; font-size: 0.6562rem; font-weight: 800; border-radius: 5px; padding: 2px 5px; }
@@ -2692,15 +2701,23 @@ async function loadTs(A, sum) {
       else if (/thunder|t-storm/i.test(t)) { dd.rank = Math.max(dd.rank, 1); if (/severe/i.test(t)) dd.txt.push(p.name + ": " + p.detailedForecast); } });
     days.forEach(x => { if (x.pt != null) x.rank = Math.max(x.rank, x.pt >= 75 ? 4 : x.pt >= 55 ? 3 : x.pt >= 25 ? 2 : x.pt >= 15 ? 1 : 0); });
     const dl = x => x.d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: tz });
-    const hailD = days.filter(x => x.hail), tsD = days.filter(x => x.rank > 0);
-    const hgT = days.filter(x => x.hail || x.rank >= 2);
-    if (sum) { const d3 = a => a.slice(0, 3).map(x => dl(x).split(",")[0]).join(", ") + (a.length > 3 ? "…" : ""); const r = hailD.length ? { t: `Hail: ${d3(hailD)}`, c: "r" } : tsD.length ? { t: `Storms: ${d3(tsD)}`, c: "a" } : { t: "None forecast", c: "g" }; if (hgT.length) r.t += " · hangar"; return r; }
-    const st = hailD.length ? `<div class="sbn r"><span class="kl">NEXT 7 DAYS · NWS FORECAST</span><span class="big">HAIL IN THE FORECAST</span><span class="sub">${hailD.map(x => `${esc(dl(x))}${x.lhail ? " (large hail)" : ""}`).join(" · ")}</span></div>`
-      : tsD.length ? `<div class="sbn a"><span class="kl">NEXT 7 DAYS · NWS FORECAST</span><span class="big">THUNDERSTORMS POSSIBLE</span><span class="sub">${tsD.map(x => `${esc(dl(x))}: ${COVL[x.rank].toLowerCase()}`).join(" · ")}. No hail mentioned.</span></div>`
-      : SB("g", "NO THUNDERSTORMS FORECAST", "Next 7 days, NWS forecast. No hail mentioned.");
-    const cards = days.map(x => `<div class="tsc t${x.rank}${x.hail ? " hail" : ""}${hgT.includes(x) ? " hgr" : ""}"><div class="ln1">${lowNm(dl(x).split(",")[0])}</div><div class="ln2">${esc(dl(x).split(",").slice(1).join(","))}</div><div class="tv">${COVL[x.rank]}</div>${x.pt ? `<div class="tp">${x.pt}% thunder</div>` : ""}${x.hail ? `<div class="th">${x.lhail ? "LARGE HAIL" : "HAIL"}</div>` : ""}${x.wind ? `<div class="tw2">Damaging wind</div>` : ""}${hgT.includes(x) ? `<div class="pg">Consider a hangar</div>` : ""}</div>`).join("");
+    // B1/A1 (2026-12-16): one blended storm level per day (NWS grid + SPC outlooks, watches, MDs, warnings, radar), and one sentence for your trip time
+    const { stAll, stWin, stDayLv, stWhy, stZ, SV_LV, SV_LC, SV_HEAD } = window.stTs, X = await stAll(6000), span = {}; for (let t = Math.floor(Date.now() / 36e5) * 36e5; t < Date.now() + 7 * 864e5; t += 36e5) { const k = key(new Date(t)); if (!span[k]) span[k] = [t, t]; span[k][1] = t; }
+    days.forEach(x => { const w = span[x.k], sv = X && w ? stWin(X, c, w[0], w[1]) : null; x.sv = sv; x.lv = Math.max(stDayLv(x), sv ? sv.lv : 0); });
+    const stTag = x => { const r = x.sv && x.sv.lv >= stDayLv(x) && x.sv.r.length ? x.sv.r[0][1] : ""; return /tornado warning/.test(r) ? "Tornado warning" : /severe thunderstorm warning/.test(r) ? "Severe warning" : /tornado watch/.test(r) ? "Tornado watch" : /thunderstorm watch/.test(r) ? "Severe watch"
+      : /watch is \d+% likely/.test(r) ? "Watch likely" : /SPC (\w+) risk/.test(r) ? "SPC " + r.match(/SPC (\w+) risk/)[1] : /chance of severe/.test(r) ? "SPC " + r.match(/(\d+)%/)[1] + "% severe" : /hail/.test(r) ? "Radar hail" : /tops/.test(r) ? "Tall storms" : x.pt ? `${x.pt}% thunder` : x.rank ? COVL[x.rank] : ""; };
+    const hailD = days.filter(x => x.hail), tsD = days.filter(x => x.lv > 0), mx = Math.max(0, ...days.map(x => x.lv));
+    const hgT = days.filter(x => x.hail || x.lv >= 3 || x.rank >= 2);
+    if (sum) { const d3 = a => a.slice(0, 3).map(x => dl(x).split(",")[0]).join(", ") + (a.length > 3 ? "…" : ""), top = days.filter(x => x.lv === mx);
+      const r = mx >= 3 ? { t: `${SV_LV[mx]}: ${d3(top)}`, c: "r" } : hailD.length ? { t: `Hail: ${d3(hailD)}`, c: "r" } : tsD.length ? { t: `Storms: ${d3(tsD)}`, c: "a" } : { t: "None forecast", c: "g" }; if (hgT.length) r.t += " · hangar"; return r; }
+    const W = fwOf(A), inW = W && W.t < Date.now() + 7 * 864e5 && W.b > Date.now();
+    const sv = X ? (inW ? stWin(X, c, Math.max(W.a, Date.now()), W.b) : stWin(X, c, Math.floor(Date.now() / 36e5) * 36e5, Date.now() + 24 * 36e5)) : null, wd = inW ? days.find(x => x.k === key(new Date(W.t))) : days[0];
+    if (sv && wd && stDayLv(wd) > sv.lv && !inW) { sv.lv = stDayLv(wd); sv.r.push([1, wd.pt ? `NWS ${wd.pt}% thunder chance` : COVL[wd.rank].toLowerCase() + " of storms in the NWS forecast"]); }
+    const lv = sv ? sv.lv : wd ? stDayLv(wd) : 0, lead = inW ? `${W.k} ${stZ(W.t)}` : "Next 24 hours";
+    const st = `<div class="sbn ${SV_LC[lv]}"><span class="kl">${esc(lead.toUpperCase())} · STORM RISK ${SV_LV[lv].toUpperCase()}</span><span class="big">${esc(SV_HEAD[lv].toUpperCase())}</span><span class="sub">${esc(sv && sv.r.length ? [...new Set(sv.r.map(x => x[1]))].slice(0, 3).map(x => x.charAt(0).toUpperCase() + x.slice(1)).join(". ") + "." : lv ? "From the NWS forecast." : "Nothing in the NWS forecast, SPC outlooks or warnings.")}${hailD.length ? ` Hail mentioned: ${hailD.map(x => dl(x).split(",")[0]).join(", ")}.` : ""}</span>${stWhy(sv)}</div>`;
+    const cards = days.map(x => { const tg = stTag(x); return `<div class="tsc stl t${x.lv}${x.hail ? " hail" : ""}${hgT.includes(x) ? " hgr" : ""}"><div class="ln1">${lowNm(dl(x).split(",")[0])}</div><div class="ln2">${esc(dl(x).split(",").slice(1).join(","))}</div><div class="tv">${SV_LV[x.lv]}</div>${tg ? `<div class="tp">${esc(tg)}</div>` : ""}${x.hail ? `<div class="th">${x.lhail ? "LARGE HAIL" : "HAIL"}</div>` : ""}${x.wind ? `<div class="tw2">Damaging wind</div>` : ""}${hgT.includes(x) ? `<div class="pg">Consider a hangar</div>` : ""}</div>`; }).join("");
     const txt = days.flatMap(x => x.txt);
-    if (box()) box().innerHTML = st + hgLine(hgT.map(x => dl(x).split(",")[0])) + `<div class="lowrow">${cards}</div><div class="coldkey"><span><i class="ts0"></i>None</span><span><i class="ts1"></i>Slight chance</span><span><i class="ts2"></i>Chance</span><span><i class="ts3"></i>Likely or more</span><span><i class="tsh"></i>Hail mentioned</span></div>` + (txt.length ? `<div class="led on" style="margin-top:8px"><b>From the NWS text forecast:</b><ul>${txt.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "") + `<div class="cap">NWS forecast near ${esc(((pt.properties.relativeLocation || {}).properties || {}).city || "the airport")}, updated ${esc(new Date(gd.properties.updateTime).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: tz }))}.</div>`;
+    if (box()) box().innerHTML = st + hgLine(hgT.map(x => dl(x).split(",")[0])) + `<div class="lowrow">${cards}</div><div class="coldkey">${SV_LV.map((l, i) => `<span><i class="ts${i} stl"></i>${l}</span>`).join("")}<span><i class="tsh"></i>Hail mentioned</span></div>` + (txt.length ? `<div class="led on" style="margin-top:8px"><b>From the NWS text forecast:</b><ul>${txt.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "") + `<div class="cap">NWS forecast near ${esc(((pt.properties.relativeLocation || {}).properties || {}).city || "the airport")}, updated ${esc(new Date(gd.properties.updateTime).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: tz }))}.</div>`;
   } catch (e) { return fail("The live NWS forecast loads on the website version of this tool, and couldn't load here. Use the links below."); }
 }
 
@@ -9418,12 +9435,123 @@ function trDayItems(T, A, DD, key, add) { if (!T) return; const c = aptLL(A); if
 async function trMarkWl(d, lid) { try { const T = await trTO(trGet(), 5000); if (!T || !(T.storms || []).length) return d; const A = wlA(lid), c = A && aptLL(A); if (!c) return d;
     d.H.forEach(h => { (T.storms || []).forEach(S => { const w = trWind(S, h.t, c); if (w && w.k >= 34 && (!h.trk || w.k > h.trk)) { h.trk = w.k; h.trn = trName(S); } }); }); } catch (e) {} return d; }
 
+// ---- Storms (Steven 2026-12-16, "as recommended" + blended: A1 B1 B2 C1 M1 of mockups/storm-blend): one storm level (None, Low, Moderate,
+// High, Severe) and one plain sentence, blended from every severe-weather source by how far out the time is, instead of a panel per source.
+// 4-7 days: NWS thunder chance + SPC day 4-8; 1-3 days: + SPC day 2/3 categorical and hail/wind/tornado odds; today: + SPC day 1;
+// next hours: + SPC watches and mesoscale discussions; now: + NWS warning shapes, MRMS hail size, echo tops, lightning chance, storm reports.
+// storms.json comes from the hourly airport-eval-layers job; the helper's /storm (when pasted) has fresher watches/MDs/reports; warnings are
+// read live from api.weather.gov. Shown in: Thunderstorms tile (A1 sentence + B1 day cards), 7-Day Weather Analysis (B2 one bullet),
+// Route Alerts (C1 one STORMS row), Watch List HANGAR, Route Map (M1 one "Storm risk" layer, which replaced the SPC Day 1 layer, same key "spc").
+// ?stormdemo=1 shows a sample severe day near Jackson MS and Birmingham AL (times moved to now); ?stormdemo=0 turns it off.
+const STM = { at: 0, p: null, wat: 0, wp: null, tat: 0, tp: null };
+const SV_LV = ["None", "Low", "Moderate", "High", "Severe"], SV_LC = ["g", "i", "a", "r", "r"];
+const SV_CAT = ["", "general thunderstorms", "SPC Marginal risk", "SPC Slight risk", "SPC Enhanced risk", "SPC Moderate risk", "SPC High risk"];
+const stDemoOn = () => { try { const q = new URLSearchParams(location.search).get("stormdemo"); if (q != null) sessionStorage.setItem("stDemo", q === "0" ? "" : "1"); return !!sessionStorage.getItem("stDemo"); } catch (e) { return false; } };
+// demo file times are for a base of 2026-04-14 19:00Z; move them so 19Z falls 1 hour from now
+function stDemoShift(J) { const dt = Math.floor((Date.now() + 36e5) / 36e5) * 36e5 - Date.parse("2026-04-14T19:00:00Z"), sh = v => v == null ? v : typeof v === "number" ? v + dt : new Date(Date.parse(v) + dt).toISOString();
+  Object.values(J.otlk || {}).forEach(o => { ["valid", "exp", "iss"].forEach(k => { if (o[k]) o[k] = sh(o[k]); }); });
+  (J.ww || []).forEach(w => { w.end = sh(w.end); w.on = sh(w.on); }); (J.md || []).forEach(m => { m.v0 = sh(m.v0); m.v1 = sh(m.v1); });
+  (J.rpt || []).forEach(r => r.t = sh(r.t)); (J.wn || []).forEach(w => { w.end = sh(w.end); }); if (J.mrms) J.mrms.hailAt = sh(J.mrms.hailAt); J.made = new Date().toISOString(); J.demo = 1; return J; }
+function stGet() { if (STM.p && Date.now() - STM.at < 5 * 6e4) return STM.p; STM.at = Date.now();
+  if (stDemoOn()) return STM.p = fetch("storms-demo.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(J => J && stDemoShift(J)).catch(() => null);
+  const lay = fetch(`${WXG_URL}/storms.json`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null), lv = helper("/storm", 8000).catch(() => null);
+  STM.p = Promise.all([lay, lv]).then(([J, L0]) => { if (!J && !L0) return null; J = J || { otlk: {} };
+    if (L0 && !L0.err && !L0.notConfigured) ["ww", "md", "rpt"].forEach(k => { if (Array.isArray(L0[k])) J[k] = L0[k]; }), J.live = L0.made; return J; }); return STM.p; }
+// live NWS tornado and severe thunderstorm warnings with their storm-based shapes
+function stWarn() { if (stDemoOn()) return stGet().then(J => (J && J.wn) || []); if (STM.wp && Date.now() - STM.wat < 2 * 6e4) return STM.wp; STM.wat = Date.now();
+  const one = ev => { const u = `https://api.weather.gov/alerts/active?status=actual&message_type=alert,update&event=${encodeURIComponent(ev)}`; delete NWSC[u]; return nwsGet(u).then(F => (F.features || []).filter(f => f.geometry).map(f => { const p = f.properties || {};
+    return { ph: /Tornado/.test(p.event) ? "TO" : "SV", end: p.ends || p.expires, rings: hzRings(f.geometry), hd: ((p.parameters || {}).NWSheadline || [])[0] || "", hail: +(((p.parameters || {}).maxHailSize || [])[0]) || null, wind: ((p.parameters || {}).maxWindGust || [])[0] || "", tag: ((p.parameters || {}).tornadoDetection || [])[0] || "", mv: ((p.parameters || {}).eventMotionDescription || [])[0] || "" }; })).catch(() => []); };
+  STM.wp = Promise.all([one("Tornado Warning"), one("Severe Thunderstorm Warning")]).then(a => a.flat()); return STM.wp; }
+// MRMS echo tops grid from the layers job (0.2 degree, thousands of ft)
+function stTops() { if (STM.tp && Date.now() - STM.tat < 10 * 6e4) return STM.tp; STM.tat = Date.now();
+  STM.tp = wxMan().then(M => M.tops && M.tops.grid ? fetch(`${WXG_URL}/${M.tops.grid}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(G => { if (!G) return null; const b = atob(G.v), v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); return { ...G, v, at: Date.parse(M.tops.time) }; }) : null).catch(() => null); return STM.tp; }
+const stTopsAt = (G, p, nm) => { if (!G) return 0; const r = Math.ceil(nm / 60 / G.d) + 1, i0 = Math.round((G.lat0 - p[0]) / G.d), j0 = Math.round((p[1] - G.lon0) / G.d); let m = 0;
+  for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r * 2; j <= j0 + r * 2; j++) { if (i < 0 || j < 0 || i >= G.ny || j >= G.nx) continue; const x = G.v[i * G.nx + j]; if (x > m && x < 255 && nmTo(p, [G.lat0 - i * G.d, G.lon0 + j * G.d]) <= nm) m = x; } return m; };
+async function stAll(ms) { const [S, W, T] = await Promise.all([trTO(stGet(), ms || 8000), trTO(stWarn(), ms || 8000), trTO(stTops(), ms || 8000)]); return S || (W && W.length) ? { S: S || { otlk: {} }, W: W || [], T: T } : null; }
+const stPip = (R, p) => trPip(R, p[0], p[1]);
+const stZ = t => hhmmZ(t);
+// The blend at one point and time: { lv 0-4, r: [[weight, text]] reasons, src: [source notes] }
+function stAt(X, p, t) { const out = { lv: 0, r: [], src: [] }; if (!X || !p) return out; const S = X.S || {}, O = S.otlk || {}, now = Date.now(), dt = t - now, up = (v, w, s, src) => { if (v > out.lv) out.lv = v; if (s) out.r.push([w, s]); if (src) out.src.push(src); };
+  // SPC outlooks: the day whose period holds t
+  const dk = ["d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8"].find(k => O[k] && O[k].valid && t >= Date.parse(O[k].valid) && t < Date.parse(O[k].exp));
+  if (dk) { const o = O[dk], n = +dk.slice(1), val = A => { let m = 0, sig = false; (A || []).forEach(([v, R]) => { if (stPip(R, p)) { if (v === "sig") sig = true; else if (v > m) m = v; } }); return [m, sig]; };
+    if (o.cat) { const [c] = val(o.cat); if (c) up(c >= 5 ? 4 : c >= 4 ? 3 : c >= 2 ? 2 : 1, c, c >= 2 ? SV_CAT[c] : "", `SPC day ${n}: ${c >= 2 ? SV_CAT[c].replace("SPC ", "") : c ? "general thunderstorms" : "none"}`); }
+    const hz = []; [["torn", "tornado"], ["hail", "hail"], ["wind", "damaging wind"]].forEach(([k, nm]) => { if (!o[k]) return; const [v, sig] = val(o[k]); if (v >= 5) { hz.push(`${nm} ${v}%${sig ? " (significant)" : ""}`); if ((k === "torn" && v >= 10) || v >= 30 || sig) up(3, 0); } });
+    if (hz.length) { out.r.push([5, `SPC odds within 25 mi: ${hz.join(", ")}`]); out.src.push(`SPC day ${n} odds: ${hz.join(", ")}`); }
+    if (o.prob) { const [v] = val(o.prob); if (v) { up(v >= 30 ? 3 : 2, v >= 30 ? 6 : 3, `SPC ${v}% chance of severe storms nearby`, `SPC day ${n}: ${v}% severe`); } } }
+  // watches and mesoscale discussions: from now until they end
+  if (dt > -36e5) { (S.ww || []).forEach(w => { const e = Date.parse(w.end); if (e && t > e) return; if (stPip(w.rings, p)) up(3, w.ph === "TO" ? 9 : 8, `${w.ph === "TO" ? "tornado" : "severe thunderstorm"} watch${w.n ? " " + w.n : ""}${e ? " until " + stZ(e) : ""}`, `${w.ph === "TO" ? "Tornado" : "Severe thunderstorm"} watch${w.n ? " " + w.n : ""}`); });
+    (S.md || []).forEach(m => { const a = Date.parse(m.v0 || "") || now - 36e5, b = (Date.parse(m.v1 || "") || now + 2 * 36e5) + 2 * 36e5; if (t < a - 36e5 || t > b || !stPip(m.rings, p)) return;
+      const pc = m.pct || 0; up(pc >= 60 ? 3 : 2, pc >= 60 ? 7 : 4, pc ? `SPC says a watch is ${pc}% likely${m.v1 ? " by " + stZ(Date.parse(m.v1)) : ""}` : "SPC is watching storms here", `SPC mesoscale discussion ${m.n}${pc ? ` (watch ${pc}%)` : ""}${m.sum ? ": " + m.sum : ""}`); }); }
+  // live warnings: in force at t
+  if (dt > -15 * 6e4) (X.W || []).forEach(w => { const e = Date.parse(w.end); if (e && t > e) return; if (!stPip(w.rings, p)) return;
+    up(w.ph === "TO" ? 4 : 3, w.ph === "TO" ? 10 : 8, `${w.ph === "TO" ? "tornado" : "severe thunderstorm"} warning${e ? " until " + stZ(e) : ""}${w.hail ? `, hail ${w.hail} in` : ""}${w.wind ? `, gusts ${w.wind}` : ""}`, `NWS ${w.ph === "TO" ? "tornado" : "severe thunderstorm"} warning${w.tag ? " (" + w.tag.toLowerCase() + ")" : ""}`); });
+  // now: radar hail, echo tops, lightning chance, storm reports (within 25 NM)
+  if (Math.abs(dt) <= 90 * 6e4) { const C = (S.mrms && S.mrms.cells) || []; let hl = 0, lt = 0; C.forEach(c => { const d = nmTo(p, [c[0], c[1]]); if (d <= 25 && c[2] > hl) hl = c[2]; if (d <= 10 && c[3] > lt) lt = c[3]; });
+    if (hl >= .5) up(hl >= 1 ? 3 : 2, 6, `radar shows ${hl >= 1 ? "" : "small "}hail to ${hl.toFixed(hl < 1 ? 2 : 1)} in nearby`, `MRMS hail ${hl.toFixed(2)} in within 25 NM`);
+    if (lt >= 30) up(lt >= 60 ? 2 : 1, 2, `${lt}% chance of lightning in the next 30 min`, `MRMS lightning chance ${lt}%`);
+    const tp = stTopsAt(X.T, p, 25); if (tp >= 25) up(tp >= 40 ? 3 : 2, tp >= 40 ? 6 : 3, `storm tops FL${tp * 10} nearby`, `MRMS echo tops FL${tp * 10} within 25 NM`);
+    const rp = (S.rpt || []).filter(r => now - r.t <= 2 * 36e5 && nmTo(p, [r.la, r.lo]) <= 25); if (rp.length) { const k = rp.some(r => r.k === "T") ? "tornado" : rp.some(r => r.k === "H") ? `hail to ${Math.max(...rp.filter(r => r.k === "H").map(r => r.m || 0))} in` : "damaging wind";
+      up(rp.some(r => r.k === "T") ? 3 : 2, 5, `${k} reported nearby in the last 2 hours`, `SPC storm reports: ${rp.length} within 25 NM`); } }
+  out.r.sort((a, b) => b[0] - a[0]); return out; }
+// worst over a time window (hours)
+function stWin(X, p, t0, t1) { let best = { lv: 0, r: [], src: [] }, at = null; for (let t = t0; t <= t1; t += 36e5) { const v = stAt(X, p, t); if (v.lv > best.lv || (v.lv === best.lv && v.r.length > best.r.length && v.lv)) { best = v; at = t; } } best.at = at; return best; }
+const SV_HEAD = ["No storms expected", "Isolated storms possible", "Thunderstorms likely", "Severe storms possible", "Severe storms"];
+function stSay(v, lead) { if (!v || !v.lv) return lead ? `${lead}: no storms expected.` : "No storms expected."; const rs = [...new Set(v.r.map(x => x[1]))].slice(0, 2);
+  return `${lead ? lead + ": " : ""}${SV_HEAD[v.lv].toLowerCase().replace(/^./, c => lead ? c : c.toUpperCase())}${rs.length ? " (" + rs.join("; ") + ")" : ""}.`; }
+const stWhy = v => v && v.src.length ? `<details class="stwhy"><summary>Why</summary><div class="meta">${[...new Set(v.src)].map(esc).join(" · ")}</div></details>` : "";
+const stPill = (lv, t) => `<span class="stp s${lv}">${esc(t || SV_LV[lv])}</span>`;
+
+// C1: the route against the blend, one STORMS row
+function stRoute(R, X) { if (!X || !R || !R.dist) return null; const n = Math.max(12, Math.min(120, Math.round(R.dist / 15))), P = [];
+  for (let i = 0; i <= n; i++) { const al = i * R.dist / n, p = rAt(R, al / R.dist), t = +R.at(al); P.push({ al, p, t, v: stAt(X, p, t), tp: Math.abs(t - Date.now()) <= 90 * 6e4 ? stTopsAt(X.T, p, 20) : 0 }); }
+  const ap = [["dep", R.dep, +R.at(0)], ["dest", R.dest, +R.at(R.dist)], ...(R.alts || []).slice(0, 2).map(a => ["alt", a, +R.at(R.dist) + 36e5])].filter(([, A]) => A && A.c).map(([k, A, t]) => ({ k, id: A.id, t, v: stWin(X, A.c, t - 36e5, t + 36e5) }));
+  const top = Math.max(0, ...P.map(x => x.v.lv), ...ap.map(a => a.v.lv)); if (top < 2) return null;
+  const hi = P.filter(x => x.v.lv >= Math.min(3, top)), w0 = hi.length ? hi[0].t : null, w1 = hi.length ? hi[hi.length - 1].t : null, tp = Math.max(0, ...P.map(x => x.tp));
+  return { P, ap, top, w0, w1, tp, X }; }
+function stRow(Z, R) { if (!Z) return null; const ar = Z.ap.filter(a => a.v.lv >= 3), onR = Z.P.some(x => x.v.lv >= 2);
+  const t = Z.top >= 3 && onR && Z.w0 ? `STORMS · ${Z.top >= 4 ? "severe storms" : "severe storms possible"} on route ${stZ(Z.w0)}${Z.w1 !== Z.w0 ? "–" + stZ(Z.w1) : ""}` : ar.length ? `STORMS · ${Z.top >= 4 ? "severe storms" : "severe storms possible"} at ${ar.map(a => a.id).join(", ")}` : `STORMS · thunderstorms likely${onR && Z.w0 ? " on route " + stZ(Z.w0) : ""}`;
+  return { lv: Z.top >= 3 ? "r" : "a", t: t + (Z.tp >= 25 ? ` · tops FL${Z.tp * 10}` : "") }; }
+function stStrip(Z, R) { const L = []; let cur = null; Z.P.forEach((x, i) => { if (!cur || cur.lv !== x.v.lv) { cur = { lv: x.v.lv, a: x.al }; L.push(cur); } cur.b = i + 1 < Z.P.length ? Z.P[i + 1].al : x.al; });
+  return `<div class="ststrip">${L.map(s => `<i class="s${s.lv}" style="left:${(s.a / R.dist * 100).toFixed(1)}%;width:${((s.b - s.a) / R.dist * 100).toFixed(1)}%"></i>`).join("")}</div><div class="stticks"><span>${esc(R.dep.id)} ${stZ(+R.at(0))}</span><span>${esc(R.dest.id)} ${stZ(+R.at(R.dist))}</span></div>`; }
+function stDetail(Z, R) { const out = [], fl = (+R.fl || 0) * 100, worst = Z.P.reduce((b, x) => x.v.lv > b.v.lv ? x : b, Z.P[0]);
+  if (worst.v.lv >= 2) out.push(`<p>${esc(stSay(worst.v, `About ${fmt(Math.round(worst.al))} NM along at ${stZ(worst.t)}`))}${Z.w0 && Z.top >= 3 ? ` The ${Z.top >= 4 ? "severe" : "high-risk"} part of the route runs ${stZ(Z.w0)} to ${stZ(Z.w1)}.` : ""}</p>`);
+  if (Z.tp >= 25) out.push(`<p>Radar storm tops reach <b>FL${Z.tp * 10}</b> near the route${fl ? Z.tp * 1000 >= fl ? `, at or above your FL${Math.round(fl / 100)}: plan to go around, not over` : `, below your FL${Math.round(fl / 100)}, but give tops 5,000 ft and expect turbulence above them` : ""}.</p>`);
+  Z.ap.filter(a => a.v.lv >= 2).forEach(a => out.push(`<p><b>${esc(a.id)}</b> (${a.k === "dep" ? "departure" : a.k === "dest" ? "arrival" : "alternate"} ${stZ(a.t)}): ${esc(stSay(a.v))}</p>`));
+  out.push(stStrip(Z, R) + `<div class="stkey">${SV_LV.map((l, i) => `<span><i class="s${i}"></i>${l}</span>`).join("")}</div>`);
+  if (Z.top >= 3) out.push(`<p class="meta">Avoid storms by 20 NM, don't fly under anvils, and carry fuel for holds or reroutes. Route Map › Storm risk shows it.</p>`);
+  const src = [...new Set(Z.P.flatMap(x => x.v.src).concat(Z.ap.flatMap(a => a.v.src)))]; if (src.length) out.push(`<details class="stwhy"><summary>Why</summary><div class="meta">${src.map(esc).join(" · ")}</div></details>`);
+  out.push(`<p class="meta">${Z.X.S.demo ? "<b>Sample storm day (demo), not real.</b> " : ""}Blended from NWS warnings, SPC outlooks, watches and mesoscale discussions, NOAA MRMS radar and SPC storm reports. Awareness only.</p>`); return out.join(""); }
+
+// Watch List: hours the blend calls High or Severe count as HANGAR, named
+async function stMarkWl(d, lid) { try { const X = await stAll(5000); if (!X) return d; const A = wlA(lid), c = A && aptLL(A); if (!c || A.world) return d;
+    d.H.forEach(h => { const v = stAt(X, c, h.t); if (v.lv >= 3) h.svr = v.r.length ? v.r[0][1] : SV_HEAD[v.lv].toLowerCase(); }); } catch (e) {} return d; }
+
+// M1: one Storm risk layer. Fills by blended level: SPC areas for the map's time, watches, mesoscale discussions, live warnings, radar hail
+const SV_COL = ["#cfe9da", "#f2d541", "#f29b30", "#e0442f", "#7d1a20"];
+async function stLayer(c) { const X = await stAll(10000); if (!X) throw new Error("no storm data"); const S = X.S, O = S.otlk || {}, G = L.layerGroup(), t = +(c && c.when || new Date());
+  const dk = ["d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8"].find(k => O[k] && O[k].valid && t >= Date.parse(O[k].valid) && t < Date.parse(O[k].exp)) || (O.d1 ? "d1" : null), o = dk ? O[dk] : null;
+  const pop = (lv, s) => `<b>${SV_LV[lv]}</b> · ${esc(s)}`;
+  if (o) { const A = (o.cat || []).slice().sort((a, b) => a[0] - b[0]); A.forEach(([v, R]) => { const lv = v >= 5 ? 4 : v >= 4 ? 3 : v >= 2 ? 2 : 1; R.forEach(r => L.polygon(toLL(r), { color: SV_COL[lv], weight: 1, fillColor: SV_COL[lv], fillOpacity: .28 }).bindPopup(pop(lv, `${SV_CAT[v] || "Thunderstorms"}, ${dk.replace("d", "day ")}`)).addTo(G)); });
+    (o.prob || []).forEach(([v, R]) => { if (!+v) return; const lv = v >= 30 ? 3 : 2; R.forEach(r => L.polygon(toLL(r), { color: SV_COL[lv], weight: 1, fillColor: SV_COL[lv], fillOpacity: .25 }).bindPopup(pop(lv, `SPC ${v}% chance of severe storms, ${dk.replace("d", "day ")}`)).addTo(G)); }); }
+  const nowish = Math.abs(t - Date.now()) <= 6 * 36e5;
+  if (nowish) { (S.ww || []).forEach(w => { const e = Date.parse(w.end); if (e && e < Date.now()) return; w.rings.forEach(r => L.polygon(toLL(r), { color: SV_COL[3], weight: 0, fillColor: SV_COL[3], fillOpacity: .22 }).bindPopup(pop(3, `${w.ph === "TO" ? "Tornado" : "Severe thunderstorm"} watch${w.n ? " " + w.n : ""}${e ? " until " + stZ(e) : ""}`)).addTo(G)); });
+    (S.md || []).forEach(m => m.rings.forEach(r => L.polygon(toLL(r), { color: "#7a3fb0", weight: 2, dashArray: "7 5", fillOpacity: .05 }).bindPopup(pop((m.pct || 0) >= 60 ? 3 : 2, `${m.pct ? `A watch is ${m.pct}% likely` : "SPC is watching storms here"}${m.v1 ? " by " + stZ(Date.parse(m.v1)) : ""}${m.sum ? ". " + m.sum : ""}`)).addTo(G)));
+    (X.W || []).forEach(w => { const e = Date.parse(w.end); if (e && e < Date.now()) return; w.rings.forEach(r => L.polygon(toLL(r), { color: w.ph === "TO" ? "#4a0d12" : "#a0101f", weight: 1.5, fillColor: w.ph === "TO" ? SV_COL[4] : SV_COL[3], fillOpacity: .7 }).bindPopup(pop(w.ph === "TO" ? 4 : 3, `${w.ph === "TO" ? "Tornado" : "Severe thunderstorm"} warning${e ? " until " + stZ(e) : ""}${w.hail ? `, hail ${w.hail} in` : ""}${w.wind ? `, gusts ${w.wind}` : ""}${w.hd ? ". " + w.hd : ""}`)).addTo(G)); });
+    ((S.mrms && S.mrms.cells) || []).filter(x => x[2] >= .75).forEach(x => L.rectangle([[x[0] - .05, x[1] - .05], [x[0] + .05, x[1] + .05]], { weight: 0, fillColor: x[2] >= 1 ? SV_COL[4] : SV_COL[3], fillOpacity: .8 }).bindPopup(pop(x[2] >= 1 ? 3 : 2, `Radar hail to ${x[2].toFixed(1)} in, last hour`)).addTo(G)); }
+  G.valid = o && o.valid; return G; }
+
+// B1/A1 helper for the Thunderstorms tile: the blended level for each local day, merged with the NWS forecast's own level
+function stDayLv(x) { return x.lhail ? 3 : x.rank >= 3 || x.hail || x.wind ? 2 : x.rank >= 1 ? 1 : 0; }
+window.stTs = { stAll, stWin, stDayLv, stWhy, stZ, SV_LV, SV_LC, SV_HEAD }; // the Thunderstorms tile (loadTs) lives in the first script block
+
 const OW_CHK = ["Life vests with locator lights for everyone on board", "Liferafts for everyone, locator lights", "Pyrotechnic signal per raft", "Portable emergency radio (survival ELT)", "Lifeline", "Ditching brief for passengers", "Long-range comms (HF, SATCOM or CPDLC) and position reports if oceanic"];
 const RA = { L: [], tok: 0, open: -1 };
 async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d) => L.push({ lv, t, d });
-  const [O, Z, S, TPc, SVz] = await Promise.all([owCalc(R).catch(() => null), routeHazards(R).catch(() => null), (async () => { try { const A = D.apts[R.dest.lid]; return A ? await sunCtx(A, R.dest.lid) : null; } catch (e) { return null; } })(), trTO(trGet(), 8000), trTO(trSeas(), 8000)]);
+  const [O, Z, S, TPc, SVz, STX] = await Promise.all([owCalc(R).catch(() => null), routeHazards(R).catch(() => null), (async () => { try { const A = D.apts[R.dest.lid]; return A ? await sunCtx(A, R.dest.lid) : null; } catch (e) { return null; } })(), trTO(trGet(), 8000), trTO(trSeas(), 8000), stAll(8000)]);
   if (tok !== RA.tok || !live(R)) return;
   let TX = null; try { TX = trRoute(R, TPc); const tr = trRow(TX); TRP.hit = !!(tr && TX.hits.length); if (tr) push(tr.lv, tr.t, () => trDetail(TX, R)); } catch (e) {}
+  try { const SZ = stRoute(R, STX), sr = stRow(SZ, R); STM.hit = !!(sr && SZ.top >= 3); if (sr) push(sr.lv, sr.t, () => stDetail(SZ, R)); } catch (e) {}
   if (O && O.s50) { const red = O.sB || String(PREF.toRule || "91") !== "91", SV = (() => { try { return trSeasRoute(R, SVz); } catch (e) { return null; } })(), sw = SV && SV.warn.length ? SV.warn.find(w => /hurricane|typhoon|storm/i.test(w)) || SV.warn[0] : "";
     push(red || (SV && SV.warn.length) ? "r" : "a", `OVERWATER ${owNm(O.mx.d)} NM · ${red ? "rafts, vests, signaling" : "vests"}${sw ? " · " + sw.toUpperCase() : SV && SV.max >= 12 ? ` · seas to ${SV.max} ft` : ""}`, () => owDetail(R, O) + trSeasHtml(SV)); }
   const nw = [R.dep, R.dest].filter(r => r.A ? r.A.world : (D.apts[r.lid] || {}).world); if (nw.length) push("r", "BORDER · eAPIS + customs", () => `<p>${nw.map(r => esc(r.id)).join(" and ")} ${nw.length > 1 ? "are" : "is"} outside the U.S. Private aircraft: eAPIS manifests at least 60 minutes before departure (19 CFR 122.22), CBP arrival or departure notice, and the other country's entry rules. Crossing an ADIZ needs an IFR or DVFR flight plan, an operating transponder and two-way radio (14 CFR 99).</p><p><a class="dgpb" href="https://eapis.cbp.dhs.gov/" target="_blank" rel="noopener">eAPIS ›</a> <a class="dgpb" href="https://www.cbp.gov/contact/ports" target="_blank" rel="noopener">CBP ports ›</a></p>`);
@@ -10217,7 +10345,7 @@ function layerDefs(ctx) { const R = ctx.R, D0 = [];
   add("gair", "Weather", "G-AIRMETs", "w", "#a03fa0", c => gairLayer(c), "AWC through your helper. Pick the time below");
   add("pir", "Weather", "PIREPs (last 3 hours)", "w", "#d9822b", c => pirLayer(c), "AWC through your helper, in the map view");
   add("met", "Weather", "METARs (flight category)", "w", "#4a86c8", c => metLayer(c), "AWC through your helper, in the map view");
-  add("spc", "Weather", "Convective outlook (SPC Day 1)", "w", "#e0a050", () => spcLayer(), "Storm Prediction Center through your helper");
+  add("spc", "Weather", "Storm risk", "d", "#e0442f", c => stLayer({ when: c && c.when }), "One blended storm level: SPC outlook for the map's time, and near now the watches, mesoscale discussions (dashed), NWS warnings and radar hail. Tap any area for the one-line reason");
   if (R) add("wind", "Weather", `Winds at ${flLbl(R.fl)}`, "d", "#14324f", () => windLayer(R), "Open-Meteo model winds along the route");
   add("tfr", "Airspace", "TFRs", "d", "#d9822b", () => tfrLayer(), "FAA TFR list (directly, else your helper)");
   add("artcc", "Airspace", "ARTCC / FIR boundaries", "d", "#5b2a9a", c => artccLayer(c), "Approximate outlines from VATSIM (CC BY-SA 4.0). Not for navigation");
@@ -10294,7 +10422,7 @@ async function mapUI(b, ctx) {
   let base = null; const setBase = k => { if (!BASES[k]) k = "light"; if (base) map.removeLayer(base); const [, u, o] = BASES[k]; base = L.tileLayer(u, { keepBuffer: L.Browser.mobile ? 1 : 2, updateWhenZooming: !L.Browser.mobile, ...o }).addTo(map); base.bringToBack(); PREF.base = k; try { prefSave(); } catch (e) {} W.querySelectorAll("[data-base]").forEach(x => x.classList.toggle("on", x.dataset.base === k)); };
   setBase(PREF.base); W.querySelectorAll("[data-base]").forEach(x => x.addEventListener("click", () => setBase(x.dataset.base)));
   g5FullWire(W, W.querySelector("[data-fs]"), () => { const z = map.getSize(); map.invalidateSize(); const n = map.getSize(); if (ctx.bounds && (z.x !== n.x || z.y !== n.y)) map.fitBounds(ctx.bounds, { padding: [20, 20], animate: false }); });
-  const D0 = layerDefs(ctx), skey = "mapL-" + ctx.mode; let on; try { on = JSON.parse(localStorage.getItem(skey)); } catch (e) {} if (!Array.isArray(on)) on = ctx.on; if (ctx.mode === "route" && TRP.hit && !on.includes("trop")) on = [...on, "trop"];
+  const D0 = layerDefs(ctx), skey = "mapL-" + ctx.mode; let on; try { on = JSON.parse(localStorage.getItem(skey)); } catch (e) {} if (!Array.isArray(on)) on = ctx.on; if (ctx.mode === "route" && TRP.hit && !on.includes("trop")) on = [...on, "trop"]; if (ctx.mode === "route" && STM.hit && !on.includes("spc")) on = [...on, "spc"];
   const LY = {}, errs = {};
   const status = () => { const e = Object.entries(errs).map(([k, v]) => `${D0.find(d => d.key === k).label}: ${v}`); msg.innerHTML = (e.length ? `<b style="color:#8a4f0d">${esc(e.join(" · "))}.</b> ` : "") + "Awareness only, not for navigation. Times in Zulu. Map data: see the credits in the corner."; };
   const turn = async (k, yes) => { const d = D0.find(x => x.key === k); if (!d || !d.make) return; delete errs[k];
@@ -10707,7 +10835,7 @@ async function wxaBuild(A) {
   const tw = (p, ms) => Promise.race([p.catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
   const pt = await nwsGet(`https://api.weather.gov/points/${c[0].toFixed(4)},${c[1].toFixed(4)}`), P = pt.properties, tz = P.timeZone || "UTC";
   const omz = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c[0].toFixed(4)}&longitude=${c[1].toFixed(4)}&hourly=freezing_level_height,cloud_cover_low&forecast_days=8&timezone=UTC&timeformat=unixtime`).then(r => r.ok ? r.json() : null);
-  const [gd, fc, afd, F, OZ, TPc, SNB] = await Promise.all([nwsGet(P.forecastGridData), tw(nwsGet(P.forecast), 12000), tw(wxaAfd(P.gridId || P.cwa), 12000), tw(tafGet(A), 9000), tw(omz, 9000), tw(trGet(), 6000), tw(snbGet(A), 12000)]);
+  const [gd, fc, afd, F, OZ, TPc, SNB, STX] = await Promise.all([nwsGet(P.forecastGridData), tw(nwsGet(P.forecast), 12000), tw(wxaAfd(P.gridId || P.cwa), 12000), tw(tafGet(A), 9000), tw(omz, 9000), tw(trGet(), 6000), tw(snbGet(A), 12000), stAll(6000)]);
   // Deep dive extras: Open-Meteo freezing level (ft MSL) and low cloud by hour, and the TAF flight category by hour
   const FZ = {}, LC = {}; try { const oh = OZ && OZ.hourly; if (oh) oh.time.forEach((u, j) => { const t = u * 1000; if (oh.freezing_level_height[j] != null) FZ[t] = oh.freezing_level_height[j] * 3.28084; if (oh.cloud_cover_low && oh.cloud_cover_low[j] != null) LC[t] = oh.cloud_cover_low[j]; }); } catch (e) {}
   const TC = {}; let TPd = null; if (F && F.txt) { try { TPd = tafParse(F.txt, F.at); (TPd.H || []).forEach(h => { TC[Math.floor(+h.t / 36e5) * 36e5] = h.c; }); } catch (e) {} }
@@ -10750,8 +10878,12 @@ async function wxaBuild(A) {
       else if (d.gmax >= 25 || lx === "a") add("a", "Gusty wind", `Wind peaks around ${at}, ${KTW(g.wd, g.ws, g.wg, 1)}.${rw}${lim} Some low-level chop and gusty approaches.`, "Add the gust factor and pick the runway for the wind.");
       else if (d.smax >= 15) add("i", "Breezy", `Wind up to ${KTW(g.wd, d.smax, null, 1)} around ${at}.${rw}`, ""); }
     // thunderstorms
-    const ts = wxs.thunderstorms || 0; if (ts || d.thx >= 20) { const lvl = ts >= 3 || d.thx >= 50 ? "r" : "a";
-      add(lvl, "Thunderstorms", `${COVL[Math.max(ts, d.thx >= 50 ? 3 : d.thx >= 25 ? 2 : 1)]} of thunderstorms${d.w_thunderstorms ? `, ${span(d.w_thunderstorms)}` : ""}${d.thx ? ` (thunder chance up to ${d.thx}%)` : ""}. Storms bring gust fronts, wind shear, hail and heavy rain.`, "Avoid storms by 20 NM; watch for convective SIGMETs and plan fuel for holds or deviations."); }
+    // B2 (2026-12-16): one storm bullet blended from the NWS grid and the severe-weather sources (stAt), not one per source
+    const ts = wxs.thunderstorms || 0, sv = (() => { try { const c0 = aptLL(A); return STX && c0 && d.H.length ? stWin(STX, c0, d.H[0].t, d.H[d.H.length - 1].t) : null; } catch (e) { return null; } })(), svl = sv ? sv.lv : 0;
+    if (ts || d.thx >= 20 || svl >= 2) { const nl = ts >= 3 || d.thx >= 50 ? 2 : 1, bl = Math.max(nl, svl), lvl = bl >= 3 || ts >= 3 || d.thx >= 50 ? "r" : "a";
+      const nwsT = ts || d.thx >= 20 ? `${COVL[Math.max(ts, d.thx >= 50 ? 3 : d.thx >= 25 ? 2 : 1)]} of thunderstorms${d.w_thunderstorms ? `, ${span(d.w_thunderstorms)}` : ""}${d.thx ? ` (thunder chance up to ${d.thx}%)` : ""}.` : "";
+      const why = sv && sv.r.length ? ` ${[...new Set(sv.r.map(x => x[1]))].slice(0, 2).map(x => x.charAt(0).toUpperCase() + x.slice(1)).join(". ")}${sv.at && svl >= 3 ? `, worst around ${hrTx(hrOf(sv.at))}` : ""}.` : "";
+      add(lvl, bl >= 4 ? "Severe storms" : bl >= 3 ? "Severe storms possible" : "Thunderstorms", `${nwsT}${why} ${bl >= 3 ? "Expect hail, damaging gusts and wind shear; airports may close for a while." : "Storms bring gust fronts, wind shear, hail and heavy rain."}`.trim(), bl >= 3 ? "Plan around the storm window; avoid cells by 20 NM, carry fuel for holds or reroutes, and hangar the airplane." : "Avoid storms by 20 NM; watch for convective SIGMETs and plan fuel for holds or deviations."); }
     try { trDayItems(TPc, A, [d], key, add); } catch (e) {} // hurricanes and tropical storms (NHC/JTWC radii at each hour here)
     // freezing precip, snow, ice
     const frz = ["freezing_rain", "freezing_drizzle", "freezing_spray"].filter(k => wxs[k]);
@@ -13541,13 +13673,13 @@ async function wlData(lid) {
     each(G.weather && G.weather.values, (h, v) => (v || []).forEach(w => { if (w && w.weather) h.wx.push(w); }));
     const AL = ((al && al.features) || []).map(f => f.properties).filter(p => p && p.event && !/test/i.test(p.status || "")).map(p => ({ ev: p.event, sev: p.severity, hl: p.headline || "", de: p.description || "", ins: p.instruction || "", on: new Date(p.onset || p.effective || Date.now()).getTime(), en: new Date(p.ends || p.expires || Date.now() + 864e5).getTime(), snd: p.senderName || "", sent: p.sent }));
     return { tz, H, AL, at: Date.now() }; })();
-  const pt = p.then(d => trMarkWl(d, lid)); pt.then(d => { d.lid = lid; }, () => {}); WLC[lid] = { t: Date.now(), p: pt }; pt.catch(() => { delete WLC[lid]; }); return pt;
+  const pt = p.then(d => trMarkWl(d, lid)).then(d => stMarkWl(d, lid)); pt.then(d => { d.lid = lid; }, () => {}); WLC[lid] = { t: Date.now(), p: pt }; pt.catch(() => { delete WLC[lid]; }); return pt;
 }
 // judge every hour against the user's triggers
 function wlJudge(d, S) {
   d.H.forEach(h => { if (h.wc != null || d.world) { const c = h.wc; h.ts = c >= 95; h.hail = c === 99 ? 2 : c === 96 ? 1 : 0; h.fz = [56, 57, 66, 67].includes(c); h.sny = (c >= 71 && c <= 77) || c === 85 || c === 86 || (h.sn || 0) > 0;
       h.gw = Math.max(h.g || 0, h.w || 0) >= S.gust; const tF = h.T != null ? h.T * 9 / 5 + 32 : 99, sp = h.T != null && h.Td != null ? (h.T - h.Td) * 9 / 5 : 99;
-      h.fr = !!S.frost && tF <= 36 && sp <= 4 && (h.cc == null || h.cc <= 50) && (h.w == null || h.w * 1.151 <= 7); h.de = !!S.dei && ((h.sny && h.T != null && h.T <= 1) || h.fz || ((c === 45 || c === 48) && h.T != null && h.T <= 0)); h.pu = h.T != null && h.T <= S.purge; h.hg = h.ts || h.hail > 0 || h.gw || h.fz || h.trk >= 34; return; }
+      h.fr = !!S.frost && tF <= 36 && sp <= 4 && (h.cc == null || h.cc <= 50) && (h.w == null || h.w * 1.151 <= 7); h.de = !!S.dei && ((h.sny && h.T != null && h.T <= 1) || h.fz || ((c === 45 || c === 48) && h.T != null && h.T <= 0)); h.pu = h.T != null && h.T <= S.purge; h.hg = h.ts || h.hail > 0 || h.gw || h.fz || h.trk >= 34 || !!h.svr; return; }
     const ts = h.wx.filter(w => w.weather === "thunderstorms"), rk = Math.max(0, ...ts.map(w => COVR[w.coverage] || 1)), at = ts.flatMap(w => w.attributes || []);
     h.ts = rk >= 2 || (h.pt || 0) >= 25; h.hail = at.includes("large_hail") ? 2 : at.includes("small_hail") ? 1 : 0;
     h.fz = h.wx.some(w => /freezing_rain|freezing_drizzle/.test(w.weather)) || (h.ice || 0) > 0;
@@ -13557,7 +13689,7 @@ function wlJudge(d, S) {
     h.fr = !!S.frost && tF <= 36 && sp <= 4 && (h.cc == null || h.cc <= 50) && (h.w == null || h.w * 1.151 <= 7);
     h.de = !!S.dei && ((h.sny && h.T != null && h.T <= 1) || h.fz || h.wx.some(w => w.weather === "fog" && h.T != null && h.T <= 0));
     h.pu = h.T != null && h.T <= S.purge;
-    h.hg = h.ts || h.hail > 0 || h.gw || h.fz || h.trk >= 34; });
+    h.hg = h.ts || h.hail > 0 || h.gw || h.fz || h.trk >= 34 || !!h.svr; });
   return d;
 }
 const wlWin = (H, f, n) => { const out = []; let cur = null; H.slice(0, n).forEach((h, i) => { if (f(h)) { if (!cur) cur = { a: i, b: i }; else cur.b = i; } else if (cur) { if (i - cur.b > 2) { out.push(cur); cur = null; } } }); if (cur) out.push(cur); return out; };
@@ -13581,7 +13713,7 @@ function wlActs(d, S, n) {
   const snowTot = H.reduce((s, h) => s + (h.sn || 0), 0), snAny = !(+S.snow > 0), snowHg = snAny ? (snowTot > 0 || H.some(h => h.sny)) : snowTot >= S.snow;
   const hg = wlWin(H, h => h.hg || (snowHg && (h.sny || (snAny && h.sn > 0))), n);
   if (hg.length) { const W = hg[0], hs = H.slice(W.a, W.b + 1), why = [];
-    { const tk = hs.filter(h => h.trk); if (tk.length) why.push(`<b>${esc(tk[0].trn)}: ${Math.max(...tk.map(h => h.trk)) >= 64 ? "hurricane-force" : "tropical-storm-force"} winds</b>`); }
+    { const tk = hs.filter(h => h.trk); if (tk.length) why.push(`<b>${esc(tk[0].trn)}: ${Math.max(...tk.map(h => h.trk)) >= 64 ? "hurricane-force" : "tropical-storm-force"} winds</b>`); } { const sv = hs.find(h => h.svr); if (sv) why.push(`<b>severe storms: ${esc(sv.svr)}</b>`); }
     if (hs.some(h => h.hail === 2)) why.push("<b>large hail possible</b>"); else if (hs.some(h => h.hail)) why.push("<b>hail possible</b>");
     if (hs.some(h => h.ts)) why.push(d.world ? "thunderstorms in the model forecast" : `thunderstorms (up to ${Math.max(...hs.map(h => h.pt || 0))}% chance)`);
     const gm = Math.max(0, ...hs.map(h => Math.max(h.g || 0, h.w || 0))); if (gm >= S.gust) why.push(`wind or gusts to ${Math.round(gm)} kt`);
