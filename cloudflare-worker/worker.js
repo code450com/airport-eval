@@ -927,6 +927,42 @@ async function useRoute(path, request, env) {
   return { err: "not found" };
 }
 
+// ---- Usual alternates + drive times (Steven picked C3 + D3 + P2, 2026-12-16).
+//   POST /altpick  body {"d":"KTEB","a":"KHPN","v":"<random device id>"} -> counts that device's pick of that alternate for that destination
+//                  (Dispatch D1, table altpick; the device id is hashed, no name, no trip, no time kept beyond the day)
+//   GET  /altpicks?d=KTEB -> {"d":"KTEB","p":[["KHPN",9],...]} only alternates picked by 5 or more devices; cached 1 hour
+//   GET  /drive?o=lat,lon&p=lat,lon;lat,lon... -> drive from each p to o: {"s":[seconds|null...],"m":[meters|null...],"src":"osrm"}
+//                  OSRM public server (light use only), OpenRouteService when the ORS_KEY secret is set and OSRM fails. Cached 30 days.
+//   GET  /geo?q=address -> [{"n":name,"lat":..,"lon":..}] from OpenStreetMap Nominatim (1 request a second, never search-as-you-type:
+//                  the page only asks on Enter). The address is not logged or stored, only cached at the edge for a day.
+let apReady = false;
+async function apInit(DB) { if (apReady) return; await DB.prepare("CREATE TABLE IF NOT EXISTS altpick (d TEXT NOT NULL, a TEXT NOT NULL, v TEXT NOT NULL, day TEXT, PRIMARY KEY (d, a, v)) WITHOUT ROWID").run(); apReady = true; }
+async function apHash(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("altpick|" + s)); return [...new Uint8Array(b)].slice(0, 12).map(x => x.toString(16).padStart(2, "0")).join(""); }
+async function altPickRoute(path, request, env, u) {
+  const DB = env.DISPATCH || env.DB; if (!DB) return { notConfigured: true }; await apInit(DB);
+  const ok = x => typeof x === "string" && /^[A-Z0-9]{3,4}$/.test(x);
+  if (path === "/altpick") { if (request.method !== "POST") return { err: "POST only" };
+    let b; try { b = JSON.parse((await request.text()).slice(0, 500)); } catch (e) { return { err: "bad body" }; }
+    const d = String(b && b.d || "").toUpperCase(), a = String(b && b.a || "").toUpperCase(), v = String(b && b.v || "");
+    if (!ok(d) || !ok(a) || d === a || !/^[A-Za-z0-9]{8,40}$/.test(v)) return { err: "bad pick" };
+    await DB.prepare("INSERT INTO altpick (d, a, v, day) VALUES (?, ?, ?, ?) ON CONFLICT (d, a, v) DO UPDATE SET day = excluded.day").bind(d, a, await apHash(v), new Date().toISOString().slice(0, 10)).run(); return { ok: true }; }
+  const d = String(u.searchParams.get("d") || "").toUpperCase(); if (!ok(d)) return { err: "bad airport" };
+  const r = await DB.prepare("SELECT a, COUNT(*) AS n FROM altpick WHERE d = ? GROUP BY a HAVING n >= 5 ORDER BY n DESC LIMIT 12").bind(d).all();
+  return { d, p: (r.results || []).map(x => [x.a, x.n]) };
+}
+const llOk = (la, lo) => isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180;
+async function driveTimes(o, P, env) {
+  const pts = [o, ...P];
+  try { const url = `https://router.project-osrm.org/table/v1/driving/${pts.map(x => `${x[1].toFixed(5)},${x[0].toFixed(5)}`).join(";")}?sources=${P.map((_, i) => i + 1).join(";")}&destinations=0&annotations=duration,distance`;
+    const r = await fetch(url, { headers: { "User-Agent": "airport-eval-helper" } }); const j = r.ok ? await r.json() : null;
+    if (j && j.code === "Ok") return { s: j.durations.map(x => x[0] == null ? null : Math.round(x[0])), m: j.distances.map(x => x[0] == null ? null : Math.round(x[0])), src: "osrm" };
+    if (!env.ORS_KEY) return { err: "OSRM " + (j ? j.code : r.status) }; } catch (e) { if (!env.ORS_KEY) return { err: "OSRM didn't answer" }; }
+  const r = await fetch("https://api.openrouteservice.org/v2/matrix/driving-car", { method: "POST", headers: { "Authorization": env.ORS_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ locations: pts.map(x => [x[1], x[0]]), sources: P.map((_, i) => i + 1), destinations: [0], metrics: ["duration", "distance"], units: "m" }) });
+  if (!r.ok) return { err: "OpenRouteService " + r.status }; const j = await r.json();
+  return { s: j.durations.map(x => x[0] == null ? null : Math.round(x[0])), m: j.distances.map(x => x[0] == null ? null : Math.round(x[0])), src: "ors" };
+}
+
 // ---- Sync my devices (Steven picked L5b, 2026-12-15): sign in with an emailed 6-digit code, and My Trips, the briefing schedule,
 // saved routes, airplanes and the Watch List follow you to every device signed in with the same email. Stored in the Dispatch D1
 // database (DISPATCH), tables s_*, made automatically. Email goes out through Resend: Worker secret RESEND_KEY, plain variable SYNC_FROM
@@ -1118,6 +1154,14 @@ export default {
       if (pc && !b.err && !b.notConfigured) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } })));
       return res;
     }
+    if (u.pathname === "/altpick" || u.pathname === "/altpicks") {
+      const pc = u.pathname === "/altpicks" && request.method === "GET", key = new Request("https://altpick-cache.invalid/" + encodeURIComponent((u.searchParams.get("d") || "").toUpperCase()));
+      if (pc) { const hit = await caches.default.match(key); if (hit) { const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o; } }
+      let b; try { b = await altPickRoute(u.pathname, request, env, u); } catch (e) { b = { err: String(e.message || e) }; }
+      const res = new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": pc && !b.err ? "public, max-age=3600" : "no-store" } });
+      if (pc && !b.err && !b.notConfigured) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } })));
+      return res;
+    }
     if (request.method !== "GET") return new Response("Only GET", { status: 405, headers: cors });
 
     // Open-Meteo forecast relay with a shared 20-minute cache (Steven 2026-12-15): the route winds, upper air and cloud calls
@@ -1158,6 +1202,25 @@ export default {
       if (!hit) { let body; try { body = await stormLive(); } catch (e) { body = { err: String(e.message || e) }; }
         hit = new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${body.err ? 120 : 300}` } }); ctx.waitUntil(caches.default.put(key, hit.clone())); }
       const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o;
+    }
+
+    if (u.pathname === "/drive" || u.pathname === "/geo") {
+      const J = (b, ttl) => new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": ttl ? `public, max-age=${ttl}` : "no-store" } });
+      let key, make, ttl;
+      if (u.pathname === "/drive") {
+        const pt = x => { const [a, b] = String(x || "").split(",").map(Number); return llOk(a, b) ? [a, b] : null; }, o = pt(u.searchParams.get("o")), P = String(u.searchParams.get("p") || "").split(";").filter(Boolean).map(pt);
+        if (!o || !P.length || P.length > 40 || P.some(x => !x)) return J({ err: "bad points" }, 0);
+        key = new Request(`https://drive-cache.invalid/${o.map(v => v.toFixed(3)).join(",")}/${P.map(x => x.map(v => v.toFixed(3)).join(",")).join(";")}`); ttl = 30 * 86400; make = () => driveTimes(o, P, env);
+      } else {
+        const q = String(u.searchParams.get("q") || "").trim().slice(0, 200); if (q.length < 3) return J({ err: "too short" }, 0);
+        key = new Request("https://geo-cache.invalid/" + encodeURIComponent(q.toLowerCase())); ttl = 86400;
+        make = async () => { const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=0&q=${encodeURIComponent(q)}`, { headers: { "User-Agent": "airport-eval-helper/1.0 (+https://code450com.github.io/airport-eval/)", "Accept-Language": "en" } });
+          if (!r.ok) return { err: "Address search " + r.status }; return { r: (await r.json()).map(x => ({ n: x.display_name, lat: +x.lat, lon: +x.lon })) }; };
+      }
+      const hit = await caches.default.match(key); if (hit) { const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o; }
+      let b; try { b = await make(); } catch (e) { b = { err: String(e.message || e) }; }
+      if (!b.err) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } })));
+      return J(b, b.err ? 0 : 3600);
     }
 
     const route = ROUTES[u.pathname];
