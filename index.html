@@ -2828,12 +2828,14 @@ function snbSpan(S, t1, t2) { let mid = 0, om = 0, pk = 0, pkT = null; const hrs
   return { mid, lo: Math.max(0, lo), hi: Math.max(hi, mid), om, pk, pkT, a, b, P }; }
 const snbAt = (S, t) => { if (!S.dep) return null; let n = 0; for (let x = S.t0; x < t; x += 36e5) n += S.H[x] || 0; return Math.max(0, S.dep.v + n * .8); };
 const snbHr = (S, t, wd) => new Date(t).toLocaleString("en-US", Object.assign({ hour: "numeric", timeZone: S.tz || undefined }, wd ? { weekday: "short" } : {})).replace(":00", "");
+// WPC issues categories (Slight 10-39%, Moderate 40-69%, High 70%+); wpcsnow.json stores each as its lowest %
+const snWp = v => v >= 70 ? "70%+" : v >= 40 ? "40–69%" : v >= 10 ? "10–39%" : "under 10%";
 const snbHrs = (S, x, wd) => x.a == null ? "" : x.b - x.a >= 20 * 36e5 ? "most of the day" : `${snbHr(S, x.a, wd)}–${snbHr(S, x.b)}`;
 const snbDepTx = S => S.dep ? `${snR(S.dep.v) < .5 ? "No snow" : snR(S.dep.v) + " in"} on the ground now` : "";
 // "How we got this": one short line of the inputs, folded under the answer
 function snbHow(S, x) { const p = [];
   if (S.dep) p.push(`Now: ${S.dep.src === "METAR" ? `METAR ${snbHr(S, S.dep.at)}` : S.dep.src}${S.dep.src === "model estimate" ? "" : ""} ${snR(S.dep.v)} in on the ground.`);
-  if (x) { p.push(`Coming: ${S.src === "nws" ? "NWS hourly forecast" : "Open-Meteo model"} ${snR(x.mid)} in${x.P ? `; WPC chance of 4 in ${x.P[4]}%, 8 in ${x.P[8]}%, 12 in ${x.P[12]}%` : ""}${S.src === "nws" && x.om > 0 ? `; Open-Meteo ${snR(x.om)} in` : ""}, so ${snRng(x)}.`); }
+  if (x) { p.push(`Coming: ${S.src === "nws" ? "NWS hourly forecast" : "Open-Meteo model"} ${snR(x.mid)} in${x.P ? `; WPC chance of 4 in ${snWp(x.P[4])}, 8 in ${snWp(x.P[8])}, 12 in ${snWp(x.P[12])}` : ""}${S.src === "nws" && x.om > 0 ? `; Open-Meteo ${snR(x.om)} in` : ""}, so ${snRng(x)}.`); }
   if (S.hard) p.push(`Latest METAR (${snbHr(S, S.hard.at)}): ${S.hard.rate ? `SNOINCR, ${S.hard.rate} in in the last hour` : "heavy snow"}.`);
   p.push("Depth later = now + new snow, less about 20% for settling. A rough guide.");
   return p.join(" "); }
