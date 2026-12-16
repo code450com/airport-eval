@@ -8106,7 +8106,7 @@ function tzMarks(st, out, oz, inn, iz) { const e = st && st.querySelector('dd[da
   const yd = (t, z) => Date.parse(ymdIn(t, z) + "T00:00:00Z"), dd = Math.round((yd(inn, iz) - yd(out, oz)) / 864e5);
   const hr = A % 60 ? `${Math.floor(A / 60)}:${String(A % 60).padStart(2, "0")}` : String(A / 60), dep = esc(TR.dep || ""), wd = inn.toLocaleDateString("en-US", { timeZone: iz, weekday: "long" });
   const u = e.querySelector(".tqg .tqu.w");
-  if (dm && u) { const z = u.textContent, t = `Clocks ${hr} hr ${dm < 0 ? "behind" : "ahead of"} ${dep}`; u.classList.add("tzb"); u.title = t; u.innerHTML = `<span>${esc(z)}</span><b>${sg(dm)}${hr}H</b>`; e.setAttribute("aria-label", (e.getAttribute("aria-label") || "") + ", " + t); }
+  if (dm && u) { const z = u.textContent, t = `Clocks ${hr} hr ${dm < 0 ? "behind" : "ahead of"} ${dep}`; u.classList.add("tzb"); u.title = t; u.innerHTML = `<span>${esc(z)}</span><b>${sg(dm)}${hr}${A % 60 ? "" : "H"}</b>`; /* +12:30 drops the H so it fits */ e.setAttribute("aria-label", (e.getAttribute("aria-label") || "") + ", " + t); }
   if (dd) { const t = `Lands ${wd}, ${dd === 1 ? "next day" : dd === -1 ? "day before" : `${dd > 0 ? "+" : ""}${dd} days`} (${dep} date)`, h = `<span class="tzd" title="${esc(t)}" aria-hidden="true">${sg(dd)}${Math.abs(dd)}</span>`;
     e.insertAdjacentHTML("afterbegin", h); if (dt) dt.insertAdjacentHTML("beforeend", h); e.setAttribute("aria-label", (e.getAttribute("aria-label") || "") + ", " + t); }
   try { tqStubH(st); } catch (x) {} }
@@ -19822,10 +19822,10 @@ html:root body #tpw #tp-clr .clt.clx>b.f,html:root body #tp-clr0 .clt.clx>b.f{an
 html:root body #tpw .tqstub dl>dt:has(+dd[data-fl="fl"]) .tqbi{flex:none}html body #tpw .tqstub dl>dt:has(+dd[data-fl="di"]) .nami{flex:none}}
 </style>
 <style>/* tz change marks (Steven 2026-12-15) */
-.tqstub dd .tqu.w.tzb{display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1}
-.tqstub dd .tqu.w.tzb b{font-size:.5625rem;font-weight:800;color:#a35a00;background:#fdf0dc;border-radius:3px;padding:1px 3px;margin-top:2px;letter-spacing:.02em;white-space:nowrap}
+html body #tpw .tqstub dd .tqu.w.tzb{display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1;width:auto!important;flex:none} /* grows past the fixed zone width for long offsets (+11H, +12:30H) so the badge never runs into the slash (Steven 2026-12-16) */
+.tqstub dd .tqu.w.tzb b{font-size:.5625rem;font-weight:800;color:#a35a00;background:#fdf0dc;border-radius:3px;padding:1px 2px;margin-top:2px;letter-spacing:-.01em;white-space:nowrap}
 .tqstub .tzd{display:inline-block;min-width:20px;height:16px;box-sizing:border-box;padding:0 4px;border-radius:8px;background:#14324f;color:#fff;font-size:.5625rem;font-weight:800;line-height:16px;text-align:center;letter-spacing:0;flex:none}
-.tqstub dd .tzd{order:-1;margin-right:5px}.tqstub dt .tzd{display:none}
+.tqstub dd .tzd{order:-1;margin-right:5px}html body #tpw .tqstub dd[data-fl="in"]:has(.tzb) .tqsl{margin-left:2px;margin-right:2px}html body #tpw .tqstub dd[data-fl="in"] .tqu.w.tzb{margin-left:3px!important}.tqstub dt .tzd{display:none}
 @media (min-width:601px){.tqstub dd .tzd{display:none}.tqstub dt .tzd{display:block;width:max-content;margin-top:3px}}
 </style>
 <style>/* E2 blank board (Steven 2026-12-14) */ html body #tpw .tqstub .tqhint{font-size:.75rem;font-weight:600;color:#8592a0;margin-top:10px} html body #tpw .tqstub .tq0 .tqt{color:transparent} @media (min-width:601px) and (max-width:900px){html:root body #tpw .tqpass>#tp-opt .tpnw input{width:66px!important} html body #tpw #tp-clr .clt{gap:1.5px} html body #tpw #tp-clr .clt>b{width:14px;height:21px;font-size:.75rem;border-radius:3px} html:root body #tpw .tqpass>#tp-opt #tp-clr{padding:0 2px!important}}</style>
