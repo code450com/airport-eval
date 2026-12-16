@@ -1232,12 +1232,23 @@ export default {
       } else {
         const q = String(u.searchParams.get("q") || "").trim().slice(0, 200); if (q.length < 3) return J({ err: "too short" }, 0);
         key = new Request("https://geo-cache.invalid/" + encodeURIComponent(q.toLowerCase())); ttl = 86400;
-        make = async () => { const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=0&q=${encodeURIComponent(q)}`, { headers: { "User-Agent": "airport-eval-helper/1.0 (+https://code450com.github.io/airport-eval/)", "Accept-Language": "en" } });
-          if (!r.ok) return { err: "Address search " + r.status }; return { r: (await r.json()).map(x => ({ n: x.display_name, lat: +x.lat, lon: +x.lon })) }; };
+        // Street addresses (Steven 2026-12-16: a Fort Collins street address wasn't found): Nominatim often refuses Cloudflare's shared IPs,
+        // so try the U.S. Census geocoder first for a U.S. street address, then Photon (OpenStreetMap, komoot), then Nominatim. No keys needed.
+        make = async () => { const UA = { "User-Agent": "airport-eval-helper/1.0 (+https://code450com.github.io/airport-eval/)", "Accept-Language": "en" }, errs = [], tm = () => AbortSignal.timeout ? { signal: AbortSignal.timeout(7000) } : {};
+          const tc = t => String(t || "").toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+          const census = async () => { if (!/^\s*\d+[A-Za-z]?\s+\S/.test(q)) return [];
+            const r = await fetch(`https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=${encodeURIComponent(q)}&benchmark=Public_AR_Current&format=json`, { headers: UA, ...tm() }); if (!r.ok) { errs.push("census " + r.status); return []; }
+            const j = await r.json(); return ((j.result || {}).addressMatches || []).slice(0, 5).map(m => ({ n: tc(m.matchedAddress).replace(/\b([A-Z][a-z]), (\d{5})$/, (x, s, z) => s.toUpperCase() + " " + z), lat: +m.coordinates.y, lon: +m.coordinates.x })); };
+          const photon = async () => { const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&lang=en`, { headers: UA, ...tm() }); if (!r.ok) { errs.push("photon " + r.status); return []; }
+            const j = await r.json(); return (j.features || []).map(f => { const P = f.properties || {}, st = [P.housenumber, P.street].filter(Boolean).join(" "); return { n: [P.name && P.name !== P.street ? P.name : "", st, P.city || P.town || P.village || P.county, P.state, P.countrycode && P.countrycode !== "US" ? P.country : ""].filter(Boolean).join(", "), lat: +f.geometry.coordinates[1], lon: +f.geometry.coordinates[0] }; }).filter(x => x.n && isFinite(x.lat)); };
+          const nomi = async () => { const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=0&q=${encodeURIComponent(q)}`, { headers: UA, ...tm() }); if (!r.ok) { errs.push("nominatim " + r.status); return []; }
+            return (await r.json()).map(x => ({ n: x.display_name, lat: +x.lat, lon: +x.lon })); };
+          for (const [nm, f] of [["census", census], ["photon", photon], ["nominatim", nomi]]) { let R = []; try { R = await f(); } catch (e) { errs.push(nm + " " + (e.message || e)); } if (R.length) return { r: R, src: nm }; }
+          return errs.length ? { err: "Address search: " + errs.join("; ") } : { r: [], none: 1 }; };
       }
       const hit = await caches.default.match(key); if (hit) { const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o; }
       let b; try { b = await make(); } catch (e) { b = { err: String(e.message || e) }; }
-      if (!b.err) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } })));
+      if (!b.err && !b.none) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } })));
       return J(b, b.err ? 0 : 3600);
     }
 
