@@ -181,7 +181,7 @@ body.fr1 #swh { display: none !important; }
 .swxd { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #9aa7b4; }
 .swxd.c0 { background: #3fb950; } .swxd.c1 { background: #58a6ff; } .swxd.c2 { background: #f85149; } .swxd.c3 { background: #d2a8ff; }
 .swxwd { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.3px; } .swxwd.hw { color: #ffb547; } .swxwd.tw { color: #7ee2a8; }
-.swxn { display: none; }
+.swxn, .swxhs { display: none; }
 .swx.nw { animation: swxin .28s ease-out; } @keyframes swxin { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .swx.nw { animation: none; } }
 @media (min-width: 601px) and (max-width: 760px) { .swx .swxw { display: none; } }
@@ -189,6 +189,7 @@ body.fr1 #swh { display: none !important; }
 @media (max-width: 600px) {
   .swpk .swpkc { display: none; }
   .swsl.swhx .swx { display: none; }
+  .swsl.swhx { column-gap: 0; } /* the right column is hidden on iPhone, so its 14px gap only stole room from the wind and FRAT */
   .swsl.swhx .swid > span:not(.swc):not(.swxp2) { display: none; }
   .swsl.swhx > .swro { display: flex; align-items: baseline; white-space: nowrap; min-width: 0; }
   .swsl.swhx .swxp1 { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; letter-spacing: 0; opacity: 0.95; }
@@ -8575,7 +8576,7 @@ async function swxWx(r, t, role) { if (!r) return "";
   return s ? `${c != null ? swxDot(c) : ""}<span class="swxt">${s}</span>` : ""; }
 async function swxBuild(k) { const R = typeof RT !== "undefined" && RT && RT.dep && RT.dest && RT.dep.q === String(TR.dep || "").toUpperCase() && RT.dest.q === String(TR.dest || "").toUpperCase() ? RT : null;
   if (k === "rt") { if (!R || !R.TB) return null; const p = R.p || {}, sp = p.mach ? `M${machTxt(p.mach)}` : p.tas ? `${Math.round(p.tas)} KTAS` : "";
-    const a = R.W ? Math.round(R.W.avg) : null, w = a == null ? "" : `<span class="swxwd ${a < 0 ? "hw" : a > 0 ? "tw" : ""}"><span class="swxw">AVG WIND </span>${a ? `${Math.abs(a)} KT ${a < 0 ? "HEAD" : "TAIL"}<span class="swxn">WIND</span>` : "CALM"}<button type="button" class="nami wnd" aria-label="Average wind details" aria-pressed="false">i</button></span>`, fk = window.frtHead ? window.frtHead() : "";
+    const a = R.W ? Math.round(R.W.avg) : null, w = a == null ? "" : `<span class="swxwd ${a < 0 ? "hw" : a > 0 ? "tw" : ""}"><span class="swxw">AVG WIND </span>${a ? `${Math.abs(a)}<span class="swxkt"> KT</span> <span class="swxhl">${a < 0 ? "HEAD" : "TAIL"}</span><span class="swxhs">${a < 0 ? "HW" : "TW"}</span><span class="swxn">WIND</span>` : "CALM"}<button type="button" class="nami wnd" aria-label="Average wind details" aria-pressed="false">i</button></span>`, fk = window.frtHead ? window.frtHead() : "";
     return [`<span class="swxl">ETE</span><span class="swxt"><b>${durTxt(R.ete)}</b><span class="swxw"> · <b>${fmt(Math.round(R.dist))}</b> NM${namOf(R) ? ` · <b>${fmt(namOf(R))}</b> NAM${namI()}` : ""}</span> · <b>${esc(flLbl(R.fl))}</b>${sp ? " " + esc(sp) : ""}</span>`, w + fk]; }
   const q = String(TR[k] || "").toUpperCase(); if (!q) return null; const r = k === "dep" && R ? R.dep : k === "dest" && R ? R.dest : await resolve(q); if (!r) return null;
   let t = null; if (k === "dep") t = R ? R.etd : parseEtd(TR.etd) || null; else if (R) { if (k === "dest") t = R.eta; else { const a = (R.alts || []).find(x => x.q === q); t = a && a.eta || null; } }
@@ -19390,7 +19391,9 @@ body.cfg-open #navb,body.kpon #navb{opacity:0;pointer-events:none}
 .fkacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .fkban{background:#fdf0e1;color:#7a4510;border-radius:9px;padding:6px 10px;margin:4px 0}
 .fkft{margin-top:10px}.fkmsg{font-weight:700;color:#14324f}
-.fkhp{font:inherit;font-size:0.72rem;font-weight:900;border-radius:999px;padding:1px 8px;border:0;cursor:pointer;margin-left:6px;vertical-align:1px;background:#fbe5e6;color:#a61b1b;pointer-events:auto}
+.fkhp{font:inherit;font-size:0.72rem;font-weight:900;line-height:1.4;border-radius:999px;padding:1px 8px;min-height:0;white-space:nowrap;flex:none;border:0;cursor:pointer;margin-left:6px;vertical-align:1px;background:#fbe5e6;color:#a61b1b;pointer-events:auto}
+/* FRAT pill in the trip header (2026-12-16): the global 44px button height made it a tall circle that covered the wind on iPhone; on iPhone, beside the pill, the wind shortens to 26 HW / 26 TW and trims before the pill */
+@media (max-width: 600px) { .swid .swxp2 .fkhp { margin-left: 0; } .swsl.swhx .swid > .swxp2:has(.fkhp) { margin-left: 0; } .swid .swxp2:has(.fkhp) .swxn, .swid .swxp2:has(.fkhp) .swxhl, .swid .swxp2:has(.fkhp) .swxkt { display: none; } .swid .swxp2:has(.fkhp) .swxhs { display: inline; } .swid .swxp2 > .swxwd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 .fkhp.a{background:#fdf0e1;color:#9a5212}.fkhp.g{background:#e3f2ea;color:#1f6b45}
 .fkhd2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.fkhd2 b{font-size:1rem}.fkhd2 .dgpb{margin-left:auto}
 .fkpre{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.fkpre .lyr{font:inherit;font-size:0.8rem;font-weight:700;border:1.5px solid #c8d3de;border-radius:999px;padding:4px 11px;background:#fff;color:#14324f;cursor:pointer}.fkpre .lyr.on{background:#14324f;border-color:#14324f;color:#fff}
