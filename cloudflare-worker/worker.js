@@ -950,6 +950,18 @@ async function altPickRoute(path, request, env, u) {
   const r = await DB.prepare("SELECT a, COUNT(*) AS n FROM altpick WHERE d = ? GROUP BY a HAVING n >= 5 ORDER BY n DESC LIMIT 12").bind(d).all();
   return { d, p: (r.results || []).map(x => [x.a, x.n]) };
 }
+// GET /droutes?o=lat,lon&p=lat,lon;... (up to 10) -> {"r":[[[lat,lon],...]|null,...],"s":[...],"m":[...]}: the road line from each p to o,
+// for the alternates drive map (Steven 2026-12-16). One OSRM route call per pair, one after another (light use), each cached 30 days.
+async function driveRoutes(o, P, env, ctx) { const out = { r: [], s: [], m: [] };
+  for (const p of P) { const key = new Request(`https://droute-cache.invalid/${p.map(v => v.toFixed(3)).join(",")}/${o.map(v => v.toFixed(3)).join(",")}`); let j = null;
+    const hit = await caches.default.match(key); if (hit) { try { j = await hit.json(); } catch (e) {} }
+    if (!j) { try { const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${p[1].toFixed(5)},${p[0].toFixed(5)};${o[1].toFixed(5)},${o[0].toFixed(5)}?overview=simplified&geometries=geojson`, { headers: { "User-Agent": "airport-eval-helper" } });
+        const x = r.ok ? await r.json() : null; if (x && x.code === "Ok" && x.routes && x.routes[0]) { const R = x.routes[0]; j = { c: R.geometry.coordinates.map(c => [+c[1].toFixed(5), +c[0].toFixed(5)]), s: Math.round(R.duration), m: Math.round(R.distance) }; }
+        else if (env.ORS_KEY) { const r2 = await fetch("https://api.openrouteservice.org/v2/directions/driving-car/geojson", { method: "POST", headers: { "Authorization": env.ORS_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ coordinates: [[p[1], p[0]], [o[1], o[0]]] }) });
+          const y = r2.ok ? await r2.json() : null, f = y && y.features && y.features[0]; if (f) j = { c: f.geometry.coordinates.map(c => [+c[1].toFixed(5), +c[0].toFixed(5)]), s: Math.round(f.properties.summary.duration), m: Math.round(f.properties.summary.distance) }; }
+        if (j) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(j), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=2592000" } }))); } catch (e) {} }
+    out.r.push(j ? j.c : null); out.s.push(j ? j.s : null); out.m.push(j ? j.m : null); }
+  return out; }
 const llOk = (la, lo) => isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180;
 async function driveTimes(o, P, env) {
   const pts = [o, ...P];
@@ -1204,6 +1216,12 @@ export default {
       const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o;
     }
 
+    if (u.pathname === "/droutes") {
+      const pt = x => { const [a, b] = String(x || "").split(",").map(Number); return llOk(a, b) ? [a, b] : null; }, o = pt(u.searchParams.get("o")), P = String(u.searchParams.get("p") || "").split(";").filter(Boolean).map(pt);
+      if (!o || !P.length || P.length > 10 || P.some(x => !x)) return new Response('{"err":"bad points"}', { status: 400, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      let b; try { b = await driveRoutes(o, P, env, ctx); } catch (e) { b = { err: String(e.message || e) }; }
+      return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": b.err ? "no-store" : "public, max-age=3600" } });
+    }
     if (u.pathname === "/drive" || u.pathname === "/geo") {
       const J = (b, ttl) => new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": ttl ? `public, max-age=${ttl}` : "no-store" } });
       let key, make, ttl;
