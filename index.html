@@ -945,6 +945,13 @@ button.hspfaa{width:100%;font:inherit;text-align:left;cursor:pointer}
 .fdgbar:empty{display:none}.fdgbar{margin:0 0 6px}
 .fdgv{position:relative;overflow:hidden;aspect-ratio:396/612;max-width:520px;margin:0 auto;border:1px solid #d6dbe1;border-radius:10px;background:#fff;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .fdgv canvas{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;will-change:transform}
+.fgw{position:relative;max-width:520px;margin:0 auto}.fgw .fdgv{max-width:none}
+.fgo{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;pointer-events:none;will-change:transform}
+.fgdot{position:absolute;width:0;height:0;transition:left .9s linear,top .9s linear}.fgdot>svg{position:absolute;left:-60px;top:-60px;transform:scale(var(--gzi,1))}
+.fgo svg.fgtr{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.fgchip{max-width:520px;margin:8px auto 0;border-radius:10px;padding:8px 12px;font-size:.86rem;font-weight:600;font-variant-numeric:tabular-nums;background:#e8f1fd;color:#0b4a8f}.fgchip[hidden]{display:none}
+.plfr.pldr{height:auto;max-height:none;overflow:visible;background:none}.plfr.pldr .fgw{max-width:min(100%,calc(78vh * var(--par,.652)))}
+.plbar .geobtn{margin-left:auto;flex:none;width:38px;height:38px}.plbar .geobtn+.plx{margin-left:0}
 .fdgld{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:0.7812rem;color:var(--mute)}
 .fdgcap{font-size:0.7188rem;color:var(--mute);margin-top:6px;text-align:center}
 .fdgcap a{color:#3b4f8a;font-weight:700}
@@ -6155,7 +6162,7 @@ function fdgFallback(x, why) { const lid = x.dataset.lid, A = D.apts[lid]; let H
     <div class="fdgcap"><a href="https://aeronav.faa.gov/d-tpp/${esc(D.tpp)}/${encodeURIComponent(A.ad)}" target="_blank" rel="noopener">FAA airport diagram ↗</a>${hp && hp.t === "FAA hot spot page" ? ` · <a href="${esc(hp.u)}" target="_blank" rel="noopener">FAA hot spot page ↗</a>` : ""}</div></div>`; }
 async function fdgLoad(x) {
   x.dataset.ld = "1"; const f = x.dataset.f, inn = x.querySelector(".fdgin");
-  inn.innerHTML = `<div class="mlay fdgbar"></div><div class="fdgv"><div class="fdgld">Loading the FAA diagram…</div></div>
+  inn.innerHTML = `<div class="mlay fdgbar"></div><div class="fgw"><div class="fdgv"><div class="fdgld">Loading the FAA diagram…</div></div></div>
     <div class="fdgcap">FAA airport diagram, d-TPP ${esc(D.tpp)} · official; hot spots outlined · pinch or double-tap to zoom · <a href="https://aeronav.faa.gov/d-tpp/${esc(D.tpp)}/${encodeURIComponent(f)}" target="_blank" rel="noopener">open PDF ↗</a></div>`;
   if (typeof HELPER_URL !== "string" || !HELPER_URL) return fdgFallback(x, "The diagram can't be drawn here.");
   try {
@@ -6173,7 +6180,7 @@ async function fdgLoad(x) {
       it.forEach((t, i) => { let m = t.str.trim().match(/^HS\s*-?\s*(\d{1,2})$/i), w = t.width || 0;
         if (!m && /^HS$/i.test(t.str.trim()) && it[i + 1] && /^\d{1,2}$/.test(it[i + 1].str.trim())) { m = [0, it[i + 1].str.trim()]; w += it[i + 1].width || 0; }
         if (!m || HS[+m[1]]) return; const [px, py] = v1.convertToViewportPoint(t.transform[4] + w / 2, t.transform[5] + Math.abs(t.transform[3] || 6) / 2); HS[+m[1]] = [px / v1.width, py / v1.height]; }); } catch (e) {}
-    cv.className = "fdgc"; V.innerHTML = ""; V.appendChild(cv); x._hs = HS; fdgView(x);
+    cv.className = "fdgc"; V.innerHTML = ""; V.appendChild(cv); x._hs = HS; fdgView(x); geoFaa(V, x.dataset.lid, f, "d");
     const ks = Object.keys(HS).map(Number).sort((a, b) => a - b);
     x.querySelector(".fdgbar").innerHTML = ks.length ? `<button type="button" data-fz="" aria-pressed="true">Whole airport</button>${ks.map(n => `<button type="button" data-fz="${n}" aria-pressed="false">HS ${n}</button>`).join("")}` : "";
     x.querySelectorAll("[data-fz]").forEach(b => b.addEventListener("click", () => fdgZoom(x, +b.dataset.fz || null)));
@@ -6183,6 +6190,7 @@ async function fdgLoad(x) {
 function fdgSet(x, s, tx, ty, anim) { const V = x.querySelector(".fdgv"), c = V && V.querySelector("canvas"); if (!c) return;
   const w = V.clientWidth, h = V.clientHeight; s = Math.max(1, Math.min(6, s)); tx = Math.min(0, Math.max(w - w * s, tx)); ty = Math.min(0, Math.max(h - h * s, ty));
   x._z = { s, tx, ty }; c.style.transition = anim ? "transform .35s cubic-bezier(.2,.7,.2,1)" : "none"; c.style.transform = `translate(${tx}px,${ty}px) scale(${s})`;
+  const o = V.querySelector(".fgo"); if (o) { o.style.transition = c.style.transition; o.style.transform = c.style.transform; } V._s = s; V.style.setProperty("--gzi", (1 / s).toFixed(4));
   V.style.touchAction = s > 1.01 ? "none" : "pan-y"; }
 function fdgZoom(x, n) { const V = x.querySelector(".fdgv"), p = n && x._hs && x._hs[n]; if (!V) return;
   x.querySelectorAll("[data-fz]").forEach(b => b.setAttribute("aria-pressed", String((+b.dataset.fz || null) === (p ? n : null))));
@@ -6204,6 +6212,35 @@ function fdgView(x) { const V = x.querySelector(".fdgv"); x._z = { s: 1, tx: 0, 
     g = null; if (P.size) start(); };
   ["pointerup", "pointercancel", "pointerleave"].forEach(k => V.addEventListener(k, end));
   V.addEventListener("wheel", e => { if (!e.ctrlKey && x._z.s <= 1.01) return; e.preventDefault(); const [mx, my] = rel(e), z = x._z, s = Math.max(1, Math.min(6, z.s * Math.exp(-e.deltaY / 300))), f = s / z.s; fdgSet(x, s, mx - (mx - z.tx) * f, my - (my - z.ty) * f); }, { passive: false }); }
+// ---- You are here on FAA charts (Steven picked T2 + A2, 2026-12-15): the daily job fits each d-TPP airport diagram and approach plan view to
+// latitude/longitude (georef.py -> geo/<LID>.json, loaded only when a chart opens). No fit, no dot. The location script (end of page) draws it.
+const GEOF = {};
+function geoFit(lid) { if (!lid) return Promise.resolve(null);
+  return GEOF[lid] || (GEOF[lid] = fetch(`geo/${encodeURIComponent(lid)}.json`, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => { delete GEOF[lid]; return null; })); }
+function pdfLid(pdf) { const A = (window.G5X && G5X.apts) || {}; for (const l in A) if ((A[l].iap || []).some(p => p[1] === pdf)) return l; return null; }
+function geoFaa(V, lid, pdf, kind) { return geoFit(lid).then(g => { if (!g || g.tpp !== D.tpp || !V.isConnected) return null;
+    const fit = kind === "d" ? (g.d && g.d.pdf === pdf ? g.d : null) : (g.p && g.p[pdf]) || null; if (!fit) return null;
+    V._geo = Object.assign({}, fit, { kind, lid }); V.dataset.geo = kind;
+    if (!V.querySelector(".fgo")) { const o = document.createElement("div"); o.className = "fgo"; o.setAttribute("aria-hidden", "true"); V.append(o); }
+    const w = V.parentElement; if (kind === "d" && w && w.classList.contains("fgw") && window.geoBtn && !w.querySelector(":scope > .geobtn")) w.append(geoBtn("geod"));
+    if (window.geoRedraw) geoRedraw(); return fit; }); }
+// approach plates: with a fit, the plate window gets the locate button; with location on, the plate is drawn by PDF.js so the dot can sit on it
+function plGeo(u) { const m = String(u).match(/\/d-tpp\/(\d{4})\/([^/#?]+\.PDF)$/i); if (!m || m[1] !== D.tpp) return; const pdf = m[2].toUpperCase(), lid = pdfLid(pdf); if (!lid) return;
+  geoFit(lid).then(g => { const fit = g && g.tpp === m[1] && g.p && g.p[pdf], fr = document.querySelector("#xpp .plfr"), bar = document.querySelector("#xpp .plbar"); if (!fit || !fr || !bar) return;
+    fr.dataset.geofit = "1"; fr._pl = { pdf, lid }; if (window.geoBtn && !bar.querySelector(".geobtn")) bar.insertBefore(geoBtn("plgb"), bar.querySelector(".plx"));
+    plGeoSync(); }); }
+window.plGeoSync = () => { const fr = document.querySelector("#xpp .plfr[data-geofit]:not([data-drawn])"); if (fr && window.geoState && geoState() !== "off" && geoState() !== "no") plDraw(fr); };
+async function plDraw(fr) { const P = fr._pl; if (!P || typeof HELPER_URL !== "string" || !HELPER_URL) return; fr.dataset.drawn = "1"; const keep = fr.innerHTML;
+  fr.classList.add("pldr"); fr.innerHTML = `<div class="plg"><div class="fgw"><div class="fdgv" style="aspect-ratio:387/594"><div class="fdgld">Drawing the plate…</div></div></div></div>`;
+  try { const lib = await pdfjsLoad(), doc = await lib.getDocument({ url: `${HELPER_URL}/tpp?c=${encodeURIComponent(D.tpp)}&f=${encodeURIComponent(P.pdf)}`, isEvalSupported: false, disableRange: true, disableAutoFetch: true }).promise;
+    const pg = await doc.getPage(1), v1 = pg.getViewport({ scale: 1 }), x = fr.querySelector(".plg"), V = x.querySelector(".fdgv"); if (!V) return;
+    V.style.aspectRatio = `${v1.width} / ${v1.height}`; x.querySelector(".fgw").style.setProperty("--par", (v1.width / v1.height).toFixed(4));
+    const cw = V.clientWidth || 360, dpr = Math.min(window.devicePixelRatio || 1, 3); let sc = cw * dpr * 2 / v1.width; sc = Math.min(sc, Math.sqrt(6e6 / (v1.width * v1.height)));
+    const vp = pg.getViewport({ scale: sc }), cv = document.createElement("canvas"); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+    await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise; if (!fr.isConnected) return;
+    cv.className = "fdgc"; V.innerHTML = ""; V.append(cv); fdgView(x); await geoFaa(V, P.lid, P.pdf, "p");
+    const n = fr.parentElement && fr.parentElement.querySelector(".plnote"); if (n) n.textContent = "Your position is shown only in the plan view, where the chart is to scale. Awareness only: fly the procedure.";
+  } catch (e) { fr.classList.remove("pldr"); fr.innerHTML = keep; } }
 function hspOpen(A, lid) {
   const box = document.getElementById("hspbox"); if (!box) return;
   hspData(A, lid).then(D0 => {
@@ -12852,7 +12889,7 @@ const LS = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null"
 // FAA plates open in an in-page window, not a new tab (Steven 2026-12-11). Plates are one-page PDFs; "Open full size" stays as the fallback.
 function plateOpen(u, title) { const ext = `<a class="plx" href="${esc(u)}" target="_blank" rel="noopener" data-plext>Open full size ›</a>`;
   xpShow(title || "Plate", `<div class="plbar"><span class="meta">FAA plate · verify before use</span>${ext}</div><div class="plfr"><iframe src="${esc(u)}" title="${esc(title || "Plate")}" loading="eager"></iframe></div><p class="meta plnote">Blank window? Use Open full size.</p>`);
-  const c = document.querySelector("#xpp .dgpc"); if (c) c.classList.add("plw"); }
+  const c = document.querySelector("#xpp .dgpc"); if (c) c.classList.add("plw"); plGeo(u); }
 document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[href]"); if (!a || a.hasAttribute("data-plext") || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
   const h = a.getAttribute("href"); if (!/^https:\/\/aeronav\.faa\.gov\/d-tpp\/[^#]+\.pdf$/i.test(h)) return; e.preventDefault(); e.stopPropagation();
   const ap = a.closest(".apc, .apxpop, tr"), t = (ap && ap.querySelector("b") ? ap.querySelector("b").textContent : a.textContent).replace(/\s*›\s*$/, "").trim(); plateOpen(h, t && !/^plate$/i.test(t) ? t : "Plate"); }, true);
@@ -18013,10 +18050,10 @@ ${n ? `<h6 class="wsec">${fm(R.dist)} NM = ${fm(n)} NAM</h6><p>Nautical air mile
   window.geoSymKeys = () => Object.keys(SYM).map(k => [k, SYM[k].n]);
   const DEF = `<defs><radialGradient id="geocone" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="scale(34)"><stop offset="0" stop-color="${BLUE}" stop-opacity=".5"/><stop offset="1" stop-color="${BLUE}" stop-opacity="0"/></radialGradient></defs>`;
   // the marker drawn in a 120 x 120 box with you at the middle
-  function markSvg(accPx) { const f = G.fix, c = stale() ? GREY : BLUE;
-    if (air() && G.trk != null) { const S = SYM[symKey()]; return `<svg class="geomk" width="120" height="120" viewBox="-60 -60 120 120" aria-hidden="true"><g transform="rotate(${(G.trk + S.r).toFixed(1)})" style="filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))">${S.s(c)}</g></svg>`; }
+  function markSvg(accPx, rot) { const f = G.fix, c = stale() ? GREY : BLUE, ro = rot || 0;
+    if (air() && G.trk != null) { const S = SYM[symKey()]; return `<svg class="geomk" width="120" height="120" viewBox="-60 -60 120 120" aria-hidden="true"><g transform="rotate(${(G.trk + S.r + ro).toFixed(1)})" style="filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))">${S.s(c)}</g></svg>`; }
     const a = Math.max(0, Math.min(56, accPx || 0)), w = G.trk != null && f.kt != null && f.kt > 2;
-    return `<svg class="geomk" width="120" height="120" viewBox="-60 -60 120 120" aria-hidden="true">${DEF}${a > 10 ? `<circle r="${a.toFixed(1)}" fill="${c}" fill-opacity=".13" stroke="${c}" stroke-opacity=".35"/>` : ""}${w && !stale() ? `<path d="M0 0 L-15 -30 A34 34 0 0 1 15 -30Z" fill="url(#geocone)" transform="rotate(${G.trk.toFixed(1)})"/>` : ""}<circle r="9" fill="#fff" style="filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))"/><circle r="6.2" fill="${c}"/></svg>`; }
+    return `<svg class="geomk" width="120" height="120" viewBox="-60 -60 120 120" aria-hidden="true">${DEF}${a > 10 ? `<circle r="${a.toFixed(1)}" fill="${c}" fill-opacity=".13" stroke="${c}" stroke-opacity=".35"/>` : ""}${w && !stale() ? `<path d="M0 0 L-15 -30 A34 34 0 0 1 15 -30Z" fill="url(#geocone)" transform="rotate(${(G.trk + ro).toFixed(1)})"/>` : ""}<circle r="9" fill="#fff" style="filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))"/><circle r="6.2" fill="${c}"/></svg>`; }
   const chipTxt = () => { const f = G.fix; if (!f) return ""; if (stale()) return `Last fix ${age() < 90 ? Math.round(age()) + " s" : Math.round(age() / 60) + " min"} ago`;
     const p = []; p.push(f.kt != null ? (f.kt < 2 ? "Stopped" : `GS ${Math.round(f.kt)} kt`) : "");
     if (air() && f.alt != null) p.push(`GPS alt ${(Math.round(f.alt / 10) * 10).toLocaleString()} ft`); else p.push(`±${f.acc < 1852 ? Math.round(f.acc * FT).toLocaleString() + " ft" : (f.acc / 1852).toFixed(1) + " NM"}`);
@@ -18095,8 +18132,36 @@ ${n ? `<h6 class="wsec">${fm(R.dist)} NM = ${fm(n)} NAM</h6><p>Nautical air mile
       g.innerHTML = inside ? `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${Math.max(.6, Math.min(1.2, W / 700)).toFixed(2)}) translate(-60,-60)">${markSvg(f.acc * FT * k / Math.max(.6, Math.min(1.2, W / 700)))}</g>` : "";
       if (big && host) { const A = window.G5DATA && G5DATA.apts[s.dataset.lid], near = A && inside; if (!near) { if (rl) rl.remove(); return; } const [lv, t] = rwyLine(A, f); if (!rl) { rl = document.createElement("div"); rl.className = "georw"; rl.setAttribute("role", "status"); s.after(rl); } rl.className = "georw " + lv; rl.textContent = (lv === "g" ? "✓ " : lv === "w" ? "⚠ " : "") + t + (stale() ? " · old fix" : ""); } }); 
     document.querySelectorAll(".geobtn.geod").forEach(b => { const r = b.parentElement && b.parentElement.querySelector(":scope > .georw"); b.style.bottom = (r ? r.offsetHeight + 18 : 10) + "px"; }); }
+  // ---- FAA d-TPP charts drawn by PDF.js (.fdgv[data-geo], fit from geo/<LID>.json): T2 on airport diagrams, A2 on approach plan views ----
+  function faaPaint() { const on = G.st === "on" && G.fix && !gone(), f = G.fix;
+    document.querySelectorAll(".fdgv[data-geo]").forEach(V => { const g = V._geo, o = V.querySelector(".fgo"), host = V.parentElement; if (!g || !o || !host) return;
+      let rl = host.nextElementSibling && host.nextElementSibling.classList.contains("georw") ? host.nextElementSibling : null, chip = host.parentElement.querySelector(":scope > .fgchip");
+      if (!on) { o.innerHTML = ""; if (rl) rl.remove(); if (chip) chip.hidden = true; return; }
+      const T = g.t, W = V.clientWidth, H = V.clientHeight, s = V._s || 1;
+      const U = (la, lo) => [T[4] + T[2] * (lo - T[1]) + T[3] * (la - T[0]), T[7] + T[5] * (lo - T[1]) + T[6] * (la - T[0])];
+      const inB = (b, u, v) => u >= b[0] && u <= b[2] && v >= b[1] && v <= b[3], [u, v] = U(f.lat, f.lon);
+      const show = g.kind === "p" ? !!g.b && inB(g.b, u, v) && !(g.x || []).some(x => inB(x, u, v)) : u > 0.01 && u < 0.99 && v > 0.01 && v < 0.99;
+      const pxFt = Math.hypot(T[3] * W, T[6] * H) / 364567, nAng = Math.atan2(T[3] * W, -T[6] * H) / R;
+      // trail (plates): only inside the plan view
+      let tr = o.querySelector(".fgtr");
+      if (g.kind === "p" && g.b && G.trail.length > 1) { if (!tr) { o.insertAdjacentHTML("afterbegin", `<svg class="fgtr" viewBox="0 0 1 1" preserveAspectRatio="none"><defs><clipPath id="fgcl" clipPathUnits="userSpaceOnUse"><rect/></clipPath></defs><polyline fill="none" stroke="${BLUE}" stroke-opacity=".5" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" clip-path="url(#fgcl)"/></svg>`); tr = o.querySelector(".fgtr"); }
+        const b = g.b, r = tr.querySelector("rect"); r.setAttribute("x", b[0]); r.setAttribute("y", b[1]); r.setAttribute("width", b[2] - b[0]); r.setAttribute("height", b[3] - b[1]);
+        tr.querySelector("polyline").setAttribute("points", G.trail.concat([[f.lat, f.lon]]).map(q => U(q[0], q[1]).map(z => z.toFixed(5)).join(",")).join(" ")); }
+      else if (tr) tr.remove();
+      let dot = o.querySelector(".fgdot");
+      if (show) { if (!dot) { dot = document.createElement("div"); dot.className = "fgdot"; o.append(dot); dot.style.transition = "none"; }
+        dot.style.left = (u * 100).toFixed(3) + "%"; dot.style.top = (v * 100).toFixed(3) + "%"; dot.innerHTML = markSvg(f.acc * FT * pxFt * s, nAng); requestAnimationFrame(() => { dot.style.transition = ""; }); }
+      else if (dot) dot.remove();
+      if (g.kind === "d") { const A = window.G5DATA && G5DATA.apts[g.lid]; if (!show || !A) { if (rl) rl.remove(); return; } const [lv, t] = rwyLine(A, f);
+        if (!rl) { rl = document.createElement("div"); rl.setAttribute("role", "status"); host.after(rl); } rl.className = "georw " + lv; rl.textContent = (lv === "g" ? "✓ " : lv === "w" ? "⚠ " : "") + t + (stale() ? " · old fix" : ""); return; }
+      // A2 chip: the nearest plate fix ahead of your track (nearest fix when there's no track)
+      const F = (g.f || []).map(x => ({ id: x[0], d: dM([f.lat, f.lon], [x[1], x[2]]) / 1852, b: brg([f.lat, f.lon], [x[1], x[2]]) })).filter(x => x.d < 60);
+      let nx = null; if (F.length) { const ah = G.trk != null && f.kt > 2 ? F.filter(x => Math.abs(((x.b - G.trk + 540) % 360) - 180) < 70 && x.d > 0.15) : F; nx = (ah.length ? ah : []).sort((a, b) => a.d - b.d)[0] || null; }
+      if (!chip) { chip = document.createElement("div"); chip.className = "fgchip"; chip.setAttribute("role", "status"); host.after(chip); }
+      chip.hidden = !nx; if (nx) chip.textContent = `Next ${nx.id} · ${nx.d < 10 ? nx.d.toFixed(1) : Math.round(nx.d)} NM${show ? "" : " · off the plan view"}${stale() ? " · old fix" : ""}`; }); }
   // ---- repaint everything that shows the position ----
-  let raf = 0; function paint() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; G.maps.forEach(mapPaint); dgPaint(); document.querySelectorAll(".geobtn").forEach(b => { if (!b._map) btnState(b); }); }); }
+  let raf = 0; function paint() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; G.maps.forEach(mapPaint); dgPaint(); faaPaint(); document.querySelectorAll(".geobtn").forEach(b => { if (!b._map) btnState(b); }); if (window.plGeoSync) plGeoSync(); }); }
+  window.geoBtn = cls => mkBtn(cls); window.geoState = () => G.st;
   window.geoRedraw = paint;
   new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches("svg[data-gll]") || n.querySelector && n.querySelector("svg[data-gll]"))))) paint(); }).observe(document.body, { childList: true, subtree: true });
 })();

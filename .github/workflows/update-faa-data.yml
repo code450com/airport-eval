@@ -32,6 +32,9 @@ jobs:
       - name: Build cnt.js (FAA contractions, JO 7340.2)
         run: python3 contractions.py || echo "contractions step failed; keeping old cnt.js"
 
+      - name: Fit FAA airport diagrams and approach plan views to lat/lon for the you-are-here dot (geo/, geo_cache.json)
+        run: python3 georef.py || echo "georef step failed; keeping old geo files"
+
       - name: Split checks, minimums and MSA into small per-airport files (faster first load)
         run: python3 make_shards.py
 
@@ -39,11 +42,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          for f in data.js checks.js mins.js msa.js procs.js mat.js events.js c7700.js cases.js enroute.js vfrwp.js trauma.js stroke.js acd.json world.js mins_cache.json cnt.js; do [ -f "$f" ] && git add "$f"; done
+          for f in data.js checks.js mins.js msa.js procs.js mat.js events.js c7700.js cases.js enroute.js vfrwp.js trauma.js stroke.js acd.json world.js mins_cache.json cnt.js geo_cache.json; do [ -f "$f" ] && git add "$f"; done
           [ -d reg ] && git add -A reg
           [ -d wreg ] && git add -A wreg
           [ -d routes ] && git add -A routes
           [ -d shards ] && git add -A shards
+          [ -d geo ] && git add -A geo
           if git diff --cached --quiet; then
             echo "No changes"
           else
