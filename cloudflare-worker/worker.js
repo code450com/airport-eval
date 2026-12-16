@@ -996,13 +996,13 @@ async function ttRoute(u, env, ctx) { const K = env.TOMTOM_KEY, P = u.pathname, 
   if (P === "/tt/suggest") { const q = String(u.searchParams.get("q") || "").trim().slice(0, 120); if (q.length < 3) return { b: { r: [] } };
     const nr = String(u.searchParams.get("near") || "").split(",").map(Number), near = nr.length === 2 && llOk(nr[0], nr[1]) ? [+nr[1].toFixed(1), +nr[0].toFixed(1)] : null;
     return { ttl: 3600, b: await ttCached(`sg/${encodeURIComponent(q.toLowerCase())}/${near ? near.join(",") : ""}`, 3600, async () => {
-      const body = { query: q, maxResults: 6 }; if (near) body.preferences = { geometry: { type: "Point", coordinates: near } };
+      const body = { query: q, maxResults: 6 }; if (near) { const g = { type: "point", coordinates: near }; body.preferences = { geometry: g }; body.origin = g; }
       const r = await fetch("https://api.tomtom.com/maps/orbis/places/suggest", { method: "POST", headers: { ...H, "Attributes": "results", "Content-Type": "application/json" }, body: JSON.stringify(body), ...tmo });
-      if (!r.ok) return { err: "TomTom suggest " + r.status }; const j = await r.json(), T = { poi: "pois", address: "addresses", street: "streets", intersection: "intersections", area: "areas" };
+      if (!r.ok) return { err: "TomTom suggest " + r.status, why: (await r.text()).slice(0, 200) }; const j = await r.json(), T = { poi: "pois", address: "addresses", street: "streets", intersection: "intersections", area: "areas" };
       return { r: (j.results || []).filter(x => T[x.type] && x.id).map(x => ({ n: String(x.title || ""), s: (x.subtitles || []).map(v => typeof v === "string" ? v : (v && (v.text || v.value)) || "").filter(Boolean).join(", "), t: T[x.type], id: x.id })) }; }, ctx) }; }
   if (P === "/tt/place") { const t = String(u.searchParams.get("t") || ""), id = String(u.searchParams.get("id") || ""); if (!/^(pois|addresses|streets|intersections|areas)$/.test(t) || !/^[\w\-:.=]{4,200}$/.test(id)) return { b: { err: "bad place" } };
     return { ttl: 86400, b: await ttCached(`pl/${t}/${id}`, 86400, async () => { const r = await fetch(`https://api.tomtom.com/maps/orbis/places/details/${t}/${encodeURIComponent(id)}`, { headers: { ...H, "Attributes": "position" }, ...tmo });
-      if (!r.ok) return { err: "TomTom details " + r.status }; const j = await r.json(), c = j && j.position && j.position.coordinates; return c ? { lat: +c[1], lon: +c[0] } : { err: "no position" }; }, ctx) }; }
+      if (!r.ok) return { err: "TomTom details " + r.status, why: (await r.text()).slice(0, 200) }; const j = await r.json(), c = j && j.position && j.position.coordinates; return c ? { lat: +c[1], lon: +c[0] } : { err: "no position" }; }, ctx) }; }
   if (P === "/tt/inc") { let [s, w, n, e] = String(u.searchParams.get("b") || "").split(",").map(Number); if (![s, w, n, e].every(isFinite) || !llOk(s, w) || !llOk(n, e) || n <= s || e <= w) return { b: { err: "bad box" } };
     const km2 = () => (n - s) * 111 * (e - w) * 111 * Math.cos((s + n) / 2 * Math.PI / 180); if (km2() > 9500) { const f = Math.sqrt(9500 / km2()), cy = (s + n) / 2, cx = (w + e) / 2, hy = (n - s) / 2 * f, hx = (e - w) / 2 * f; s = cy - hy; n = cy + hy; w = cx - hx; e = cx + hx; }
     const bb = [w, s, e, n].map(v => v.toFixed(3)).join(",");
