@@ -7169,7 +7169,8 @@ function cfgSum(id) { try {
   if (id === "tiles") { const T = cfgTiles(); return `${T.filter(t => !tileOff(t.k)).length} of ${T.length} shown`; } } catch (e) {} return ""; }
 // O1 + O4 (Steven, 2026-12-10): home list with a summary per section, tap in, ‹ back; search across every setting
 function cfgOpen(focus, keep) {
-  let P = document.getElementById("cfgP");
+  if (typeof focus !== "string") focus = ""; if (focus === "trip") focus = "tps";
+  let P = document.getElementById("cfgP"); const m1b = window.cfgBefore ? cfgBefore(P, keep) : null;
   if (!P) { P = document.createElement("div"); P.id = "cfgP"; P.className = "cfgp"; P.setAttribute("role", "dialog"); P.setAttribute("aria-label", "Customize"); document.body.appendChild(P); }
   const L = window.cfgSorted ? cfgSorted() : CFG_SECTIONS, sec = keep ? (P.dataset.sec || "") : (focus && L.some(S => S.id === focus) ? focus : "");
   const row = S => { const R = CFG_ROW[S.id] || [S.title, "M5 12h14"]; return `<button type="button" class="cfgrw" data-go="${S.id}"><span class="cfgri" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="${R[1]}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="cfgrt"><b>${esc(R[0])}</b><small data-sum="${S.id}">${esc(cfgSum(S.id))}</small></span><span class="cfgchev" aria-hidden="true">›</span></button>`; };
@@ -7207,6 +7208,7 @@ function cfgOpen(focus, keep) {
   if (!P.dataset.esc) { P.dataset.esc = "1"; P.addEventListener("click", e => { if (e.target === P) cfgClose(); }); P.addEventListener("keydown", e => { if (e.key === "Escape" && P.dataset.sec && !q.value) { e.stopPropagation(); P.querySelector(`[data-cfg="${P.dataset.sec}"] .cfgback`).click(); } }, true); }
   P.hidden = false; document.body.classList.add("cfg-open");
   const sc = keep ? inner.scrollTop : 0; nav(sec, false); if (keep) inner.scrollTop = sc;
+  if (window.cfgAfter) cfgAfter(P, keep, m1b);
 }
 // drag-select guard (Steven's video 2026-12-12): pressing inside a window (e.g. selecting the Airplane text) and letting go past its edge
 // fires "click" on the shared parent, the dimmed backdrop, which closed Customize and every other pop-up window. Swallow that click.
@@ -17167,26 +17169,23 @@ const CRM_DEF = { c: 1000, v: 3 }, crMyMins = () => ({ c: +PREF.cmc || CRM_DEF.c
         pn.innerHTML = (k ? `<button type="button" data-pn="p" data-go2="${S[k - 1].dataset.cfg}">‹ ${esc(nm(S[k - 1]))}</button>` : "") + (S[k + 1] ? `<button type="button" data-pn="n" data-go2="${S[k + 1].dataset.cfg}">${esc(nm(S[k + 1]))} ›</button>` : ""); s.append(pn); });
       m.addEventListener("click", e => { const b = e.target.closest("[data-go2]"); if (b) { const r = P.querySelector(`.cfghome [data-go="${b.dataset.go2}"]`); if (r) r.click(); } }); }
     const m = inner.querySelector(".cfgmain");
+    P.classList.toggle("cfgm1", !!(W && m));
     if (W && !P.dataset.sec) { const f = P.querySelector(".cfghome [data-go]"); if (f) f.click(); }
     if (m && !keepTop) m.scrollTop = 0;
     P.querySelectorAll(".cfghome [data-go]").forEach(b => { const on = b.dataset.go === P.dataset.sec; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   };
-  const orig = cfgOpen;
-  cfgOpen = function (focus, keep) {
-    if (focus === "trip") focus = "tps";
-    const P00 = document.getElementById("cfgP"), opening = !P00 || P00.hidden;
-    const P0 = document.getElementById("cfgP"), m0 = P0 && P0.querySelector(".cfgmain"), h0 = P0 && P0.querySelector(".cfghome"), st = keep && m0 ? m0.scrollTop : 0, sh = keep && h0 ? h0.scrollTop : 0;
-    const r = orig.apply(this, arguments), P = document.getElementById("cfgP"); if (!P) return r;
+  // hooks called from inside cfgOpen itself (the Customize button holds the original function, so a wrapper never ran from it)
+  window.cfgBefore = (P0, keep) => { const m0 = P0 && P0.querySelector(".cfgmain"), h0 = P0 && P0.querySelector(".cfghome");
+    return { opening: !P0 || P0.hidden, st: keep && m0 ? m0.scrollTop : 0, sh: keep && h0 ? h0.scrollTop : 0 }; };
+  window.cfgAfter = (P, keep, b) => { b = b || {};
     decorate(P); layout(P, P.dataset.sec, keep);
-    if (opening) { P.classList.add("cfgopening"); setTimeout(() => P.classList.remove("cfgopening"), 250); }
-    if (keep) { const m = P.querySelector(".cfgmain"), h = P.querySelector(".cfghome"); if (m) m.scrollTop = st; if (h) h.scrollTop = sh; }
+    if (b.opening) { P.classList.add("cfgopening"); setTimeout(() => P.classList.remove("cfgopening"), 250); }
+    if (keep) { const m = P.querySelector(".cfgmain"), h = P.querySelector(".cfghome"); if (m) m.scrollTop = b.st; if (h) h.scrollTop = b.sh; }
     if (!P.dataset.m1) { P.dataset.m1 = "1";
       new MutationObserver(() => { if (!P.hidden) layout(P, P.dataset.sec, false); }).observe(P, { attributes: true, attributeFilter: ["data-sec"] });
       // in the big window Escape closes it (there is no "back" page), unless you're clearing a search
       window.addEventListener("keydown", e => { if (e.key !== "Escape" || P.hidden || !wide()) return; const q = P.querySelector("#cfgQ"); if (q && q.value) return; e.stopPropagation(); cfgClose(); }, true);
-      matchMedia("(min-width: 700px)").addEventListener("change", () => { if (!P.hidden) cfgOpen(P.dataset.sec || "", true); }); }
-    return r; };
-  window.cfgOpen = cfgOpen;
+      matchMedia("(min-width: 700px)").addEventListener("change", () => { if (!P.hidden) cfgOpen(P.dataset.sec || "", true); }); } };
 } catch (e) { console.warn("Customize M1", e); } })();
 const matGar = () => +PREF.gar || MAT_DEF.gar, matLo = () => +PREF.malo || MAT_DEF.malo;
 // summary per CIFP approach id: { top, cap, fa } from mat.js (small, daily job) or from procs.js when that is already loaded
@@ -21551,42 +21550,42 @@ window.addEventListener("click", e => { if (!matchMedia("(max-width:600px)").mat
 #cfgP .cfpn { display: none; }
 .cfgsrch .cfsug, #cfgP .cfgsrch .cfpn { display: none !important; }
 @media (min-width: 700px) {
-  #cfgP.cfgp { justify-content: center; align-items: center; padding: 20px; box-sizing: border-box; }
-  #cfgP .cfgin { width: min(1000px, 100%); height: min(900px, 100%); border-radius: 18px; padding: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; box-shadow: 0 20px 60px rgba(20,50,79,.35); }
-  #cfgP .cfgtop { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #e3e8ee; }
-  #cfgP .cfgtop > b { font-size: 1.25rem; flex: none; }
-  #cfgP .cfgtop .cfgq { flex: 1; margin: 0; position: relative; }
-  #cfgP .cfgtop .cfgq input { width: 100%; box-sizing: border-box; }
-  #cfgP .cfghome { grid-column: 1; grid-row: 2; display: block !important; overflow-y: auto; background: #f4f6f9; border-right: 1px solid #e3e8ee; padding: 6px 8px 20px; overscroll-behavior: contain; }
-  #cfgP .cfgmain { grid-column: 2; grid-row: 2; overflow-y: auto; padding: 6px 24px 30px; overscroll-behavior: contain; }
-  #cfgP .cfghome .cfgrw { min-height: 40px; padding: 6px 8px; gap: 9px; border: 0; border-radius: 9px; margin: 1px 0; }
-  #cfgP .cfghome .cfgrw:hover { background: #e7ecf2; }
-  #cfgP .cfghome .cfgrw.on { background: var(--navy); }
-  #cfgP .cfghome .cfgrw.on .cfgrt b { color: #fff; }
-  #cfgP .cfgsrch .cfghome .cfgrw.on { background: #dfe6ee; } #cfgP .cfgsrch .cfghome .cfgrw.on .cfgrt b { color: var(--navy); } #cfgP .cfgsrch .cfghome .cfgrw.on .cfgri { background: #eef3f8; color: var(--navy); }
-  #cfgP .cfghome .cfgrw.on .cfgri { background: rgba(255,255,255,.16); color: #fff; }
-  #cfgP .cfghome .cfgri { width: 26px; height: 26px; border-radius: 7px; }
-  #cfgP .cfghome .cfgri svg { width: 15px; height: 15px; }
-  #cfgP .cfghome .cfgrt b { font-size: .875rem; font-weight: 600; }
-  #cfgP .cfghome .cfgrw.on .cfgrt b { font-weight: 800; }
-  #cfgP .cfghome .cfgrt small, #cfgP .cfghome .cfgchev { display: none; }
-  #cfgP .cfghome .cfgg { margin: 10px 4px 4px; padding: 6px 0 2px; border-top: 0; font-size: .6875rem; color: #5b6876; }
-  #cfgP .cfghome .cfgg:first-child { margin-top: 4px; }
-  #cfgP .cfghome .cfgg select { max-width: 100%; }
-  #cfgP .cfghome .cfghm { font-size: .75rem; padding: 0 6px; }
-  #cfgP .cfghome .cfgfoot { padding: 10px 6px 0; }
-  #cfgP .cfgmain .cfgback { display: none; }
-  #cfgP .cfgmain .cfgs h4 { font-size: 1.375rem; margin: 14px 0 4px; }
-  #cfgP .cfgmain .cfgr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; padding: 11px 0; }
-  #cfgP .cfgmain .cfgr > span:first-child { font-size: .9375rem; }
-  #cfgP .cfgmain .cfgr small { font-size: .8125rem; margin-top: 1px; }
-  #cfgP .cfgmain .cfgctl, #cfgP .cfgmain .cfgnum { max-width: 260px; }
-  #cfgP .cfgmain .cfgnum input { width: 96px; min-height: 38px; font-size: 1rem; border-radius: 10px; }
-  #cfgP .cfgmain .cfpn { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 12px; border-top: 1px solid #eef1f4; }
-  #cfgP .cfgmain .cfpn button { font: inherit; font-weight: 800; font-size: .875rem; color: #245b9e; background: none; border: 0; padding: 6px 0; min-height: 40px; cursor: pointer; }
-  #cfgP .cfgmain .cfpn button:only-child[data-pn="n"] { margin-left: auto; }
+  #cfgP.cfgm1.cfgp { justify-content: center; align-items: center; padding: 20px; box-sizing: border-box; }
+  #cfgP.cfgm1 .cfgin { width: min(1000px, 100%); height: min(900px, 100%); border-radius: 18px; padding: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; box-shadow: 0 20px 60px rgba(20,50,79,.35); }
+  #cfgP.cfgm1 .cfgtop { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #e3e8ee; }
+  #cfgP.cfgm1 .cfgtop > b { font-size: 1.25rem; flex: none; }
+  #cfgP.cfgm1 .cfgtop .cfgq { flex: 1; margin: 0; position: relative; }
+  #cfgP.cfgm1 .cfgtop .cfgq input { width: 100%; box-sizing: border-box; }
+  #cfgP.cfgm1 .cfghome { grid-column: 1; grid-row: 2; display: block !important; overflow-y: auto; background: #f4f6f9; border-right: 1px solid #e3e8ee; padding: 6px 8px 20px; overscroll-behavior: contain; }
+  #cfgP.cfgm1 .cfgmain { grid-column: 2; grid-row: 2; overflow-y: auto; padding: 6px 24px 30px; overscroll-behavior: contain; }
+  #cfgP.cfgm1 .cfghome .cfgrw { min-height: 40px; padding: 6px 8px; gap: 9px; border: 0; border-radius: 9px; margin: 1px 0; }
+  #cfgP.cfgm1 .cfghome .cfgrw:hover { background: #e7ecf2; }
+  #cfgP.cfgm1 .cfghome .cfgrw.on { background: var(--navy); }
+  #cfgP.cfgm1 .cfghome .cfgrw.on .cfgrt b { color: #fff; }
+  #cfgP.cfgm1 .cfgsrch .cfghome .cfgrw.on { background: #dfe6ee; } #cfgP.cfgm1 .cfgsrch .cfghome .cfgrw.on .cfgrt b { color: var(--navy); } #cfgP.cfgm1 .cfgsrch .cfghome .cfgrw.on .cfgri { background: #eef3f8; color: var(--navy); }
+  #cfgP.cfgm1 .cfghome .cfgrw.on .cfgri { background: rgba(255,255,255,.16); color: #fff; }
+  #cfgP.cfgm1 .cfghome .cfgri { width: 26px; height: 26px; border-radius: 7px; }
+  #cfgP.cfgm1 .cfghome .cfgri svg { width: 15px; height: 15px; }
+  #cfgP.cfgm1 .cfghome .cfgrt b { font-size: .875rem; font-weight: 600; }
+  #cfgP.cfgm1 .cfghome .cfgrw.on .cfgrt b { font-weight: 800; }
+  #cfgP.cfgm1 .cfghome .cfgrt small, #cfgP.cfgm1 .cfghome .cfgchev { display: none; }
+  #cfgP.cfgm1 .cfghome .cfgg { margin: 10px 4px 4px; padding: 6px 0 2px; border-top: 0; font-size: .6875rem; color: #5b6876; }
+  #cfgP.cfgm1 .cfghome .cfgg:first-child { margin-top: 4px; }
+  #cfgP.cfgm1 .cfghome .cfgg select { max-width: 100%; }
+  #cfgP.cfgm1 .cfghome .cfghm { font-size: .75rem; padding: 0 6px; }
+  #cfgP.cfgm1 .cfghome .cfgfoot { padding: 10px 6px 0; }
+  #cfgP.cfgm1 .cfgmain .cfgback { display: none; }
+  #cfgP.cfgm1 .cfgmain .cfgs h4 { font-size: 1.375rem; margin: 14px 0 4px; }
+  #cfgP.cfgm1 .cfgmain .cfgr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; padding: 11px 0; }
+  #cfgP.cfgm1 .cfgmain .cfgr > span:first-child { font-size: .9375rem; }
+  #cfgP.cfgm1 .cfgmain .cfgr small { font-size: .8125rem; margin-top: 1px; }
+  #cfgP.cfgm1 .cfgmain .cfgctl, #cfgP .cfgmain .cfgnum { max-width: 260px; }
+  #cfgP.cfgm1 .cfgmain .cfgnum input { width: 96px; min-height: 38px; font-size: 1rem; border-radius: 10px; }
+  #cfgP.cfgm1 .cfgmain .cfpn { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 12px; border-top: 1px solid #eef1f4; }
+  #cfgP.cfgm1 .cfgmain .cfpn button { font: inherit; font-weight: 800; font-size: .875rem; color: #245b9e; background: none; border: 0; padding: 6px 0; min-height: 40px; cursor: pointer; }
+  #cfgP.cfgm1 .cfgmain .cfpn button:only-child[data-pn="n"] { margin-left: auto; }
 }
-@media (min-width: 700px) and (prefers-reduced-motion: no-preference) { #cfgP.cfgopening .cfgin { animation: cfgm1in .16s ease-out; } @keyframes cfgm1in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } } }
+@media (min-width: 700px) and (prefers-reduced-motion: no-preference) { #cfgP.cfgm1.cfgopening .cfgin { animation: cfgm1in .16s ease-out; } @keyframes cfgm1in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } } }
 </style>
 </body>
 </html>
