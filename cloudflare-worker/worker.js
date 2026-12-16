@@ -342,7 +342,7 @@ const okSub = s => s && typeof s.endpoint === "string" && /^https:\/\//.test(s.e
 const cleanTrips = T => (Array.isArray(T) ? T : []).slice(0, 12).map(t => ({ k: String(t.k || "").slice(0, 40), label: String(t.label || "").slice(0, 40), url: /^https:\/\/code450com\.github\.io\//.test(t.url || "") ? String(t.url).slice(0, 300) : "https://code450com.github.io/airport-eval/", sum: String(t.sum || "").slice(0, 120), slots: (Array.isArray(t.slots) ? t.slots : []).slice(0, 6).map(s => ({ n: String(s.n || "").slice(0, 30), at: +s.at || 0 })).filter(s => s.at), g: swxGeo(t.g) })).filter(t => t.k && (t.slots.length || t.g));
 // space weather (2026-12-16): a trip's ends, times and level, for SPACE WX alerts
 const swxGeo = g => { if (!g || !Array.isArray(g.d) || !Array.isArray(g.a)) return undefined; const n = v => +v, ok = p => p.length === 2 && p.every(v => isFinite(+v)) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
-  if (!ok(g.d) || !ok(g.a) || !(+g.t1 > +g.t0)) return undefined; return { d: g.d.map(n), a: g.a.map(n), t0: +g.t0, t1: +g.t1, fl: Math.max(50, Math.min(510, +g.fl || 410)) }; };
+  if (!ok(g.d) || !ok(g.a) || !(+g.t1 > +g.t0)) return undefined; return { d: g.d.map(n), a: g.a.map(n), t0: +g.t0, t1: +g.t1, fl: Math.max(50, Math.min(510, +g.fl || 410)), x: g.x ? 1 : 0 }; };
 async function pushRoute(path, request, env) {
   if (!env.PUSH) return { notConfigured: true };
   if (path === "/push/key") return { key: (await vapidKeys(env)).pub };
@@ -375,7 +375,7 @@ async function pushCron(env) {
         try { const st = await pushSend(env, S.sub, { title: `${t.label} · ${s.n} briefing`, body: `Ready to write with fresh data.${t.sum ? " Last briefing: " + t.sum : ""} Tap to open.`, tag: t.k, url: t.url }); if (st === 404 || st === 410) gone = true; } catch (e) {} }
       if (!gone && S.wl && S.wl.L && S.wl.L.length && now - (S.wlAt || 0) >= 55 * 6e4) { try { const A = await wlxCheck(env, S, budget); if (A) { S.wlAt = now; ch = true;
           for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } } catch (e) { S.wlAt = now - 45 * 6e4; ch = true; } }
-      if (!gone && (S.trips || []).some(t => t.g && t.g.t1 > now) && now - (S.swAt || 0) >= 14 * 6e4) { S.swAt = now; ch = true; try { const A = await swxCheck(S, now);
+      if (!gone && (S.trips || []).some(t => t.g && t.g.t1 > now) && now - (S.swAt || 0) >= 14 * 6e4) { S.swAt = now; ch = true; try { const A = [...await swxCheck(S, now).catch(() => []), ...await czCheck(S, now).catch(() => [])];
           for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } catch (e) {} }
       if (gone) { await env.PUSH.delete(k.name); continue; }
       const keep = (S.trips || []).filter(t => t.slots.some(s => s.at > now - 2 * 864e5) || (t.g && t.g.t1 > now - 864e5)); if (keep.length !== (S.trips || []).length) { S.trips = keep; ch = true; }
@@ -383,6 +383,27 @@ async function pushCron(env) {
       if (ch) await env.PUSH.put(k.name, JSON.stringify(S), { expirationTtl: 60 * 864e2 }); } }
   while (cursor); }
 
+// ===== Conflict zones and eAPIS reminder (WL1, 2026-12-16) =====
+// Each saved trip (great circle at its level) against the layers job's conflict.json: one push when an FAA prohibition / advisory or EASA area
+// first touches the trip or the set changes, one when it clears. International trips (exactly one end in the U.S.) get one eAPIS reminder
+// about 2 hours before departure (19 CFR 122.22: at least 60 minutes before). State per trip in S.czw.
+const CZW = { at: 0, j: null };
+const czwBB = R => { let a = 90, b = 180, c = -90, d = -180; (R || []).forEach(r => r.forEach(([la, lo]) => { if (la < a) a = la; if (la > c) c = la; if (lo < b) b = lo; if (lo > d) d = lo; })); return [a, b, c, d]; };
+const czwIn = (z, la, lo) => { if (la < z.bb[0] || la > z.bb[2] || lo < z.bb[1] || lo > z.bb[3]) return false; let inn = false; z.rings.forEach(r => { for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [yi, xi] = r[i], [yj, xj] = r[j]; if ((yi > la) !== (yj > la) && lo < (xj - xi) * (la - yi) / (yj - yi) + xi) inn = !inn; } }); return inn; };
+async function czData() { if (Date.now() - CZW.at > 30 * 6e4) { CZW.at = Date.now(); try { const r = await fetch("https://code450com.github.io/airport-eval-layers/conflict.json", { cf: { cacheTtl: 900 } }); if (r.ok) { const J = await r.json(); (J.z || []).forEach(z => { z.bb = czwBB(z.rings); }); CZW.j = J; } } catch (e) {} } return CZW.j; }
+async function czCheck(S, now) { const J = await czData(), out = []; S.czw = S.czw || {};
+  for (const t of S.trips || []) { if (!t.g || t.g.t1 < now) continue; const g = t.g, st = S.czw[t.k] || {}, tag = t.k.replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
+    if (J && Array.isArray(J.z)) { const hit = new Map();
+      for (let i = 0; i <= 60; i++) { const p = swxGc(g.d, g.a, i / 60), ft = i === 0 || i === 60 ? 0 : g.fl * 100;
+        J.z.forEach(z => { if (!czwIn(z, p[0], p[1])) return; const lv = z.lv === "p" ? "p" : z.lv === "b" ? (ft < z.below * 100 ? "p" : "a") : "c", o = hit.get(z.k); if (!o || lv === "p") hit.set(z.k, { n: z.n, lv, ref: z.ref }); }); }
+      const L = [...hit.values()], sig = L.map(x => x.n + ":" + x.lv + ":" + x.ref).sort().join("|");
+      if (sig !== (st.sig || "")) { const p = L.filter(x => x.lv === "p"), c = L.filter(x => x.lv !== "p");
+        if (L.length) out.push({ title: `${t.label} · CONFLICT ZONE`, body: `${p.length ? "Prohibited for U.S. operators: " + p.map(x => `${x.n} (${x.ref})`).join(", ") + ". " : ""}${c.length ? "Caution: " + c.map(x => `${x.n} (${x.ref})`).join(", ") + ". " : ""}Great-circle check; tap for your route.`, tag: "cz-" + tag, url: t.url });
+        else if (st.sig) out.push({ title: `${t.label} · conflict zone clear`, body: `No FAA or EASA conflict area on ${t.label} now (great-circle check).`, tag: "cz-" + tag, url: t.url });
+        st.sig = sig; } }
+    if (g.x && !st.e && g.t0 - now <= 2 * 36e5 + 15 * 6e4 && g.t0 - now > 60 * 6e4) { st.e = 1; out.push({ title: `${t.label} · eAPIS due ${swxZ(g.t0 - 36e5)}`, body: "International leg: file the eAPIS manifest at least 60 minutes before departure (19 CFR 122.22) and wait for CBP's OK.", tag: "eapis-" + tag, url: t.url }); }
+    S.czw[t.k] = st; }
+  Object.keys(S.czw).forEach(k => { if (!(S.trips || []).some(t => t.k === k)) delete S.czw[k]; }); return out; }
 // ===== Space weather alerts (W1, 2026-12-16) =====
 // Every ~15 min per phone: each saved trip (with its ends, times and level) is checked against the ICAO space weather advisories
 // (HF COM, GNSS, RADIATION) and NOAA's S scale from the layers job (swx.json). One alert when the trip is first touched, one when it clears.
