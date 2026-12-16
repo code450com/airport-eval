@@ -366,6 +366,44 @@ html body #tp-tbr .aup .auc button.on{background:#e3eefb;border-color:#2f6fb5;co
 .rrst{font-size:0.7188rem;font-weight:700;white-space:nowrap;color:#8a97a3;margin-top:14px}.rrs.g .rrst{color:#1f7a4d}.rrs.a .rrst{color:#b25e00}.rrs.r .rrst{color:#c62828}
 .rrl>.rqdet{margin:2px 0 6px 31px;position:relative;z-index:1}
 .rrhint{font-size:0.7188rem;color:#8a97a3;margin-top:4px}
+/* Route section map (A + S1 + Z1, 2026-12-16): map beside the steps; Steps <-> Map swipe tile under 620 px */
+#tplk{container:rq/inline-size}
+.rrpg0{container:rqs/inline-size}
+@container rqs (max-width:440px){.rrpg0 .rqo:not(.rqmore){flex-wrap:wrap;row-gap:1px}.rrpg0 .rqo:not(.rqmore) b{flex:1 0 calc(100% - 34px)}.rrpg0 .rqo:not(.rqmore) b~.rqof{margin-left:28px}}
+.rrtrk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:12px;align-items:start}
+.rrpgm{position:sticky;top:84px}
+html body .rrtabs,.rrmks,.rrdots,.rrpin,.rrhn{display:none}
+.rrnomap .rrtrk{grid-template-columns:1fr}.rrnomap .rrpgm,.rrnomap .rrtabs,.rrnomap .rrdots,.rrnomap .rrpin,.rrnomap .rrhw,.rrnomap .rrhn{display:none!important}
+.rrmw{position:relative;isolation:isolate;height:var(--rrmh,340px);border:1px solid #dfe5eb;border-radius:12px;overflow:hidden;background:#eef2f5;transition:height .3s ease}
+.rrm{position:absolute;inset:0;background:#eef2f5}
+.rrmcap{position:absolute;left:8px;top:8px;z-index:700;max-width:calc(100% - 16px);background:rgba(255,255,255,.95);border:1px solid #dfe5eb;border-radius:9px;padding:4px 9px;font-size:0.75rem;font-weight:700;color:var(--navy);box-shadow:0 1px 4px rgba(20,50,79,.08);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .16s ease}
+.rrmcap:empty{display:none}.rrmcap span{font-weight:500;color:#5b6b7b}
+.rrmbt{position:absolute;left:8px;right:8px;bottom:8px;z-index:700;display:flex;justify-content:space-between;align-items:flex-end;gap:6px;pointer-events:none}.rrmbt>*{pointer-events:auto}.rrmbs{display:flex;gap:6px;margin-left:auto}
+.rrmnf{font-size:0.625rem;color:#5b6b7b;background:rgba(255,255,255,.85);border-radius:5px;padding:1px 6px;pointer-events:none}
+html body .rrmp{font:inherit;font-size:0.75rem;font-weight:700;color:var(--navy);background:rgba(255,255,255,.96);border:1px solid #cfd8e1;border-radius:999px;padding:5px 11px;min-height:0;height:auto;box-shadow:0 1px 4px rgba(20,50,79,.1);cursor:pointer;white-space:nowrap;transition:opacity .25s ease,transform .25s ease}
+html body .rrmp[hidden]{display:inline-block!important;opacity:0;transform:translateY(4px);pointer-events:none}
+.rrmfx,.rrmrw{background:none;border:0}.rrmfx i{position:absolute;left:0;top:0;width:8px;height:8px;border-radius:50%;border:2px solid #14324f;background:#fff;box-sizing:border-box}.rrmfx b,.rrmrw b{position:absolute;white-space:nowrap;font-size:0.625rem;font-weight:800;color:#2b3a49;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;pointer-events:none;transition:opacity .18s ease}.rrmfx b{left:11px;top:-11px}.rrmfx.nolb b{opacity:0}.rrmrw.nolb b{opacity:1}.rrmrw b{left:8px;top:6px;font-size:0.6875rem;color:#14324f}
+.rrmb{background:none;border:0}.rrmb span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#c46a00;color:#fff;font-size:11px;font-weight:800;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25);box-sizing:border-box;cursor:pointer}.rrmb span.r{background:#c62828}
+@container rq (max-width:619px){
+ .rrg{overflow:hidden;touch-action:pan-y;transition:height .38s cubic-bezier(.2,.75,.2,1)}
+ .rrtrk{display:flex;align-items:flex-start;gap:0;transform:translateX(calc(var(--rrpg,0) * -100%));transition:transform .38s cubic-bezier(.2,.75,.2,1)}
+ .rrtrk.drag{transition:none}
+ .rrpg{flex:0 0 100%;min-width:0;box-sizing:border-box}.rrpgm{position:static;padding:0 1px 1px}
+ html body .rrtabs{display:flex;gap:4px;background:#eef2f6;border-radius:999px;padding:3px;margin:2px 0 8px}
+ html body .rrtabs button{flex:1;border:0;background:none;border-radius:999px;font:inherit;font-size:0.78rem;font-weight:700;color:#5b6b7b;padding:5px 0;min-height:0;height:auto;box-shadow:none;cursor:pointer;transition:background .25s ease,color .25s ease,box-shadow .25s ease}
+ html body .rrtabs button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+ .rrmks{display:flex;gap:6px;overflow-x:auto;padding:0 0 8px;scrollbar-width:none}.rrmks::-webkit-scrollbar{display:none}
+ html body .rrmk{flex:0 0 auto;display:flex;align-items:center;gap:5px;border:1px solid #d3dbe3;background:#fff;border-radius:999px;padding:4px 10px 4px 8px;font:inherit;font-size:0.74rem;font-weight:700;color:var(--navy);min-height:0;height:auto;box-shadow:none;cursor:pointer;transition:background .25s ease,color .25s ease,border-color .25s ease}
+ .rrmk i{width:8px;height:8px;border-radius:50%;border:2px solid #9aa7b3;box-sizing:border-box}.rrmk.g i{border-color:#1f7a4d}.rrmk.a i{border-color:#b25e00}.rrmk.r i{border-color:#c62828}
+ html body .rrmk.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+ .rrdots{display:flex;justify-content:center;gap:6px;margin:8px 0 0}
+ html body .rrdots button{width:7px;height:7px;min-height:0;padding:0;border:0;border-radius:99px;background:#b8c3ce;box-shadow:none;cursor:pointer;transition:width .3s ease,background .3s ease}
+ html body .rrdots button.on{width:20px;background:var(--navy)}
+ .rrs{grid-template-columns:22px minmax(0,1fr) auto 28px}
+ .rrpin{display:grid;place-items:center;width:28px;height:28px;margin-top:8px;border:1px solid #d3dbe3;border-radius:8px;background:#fff;color:var(--navy)}.rrpin svg{width:14px;height:14px}
+ .rrhw{display:none}.rrhn{display:inline}
+}
+@media (prefers-reduced-motion:reduce){.rrg,.rrtrk,.rrmw,.rrmcap,html body .rrmp{transition:none!important}}
 .tplk.rqwait .rrs:not(.on){opacity:.5}
 .rqmore{justify-content:space-between;color:#1f5fbf!important;font-weight:700;background:#fafbfc!important}.rqmore .rqmc{width:9px;height:6px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231f5fbf' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center/9px 6px no-repeat;transition:transform .22s}.rqmore.all .rqmc{transform:rotate(180deg)}
 .swsl.swrt{background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.06))}
@@ -13781,7 +13819,7 @@ async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) ret
   const [NLd, NLa] = await Promise.all([ntmGet(DA0).catch(() => null), AA ? ntmGet(AA).catch(() => null) : null]); if (tok !== NC.tok) return;
   const Wd = window.tripWin(dl), Wa = al ? window.tripWin(al) : null, td = Wd ? Wd.t : Date.now(), ta = Wa ? Wa.t : Date.now();
   const own = A => [icaoOfA(A), lidOfA(A), A.i || ""].filter(Boolean);
-  const fxOf = (T, tr, rw) => { if (!T) return []; const L = []; Object.entries(T).forEach(([t, v]) => { if (t === "" || t === tr || (rw && /^RW/.test(t) && t.slice(2).replace(/^0/, "").startsWith(rw.replace(/^0/, "").replace(/[LRC]$/, "")))) L.push(...v.split(" ")); }); return [...new Set(L)]; };
+  const fxOf = (T, tr, rw) => { if (!T) return []; const L = []; Object.entries(T).forEach(([t, v]) => { if (t === "" || t === "ALL" || t === tr || (rw && /^RW/.test(t) && t.slice(2).replace(/^0/, "").startsWith(rw.replace(/^0/, "").replace(/[LRC]$/, "")))) L.push(...v.split(" ")); }); return [...new Set(L)]; };
   // V2 route strip (Steven, 2026-12-10): departure-to-landing as a chain of boxes colored by their worst NOTAM; tap a box for its NOTAMs
   const B = [], nH = (n, A) => { const im = ntmImpact(n, A); return `<div class="ncn ${im === "stop" ? "r" : "a"}"><b>${esc(n.head)}</b>${n.b ? ` <span class="meta">until ${esc(ncUntil(n.b))}</span>` : n.perm ? ` <span class="meta">permanent</span>` : ""}<code>${esc(n.raw)}</code></div>`; };
   const box = (g, nm, sub, L, A, ok) => B.push({ g, nm, sub, n: L.length, lv: L.length ? (L.some(n => ntmImpact(n, A) === "stop") ? "r" : "a") : "g", h: L.length ? ncList(L, A, nH) : `<div class="ncok">${esc(ok || "No NOTAMs")}</div>` });
@@ -14345,7 +14383,7 @@ function rpSidOpts(P, lid, rw, from, to) { const S = (P && P.D) || {}, crs = fro
   return out.sort((a, b) => (!!a.no - !!b.no) || ((a.off ?? 999) - (b.off ?? 999))); }
 function rpStarOpts(P, lid, rw, at, from) { const S = (P && P.E) || {}, crs = at && from ? brgOf(at, from) : null, out = [];
   Object.keys(S).sort().forEach(p => { const T = S[p], en = Object.keys(T).filter(t => t && !/^RW/.test(t) && t !== "ALL"), rwT = Object.keys(T).filter(t => rw && rpRwT(t, rw)), no = rpWhyNot(lid, "E", p);
-    (en.length ? en : [""]).forEach(t => { const toks = [...(t ? rpToks(T[t]) : []), ...rpToks(T[""]), ...rwT.flatMap(x => rpToks(T[x]))], pts = toks.map(x => [x, rpFx(x, at)]).filter(x => x[1]);
+    (en.length ? en : [""]).forEach(t => { const toks = [...(t ? rpToks(T[t]) : []), ...rpToks(T[""] || T.ALL), ...rwT.flatMap(x => rpToks(T[x]))], pts = toks.map(x => [x, rpFx(x, at)]).filter(x => x[1]);
       const st = pts.length ? pts[0][1] : null, off = st && crs != null ? rpAng(brgOf(at, st), crs) : null, so = st && crs != null ? ((brgOf(at, st) - crs + 540) % 360) - 180 : null;
       out.push({ p, t, pts, off, so, no, d: st ? rpNm(at, st) : 0 }); }); });
   return out.sort((a, b) => (!!a.no - !!b.no) || ((a.off ?? 999) - (b.off ?? 999))); }
@@ -14386,7 +14424,7 @@ function rpEl() { let e = document.getElementById("tplk"); if (!e) { const rs = 
       if (k === "drw") { delete O.sid; delete O.sidt; } if (k === "arw") { delete O.ap; delete O.star; delete O.start; } tripSave(); rpQuick(k === "sid" || k === "star" ? { [k]: O[k], [k === "sid" ? "sidt" : "start"]: O[k === "sid" ? "sidt" : "start"] } : { [k]: O[k] }); rpDraw(); });
     e.addEventListener("input", ev => { if (ev.target.id !== "rrpin") return; RP.ptx = ev.target.value; const v = e.querySelector("#rrpv"); if (v) v.innerHTML = rrPrev(RP.ptx); const u = e.querySelector('[data-rrp="use"]'); if (u) u.disabled = !rsNorm(RP.ptx, RT && RT.dep, RT && RT.dest) && !rrEtpN(RP.ptx); });
     e.addEventListener("focusout", ev => { if (ev.target.id === "rrpin" && e._pp) setTimeout(() => { const a = document.activeElement; if (e._pp && !(a && a.id === "rrpin") && !RP.paste) rqRender(e, RP.cur); }, 0); });
-    e.addEventListener("click", ev => { { const pp = ev.target.closest("[data-rrp]"); if (pp) { rrPasteAct(e, pp.dataset.rrp); return; } } const ma = ev.target.closest("[data-rqall]"); if (ma) { const kk = ma.dataset.rqall, d0 = e.querySelector(".rqdet"), h0 = d0 ? d0.offsetHeight : 0; RP.all = RP.all || {}; RP.all[kk] = !RP.all[kk]; rqRender(e, RP.cur);
+    e.addEventListener("click", ev => { if (rmClick(e, ev)) return; { const pp = ev.target.closest("[data-rrp]"); if (pp) { rrPasteAct(e, pp.dataset.rrp); return; } } const ma = ev.target.closest("[data-rqall]"); if (ma) { const kk = ma.dataset.rqall, d0 = e.querySelector(".rqdet"), h0 = d0 ? d0.offsetHeight : 0; RP.all = RP.all || {}; RP.all[kk] = !RP.all[kk]; rqRender(e, RP.cur);
         const d = e.querySelector(".rqdet"); if (d && h0 && !matchMedia("(prefers-reduced-motion: reduce)").matches) { const h1 = d.offsetHeight; d.style.overflow = "hidden"; d.style.height = h0 + "px"; d.getBoundingClientRect(); d.style.transition = `height ${MD}ms ${ME}`; d.style.height = h1 + "px"; setTimeout(() => { d.style.transition = d.style.height = d.style.overflow = ""; }, MD + 20); } return; }
       const ro = ev.target.closest("[data-rqo]"); if (ro) { const O = TR.rp || (TR.rp = {}), kk = ro.dataset.rqo; O[kk] = ro.dataset.p; O[kk === "sid" ? "sidt" : "start"] = ro.dataset.t; tripSave(); rpQuick({ [kk]: O[kk], [kk === "sid" ? "sidt" : "start"]: O[kk === "sid" ? "sidt" : "start"] }); rpDraw(); return; }
       { const mo = ev.target.closest(".rqmap [data-rpo]"); if (mo) { const O = TR.rp || (TR.rp = {}), [pp, tt] = mo.dataset.v.split("|"); if (mo.dataset.rpo === "D") { O.sid = pp; O.sidt = tt || ""; } else { O.star = pp; O.start = tt || ""; } tripSave(); rpQuick(mo.dataset.rpo === "D" ? { sid: O.sid, sidt: O.sidt } : { star: O.star, start: O.start }); rpDraw(); return; } }
@@ -14415,7 +14453,7 @@ async function rqNotams(R) { try { await needX(); } catch (e) {}
   const [NLd, NLa] = await Promise.all([ntmGet(DA0).catch(() => null), ntmGet(AA).catch(() => null)]);
   const Wd = window.tripWin(dl), Wa = window.tripWin(al), td = Wd ? Wd.t : Date.now(), ta = Wa ? Wa.t : Date.now();
   const own = A => [icaoOfA(A), lidOfA(A), A.i || ""].filter(Boolean);
-  const fxOf = (T, tr, rw) => { if (!T) return []; const L = []; Object.entries(T).forEach(([t, v]) => { if (t === "" || t === tr || (rw && /^RW/.test(t) && t.slice(2).replace(/^0/, "").startsWith(rw.replace(/^0/, "").replace(/[LRC]$/, "")))) L.push(...v.split(" ")); }); return [...new Set(L)]; };
+  const fxOf = (T, tr, rw) => { if (!T) return []; const L = []; Object.entries(T).forEach(([t, v]) => { if (t === "" || t === "ALL" || t === tr || (rw && /^RW/.test(t) && t.slice(2).replace(/^0/, "").startsWith(rw.replace(/^0/, "").replace(/[LRC]$/, "")))) L.push(...v.split(" ")); }); return [...new Set(L)]; };
   const B = {}, lv = (L, A) => L.length ? (L.some(n => ntmImpact(n, A) === "stop") ? "r" : "a") : "g";
   const put = (k, L, A, ok) => { B[k] = { L, A, lv: lv(L, A), n: L.length, ok }; };
   let used = new Set(); const take = L => L.filter(n => !used.has(n.key) && used.add(n.key));
@@ -14770,6 +14808,111 @@ function rlClick(ev) { const el = ev.currentTarget, R = el._R; if (!R) return;
   p.innerHTML = `<div class="rlph">${esc(head)}</div>${h}`; p.hidden = false; p.classList.remove("on"); p.classList.toggle("rfw", k === "en");
   const W = el.clientWidth, pw = Math.min(k === "en" ? (W >= 520 ? 900 : 460) : 320, W - 16), er = el.getBoundingClientRect(), br = b.getBoundingClientRect(), bl = br.left - er.left; p.style.width = pw + "px"; p.style.left = Math.max(8, Math.min(bl, W - pw - 8)) + "px"; p.style.top = (br.bottom - er.top + 6) + "px";
   requestAnimationFrame(() => p.classList.add("on")); if (k === "en") { rfnWire(el, p, R); const t = p.querySelector("textarea"); if (t) t.focus({ preventScroll: true }); } }
+// ---- Route section map (Steven 2026-12-16 picked A + S1 + Z1 of mockups/route-map): a map of the picked route beside the "Your route" steps on iPad /
+// desktop (A), a Steps <-> Map swipe tile on iPhone (S1, own pointer swipe like #ncdet), and the map glides to the tapped step (Z1). One Leaflet map,
+// kept across re-renders (the .rrmslot placeholder is swapped for RM.box), redrawn only when the picks, the route or the NOTAM colors change.
+const RM = { box: null, map: null, lyr: null, e: null, R: null, sel: null, pg: 0, gk: "", vk: "", fk: null, fxm: [] };
+const rmCol = lv => ({ a: "#c46a00", r: "#c62828" })[lv] || "#14324f";
+const rmNar = e => !!e && e.clientWidth > 0 && e.clientWidth < 620;
+const rmRm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function rmRwy(A, end) { try { for (const x of (A && A.r) || []) { const E = x && x[14]; if (!Array.isArray(E)) continue; const i = E.findIndex(q => q && q[0] === end); if (i < 0) continue;
+  const o = E.find((q, j) => j !== i && q && isFinite(q[1]) && isFinite(q[2])); if (o && isFinite(E[i][1]) && isFinite(E[i][2])) return [[+E[i][1], +E[i][2]], [+o[1], +o[2]]]; } } catch (e) {} return null; }
+const rmD2 = (a, b) => { const k = Math.cos(a[0] * D2R), x = (a[1] - b[1]) * k, y = a[0] - b[0]; return x * x + y * y; };
+function rmGeo(R) { const from = aptLL(R.DA0), to = aptLL(R.AA), dr = rmRwy(R.DA0, R.drw), ar = rmRwy(R.AA, R.arw), G = {}, add = (L, t, at) => { if (L.length && L[L.length - 1][0] === t) return; const c = rpFx(t, at); if (c) L.push([t, c]); };
+  G.drw = { p: dr || [], f: [] };
+  const sp = (R.sid && (R.sids.find(x => x.p === R.sid && x.t === R.sidt) || {}).pts) || [], sf = []; sp.forEach(x => { if (!sf.length || sf[sf.length - 1][0] !== x[0]) sf.push(x); });
+  G.sid = { p: sf.length ? [dr ? dr[1] : from, ...sf.map(x => x[1])].filter(Boolean) : [], f: sf };
+  // STAR: transition + the common route ("" or ALL in procs.js) + the runway part
+  const tf = [], SE = R.star && R.pa && R.pa.P && R.pa.P.E && R.pa.P.E[R.star];
+  if (SE) [...(R.start ? rpToks(SE[R.start]) : []), ...rpToks(SE[""] || SE.ALL), ...Object.keys(SE).filter(t => /^RW/.test(t) && rpRwT(t, R.arw)).flatMap(t => rpToks(SE[t]))].forEach(t => add(tf, t, to));
+  G.star = { p: tf.map(x => x[1]), f: tf };
+  // approach: the transition that starts where the STAR ends (if any) + the final, cut at the runway or the missed approach point
+  const af = [], F = R.ap && R.pa && R.pa.P && R.pa.P.F && R.pa.P.F[R.ap];
+  if (F) { const last = tf.length ? tf[tf.length - 1][0] : "", tk = last ? Object.keys(F).find(k => k === last) || Object.keys(F).find(k => k && rpToks(F[k]).includes(last)) : "";
+    let T = [...(tk ? rpToks(F[tk]).slice(Math.max(0, rpToks(F[tk]).indexOf(last))) : []), ...rpToks(F[""])]; const ma = window.G5P && G5P.ma && G5P.ma[R.al] && G5P.ma[R.al][R.ap], mp = ma && ma[0] && ma[0][0] === "MAP" ? ma[0][1] : "";
+    let cut = T.findIndex(t => /^RW\d/.test(t)); if (cut < 0 && mp) cut = T.indexOf(mp); if (cut >= 0) T = T.slice(0, cut + 1); T.filter(t => !/^RW\d/.test(t)).forEach(t => add(af, t, to)); }
+  const sEnd = tf.length ? tf[tf.length - 1][1] : null, thr = ar ? ar[0] : to;
+  G.ap = { p: [sEnd, ...af.map(x => x[1]), thr].filter(Boolean), f: af, vis: !af.length }; if (G.ap.p.length < 2 || (!af.length && !sEnd)) G.ap.p = [];
+  G.arw = { p: ar || [], f: [] };
+  // enroute: the trip's route line (pasted route, preferred route or great circle) between the SID end and the STAR / approach start
+  const e0 = G.sid.p.length ? G.sid.p[G.sid.p.length - 1] : dr ? dr[1] : from, e1 = tf.length ? tf[0][1] : af.length ? af[0][1] : thr; let en = [e0, e1].filter(Boolean);
+  try { if (RT && e0 && e1) { const P = rLine(RT, 180); let i0 = 0, b0 = 1e9; P.forEach((c, i) => { const d = rmD2(c, e0); if (d < b0) { b0 = d; i0 = i; } }); let i1 = P.length - 1, b1 = 1e9; for (let i = i0; i < P.length; i++) { const d = rmD2(P[i], e1); if (d < b1) { b1 = d; i1 = i; } }
+    if (i1 > i0 + 1) en = [e0, ...P.slice(i0 + 1, i1), e1]; } } catch (x) {}
+  G.en = { p: en.length > 1 ? en : [], f: [] };
+  // one continuous longitude run from departure to landing (Pacific trips stay on one side of 180°)
+  let ref = from ? from[1] : 0; RQ_K.forEach(k => { const g = G[k]; const un = c => { let lo = c[1]; while (lo - ref > 180) lo -= 360; while (ref - lo > 180) lo += 360; return [c[0], lo]; };
+    g.p = g.p.map(c => { const u = un(c); ref = u[1]; return u; }); g.f = g.f.map(([n, c]) => [n, un(c)]); });
+  const w = c => { if (!c) return null; let lo = c[1]; const r0 = G.drw.p[0] ? G.drw.p[0][1] : G.sid.p[0] ? G.sid.p[0][1] : lo; while (lo - r0 > 180) lo -= 360; while (r0 - lo > 180) lo += 360; return [c[0], lo]; };
+  G.dep = w(from); { let lo = to ? to[1] : 0; const all = RQ_K.flatMap(k => G[k].p), r1 = all.length ? all[all.length - 1][1] : lo; while (lo - r1 > 180) lo -= 360; while (r1 - lo > 180) lo += 360; G.arr = to ? [to[0], lo] : null; }
+  return G; }
+function rmBox() { if (RM.box) return RM.box; const b = document.createElement("div"); b.className = "rrmw";
+  b.innerHTML = `<div class="rrm" role="img" aria-label="Map of your route"></div><div class="rrmcap" aria-live="polite"></div><div class="rrmbt"><span class="rrmnf">Not for navigation</span><span class="rrmbs"><button type="button" class="rrmp" data-rrmall hidden>Whole route</button><button type="button" class="rrmp" data-rrmopen>Route Map ›</button></span></div>`;
+  RM.box = b; return b; }
+const rmSelOf = e => rmNar(e) ? (RM.sel || null) : (RQ_K.includes(RP.open) ? RP.open : null);
+function rmSync(e, R, info) { const slot = e.querySelector(".rrmslot"); if (!slot) return; slot.replaceWith(rmBox()); RM.e = e; RM.R = R; RM.info = info;
+  if (!e._rmw) { e._rmw = 1; rmWire(e); } const nar = rmNar(e); e._rmn = nar;
+  const pgs = e.querySelectorAll(".rrpg"); pgs.forEach((p, i) => { if (nar && i !== RM.pg) p.setAttribute("inert", ""); else p.removeAttribute("inert"); });
+  if (nar && RM.pg === 1) { const g = e.querySelector(".rrg"); if (g && pgs[1]) g.style.height = pgs[1].offsetHeight + "px"; }
+  if (!window.L) { needL().then(() => { if (RM.R === R) rmDraw(); }).catch(() => e.classList.add("rrnomap")); return; } rmDraw(); }
+function rmDraw() { const e = RM.e, R = RM.R; if (!e || !R || !RM.box.isConnected) return; const el = RM.box.querySelector(".rrm"), nar = rmNar(e);
+  // A: same height as the step rows on iPad/desktop (not the opened details); a fixed 340 px on the iPhone map page
+  let h = 340; if (!nar) { let s = 0; e.querySelectorAll(".rrpg0 .rrs").forEach(b => s += b.offsetHeight + 2); h = Math.max(300, Math.min(520, s + 24)); } RM.box.style.setProperty("--rrmh", h + "px");
+  if (!RM.map) { RM.map = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false, preferCanvas: false, fadeAnimation: false, zoomSnap: .25, worldCopyJump: false });
+    const [, u, op] = BASES[PREF.base] || BASES.light; L.tileLayer(u, { ...op, keepBuffer: 2 }).addTo(RM.map); RM.lyr = L.layerGroup().addTo(RM.map); RM.map.setView([39, -98], 3); RM.map._snapHint = 1; /* airports still open the quick look; no hint pill on this small map */
+    RM.map.on("moveend zoomend", rmDeclutter); let lw = 0, lh = 0; new ResizeObserver(() => { if (!el.isConnected || !el.offsetWidth) return; if (Math.abs(el.offsetWidth - lw) < 2 && Math.abs(el.offsetHeight - lh) < 2) return; lw = el.offsetWidth; lh = el.offsetHeight; RM.map.invalidateSize({ pan: false }); rmFit(false); }).observe(el); }
+  else RM.map.invalidateSize({ pan: false });
+  const gk = JSON.stringify([rpSel(), R.dl, R.al, RT && Math.round(RT.dist || 0), TR.rs || ""]); if (gk !== RM.gk) { RM.gk = gk; try { RM.geo = rmGeo(R); } catch (x) { RM.geo = null; } }
+  if (!RM.geo) { e.classList.add("rrnomap"); return; } e.classList.remove("rrnomap");
+  const sel = rmSelOf(e), I = RM.info || {}, vk = JSON.stringify([gk, sel, I.lv, I.n]); if (vk !== RM.vk) { RM.vk = vk; rmLayers(sel); }
+  const fk = gk + "|" + sel; if (fk !== RM.fk) { const geoCh = RM.fk == null || RM.fk.split("|")[0] !== gk; RM.fk = fk; rmFit(!geoCh); }
+  const cap = RM.box.querySelector(".rrmcap"), html = sel ? (I.cap && I.cap[sel]) || "" : `${esc(icaoOfA(R.DA0))} → ${esc(icaoOfA(R.AA))} <span>· whole route${RT && RT.dist ? " · " + fmt(Math.round(RT.dist)) + " NM" : ""}</span>`;
+  if (cap.dataset.h !== html) { const first = !cap.dataset.h; cap.dataset.h = html; if (first || rmRm()) cap.innerHTML = html; else { cap.style.opacity = "0"; clearTimeout(cap._t); cap._t = setTimeout(() => { cap.innerHTML = cap.dataset.h; cap.style.opacity = ""; }, 160); } }
+  const wb = RM.box.querySelector("[data-rrmall]"); if (wb) wb.hidden = !sel; }
+function rmLayers(sel) { const G = RM.geo, I = RM.info || {}, lv = I.lv || {}, n = I.n || {}, R = RM.R; RM.lyr.clearLayers(); RM.fxm = [];
+  RQ_K.forEach(k => { const g = G[k]; if (g.p.length < 2) return; const rw = k === "drw" || k === "arw", on = !sel || sel === k, col = rw ? "#3d4b59" : rmCol(lv[k]), wt = rw ? 6 : sel === k ? 5 : 3.5;
+    if (sel === k && !rw) L.polyline(g.p, { color: "#fff", weight: wt + 4, opacity: .95, interactive: false, lineJoin: "round" }).addTo(RM.lyr);
+    L.polyline(g.p, { color: col, weight: wt, opacity: on ? 1 : .3, lineCap: rw ? "butt" : "round", lineJoin: "round", dashArray: k === "ap" ? "7 6" : null, interactive: false }).addTo(RM.lyr);
+    if (!rw) L.polyline(g.p, { color: "#000", weight: 16, opacity: 0 }).on("click", () => rmPick(k)).addTo(RM.lyr); });
+  if (sel) { const g = G[sel]; g.f.forEach(([nm, c]) => { const m = L.marker(c, { icon: L.divIcon({ className: "rrmfx", html: `<i style="border-color:${rmCol(lv[sel])}"></i><b>${esc(nm)}</b>`, iconSize: [8, 8], iconAnchor: [4, 4] }), interactive: false, keyboard: false }).addTo(RM.lyr); RM.fxm.push(m); });
+    if (sel === "drw" || sel === "sid") { const p = G.drw.p; if (p.length) L.marker(p[0], { icon: L.divIcon({ className: "rrmrw", html: `<b>RWY ${esc(R.drw)}</b>`, iconSize: [0, 0] }), interactive: false, keyboard: false }).addTo(RM.lyr); if (p.length) RM.fxm.unshift(RM.lyr.getLayers().pop()); }
+    if (sel === "arw" || sel === "ap") { const p = G.arw.p; if (p.length) L.marker(p[0], { icon: L.divIcon({ className: "rrmrw", html: `<b>RWY ${esc(R.arw)}</b>`, iconSize: [0, 0] }), interactive: false, keyboard: false }).addTo(RM.lyr); if (p.length) RM.fxm.unshift(RM.lyr.getLayers().pop()); } }
+  const hideD = sel === "drw" || (sel === "sid" && G.drw.p.length), hideA = (sel === "arw" || sel === "ap") && G.arw.p.length;
+  [[G.dep, R.DA0, hideD], [G.arr, R.AA, hideA]].forEach(([c, A, hd]) => { if (!c || hd) return; L.circleMarker(c, { radius: 5.5, color: "#fff", weight: 2, fillColor: "#14324f", fillOpacity: 1 }).bindTooltip(esc(icaoOfA(A)), { permanent: true, direction: "right", offset: [6, 0], className: "lfl-lbl" }).addTo(RM.lyr); });
+  // NOTAM count badges on the parts that have them; tap = that step's NOTAMs
+  RQ_K.forEach(k => { const c = n[k], g = G[k]; if (!c || (lv[k] !== "a" && lv[k] !== "r") || (sel && sel !== k)) return; const pts = g.p.length ? g.p : k === "drw" ? [G.dep] : k === "arw" ? [G.arr] : []; let p = pts[0]; if (pts.length > 1) { let tot = 0; const d = []; for (let i = 1; i < pts.length; i++) { const x = Math.sqrt(rmD2(pts[i - 1], pts[i])); d.push(x); tot += x; } let h = tot / 2; for (let i = 0; i < d.length; i++) { if (h <= d[i]) { const f = d[i] ? h / d[i] : 0; p = [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; break; } h -= d[i]; } } if (!p) return;
+    L.marker(p, { icon: L.divIcon({ className: "rrmb", html: `<span class="${lv[k]}">${c}</span>`, iconSize: [22, 22], iconAnchor: [11, 26] }), keyboard: false, title: `${c} NOTAM${c > 1 ? "s" : ""}` }).on("click", () => rmBadge(k)).addTo(RM.lyr); }); }
+function rmBounds(sel) { const G = RM.geo, P = sel ? [...G[sel].p] : RQ_K.flatMap(k => G[k].p); if (sel === "sid" || sel === "drw") P.push(...G.drw.p, ...(G.drw.p.length ? [] : [G.dep])); if (sel === "ap" || sel === "arw") P.push(...G.arw.p, ...(G.arw.p.length ? [] : [G.arr]));
+  if (!sel) P.push(G.dep, G.arr); const Q = P.filter(Boolean); if (!Q.length) return null; let b = L.latLngBounds(Q); if (sel === "drw" || sel === "arw" || Q.length < 2) b = b.pad(Q.length < 2 ? 0 : .9).extend(L.latLng(Q[0]).toBounds(2600)); return b; }
+function rmFit(anim) { const m = RM.map; if (!m || !RM.geo) return; const sel = rmSelOf(RM.e), b = rmBounds(sel); if (!b) return; const o = { paddingTopLeft: [30, 48], paddingBottomRight: [sel ? 40 : 62, 46], maxZoom: sel === "drw" || sel === "arw" ? 14 : 12 };
+  if (anim && !rmRm() && m._loaded) m.flyToBounds(b, { ...o, duration: .6, easeLinearity: .3 }); else m.fitBounds(b, { ...o, animate: false }); }
+function rmDeclutter() { const m = RM.map; if (!m) return; const kept = []; RM.fxm.forEach(mk => { const el = mk.getElement && mk.getElement(); if (!el) return; const p = m.latLngToContainerPoint(mk.getLatLng()), sz = m.getSize();
+  const ok = p.x > -10 && p.y > -10 && p.x < sz.x + 10 && p.y < sz.y + 10 && !kept.some(q => Math.abs(q.x - p.x) < 46 && Math.abs(q.y - p.y) < 15); if (ok) kept.push(p); el.classList.toggle("nolb", !ok); }); }
+function rmPage(e, p, anim) { RM.pg = p; const g = e.querySelector(".rrg"), t = e.querySelector(".rrtrk"); if (!g || !t) return; const pgs = t.querySelectorAll(".rrpg"), nar = rmNar(e);
+  e.querySelectorAll("[data-rrpg]").forEach(b => { const on = +b.dataset.rrpg === p; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+  pgs.forEach((x, i) => { if (nar && i !== p) x.setAttribute("inert", ""); else x.removeAttribute("inert"); });
+  t.style.setProperty("--rrpg", p); if (!nar) return; const h0 = g.offsetHeight, h1 = pgs[p] ? pgs[p].offsetHeight : h0;
+  if (anim === false || rmRm()) { g.style.height = p ? h1 + "px" : ""; return; } g.style.height = h0 + "px"; g.getBoundingClientRect(); g.style.height = h1 + "px"; clearTimeout(g._t); g._t = setTimeout(() => { if (RM.pg === 0) g.style.height = ""; }, 420);
+  if (p === 1 && RM.map) setTimeout(() => RM.map.invalidateSize({ pan: false }), 60); }
+function rmPick(k) { const e = RM.e; if (!e) return; if (rmNar(e)) { RM.sel = RM.sel === k ? null : k; rmChips(e); rmDraw(); } else rqTap(e, k); }
+function rmBadge(k) { const e = RM.e; if (!e) return; if (rmNar(e)) { RM.sel = k; rmPage(e, 0); if (RP.open !== k) setTimeout(() => rqTap(e, k), 200); } else if (RP.open !== k) rqTap(e, k); }
+function rmChips(e) { e.querySelectorAll("[data-rrmk]").forEach(b => { const on = b.dataset.rrmk === RM.sel; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); if (on && b.parentNode.scrollWidth > b.parentNode.clientWidth) { const P = b.parentNode, l = b.offsetLeft - (P.clientWidth - b.offsetWidth) / 2; P.scrollTo({ left: Math.max(0, l), behavior: rmRm() ? "auto" : "smooth" }); } }); }
+function rmClick(e, ev) { if (e._rmsw && Date.now() - e._rmsw < 400 && ev.target.closest(".rrg")) { ev.preventDefault(); ev.stopPropagation(); return true; }
+  const pg = ev.target.closest("[data-rrpg]"); if (pg) { rmPage(e, +pg.dataset.rrpg); return true; }
+  const pin = ev.target.closest("[data-rrpin]"); if (pin) { RM.sel = pin.dataset.rrpin; rmChips(e); rmPage(e, 1); rmDraw(); return true; }
+  const mk = ev.target.closest("[data-rrmk]"); if (mk) { rmPick(mk.dataset.rrmk); return true; }
+  if (ev.target.closest("[data-rrmall]")) { if (rmNar(e)) { RM.sel = null; rmChips(e); rmDraw(); } else if (RP.open) rqTap(e, RP.open); return true; }
+  if (ev.target.closest("[data-rrmopen]")) { if (typeof toggleCheck === "function") toggleCheck("rmap"); return true; }
+  return false; }
+// S1 swipe (iPhone): own pointer handling like the Route NOTAMs panel (#ncdet v2), touch/pen only, 10 px lock at 1.4:1, rubber band at the ends
+function rmWire(e) { let x0 = null, y0 = 0, dx = 0, lock = 0, id = null, t = null, W = 0;
+  e.addEventListener("pointerdown", ev => { if (ev.pointerType === "mouse" || !rmNar(e) || !ev.isPrimary) return; const g = ev.target.closest(".rrg"); if (!g || ev.target.closest("textarea,input,select,.rqdet,.rrmks")) return;
+    t = g.querySelector(".rrtrk"); W = g.clientWidth; x0 = ev.clientX; y0 = ev.clientY; dx = 0; lock = 0; id = ev.pointerId; });
+  e.addEventListener("pointermove", ev => { if (x0 == null || ev.pointerId !== id) return; const ddx = ev.clientX - x0, ddy = ev.clientY - y0;
+    if (!lock) { if (Math.abs(ddx) > 10 && Math.abs(ddx) > 1.4 * Math.abs(ddy)) { lock = 1; try { ev.target.setPointerCapture(id); } catch (x) {} t.classList.add("drag"); } else if (Math.abs(ddy) > 10) { x0 = null; return; } else return; }
+    dx = ddx; const p = RM.pg, edge = (p === 0 && dx > 0) || (p === 1 && dx < 0); t.style.transform = `translateX(${-p * W + (edge ? dx * .3 : dx)}px)`; });
+  const end = () => { if (x0 == null) return; x0 = null; if (!lock) return; e._rmsw = Date.now(); t.classList.remove("drag"); t.style.transform = ""; let p = RM.pg; if (dx < -W * .18) p = 1; else if (dx > W * .18) p = 0; rmPage(e, p); };
+  e.addEventListener("pointerup", end); e.addEventListener("pointercancel", end);
+  new ResizeObserver(() => { const n = rmNar(e); if (n !== e._rmn && RP.cur) { e._rmn = n; if (!n) { const g = e.querySelector(".rrg"); if (g) g.style.height = ""; } rqRender(e, RP.cur); } }).observe(e); }
 function rqRender(e, R) { { const a = document.activeElement; if (RP.paste && a && a.id === "rrpin" && e.contains(a)) { e._pp = 1; return; } } e._pp = 0; try { rlDraw(R); } catch (x) {} const O = TR.rp || {}, NB = RP.nb, op = (v, l, cur, dis) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}${dis ? " disabled" : ""}>${esc(l)}</option>`;
   const src = { drw: R.drwSrc, sid: O.sid != null || R.sidRs ? "you" : "d", en: TR.rs ? "you" : "d", star: O.star != null || R.starRs ? "you" : "d", ap: R.apSrc, arw: R.arwSrc };
   const apN = R.ap ? ((R.aps.find(a => a.id === R.ap) || {}).n || R.ap).replace(/ RWY /, " ") : "Visual / none";
@@ -14820,11 +14963,12 @@ function rqRender(e, R) { { const a = document.activeElement; if (RP.paste && a 
   const rrPaste = () => { const has = !!String(TR.rs || "").trim(), tx = RP.ptx != null ? RP.ptx : TR.rs || "";
     if (!RP.paste) return "";
     return `<div class="rrpx${RP.pIn ? " shut" : ""}"><div class="rrpi"><div class="rrpc2"><textarea id="rrpin" rows="3" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="characters" placeholder="Paste the route or the whole flight plan from ARINCDirect, ForeFlight or any planner">${esc(tx)}</textarea><div class="rrpv" id="rrpv">${rrPrev(tx)}</div><div class="rrpbt"><span class="rrpsrc">ARINCDirect · ForeFlight · ICAO plan · typed</span></div><div class="rrpbt"><button type="button" class="rrpu" data-rrp="use"${rsNorm(tx, RT && RT.dep, RT && RT.dest) || rrEtpN(tx) ? "" : " disabled"}>Use route</button><button type="button" data-rrp="cancel">Cancel</button></div></div></div></div>`; };
-  const step = kk => `<button type="button" class="rrs ${lvOf(kk)} s${src[kk] === "atis" ? "a" : src[kk] === "you" ? "u" : "d"}${RP.open === kk ? " on" : ""}" data-rpbx="${kk}" aria-expanded="${RP.open === kk}"><span class="rrd" aria-hidden="true"></span><span class="rrt"><span class="rrk">${esc(rLab[kk])}</span>${(kk === "drw" || kk === "arw") && fT(kk) ? `<span class="rrv"><b>${esc(rVal[kk])}</b>${fT(kk)}</span>` : `<b>${esc(rVal[kk])}</b>`}${rSub(kk)}</span><span class="rrst">${esc(rSt(kk))}</span></button>${RP.open === kk ? detOf(kk) : ""}`;
-  const tile = `<div class="rrb"><div class="rrh"><b>Your route</b>${nTot ? `<span class="rqnb ${worst}">${nTot} NOTAM${nTot > 1 ? "s" : ""}</span>` : ""}</div>${rrPaste()}<div class="rrl">${RQ_K.map(step).join("")}</div><div class="rrhint">Tap a step to see or change it</div></div>`;
+  const step = kk => `<button type="button" class="rrs ${lvOf(kk)} s${src[kk] === "atis" ? "a" : src[kk] === "you" ? "u" : "d"}${RP.open === kk ? " on" : ""}" data-rpbx="${kk}" aria-expanded="${RP.open === kk}"><span class="rrd" aria-hidden="true"></span><span class="rrt"><span class="rrk">${esc(rLab[kk])}</span>${(kk === "drw" || kk === "arw") && fT(kk) ? `<span class="rrv"><b>${esc(rVal[kk])}</b>${fT(kk)}</span>` : `<b>${esc(rVal[kk])}</b>`}${rSub(kk)}</span><span class="rrst">${esc(rSt(kk))}</span><span class="rrpin" data-rrpin="${kk}" role="button" aria-label="Show on the map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg></span></button>${RP.open === kk ? detOf(kk) : ""}`;
+  const tile = `<div class="rrb"><div class="rrh"><b>Your route</b>${nTot ? `<span class="rqnb ${worst}">${nTot} NOTAM${nTot > 1 ? "s" : ""}</span>` : ""}</div>${rrPaste()}<div class="rrtabs" role="tablist"><button type="button" role="tab" data-rrpg="0" class="${RM.pg ? "" : "on"}" aria-selected="${!RM.pg}">Steps</button><button type="button" role="tab" data-rrpg="1" class="${RM.pg ? "on" : ""}" aria-selected="${!!RM.pg}">Map</button></div><div class="rrg"><div class="rrtrk" style="--rrpg:${RM.pg}"><div class="rrpg rrpg0"><div class="rrl">${RQ_K.map(step).join("")}</div><div class="rrhint">Tap a step to see or change it<span class="rrhw">. The map moves to it.</span><span class="rrhn">. Swipe, or tap a pin, for the map.</span></div></div><div class="rrpg rrpgm"><div class="rrmks">${RQ_K.map(k => `<button type="button" class="rrmk ${lvOf(k)}${RM.sel === k ? " on" : ""}" data-rrmk="${k}" aria-pressed="${RM.sel === k}"><i></i>${esc({ drw: "RWY " + R.drw, sid: "SID", en: "Enroute", star: "STAR", ap: "Approach", arw: "RWY " + R.arw }[k])}</button>`).join("")}</div><div class="rrmslot"></div></div></div></div><div class="rrdots"><button type="button" data-rrpg="0" class="${RM.pg ? "" : "on"}" aria-label="Steps"></button><button type="button" data-rrpg="1" class="${RM.pg ? "on" : ""}" aria-label="Map"></button></div></div>`;
   const over = Object.keys(O).some(x => x !== "key");
   e.innerHTML = tile + `<div class="rqft"><span class="rqlg"><span class="rqlk"><i class="g"></i>clear</span> <span class="rqlk"><i class="a"></i>check</span> <span class="rqlk"><i class="r"></i>stop</span>${NB && NB.rest ? ` <span>· ${NB.rest} other NOTAM${NB.rest > 1 ? "s" : ""} didn't match a pick</span>` : ""}</span><span class="rpbt"><button type="button" data-rpa="why"${RP.why ? ' class="on"' : ""}>Why these?</button>${over ? `<button type="button" data-rpa="auto">Auto</button>` : ""}<button type="button" data-rpa="nc">Route NOTAMs ›</button></span></div>`
-    + (RP.why ? `<div class="rpwhy">${[["drw", "Departure runway"], ["sid", "SID"], ["star", "STAR"], ["ap", "Approach"], ["arw", "Landing runway"]].map(([k, l]) => `<div><b>${l}:</b> ${esc(R.why[k] || "")}</div>`).join("")}<div class="meta">Solid underline: from the D-ATIS. Dashed: worked out from the wind and the route. Navy: your pick. Box color = worst NOTAM for that pick at your trip time. Equipment from your airplane profile. Your clearance governs.</div></div>` : ""); }
+    + (RP.why ? `<div class="rpwhy">${[["drw", "Departure runway"], ["sid", "SID"], ["star", "STAR"], ["ap", "Approach"], ["arw", "Landing runway"]].map(([k, l]) => `<div><b>${l}:</b> ${esc(R.why[k] || "")}</div>`).join("")}<div class="meta">Solid underline: from the D-ATIS. Dashed: worked out from the wind and the route. Navy: your pick. Box color = worst NOTAM for that pick at your trip time. Equipment from your airplane profile. Your clearance governs.</div></div>` : "");
+  try { const cap = {}, lv = {}, n = {}; RQ_K.forEach(k => { lv[k] = lvOf(k); n[k] = (NB && NB[k] && NB[k].n) || 0; cap[k] = `${esc(rVal[k])} <span>· ${k === "drw" ? esc(icaoOfA(R.DA0)) + " · " : k === "arw" ? esc(icaoOfA(R.AA)) + " · " : ""}${esc(rSt(k))}</span>`; }); rmSync(e, R, { cap, lv, n }); } catch (x) {} }
 window.rpDraw = rpDraw;
 // ---- L1 likely route (Steven, 2026-12-11): FAA preferred route (or CDR) + the SID/STAR for the flow, checked against flights actually flown (OpenSky, via the Worker) ----
 const LR = { pr: {}, fl: {}, cur: null, key: "", alt: false };
