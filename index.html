@@ -12449,23 +12449,27 @@ const dfTwr = A => /ATCT/.test(A.tw || "") && !/NON/.test(A.tw || "");
 const dfCus = (A, lid) => { if (A.cu === "Y" || A.lr === "Y") return true; try { return !!((X(lid).b || {}).uf); } catch (e) { return false; } };
 async function dfData(p, t) { await needX(); try { await needM(); } catch (e) {} const lim = dfLim(), R = Math.min(220, lim / 3600 * 62 + 10), minRw = +PREF.minRw || 6000;
   const fit = [...around(p.c, R, minRw), ...worldAround(p.c, R, minRw)].sort((a, b) => a.d - b.d).slice(0, 36);
-  // nearby fields that don't suit the jet, with the reason (only those closer than the nearest that does)
-  const near0 = fit.length ? fit[0].d : R, bad = [];
+  // nearby fields that don't suit the jet, with the reason (within 30 NM, or closer than the nearest that does; Steven asked why KVGT wasn't listed)
+  const near0 = Math.min(R, Math.max(30, fit.length ? fit[0].d : 0)), bad = [];
   for (const [lid, A] of Object.entries(D.apts)) { const c = aptLL(A); if (!c || Math.abs(c[0] - p.c[0]) > 2) continue; const d = nmTo(p.c, c); if (d >= near0 || d > R) continue;
     const len = Math.max(0, ...(A.r || []).map(r => r[1] || 0)); if (len < 3000 || (A.u === "PR" && !MIL_RE.test(A.n || "") && len < minRw)) continue; if (fit.some(a => a.lid === lid)) continue;
     const why = A.u === "PR" ? privWhy(A) : len < minRw ? `runway ${fmt(len)} ft, under your ${fmt(minRw)} ft` : !(X(lid).iap || []).length ? "no instrument approach" : "runway strength under your landing weight";
     bad.push({ id: icaoOfA(A), n: A.n, d, c, why }); }
   bad.sort((a, b) => a.d - b.d);
   const ids = fit.map(a => a.id); let T = {}; if (hasHelper()) T = await tafsFor(ids); else { const n = fit.slice(0, 8), r = await Promise.all(n.map(a => tafOne({ id: a.id, A: a.A }).catch(() => null))); n.forEach((a, i) => { if (r[i]) T[a.id] = r[i]; }); }
-  const lv = +t + uaBuf() * 6e4, dv = await uaDrive(p.c, fit, lv), db = bad.length ? await uaDrive(p.c, bad.slice(0, 4), lv) : null;
+  const lv = +t + uaBuf() * 6e4, dv = await uaDrive(p.c, fit, lv), db = bad.length ? await uaDrive(p.c, bad.slice(0, 8), lv) : null;
   const L = fit.map(a => { const A = a.A, lid = a.lid; let lm = null; try { lm = !a.world && window.G5M ? landMins(lid) : null; } catch (e) {}
     const m = a.world ? { unk: 1 } : lm ? { ceil: lm.ceil, vis: lm.vis } : { unk: 1 }, w = tafAt(T[a.id], t), ok = meets(w, m), wok = meets(w, m, true), v = dv && dv[a.id];
     const lf = a.world ? null : lfInfo(lid);
     return { ...a, lm, w, ok, wok, v, jet: a.world ? null : dfJet(A), twr: a.world ? null : dfTwr(A), cus: a.world ? null : dfCus(A, lid), fee: !!(lf && lf.y), ils: lm ? lm.hat <= 250 : null, ppr: null }; });
-  return { p, t, L, bad: bad.slice(0, 4).map(b => ({ ...b, v: db && db[b.id] })), drive: !!dv, far: tafFar(t), lim }; }
+  return { p, t, L, bad: bad.slice(0, 8).map(b => ({ ...b, v: db && db[b.id] })), drive: !!dv, far: tafFar(t), lim }; }
 const dfWx = a => a.w && !a.w.out && a.ok != null ? (a.ok ? (a.wok ? 0 : .8) : 3) : 1;
 const dfPen = a => (a.twr === false ? .25 : 0) + (a.ils === false ? .25 : !a.lm ? .15 : 0) + (a.jet === false ? .5 : 0) + (a.fee ? .1 : 0) + (a.ppr ? .3 : 0);
 const dfDrv = a => a.v ? a.v.s / 3600 : a.d / 45;
+// why a field that suits the jet still isn't in the list
+function dfOutWhy(a, F) { if (F.drive && !(a.v && a.v.s <= F.lim)) return a.v ? `${uaT(a.v.s)} drive, past your ${uaT(F.lim)} limit` : "no road route";
+  const N = { jet: "no Jet A listed", cus: "no customs", twr: "no tower", ils: "no ILS or low approach", ppr: "PPR needed", fee: "landing fee" }, M = dfMust().filter(k => k === "ppr" ? a.ppr === true : k === "fee" ? a.fee : a[k] === false);
+  return M.length ? M.map(k => N[k]).join(", ") + " (a must-have chip)" : "left out"; }
 function dfOrder(F) { const s = dfSort(), M = dfMust(), lim = F.lim;
   const L = F.L.filter(a => (!F.drive || (a.v && a.v.s <= lim)) && M.every(k => k === "ppr" ? a.ppr !== true : k === "fee" ? !a.fee : a[k] !== false));
   const f = s === "w" ? a => dfWx(a) * 10 + dfDrv(a) : s === "d" ? a => dfDrv(a) : a => dfWx(a) + dfDrv(a) + dfPen(a);
@@ -12519,8 +12523,8 @@ function dfOut(b, F) { const el = b.querySelector(".dfout"); if (!el) return; co
       <td class="dfdc">${a.v ? `<b>${uaT(a.v.s)}${uaTr(a.v) ? " drive" : ""}</b> <span class="meta">${uaTr(a.v) ? `· leaving ${uaLv(a.v)} local` : uaMi(a.v.m)}</span><div class="meta">${uaTr(a.v) ? `${uaT(a.v.s0)} no traffic · ${uaMi(a.v.m)} · ` : ""}<a href="${uaMaps(a.c, F.p.c)}" target="_blank" rel="noopener">Maps</a>${uaPass(a.c, F.p.c, F.t) ? ` · <span style="color:#8a4f0d">may cross ${esc(uaPass(a.c, F.p.c, F.t))}, closed in winter</span>` : ""}</div>${F.tr ? ttRow(F.tr[a.id]) : ""}` : `<span class="meta">${F.drive ? "no road route" : "—"}</span>`}</td>
       <td>${dfChipW(a)}${a.w && !a.w.out ? `<div class="meta">${esc(wxLine(a.w.st))}</div>` : ""}</td><td><div class="dffit">${dfFit(a)}</div></td>
       <td class="dfuc"><button type="button" class="dfuse" data-dfuse="${esc(a.id)}">Use as destination</button></td></tr>`).join("")}</tbody></table></div>` : ""}
-    ${hid > 0 ? `<p class="meta">${hid} more airport${hid > 1 ? "s" : ""} in range ${F.drive ? `${hid > 1 ? "are" : "is"} past your ${uaT(F.lim)} drive or ` : ""}${hid > 1 ? "miss" : "misses"} a must-have.</p>` : ""}
-    ${F.bad.length ? `<details class="dfbad"><summary>Closer, but ${F.bad.length > 1 ? "they don't" : "it doesn't"} suit your ${esc(M0name())} (${F.bad.length})</summary>${F.bad.map(x => `<div><b>${esc(x.id)}</b> ${esc(dfTc(x.n))}${x.v ? ` · ${uaT(x.v.s)} drive` : ""} · ${esc(x.why)}</div>`).join("")}</details>` : ""}
+    ${(() => { const H = F.L.filter(a => !L.includes(a)).sort((x, y) => x.d - y.d).map(a => ({ id: a.id, n: a.A.n, v: F.drive && !(a.v && a.v.s <= F.lim) ? null : a.v, why: dfOutWhy(a, F) })), B = F.bad.concat(H).slice(0, 14); if (!B.length) return "";
+      return `<details class="dfbad"><summary>Why aren't other airports listed? (${B.length})</summary>${B.map(x => `<div><b>${esc(x.id)}</b> ${esc(dfTc(x.n))}${x.v ? ` · ${uaT(x.v.s)} drive` : ""} · ${esc(x.why)}</div>`).join("")}<div class="meta">The shortest runway and the military setting are in Customize › Trip and planning; must-haves are the chips above.</div></details>`; })()}
     <p class="meta">${F.L.some(a => uaTr(a.v)) ? `Drive times use typical traffic for that day and time (TomTom), starting ${uaBuf()} min after landing, with the no-traffic time beside them. Wrecks, games and holidays aren't known: check Maps on the day.` : "Drive times are road times with no traffic."} Forecasts are TAFs at your arrival time, checked against each airport's lowest approach for Category ${PCAT()}.${F.drive ? "" : " Drive times need the app's helper and didn't load."}</p>`;
   el.querySelectorAll("[data-dfuse]").forEach(x => x.addEventListener("click", () => dfUse(x.dataset.dfuse, F)));
   const mb = el.querySelector(".dfmapb"), me = el.querySelector(".dfmap"); if (mb) mb.addEventListener("click", () => { DF.map = !DF.map; mb.classList.toggle("on", DF.map); mb.setAttribute("aria-pressed", DF.map); mb.textContent = "Drive map " + (DF.map ? "▴" : "▾"); me.hidden = !DF.map; if (DF.map) dfMapDraw(me, F, L); else me.innerHTML = ""; });
