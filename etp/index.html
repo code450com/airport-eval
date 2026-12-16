@@ -79,6 +79,7 @@
       <button id="tabOne" role="tab">Single point</button>
       <button id="tabMap" role="tab">Map</button>
       <button id="tabRef" role="tab">ARINC 424</button>
+      <button id="tabChk" role="tab">Position checks</button>
     </div>
   </div>
 
@@ -277,9 +278,15 @@
       <p class="note" style="margin-bottom:0">For training purposes only. Not a Gulfstream document. Sources: ARINC 424 shorthand (Code 7700), Jeppesen half-degree notice (Oct 2023), FAA SAFO 18007, ICAO NAT OPS Bulletin 2018_003.</p>
     </div>
   </section>
+  <!-- ===================== POSITION CHECKS (pcw.js, same route and log as Airport Eval) ===================== -->
+  <section id="paneChk" class="hidden">
+    <div class="card" style="padding:12px"><div id="pcw"></div></div>
+    <p class="note">The route comes from Airport Eval: open Route &gt; Fuel &amp; Altitudes &gt; Position checks there once, on the ground, with your trip entered. Checks plot this device's GPS 10 minutes after each oceanic waypoint and measure the distance off the cleared route. Cross-check only, not an approved LRNS. Not for navigation.</p>
+  </section>
 </main>
 
 <script src="etpw.js"></script>
+<script src="pcw.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -297,13 +304,14 @@ async function copyText(t, btn) {
 
 /* ---------- tabs ---------- */
 function showTab(t) {
-  [['etp','tabEtp','paneEtp'],['one','tabOne','paneOne'],['map','tabMap','paneMap'],['ref','tabRef','paneRef']].forEach(([k,tb,pn]) => {
+  [['etp','tabEtp','paneEtp'],['one','tabOne','paneOne'],['map','tabMap','paneMap'],['ref','tabRef','paneRef'],['chk','tabChk','paneChk']].forEach(([k,tb,pn]) => {
     $(tb).classList.toggle('on', k === t); $(pn).classList.toggle('hidden', k !== t); });
   store.set('tab', t);
 }
 $('tabEtp').onclick = () => showTab('etp');
 $('tabOne').onclick = () => showTab('one');
 $('tabRef').onclick = () => showTab('ref');
+$('tabChk').onclick = () => { showTab('chk'); if (window.PCW && !$('pcw').classList.contains('pcw')) PCW.mount($('pcw'), { landUrl: '../land.json' }); };
 $('tabMap').onclick = () => { showTab('map'); fitMap(); drawMap(); };
 
 /* ---------- ETP parsing ---------- */
@@ -566,6 +574,7 @@ window.__ccReady = 1;
 runOne();
 render();
 fitMap();
+if (location.hash === '#checks' || store.get('tab','etp') === 'chk') $('tabChk').click(); else
 showTab(['etp','one','ref','map'].includes(store.get('tab','etp')) ? store.get('tab','etp') : 'etp');
 if (store.get('tab','etp') === 'map') drawMap();
 }
