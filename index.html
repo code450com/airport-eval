@@ -3973,14 +3973,15 @@ function ntmParse(j) {
     return { c, raw, body, head: head.length > 140 ? head.slice(0, 137) + "…" : head, a: ps(n.effectiveStart), b: ps(n.effectiveEnd), perm: /PERM/i.test(n.effectiveEnd || ""), num: n.number || "", cx, key: String(n.id || ((n.number || "") + "|" + t.slice(0, 60))) }; })
     .filter(n => (!n.b || n.b > Date.now()) && (!n.cx || n.cx > Date.now()));
 }
-async function ntmGet(A) { if (!NTM_SRC) return null; const j = await hzJson(hzFill(NTM_SRC, A)); if (!j || j.notConfigured) return null; const N = ntmParse(j); try { rcSet(lidOfA(A), N); } catch (e) {} N.test = !!j.test; N.asOf = j.asOf ? new Date(j.asOf) : null; return N; }
+async function ntmGet(A) { if (!NTM_SRC) return null; const j = await hzJson(hzFill(NTM_SRC, A)); if (!j || j.notConfigured) return null; const N = ntmParse(j); try { rcSet(lidOfA(A), N); } catch (e) {} try { fuPut(lidOfA(A), N); } catch (e) {} N.test = !!j.test; N.asOf = j.asOf ? new Date(j.asOf) : null; return N; }
 function ntmSum(N0, A) {
   const FL = A ? ntmFilt(N0, A) : { show: N0, fold: [] }, N = FL.show; N.test = N0.test; const now = Date.now(), cnt = {}; NTK.forEach(([k]) => cnt[k] = 0); N.forEach(n => cnt[n.c]++);
   const rwSoon = N.filter(n => n.c === "rw" && (!n.a || n.a - now < 24 * 36e5)).length, warn = ["nv", "lt", "cr"].some(k => cnt[k]);
-  const c = rwSoon ? "r" : (cnt.rw || warn) ? "a" : "g";
+  let c = rwSoon ? "r" : (cnt.rw || warn) ? "a" : "g";
+  let fuH = ""; try { const lid = A && lidOfA(A); if (lid && !A.world) { const W = apnWhen(lid), J = fuJudge(lid, W.t, W.t + 2 * 36e5, N0); fuH = `<span data-fuel="${esc(lid)}" data-fut="${W.t}" data-fut1="${W.t + 2 * 36e5}" data-fum="line">${fuSpot(lid, J, "line")}</span>`; if (J.lv === "r" && c === "g") c = "a"; } } catch (e) { console.warn("fuel line", e); }
   const chipT = (N.length ? `${N.length} NOTAM${N.length > 1 ? "s" : ""}${cnt.rw ? ` · ${cnt.rw} RWY` : " · RWYs clear"}` : "No NOTAMs") + (FL.fold.length ? ` · ${FL.fold.length} filtered` : "");
   const cg = NTK.map(([k, l]) => `<div class="${cnt[k] ? (k === "rw" ? "r" : k === "ot" || k === "tw" ? "" : "a") : ""}"><b>${cnt[k]}</b><span>${l}</span></div>`).join("");
-  return { t: chipT, c, h: `<div class="sunb"><span class="chip ${c}">${esc(chipT)}</span><div class="ncg" data-antx="${esc(NTK.filter(([k]) => cnt[k]).map(([k, l]) => `${cnt[k]} ${l === "ILS / NAV" ? "ILS/nav" : l.toLowerCase()}`).join(", "))}">${cg}</div>${N.test ? `<div class="sbl" style="color:#b45309;font-weight:600">TEST DATA: from the FAA's test system, may be old or made up. Use FAA NOTAM Search.</div>` : ""}</div>` };
+  return { t: chipT, c, h: `<div class="sunb"><span class="chip ${c}">${esc(chipT)}</span>${fuH}<div class="ncg" data-antx="${esc(NTK.filter(([k]) => cnt[k]).map(([k, l]) => `${cnt[k]} ${l === "ILS / NAV" ? "ILS/nav" : l.toLowerCase()}`).join(", "))}">${cg}</div>${N.test ? `<div class="sbl" style="color:#b45309;font-weight:600">TEST DATA: from the FAA's test system, may be old or made up. Use FAA NOTAM Search.</div>` : ""}</div>` };
 }
 // ---- NOTAM Presentation Options (Steven, 2026-12-09): List (as before), Impact, Top 3, Timeline, Diagram; one at a time, choice remembered ----
 // "At a glance" (Steven 2026-12-12 picked N1): airport diagram with NOTAMs drawn in place + group chips; replaces the Diagram view (same diagram, plus chips); Table stays first
@@ -9202,10 +9203,12 @@ const box = () => document.getElementById("rtbox");
 const capNote = t => `<details class="obcv"><summary>How this is worked out</summary><ul>${t.map(x => `<li>${x}</li>`).join("")}</ul></details>`;
 const aw = `<div class="obaw"><b>Rough planning · not a flight plan or briefing.</b></div>`;
 // Tankering as a Route tile next to the Flight Planner (Steven, 2026-12-09); same calculator and saved inputs as the one at the top of the Calculator tile
-function openTank(R, b) { b.innerHTML = tankHtml(); const t = b.querySelector("#tank"); tankWire(t); t.addEventListener("input", () => setTimeout(() => { try { tankCover(R); } catch (e) {} }, 0)); }
+function openTank(R, b) { b.innerHTML = tankHtml(); fuTank(R).then(J => { if (!J || !b.isConnected || b.querySelector(".futk")) return; const x = J.L[0]; b.insertAdjacentHTML("afterbegin", `<div class="futk ${J.lv === "r" ? "r" : "a"}"><b>${esc(R.dest.id)}: ${esc(fuCap(J.s))}</b>${x ? ` · ${esc(fuWhen(x))}` : ` · ${esc(J.why || "")}`}<div class="meta">Plan to carry fuel for the next leg, or a fuel stop, whatever the price says. Confirm with the FBO.</div></div>`); }).catch(() => {}); const t = b.querySelector("#tank"); tankWire(t); t.addEventListener("input", () => setTimeout(() => { try { tankCover(R); } catch (e) {} }, 0)); }
 function tankCover(R) { let S = {}; try { S = JSON.parse(localStorage.getItem(TK_KEY) || "{}") || {}; } catch (e) {}
   const p = perf(), pd = S.pd ?? 6.25, pa = S.pa ?? 8.4, keep = Math.pow(1 - Math.min(.9, Math.max(0, (p.pen || 0) / 100)), R.ete || 0), be = pd / keep, ok = pa > be;
-  rtAns("rtk", { t: "", c: ok ? "g" : "i", h: sunb(`<span class="chip ${ok ? "g" : "i"}">${ok ? "Worth carrying" : "Not worth carrying"}</span>`, `Break-even at ${esc(R.dest.id)}: $${be.toFixed(2)}/gal`, `Your prices: $${(+pd).toFixed(2)} here, $${(+pa).toFixed(2)} there · ${durTxt(R.ete)} flight`) }); }
+  const draw = J => { if (!live(R)) return; rtAns("rtk", { t: "", c: J ? (J.lv === "r" ? "r" : "a") : ok ? "g" : "i", h: sunb(J ? `<span class="chip ${J.lv === "r" ? "r" : "a"}">Carry fuel: ${esc(J.s)} at ${esc(R.dest.id)}</span>` : `<span class="chip ${ok ? "g" : "i"}">${ok ? "Worth carrying" : "Not worth carrying"}</span>`, `Break-even at ${esc(R.dest.id)}: $${be.toFixed(2)}/gal${J ? ` · ${ok ? "worth carrying on price too" : "carry it anyway"}` : ""}`, `Your prices: $${(+pd).toFixed(2)} here, $${(+pa).toFixed(2)} there · ${durTxt(R.ete)} flight`) }); };
+  const c = FUC[R.dest.lid]; draw(c ? fuTank0(R) : null); fuTank(R).then(J => draw(J)).catch(() => {}); }
+const fuTank0 = R => { const t = +R.eta || Date.now(), J = fuJudge(R.dest.lid, t, t + 2 * 36e5); return J.lv === "r" || J.nb ? J : null; };
 async function routeOpen(k) { const R = RT, b = box(); if (!b) return;
   if (!R) { b.innerHTML = SB("n", "ENTER A DESTINATION", "Type a departure and a destination above to see the route checks."); return; }
   const OPN = { rfp: openPlan, rtk: openTank, rmap: openMap, rhz: openHz, rwd: openWind, rci: openClouds, rua: openUA, rmea: openMea, retp: openEtp, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun, rpg: openProg, rnl: openNav };
@@ -10313,8 +10316,93 @@ function bdDetail(B, R) { B.bad = bdBad(); const ck = new Set(bdLs()[bdKey(R)] |
 function bdWire(d) { const R = RA.R; if (!R) return; d.querySelectorAll("[data-bdk]").forEach(c => c.addEventListener("change", () => { const A = bdLs(), k = bdKey(R), s = new Set(A[k] || []); c.checked ? s.add(c.dataset.bdk) : s.delete(c.dataset.bdk); A[k] = [...s]; try { localStorage.setItem("bdChk", JSON.stringify(A)); } catch (e) {}
   const i = RA.L.findIndex(x => /^BORDER/.test(x.t)); if (i >= 0 && RA.BD) { const r = bdRow(RA.BD, R); RA.L[i].t = r.t; RA.L[i].lv = r.lv; const keep = RA.open; raDraw(); RA.open = keep; } })); }
 
+// ---- Fuel outages (Steven 2026-12-16 "Build it"): fuel NOTAMs (AD AP JET A FUEL NOT AVBL, SELF SERVE / MOBILE / SINGLE POINT / FBO / PPR / LTD,
+// DLY and weekday schedules) read into one FUEL flag per airport, checked at your times, with NASR's listed fuel types as the baseline (no Jet A listed).
+// Shows in: NOTAM cover line, Airport Analysis "Fuel and services", Snapshot verdict + map cards, Route Alerts FUEL row (dep/dest/alternates),
+// Tankering tile/cover, Watch List FUEL trigger (worker.js wlxFuel has the same reader). Helper for other features:
+//   window.fuelAt(lid, t) -> Promise<{ lv: "r"|"a"|"i"|"g"|"n", s, why, L, base, jet }>; window.fuelAtSync(lid, t) (cached NOTAMs only, or null).
+const FUC = {}; // lid -> { t, N }
+const FU_DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+// NASR fuel codes: A, A+, A++, A1, A1+, J5/J8 (JP-5/JP-8), B = jet fuel; 100LL, 100, UL94, MOGAS = avgas
+const fuJetN = A => /(^|,)\s*(A1?\+{0,2}|J\d*|JP\d*|B\+?)\s*(,|$)/.test(String((A && A.f) || ""));
+const fuAvN = A => /(^|,)\s*(100LL|100|UL9\d|80|MOGAS)\s*(,|$)/.test(String((A && A.f) || ""));
+const fuPiston = () => PREF.kind === "pi";
+const fuDT = t => { const d = new Date(t); return `${d.toLocaleString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })} ${hhmmZ(t)}`; };
+// schedule at the end of the text: "DLY 2359-1200", "TUE FRI SAT SUN MON 2101-1159", "MON-FRI 1200-2200" (UTC)
+function fuSch(t) { const m = t.match(/\b((?:DLY|DAILY)|(?:(?:MON|TUE|WED|THU|FRI|SAT|SUN)(?:\s*-\s*|\s+|,\s*)?)+)\s*(\d{4})\s*-\s*(\d{4})\b/); if (!m) return null;
+  let days; if (/DLY|DAILY/.test(m[1])) days = [0, 1, 2, 3, 4, 5, 6]; else { days = []; const tk = m[1].trim().split(/\s*,\s*|\s+/).filter(Boolean);
+    tk.forEach(x => { const r = x.split(/\s*-\s*/); if (r.length === 2 && FU_DAYS.includes(r[0]) && FU_DAYS.includes(r[1])) { let i = FU_DAYS.indexOf(r[0]); const j = FU_DAYS.indexOf(r[1]); for (let k = 0; k < 7; k++) { days.push(i); if (i === j) break; i = (i + 1) % 7; } } else if (FU_DAYS.includes(x)) days.push(FU_DAYS.indexOf(x)); }); }
+  const mn = s => +s.slice(0, 2) * 60 + +s.slice(2); return days.length ? { days, a: mn(m[2]), b: mn(m[3]), tx: m[0] } : null; }
+function fuSchOn(S, t) { if (!S) return true; const day = Math.floor(t / 864e5) * 864e5, dur = ((S.b - S.a + 1440) % 1440) || 1440;
+  for (const d of [day, day - 864e5]) { const st = d + S.a * 6e4; if (S.days.includes(new Date(d).getUTCDay()) && t >= st && t < st + dur * 6e4) return true; } return false; }
+// one NOTAM -> fuel item, or null. ty: jet | av | all
+function fuParse(n) { const t = String(n.body || n.raw || n.text || "").toUpperCase().replace(/\s+/g, " ").trim();
+  if (!/\bFUEL(?:ING)?\b|\bJET A1?\b/.test(t)) return null;
+  if (/^(?:!\S+ \S+ \S+ )?(RWY|TWY|APRON|OBST|STAR|SID|ODP|IAP|NAV|COM|CHART|DATA|AIRSPACE)\b/.test(t) || /\bFICON\b/.test(t)) return null;
+  if (!/\bNOT (?:AVBL|ABVL|AVAILABLE)\b|\bUNAVBL\b|\bU\/S\b|\bOTS\b|\bUNSERVICEABLE\b|\bINOP\b|\bLTD\b|\bLIMITED\b|\bRESTRICTED\b|\bRSTD\b/.test(t)) return null;
+  if (/\bFOR (?:HEL|HELICOPTERS?|ROTORCRAFT)\b/.test(t)) return null; // only for helicopters
+  const jet = /\bJET\b|\bJP-?\d\b|\bA1\b|\bTURBINE FUEL\b/.test(t), av = /\b100LL\b|\b1000LL\b|\bAVGAS\b|\bUL9\d\b|\bMOGAS\b|\b100\b/.test(t), ty = jet && av ? "all" : jet ? "jet" : av ? "av" : "all";
+  const S = fuSch(t), ph = (t.match(/\b\d{3}-\d{3}-\d{4}\b/) || [])[0] || "", fbo = (t.match(/^(?:AD AP |AD )?(.+?) (?:FIXED BASE OPR|FBO)\b/) || [])[1] || "";
+  const nm = ty === "av" ? "100LL" : ty === "jet" ? "Jet A" : "Fuel", nmL = ty === "all" ? "fuel" : nm, out = (lv, s, what) => ({ lv, s, what, ty, sch: S, ph, a: n.a ? +n.a : null, b: n.b ? +n.b : null, perm: !!n.perm, num: n.num || "", raw: (n.raw || t).replace(/\s+/g, " ").trim(), key: n.key || t });
+  const ppr = /\bPPR\b|\bPRIOR PERMISSION\b|\bWITH (?:\d+ ?HR )?PN\b|\bPN REQ/.test(t), q = (t.match(/\b(\d{2,5})\s*(?:US)?\s*(?:GAL|USG|GALLONS)\b/) || [])[1];
+  if (/\bNON[- ]?SKED\b|\bNON[- ]?SCHEDULED\b/.test(t)) return out("r", `no ${nmL} for non-scheduled flights`, `${nm} not available to non-scheduled aircraft${/EMERG/.test(t) ? " except in an emergency" : ""}`);
+  if (/\bWITH PRIST\b|\bPRIST\b|\bFSII\b|ANTI-?ICE ADDITIVE/.test(t)) return out("i", `no ${nmL} with Prist`, `${nm} with anti-ice additive (Prist) not available; plain ${nmL} may still be`);
+  if (/\bSINGLE POINT\b/.test(t)) return out("a", "no single-point fueling", "Single-point (pressure) fueling not available: over-wing only, or no fuel for airplanes that need single-point");
+  if (/\bSELF[- ]?SERVE?\b|\bSFSV\b|\bSELF[- ]?SERVICE\b/.test(t)) return out("i", `self-serve ${nmL} out`, `Self-serve ${nmL} not available; full service (truck or FBO) may still be`);
+  if (/\bFULL[- ]?SERVE?\b|\bFULL[- ]?SERVICE\b/.test(t)) return out("a", `${nmL} self-serve only`, `Full-service ${nmL} (truck/FBO) not available; self-serve only`);
+  if (/\bMOBILE\b|\bTRUCKS?\b|\bREFUELER\b/.test(t)) return out("a", `${nmL} truck out`, `Mobile ${nmL} (fuel truck) not available${ty === "jet" || ty === "all" ? "; most airports fuel jets from a truck" : ""}`);
+  if (fbo) return out("a", `${nmL} out at ${fbo.replace(/\b\w+/g, w => w[0] + w.slice(1).toLowerCase()).slice(0, 24)}`, `${nm} not available at one FBO (${fbo}); another FBO may have it`);
+  if (/\bFAA RAMP\b|\bRAMP\b/.test(t)) return out("a", `${nmL} out at one ramp`, `${nm} not available at one ramp`);
+  if (/\bLTD\b|\bLIMITED\b|\bRESTRICTED\b|\bRSTD\b/.test(t)) return out("a", `${nmL} limited${q ? ` (max ${fmt(+q)} gal)` : ""}`, `${nm} limited${q ? ` to ${fmt(+q)} gal` : ""}${ppr ? ", prior permission" : ""}; call ahead`);
+  if (ppr) return out("a", `${nmL} by PPR only`, `${nm} not available except with prior permission${ph ? ` (${ph})` : ""}`);
+  return out("r", ty === "all" ? "no fuel" : `no ${nm}`, ty === "all" ? "No fuel of any kind" : `${nm} not available`); }
+// items that matter for this airplane (jet fuel for jets and turboprops, avgas for pistons)
+const fuMine = F => F.filter(x => x.ty === "all" || (fuPiston() ? x.ty === "av" : x.ty === "jet"));
+const fuList = N => (N || []).map(n => { try { return fuParse(n); } catch (e) { return null; } }).filter(Boolean);
+const fuOn = (x, t0, t1) => { if (t1 == null) t1 = t0; if (x.a && x.a > t1) return false; if (x.b && !x.perm && x.b <= t0) return false; if (!x.sch) return true; for (let t = t0; t <= t1; t += 15 * 6e4) if (fuSchOn(x.sch, t)) return true; return false; };
+const fuWhen = x => `${x.sch ? x.sch.tx.replace(/^DLY\b/, "daily").replace(/(\d{4})-(\d{4})/, "$1–$2Z") + ", " : ""}${x.a && x.a > Date.now() ? "from " + fuDT(x.a) + " " : ""}${x.perm || !x.b ? "until further notice" : "until " + fuDT(x.b)}`;
+function fuPut(lid, N) { if (!lid || !N) return; FUC[lid] = { t: Date.now(), N }; try { fuPaint(lid); } catch (e) {} }
+async function fuGet(lid, ms) { const c = FUC[lid]; if (c && Date.now() - c.t < 10 * 6e4) return c.N; const A = D.apts[lid]; if (!A || A.world) return null;
+  try { const N = await trTO(ntmGet(A), ms || 9000); if (N) fuPut(lid, N); return N || (c && c.N) || null; } catch (e) { return (c && c.N) || null; } }
+// verdict for one airport over [t0, t1] (t1 optional). N = NOTAM list (or undefined = use cache)
+function fuJudge(lid, t0, t1, N) { const A = D.apts[lid]; if (!A) return { lv: "n", s: "", L: [], all: [] }; if (A.world) return { lv: "n", s: "fuel: ask the FBO", L: [], all: [], world: 1 };
+  if (N === undefined) N = FUC[lid] ? FUC[lid].N : null; const all = fuMine(fuList(N)), L = all.filter(x => fuOn(x, t0, t1)), rk = { r: 3, a: 2, i: 1 };
+  L.sort((x, y) => rk[y.lv] - rk[x.lv]); const pi = fuPiston(), base = pi ? fuAvN(A) : fuJetN(A), top = L[0];
+  if (top && top.lv !== "i") return { lv: top.lv, s: top.s, why: top.what, L, all, base, jet: base, known: !!N };
+  if (!base) return { lv: "a", s: pi ? "no 100LL listed" : "no Jet A listed", why: `The FAA airport record lists ${A.f ? "only " + A.f.replace(/,/g, ", ") : "no fuel"}.`, L, all, base, jet: base, nb: 1, known: !!N };
+  if (top) return { lv: "i", s: top.s, why: top.what, L, all, base, jet: base, known: !!N };
+  return { lv: "g", s: pi ? "100LL" : "Jet A", L, all, base, jet: base, known: !!N }; }
+window.fuelAtSync = (lid, t, t1) => FUC[lid] ? fuJudge(lid, +t || Date.now(), t1) : null;
+window.fuelAt = async (lid, t, t1) => { await fuGet(lid); return fuJudge(lid, +t || Date.now(), t1); };
+const fuCap = s => String(s || "").replace(/^./, c => c.toUpperCase());
+// repaint any live fuel spots for this airport once its NOTAMs arrive: <span data-fuel="LID" data-fut="ms">
+function fuPaint(lid) { document.querySelectorAll(`[data-fuel="${lid}"]`).forEach(el => { const t = +el.dataset.fut || Date.now(), J = fuJudge(lid, t, el.dataset.fut1 ? +el.dataset.fut1 : null), m = el.dataset.fum || "chip";
+  const h = fuSpot(lid, J, m); if (el.innerHTML !== h) el.innerHTML = h; }); }
+function fuSpot(lid, J, m) { if (m === "line") { if (!J.L.length && !J.nb) return ""; const x = J.L[0]; return `<div class="sbl fuln ${J.lv}"><b>FUEL</b> ${esc(fuCap(J.s))}${x ? ` · ${esc(fuWhen(x))}` : ""}${J.L.length > 1 ? ` · +${J.L.length - 1} more` : ""}</div>`; }
+  return esc(J.lv === "g" ? J.s : fuCap(J.s)); }
+const fuLvC = lv => lv === "r" ? "r" : lv === "a" ? "a" : lv === "g" ? "g" : lv === "n" ? "n" : "i";
+// Route Alerts: dep (3 h before ETD), dest (ETA + 2 h for the turn), alternates (their ETA + 2 h)
+async function fuRoute(R) { const L = [["dep", "Departure", R.dep, +R.off || +R.etd || Date.now(), -3], ["dest", "Destination", R.dest, +R.eta || Date.now(), 2], ...(R.alts || []).slice(0, 3).map(a => ["alt", "Alternate", a, +(a.eta || R.eta) || Date.now(), 2])].filter(([, , a]) => a && (a.lid || a.id));
+  return Promise.all(L.map(async ([k, role, a, t, h]) => { const lid = a.lid || lidOf(a.id); await fuGet(lid, 8000); const t0 = h < 0 ? t + h * 36e5 : t, t1 = h < 0 ? t : t + h * 36e5; return { k, role, id: a.id, lid, t, J: fuJudge(lid, t0, t1) }; })); }
+function fuRow(P) { const hit = (P || []).filter(p => p.J.lv === "r" || p.J.lv === "a"); if (!hit.length) return null;
+  const lv = hit.some(p => p.J.lv === "r") ? "r" : "a", tx = hit.slice(0, 2).map(p => `${p.id} ${p.J.s}`).join(" · ") + (hit.length > 2 ? ` · +${hit.length - 2}` : "");
+  return { lv, t: `FUEL · ${tx}` }; }
+function fuDetail(P, R) { const rows = (P || []).filter(p => p.J.lv !== "n" || p.J.world).map(p => { const J = p.J, A = D.apts[p.lid] || {}, at = p.k === "dep" ? `ETD ${hhmmZ(p.t)}` : `ETA ${hhmmZ(p.t)}`;
+    const nts = (J.all || []).map(x => { const on = J.L.includes(x); return `<li class="${on ? "on" : ""}">${x.s === J.s ? "" : `<span class="chip ${fuLvC(x.lv)}">${esc(fuCap(x.s))}</span> `}${esc(x.what)}. <span class="meta">${esc(fuWhen(x))}${on ? " · <b>in force at your time</b>" : " · not at your time"}${x.num ? " · " + esc(x.num) : ""}</span><div class="furaw">${esc(x.raw.slice(0, 200))}</div></li>`; }).join("");
+    const tip = J.lv === "r" || J.nb ? (p.k === "dep" ? "Fuel before you get there, or tanker in on the leg before." : p.k === "dest" ? "Tanker in: carry fuel for the next leg, or plan a fuel stop. The Tankering tile shows the cost." : "If you divert here you may not get fuel: check the next airport you'd go to.") : J.lv === "a" ? "Call the FBO to confirm and arrange fuel." : "";
+    return `<div class="fucard ${fuLvC(J.lv)}"><div class="fuh"><b>${esc(p.id)}</b> <span class="meta">${esc(p.role)} · ${esc(at)}</span><span class="chip ${fuLvC(J.lv)}">${esc(J.world ? "Fuel: ask the FBO" : fuCap(J.s))}</span></div>
+      <div class="meta">FAA record lists: ${esc(A.f ? A.f.replace(/,/g, ", ") : "no fuel")}${J.known ? "" : " · NOTAMs didn't load"}</div>${nts ? `<ul class="ful">${nts}</ul>` : J.world ? "" : `<div class="meta">No fuel NOTAMs.</div>`}${tip ? `<div class="futip">${esc(tip)}</div>` : ""}</div>`; }).join("");
+  return `<div class="fuwrap">${rows}<p class="meta">From FAA NOTAMs (fuel not available, limited, truck out, self-serve only, PPR) at your times: 3 h before departure, 2 h after arrival. Baseline: fuel types in the FAA airport record. U.S. airports only; outside the U.S., ask the handler. Always confirm with the FBO.</p></div>`; }
+// Watch List: hours with a fuel outage (red/amber) at a U.S. airport
+async function fuMarkWl(d, lid) { try { const A = D.apts[lid]; if (!A || A.world) return d; const N = await fuGet(lid, 6000); if (!N) return d;
+    d.H.forEach(h => { const J = fuJudge(lid, h.t, h.t + 36e5 - 1, N), x = J.L.find(y => y.lv !== "i"); if (x) h.fu = { lv: x.lv, s: x.s, w: x.what, num: x.num }; }); } catch (e) {} return d; }
+// Tankering: say so when the destination has no fuel at your ETA (or no Jet A listed)
+async function fuTank(R) { const lid = R.dest.lid || lidOf(R.dest.id); await fuGet(lid, 8000); const t = +R.eta || Date.now(), J = fuJudge(lid, t, t + 2 * 36e5); return J.lv === "r" || J.nb ? J : null; }
+window.fuTest = { fuMarkWl, fuJudge, fuParse, fuRoute, fuGet };
+// the rest of the page (other script blocks) reaches these by bare name
+Object.assign(window, { FUC, fuJetN, fuPut, fuGet, fuJudge, fuSpot, fuCap, fuWhen, fuMarkWl, fuTank });
 async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d, cls) => L.push({ lv, t, d, cls });
-  const czP = czRoute(R).catch(() => null), bdP = bdCompute(R).catch(() => null), mdP = mdCompute(R).catch(() => null);
+  const fuP = fuRoute(R).catch(() => null), czP = czRoute(R).catch(() => null), bdP = bdCompute(R).catch(() => null), mdP = mdCompute(R).catch(() => null);
   const [O, Z, S, TPc, SVz, STX, GPS0, SWZ] = await Promise.all([owCalc(R).catch(() => null), routeHazards(R).catch(() => null), (async () => { try { const A = D.apts[R.dest.lid]; return A ? await sunCtx(A, R.dest.lid) : null; } catch (e) { return null; } })(), trTO(trGet(), 8000), trTO(trSeas(), 8000), stAll(8000), trTO(gpAll(8000).then(X => X ? gpAirports(R, X).then(AP => ({ X, AP })) : null), 15000), trTO(swCompute(R), 9000)]);
   const [ASX, SMZ] = await Promise.all([trTO(asGet(), 8000), trTO(smRoute(R).catch(() => null), 15000)]);
   if (tok !== RA.tok || !live(R)) return;
@@ -10329,6 +10417,7 @@ async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d, cl
     push(red || (SV && SV.warn.length) ? "r" : "a", `OVERWATER ${owNm(O.mx.d)} NM · ${red ? "rafts, vests, signaling" : "vests"}${sw ? " · " + sw.toUpperCase() : SV && SV.max >= 12 ? ` · seas to ${SV.max} ft` : ""}`, () => owDetail(R, O) + trSeasHtml(SV)); }
   try { const I = await ioCompute(R, O); if (tok !== RA.tok || !live(R)) return; try { I.MD = await trTO(mdP, 9000); if (I.MD && I.MD.show) I.show = true; } catch (e) { I.MD = null; } RA.IO = I; RA.LRN = !!I.LR; const ir = ioRow(I); if (ir) push(ir.lv, ir.t, () => ioDetail(I, R)); } catch (e) { RA.IO = null; RA.LRN = false; }
   try { const B = await trTO(bdP, 9000); if (tok !== RA.tok || !live(R)) return; RA.BD = B; const br = bdRow(B, R); if (br) push(br.lv, br.t, () => bdDetail(B, R)); } catch (e) { RA.BD = null; }
+  try { const FP = await trTO(fuP, 9000); if (tok !== RA.tok || !live(R)) return; RA.FU = FP; const fr = fuRow(FP); if (fr) push(fr.lv, fr.t, () => fuDetail(FP, R)); } catch (e) { RA.FU = null; }
   try { const V = routeDiv(R), pts = [0, ...V.map(a => a.along), R.dist].sort((a, b) => a - b); let g = 0, ga = 0; for (let i = 1; i < pts.length; i++) if (pts[i] - pts[i - 1] > g) { g = pts[i] - pts[i - 1]; ga = pts[i - 1]; } const mn = g / (R.gs || R.p.tas) * 60;
     if (mn > 60) push("a", `NO SUITABLE AIRPORT ${Math.round(mn)} MIN`, () => `<p>From ${fmt(Math.round(ga))} to ${fmt(Math.round(ga + g))} NM along the route there's no divert airport within ${+PREF.divW || 50} NM that meets your settings (runway ${fmt(+PREF.divRw || 5000)} ft, instrument approach): about <b>${Math.round(mn)} min</b>. See the ETP tile for the equal time point between the airports on each side.</p>`); } catch (e) {}
   if (Z && Z.H) { const cv = Z.H.filter(h => /CONVECTIVE|THUNDER|\bTS\b/i.test(h.t + " " + (h.sub || ""))), tb = Z.H.filter(h => h.k !== "tfr" && h.k !== "pir" && /TURB|TANGO/i.test(h.t + " " + (h.sub || "")));
@@ -10871,12 +10960,12 @@ function snapHookL() { const L = window.L; if (!L || L._snapHook) return; L._sna
 // ---- Map airport card (Steven picked M2, 2026-12-12): tap a dot -> slide-up card; P4 button opens the full Snapshot ----
 const MC = { tok: 0 };
 function mcFlag(c, t) { return `<span class="mcf ${c}">${esc(t)}</span>`; }
-function mcBase(lid) { const A = D.apts[lid], E = snEta(lid), ln = Math.max(0, ...(A.r || []).map(r => +r[1] || 0)), jet = /\bA\b/.test(A.f || ""), cu = A.cu === "Y" || A.lr === "Y";
+function mcBase(lid) { const A = D.apts[lid], E = snEta(lid), ln = Math.max(0, ...(A.r || []).map(r => +r[1] || 0)), jet = fuJetN(A), cu = A.cu === "Y" || A.lr === "Y";
   return { A, E, ln, jet, cu }; }
 function mcHtml(lid, S) { const { A, E, ln, jet, cu } = mcBase(lid), g = S && S.g, ct = g ? catName(catOf(g)) : null, at = E && E.how !== "now";
   const wx = !S ? `<span class="mcld">Loading weather…</span>` : g ? `${esc(KTW(g.wd, g.ws, g.wg))} · ${esc(kpSky(g))} · ${esc(dVis(g))}<span class="meta"> · ${at ? "at your ETA " + esc(tmZ(new Date(S.t))) : "now"}</span>` : `<span class="meta">No weather for ${at ? "your ETA" : "now"}</span>`;
   const fl = []; if (S) { const cl = S.act.filter(x => x.k === "stop").length, lm = S.act.filter(x => x.k === "lim").length; if (cl) fl.push(mcFlag("r", `${cl} closure NOTAM${cl > 1 ? "s" : ""}`)); if (lm) fl.push(mcFlag("a", `${lm} limiting NOTAM${lm > 1 ? "s" : ""}`)); }
-  fl.push(mcFlag(ln >= (+PREF.divRw || 5000) ? "g" : "a", `${fmt(ln)} ft`)); fl.push(mcFlag(jet ? "g" : "r", jet ? "Jet A" : "No Jet A")); if (cu) fl.push(mcFlag("g", "Customs"));
+  fl.push(mcFlag(ln >= (+PREF.divRw || 5000) ? "g" : "a", `${fmt(ln)} ft`)); { const J = S ? fuJudge(lid, +S.t || Date.now(), (+S.t || Date.now()) + 2 * 36e5, S.NL || undefined) : null; fl.push(J && (J.lv === "r" || J.lv === "a") ? mcFlag(J.lv, fuCap(J.s)) : mcFlag(jet ? "g" : "r", jet ? "Jet A" : "No Jet A")); } if (cu) fl.push(mcFlag("g", "Customs"));
   const best = S && (S.ap.find(x => S.bw && x.e === S.bw.nm) || S.ap[0]);
   const more = [];
   if (S && S.bw) more.push(["Best runway for wind", `RWY ${esc(S.bw.nm)} · ${esc(S.bw.txt)}`]);
@@ -11985,7 +12074,7 @@ function anOps(A, lid, Q) {
   { const g = x.gc, cr = x.cr || [], has = A.cu === "Y" || A.lr === "Y" || b.uf || g || cr.length;
     add(has ? (g && cr.length ? "a" : "i") : "i", "Customs", has ? [A.cu === "Y" ? "Airport of entry." : A.lr === "Y" ? "Landing rights airport." : b.uf ? "User fee airport." : "", cr.length ? `FAA remark: ${cr.join(" ")}` : "", g ? `Public customs listing: ${g.sh || g.oh || "hours not listed"}${g.nt ? ". " + g.nt : ""}` : ""].filter(Boolean).join(" ") : "No customs service listed.", has ? "Call CBP to confirm hours before an international arrival." : "Clear customs elsewhere for an international arrival."); }
   add(b.arff ? "g" : "a", "Fire rescue", b.arff ? `Part 139 ARFF Index ${(b.arff.split(/\s+/)[1]) || "?"}.` : `No Part 139 ARFF index listed.${(b.att || []).some(a => /ALL/.test(a.join(" "))) ? " The field is attended 24 hours." : ""}`, b.arff ? "" : "Check whether your operation requires an ARFF index.");
-  add(/\bA\b/.test(A.f || "") ? "g" : "r", "Fuel and services", `${/\bA\b/.test(A.f || "") ? "Jet A" : "No Jet A listed"}${b.ox && b.ox !== "NONE" ? `, oxygen ${b.ox.toLowerCase()}` : ""}${b.hg === "Y" ? ", transient hangar space listed" : ""}.${(x.hgr || []).length ? " " + x.hgr.join(" ") : ""}`, /\bA\b/.test(A.f || "") ? "" : "Tanker in, or confirm fuel with the FBO.");
+  { const W = apnWhen(lid), J = fuJudge(lid, W.t, W.t + 2 * 36e5), nt = J.L.filter(x => x.lv !== "i" || J.lv === "i"); add(J.lv === "g" ? "g" : J.lv === "i" ? "i" : J.lv === "n" ? "i" : J.lv, "Fuel and services", `${fuJetN(A) ? "Jet A listed" : "No Jet A listed"}${nt.length ? ". NOTAM: " + nt.map(x => fuCap(x.what) + " (" + fuWhen(x) + ")").join("; ") : ""}${b.ox && b.ox !== "NONE" ? `, oxygen ${b.ox.toLowerCase()}` : ""}${b.hg === "Y" ? ", transient hangar space listed" : ""}.${(x.hgr || []).length ? " " + x.hgr.join(" ") : ""}`, J.lv === "r" || !fuJetN(A) ? "Tanker in, or confirm fuel with the FBO." : J.lv === "a" ? "Call the FBO to confirm and arrange fuel." : ""); }
   return I; }
 async function anBuild(A, lid, opt) {
   await needX(lid); const Q = quickAnswers(A, lid), ex = {};
@@ -13125,7 +13214,7 @@ function snVerd(S) { const A = S.A, ch = []; const best = S.ap.find(x => S.bw &&
   if (!S.g) ch.push(["n", "No weather for the ETA"]); else if (best) ch.push([best.ok ? "g" : "r", `${best.ok ? "Above" : "Below"} mins at ETA · ${apShort(best.b.n)} ${best.e} ${fmt(best.b.h.hat)}-${fmtV(best.b.h.v)} · ${kpSky(S.g)} ${dVis(S.g)}`]); else ch.push(["a", `${kpSky(S.g)} · ${dVis(S.g)} · no straight-in minimums on file`]);
   const ln = Math.max(0, ...(A.r || []).map(r => +r[1] || 0)); ch.push([ln >= (+PREF.divRw || 5000) ? "g" : "a", `Longest runway ${fmt(ln)} ft`]);
   const cl = S.act.filter(x => x.k === "stop").length; ch.push([cl ? "r" : "g", cl ? `${cl} closure NOTAM${cl > 1 ? "s" : ""}` : "No closures at ETA"]);
-  const jet = /\bA\b/.test(A.f || ""), cu = A.cu === "Y" || A.lr === "Y"; if (A.world) ch.push(["n", "Fuel: ask the FBO"]); else ch.push([jet ? "g" : "r", `${jet ? "Jet A" : "No Jet A listed"}${cu ? " · customs" : ""}`]);
+  const cu = A.cu === "Y" || A.lr === "Y"; if (A.world) ch.push(["n", "Fuel: ask the FBO"]); else { const J = fuJudge(S.lid, +S.t || Date.now(), (+S.t || Date.now()) + 2 * 36e5, S.NL || undefined); ch.push([J.lv === "i" ? "g" : J.lv, `${J.lv === "g" || J.lv === "i" ? "Jet A" : fuCap(J.s)}${J.L.length && J.lv !== "i" ? " at ETA" : ""}${cu ? " · customs" : ""}`]); }
   if (window.G5T && !A.world) { const T = trNear(aptLL(A), 40, 1)[0]; ch.push([T ? (T.h[2] === 1 ? "g" : "a") : "a", T ? `Level ${T.h[2] === 1 ? "I" : "II"} trauma ${fmt(Math.max(1, Math.round(T.d)))} NM` : "No Level I/II trauma within 40 NM"]); }
   return `<div class="snv">${ch.map(([c, t]) => `<span class="snc ${c}">${esc(t)}</span>`).join("")}</div>`; }
 function snBody(S, tab) { return snBody0(S, tab) + (window.snGo ? snGo(tab) : ""); }
@@ -14425,7 +14514,7 @@ window.tlOpen = tlOpen;
 // ---- Watch list (Steven picked W1 + D1 cards + D2 chart + 7-day, word "WATCH" button, 2026-12-11) ----
 // localStorage "watch" = { L: [LID...], s: { gust, snow, purge, frost, dei, alerts } }. Planning aid; reuses NWS grid, alerts, and the Frost tile's rule.
 // defaults (Steven 2026-12-11): any snow, wind or gust 35 kt
-const WL_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1, ash: 1, smk: 1, brd: 1 };
+const WL_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1, ash: 1, smk: 1, brd: 1, fuel: 1 };
 const wlGet = () => { let o = {}; try { o = JSON.parse(localStorage.getItem("watch") || "{}") || {}; } catch (e) {} const s0 = o.s || {}; if (!s0.d2 && +s0.gust === 45 && +s0.snow === 2) { s0.gust = 35; s0.snow = 0; } s0.d2 = 1; o.s = s0;
   return { L: Array.isArray(o.L) ? o.L.filter(l => D.apts[l] || /^[A-Z0-9]{4}$/.test(l) || (wlCityId(l) && wlCities()[l])) : [], s: Object.assign({}, WL_DEF, o.s || {}) }; };
 const wlPut = W => { try { localStorage.setItem("watch", JSON.stringify(W)); } catch (e) {} if (window.PUREADY) puSyncSoon(); };
@@ -14459,7 +14548,7 @@ async function wlData(lid) {
     each(G.weather && G.weather.values, (h, v) => (v || []).forEach(w => { if (w && w.weather) h.wx.push(w); }));
     const AL = ((al && al.features) || []).map(f => f.properties).filter(p => p && p.event && !/test/i.test(p.status || "")).map(p => ({ ev: p.event, sev: p.severity, hl: p.headline || "", de: p.description || "", ins: p.instruction || "", on: new Date(p.onset || p.effective || Date.now()).getTime(), en: new Date(p.ends || p.expires || Date.now() + 864e5).getTime(), snd: p.senderName || "", sent: p.sent }));
     return { tz, H, AL, at: Date.now() }; })();
-  const pt = p.then(d => trMarkWl(d, lid)).then(d => stMarkWl(d, lid)).then(d => gpMarkWl(d, lid)).then(d => asMarkWl(d, lid)).then(d => smMarkWl(d, lid)).then(d => brdMarkWl(d, lid)); pt.then(d => { d.lid = lid; }, () => {}); WLC[lid] = { t: Date.now(), p: pt }; pt.catch(() => { delete WLC[lid]; }); return pt;
+  const pt = p.then(d => trMarkWl(d, lid)).then(d => stMarkWl(d, lid)).then(d => gpMarkWl(d, lid)).then(d => asMarkWl(d, lid)).then(d => smMarkWl(d, lid)).then(d => brdMarkWl(d, lid)).then(d => fuMarkWl(d, lid)); pt.then(d => { d.lid = lid; }, () => {}); WLC[lid] = { t: Date.now(), p: pt }; pt.catch(() => { delete WLC[lid]; }); return pt;
 }
 // judge every hour against the user's triggers
 function wlJudge(d, S) {
@@ -14518,11 +14607,14 @@ function wlActs(d, S, n) {
   if (S.smk) { const w = wlWin(H, h => h.smk, n); if (w.length) { const hs = H.slice(w[0].a, w[0].b + 1).filter(h => h.smk), lo = Math.min(...hs.map(h => h.smk.lo)), hi = Math.max(...hs.map(h => h.smk.hi));
       A.push({ k: "sm", c: lo < 1.5 ? "r" : "a", t: "SMOKE", w, why: `Smoke, visibility about <b>${smRng({ lo, hi })}</b>`, src: "NOAA HRRR-Smoke, NOAA satellite smoke, Copernicus CAMS", tile: ["fog", "Fog & Low Vis"] }); } }
   if (S.brd && d.brd && d.brd.length) A.push({ k: "bd", c: "a", t: "BIRDS", w: [{ a: 0, b: Math.min(n, d.H.length) - 1 }], why: esc(d.brd[0].replace(/\s+/g, " ").slice(0, 160)), src: "NOTAMs", tile: ["ntm", "NOTAMs"] });
+  // FUEL (2026-12-16): fuel NOTAM at the airport (no Jet A, limited, truck out, self-serve only, PPR) in the window
+  if (S.fuel) { const fw = wlWin(H, h => h.fu, n); if (fw.length) { const f = H[fw[0].a].fu; A.push({ k: "fu", c: H.slice(fw[0].a, fw[0].b + 1).some(h => h.fu && h.fu.lv === "r") ? "r" : "a", t: "FUEL", w: fw, why: `<b>${esc(fuCap(f.s))}</b>. ${esc(f.w)}${f.num ? " (NOTAM " + esc(f.num) + ")" : ""}`, src: "FAA NOTAMs", tile: ["ntm", "NOTAMs"] }); } }
   if (S.alerts) { const end = d.H[0].t + n * 36e5; d.AL.filter(a => a.on < end && a.en > Date.now()).forEach(a => A.push({ k: "al", c: /Warning/.test(a.ev) || /Extreme|Severe/.test(a.sev || "") ? "r" : "v", t: a.ev.toUpperCase(), al: a,
     why: esc(a.hl.replace(/ by NWS.*$/, "")), src: a.snd || "NWS", tile: ["wal", "Weather Alerts"] })); }
   return wlAckApply(d, A, S);
 }
-const WL_TAG = { hg: "H", pu: "P", fr: "F", de: "F", al: "V", sn: "S", gp: "G", as: "A", sm: "M", bd: "B" }, WL_SHORT = { hg: "HANGAR", pu: "PURGE", fr: "FROST", de: "DEICE", sn: "SNOW", gp: "GPS", as: "ASH", sm: "SMOKE", bd: "BIRDS" };
+window.wlTest = { wlActs: (d, S, n) => wlActs(d, S, n), wlRpSet: (d, a, S) => wlRpSet(d, a, S), wlStat: (d, k, S) => wlStat(d, k, S), WL_DEF };
+const WL_TAG = { hg: "H", pu: "P", fr: "F", de: "F", al: "V", sn: "S", gp: "G", as: "A", sm: "M", bd: "B", fu: "U" }, WL_SHORT = { hg: "HANGAR", pu: "PURGE", fr: "FROST", de: "DEICE", sn: "SNOW", gp: "GPS", as: "ASH", sm: "SMOKE", bd: "BIRDS", fu: "FUEL" };
 const wlShort = a => a.k === "al" ? (/WARNING/.test(a.t) ? "NWS WARNING" : /WATCH/.test(a.t) ? "NWS WATCH" : "NWS ADVISORY") : WL_SHORT[a.k];
 const wlTags = A => A.length ? A.map(a => `<span class="wtg ${a.q ? "Q" : WL_TAG[a.k]}">${wlShort(a)}${a.q ? " · QUIET" : ""}</span>`).filter((x, i, s) => s.indexOf(x) === i).join("") : `<span class="wtg O">NOTHING</span>`;
 const wlDot = A => { const B = A.filter(a => !a.q); return B.some(a => a.c === "r") ? "r" : B.length ? "a" : A.length ? "q" : "g"; };
@@ -14537,13 +14629,14 @@ const wlWhyLine = (d, A, none) => { const first = A.find(a => !a.q); if (first) 
 // (k = hg|pu|fr|de|"al:"+event; b = the trigger's numbers when answered; g = when it first went missing); r "" = undone/ended, kept 3 days.
 // Sent to the helper with the alert sync; sw.js answers from the alert's own buttons (Chrome/Android/desktop) and leaves those in
 // Cache Storage "ae-ack" for this page. Same table in worker.js (WLX_RP).
-const WL_RP = { hgd: ["Hangared", 0, 72], tie: ["Tied down", 1, 72], cov: ["Covers installed", 1, 72], pur: ["Water purged", 0, 72], heat: ["Heat on", 1, 72], dei: ["Deice ordered", 0, 72], mon: ["Continue monitoring", 1, 12] };
+const WL_RP = { hgd: ["Hangared", 0, 72], tie: ["Tied down", 1, 72], cov: ["Covers installed", 1, 72], pur: ["Water purged", 0, 72], heat: ["Heat on", 1, 72], dei: ["Deice ordered", 0, 72], fue: ["Fuel arranged", 0, 72], mon: ["Continue monitoring", 1, 12] };
 const wlAckK = a => a.k === "al" ? "al:" + a.al.ev : a.k;
 const wlAckAll = () => { try { return JSON.parse(localStorage.getItem("wlAck") || "{}") || {}; } catch (e) { return {}; } };
 const wlAckPut = o => { try { localStorage.setItem("wlAck", JSON.stringify(o)); } catch (e) {} };
 function wlStat(d, k, S) { const H = d.H.slice(0, 72);
   if (k === "sn") { const x = wlSnow(d, S, 72); return x ? { on: true, sn: Math.round(x.mx * 10) / 10 } : { on: false }; }
   if (k === "as") return { on: H.some(h => h.ash) }; if (k === "sm") return { on: H.some(h => h.smk) }; if (k === "bd") return { on: !!(d.brd && d.brd.length) };
+  if (k === "fu" || k === "gp") return { on: H.some(h => h[k]) };
   if (k.startsWith("al:")) { const ev = k.slice(3), now = Date.now(), end = d.H[0].t + 72 * 36e5; return { on: d.AL.some(x => x.ev === ev && x.on < end && x.en > now) }; }
   const snAny = !(+S.snow > 0), snTot = H.reduce((t, h) => t + (h.sn || 0), 0), snHg = snAny ? (snTot > 0 || H.some(h => h.sny)) : snTot >= S.snow;
   const f = { hg: h => h.hg || (snHg && (h.sny || (snAny && h.sn > 0))), pu: h => h.pu, fr: h => h.fr, de: h => h.de }[k], hs = f ? H.filter(f) : []; if (!hs.length) return { on: false };
@@ -14563,7 +14656,7 @@ function wlAckApply(d, A, S) { if (!d || !d.lid) return A; const all = wlAckAll(
   A.forEach(a => { const x = M[wlAckK(a)]; if (x && x.r) a.q = x; else delete a.q; }); return A; }
 // which replies fit: HANGAR adds Tied down for wind and Covers installed for snow or ice
 function wlRpSet(d, a, S) { if (a.k === "hg") { const c = wlStat(d, "hg", S); return ["hgd", ...(c.gw ? ["tie"] : []), ...(c.sy || c.fz ? ["cov"] : []), "mon"]; }
-  return { pu: ["pur", "heat", "hgd", "mon"], fr: ["cov", "hgd", "mon"], de: ["dei", "hgd", "mon"], sn: ["cov", "dei", "hgd", "mon"], al: ["mon", "hgd"] }[a.k] || ["mon"]; }
+  return { pu: ["pur", "heat", "hgd", "mon"], fr: ["cov", "hgd", "mon"], de: ["dei", "hgd", "mon"], sn: ["cov", "dei", "hgd", "mon"], al: ["mon", "hgd"], fu: ["fue", "mon"] }[a.k] || ["mon"]; }
 const wlRpWhy = x => { const R = WL_RP[x.r] || WL_RP.mon; return x.r === "mon" ? `Quiet unless it gets worse, until ${tlWhen(x.u || x.at + 12 * 36e5)}` : R[1] ? "Quiet until it clears, unless it gets worse" : "Quiet until it clears"; };
 const wlRpAt = x => new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 // one trigger's reply row: buttons, or what was answered + Undo
@@ -14835,6 +14928,7 @@ function wlSetHtml(S) { const st = k => `<span class="wlstp"><button type="butto
     + grp("#b25e00", "FROST &amp; DEICE", row("Frost", "Same rule as the Frost tile", sw("frost")) + row("Deice", "Snow, freezing rain or freezing fog near 0°C", sw("dei")))
     + grp("#c62828", "GPS", row("GPS interference", "Jamming likely near the airport: GPS test NOTAM, or airplanes losing GPS there most days", sw("gps")))
     + grp("#6d5a4b", "ASH, SMOKE &amp; BIRDS", row("Volcanic ash", "Ash forecast over the airport (VAAC advisories)", sw("ash")) + row("Smoke", "Smoke cutting visibility to 3 miles or less", sw("smk")) + row("Birds", "A bird or wildlife NOTAM at the airport", sw("brd")))
+    + grp("#b25e00", "FUEL", row("Fuel outages", "Fuel NOTAMs: no Jet A, limited, truck out, self-serve only, PPR (U.S. airports)", sw("fuel")))
     + grp("", "", row("NWS warnings, watches, advisories", "U.S. airports only", sw("alerts")))
     + `<div class="meta wlsft">Planning flags only. Your AFM and maintenance program govern.</div></div>`; }
 async function wlDraw(keepSet) { const box = document.getElementById("wlin"); if (!box) return; const W = wlGet(), S = W.s, setOpen = keepSet && box.querySelector(".wlset") && !box.querySelector(".wlset").hidden;
@@ -14893,6 +14987,11 @@ document.head.insertAdjacentHTML("beforeend", `<style id="wlcss">
 .tasest{font-style:normal;font-size:.68rem;font-weight:800;color:#8a5a12;background:#fdf1dc;border-radius:8px;padding:1px 6px;margin-left:2px}.wlcard,.wac{padding-bottom:0!important}.wlcard>.wlchev,.wac>.wlchev{position:relative;left:auto;bottom:auto;transform:none;margin:2px auto -1px;z-index:1}.wlcard.open>.wlchev,.wac.open>.wlchev{margin-bottom:0;border-radius:11px 11px 0 0}.wlcard.open .wlxin,.wac.open .wlxin{padding-bottom:10px}
 .wlh1{display:flex;align-items:center;gap:6px;color:var(--navy)}.wlh1 span{color:#5b6b7a;font-weight:600}.wlh1 .dot{margin:0}
 .wtgs{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center}.wtg{font-size:.7rem;font-weight:900;border-radius:8px;padding:2px 8px;letter-spacing:.03em;border:1px solid}.wtg.H{background:#fdecec;color:#a61b1b;border-color:#e7b3b3}.wtg.P{background:#eaf1fb;color:#1e4f8a;border-color:#b9cff0}.wtg.F{background:#fdf6ee;color:#9a5212;border-color:#ecc9a6}.wtg.V{background:#f3eefb;color:#5b2a86;border-color:#d4c2ee}.wtg.O{background:#eef8f2;color:#1f6b45;border-color:#b5dcc5}.wtg.S{background:#f1eefb;color:#3b2582;border-color:#cbbff0}.wtg.G{background:#fdecec;color:#8e1b4a;border-color:#e9b6c9}.wtg.A{background:#f5efe9;color:#4a3a2e;border-color:#cdbcab}.wtg.M{background:#fbf4e6;color:#6a4f1c;border-color:#e3cfa6}.wtg.B{background:#eef6f0;color:#2f5d3a;border-color:#bcd8c3}
+.wtg.U{background:#fff3e0;color:#8a4b00;border-color:#f0c58f}
+.fuln{margin-top:3px}.fuln b{font-weight:800;letter-spacing:.04em;margin-right:4px}.fuln.r{color:#c62828}.fuln.a{color:#b45309}.fuln.i,.fuln.g{color:var(--mut,#5b6b7d)}
+.fuwrap{display:grid;gap:8px}.fucard{border:1px solid #d9e1ea;border-left:4px solid #9aa7b5;border-radius:10px;padding:8px 10px;background:rgba(255,255,255,.6)}.fucard.r{border-left-color:#c62828}.fucard.a{border-left-color:#d98200}.fucard.g{border-left-color:#2e7d32}
+.fuh{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.fuh .chip{margin-left:auto}.ful{margin:6px 0 0;padding-left:18px}.ful li{margin:4px 0;opacity:.75}.ful li.on{opacity:1}.furaw{font:11px/1.35 ui-monospace,Menlo,monospace;color:#5b6b7d;overflow-wrap:anywhere}.futip{margin-top:6px;font-weight:600}
+.futk{border-radius:10px;padding:8px 12px;margin:0 0 10px;border:1px solid #f0c58f;background:#fff3e0;color:#7a3e00}.futk.r{border-color:#efb4b4;background:#fdecec;color:#8e1b1b}
 .wlwhy{display:block;width:100%;font-size:.78rem;color:#33404c}.wst{display:grid;gap:2px;width:100%;margin-top:4px}.wst i{height:12px;border-radius:3px;background:#e6ebf0}.wst i.r{background:#c62828}.wst i.a{background:#d9822b}.wst i.b{background:#2f6fb8}.wsl{display:flex;justify-content:space-between;width:100%;font-size:.65rem;color:#5b6b7a}
 .wlsgh{font-size:.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6b7a;padding:6px 12px 3px;background:#f7f9fb;border-bottom:1px solid #eef1f4}.wladd{display:flex;gap:6px;margin:10px 0 4px;position:relative}.wlsg{right:0;z-index:40;max-height:320px;overflow:auto}.wlsg button{border-bottom:1px solid #eef1f4;padding:10px 12px;font-size:.875rem}.wlsg button span{color:#5b6b7a;font-weight:500}.wlsg button.on{background:#eef3f8}.wlsg button[disabled]{color:#8a97a3;cursor:default}.wlsg i{font-style:normal;font-size:.75rem;color:#1f7a4d}.wladd input{flex:1;font:inherit;border:1px solid #c3cbd3;border-radius:10px;padding:7px 10px;min-width:0}
 .wlset{margin:6px 0 4px}.wlset[hidden]{display:none}.wlsg2{border:1px solid #d6dde4;border-radius:11px;margin:6px 0;overflow:hidden;background:#fff}.wlsh{display:flex;align-items:center;gap:7px;padding:5px 10px;background:#f7f9fb;border-bottom:1px solid #d6dde4;font-size:.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6b7a}.wlsh i{width:8px;height:8px;border-radius:50%}.wlsfx{color:#5b6b7a;font-size:.78rem;padding:6px 10px 2px}.wlsr{display:flex;align-items:center;gap:10px;padding:6px 10px;border-top:1px solid #eef1f4;font-size:.875rem}.wlsfx+.wlsr,.wlsh+.wlsr,.wlsg2>.wlsr:first-child{border-top:0}.wlsr .l{flex:1;min-width:0}.wlsr small{display:block;color:#5b6b7a;font-size:.75rem;line-height:1.25}.wlstp{display:inline-flex;align-items:center;border:1px solid #d6dde4;border-radius:9px;overflow:hidden;flex:none}.wlstp button{border:0;background:#f2f5f8;width:34px;height:32px;min-height:0;font:700 1.05rem/1 inherit;color:var(--navy);cursor:pointer;padding:0}.wlstp button:active{background:#dfe6ee}.wlstp b{min-width:58px;text-align:center;color:var(--navy);font-size:.875rem;font-variant-numeric:tabular-nums}.wlsx{position:relative;width:44px;height:26px;min-height:0;flex:none;border:0;border-radius:13px;background:#c9d2db;cursor:pointer;padding:0;transition:background .15s}.wlsx::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}.wlsx[aria-checked=true]{background:#1f7a4d}.wlsx[aria-checked=true]::after{left:20px}.wlsft{font-size:.75rem;margin:2px 2px 0}

@@ -456,13 +456,13 @@ async function swxCheck(S, now) { const { J, T } = await swxData(); if (!J) retu
 // Once an hour per phone: Open-Meteo hourly forecast for all its Watch List airports in one request (+ NWS alerts per U.S. airport),
 // judged with the same rules as the page's Watch List (its outside-the-U.S. path), next 72 hours. One alert when a trigger first trips;
 // it can alert again only after that trigger has been gone for two checks in a row.
-const WLX_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1, ash: 1, smk: 1, brd: 1 };
+const WLX_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1, ash: 1, smk: 1, brd: 1, fuel: 1 };
 // Alert replies (Steven 2026-12-12, plain wording T3). Same table as index.html WL_RP: [label, ends early if it gets worse, longest quiet in hours].
 // A reply keeps that trigger at that airport quiet until it clears (gone two checks in a row), until the time cap (then one "still on" alert),
 // or, for the "if worse" ones, until it gets worse (gusts +10 kt, snow total doubles and +1 in., storms/hail/freezing rain appear, low 5°C colder).
 // S.ack = { airport: { trigger: { r, at, u, b } } }; r "" = undone or ended (kept 3 days so an older copy from the page can't bring it back).
-const WLX_RP = { hgd: ["Hangared", 0, 72], tie: ["Tied down", 1, 72], cov: ["Covers installed", 1, 72], pur: ["Water purged", 0, 72], heat: ["Heat on", 1, 72], dei: ["Deice ordered", 0, 72], mon: ["Continue monitoring", 1, 12] };
-const WLX_BTN = { hg: ["hgd", "mon"], pu: ["pur", "mon"], fr: ["cov", "mon"], de: ["dei", "mon"], sn: ["cov", "mon"], gp: ["mon"], as: ["mon"], sm: ["mon"], bd: ["mon"] };
+const WLX_RP = { hgd: ["Hangared", 0, 72], tie: ["Tied down", 1, 72], cov: ["Covers installed", 1, 72], pur: ["Water purged", 0, 72], heat: ["Heat on", 1, 72], dei: ["Deice ordered", 0, 72], fue: ["Fuel arranged", 0, 72], mon: ["Continue monitoring", 1, 12] };
+const WLX_BTN = { hg: ["hgd", "mon"], pu: ["pur", "mon"], fr: ["cov", "mon"], de: ["dei", "mon"], sn: ["cov", "mon"], gp: ["mon"], as: ["mon"], sm: ["mon"], bd: ["mon"], fu: ["fue", "mon"] };
 const cleanAck = A => { const out = {}; if (!A || typeof A !== "object") return out;
   Object.keys(A).slice(0, 30).forEach(l => { const M = A[l]; if (!M || typeof M !== "object") return; const o = {};
     Object.keys(M).slice(0, 10).forEach(k => { const x = M[k]; if (!x || !isFinite(+x.at)) return; const r = String(x.r || ""); o[String(k).slice(0, 60)] = { r: WLX_RP[r] ? r : "", at: +x.at }; });
@@ -554,6 +554,35 @@ async function snowDepth(la, lo) {
   if (!r.ok) throw new Error("NOAA snow analysis " + r.status); const j = await r.json(), at0 = fp && fp.features && fp.features[0] && fp.features[0].attributes ? +fp.features[0].attributes.idp_validtime || null : null;
   const a = ((j.results || [])[0] || {}).attributes || {}, raw = +(a["Pixel Value"] ?? a["Stretched value"] ?? a.value ?? NaN); if (!isFinite(raw)) return { in: null, at: at0, unit, raw: null, err: "no value here" };
   const k = { in: 1, cm: 1 / 2.54, mm: 1 / 25.4, m: 39.37 }[unit]; return { in: k ? Math.max(0, Math.round(raw * k * 10) / 10) : null, at: at0, unit, raw, legend: unit ? undefined : SNW_LEG.legend }; }
+// FUEL (2026-12-16): fuel NOTAMs at watched U.S. airports (same reader as index.html fuParse, jet fuel only): no Jet A, limited, truck out, full service out, PPR.
+// One D1 query for every airport on the list. Self-serve-only and Prist outages are left out (full service still there).
+const FU_DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+function wlxFuSch(t) { const m = t.match(/\b((?:DLY|DAILY)|(?:(?:MON|TUE|WED|THU|FRI|SAT|SUN)(?:\s*-\s*|\s+|,\s*)?)+)\s*(\d{4})\s*-\s*(\d{4})\b/); if (!m) return null;
+  let days; if (/DLY|DAILY/.test(m[1])) days = [0, 1, 2, 3, 4, 5, 6]; else { days = []; m[1].trim().split(/\s*,\s*|\s+/).filter(Boolean).forEach(x => { const r = x.split(/\s*-\s*/); if (r.length === 2 && FU_DAYS.includes(r[0]) && FU_DAYS.includes(r[1])) { let i = FU_DAYS.indexOf(r[0]); const j = FU_DAYS.indexOf(r[1]); for (let k = 0; k < 7; k++) { days.push(i); if (i === j) break; i = (i + 1) % 7; } } else if (FU_DAYS.includes(x)) days.push(FU_DAYS.indexOf(x)); }); }
+  const mn = s => +s.slice(0, 2) * 60 + +s.slice(2); return days.length ? { days, a: mn(m[2]), b: mn(m[3]) } : null; }
+function wlxFuParse(n) { const t = String(n.text || "").toUpperCase().replace(/\s+/g, " ").trim().replace(/^(?:AD AP|AD|SVC) /, "");
+  if (!/\bFUEL(?:ING)?\b|\bJET A1?\b/.test(t) || /^(RWY|TWY|APRON|OBST|STAR|SID|ODP|IAP|NAV|COM|CHART|DATA|AIRSPACE)\b/.test(t) || /\bFICON\b/.test(t)) return null;
+  if (!/\bNOT (?:AVBL|ABVL|AVAILABLE)\b|\bUNAVBL\b|\bU\/S\b|\bOTS\b|\bUNSERVICEABLE\b|\bINOP\b|\bLTD\b|\bLIMITED\b|\bRESTRICTED\b|\bRSTD\b/.test(t) || /\bFOR (?:HEL|HELICOPTERS?|ROTORCRAFT)\b/.test(t)) return null;
+  const jet = /\bJET\b|\bJP-?\d\b|\bA1\b|\bTURBINE FUEL\b/.test(t), av = /\b100LL\b|\b1000LL\b|\bAVGAS\b|\bUL9\d\b|\bMOGAS\b|\b100\b/.test(t); if (av && !jet) return null;
+  const nm = jet && !av ? "Jet A" : "fuel", ps = v => { const d = Date.parse(v || ""); return isNaN(d) ? null : d; }, o = s => ({ s, num: n.number || "", a: ps(n.effectiveStart), b: /PERM/i.test(n.effectiveEnd || "") ? null : ps(n.effectiveEnd), sch: wlxFuSch(t) });
+  if (/\bWITH PRIST\b|\bPRIST\b|\bFSII\b|\bSELF[- ]?SERVE?\b|\bSFSV\b|\bSELF[- ]?SERVICE\b/.test(t)) return null;
+  if (/\bNON[- ]?SKED\b|\bNON[- ]?SCHEDULED\b/.test(t)) return o(`no ${nm} for non-scheduled flights`);
+  if (/\bSINGLE POINT\b/.test(t)) return o("no single-point fueling");
+  if (/\bFULL[- ]?SERVE?\b|\bFULL[- ]?SERVICE\b/.test(t)) return o(`${nm} self-serve only`);
+  if (/\bMOBILE\b|\bTRUCKS?\b|\bREFUELER\b/.test(t)) return o(`${nm} truck out`);
+  if (/\b(FIXED BASE OPR|FBO)\b|\bRAMP\b/.test(t)) return o(`${nm} out at one FBO`);
+  if (/\bLTD\b|\bLIMITED\b|\bRESTRICTED\b|\bRSTD\b/.test(t)) return o(`${nm} limited`);
+  if (/\bPPR\b|\bPRIOR PERMISSION\b|\bWITH (?:\d+ ?HR )?PN\b/.test(t)) return o(`${nm} by PPR only`);
+  return o(nm === "fuel" ? "no fuel" : "no Jet A"); }
+async function wlxFuel(env, L) { if (!env.DB) return null; const ids = [...new Set(L.filter(a => a.us).flatMap(a => { const i = String(a.id || "").toUpperCase(); return !/^[A-Z0-9]{3,4}$/.test(i) ? [] : i.length === 4 && i[0] === "K" ? [i, i.slice(1)] : i.length === 3 ? [i, "K" + i] : [i]; }))].slice(0, 60);
+  if (!ids.length) return null; const out = {};
+  try { const now = new Date().toISOString(), q = await env.DB.prepare(`SELECT ap, j FROM notams WHERE ap IN (${ids.map(() => "?").join(",")}) AND (eff_end = '' OR eff_end > ?) AND (cxl = '' OR cxl > ?) AND (j LIKE '%FUEL%' OR j LIKE '%JET A%') LIMIT 300`).bind(...ids, now, now).all();
+    (q.results || []).forEach(r => { let x = null; try { x = wlxFuParse(JSON.parse(r.j).notam); } catch (e) {} if (!x) return; const k = String(r.ap).replace(/^K(?=[A-Z0-9]{3}$)/, ""); (out[k] = out[k] || []).push(x); }); } catch (e) { return null; }
+  return out; }
+function wlxFuK(F, id, t) { const L = F[String(id || "").toUpperCase().replace(/^K(?=[A-Z0-9]{3}$)/, "")]; if (!L) return null;
+  for (const x of L) { if (x.a && t + 36e5 <= x.a) continue; if (x.b && x.b <= t) continue;
+    if (x.sch) { let on = false; for (let u = t; u < t + 36e5 && !on; u += 15 * 6e4) { const day = Math.floor(u / 864e5) * 864e5, dur = ((x.sch.b - x.sch.a + 1440) % 1440) || 1440; for (const d of [day, day - 864e5]) { const st = d + x.sch.a * 6e4; if (x.sch.days.includes(new Date(d).getUTCDay()) && u >= st && u < st + dur * 6e4) on = true; } } if (!on) continue; }
+    return `${x.s}${x.num ? " (NOTAM " + x.num + ")" : ""}`; } return null; }
 function wlxJudge(H, S) {
   H.forEach(h => { const c = h.wc; h.ts = c >= 95; h.hail = c === 99 ? 2 : c === 96 ? 1 : 0; h.fz = [56, 57, 66, 67].includes(c); h.sny = (c >= 71 && c <= 77) || c === 85 || c === 86 || (h.sn || 0) > 0;
     h.gw = Math.max(h.g || 0, h.w || 0) >= S.gust; const tF = h.T != null ? h.T * 9 / 5 + 32 : 99, sp = h.T != null && h.Td != null ? (h.T - h.Td) * 9 / 5 : 99;
@@ -568,6 +597,7 @@ function wlxJudge(H, S) {
   if (S.gps) { const g0 = first(h => h.gp); if (g0) A.gp = { t: "GPS", why: g0.gp, at: g0.t }; }
   if (S.ash) { const a0 = first(h => h.ash); if (a0) A.as = { t: "ASH", why: a0.ash, at: a0.t }; }
   if (S.smk) { const s0 = first(h => h.smk); if (s0) { const hs = H.filter(h => h.smk), lo = Math.min(...hs.map(h => h.smk.lo)), hi = Math.max(...hs.map(h => h.smk.hi)); A.sm = { t: "SMOKE", why: `smoke, visibility about ${wlxSmV(lo)}${wlxSmV(lo) === wlxSmV(hi) ? "" : "-" + wlxSmV(hi)} SM`, at: s0.t }; } }
+  if (S.fuel) { const u0 = first(h => h.fu); if (u0) A.fu = { t: "FUEL", why: u0.fu, at: u0.t }; }
   const p0 = first(h => h.pu); if (p0) { const lo = H.reduce((m, h) => h.T != null && (m == null || h.T < m.T) ? h : m, null); A.pu = { t: "PURGE WATER", why: `low ${Math.round(lo.T)}°C (${Math.round(lo.T * 9 / 5 + 32)}°F)`, at: p0.t, v: { lo: Math.round(lo.T) } }; }
   const f0 = first(h => h.fr); if (f0) A.fr = { t: "FROST", why: "frost likely", at: f0.t };
   const d0 = first(h => h.de); if (d0) { const ds = H.filter(h => h.de); A.de = { t: "DEICE", why: d0.fz ? "freezing rain" : d0.sny ? "snow near freezing" : "freezing fog", at: d0.t, v: { sn: Math.round(snowTot * 10) / 10, fz: ds.some(h => h.fz) ? 1 : 0 } }; }
@@ -582,13 +612,14 @@ async function wlxCheck(env, S, budget) { // returns alerts to send; updates S.w
   const r = await fetch(u, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)" } }); if (!r.ok) throw new Error("Open-Meteo " + r.status);
   let J = await r.json(); if (!Array.isArray(J)) J = [J]; const now = Date.now(), t0 = Math.floor(now / 36e5) * 36e5;
   const ALs = await Promise.all(L.map(a => !W.s.alerts || !a.us ? null : fetch(`https://api.weather.gov/alerts/active?point=${a.lat.toFixed(4)},${a.lon.toFixed(4)}`, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)", Accept: "application/geo+json" } }).then(x => x.ok ? x.json() : null).catch(() => null)));
-  S.wls = S.wls || {}; const TRO = await wlxTrop(), STO = await wlxStorm(), GPO = W.s.gps ? await wlxGps(env) : null, HZO = W.s.ash || W.s.smk ? await wlxHz() : null;
+  S.wls = S.wls || {}; const TRO = await wlxTrop(), STO = await wlxStorm(), GPO = W.s.gps ? await wlxGps(env) : null, HZO = W.s.ash || W.s.smk ? await wlxHz() : null, FUO = W.s.fuel ? await wlxFuel(env, L) : null;
   const BRD = W.s.brd ? await Promise.all(L.map(a => a.us && !a.a ? wlxBirds(env, a.l.split("@")[0]) : null)) : [];
   L.forEach((a, i) => { const j = J[i]; if (!j || !j.hourly) return; const Hh = j.hourly, off = j.utc_offset_seconds || 0, H = [];
     // a parked stop (T2): only the hours the airplane is there; otherwise the next 72 h
     const w0 = Math.max(t0, a.a ? Math.floor(a.a / 36e5) * 36e5 : 0), w1 = Math.min(t0 + 72 * 36e5, a.b || 9e15);
     Hh.time.forEach((ts, k) => { const t = ts * 1000; if (t < w0 || t >= w1) return; H.push({ t, T: Hh.temperature_2m[k], Td: Hh.dew_point_2m[k], cc: Hh.cloud_cover[k], w: Hh.wind_speed_10m[k], g: Hh.wind_gusts_10m[k], wc: Hh.weather_code[k], sn: Hh.snowfall[k] || 0 }); });
     if (!H.length) return; if (TRO) H.forEach(h => { const k = wlxTrK(TRO, h.t, a.lat, a.lon); if (k) { h.trk = k.k; h.trn = k.n; } }); if (STO) H.forEach(h => { const k = wlxStK(STO, h.t, a.lat, a.lon); if (k) h.svr = k; }); if (GPO) H.forEach(h => { const k = wlxGpK(GPO, h.t, a.lat, a.lon); if (k) h.gp = k; }); if (HZO) H.forEach(h => { if (W.s.ash && h.t < now + 24 * 36e5) { const k = wlxAsK(HZO, h.t, a.lat, a.lon); if (k) h.ash = k; } if (W.s.smk) { const k = wlxSmK(HZO, h.t, a.lat, a.lon); if (k) h.smk = k; } });
+    if (FUO) H.forEach(h => { const k = wlxFuK(FUO, a.id, h.t); if (k) h.fu = k; });
     const A = wlxJudge(H, W.s), end = t0 + 72 * 36e5; if (BRD[i]) A.bd = { t: "BIRDS", why: "NOTAM " + BRD[i], at: now };
     ((ALs[i] && ALs[i].features) || []).map(f => f.properties).filter(p => p && p.event && !/test/i.test(p.status || "") && new Date(p.onset || p.effective || now).getTime() < Math.min(end, a.b || 9e15) && new Date(p.ends || p.expires || now + 864e5).getTime() > Math.max(now, a.a || 0))
       .forEach(p => { A["al:" + p.event] = { t: p.event.toUpperCase(), why: "NWS alert", at: Math.max(now, new Date(p.onset || p.effective || now).getTime()) }; });
