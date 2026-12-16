@@ -511,6 +511,12 @@ html body .dfw button.dfuse{font:inherit;font-size:.8125rem;font-weight:800;colo
 .dfbad{border:1px solid #e3e8ee;border-radius:10px;padding:6px 12px;margin:8px 0;color:var(--navy)}.dfbad summary{font-weight:700;cursor:pointer;min-height:28px;display:list-item}.dfbad div{margin:3px 0}
 @media(max-width:640px){.dftb thead{display:none}.dftb,.dftb tbody,.dftb tr,.dftb td{display:block;width:auto}.dftb tr{border-bottom:1px solid #e3e8ee;padding:8px 0}.dftb td{border:0!important;padding:2px 0!important}.dftb td.dfuc{text-align:left;padding-top:6px!important}.dfl.dfrk{flex-basis:100%}html body .dfw .dfrk .uasw{display:flex}html body .dfw .dfrk .uasw button{flex:1;padding:0 6px!important}.dftop{flex-wrap:wrap}.dfl{flex:1 1 140px}html body .dfw input.dft,html body .dfw select.dflim{width:100%}}
 .dfmap .mm:not(.fs) .mmap{height:min(380px,50vh)!important}
+/* finder option row: every column top-aligned, every control the same 40px height (Steven 2026-12-16 "alignment looks off") */
+html body .dfw .dfopt{align-items:flex-start!important;row-gap:10px!important}html body .dfw .dfopt .dfl.dfrk{flex-basis:100%}html body .dfw .dfopt .dfl.dfrk{align-items:flex-start}html body .dfw .dfopt .dfl{gap:4px}html body .dfw .dfopt .dfl>span:first-child{min-height:1.1em;line-height:1.1}
+html body .dfw .dfopt input.dft,html body .dfw .dfopt select.dflim,html body .dfw .dfopt select.uabuf{height:40px!important;min-height:0!important;max-height:40px;line-height:normal;padding-top:0!important;padding-bottom:0!important;box-sizing:border-box;-webkit-appearance:none;appearance:none}
+html body .dfw .dfopt select.dflim,html body .dfw .dfopt select.uabuf{padding-right:26px!important;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2314324f' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 9px center/10px 6px!important}
+html body .dfw .dfopt .uabr{display:flex;align-items:center;gap:8px;height:40px}html body .dfw .dfopt .uasw{height:40px!important}html body .dfw .dfopt .uasw button{height:34px!important}
+html body .dfw .dfopt .dfla .dftw{align-self:flex-start!important;padding-top:2px!important;line-height:1.3}
 html body .dgpc.dfwin{width:min(1100px,96vw);max-width:none}
 html body #tpw input#tp-dest.tpaddr{text-transform:none!important}
 html body button.tpsg-df{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 12px;font-weight:700;color:#24578f;cursor:pointer;border-top:1px solid #e3e8ee}html body button.tpsg-df:hover{background:#f1f5fa}
@@ -12694,7 +12700,7 @@ async function dfRun(b) { const tok = ++DF.tok, el = b.querySelector(".dfout"); 
   try { F = await dfData(DF.p, dfWhen().t); } catch (e) { console.warn(e); if (tok === DF.tok && el.isConnected) el.innerHTML = `<p class="meta">Didn't load. Try again in a moment.</p>`; return; }
   if (tok !== DF.tok || !el.isConnected) return; DF.R = F; dfOut(b, F);
   if (UA_TT.on && F.drive && !F.tr) { const pr = uaTrouble(F.p.c, dfOrder(F).filter(a => a.v).slice(0, 8), +F.t + uaBuf() * 6e4); const tr = pr ? await pr : null; if (tok !== DF.tok || !el.isConnected) return; if (tr) { F.tr = tr; dfOut(b, F); } }
-  if (UA_TT.on && !b.querySelector(".dfbuf")) { const w = b.querySelector(".dftw"); if (w) w.insertAdjacentHTML("afterend", uaBufSel("dfbuf")); }
+  if (UA_TT.on && !b.querySelector(".dfbuf")) { const w = b.querySelector(".dfla"); if (w) w.insertAdjacentHTML("afterend", uaBufSel("dfbuf")); }
   // PPR (Chart Supplement remarks) for the airports in reach, then redraw once
   const P = F.L.filter(a => !a.world && (!F.drive || (a.v && a.v.s <= F.lim))).slice(0, 16); if (!P.length) return;
   const r = await Promise.all(P.map(a => pprCheck(a.lid).catch(() => null))); if (tok !== DF.tok || !el.isConnected) return;
