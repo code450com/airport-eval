@@ -9154,15 +9154,15 @@ function routeDiv(R) { if (R.DV) return R.DV; const lim = +PREF.divW || 50, out 
 
 // ============================== route covers ==============================
 function miniMap(R, shapes, dots) { // small schematic: route, alternates, shapes near it
-  const all = [...R.pts, ...R.alts.map(a => a.c)], la = all.map(p => p[0]), lo = all.map(p => p[1]), pad = .6, b = [Math.min(...la) - pad, Math.min(...lo) - pad, Math.max(...la) + pad, Math.max(...lo) + pad];
+  const LS = llSet(R.pts), RP = LS.P, RA = R.alts.map(a => LS.w(a.c)), all = [...RP, ...RA], la = all.map(p => p[0]), lo = all.map(p => p[1]), pad = .6, b = [Math.min(...la) - pad, Math.min(...lo) - pad, Math.max(...la) + pad, Math.max(...lo) + pad];
   const W = 240, H = 74, kx = Math.cos((b[0] + b[2]) / 2 * D2R), sx = W / ((b[3] - b[1]) * kx), sy = H / (b[2] - b[0]), s = Math.min(sx, sy), ox = (W - (b[3] - b[1]) * kx * s) / 2, oy = (H - (b[2] - b[0]) * s) / 2;
   const P = p => `${(ox + (p[1] - b[1]) * kx * s).toFixed(1)},${(oy + (b[2] - p[0]) * s).toFixed(1)}`;
   let g = `<svg viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#eef3f8"/>`;
-  (shapes || []).forEach(z => z.rings.forEach(r => { g += `<polygon points="${r.map(q => P([q[1], q[0]])).join(" ")}" fill="${z.f}" stroke="${z.s}" stroke-width="1"/>`; }));
-  g += `<polyline points="${R.pts.map(P).join(" ")}" fill="none" stroke="#14324f" stroke-width="2"/>`;
-  R.alts.forEach(a => g += `<polyline points="${P(R.dest.c)} ${P(a.c)}" fill="none" stroke="#5b2a9a" stroke-width="1.5" stroke-dasharray="3 3"/>`);
-  (dots || []).forEach(d => g += `<circle cx="${P(d.c).split(",")[0]}" cy="${P(d.c).split(",")[1]}" r="2.6" fill="${d.f}"/>`);
-  [[R.dep.c, "#24578f"], [R.dest.c, "#14324f"]].forEach(([c, f]) => { const [x, y] = P(c).split(","); g += `<circle cx="${x}" cy="${y}" r="4" fill="${f}" stroke="#fff" stroke-width="1.5"/>`; });
+  (shapes || []).forEach(z => z.rings.forEach(r => { g += `<polygon points="${LS.line(r.map(q => [q[1], q[0]])).map(P).join(" ")}" fill="${z.f}" stroke="${z.s}" stroke-width="1"/>`; }));
+  g += `<polyline points="${RP.map(P).join(" ")}" fill="none" stroke="#14324f" stroke-width="2"/>`;
+  RA.forEach(a => g += `<polyline points="${P(LS.w(R.dest.c))} ${P(a)}" fill="none" stroke="#5b2a9a" stroke-width="1.5" stroke-dasharray="3 3"/>`);
+  (dots || []).forEach(d => { const q = P(LS.w(d.c)).split(","); g += `<circle cx="${q[0]}" cy="${q[1]}" r="2.6" fill="${d.f}"/>`; });
+  [[LS.w(R.dep.c), "#24578f"], [LS.w(R.dest.c), "#14324f"]].forEach(([c, f]) => { const [x, y] = P(c).split(","); g += `<circle cx="${x}" cy="${y}" r="4" fill="${f}" stroke="#fff" stroke-width="1.5"/>`; });
   return `<div class="tpmini">${g}</svg></div>`; }
 const sunb = (chips, l1, l2) => `<div class="sunb">${chips || ""}${l1 ? `<div class="sbl" style="color:var(--navy);font-weight:700">${l1}</div>` : ""}${l2 ? `<div class="sbl">${l2}</div>` : ""}</div>`;
 async function covers(R) {
@@ -10319,6 +10319,20 @@ function llUn(P) { let pl = null; return P.map(c => { let lo = c[1]; if (pl != n
 const llW = (c, ref) => { let lo = c[1]; while (lo - ref > 180) lo -= 360; while (ref - lo > 180) lo += 360; return [c[0], lo]; };
 const llRef = R => { if (R._llr == null) { const P = llUn(rLine(R, 48)); R._llr = P.reduce((s, c) => s + c[1], 0) / P.length; } return R._llr; };
 const llLine = (P, ref) => { const u = llUn(P); if (!u.length) return u; const sh = llW(u[0], ref)[1] - u[0][1]; return u.map(c => [c[0], c[1] + sh]); };
+// Pacific fix (Steven 2026-12-16, PHNL-NZQN): any map whose route crosses 180° gets every overlay moved to the route's side of the
+// world (llCross = reference longitude, or null when the route stays on one side). llWrapLyr walks a Leaflet layer: lines and shapes are
+// kept continuous and shifted near the reference, markers and circles moved by 360° when that puts them nearer, image overlays likewise.
+const llShift = (lo, ref) => { let s = 0; while (lo + s - ref > 180) s -= 360; while (ref - lo - s > 180) s += 360; return s; };
+const llCross = R => { if (!R || typeof rLine !== "function") return null; try { return llUn(rLine(R, 48)).some(c => c[1] < -180 || c[1] > 180) ? llRef(R) : null; } catch (e) { return null; } };
+function llWrapLyr(l, ref) { if (!l || ref == null || !window.L) return l; const L = window.L;
+  if (l instanceof L.GridLayer) return l;
+  if (L.ImageOverlay && l instanceof L.ImageOverlay) { const b = l.getBounds(), s = llShift(b.getCenter().lng, ref); if (s) l.setBounds(L.latLngBounds([b.getSouth(), b.getWest() + s], [b.getNorth(), b.getEast() + s])); return l; }
+  if (l instanceof L.Polyline) { const fix = a => { if (!a.length) return a; if (!(a[0] instanceof L.LatLng)) return a.map(fix); const u = llUn(a.map(q => [q.lat, q.lng])), s = llShift(u.reduce((t, c) => t + c[1], 0) / u.length, ref); return u.map(c => L.latLng(c[0], c[1] + s)); };
+    l.setLatLngs(fix(l.getLatLngs())); return l; }
+  if (l.getLatLng && l.setLatLng) { const q = l.getLatLng(), s = llShift(q.lng, ref); if (s) l.setLatLng([q.lat, q.lng + s]); return l; }
+  if (l.eachLayer) l.eachLayer(x => llWrapLyr(x, ref)); return l; }
+// small SVG maps: path kept continuous; w(c) puts any other point on the same side as the path
+const llSet = P => { const u = llUn(P), m = u.length ? u.reduce((t, c) => t + c[1], 0) / u.length : 0; return { P: u, m, w: c => llW(c, m), line: Q => llLine(Q, m) }; };
 const etpCol = n => n.end ? "#14324f" : n.v === "e" || n.v === "x" ? "#c62828" : n.open === true && n.v === "g" ? "#1f7a4d" : "#b7791f";
 function etpLayer(R, E, o = {}) { const G = L.layerGroup(), ref = llRef(R), M = R.DVS, P = M && M.use && M.use.P.length && !(E && E.own) ? M.use.P : null, w = c => llW(c, ref), sel = o.sel != null ? o.sel : -1;
   const dia = (c, crit, tip, pop) => { const m = L.marker(w(c), { icon: L.divIcon({ className: "etpdm" + (crit ? " crit" : ""), html: "<i></i>", iconSize: [16, 16], iconAnchor: [8, 8] }), keyboard: false }); if (tip) m.bindTooltip(tip, { permanent: true, direction: "left", offset: [-8, 0], className: "etptt" + (crit ? " crit" : "") }); if (pop) m.bindPopup(pop); return m.addTo(G); };
@@ -11497,18 +11511,18 @@ async function openDiv(R, b) { await needTS(); if (!b.isConnected) return; const
   b.querySelectorAll("[data-go]").forEach(r => r.addEventListener("click", () => window.open(location.pathname + "#" + r.dataset.go + (M && !NOAC ? "-" + M.name : ""), "_blank")));
   // map of the diversion airports with 25 NM rings (Steven, Dec 2026)
   const DM = {}, catCol = c => c == null ? "#5b6b7a" : ["#2f9e64", "#4a86c8", "#c0392b", "#a03fa0"][c] || "#5b6b7a";
-  const lats = R.pts.map(p => p[0]), lons = R.pts.map(p => p[1]), pad = (+PREF.divW || 50) / 60 + .3;
-  const dvB = [[Math.min(...lats) - pad, Math.min(...lons) - pad], [Math.max(...lats) + pad, Math.max(...lons) + pad]], dvX = { mode: "div", bounds: dvB, on: ["div", "radar", "trm", "stk"],
+  const dref = llRef(R), dw = c => llW(c, dref), dP = llLine(rLine(R, 64), dref), lats = dP.map(p => p[0]), lons = dP.map(p => p[1]), pad = (+PREF.divW || 50) / 60 + .3; // 180° safe (Steven 2026-12-16, PHNL-NZQN)
+  const dvB = [[Math.min(...lats) - pad, Math.min(...lons) - pad], [Math.max(...lats) + pad, Math.max(...lons) + pad]], dvX = { mode: "div", bounds: dvB, wrapRef: llCross(R), on: ["div", "radar", "trm", "stk"],
     extra: [{ key: "div", grp: "Diversion airports", label: "Airports and 25 NM rings", st: "d", sw: "#14324f", make: () => { const G = window.L.layerGroup();
-      window.L.polyline(R.pts, { color: "#14324f", weight: 3, opacity: .85 }).addTo(G);
-      [[R.dep, "DEP"], [R.dest, "DEST"]].forEach(([r, t]) => window.L.circleMarker(r.c, { radius: 7, color: "#fff", weight: 2, fillColor: "#14324f", fillOpacity: 1 }).bindTooltip(`${r.id}`, { permanent: true, direction: "bottom", offset: [0, 6], className: "lfl-lbl" }).on("click", () => dgmPop(r.lid || lidOf(r.id), tripDgList())).addTo(G));
-      L.forEach(a => { const ring = window.L.circle(a.c, { radius: 25 * 1852, color: "#14324f", weight: 1.5, fillColor: "#14324f", fillOpacity: .12 }).addTo(G);
-        const mk = window.L.circleMarker(a.c, { radius: 6, color: "#fff", weight: 1.5, fillColor: "#5b6b7a", fillOpacity: 1 }).bindTooltip(a.id, { permanent: true, direction: "top", offset: [0, -6], className: "lfl-lbl" + (L.length > 12 ? " sm" : "") })
+      window.L.polyline(dP, { color: "#14324f", weight: 3, opacity: .85 }).addTo(G);
+      [[R.dep, "DEP"], [R.dest, "DEST"]].forEach(([r, t]) => window.L.circleMarker(dw(r.c), { radius: 7, color: "#fff", weight: 2, fillColor: "#14324f", fillOpacity: 1 }).bindTooltip(`${r.id}`, { permanent: true, direction: "bottom", offset: [0, 6], className: "lfl-lbl" }).on("click", () => dgmPop(r.lid || lidOf(r.id), tripDgList())).addTo(G));
+      L.forEach(a => { const ring = window.L.circle(dw(a.c), { radius: 25 * 1852, color: "#14324f", weight: 1.5, fillColor: "#14324f", fillOpacity: .12 }).addTo(G);
+        const mk = window.L.circleMarker(dw(a.c), { radius: 6, color: "#fff", weight: 1.5, fillColor: "#5b6b7a", fillOpacity: 1 }).bindTooltip(a.id, { permanent: true, direction: "top", offset: [0, -6], className: "lfl-lbl" + (L.length > 12 ? " sm" : "") })
           .bindPopup(`<b>${esc(a.id)}</b> ${esc(a.A.n)}<br>${fmt(a.along)} NM along · ${fmt(a.off)} NM off · ${fmt(a.len)} ft runway<br><span data-pop="${esc(a.id)}">25 NM ring</span><br>${snBtn(lidOfA(a.A), "snp")}`).addTo(G); DM[a.id] = { ring, mk }; });
       if (DMW) paint(DMW); return G; } }, ...(TG ? [{ key: "trm", grp: "Diversion airports", label: "Trauma centers (Level I and II)", st: "d", sw: "#c62828", make: () => { const G = window.L.layerGroup(), [[s0, w0], [n0, e0]] = dvB;
-      window.G5T.h.forEach(h => { if (h[0] < s0 || h[0] > n0 || h[1] < w0 || h[1] > e0) return; window.L.marker([h[0], h[1]], { icon: hospIcon(h[2] === 1 ? "#c62828" : "#e07b39", h[2] === 1 ? "I" : "II", h[2] === 1 ? 18 : 15, h[3] === 2), zIndexOffset: h[2] === 1 ? 300 : 200 }).bindPopup(`<b>${esc(h[4])}</b><br>${esc(h[5])}, ${esc(h[6])}<br>${trLv(h)}${h[8] ? " · helipad" : ""}<br>${trTel(h[7])}`).addTo(G); }); return G; } }] : []),
+      window.G5T.h.forEach(h0 => { const h = [h0[0], llW([h0[0], h0[1]], dref)[1], ...h0.slice(2)]; if (h[0] < s0 || h[0] > n0 || h[1] < w0 || h[1] > e0) return; window.L.marker([h[0], h[1]], { icon: hospIcon(h[2] === 1 ? "#c62828" : "#e07b39", h[2] === 1 ? "I" : "II", h[2] === 1 ? 18 : 15, h[3] === 2), zIndexOffset: h[2] === 1 ? 300 : 200 }).bindPopup(`<b>${esc(h[4])}</b><br>${esc(h[5])}, ${esc(h[6])}<br>${trLv(h)}${h[8] ? " · helipad" : ""}<br>${trTel(h[7])}`).addTo(G); }); return G; } }] : []),
       ...(SG ? [{ key: "stk", grp: "Diversion airports", label: "Stroke centers (certified)", st: "d", sw: "#7b3fb0", make: () => { const G = window.L.layerGroup(), [[s0, w0], [n0, e0]] = dvB;
-      window.G5K.h.forEach(h => { if (h[0] < s0 || h[0] > n0 || h[1] < w0 || h[1] > e0) return; window.L.marker([h[0], h[1]], { icon: hospIcon(ST_COL[h[2]], "CTPA"[h[2] - 1] || "", h[2] <= 2 ? 16 : 13), zIndexOffset: h[2] <= 2 ? 100 : 0 }).bindPopup(`<b>${esc(h[3])}</b><br>${esc(h[4])}, ${esc(h[5])}<br>${stLv(h)}${h[6] ? ` · ${esc(h[6])}` : ""}`).addTo(G); }); return G; } }] : [])] };
+      window.G5K.h.forEach(h0 => { const h = [h0[0], llW([h0[0], h0[1]], dref)[1], ...h0.slice(2)]; if (h[0] < s0 || h[0] > n0 || h[1] < w0 || h[1] > e0) return; window.L.marker([h[0], h[1]], { icon: hospIcon(ST_COL[h[2]], "CTPA"[h[2] - 1] || "", h[2] <= 2 ? 16 : 13), zIndexOffset: h[2] <= 2 ? 100 : 0 }).bindPopup(`<b>${esc(h[3])}</b><br>${esc(h[4])}, ${esc(h[5])}<br>${stLv(h)}${h[6] ? ` · ${esc(h[6])}` : ""}`).addTo(G); }); return G; } }] : [])] };
   mapUI(b.querySelector("#divmap"), dvX).then(() => setTimeout(() => { if (dvX.map) { dvX.map.options.zoomSnap = .25; dvX.map.invalidateSize(); dvX.map.fitBounds(dvB, { padding: [10, 10] }); } }, 350));
   let DMW = null; const paint = W => L.forEach(a => { const m = W[a.id], d = DM[a.id]; if (!d) return; const c = catCol(m ? m.c : null); d.mk.setStyle({ fillColor: c }); d.ring.setStyle({ color: c, fillColor: c }); });
   const Mx = await_(metarsFor(L.map(a => a.id))); Mx.then(W => { DMW = W; paint(W); L.forEach(a => { const c = b.querySelector(`[data-wx="${a.id}"]`); if (!c) return; const m = W[a.id]; c.innerHTML = m ? `${catChip(m.c)} <span class="meta">${esc(wxLine(m.g))}</span>` : `<span class="meta">${hasHelper() ? "no report" : "helper not set"}</span>`; }); }); }
@@ -11693,18 +11707,25 @@ const FAXA = [["a", "A · Americas", 65, -50, -120, -25], ["b1", "B1 · Americas
 const SWMA = [["nat", "N. Atlantic"], ["eur", "Europe"], ["mea", "Middle East"], ["seas", "Asia South"]];
 const WLV = ["050", "100", "180", "240", "300", "340", "390", "450", "630"], WHR = ["06", "12", "18", "24", "30", "36"], GFH = ["03", "06", "09", "12", "15", "18"];
 const lonIn = (x, w, e) => w <= e ? x >= w && x <= e : x >= w || x <= e;
-const faxArea = R => { const P = [R.dep.c, R.dest.c].filter(Boolean); const i = FAXA.findIndex(a => P.every(c => c[0] <= a[2] && c[0] >= a[3] && lonIn(c[1], a[4], a[5]))); return i < 0 ? 0 : i; };
+// Area for the trip: the first one that holds both airports and the whole route (1° slack); else the one holding most of the route
+// (Steven 2026-12-16: PHNL-NZQN got A · Americas because NZQN sits a hair south of F's 45°S edge).
+const faxArea = R => { let P; try { P = rLine(R, 48); } catch (e) {} if (!P || P.length < 2) P = [R.dep.c, R.dest.c].filter(Boolean); if (!P.length) return 0;
+  const sc = FAXA.map(a => P.filter(c => c[0] <= a[2] + 1 && c[0] >= a[3] - 1 && (lonIn(c[1], a[4] - 1, a[5] + 1))).length / P.length);
+  let b = 0; sc.forEach((v, i) => { if (v > sc[b] + 1e-9) b = i; }); return b; };
+// U.S. charts (WPC prog, SPC, GOES CONUS, GFA) cover the lower 48 only: Hawaii, Alaska and Puerto Rico trips don't get them
+const conus = c => !!c && c[0] > 23 && c[0] < 50.5 && c[1] > -126 && c[1] < -65;
 const nearI = (L, v) => { let b = 0; L.forEach((x, i) => { if (Math.abs(x - v) < Math.abs(L[b] - v)) b = i; }); return b; };
 const chHrs = t => (+t - Date.now()) / 3.6e6;
 const progDay = t => { const d = new Date(t); return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()] + " " + hhmm(d); };
 // Each chart: n name, d what it shows, src, pg official page, rows (pill rows: [label, options]), def(R) default picks, url(sel), on(R) show?
-function chartDefs(R) { const us = !!(R.dep.us || R.dest.us), mid = (+R.etd + +R.eta) / 2, fa = faxArea(R), AN = FAXA.map(a => a[1]);
-  const swm = (() => { const L2 = [R.dep.c, R.dest.c].filter(Boolean).map(c => c[1]); if (L2.length === 2 && Math.min(...L2) < -50 && Math.max(...L2) > -40) return 0; /* crosses the North Atlantic */ const c = (R.dest.us ? R.dep.c : R.dest.c) || R.dest.c || [0, 0]; return c[1] > 60 ? 3 : c[1] > 25 && c[0] < 45 ? 2 : c[1] > -15 && c[0] > 35 ? 1 : 0; })();
+function chartDefs(R) { const us = conus(R.dep.c) || conus(R.dest.c), mid = (+R.etd + +R.eta) / 2, fa = faxArea(R), AN = FAXA.map(a => a[1]);
+  const pac = (() => { try { const m = rAt(R, .5); return (m[1] >= 150 || m[1] <= -125) && ![R.dep.c, R.dest.c].some(c => c && c[1] > 25 && c[1] < 145); } catch (e) { return false; } })(); // over the Pacific and not to Asia: no AWC mid SigWx area
+  const swm = (() => { const L2 = [R.dep.c, R.dest.c].filter(Boolean).map(c => c[1]); if (L2.length === 2 && L2.every(x => x > -130 && x < 60) && Math.min(...L2) < -50 && Math.max(...L2) > -40) return 0; /* crosses the North Atlantic */ const c = (R.dest.us ? R.dep.c : R.dest.c) || R.dest.c || [0, 0]; return c[1] > 60 ? 3 : c[1] > 25 && c[0] < 45 ? 2 : c[1] > -15 && c[0] > 35 ? 1 : 0; })();
   const D = [
-    { k: "prog", n: "Prog", d: "Surface forecast: fronts, pressure, weather", src: "WPC", pg: "https://www.wpc.ncep.noaa.gov/basicwx/basicwx_ndfd.php", rows: [["Hour", PROG.map(p => p[0])]], def: () => [nearI([12, 24, 36, 48], chHrs(mid))], url: s => PROG_U + PROG[s[0]][1] },
-    { k: "sfc", n: "Surface now", d: "Latest surface analysis, every 3 h", src: "WPC", pg: "https://www.wpc.ncep.noaa.gov/html/sfc2.shtml", rows: [["Area", ["U.S.", "North America"]]], def: () => [us && R.dep.us && R.dest.us ? 0 : 1], url: s => "https://www.wpc.ncep.noaa.gov/sfc/" + (s[0] ? "namfntsfcwbg.gif" : "usfntsfcwbg.gif") },
+    { k: "prog", n: "Prog", d: "Surface forecast: fronts, pressure, weather", src: "WPC", pg: "https://www.wpc.ncep.noaa.gov/basicwx/basicwx_ndfd.php", rows: [["Hour", PROG.map(p => p[0])]], def: () => [nearI([12, 24, 36, 48], chHrs(mid))], url: s => PROG_U + PROG[s[0]][1], on: us },
+    { k: "sfc", n: "Surface now", d: "Latest surface analysis, every 3 h", src: "WPC", pg: "https://www.wpc.ncep.noaa.gov/html/sfc2.shtml", rows: [["Area", ["U.S.", "North America"]]], def: () => [conus(R.dep.c) && conus(R.dest.c) ? 0 : 1], url: s => "https://www.wpc.ncep.noaa.gov/sfc/" + (s[0] ? "namfntsfcwbg.gif" : "usfntsfcwbg.gif") },
     { k: "swh", n: "SigWx high", d: "Jets, turbulence, CBs, tropopause, FL250–FL630, 24 h", src: "AWC", pg: "https://aviationweather.gov/fax/", rows: [["Area", AN]], def: () => [fa], url: s => AWF + "F24_sigwx_hi_" + FAXA[s[0]][0] + ".gif" },
-    { k: "swm", n: "SigWx mid", d: "FL100–FL450 outside the U.S., 24 h", src: "AWC", pg: "https://aviationweather.gov/fax/", rows: [["Area", SWMA.map(a => a[1])]], def: () => [swm], url: s => AWF + "F24_sigwx_mid_" + SWMA[s[0]][0] + ".gif", on: !(R.dep.us && R.dest.us) },
+    { k: "swm", n: "SigWx mid", d: "FL100–FL450 outside the U.S., 24 h", src: "AWC", pg: "https://aviationweather.gov/fax/", rows: [["Area", SWMA.map(a => a[1])]], def: () => [swm], url: s => AWF + "F24_sigwx_mid_" + SWMA[s[0]][0] + ".gif", on: !(R.dep.us && R.dest.us) && !pac },
     { k: "wnd", n: "Winds aloft", d: "Wind barbs and temperatures by flight level", src: "AWC", pg: "https://aviationweather.gov/fax/", rows: [["Level", WLV.map(l => "FL" + l)], ["Hour", WHR.map(h => +h + " h")], ["Area", AN]],
       def: () => [nearI(WLV.map(Number), +R.fl || 410), nearI(WHR.map(Number), chHrs(mid)), fa], url: s => AWF + `F${WHR[s[1]]}_wind_${WLV[s[0]]}_${FAXA[s[2]][0]}.gif` },
     { k: "spc", n: "Convective", d: "Thunderstorm outlook", src: "SPC", pg: "https://www.spc.noaa.gov/products/outlook/", rows: [["Day", ["Day 1", "Day 2", "Day 3"]]],
@@ -11715,15 +11736,23 @@ function chartDefs(R) { const us = !!(R.dep.us || R.dest.us), mid = (+R.etd + +R
   const X = chOcean(R);
   if (X) { const osf = (k, n, t, g) => ({ k, n, d: "Ocean surface: fronts, lows, gale and storm areas; or wind & waves, or 500 mb", src: "OPC", pg: "https://ocean.weather.gov/", g,
       rows: [["View", ["Surface", "Wind & waves", "500 mb"]], ["Hour", OPCH.map(h => h ? h + " h" : "Now")], ["Area", ["Atlantic", "Pacific"]]], def: () => [0, nearI(OPCH, Math.max(0, chHrs(t))), X.oa], url: sl => opcUrl(sl) });
-    D.push(osf("osf", "Ocean surface", X.tm, "o"));
-    D.push({ k: "osat", n: "Ocean satellite", d: "Clouds over the ocean right now", src: "NESDIS", pg: "https://www.star.nesdis.noaa.gov/GOES/index.php", g: "o", rows: [["View", ["Color", "Infrared", "Water vapor"]], ["Area", ["GOES-East N. Atlantic", "GOES-West N. Pacific"]]],
-      def: () => [chDark(X.mc) ? 1 : 0, X.oa], url: sl => OSAT[sl[1]] + ["GEOCOLOR", "13", "09"][sl[0]] + "/1800x1080.jpg", fb: sl => OSAT[sl[1]] + ["GEOCOLOR", "13", "09"][sl[0]] + "/latest.jpg" });
-    if (X.da && nearI(OPCH, Math.max(0, chHrs(+R.eta))) !== nearI(OPCH, Math.max(0, chHrs(X.tm)))) D.push(osf("osa", "Ocean surface · arrival", +R.eta, "a"));
+    if (X.oa === 2) { /* tropical and South Pacific (NWS Honolulu, 130E-120W, 30S-30N/40N): OPC charts stop near the equator (Steven 2026-12-16, PHNL-NZQN) */
+      const cy = hfoCycle(), opt = [0, 24, 48, 72], at = h => h ? cy + h * 3.6e6 : Date.now();
+      D.push({ k: "osp", n: "Ocean surface", d: "Tropical and South Pacific: streamlines now, or surface forecast fronts, highs and lows", src: "NWS Honolulu", pg: "https://www.weather.gov/hfo/analyses", g: "o",
+        rows: [["Chart", ["Streamlines now", ...opt.slice(1).map(h => "Forecast " + hhmm(new Date(at(h))))]]], def: () => [nearI(opt.map(h => at(h)), X.tm)],
+        url: sl => HFOG + (sl[0] ? `${opt[sl[0]]}hr_sfcprog_${String(new Date(cy).getUTCHours()).padStart(2, "0")}.gif` : "stream.gif") }); }
+    else D.push(osf("osf", "Ocean surface", X.tm, "o"));
+    D.push({ k: "osat", n: "Ocean satellite", d: "Clouds over the ocean right now", src: "NESDIS", pg: "https://www.star.nesdis.noaa.gov/GOES/index.php", g: "o", rows: [["View", ["Color", "Infrared", "Water vapor"]], ["Area", ["GOES-East N. Atlantic", "GOES-West N. Pacific", "GOES-West full disk"]]],
+      def: () => [chDark(X.mc) ? 1 : 0, X.oa], url: sl => OSAT[sl[1]] + ["GEOCOLOR", "13", "09"][sl[0]] + (sl[1] === 2 ? "/1808x1808.jpg" : "/1800x1080.jpg"), fb: sl => OSAT[sl[1]] + ["GEOCOLOR", "13", "09"][sl[0]] + "/latest.jpg" });
+    if (X.da && X.oa !== 2 && nearI(OPCH, Math.max(0, chHrs(+R.eta))) !== nearI(OPCH, Math.max(0, chHrs(X.tm)))) D.push(osf("osa", "Ocean surface · arrival", +R.eta, "a"));
     const G = { swh: "o", wnd: "o", swm: "o" }; D.forEach(c => { if (!c.g) c.g = G[c.k] || (R.dep.us ? "d" : "a"); }); const O = { d: 0, o: 1, a: 2 }; D.sort((a, b) => O[a.g] - O[b.g]); }
   return D.filter(c => c.on !== false); }
 // Ocean crossing from the overwater check (cached by owCalc): span more than 50 NM from shore, its middle point/time, OPC area
-const OPCH = [0, 24, 48, 72, 96], OSAT = ["https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/na/", "https://cdn.star.nesdis.noaa.gov/GOES18/ABI/SECTOR/np/"];
-const opcArea = c => c && c[0] > 10 && c[0] < 70 ? (c[1] > -100 && c[1] < 15 ? 0 : c[1] >= 120 || c[1] <= -100 ? 1 : -1) : -1;
+const OPCH = [0, 24, 48, 72, 96], OSAT = ["https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/na/", "https://cdn.star.nesdis.noaa.gov/GOES18/ABI/SECTOR/np/", "https://cdn.star.nesdis.noaa.gov/GOES18/ABI/FD/"];
+// 0 Atlantic (OPC), 1 North Pacific (OPC), 2 tropical / South Pacific (NWS Honolulu: 130E-120W, 30S-30N), -1 none
+const opcArea = c => !c ? -1 : c[0] > 10 && c[0] < 70 && c[1] > -100 && c[1] < 15 ? 0 : c[0] > 20 && c[0] < 70 && (c[1] >= 120 || c[1] <= -100) ? 1 : c[0] >= -30 && c[0] <= 30 && (c[1] >= 130 || c[1] <= -120) ? 2 : c[0] > 10 && c[0] < 70 && (c[1] >= 120 || c[1] <= -100) ? 1 : -1;
+// NWS Honolulu Pacific charts (www.weather.gov/hfo/analyses, checked 2026-12-16): stream.gif, {24,48,72}hr_sfcprog_{00,12}.gif. Latest cycle at least 6 h old.
+const HFOG = "https://www.weather.gov/images/hfo/graphics/", hfoCycle = () => Math.floor((Date.now() - 6 * 3.6e6) / 432e5) * 432e5;
 function chOcean(R) { const O = OWC[R.dep.id + R.dest.id + "|" + (R.path ? TR.rs : "")], S = O && O.s50; if (!S || S.tot < 300) return null;
   const mc = rAt(R, Math.min(1, (S.a + S.b) / 2 / R.dist)), oa = opcArea(mc); if (oa < 0) return null;
   return { a: S.a, b: S.b, mc, oa, tm: +R.at((S.a + S.b) / 2), t0: R.at(S.a), t1: R.at(S.b), da: opcArea(R.dest.c) === oa }; }
@@ -11763,7 +11792,7 @@ const CHG = {
   wnd_b1: { p: "merc", W: 2262, H: 1553, M: [786.982, 0, 0, -786.915, 1734.950, 886.261] } };
 const chXY = (g, la, lo) => { let X, Y;
   if (g.p === "ps") { const t = Math.tan((90 - la) * D2R / 2), l = (lo - g.l0) * D2R; X = t * Math.sin(l); Y = -t * Math.cos(l); }
-  else if (g.p === "merc") { X = (((lo + 540) % 360) - 180) * D2R; Y = Math.log(Math.tan(Math.PI / 4 + la * D2R / 2)); }
+  else if (g.p === "merc") { const xc = (g.W / 2 - g.M[4]) / g.M[0]; X = lo * D2R; while (X - xc > Math.PI) X -= 2 * Math.PI; while (xc - X > Math.PI) X += 2 * Math.PI; Y = Math.log(Math.tan(Math.PI / 4 + la * D2R / 2)); }
   else if (g.p === "lcc") { const [p1, p2, l0] = g.a, f1 = p1 * D2R, f2 = p2 * D2R, n = p1 === p2 ? Math.sin(f1) : Math.log(Math.cos(f1) / Math.cos(f2)) / Math.log(Math.tan(Math.PI / 4 + f2 / 2) / Math.tan(Math.PI / 4 + f1 / 2)),
       F = Math.cos(f1) * Math.tan(Math.PI / 4 + f1 / 2) ** n / n, rho = F / Math.tan(Math.PI / 4 + la * D2R / 2) ** n, th = n * (lo - l0) * D2R; X = rho * Math.sin(th); Y = -rho * Math.cos(th); }
   else { /* GOES-East fixed grid, CONUS sector (GOES-R PUG): scan angles to pixels */ const rq = 6378137, rp = 6356752.31414, Hs = 42164160, e2 = 0.00669438, p = la * D2R, l = (lo + 75.2) * D2R,
@@ -11784,6 +11813,9 @@ if (chV.fit == null) chV.fit = true; if (chV.rt == null) chV.rt = true;
 const chVSave = () => { try { localStorage.setItem("chView", JSON.stringify(chV)); } catch (e) {} };
 // Route geometry for one chart: line, airports, alternates, "you" point at the chart's valid time; box = route bounds + margin, in image px.
 function chRoute(R, c, g) { const P = rLine(R, 48).map(p => chXY(g, p[0], p[1])).filter(Boolean); if (P.length < 2) return null;
+  // Steven 2026-12-16 (PHNL-NZQN on winds A · Americas): no line when the route jumps across the chart or most of it is off the chart
+  if (P.some((q, i) => i && Math.hypot(q[0] - P[i - 1][0], q[1] - P[i - 1][1]) > g.W * .4)) return null;
+  if (P.filter(q => q[0] >= 0 && q[0] <= g.W && q[1] >= 0 && q[1] <= g.H).length < P.length * .6) return null;
   const A = [[R.dep.id, R.dep.c, 1], [R.dest.id, R.dest.c, 1], ...(R.alts || []).filter(a => a && a.c).map(a => [a.id, a.c, 0])].map(([id, ll, m]) => { const q = ll && chXY(g, ll[0], ll[1]); return q ? { id: String(id || "").replace(/^K(?=[A-Z0-9]{3}$)/, ""), q, m } : null; }).filter(Boolean);
   const vt = chValid(c), f = vt == null ? null : (vt - +R.etd) / (+R.eta - +R.etd); let you = null;
   if (f != null && f >= 0 && f <= 1) { const a = chXY(g, ...rAt(R, f)), b = chXY(g, ...rAt(R, Math.min(1, f + .02))); if (a) you = { q: a, ang: b ? Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI : 0, t: vt }; }
@@ -11814,7 +11846,7 @@ function openProg(R, b) { const C = chartDefs(R); let vi = -1;
   const gh = (c, i) => { if (!c.g || (i && C[i - 1].g === c.g)) return ""; const X = chOcean(R), t = c.g === "d" ? [`Before you go · ${R.dep.id}`, hhmm(R.etd)] : c.g === "o" ? ["Ocean crossing", X ? `${hhmm(X.t0)}–${hhmm(X.t1)}` : ""] : [`Arrival · ${R.dest.id}`, hhmm(R.eta)];
     return `<div class="chgh"><span>${esc(t[0])}</span><em>${esc(t[1])}</em></div>`; };
   b.innerHTML = `<div class="chw"><div class="chs">${C.map((c, i) => `${gh(c, i)}<button type="button" class="cht" data-ci="${i}"><span class="chb">${chPic(c, R, "t", 1)}<span class="chx">Didn't load</span></span><b>${esc(c.n)}</b><small>${esc(chLab(c))} · ${c.src}</small></button>`).join("")}</div>`
-    + `<div class="chv" aria-hidden="true"></div></div><div class="meta" style="margin-top:6px">From NOAA (WPC, AWC, SPC, NESDIS${C.some(c => c.g === "o") ? ", Ocean Prediction Center" : ""}). Picked for your flight: hour nearest the middle of the flight${C.some(c => c.g === "o") ? " (ocean charts: the middle of the ocean crossing)" : ""}, winds nearest FL${esc(String(R.fl || ""))}, the area that holds both airports. Big picture only, not a weather briefing.</div>`;
+    + `<div class="chv" aria-hidden="true"></div></div><div class="meta" style="margin-top:6px">From NOAA (WPC, AWC, SPC, NESDIS${C.some(c => c.k === "osf") ? ", Ocean Prediction Center" : ""}${C.some(c => c.k === "osp") ? ", NWS Honolulu" : ""}). Picked for your flight: hour nearest the middle of the flight${C.some(c => c.g === "o") ? " (ocean charts: the middle of the ocean crossing)" : ""}, winds nearest FL${esc(String(R.fl || ""))}, the area that holds your route. Big picture only, not a weather briefing.</div>`;
   const W = b.querySelector(".chw"), V = W.querySelector(".chv");
   const thumb = i => { const c = C[i], t = W.querySelector(`.cht[data-ci="${i}"]`), B = t.querySelector(".chb"); B.classList.remove("bad"); B.querySelector(".chi").outerHTML = chPic(c, R, "t", 1); t.querySelector("small").textContent = chLab(c) + " · " + c.src; };
   const swap = c => { const F = V.querySelector(".chf"), u = c.url(chPick(c)), old = F.querySelector(".chi.on"); F.href = u; F.classList.remove("bad");
@@ -11961,12 +11993,12 @@ async function mapUI(b, ctx) {
   setBase(PREF.base); W.querySelectorAll("[data-base]").forEach(x => x.addEventListener("click", () => setBase(x.dataset.base)));
   g5FullWire(W, W.querySelector("[data-fs]"), () => { const z = map.getSize(); map.invalidateSize(); const n = map.getSize(); if (ctx.bounds && (z.x !== n.x || z.y !== n.y)) map.fitBounds(ctx.bounds, { padding: [20, 20], animate: false }); });
   const D0 = layerDefs(ctx), skey = "mapL-" + ctx.mode; let on; try { on = JSON.parse(localStorage.getItem(skey)); } catch (e) {} if (!Array.isArray(on)) on = ctx.on; if (ctx.mode === "route" && TRP.hit && !on.includes("trop")) on = [...on, "trop"]; if (ctx.mode === "route" && STM.hit && !on.includes("spc")) on = [...on, "spc"]; if (ctx.mode === "route" && GPH.hit && !on.includes("gps")) on = [...on, "gps"]; if (ctx.mode === "route" && ASH.hit && !on.includes("ash")) on = [...on, "ash"]; if (ctx.mode === "route" && CZ.hit && !on.includes("cz")) on = [...on, "cz"];
-  const LY = {}, errs = {};
+  const LY = {}, errs = {}, wref = ctx.wrapRef != null ? ctx.wrapRef : llCross(ctx.R);
   const status = () => { const e = Object.entries(errs).map(([k, v]) => `${D0.find(d => d.key === k).label}: ${v}`); msg.innerHTML = (e.length ? `<b style="color:#8a4f0d">${esc(e.join(" · "))}.</b> ` : "") + "Awareness only, not for navigation. Times in Zulu. Map data: see the credits in the corner."; };
   const turn = async (k, yes) => { const d = D0.find(x => x.key === k); if (!d || !d.make) return; delete errs[k];
     if (!yes) { if (LY[k]) { map.removeLayer(LY[k]); if (k === "radar") loopStop(); } }
     else { if (!LY[k] || ctx.fresh && ctx.fresh.includes(k)) { if (d.st === "w" && !hasHelper()) { errs[k] = "needs your helper (Worker)"; status(); return; }
-        try { const l = await d.make(ctx); if (LY[k]) map.removeLayer(LY[k]); LY[k] = l; } catch (e) { errs[k] = "didn't load"; status(); const i = side.querySelector(`[data-ly="${k}"]`); if (i) i.checked = false; return; } }
+        try { const l = await d.make(ctx); if (wref != null) llWrapLyr(l, wref); if (LY[k]) map.removeLayer(LY[k]); LY[k] = l; } catch (e) { errs[k] = "didn't load"; status(); const i = side.querySelector(`[data-ly="${k}"]`); if (i) i.checked = false; return; } }
       if (side.querySelector(`[data-ly="${k}"]`)?.checked) LY[k].addTo(map); if (k === "radar" && ctx.autoplay && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) loopPlay(); }
     status(); bar(); };
   let grp = ""; const DV = D0.filter(d => d.make), lyCnt = () => { const n = side.querySelectorAll("[data-ly]:checked").length; W.querySelector(".mmn").textContent = n ? "· " + n : ""; };
@@ -14493,9 +14525,9 @@ function rhGet(R) { try { const A = JSON.parse(localStorage.getItem("rtHist") ||
 function rhAdd(R, rs) { if (!R || !rs || rs === "DCT") return; try { const A = JSON.parse(localStorage.getItem("rtHist") || "{}"), k = rhK(R), L = (A[k] || []).filter(x => x.rs !== rs); L.unshift({ rs, t: Date.now() }); A[k] = L.slice(0, 5);
     const ks = Object.keys(A); if (ks.length > 40) ks.sort((a, b) => ((A[a][0] || {}).t || 0) - ((A[b][0] || {}).t || 0)).slice(0, ks.length - 40).forEach(x => delete A[x]); localStorage.setItem("rtHist", JSON.stringify(A)); } catch (e) {} }
 const RFC = { built: "#14324f", awy: "#d9822b", dir: "#3d7cc9", faa: "#2f9e64", you: "#8a5cc2" };
-function rfMap(res, sel) { const L = res.list.filter(o => o.pts && o.pts.length > 1); if (!L.length) return ""; let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180; L.forEach(o => o.pts.forEach(c => { la0 = Math.min(la0, c[0]); la1 = Math.max(la1, c[0]); lo0 = Math.min(lo0, c[1]); lo1 = Math.max(lo1, c[1]); }));
+function rfMap(res, sel) { const L = res.list.filter(o => o.pts && o.pts.length > 1); if (!L.length) return ""; const ww = llSet(L[0].pts).w; let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180; L.forEach(o => o.pts.forEach(c0 => { const c = ww(c0); la0 = Math.min(la0, c[0]); la1 = Math.max(la1, c[0]); lo0 = Math.min(lo0, c[1]); lo1 = Math.max(lo1, c[1]); }));
   const k = Math.cos((la0 + la1) / 2 * D2R), W = 340, H = 250, pad = 22, sc = Math.min((W - 2 * pad) / Math.max((lo1 - lo0) * k, .2), (H - 2 * pad) / Math.max(la1 - la0, .2)), cx = (lo0 + lo1) / 2, cy = (la0 + la1) / 2;
-  const xy = c => [W / 2 + (c[1] - cx) * k * sc, H / 2 - (c[0] - cy) * sc], pl = P => P.map(c => xy(c).map(v => v.toFixed(1)).join(",")).join(" ");
+  const xy = c0 => { const c = ww(c0); return [W / 2 + (c[1] - cx) * k * sc, H / 2 - (c[0] - cy) * sc]; }, pl = P => P.map(c => xy(c).map(v => v.toFixed(1)).join(",")).join(" ");
   const so = res.list[sel], order = L.filter(o => o !== so).concat(so && so.pts && so.pts.length > 1 ? [so] : []);
   let g = order.map(o => `<polyline points="${pl(o.pts)}" fill="none" stroke="${RFC[o.kind]}" stroke-width="${o === so ? 3.2 : 1.6}" stroke-opacity="${o === so ? 1 : .45}"${o.kind === "dir" ? ' stroke-dasharray="5 4"' : ""} stroke-linejoin="round"/>`).join("");
   if (so && so.pts) { const T = (so.str || "").split(/\s+/); try { const G = window.G5R; T.forEach(t => { const c = G && G.p[t]; if (!c) return; const [x, y] = xy(c); g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#14324f"/><text x="${(x + 4).toFixed(1)}" y="${(y - 4).toFixed(1)}" font-size="8.5" font-weight="800" fill="#14324f" fill-opacity=".75">${esc(t)}</text>`; }); } catch (e) {} }
@@ -14687,9 +14719,9 @@ function lrConf(L, S, F) { const src = L.o && L.o.k === "p" ? "FAA preferred rou
   const sh = S.m / S.k, lv = S.k >= 3 ? (sh >= .7 ? "h" : sh >= .4 ? "m" : "l") : (S.m === S.k ? "m" : "l");
   return { lv, t: `${S.m} of ${S.k} recent flights${S.n > S.k ? ` (${S.n} flown in 7 days)` : ""} stayed within 20 NM of this ${src}.${lv === "l" ? " Expect something different from ATC." : ""}`, sh: `${({ h: "High", m: "Medium", l: "Low" })[lv]} confidence` }; }
 function lrMap(L, S, R) { const P = L.path; if (!P || P.length < 2) return ""; const all = [...P]; (S ? S.T : []).forEach(t => t.f.p.forEach(x => all.push([x[0], x[1]])));
-  let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180; all.forEach(c => { la0 = Math.min(la0, c[0]); la1 = Math.max(la1, c[0]); lo0 = Math.min(lo0, c[1]); lo1 = Math.max(lo1, c[1]); });
+  const ww = llSet(P).w; let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180; all.forEach(c0 => { const c = ww(c0); la0 = Math.min(la0, c[0]); la1 = Math.max(la1, c[0]); lo0 = Math.min(lo0, c[1]); lo1 = Math.max(lo1, c[1]); });
   const k = Math.cos((la0 + la1) / 2 * D2R), W = 640, H = 360, pad = 26, sc = Math.min((W - 2 * pad) / Math.max((lo1 - lo0) * k, .2), (H - 2 * pad) / Math.max(la1 - la0, .2)), cx = (lo0 + lo1) / 2, cy = (la0 + la1) / 2;
-  const xy = c => `${(W / 2 + (c[1] - cx) * k * sc).toFixed(1)},${(H / 2 - (c[0] - cy) * sc).toFixed(1)}`;
+  const xy = c0 => { const c = ww(c0); return `${(W / 2 + (c[1] - cx) * k * sc).toFixed(1)},${(H / 2 - (c[0] - cy) * sc).toFixed(1)}`; };
   let g = (S ? S.T : []).map(t => `<polyline points="${t.f.p.map(x => xy(x)).join(" ")}" fill="none" stroke="${t.ok === false ? "#b25e00" : "#7a8da3"}" stroke-opacity="${t.ok === false ? .55 : .3}" stroke-width="2"${t.ok === false ? ' stroke-dasharray="6 4"' : ""}/>`).join("");
   g += `<polyline points="${P.map(xy).join(" ")}" fill="none" stroke="#14324f" stroke-width="3.5" stroke-linejoin="round"/>`;
   [[R.DA0, P[0]], [R.AA, P[P.length - 1]]].forEach(([A, c]) => { const [x, y] = xy(c).split(","); g += `<circle cx="${x}" cy="${y}" r="6" fill="#14324f" stroke="#fff" stroke-width="2"/><text x="${+x + 9}" y="${+y + 4}" font-size="13" font-weight="800" fill="#14324f">${esc(icaoOfA(A))}</text>`; });
@@ -14749,9 +14781,9 @@ function rpoSum(R, k) { const L = LR.cur;
   const nm = RT && RT.dist ? fmt(Math.round(RT.dist)) + " NM" : ""; const w = L && L.you ? "Your route" : L && L.o && L.o.k === "p" ? "Preferred" : L && L.o && L.o.k === "c" ? "CDR" : "Direct"; return [w, nm].filter(Boolean).join(" · "); }
 function rpoWhole(R, k) { const P0 = (LR.cur && LR.cur.path && LR.cur.path.length > 1 ? LR.cur.path : RT && RT.path) || [aptLL(R.DA0), aptLL(R.AA)].filter(Boolean); if (P0.length < 2) return "";
   const P = [P0[0]]; for (let i = 1; i < P0.length; i++) { const n = Math.max(1, Math.ceil(nmTo(P0[i - 1], P0[i]) / 25)); for (let j = 1; j <= n; j++) P.push(gcAt(P0[i - 1], P0[i], j / n)); } // dense, so the SID / STAR ends cut it in the right place
-  let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180; P.forEach(c => { la0 = Math.min(la0, c[0]); la1 = Math.max(la1, c[0]); lo0 = Math.min(lo0, c[1]); lo1 = Math.max(lo1, c[1]); });
+  const ww = llSet(P).w; let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180; P.forEach(c0 => { const c = ww(c0); la0 = Math.min(la0, c[0]); la1 = Math.max(la1, c[0]); lo0 = Math.min(lo0, c[1]); lo1 = Math.max(lo1, c[1]); });
   const kk = Math.cos((la0 + la1) / 2 * D2R), W = 600, H = 120, pad = 18, sc = Math.min((W - 2 * pad - 60) / Math.max((lo1 - lo0) * kk, .2), (H - 2 * pad) / Math.max(la1 - la0, .2)), cx = (lo0 + lo1) / 2, cy = (la0 + la1) / 2;
-  const xy = c => [W / 2 + (c[1] - cx) * kk * sc, H / 2 - (c[0] - cy) * sc], near = c => { let b = 0, bd = 1e9; P.forEach((p, i) => { const d = nmTo(p, c); if (d < bd) { bd = d; b = i; } }); return b; };
+  const xy = c0 => { const c = ww(c0); return [W / 2 + (c[1] - cx) * kk * sc, H / 2 - (c[0] - cy) * sc]; }, near = c => { let b = 0, bd = 1e9; P.forEach((p, i) => { const d = nmTo(p, c); if (d < bd) { bd = d; b = i; } }); return b; };
   const sO = (R.sids || []).find(x => x.p === R.sid && x.t === R.sidt), tO = (R.stars || []).find(x => x.p === R.star && x.t === R.start);
   const n6 = Math.max(1, Math.round(P.length * .06)); let i1 = sO && sO.pts.length ? near(sO.pts[sO.pts.length - 1][1]) : n6, i2 = tO && tO.pts.length ? near(tO.pts[0][1]) : P.length - 1 - n6; if (i2 < i1) i2 = i1;
   const seg = (a, b) => P.slice(a, b + 1).map(c => xy(c).map(v => v.toFixed(1)).join(",")).join(" "), S = { dep: [0, i1], en: [i1, i2], arr: [i2, P.length - 1] };
