@@ -6639,6 +6639,7 @@ const TINFO = {
   rcmp: { w: "Departure, destination and alternates side by side." },
   rtw: { w: "Each TAF read for your times.", s: "aviationweather.gov" },
   rsn: { w: "Your times against sunset and twilight.", s: "Computed from airport positions" },
+  rnl: { w: "A fix-by-fix nav log for your route: course, distance, wind, ground speed, ETA and fuel at each fix, with Center changes, top of climb and descent, the ETP and hourly fuel checks. Tap a fix in flight to log the time and fuel; the arrival time and landing fuel move with what you log.", s: "Your route, Open-Meteo winds, your speed and burn", l: "Planning aid, not an approved flight plan." },
   rpg: { w: "Free NOAA charts for your flight: prog, surface analysis, high and mid level SigWx, winds aloft by flight level, convective outlook, satellite, ceiling and visibility. Tap a chart to open it big.", s: "NOAA WPC, AWC, SPC and NESDIS", l: "Big picture only. Not a weather briefing." },
   rad: { w: "Radar loop, last hour.", s: "Iowa Mesonet radar tiles (every 5 min)" },
   wxa: { w: "A written read of the week's weather.", s: "NWS forecast · the tool's rules of thumb", l: "Not an official briefing. Confidence drops each day out." },
@@ -6957,7 +6958,7 @@ const TJW = { met: "metar atis weather now wind crosswind ceiling visibility vre
   tal: "takeoff alternate", apa: "approaches ils rnav lpv loc vor gls minimums missed approach", app: "approach lights als lighting led efvs papi vasi reil", msa: "msa minimum safe altitude sector",
   alt: "alternate minimums", fal: "find an alternate divert diversion", twr: "tower hours", arf: "arff fire rescue index", cus: "customs cbp international", noi: "noise ppr curfew prior permission abatement",
   sr: "sunrise dawn", ss: "sunset dusk", mn: "moon phase moonrise moonset", wxa: "7-day weather analysis outlook", fc: "nws forecast 7-day", wnd: "wind 7-day", tsm: "thunderstorms storms lightning",
-  fog: "fog low visibility", spr: "temperature dewpoint spread", snw: "snow ice", low: "low temperature cold", frs: "frost", dei: "deice deicing anti-ice holdover", calc: "calculator", tim: "time zulu clock timers", rpg: "charts prog surface analysis prognostic fronts sigwx significant weather winds aloft temps convective outlook satellite infrared water vapor ceiling visibility gfa" };
+  fog: "fog low visibility", spr: "temperature dewpoint spread", snw: "snow ice", low: "low temperature cold", frs: "frost", dei: "deice deicing anti-ice holdover", calc: "calculator", tim: "time zulu clock timers", rnl: "nav log navlog fixes eta ata fuel log waypoints", rpg: "charts prog surface analysis prognostic fronts sigwx significant weather winds aloft temps convective outlook satellite infrared water vapor ceiling visibility gfa" };
 function tjList() { const out = [], seen = new Set();
   document.querySelectorAll(".ckcat [data-check]").forEach(b => { const k = b.dataset.check; if (seen.has(k)) return; seen.add(k); const off = tileOff(k);
     const G = typeof rgOf === "function" ? rgOf(k) : null, cov = G && document.querySelector(`[data-rg="${G.id}"]`), el = cov || b; if (!el || (!off && el.offsetParent === null)) return;
@@ -6978,7 +6979,7 @@ function tjGo(k) { cfgClose(); const G = typeof rgOf === "function" ? rgOf(k) : 
 // ---- R1 route groups (Steven, 2026-12-10): 12 route tiles shown as 6 covers with tabs; the tiles themselves stay (Customize, Analysis, cockpit, briefing use them) ----
 // R3 (Steven 2026-12-13): route tiles in one row of three; merged chips (PAIR) open both parts, one under the other
 const RGRP = [{ id: "rg1", n: "Weather & Hazards", s: "Your times, hazard map, icing & turbulence, charts", k: [["rtw", "Your times"], ["rmap", "Hazard map"], ["rci", "Icing & turbulence"], ["rpg", "Charts"]] },
-  { id: "rg2", n: "Fuel & Altitudes", s: "Fuel & winds, ETP, MEA & Center", k: [["rtf", "Fuel & winds"], ["retp", "ETP"], ["rmea", "MEA & Center"]] },
+  { id: "rg2", n: "Fuel & Altitudes", s: "Fuel & winds, ETP, MEA & Center, nav log", k: [["rtf", "Fuel & winds"], ["retp", "ETP"], ["rmea", "MEA & Center"], ["rnl", "Nav log"]] },
   { id: "rg3", n: "Alternates & Diversions", s: "Alternate check, diversions, compare", k: [["ral", "Alternate"], ["rdv", "Diversions"], ["rcmp", "Compare"]] }];
 // A1: airport tiles grouped the same way (cover in the section of the group's first tile)
 // Steven 2026-12-13 (A5, three tiles across in every row, rows in preflight priority): 12 group tiles in 4 rows.
@@ -8451,14 +8452,14 @@ window.swInfo = swInfo; setInterval(() => { if (!document.hidden) swInfo(); }, 5
   setTimeout(pre, 4000); fields.forEach(k => inp(k).addEventListener("change", () => setTimeout(pre, 1500))); }
 
 // ============================== tiles ==============================
-const RKEYS = ["rfp", "rtk", "rmap", "rhz", "rwd", "rci", "rua", "rmea", "rtf", "ral", "rdv", "retp", "rcmp", "rtw", "rsn", "rpg"];
+const RKEYS = ["rfp", "rtk", "rmap", "rhz", "rwd", "rci", "rua", "rmea", "rtf", "ral", "rdv", "retp", "rcmp", "rtw", "rsn", "rpg", "rnl"];
 const NEWT = {
   rfp: ["Flight Planner", "Distance · course · TAS · times", "rt"], rtk: ["Tankering", "Does carrying fuel pay?", "rt"],
   rmap: ["Route Map", "Radar · hazards · winds · airspace", "rt"], rhz: ["Route Hazards", "SIGMETs · G-AIRMETs · PIREPs · TFRs", "rt"],
   rwd: ["Winds at Cruise", "Wind and temp along the route", "rt"], rci: ["Clouds & Icing", "Clouds · FZLVL · icing · turb", "rt"], rua: ["Upper Air", "Tropopause · jet · ISA · storm tops", "rt"], rmea: ["MEA & Center", "MEA · terrain · Center freqs", "rt"], retp: ["ETP", "AEO · OEI · depress", "rt"], rtf: ["Distance, Time & Fuel", "Great circle, time and burn, with the alternate", "rt"],
   ral: ["Alternate Check", "Required? Legal?", "rt"], rdv: ["Diversion Airports", "Along the route", "rt"],
   rcmp: ["Compare Airports", "Side by side", "rt"], rtw: ["Weather at Your Times", "Each TAF at your times", "rt"],
-  rsn: ["Day & Night", "Your times vs. sunset", "rt"], rpg: ["Charts", "Prog, SigWx, winds aloft, satellite and more", "rt"],
+  rsn: ["Day & Night", "Your times vs. sunset", "rt"], rpg: ["Charts", "Prog, SigWx, winds aloft, satellite and more", "rt"], rnl: ["Nav Log", "Fix by fix · log time and fuel", "rt"],
   rad: ["Radar", "Loop, last hour", "now"], wxa: ["7-Day Weather Analysis", "The week in words", "wx"], fal: ["Find an Alternate", "Nearby fileable, with weather", "ap"], tal: ["Takeoff Alternate", "If you can't land back here", "ap"] };
 Object.entries(NEWT).forEach(([k, [n, s, c]]) => { CHK[k] = [n, s]; CATOF[k] = c; });
 const tileHtml = k => `<button type="button" class="ckb" data-check="${k}" aria-pressed="false" aria-expanded="false"><span class="ckt"><i class="dot"></i>${esc(NEWT[k][0])}</span><span class="cks">${esc(NEWT[k][1])}</span><span class="cka" id="ans-${k}"></span><span class="ckx">Show ▾</span></button>`;
@@ -8973,8 +8974,8 @@ async function covers(R) {
   dtf(); try { tankCover(R); } catch (e) {}
   rtAns("rmap", { t: "", c: "i", h: sunb("", "", "") + miniMap(R, [], []) + `<div class="sbl">Tap for the map with radar, hazards, winds and airspace</div>` });
   // winds
-  routeWinds(R).then(W => { if (!live(R)) return; const a = Math.round(W.avg); rtAns("rwd", { t: "", c: a < -60 ? "a" : "i", h: sunb(`<span class="chip ${a < -60 ? "a" : a >= 0 ? "g" : "i"}">${a >= 0 ? "+" + a + " kt tailwind" : -a + " kt headwind"}</span>`, `${flLbl(R.fl)} average · ISA ${W.isa >= 0 ? "+" : "−"}${Math.abs(Math.round(W.isa))}°C${namOf(R) ? ` · ${fmt(Math.round(R.dist))} NM = ${fmt(namOf(R))} NAM${namI()}` : ""}`, `worst ${Math.round(Math.abs(W.worst.comp))} kt ${W.worst.comp < 0 ? "head" : "tail"} near ${fmt(W.worst.along)} NM`) }); R.AC = null; dtf(); sunCover(R); times(R); alt(R); })
-    .catch(e => { R.Wf = (String(e && e.message || "").match(/\d{3}/) || [""])[0] || 1; try { window.bdWind && window.bdWind(); } catch (e) {} if (live(R)) rtAns("rwd", { t: "Winds didn't load · tap for details", c: "n" }); times(R); alt(R); });
+  routeWinds(R).then(W => { if (!live(R)) return; const a = Math.round(W.avg); rtAns("rwd", { t: "", c: a < -60 ? "a" : "i", h: sunb(`<span class="chip ${a < -60 ? "a" : a >= 0 ? "g" : "i"}">${a >= 0 ? "+" + a + " kt tailwind" : -a + " kt headwind"}</span>`, `${flLbl(R.fl)} average · ISA ${W.isa >= 0 ? "+" : "−"}${Math.abs(Math.round(W.isa))}°C${namOf(R) ? ` · ${fmt(Math.round(R.dist))} NM = ${fmt(namOf(R))} NAM${namI()}` : ""}`, `worst ${Math.round(Math.abs(W.worst.comp))} kt ${W.worst.comp < 0 ? "head" : "tail"} near ${fmt(W.worst.along)} NM`) }); R.AC = null; dtf(); sunCover(R); times(R); alt(R); try { navCover(R); } catch (e) {} })
+    .catch(e => { R.Wf = (String(e && e.message || "").match(/\d{3}/) || [""])[0] || 1; try { window.bdWind && window.bdWind(); } catch (e) {} if (live(R)) rtAns("rwd", { t: "Winds didn't load · tap for details", c: "n" }); times(R); alt(R); try { navCover(R); } catch (e) {} });
   profCover(R); try { uaCover(R); } catch (e) {} try { meaCover(R); } catch (e) {} try { etpCover(R); } catch (e) {} try { raCompute(R); } catch (e) {}
   // hazards
   routeHazards(R).then(Z => { if (!live(R)) return; const H = Z.H, nC = H.filter(h => h.k === "sig" && h.lv === "r").length, nS = H.filter(h => h.k === "sig").length - nC, nG = H.filter(h => h.k === "gair").length, nP = H.filter(h => h.k === "pir").length, nT = H.filter(h => h.k === "tfr").length;
@@ -9047,7 +9048,7 @@ function tankCover(R) { let S = {}; try { S = JSON.parse(localStorage.getItem(TK
   rtAns("rtk", { t: "", c: ok ? "g" : "i", h: sunb(`<span class="chip ${ok ? "g" : "i"}">${ok ? "Worth carrying" : "Not worth carrying"}</span>`, `Break-even at ${esc(R.dest.id)}: $${be.toFixed(2)}/gal`, `Your prices: $${(+pd).toFixed(2)} here, $${(+pa).toFixed(2)} there · ${durTxt(R.ete)} flight`) }); }
 async function routeOpen(k) { const R = RT, b = box(); if (!b) return;
   if (!R) { b.innerHTML = SB("n", "ENTER A DESTINATION", "Type a departure and a destination above to see the route checks."); return; }
-  const OPN = { rfp: openPlan, rtk: openTank, rmap: openMap, rhz: openHz, rwd: openWind, rci: openClouds, rua: openUA, rmea: openMea, retp: openEtp, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun, rpg: openProg };
+  const OPN = { rfp: openPlan, rtk: openTank, rmap: openMap, rhz: openHz, rwd: openWind, rci: openClouds, rua: openUA, rmea: openMea, retp: openEtp, rtf: openDtf, ral: openAlt, rdv: openDiv, rcmp: openCmp, rtw: openTimes, rsn: openSun, rpg: openProg, rnl: openNav };
   const b2 = document.getElementById("rtbox2"); if (b2 && OPN[b2.dataset.k]) Promise.resolve().then(() => OPN[b2.dataset.k](R, b2)).catch(e => { if (b2.isConnected) b2.innerHTML = SB("n", "DIDN'T LOAD", "Part of the data for this check didn't load. Try again in a moment."); console.warn(e); });
   try { await OPN[k](R, b); }
   catch (e) { if (box()) box().innerHTML = SB("n", "DIDN'T LOAD", "Part of the data for this check didn't load. Try again in a moment.") ; console.warn(e); } }
@@ -9485,6 +9486,84 @@ function openDtf(R, b) { const p = R.p, f = R.ete * p.burn, L = R.alts.map(a => 
     + `<div class="meta">${esc(p.ac)} numbers: ${spdTxt(p)}${p.own.tas ? "" : " (typical)"}, ${fmt(p.burn)} lb/h${p.own.burn ? "" : " (typical)"}. Set your own in Customize › Trip and planning.</div>` + aw
     + capNote(["Distance is the great circle; airways and SIDs/STARs add distance.", "Time uses one average ground speed: true airspeed plus the average wind component at cruise. No climb, descent, taxi or holding allowance.", "Fuel is time × one burn rate. The 45-minute reserve is the §91.167 IFR reserve at normal cruise. Use your flight planning service or AFM for real numbers."]); }
 
+// ---- Nav Log (Steven picked E1 "live table", 2026-12-16): fix-by-fix log from the route, winds and burn; tap a fix to log ATA and fuel; the strip projects ETA and landing fuel ----
+// Rows come from meaData (route fixes, airways, MEA, Center segments); times from R.at (same climb/cruise/descent model as the ETE); fuel = takeoff fuel − burn × time.
+// Logs are kept per trip on this device: localStorage "navLog" { tripKey: { f0: takeoff fuel, L: { "i:FIX": { t: ms, f: lb } } } }.
+const NVK = "navLog", nvAll = () => { try { return JSON.parse(localStorage.getItem(NVK) || "{}") || {}; } catch (e) { return {}; } };
+const nvKey = R => (typeof tlKey === "function" && tlKey()) || `${R.dep.id}>${R.dest.id}@${Math.round(+R.etd / 6e4)}`;
+const nvGet = R => nvAll()[nvKey(R)] || { L: {} };
+function nvPut(R, S) { const A = nvAll(); A[nvKey(R)] = { ...S, at: Date.now() }; const ks = Object.keys(A).sort((a, b) => (A[b].at || 0) - (A[a].at || 0)); ks.slice(30).forEach(k => delete A[k]); try { localStorage.setItem(NVK, JSON.stringify(A)); } catch (e) {} }
+const nvZ = t => hhmmZ(t), nvF = v => fmt(Math.round(v / 10) * 10), nvS = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + fmt(Math.abs(Math.round(v)));
+const nvFuel0 = R => { const p = R.p, f = R.ete * p.burn, af = R.alts.length ? Math.max(...R.alts.map(a => a.ete)) * p.burn : 0; return Math.ceil((f + af + .75 * p.burn) / 100) * 100; };
+async function navData(R) { const M = await meaData(R), off = +R.off, burn = R.p.burn, B = R.TB || {}, k = R.dist / (B.D || R.dist || 1);
+  const v0 = R.dep.A && R.dep.A.mv != null ? +R.dep.A.mv : null, v1 = R.dest.A && R.dest.A.mv != null ? +R.dest.A.mv : null, mag = v0 != null || v1 != null;
+  const varAt = s => v0 == null ? v1 : v1 == null ? v0 : v0 + (v1 - v0) * s / (M.dist || 1);
+  // split long direct legs so a direct route still has checkpoints (about every 250 NM, named by position)
+  const legs = []; M.legs.forEach(l => { const n = !l.awy && !l.proc && l.d > 320 ? Math.ceil(l.d / 250) : 1; for (let j = 1; j <= n; j++) { const c = j === n ? l.b.c : gcAt(l.a.c, l.b.c, j / n), a = legs.length ? legs[legs.length - 1].b : l.a;
+      const id = j === n ? l.b.id : `${Math.abs(c[0]).toFixed(0)}${c[0] >= 0 ? "N" : "S"}${String(Math.abs(Math.round(c[1]))).padStart(3, "0")}${c[1] >= 0 ? "E" : "W"}`; legs.push({ a, b: { id, c }, d: nmTo(a.c, c), awy: l.awy || l.proc || (j === 1 ? "DCT" : ""), mea: j === n ? l.mea : null, pos: j !== n }); } });
+  let s = 0; const W = R.W && R.W.rows ? R.W.rows.filter(r => r.w) : [], wAt = a => W.length ? W.reduce((m, r) => Math.abs(r.along - a) < Math.abs(m.along - a) ? r : m, W[0]) : null;
+  const rows = legs.map(l => { const s0 = s; s += l.d; const a = Math.min(R.dist, s * R.dist / (M.dist || 1)), a0 = Math.min(R.dist, s0 * R.dist / (M.dist || 1)), t = +R.at(a), t0 = +R.at(a0), h = (t - off) / 36e5, tc = brgOf(l.a.c, l.b.c), v = varAt(s), w = wAt((a + a0) / 2);
+    const ph = a0 < (B.dc || 0) * k - 1 ? "c" : a > ((B.dc || 0) + (B.dcr || 0)) * k + 1 ? "d" : "r";
+    return { id: l.b.id, awy: l.awy, d: l.d, rem: Math.max(0, M.dist - s), along: a, t, h, crs: Math.round(((mag ? tc - v : tc) + 360) % 360) || 360, gs: t > t0 ? Math.round(l.d / ((t - t0) / 36e5)) : null, w, mea: l.mea, ph }; });
+  const ev = []; // in-line rows: TOC/TOD, Center changes, ETP, hourly fuel checks
+  if (B.tc) ev.push({ along: Math.min(R.dist, B.dc * k), t: off + B.tc * 36e5, k: "p", txt: `Top of climb · ${flLbl(R.fl)}` });
+  if (B.td) ev.push({ along: Math.min(R.dist, (B.dc + B.dcr) * k), t: off + (B.tc + B.tcr) * 36e5, k: "p", txt: "Top of descent" });
+  (M.C || []).forEach((c, i, C) => { if (i && C[i - 1].ctr !== c.ctr) ev.push({ along: c.s0 * R.dist / (M.dist || 1), k: "c", txt: `Center change ${esc(C[i - 1].nm)} → <b>${esc(c.nm)} Center</b> ${esc(c.f)}` }); });
+  try { const E = window.etpGet && window.etpGet(); if (E && E.dep === R.dep.id && E.dest === R.dest.id && E.C[0]) ev.push({ along: E.alongOf(E.C[0].d), k: "e", txt: `ETP ${esc(E.a.id)} / ${esc(E.b.id)} · ${fmt(Math.round(E.C[0].d))} NM from ${esc(E.a.id)}` }); } catch (e) {}
+  for (let hr = 1; hr < R.ete - .15; hr++) ev.push({ t: off + hr * 36e5, h: hr, k: "f" });
+  ev.forEach(e => { if (e.t == null) e.t = +R.at(Math.max(0, Math.min(R.dist, e.along))); e.h = (e.t - off) / 36e5; });
+  return { rows, ev: ev.sort((a, b) => a.t - b.t), mag, burn, M }; }
+function navHtml(R, N, open) { const S = nvGet(R), f0 = +S.f0 > 0 ? +S.f0 : nvFuel0(R), now = Date.now(), fu = h => f0 - N.burn * h, rows = N.rows;
+  const lg = rows.map((r, i) => S.L[i + ":" + r.id] || null), li = lg.map((g, i) => g ? i : -1).filter(i => i >= 0).pop(), last = li != null && li >= 0 ? li : null;
+  const dt = last != null ? (lg[last].t - rows[last].t) / 6e4 : 0, df = last != null ? lg[last].f - fu(rows[last].h) : 0, end = rows[rows.length - 1], eta = end.t + dt * 6e4, land = fu(end.h) + df;
+  const nx = now < +R.off ? -1 : rows.findIndex((r, i) => !lg[i] && r.t + dt * 6e4 > now), nr = nx >= 0 ? rows[nx] : null;
+  const strip = `<div class="nvsum"><div><small>${nr ? "Next" : now < +R.off ? "Takeoff" : "Next"}</small><b>${nr ? esc(nr.id) : now < +R.off ? nvZ(R.off) : "—"}</b>${nr ? `<i>${durTxt(Math.max(0, (nr.t + dt * 6e4 - now) / 36e5))}</i>` : ""}</div><div><small>ETA ${esc(R.dest.id)}</small><b>${nvZ(eta)}</b><i class="${dt > .5 ? "nvl8" : dt < -.5 ? "nvea" : ""}">${last != null ? nvS(dt) + " min" : "plan"}</i></div><div><small>Land with</small><b>${nvF(land)}</b><i class="${df < -50 ? "nvl8" : ""}">${last != null ? nvS(Math.round(df / 10) * 10) : "plan"}</i></div><div><small>Logged</small><b>${lg.filter(Boolean).length}/${rows.length}</b></div></div>`;
+  let h = `<table class="nvt"><thead><tr><th>Fix</th><th>${N.mag ? "MC" : "TC"}</th><th class="nvw">Dist</th><th class="nvw">Rem</th><th class="nvw">Wind</th><th class="nvw">GS</th><th>ETA</th><th>ATA</th><th>Fuel</th><th>Actual</th></tr></thead><tbody>`, ph = "", ei = 0;
+  const evRow = e => e.k === "f" ? `<tr class="nvk"><td colspan="10">Fuel check ${nvZ(e.t)} · plan ${nvF(fu(e.h))} lb · actual ______</td></tr>` : `<tr class="nvk${e.k === "p" ? " nvp" : ""}"><td colspan="10">${e.k === "e" ? "◆ " : ""}${e.txt}${e.k !== "c" ? ` · ${nvZ(e.t)}` : ""}</td></tr>`;
+  rows.forEach((r, i) => { while (ei < N.ev.length && N.ev[ei].t <= r.t + 1) h += evRow(N.ev[ei++]);
+    const g = lg[i], gd = g ? (g.t - r.t) / 6e4 : 0, gf = g ? g.f - fu(r.h) : 0, cls = g ? "nvd" : i === nx ? "nvn" : "";
+    h += `<tr class="${cls}" data-nvi="${i}" tabindex="0"><td><b>${esc(r.id)}</b>${r.awy ? ` <span class="nvw">${esc(r.awy)}</span>` : ""}</td><td>${String(r.crs).padStart(3, "0")}</td><td class="nvw">${fmt(Math.round(r.d))}</td><td class="nvw">${fmt(Math.round(r.rem))}</td><td class="nvw">${r.w && r.w.w ? `${esc(KTW(r.w.w.dir, r.w.w.spd, null, true))}<br><span>${Math.round(r.w.w.t)}°</span>` : "—"}</td><td class="nvw">${r.gs || "—"}</td><td>${nvZ(r.t)}</td><td>${g ? `${nvZ(g.t)}<span class="nvdl ${gd > .5 ? "nvl8" : gd < -.5 ? "nvea" : ""}">${nvS(gd)} min</span>` : "—"}</td><td>${nvF(fu(r.h))}</td><td>${g ? `${fmt(g.f)}<span class="nvdl ${gf < -50 ? "nvl8" : ""}">${nvS(Math.round(gf / 10) * 10)}</span>` : "—"}</td></tr>`;
+    if (open === i) { const tz = g ? g.t : Math.max(now, +R.off); h += `<tr class="nved"><td colspan="10"><div class="nvedi"><label>ATA (Z)<input type="text" inputmode="numeric" maxlength="5" data-nvt value="${nvZ(tz).slice(0, 4)}"></label><label>Fuel (lb)<input type="text" inputmode="numeric" maxlength="6" data-nvf value="${g ? g.f : Math.round(fu(r.h) / 10) * 10}"></label><button type="button" class="nvsv" data-nvsave="${i}">Save</button>${g ? `<button type="button" class="nvx" data-nvdel="${i}">Undo</button>` : ""}<button type="button" class="nvx" data-nvcx>Cancel</button></div></td></tr>`; } });
+  while (ei < N.ev.length) h += evRow(N.ev[ei++]);
+  h += `</tbody></table>`;
+  return strip + `<div class="nvsc">` + h + `</div><div class="nvft"><label>Takeoff fuel <input type="text" inputmode="numeric" maxlength="6" data-nvf0 value="${f0}"></label><span class="meta">${+S.f0 > 0 ? "yours" : "trip + alternate + 45 min"} · burn ${fmt(N.burn)} lb/h</span>${lg.some(Boolean) ? `<button type="button" class="nvx" data-nvclr>Clear log</button>` : ""}</div>`; }
+async function openNav(R, b) { b.innerHTML = `<p class="meta">Building the nav log from your route…</p>`; let N; try { N = await navData(R); } catch (e) { b.innerHTML = SB("n", "NAV LOG DIDN'T LOAD", "The route data didn't load. Try again in a moment."); return; } if (!b.isConnected) return;
+  let open = null; const host = document.createElement("div"); host.className = "nvh";
+  const draw = () => { host.innerHTML = navHtml(R, N, open); navCover(R, N); }, keep = fn => { const y = host.getBoundingClientRect().top; fn(); const d = host.getBoundingClientRect().top - y; if (d) scrollBy(0, d); };
+  b.innerHTML = SB("i", `NAV LOG · ${esc(R.dep.id)} → ${esc(R.dest.id)} · ${N.rows.length} FIXES · ${durTxt(R.ete)}`, `Tap a fix to log the time you passed it and your fuel. The next fix is shaded by the clock, and the strip on top moves the arrival time and landing fuel with what you log. ${N.mag ? "Courses are magnetic (variation from the airports)." : "Courses are true (no magnetic variation for these airports)."}${R.W ? "" : " Winds didn't load, so times are still air."}`);
+  b.appendChild(host); draw();
+  b.insertAdjacentHTML("beforeend", aw + capNote(["Fixes are your filed route (airways and SIDs/STARs expanded where the data has them); a direct route gets a checkpoint about every 250 NM.", "Times use the same climb, cruise and descent model as the ETE, with Open-Meteo winds at cruise. Ground speed is each leg's distance over its time.", "Fuel is takeoff fuel minus one burn rate × time, like the Distance, Time & Fuel tile. Set your own takeoff fuel at the bottom.", "Your log stays on this device with the trip."]));
+  host.addEventListener("click", e => { const t = e.target, A = nvGet(R);
+    if (t.closest("[data-nvcx]")) { keep(() => { open = null; draw(); }); return; }
+    if (t.closest("[data-nvclr]")) { A.L = {}; nvPut(R, A); keep(() => { open = null; draw(); }); return; }
+    const sv = t.closest("[data-nvsave]"), dl = t.closest("[data-nvdel]");
+    if (sv || dl) { const i = +(sv || dl).dataset[sv ? "nvsave" : "nvdel"], r = N.rows[i], key = i + ":" + r.id;
+      if (dl) delete A.L[key]; else { const v = (host.querySelector("[data-nvt]").value || "").replace(/\D/g, ""), fv = +(host.querySelector("[data-nvf]").value || "").replace(/\D/g, "");
+        if (v.length >= 3) { const hh = +v.slice(0, -2), mm = +v.slice(-2); if (hh < 24 && mm < 60) { const d = new Date(r.t); d.setUTCHours(hh, mm, 0, 0); let ms = +d; if (ms - r.t > 12 * 36e5) ms -= 864e5; if (r.t - ms > 12 * 36e5) ms += 864e5; A.L[key] = { t: ms, f: fv > 0 ? fv : Math.round((nvGet(R).f0 || nvFuel0(R)) - N.burn * r.h) }; } } }
+      nvPut(R, A); keep(() => { open = null; draw(); }); return; }
+    const tr = t.closest("tr[data-nvi]"); if (tr) { const i = +tr.dataset.nvi; keep(() => { open = open === i ? null : i; draw(); }); const inp = host.querySelector(".nved [data-nvf]"); if (inp && matchMedia("(hover:hover)").matches) inp.focus(); } });
+  host.addEventListener("keydown", e => { if (e.key === "Enter") { const tr = e.target.closest && e.target.closest("tr[data-nvi]"); if (tr) { tr.click(); e.preventDefault(); } else if (e.target.closest && e.target.closest(".nved")) { const s = host.querySelector("[data-nvsave]"); if (s) s.click(); } } });
+  host.addEventListener("change", e => { const t = e.target; if (t.matches("[data-nvf0]")) { const A = nvGet(R), v = +String(t.value).replace(/\D/g, ""); A.f0 = v > 0 ? v : null; nvPut(R, A); keep(draw); } });
+  if (!R.W) routeWinds(R).then(async () => { if (!host.isConnected || !live(R)) return; N = await navData(R); if (host.isConnected) keep(draw); }).catch(() => {});
+  const tick = setInterval(() => { if (!host.isConnected) { clearInterval(tick); return; } if (open == null && !host.contains(document.activeElement)) draw(); }, 30000); }
+function navCover(R, N) { const go = N => { if (!live(R)) return; const S = nvGet(R), rows = N.rows, f0 = +S.f0 > 0 ? +S.f0 : nvFuel0(R), end = rows[rows.length - 1], land = f0 - N.burn * end.h;
+    const L = rows.map((r, i) => S.L[i + ":" + r.id] ? [r, S.L[i + ":" + r.id]] : null).filter(Boolean), z = L[L.length - 1], dt = z ? (z[1].t - z[0].t) / 6e4 : 0, df = z ? z[1].f - (f0 - N.burn * z[0].h) : 0, now = Date.now();
+    const nx = now >= +R.off ? rows.find(r => r.t + dt * 6e4 > now && !S.L[rows.indexOf(r) + ":" + r.id]) : null;
+    rtAns("rnl", { t: "", c: z && (dt > 10 || df < -500) ? "a" : "i", h: sunb(`<span class="chip ${z && (dt > 10 || df < -500) ? "a" : "i"}">${rows.length} fixes · ${durTxt(R.ete)}</span>`, z ? `ETA ${nvZ(end.t + dt * 6e4)} (${nvS(dt)} min) · land with ${nvF(land + df)} lb` : `Land with about ${nvF(land)} lb`, nx ? `Next ${esc(nx.id)} at ${nvZ(nx.t + dt * 6e4)}` : z ? `${L.length} of ${rows.length} logged` : "Tap a fix to log time and fuel") }); };
+  if (N) return go(N); navData(R).then(go).catch(() => { if (live(R)) rtAns("rnl", { t: "Didn't load · tap for details", c: "n" }); }); }
+document.head.insertAdjacentHTML("beforeend", `<style>
+.nvsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}.nvsum>div{background:#f6f8fa;border:1.5px solid var(--line);border-radius:10px;padding:6px 9px}.nvsum small{display:block;font-size:0.6875rem;color:var(--mute)}.nvsum b{font-size:1.0625rem;color:var(--navy)}.nvsum i{font-style:normal;margin-left:5px;font-size:0.8125rem;color:var(--mute)}
+.nvsc{overflow-x:auto}.nvt td .nvdl{display:block;font-size:0.6875rem;font-weight:700}.nvt{border-collapse:collapse;width:100%;font-size:0.8125rem;font-variant-numeric:tabular-nums}.nvt th{background:#f6f8fa;font-size:0.6875rem;color:var(--mute);font-weight:700;text-align:right;padding:5px 6px;border-bottom:1.5px solid var(--line);white-space:nowrap}.nvt td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.nvt th:first-child,.nvt td:first-child{text-align:left}
+.nvt td span{color:var(--mute);font-size:0.75rem}.nvt tr[data-nvi]{cursor:pointer;transition:background-color .2s}.nvt tr[data-nvi]:hover td{background:#f6f8fa}.nvt tr.nvd td{color:var(--mute)}.nvt tr.nvd td b{color:var(--mute)}.nvt tr.nvn td{background:#fff6dc;font-weight:700}
+.nvt tr.nvk td{background:#eef3f8;color:#3d5268;font-size:0.75rem;text-align:left;padding:4px 8px;white-space:normal}.nvt tr.nvk.nvp td{background:#e4e9ef;font-weight:700}
+.nvl8{color:#b4451f!important}.nvea{color:#1f7a43!important}
+.nvt tr.nved td{background:#fffbea;text-align:left;white-space:normal}.nvedi{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;animation:nvin .22s ease}.nvedi label,.nvft label{display:flex;flex-direction:column;font-size:0.6875rem;color:var(--mute);font-weight:700}
+.nvedi input,.nvft input{font-size:16px;height:44px;width:7.5em;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font-variant-numeric:tabular-nums;color:var(--navy);background:#fff}
+.nvsv,.nvx{height:44px;border-radius:10px;border:0;padding:0 16px;font:inherit;font-weight:700;cursor:pointer}.nvsv{background:var(--navy);color:#fff}.nvx{background:#e9eef3;color:var(--navy)}
+.nvft{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}.nvft label{flex-direction:row;align-items:center;gap:8px;font-size:0.8125rem;color:var(--navy)}
+@keyframes nvin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.nvedi{animation:none}}
+@media (max-width:640px){.nvt .nvw{display:none}.nvsum{grid-template-columns:repeat(2,minmax(0,1fr))}.nvt{font-size:0.75rem}.nvt td,.nvt th{padding-left:3px;padding-right:3px}.nvt tr[data-nvi] td:first-child{white-space:normal;word-break:break-all;max-width:5.2em}}
+</style>`);
 async function openAlt(R, b) { b.innerHTML = `<p class="meta">Reading the TAFs…</p>`; R.AC = null; const A = await altCheck(R); if (!b.isConnected) return;
   const req = A.req == null ? SB("n", "DESTINATION FORECAST NOT FOUND", esc(A.why)) : A.req ? SB("a", `ALTERNATE REQUIRED AT ${esc(R.dest.id)}`, `${esc(A.why)} §91.169: needed unless, from 1 hour before to 1 hour after arrival, the ceiling is at least 2,000 ft and visibility at least 3 SM.`) : SB("g", `ALTERNATE NOT REQUIRED AT ${esc(R.dest.id)}`, `${esc(A.why)} That meets 2,000 ft and 3 SM (the 1-2-3 rule). You can still file one.`);
   const rows = A.alts.map(a => `<tr><td>${window.navApt ? navApt(a.r.id) : `<b>${esc(a.r.id)}</b>`}<div class="meta">${fmt(a.r.leg)} NM from ${esc(R.dest.id)} · ETA ${hhmm(a.r.eta)}</div></td><td>${a.m.none ? `<span class="chip a">No approach</span><div class="meta">needs basic VFR from the MEA (§91.169(c)(2))</div>` : a.m.na ? `<span class="chip r">NA</span>` : `<span class="chip ${a.m.std ? "g" : "a"}">${esc(a.m.kind || "")} ${esc(a.m.txt || "")}</span>${a.m.world ? `<div class="meta">outside the U.S.</div>` : `<div class="meta">${esc(a.m.app ? apShort(a.m.app) + " " + ((a.m.app.match(/RWY\s+(\S+)/i) || [])[1] || "") : "")} · Cat ${PCAT()}</div>`}`}${a.cond ? `<div class="meta" style="color:#8a4f0d">${a.cond.map(c => esc(c.t)).join("<br>")}</div>` : ""}</td>
