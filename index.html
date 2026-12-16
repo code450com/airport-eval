@@ -9193,12 +9193,166 @@ function owRules(O) { const part = String(PREF.toRule || "91"), kind = PREF.kind
   if (part === "135") L.push(["§135.167 (§1.1)", "Extended overwater: more than 50 NM from the nearest shoreline", f ? "r" : "g", "Life preservers with locator lights, enough liferafts, pyrotechnic signals, survival kit, survival ELT, per §135.167 and your OpSpecs", ""]);
   if (part === "121") L.push(["§121.339 (§1.1)", "Extended overwater: more than 50 NM from the nearest shoreline", f ? "r" : "g", "Per §121.339 and your OpSpecs", ""]);
   return L; }
+// ---- Tropics (Steven 2026-12-16, "as recommended" + blended): hurricanes, typhoons and cyclones from NOAA NHC, CPHC and the U.S. Navy/Air Force
+// JTWC (made hourly by the airport-eval-layers job, tropics.json), blended into what's already there instead of new panels: one TROPICAL row in
+// Route Alerts (storm and its winds at the time you pass, Hurricane Hunter flights at your altitude, the outlook), one Route Map layer, a line on the
+// 7-Day Weather Analysis days, the Watch List HANGAR trigger (and so the Schedule stays), and seas in the OVERWATER panel (seas.json).
+// ?tropdemo=1 shows a sample storm (based on Hurricane Milton, Oct 2024, times moved to now); ?tropdemo=0 turns it off.
+const TRP = { at: 0, p: null, sp: null, sat: 0 };
+const trDemoOn = () => { try { const q = new URLSearchParams(location.search).get("tropdemo"); if (q != null) sessionStorage.setItem("trDemo", q === "0" ? "" : "1"); return !!sessionStorage.getItem("trDemo"); } catch (e) { return false; } };
+function trDemoShift(J) { if (!J || !J.storms || !J.storms.length) return J; const t0 = J.storms[0].trk[0].t, dt = Math.floor((Date.now() - 2 * 36e5) / 36e5) * 36e5 - t0, sh = t => t == null ? t : t + dt;
+  J.storms.forEach(s => { (s.trk || []).forEach(p => p.t = sh(p.t)); s.nx = sh(s.nx); s.iss = new Date(sh(Date.parse(s.iss))).toISOString(); });
+  if (J.pod) J.pod.flights.forEach(f => { f.t_dep = sh(f.t_dep); if (f.w) f.w = f.w.map(sh); }); J.made = new Date().toISOString(); J.demo = 1; return J; }
+function trGet() { if (TRP.p && Date.now() - TRP.at < 10 * 6e4) return TRP.p; TRP.at = Date.now();
+  const u = trDemoOn() ? "tropics-demo.json" : `${WXG_URL}/tropics.json`;
+  TRP.p = fetch(u, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(J => J && trDemoOn() ? trDemoShift(J) : J).catch(() => null); return TRP.p; }
+function trSeas() { if (TRP.sp && Date.now() - TRP.sat < 30 * 6e4) return TRP.sp; TRP.sat = Date.now();
+  TRP.sp = fetch(trDemoOn() ? "seas-demo.json" : `${WXG_URL}/seas.json`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null); return TRP.sp; }
+const trTO = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
+const trLL = (la, lo) => [la, lo];
+// storm name and category in plain words
+function trCat(kt) { return kt == null ? "" : kt >= 137 ? "5" : kt >= 113 ? "4" : kt >= 96 ? "3" : kt >= 83 ? "2" : kt >= 64 ? "1" : ""; }
+function trKind(S, kt) { kt = kt == null ? S.kt : kt; const b = S.basin || "", j = S.src === "JTWC";
+  if (kt != null && kt >= 64) return b === "WP" ? (kt >= 130 ? "Super typhoon" : "Typhoon") : (b === "IO" || b === "SH") ? "Cyclone" : "Hurricane";
+  if (kt != null && kt >= 34) return /^(SS|STS)$/.test(S.cls || "") ? "Subtropical storm" : "Tropical storm";
+  if (/^PTC$/.test(S.cls || "")) return "Potential tropical cyclone"; if (/^PT|PC$/.test(S.cls || "")) return "Post-tropical cyclone";
+  return j || kt != null ? "Tropical depression" : "Tropical system"; }
+function trName(S, short) { const n = S.name && !/^(ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|[A-Z]+-?E|\d+)$/i.test(S.name) ? S.name : S.id ? S.id.toUpperCase().replace(/^(AL|EP|CP)(\d\d)\d{4}$/, "$1$2") : "storm";
+  const k = trKind(S), c = trCat(S.kt), sc = c && /Hurricane/.test(k) ? ` (Cat ${c})` : "";
+  return short ? (S.name ? trCap(S.name.toLowerCase()) : n) : `${k} ${S.name ? trCap(S.name.toLowerCase()) : n}${sc}`; }
+const trCap = s => s.replace(/(^|[\s-])\w/g, m => m.toUpperCase());
+// position, wind and radii at time t (linear between forecast points; null outside the forecast)
+function trAt(S, t) { const P = S.trk || []; if (!P.length) return null; if (t < P[0].t - 3 * 36e5 || t > P[P.length - 1].t) return null;
+  if (t <= P[0].t) return { ...P[0], t }; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i]; if (t <= b.t) { const f = (t - a.t) / (b.t - a.t || 1), m = (x, y) => x == null || y == null ? (f < .5 ? x : y) : x + (y - x) * f, dl = ((b.lo - a.lo + 540) % 360) - 180;
+      const rr = k => (a[k] || b[k]) ? [0, 1, 2, 3].map(q => m((a[k] || [0, 0, 0, 0])[q], (b[k] || (f > .99 ? [0, 0, 0, 0] : a[k]))[q])) : null;
+      return { t, la: a.la + (b.la - a.la) * f, lo: ((a.lo + dl * f + 540) % 360) - 180, kt: m(a.kt, b.kt), r34: rr("r34"), r50: rr("r50"), r64: rr("r64"), x: f < .5 ? a.x : b.x }; } } return null; }
+// which wind band reaches point p ([lat, lon]) at time t: 64, 50, 34 or 0, with the distance to the center
+function trWind(S, t, p) { const s = trAt(S, t); if (!s) return null; const c = [s.la, s.lo], d = nmTo(c, p), q = Math.floor(brgOf(c, p) / 90) % 4;
+  const k = s.r64 && d <= s.r64[q] ? 64 : s.r50 && d <= s.r50[q] ? 50 : s.r34 && d <= s.r34[q] ? 34 : 0; return { d, k, s }; }
+function trPip(rings, la, lo) { let ins = false; (rings || []).forEach(r => { for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > la) !== (yj > la) && lo < (xj - xi) * (la - yi) / (yj - yi || 1e-9) + xi) ins = !ins; } }); return ins; }
+const trRingD = (rings, p) => { if (trPip(rings, p[0], p[1])) return 0; let m = 1e9; (rings || []).forEach(r => r.forEach(v => { const d = nmTo(p, [v[1], v[0]]); if (d < m) m = d; })); return m; };
+// NHC 5-day wind speed probabilities at a point: {34: lower bound %, 50, 64}
+function trProb(T, p) { const o = {}; Object.entries((T && T.wsp) || {}).forEach(([k, B]) => { let v = null; B.forEach(b => { if (trPip(b.rings, p[0], p[1]) && (v == null || b.p > v)) v = b.p; }); if (v != null) o[k] = v; }); return o; }
+const trPct = v => v == null ? null : v >= 90 ? "over 90%" : v === 0 ? "under 5%" : `${v}% or more`;
+const trZ = t => hhmmZ(t);
+const trDay = t => new Date(t).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+const trSrc = S => S.src === "JTWC" ? "Joint Typhoon Warning Center" : S.src === "CPHC" ? "Central Pacific Hurricane Center" : "National Hurricane Center";
+const trLink = S => S.src === "JTWC" ? "https://www.metoc.navy.mil/jtwc/jtwc.html" : S.src === "CPHC" ? "https://www.nhc.noaa.gov/?cpac" : (S.url || "https://www.nhc.noaa.gov/");
+// regional centers: linked, not ingested (their terms vary)
+const TR_RSMC = { WP: [["Japan Meteorological Agency", "https://www.jma.go.jp/bosai/map.html#contents=typhoon&lang=en"], ["PAGASA (Philippines)", "https://bagong.pagasa.dost.gov.ph/tropical-cyclone/severe-weather-bulletin"], ["Hong Kong Observatory", "https://www.hko.gov.hk/en/wxinfo/currwx/tc_pos.htm"]],
+  IO: [["India Meteorological Department", "https://mausam.imd.gov.in/"]], SH: [["Bureau of Meteorology (Australia)", "http://www.bom.gov.au/cyclone/"], ["Météo-France La Réunion", "https://meteofrance.re/fr/cyclone"], ["Fiji Meteorological Service", "https://www.met.gov.fj/"]] };
+const trRsmc = S => (TR_RSMC[S.basin] || []).map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" · ");
+
+// The trip against every storm: closest pass, winds on the route at the time you're there, airports, recon, outlook
+function trRoute(R, T) { if (!T || !R || !R.dist) return null; const n = Math.max(12, Math.min(160, Math.round(R.dist / 15))), step = R.dist / n, gs = R.gs || (R.p && R.p.tas) || 450;
+  const pts = [...Array(n + 1).keys()].map(i => { const al = i * step; return { al, p: rAt(R, al / R.dist), t: +R.at(al) }; }), hits = [];
+  (T.storms || []).forEach(S => { if (!(S.trk || []).length) return; let best = null, win = 0, w64 = 0, cone = false;
+    pts.forEach(x => { const w = trWind(S, x.t, x.p); if (w) { if (!best || w.d < best.d) best = { ...w, al: x.al, t: x.t, p: x.p }; if (w.k >= 34) win += step; if (w.k >= 64) w64 += step; } if (S.cone && !cone && trPip(S.cone, x.p[0], x.p[1])) cone = true; });
+    // JTWC has no cone: the path counts when the route crosses the forecast track's 34 kt band at any time
+    if (!S.cone && !cone) cone = pts.some(x => (S.trk || []).some(q => nmTo([q.la, q.lo], x.p) <= Math.max(60, ...(q.r34 || [0]))));
+    const ap = [["dep", R.dep, +R.at(0)], ["dest", R.dest, +R.at(R.dist)], ...(R.alts || []).slice(0, 2).map(a => ["alt", a, +R.at(R.dist) + 36e5])].map(([k, A, t]) => { const c = A.c; if (!c) return null; const w = trWind(S, t, c); return { k, id: A.id, t, w, pr: trProb(T, c), inCone: S.cone ? trPip(S.cone, c[0], c[1]) : false }; }).filter(Boolean);
+    const near = best && best.d <= 400, apHit = ap.some(a => (a.w && a.w.k >= 34) || a.inCone || (a.pr[34] || 0) >= 10);
+    if (!near && !cone && !apHit) return;
+    const lv = (best && best.k >= 34) || ap.some(a => a.w && a.w.k >= 34) ? "r" : cone || (best && best.d <= 200) || ap.some(a => a.inCone || (a.pr[34] || 0) >= 20) ? "a" : "i";
+    hits.push({ S, best, win, w64, cone, ap, lv, mins: Math.round(win / gs * 60) }); });
+  // Hurricane Hunters: flights whose area or storm is near the route while you're flying; "your altitude" when the band is within 2,000 ft of cruise
+  const t0 = +R.at(0), t1 = +R.at(R.dist), fl = (+R.fl || +TR.fl || 0) * 100, rec = [];
+  ((T.pod && T.pod.flights) || []).forEach(f => { const a = f.w ? f.w[0] : f.t_dep, b = f.w ? f.w[1] : f.t_dep ? f.t_dep + 10 * 36e5 : null; if (a == null || b < t0 - 36e5 || a > t1 + 36e5) return;
+    const st = hits.find(h => (f.mission || "").toUpperCase().includes((h.S.name || "~").toUpperCase())) || null, ctr = f.ll || (st && st.best ? [st.best.s.la, st.best.s.lo] : null); if (!ctr) return;
+    const d = Math.min(...pts.map(x => nmTo(ctr, x.p))); if (d > 300) return; const alt = f.hi_ft != null && fl && fl >= f.lo_ft - 2000 && fl <= f.hi_ft + 2000, over = a <= t1 && b >= t0;
+    rec.push({ f, d, alt, over, a, b }); });
+  // outlook: where a storm may form (NHC 2/7-day, JTWC 24 h), within 200 NM of the route or an airport
+  const look = [], apc = [R.dep.c, R.dest.c, ...(R.alts || []).slice(0, 2).map(a => a.c)].filter(Boolean);
+  ((T.gtwo) || []).filter(g => g.kind === "area" || g.kind === "point").forEach(g => { const p7 = parseInt(g.p7) || 0, p2 = parseInt(g.p2) || 0; if (Math.max(p7, p2) < 20) return;
+    const d = g.rings ? Math.min(...[...pts.map(x => x.p), ...apc].map(p => trRingD(g.rings, p))) : g.pt ? Math.min(...[...pts.map(x => x.p), ...apc].map(p => nmTo(p, [g.pt[1], g.pt[0]]))) : 1e9;
+    if (d <= 200 && !look.some(x => x.n === g.n && x.b === g.basin)) look.push({ n: g.n, b: g.basin, p2, p7, d, risk: g.r7 || "" }); });
+  ((T.jtwcAreas) || []).filter(a => a.c !== "Low").forEach(a => { const d = Math.min(...[...pts.map(x => x.p), ...apc].map(p => nmTo(p, [a.la, a.lo]))); if (d <= 300) look.push({ j: 1, id: a.id, c: a.c, d }); });
+  return { hits: hits.sort((a, b) => (a.lv === "r" ? 0 : a.lv === "a" ? 1 : 2) - (b.lv === "r" ? 0 : b.lv === "a" ? 1 : 2) || a.best.d - b.best.d), rec, look, T }; }
+
+// one blended Route Alerts row
+function trRow(X) { if (!X || (!X.hits.length && !X.look.length)) return null; const h = X.hits[0];
+  if (h) { const S = h.S, nm = trName(S, 1), lv = h.lv;
+    const t = h.best && h.best.k >= 34 ? `TROPICAL · ${nm} winds on route ${trZ(h.best.t)}` : h.ap.some(a => a.w && a.w.k >= 34) ? `TROPICAL · ${nm} winds at ${h.ap.find(a => a.w && a.w.k >= 34).id}` : h.cone ? `TROPICAL · ${nm} ${S.cone ? "cone crosses route" : "path crosses route"}` : `TROPICAL · ${nm} ${Math.round(h.best.d)} NM from route`;
+    return { lv: lv === "i" ? "a" : lv, t: t + (X.hits.length > 1 ? ` +${X.hits.length - 1}` : "") }; }
+  const L0 = X.look[0]; return { lv: "a", t: L0.j ? `TROPICAL · ${L0.c} chance of a cyclone near route` : `TROPICAL · ${L0.p7}% storm chance near route` }; }
+function trDetail(X, R) { const out = [], fmtA = a => `${a.id}`;
+  X.hits.forEach(h => { const S = h.S, b = h.best, s = b ? b.s : null, nm = trName(S), cur = S.kt != null ? `${Math.round(S.kt)} kt${S.mb ? `, ${S.mb} mb` : ""}${S.dir != null && S.kts != null ? `, moving ${dirW(S.dir)} at ${Math.round(S.kts)} kt` : ""}` : "";
+    let p = `<p><b>${esc(nm)}</b>${cur ? ` · now ${esc(cur)}` : ""}. `;
+    if (b) { const side = dirW(brgOf(b.p, [s.la, s.lo])); p += `When you pass, about ${fmt(Math.round(b.al))} NM along at <b>${trZ(b.t)}</b>, its center should be <b>${Math.round(b.d)} NM ${side}</b> of you${s.kt ? `, near ${Math.round(s.kt)} kt` : ""}. `;
+      p += h.win ? `${h.w64 ? "<b>Hurricane-force winds (64 kt+) on your route</b> for about " + Math.max(1, Math.round(h.w64 / (R.gs || 450) * 60)) + " min, and " : ""}<b>tropical-storm winds (34 kt+) cover your route for about ${Math.max(1, h.mins)} min</b>: expect strong turbulence, embedded storms and big deviations at any altitude. ` : (S.trk || []).some(q => q.r34) ? `Its tropical-storm winds stay off your route. ` : ""; }
+    if (h.cone) p += S.cone ? `The forecast cone covers part of your route, so a track shift could bring it closer. ` : `Your route crosses its forecast path. `;
+    const aps = h.ap.map(a => { const w = a.w && a.w.k >= 34 ? `${a.w.k >= 64 ? "hurricane" : "tropical-storm"}-force winds forecast at your ${a.k === "dep" ? "departure" : a.k === "dest" ? "arrival" : "alternate"} time` : "", pr = a.pr[34] != null && a.pr[34] >= 5 ? `${trPct(a.pr[34])} chance of TS winds within 5 days${a.pr[64] >= 5 ? `, ${trPct(a.pr[64])} hurricane winds` : ""}` : "", c = a.inCone && !w ? "inside the cone" : "";
+      const all = [w, c, pr].filter(Boolean); return all.length ? `<b>${esc(fmtA(a))}</b>: ${all.join("; ")}` : ""; }).filter(Boolean);
+    if (aps.length) p += aps.join(". ") + ". ";
+    p += `</p>`; out.push(p);
+    out.push(`<p class="meta">${esc(trSrc(S))}${S.adv ? ` advisory ${esc(S.adv)}` : ""}${S.iss ? `, ${esc(trDay(Date.parse(S.iss)))} ${trZ(Date.parse(S.iss))}` : ""}${S.nx ? ` · next ${trZ(S.nx)}` : ""} · <a href="${trLink(S)}" target="_blank" rel="noopener">${S.src === "JTWC" ? "JTWC" : "NHC"} ›</a>${trRsmc(S) ? ` · Official locally: ${trRsmc(S)}` : ""}</p>`); });
+  if (X.rec.length) out.push(`<p><b>Hurricane Hunters:</b> ${X.rec.map(r => `${esc(r.f.cs || "recon")}${/NOAA/.test(r.f.cs || "") && r.f.hi_ft >= 40000 ? " (Gulfstream G-IV)" : /TEAL|AF/.test((r.f.cs || "") + (r.f.mission || "")) ? " (WC-130J)" : ""} works ${r.f.lo_ft === 0 ? "surface" : r.f.lo_ft != null ? fmt(r.f.lo_ft) + " ft" : "?"} to ${r.f.hi_ft != null ? fmt(r.f.hi_ft) + " ft" : "?"} ${r.f.w ? `${trZ(r.a)}–${trZ(r.b)}` : `from ${trZ(r.a)}`}, ${Math.round(r.d)} NM from your route${r.alt && r.over ? ` <b class="wxw">at your altitude while you're there</b>` : r.alt ? " at your altitude, but not while you're there" : ""}`).join("; ")}. They fly on altitude reservations; expect ATC to route you around them.</p>`);
+  if (X.look.length) out.push(`<p><b>Outlook:</b> ${X.look.map(l => l.j ? `JTWC rates ${esc(l.id || "an area")} ${Math.round(l.d)} NM away ${esc(l.c.toLowerCase())} for a significant cyclone within 24 h` : `NHC gives ${l.p2}% (2 days) and ${l.p7}% (7 days) for a storm forming ${l.d ? Math.round(l.d) + " NM from" : "over"} your route`).join("; ")}.</p>`);
+  out.push(`<p class="meta">${X.T.demo ? "<b>Sample storm (demo), not real.</b> " : ""}Storm winds come from the official forecast radii at each hour you're on the route; real winds can extend farther. Route Map › Hurricanes & tropics shows it. Awareness only, check the official advisories.</p>`);
+  return out.join(""); }
+const dirW = b => ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][Math.round(((b % 360) + 360) % 360 / 45) % 8];
+
+// seas under the overwater part of the route (NWS offshore waters zones), folded into the OVERWATER panel
+function trSeasRoute(R, Z) { if (!Z || !Z.zones || !R) return null; const n = Math.max(10, Math.round(R.dist / 20)), step = R.dist / n, by = {};
+  for (let i = 0; i <= n; i++) { const p = rAt(R, i / n); Z.zones.forEach(z => { if (trPip(z.rings, p[0], p[1])) { const o = by[z.id] || (by[z.id] = { z, a: i * step, b: i * step }); o.b = i * step; } }); }
+  const L0 = Object.values(by).sort((a, b) => a.a - b.a); if (!L0.length) return null;
+  const sea = z => { const m = [...((z.per || []).slice(0, 2).map(p => p[1]).join(" ")).matchAll(/seas?\s+(\d+)\s*(?:to|-)\s*(\d+)\s*ft|seas?\s+(?:up to |around )?(\d+)\s*ft/gi)].map(x => +(x[2] || x[3] || 0)); return m.length ? Math.max(...m) : null; };
+  L0.forEach(o => { o.sea = sea(o.z); o.warn = (o.z.warn || []).filter(w => /warning/i.test(w)); });
+  return { L: L0, max: Math.max(0, ...L0.map(o => o.sea || 0)), warn: [...new Set(L0.flatMap(o => o.warn))] }; }
+function trSeasHtml(V) { if (!V) return ""; const w = V.L.slice().sort((a, b) => (b.warn.length - a.warn.length) || ((b.sea || 0) - (a.sea || 0)))[0];
+  return `<div class="trsea"><div class="xpk">SEAS UNDER YOUR ROUTE</div><p><b>${esc(w.z.name || w.z.id)}</b> (${fmt(Math.round(w.a))}–${fmt(Math.round(w.b))} NM along)${w.warn.length ? `: <b class="wxw">${esc(w.warn.join(", "))}</b>` : ""}. ${esc((w.z.per || [])[0] ? `${w.z.per[0][0]}: ${w.z.per[0][1]}` : "No forecast text.")}</p>
+    ${V.L.length > 1 ? `<details><summary class="meta">All ${V.L.length} offshore areas on the route</summary>${V.L.map(o => `<div class="trsz"><b>${esc(o.z.name || o.z.id)}</b> <span class="meta">${fmt(Math.round(o.a))}–${fmt(Math.round(o.b))} NM${o.sea ? ` · seas to ${o.sea} ft` : ""}</span>${o.warn.length ? ` <b class="wxw">${esc(o.warn.join(", "))}</b>` : ""}<div class="meta">${esc((o.z.per || []).slice(0, 2).map(p => p[0] + ": " + p[1]).join(" "))}</div></div>`).join("")}</details>` : ""}
+    <p class="meta">NWS offshore waters forecasts${w.z.iss ? `, ${esc(w.z.iss)}` : ""}. Beyond these areas see the <a href="https://ocean.weather.gov/shtml/hsf.php" target="_blank" rel="noopener">high seas forecasts ›</a></p></div>`; }
+
+// Route Map layer: cone, track with times, wind radii where the storm will be when you pass (◀ ▶ moves the time), outlook areas
+function trRadPoly(s, k) { const r = s["r" + k]; if (!r || !r.some(v => v > 0)) return null; const out = [];
+  for (let q = 0; q < 4; q++) for (let a = q * 90; a <= q * 90 + 90; a += 10) { const d = r[q] / 60, rad = a * Math.PI / 180; out.push([s.la + d * Math.cos(rad), s.lo + d * Math.sin(rad) / Math.cos(s.la * Math.PI / 180)]); } return out; }
+const TR_COL = { 34: "#e0b400", 50: "#e07b00", 64: "#c62828" };
+function trIcon(S, p, big) { const c = trCat(p.kt), kt = p.kt || 0, col = kt >= 64 ? "#c62828" : kt >= 34 ? "#e07b00" : "#5b6b7a", z = big ? 30 : 18, sh = S.la < 0 || p.la < 0;
+  return L.divIcon({ className: "trico", iconSize: [z, z], iconAnchor: [z / 2, z / 2], html: `<svg viewBox="-20 -20 40 40" width="${z}" height="${z}"><path d="${sh ? "M0,17 C11,15 10,5 3,1 M0,-17 C-11,-15 -10,-5 -3,-1" : "M0,-17 C11,-15 10,-5 3,-1 M0,17 C-11,15 -10,5 -3,1"}" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round"/><circle r="10" fill="${col}" stroke="#fff" stroke-width="2"/><text y="4" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" font-family="system-ui">${kt >= 64 ? (S.basin === "WP" || S.basin === "IO" || S.basin === "SH" ? "T" : c) : kt >= 34 ? "S" : "D"}</text></svg>` }); }
+async function trLayer(c) { const T = await trGet(); if (!T) throw new Error("no tropics"); const G = L.layerGroup(), R = c && c.R, X = R ? trRoute(R, T) : null;
+  (T.gtwo || []).forEach(g => { const p7 = parseInt(g.p7) || 0, p2 = parseInt(g.p2) || 0, col = Math.max(p7, p2) > 60 ? "#c62828" : Math.max(p7, p2) >= 40 ? "#e07b00" : "#c9a400", tip = `<b>Where a storm may form</b><br>${esc(g.basin || "")} area ${esc(g.n || "")}: ${p2}% in 2 days, ${p7}% in 7 days<br><span class="meta">NHC tropical weather outlook</span>`;
+    if (g.kind === "area" && g.rings) g.rings.forEach(r => L.polygon(toLL(r), { color: col, weight: 2, fillOpacity: .15, dashArray: "6 4" }).bindPopup(tip).addTo(G));
+    if (g.kind === "point" && g.pt) L.marker([g.pt[1], g.pt[0]], { icon: L.divIcon({ className: "trx", html: `<b style="color:${col}">✕</b>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).bindPopup(tip).addTo(G); });
+  (T.jtwcAreas || []).forEach(a => { const col = a.c === "High" ? "#c62828" : a.c === "Medium" ? "#e07b00" : "#c9a400"; L.circle([a.la, a.lo], { radius: 150 * 1852, color: col, weight: 2, fillOpacity: .1, dashArray: "6 4" }).bindPopup(`<b>${esc(a.id ? "Invest " + a.id : "Suspect area")}</b><br>${esc(a.c)} chance of a significant tropical cyclone within 24 h<br><span class="meta">JTWC</span>`).addTo(G); });
+  const dyn = L.layerGroup().addTo(G), want = X && X.hits[0] && X.hits[0].best ? X.hits[0].best.t : +(c && c.when || new Date());
+  (T.storms || []).forEach(S => { if (S.cone) S.cone.forEach(r => L.polygon(toLL(r), { color: "#3d4a56", weight: 1.5, fillColor: "#ffffff", fillOpacity: .35, interactive: false }).addTo(G));
+    const P = S.trk || []; if (P.length > 1) L.polyline(P.map(p => [p.la, p.lo]), { color: "#222", weight: 1.5, dashArray: "4 4", interactive: false }).addTo(G);
+    P.forEach((p, i) => L.marker([p.la, p.lo], { icon: trIcon(S, p, i === 0) }).bindTooltip(`${trDay(p.t)} ${trZ(p.t)} · ${p.kt != null ? Math.round(p.kt) + " kt" : ""}${p.x ? " · " + p.x.toLowerCase() : ""}`, { direction: "right" }).bindPopup(`<b>${esc(trName(S))}</b><br>${trDay(p.t)} ${trZ(p.t)}: ${p.kt != null ? Math.round(p.kt) + " kt" : ""}${p.x ? ", " + esc(p.x.toLowerCase()) : ""}<br><span class="meta">${esc(trSrc(S))}${T.demo ? " · SAMPLE (demo)" : ""}</span>`).addTo(G)); });
+  const draw = t => { dyn.clearLayers(); (T.storms || []).forEach(S => { const s = trAt(S, t); if (!s) return; [34, 50, 64].forEach(k => { const pg = trRadPoly(s, k); if (pg) L.polygon(pg, { color: TR_COL[k], weight: 1, fillColor: TR_COL[k], fillOpacity: .3, interactive: false }).addTo(dyn); });
+      L.marker([s.la, s.lo], { icon: trIcon(S, s, 1), zIndexOffset: 500 }).bindPopup(`<b>${esc(trName(S))}</b> at ${trDay(t)} ${trZ(t)}<br>${s.kt != null ? Math.round(s.kt) + " kt" : ""}<br><span class="meta">Shaded: 34, 50 and 64 kt winds then</span>`).addTo(dyn); });
+    const h = X && X.hits[0]; if (h && h.best && Math.abs(t - h.best.t) < 9e5) { const s = h.best.s; L.polyline([[s.la, s.lo], h.best.p], { color: "#14324f", weight: 2, dashArray: "5 4", interactive: false }).addTo(dyn);
+      L.marker(h.best.p, { icon: L.divIcon({ className: "trlb", html: `<span>You pass ${trZ(h.best.t)} · ${Math.round(h.best.d)} NM</span>`, iconSize: [10, 10], iconAnchor: [-6, 30] }), interactive: false }).addTo(dyn); } };
+  G.trT = want; draw(want);
+  if ((T.storms || []).length) { const Ctl = L.Control.extend({ onAdd: () => { const d = L.DomUtil.create("div", "trctl"); L.DomEvent.disableClickPropagation(d);
+      const lab = () => `${trDay(G.trT)} ${trZ(G.trT)}${X && X.hits[0] && X.hits[0].best && Math.abs(G.trT - X.hits[0].best.t) < 9e5 ? " · you pass" : ""}`;
+      d.innerHTML = `<button type="button" aria-label="3 hours earlier">◀</button><span>${lab()}</span><button type="button" aria-label="3 hours later">▶</button>`;
+      d.querySelectorAll("button").forEach((b, i) => b.onclick = () => { G.trT += (i ? 1 : -1) * 3 * 36e5; draw(G.trT); d.querySelector("span").textContent = lab(); }); return d; } });
+    G.on("add", e => { G._ctl = new Ctl({ position: "bottomleft" }).addTo(e.target._map || G._map); }); G.on("remove", () => { if (G._ctl) G._ctl.remove(); }); }
+  return G; }
+
+// 7-Day Weather Analysis: one "Hurricane"/"Tropical storm"/"Tropics" line on the days a storm touches the airport (blended with the NWS grid)
+function trDayItems(T, A, DD, key, add) { if (!T) return; const c = aptLL(A); if (!c) return;
+  DD.forEach(d => { const H = d.H || []; if (!H.length) return; let top = null;
+    (T.storms || []).forEach(S => H.forEach(h => { const w = trWind(S, h.t, c); if (w && (w.k >= 34 || w.d <= 150) && (!top || w.k > top.w.k || (w.k === top.w.k && w.d < top.w.d))) top = { S, w, h }; }));
+    if (top) { const { S, w, h } = top, k = w.k, nm = trName(S), pr = trProb(T, c); d.trop = 1;
+      const txt = k >= 34 ? `${nm} brings ${k >= 64 ? "hurricane-force" : k >= 50 ? "50 kt+ tropical-storm" : "tropical-storm-force (34 kt+)"} winds here, center about ${Math.round(w.d)} NM away near ${h.h != null ? (h.h % 12 || 12) + (h.h < 12 ? " AM" : " PM") : trZ(h.t)}${pr[34] != null ? `; NHC gives ${trPct(pr[34])} odds of TS winds here within 5 days` : ""}. Expect closures, heavy rain, surge near the coast and severe turbulence.`
+        : `${nm} passes about ${Math.round(w.d)} NM away; its tropical-storm winds stay off the airport for now. Outer rain bands and gusty squalls are likely.`;
+      add(k >= 34 ? "r" : "a", k >= 64 ? trCap(trKind(S, 64).toLowerCase()) : k >= 34 ? "Tropical storm" : "Tropical system nearby", txt, k >= 34 ? "Plan to be gone or hangared well before the winds arrive; check the official advisories and NOTAMs for closures." : "Watch the next advisories; a small track shift brings the winds closer."); return; }
+    if (d.i >= 1) { const g = (T.gtwo || []).find(g => g.kind === "area" && (parseInt(g.p7) || 0) >= 40 && trRingD(g.rings, c) <= 200); if (g && d.i === 1) add("i", "Tropics", `NHC gives ${parseInt(g.p7)}% for a storm forming within 7 days about ${Math.round(trRingD(g.rings, c))} NM from here.`, "Watch the outlook before committing to the later days."); } }); }
+
+// Watch List: hours inside a storm's 34 kt winds trigger HANGAR (and so the Schedule stays) with the storm named
+async function trMarkWl(d, lid) { try { const T = await trTO(trGet(), 5000); if (!T || !(T.storms || []).length) return d; const A = wlA(lid), c = A && aptLL(A); if (!c) return d;
+    d.H.forEach(h => { (T.storms || []).forEach(S => { const w = trWind(S, h.t, c); if (w && w.k >= 34 && (!h.trk || w.k > h.trk)) { h.trk = w.k; h.trn = trName(S); } }); }); } catch (e) {} return d; }
+
 const OW_CHK = ["Life vests with locator lights for everyone on board", "Liferafts for everyone, locator lights", "Pyrotechnic signal per raft", "Portable emergency radio (survival ELT)", "Lifeline", "Ditching brief for passengers", "Long-range comms (HF, SATCOM or CPDLC) and position reports if oceanic"];
 const RA = { L: [], tok: 0, open: -1 };
 async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d) => L.push({ lv, t, d });
-  const [O, Z, S] = await Promise.all([owCalc(R).catch(() => null), routeHazards(R).catch(() => null), (async () => { try { const A = D.apts[R.dest.lid]; return A ? await sunCtx(A, R.dest.lid) : null; } catch (e) { return null; } })()]);
+  const [O, Z, S, TPc, SVz] = await Promise.all([owCalc(R).catch(() => null), routeHazards(R).catch(() => null), (async () => { try { const A = D.apts[R.dest.lid]; return A ? await sunCtx(A, R.dest.lid) : null; } catch (e) { return null; } })(), trTO(trGet(), 8000), trTO(trSeas(), 8000)]);
   if (tok !== RA.tok || !live(R)) return;
-  if (O && O.s50) { const red = O.sB || String(PREF.toRule || "91") !== "91"; push(red ? "r" : "a", `OVERWATER ${owNm(O.mx.d)} NM · ${red ? "rafts, vests, signaling" : "vests"}`, () => owDetail(R, O)); }
+  let TX = null; try { TX = trRoute(R, TPc); const tr = trRow(TX); TRP.hit = !!(tr && TX.hits.length); if (tr) push(tr.lv, tr.t, () => trDetail(TX, R)); } catch (e) {}
+  if (O && O.s50) { const red = O.sB || String(PREF.toRule || "91") !== "91", SV = (() => { try { return trSeasRoute(R, SVz); } catch (e) { return null; } })(), sw = SV && SV.warn.length ? SV.warn.find(w => /hurricane|typhoon|storm/i.test(w)) || SV.warn[0] : "";
+    push(red || (SV && SV.warn.length) ? "r" : "a", `OVERWATER ${owNm(O.mx.d)} NM · ${red ? "rafts, vests, signaling" : "vests"}${sw ? " · " + sw.toUpperCase() : SV && SV.max >= 12 ? ` · seas to ${SV.max} ft` : ""}`, () => owDetail(R, O) + trSeasHtml(SV)); }
   const nw = [R.dep, R.dest].filter(r => r.A ? r.A.world : (D.apts[r.lid] || {}).world); if (nw.length) push("r", "BORDER · eAPIS + customs", () => `<p>${nw.map(r => esc(r.id)).join(" and ")} ${nw.length > 1 ? "are" : "is"} outside the U.S. Private aircraft: eAPIS manifests at least 60 minutes before departure (19 CFR 122.22), CBP arrival or departure notice, and the other country's entry rules. Crossing an ADIZ needs an IFR or DVFR flight plan, an operating transponder and two-way radio (14 CFR 99).</p><p><a class="dgpb" href="https://eapis.cbp.dhs.gov/" target="_blank" rel="noopener">eAPIS ›</a> <a class="dgpb" href="https://www.cbp.gov/contact/ports" target="_blank" rel="noopener">CBP ports ›</a></p>`);
   try { const V = routeDiv(R), pts = [0, ...V.map(a => a.along), R.dist].sort((a, b) => a - b); let g = 0, ga = 0; for (let i = 1; i < pts.length; i++) if (pts[i] - pts[i - 1] > g) { g = pts[i] - pts[i - 1]; ga = pts[i - 1]; } const mn = g / (R.gs || R.p.tas) * 60;
     if (mn > 60) push("a", `NO SUITABLE AIRPORT ${Math.round(mn)} MIN`, () => `<p>From ${fmt(Math.round(ga))} to ${fmt(Math.round(ga + g))} NM along the route there's no divert airport within ${+PREF.divW || 50} NM that meets your settings (runway ${fmt(+PREF.divRw || 5000)} ft, instrument approach): about <b>${Math.round(mn)} min</b>. See the ETP tile for the equal time point between the airports on each side.</p>`); } catch (e) {}
@@ -9999,6 +10153,7 @@ function layerDefs(ctx) { const R = ctx.R, D0 = [];
   add("ice", "Weather", "Icing by altitude (NOAA IFI)", "d", "#3d8fd6", c => gridLayer(c, "ice"), "NOAA 3 km icing severity, drawn hourly by your airport-eval-layers job. Pick the altitude below");
   add("turb", "Weather", "Turbulence by altitude (NOAA GTG)", "d", "#e08a2b", c => gridLayer(c, "turb"), "NOAA 3 km turbulence (EDR), drawn hourly by your airport-eval-layers job. Pick the altitude below");
   add("jet", "Weather", "Jet stream (GFS max wind)", "d", "#3a6fc0", c => jetLayer(c), "NOAA GFS maximum wind (the jet cores) with arrows, every 3 h, for the middle of your flight; made by your airport-eval-layers job");
+  add("trop", "Weather", "Hurricanes & tropics", "d", "#c62828", c => trLayer({ R, when: c && c.when }), "NOAA NHC and Central Pacific Hurricane Center, U.S. Navy/Air Force JTWC: cone, track, wind areas at the time you pass (◀ ▶ moves the time), and where storms may form; made by your airport-eval-layers job");
   add("etop", "Weather", "Storm echo tops (MRMS)", "d", "#b3261e", () => topsLayer(), "NOAA MRMS radar echo tops (18 dBZ), FL150 and up, latest hour; made by your airport-eval-layers job. U.S. only");
   add("cwa", "Weather", "CWAs (center weather advisories)", "w", "#b3261e", () => cwaLayer(), "AWC through your helper");
   add("isig", "Weather", "International SIGMETs", "w", "#7a1f6c", () => isigLayer(), "AWC through your helper");
@@ -10066,7 +10221,7 @@ async function mapUI(b, ctx) {
   let base = null; const setBase = k => { if (!BASES[k]) k = "light"; if (base) map.removeLayer(base); const [, u, o] = BASES[k]; base = L.tileLayer(u, { keepBuffer: L.Browser.mobile ? 1 : 2, updateWhenZooming: !L.Browser.mobile, ...o }).addTo(map); base.bringToBack(); PREF.base = k; try { prefSave(); } catch (e) {} W.querySelectorAll("[data-base]").forEach(x => x.classList.toggle("on", x.dataset.base === k)); };
   setBase(PREF.base); W.querySelectorAll("[data-base]").forEach(x => x.addEventListener("click", () => setBase(x.dataset.base)));
   g5FullWire(W, W.querySelector("[data-fs]"), () => { const z = map.getSize(); map.invalidateSize(); const n = map.getSize(); if (ctx.bounds && (z.x !== n.x || z.y !== n.y)) map.fitBounds(ctx.bounds, { padding: [20, 20], animate: false }); });
-  const D0 = layerDefs(ctx), skey = "mapL-" + ctx.mode; let on; try { on = JSON.parse(localStorage.getItem(skey)); } catch (e) {} if (!Array.isArray(on)) on = ctx.on;
+  const D0 = layerDefs(ctx), skey = "mapL-" + ctx.mode; let on; try { on = JSON.parse(localStorage.getItem(skey)); } catch (e) {} if (!Array.isArray(on)) on = ctx.on; if (ctx.mode === "route" && TRP.hit && !on.includes("trop")) on = [...on, "trop"];
   const LY = {}, errs = {};
   const status = () => { const e = Object.entries(errs).map(([k, v]) => `${D0.find(d => d.key === k).label}: ${v}`); msg.innerHTML = (e.length ? `<b style="color:#8a4f0d">${esc(e.join(" · "))}.</b> ` : "") + "Awareness only, not for navigation. Times in Zulu. Map data: see the credits in the corner."; };
   const turn = async (k, yes) => { const d = D0.find(x => x.key === k); if (!d || !d.make) return; delete errs[k];
@@ -10479,7 +10634,7 @@ async function wxaBuild(A) {
   const tw = (p, ms) => Promise.race([p.catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
   const pt = await nwsGet(`https://api.weather.gov/points/${c[0].toFixed(4)},${c[1].toFixed(4)}`), P = pt.properties, tz = P.timeZone || "UTC";
   const omz = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c[0].toFixed(4)}&longitude=${c[1].toFixed(4)}&hourly=freezing_level_height,cloud_cover_low&forecast_days=8&timezone=UTC&timeformat=unixtime`).then(r => r.ok ? r.json() : null);
-  const [gd, fc, afd, F, OZ] = await Promise.all([nwsGet(P.forecastGridData), tw(nwsGet(P.forecast), 12000), tw(wxaAfd(P.gridId || P.cwa), 12000), tw(tafGet(A), 9000), tw(omz, 9000)]);
+  const [gd, fc, afd, F, OZ, TPc] = await Promise.all([nwsGet(P.forecastGridData), tw(nwsGet(P.forecast), 12000), tw(wxaAfd(P.gridId || P.cwa), 12000), tw(tafGet(A), 9000), tw(omz, 9000), tw(trGet(), 6000)]);
   // Deep dive extras: Open-Meteo freezing level (ft MSL) and low cloud by hour, and the TAF flight category by hour
   const FZ = {}, LC = {}; try { const oh = OZ && OZ.hourly; if (oh) oh.time.forEach((u, j) => { const t = u * 1000; if (oh.freezing_level_height[j] != null) FZ[t] = oh.freezing_level_height[j] * 3.28084; if (oh.cloud_cover_low && oh.cloud_cover_low[j] != null) LC[t] = oh.cloud_cover_low[j]; }); } catch (e) {}
   const TC = {}; let TPd = null; if (F && F.txt) { try { TPd = tafParse(F.txt, F.at); (TPd.H || []).forEach(h => { TC[Math.floor(+h.t / 36e5) * 36e5] = h.c; }); } catch (e) {} }
@@ -10524,6 +10679,7 @@ async function wxaBuild(A) {
     // thunderstorms
     const ts = wxs.thunderstorms || 0; if (ts || d.thx >= 20) { const lvl = ts >= 3 || d.thx >= 50 ? "r" : "a";
       add(lvl, "Thunderstorms", `${COVL[Math.max(ts, d.thx >= 50 ? 3 : d.thx >= 25 ? 2 : 1)]} of thunderstorms${d.w_thunderstorms ? `, ${span(d.w_thunderstorms)}` : ""}${d.thx ? ` (thunder chance up to ${d.thx}%)` : ""}. Storms bring gust fronts, wind shear, hail and heavy rain.`, "Avoid storms by 20 NM; watch for convective SIGMETs and plan fuel for holds or deviations."); }
+    try { trDayItems(TPc, A, [d], key, add); } catch (e) {} // hurricanes and tropical storms (NHC/JTWC radii at each hour here)
     // freezing precip, snow, ice
     const frz = ["freezing_rain", "freezing_drizzle", "freezing_spray"].filter(k => wxs[k]);
     if (frz.length || d.ic > 0.005) add("r", "Freezing rain", `${frz.length ? audCap(frz.map(k => k.replace(/_/g, " ")).join(" and ")) : "Freezing rain"} in the forecast${d.ic > 0.005 ? `, ice up to ${d.ic.toFixed(2)} in` : ""}. Holdover times are very short, and Type IV fluid may not protect for long.`, "Avoid departing in freezing rain; check runway condition reports and deice availability.");
@@ -13306,13 +13462,13 @@ async function wlData(lid) {
     each(G.weather && G.weather.values, (h, v) => (v || []).forEach(w => { if (w && w.weather) h.wx.push(w); }));
     const AL = ((al && al.features) || []).map(f => f.properties).filter(p => p && p.event && !/test/i.test(p.status || "")).map(p => ({ ev: p.event, sev: p.severity, hl: p.headline || "", de: p.description || "", ins: p.instruction || "", on: new Date(p.onset || p.effective || Date.now()).getTime(), en: new Date(p.ends || p.expires || Date.now() + 864e5).getTime(), snd: p.senderName || "", sent: p.sent }));
     return { tz, H, AL, at: Date.now() }; })();
-  p.then(d => { d.lid = lid; }, () => {}); WLC[lid] = { t: Date.now(), p }; p.catch(() => { delete WLC[lid]; }); return p;
+  const pt = p.then(d => trMarkWl(d, lid)); pt.then(d => { d.lid = lid; }, () => {}); WLC[lid] = { t: Date.now(), p: pt }; pt.catch(() => { delete WLC[lid]; }); return pt;
 }
 // judge every hour against the user's triggers
 function wlJudge(d, S) {
   d.H.forEach(h => { if (h.wc != null || d.world) { const c = h.wc; h.ts = c >= 95; h.hail = c === 99 ? 2 : c === 96 ? 1 : 0; h.fz = [56, 57, 66, 67].includes(c); h.sny = (c >= 71 && c <= 77) || c === 85 || c === 86 || (h.sn || 0) > 0;
       h.gw = Math.max(h.g || 0, h.w || 0) >= S.gust; const tF = h.T != null ? h.T * 9 / 5 + 32 : 99, sp = h.T != null && h.Td != null ? (h.T - h.Td) * 9 / 5 : 99;
-      h.fr = !!S.frost && tF <= 36 && sp <= 4 && (h.cc == null || h.cc <= 50) && (h.w == null || h.w * 1.151 <= 7); h.de = !!S.dei && ((h.sny && h.T != null && h.T <= 1) || h.fz || ((c === 45 || c === 48) && h.T != null && h.T <= 0)); h.pu = h.T != null && h.T <= S.purge; h.hg = h.ts || h.hail > 0 || h.gw || h.fz; return; }
+      h.fr = !!S.frost && tF <= 36 && sp <= 4 && (h.cc == null || h.cc <= 50) && (h.w == null || h.w * 1.151 <= 7); h.de = !!S.dei && ((h.sny && h.T != null && h.T <= 1) || h.fz || ((c === 45 || c === 48) && h.T != null && h.T <= 0)); h.pu = h.T != null && h.T <= S.purge; h.hg = h.ts || h.hail > 0 || h.gw || h.fz || h.trk >= 34; return; }
     const ts = h.wx.filter(w => w.weather === "thunderstorms"), rk = Math.max(0, ...ts.map(w => COVR[w.coverage] || 1)), at = ts.flatMap(w => w.attributes || []);
     h.ts = rk >= 2 || (h.pt || 0) >= 25; h.hail = at.includes("large_hail") ? 2 : at.includes("small_hail") ? 1 : 0;
     h.fz = h.wx.some(w => /freezing_rain|freezing_drizzle/.test(w.weather)) || (h.ice || 0) > 0;
@@ -13322,7 +13478,7 @@ function wlJudge(d, S) {
     h.fr = !!S.frost && tF <= 36 && sp <= 4 && (h.cc == null || h.cc <= 50) && (h.w == null || h.w * 1.151 <= 7);
     h.de = !!S.dei && ((h.sny && h.T != null && h.T <= 1) || h.fz || h.wx.some(w => w.weather === "fog" && h.T != null && h.T <= 0));
     h.pu = h.T != null && h.T <= S.purge;
-    h.hg = h.ts || h.hail > 0 || h.gw || h.fz; });
+    h.hg = h.ts || h.hail > 0 || h.gw || h.fz || h.trk >= 34; });
   return d;
 }
 const wlWin = (H, f, n) => { const out = []; let cur = null; H.slice(0, n).forEach((h, i) => { if (f(h)) { if (!cur) cur = { a: i, b: i }; else cur.b = i; } else if (cur) { if (i - cur.b > 2) { out.push(cur); cur = null; } } }); if (cur) out.push(cur); return out; };
@@ -13337,6 +13493,7 @@ function wlActs(d, S, n) {
   const snowTot = H.reduce((s, h) => s + (h.sn || 0), 0), snAny = !(+S.snow > 0), snowHg = snAny ? (snowTot > 0 || H.some(h => h.sny)) : snowTot >= S.snow;
   const hg = wlWin(H, h => h.hg || (snowHg && (h.sny || (snAny && h.sn > 0))), n);
   if (hg.length) { const W = hg[0], hs = H.slice(W.a, W.b + 1), why = [];
+    { const tk = hs.filter(h => h.trk); if (tk.length) why.push(`<b>${esc(tk[0].trn)}: ${Math.max(...tk.map(h => h.trk)) >= 64 ? "hurricane-force" : "tropical-storm-force"} winds</b>`); }
     if (hs.some(h => h.hail === 2)) why.push("<b>large hail possible</b>"); else if (hs.some(h => h.hail)) why.push("<b>hail possible</b>");
     if (hs.some(h => h.ts)) why.push(d.world ? "thunderstorms in the model forecast" : `thunderstorms (up to ${Math.max(...hs.map(h => h.pt || 0))}% chance)`);
     const gm = Math.max(0, ...hs.map(h => Math.max(h.g || 0, h.w || 0))); if (gm >= S.gust) why.push(`wind or gusts to ${Math.round(gm)} kt`);
@@ -17291,6 +17448,7 @@ body.cfg-open #navb,body.kpon #navb{opacity:0;pointer-events:none}
 <style id="rccss">
 .ralst{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:0 0 8px}.ralk{font-size:0.6875rem;font-weight:800;letter-spacing:.08em;color:#5b6b7a;margin-right:4px}
 .ra{font:inherit;font-size:0.75rem;font-weight:800;border-radius:8px;padding:3px 9px;border:1.5px solid;cursor:pointer;background:#fff;display:inline-block}.ra.r{color:#a61b1b;border-color:#e08a8a;background:#fdf1f1}.ra.a{color:#9a5212;border-color:#e3b07e;background:#fdf6ee}.ra.b{color:#1e4f8a;border-color:#9bbbe6;background:#eef4fc}.ra.g{color:#1f6b45;border-color:#9fd1b3;background:#eef8f2}
+.trico{background:none;border:0}.trx{background:none;border:0;font-size:18px;line-height:18px;text-align:center}.trlb{background:none;border:0}.trlb span{display:inline-block;white-space:nowrap;background:#14324f;color:#fff;font:700 12px/1.2 system-ui;padding:4px 8px;border-radius:8px;box-shadow:0 1px 4px #0003}.trctl{display:flex;align-items:center;gap:6px;background:#fff;border-radius:999px;box-shadow:0 1px 5px #0003;padding:3px;font:700 12px system-ui;color:#14324f}.trctl button{width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:#e6eef6;color:#14324f;font-size:12px;cursor:pointer}.trsea{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.trsea p{margin:4px 0}.trsz{margin:6px 0}
 .raldet{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:0.8438rem}.ralg{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px}@media(max-width:700px){.ralg{grid-template-columns:1fr}}.owcard{background:#f5f7fa;border:1px solid #e1e6ec;border-radius:10px;padding:10px 12px}.owch{display:flex;align-items:center;gap:8px}.owcn{margin-left:auto;font-size:.75rem;font-weight:700;color:#5b6b7c;letter-spacing:0}html body .raldet label.owck{display:flex;gap:9px;align-items:flex-start;margin:0;padding:5px 0;font-size:0.8438rem;font-weight:500;line-height:1.3;color:#1f2d3a;text-transform:none;letter-spacing:0;cursor:pointer}html body .raldet label.owck input[type=checkbox]{-webkit-appearance:checkbox;appearance:auto;width:18px!important;height:18px!important;min-height:0!important;min-width:0;padding:0!important;margin:1px 0 0!important;flex:0 0 18px;border:0;border-radius:4px;background:none!important;box-shadow:none;accent-color:#14324f}html body .raldet label.owck:has(input:checked) span{color:#7a8794}.ralg{align-items:start}
 .raban{background:#fdf1f1;border:1.5px solid #e08a8a;color:#7d1515;border-radius:10px;padding:7px 11px;font-weight:700;font-size:0.8125rem;margin:0 0 6px}
 .xpp{z-index:9700!important}.snp{z-index:9800!important}.xpp .dgpc{max-width:980px;color:#1d2733;text-align:left}.xpbody{padding:4px 2px;font-size:0.875rem}.xptabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.xptabs button{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:14px;padding:5px 12px;font:inherit;font-weight:700;font-size:0.8125rem;cursor:pointer}.xptabs button.on{background:#c62828;border-color:#c62828;color:#fff}
