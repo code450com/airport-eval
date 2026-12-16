@@ -63,4 +63,12 @@ jobs:
             c=$(curl -s -o /tmp/r -w "%{http_code}" -H "Origin: https://code450com.github.io" "$U$p" || echo 000)
             echo "$p -> HTTP $c: $(head -c 300 /tmp/r | tr '\n' ' ')"
           done
+          # TomTom extras (shown only): suggestions, the picked place's position, incidents, a traffic tile
+          for p in "/tt/suggest?q=one%20world%20trade&near=40.71,-74.01" "/tt/inc?b=40.65,-74.10,40.85,-73.85"; do
+            c=$(curl -s -o /tmp/r -w "%{http_code}" -H "Origin: https://code450com.github.io" "$U$p" || echo 000)
+            echo "$p -> HTTP $c: $(head -c 400 /tmp/r | tr '\n' ' ')"
+            if [ "${p#/tt/suggest}" != "$p" ]; then q=$(python3 -c "import json,urllib.parse;r=json.load(open('/tmp/r'))['r'][0];print('t='+r['t']+'&id='+urllib.parse.quote(r['id']))" 2>/dev/null || true)
+              [ -n "$q" ] && { c=$(curl -s -o /tmp/r2 -w "%{http_code}" -H "Origin: https://code450com.github.io" "$U/tt/place?$q" || echo 000); echo "/tt/place -> HTTP $c: $(head -c 200 /tmp/r2)"; }; fi
+          done
+          c=$(curl -s -o /tmp/t.png -w "%{http_code} %{content_type} %{size_download}" -H "Origin: https://code450com.github.io" "$U/tt/tile/flow/12/1206/1539.png" || echo 000); echo "/tt/tile/flow -> $c"
           exit $fail

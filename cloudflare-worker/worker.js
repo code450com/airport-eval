@@ -983,6 +983,36 @@ async function driveTraffic(o, P, T, b, env, ctx) { const out = { ...b, s: b.s.s
   for (let k = 0; k < idx.length; k += 4) await Promise.all(idx.slice(k, k + 4).map(one)); // free plan allows a few requests a second
   if (!out.s0.some(x => x != null)) { out.src = b.src; out.ttErr = "TomTom didn't answer"; }
   return out; }
+// ---- TomTom extras (Steven 2026-12-16): the key stays here, never in the page.
+//   GET /tt/tile/flow|inc/{z}/{x}/{y}.png  live traffic flow / incident tiles (zoom 5-18), kept 5 minutes
+//   GET /tt/suggest?q=text&near=lat,lon -> {"r":[{"n":title,"s":subtitle,"t":type,"id":..}]}  as-you-type places (Places Suggest), kept 1 hour
+//   GET /tt/place?t=pois&id=.. -> {"lat":..,"lon":..}  position for a picked suggestion (Places Details), kept 1 day
+//   GET /tt/inc?b=s,w,n,e -> {"i":[{"c":cat,"m":magnitude,"d":text,"r":road,"f":from,"to":to,"s":start,"e":end,"dl":delay s,"g":[[lat,lon],...]}]}
+//        road incidents now and planned (Traffic Incident Details v5), box at most about 10,000 km2 (shrunk around its middle), kept 5 minutes
+const TT_CAT = { 1: "Accident", 3: "Dangerous conditions", 5: "Ice", 7: "Lane closed", 8: "Road closed", 9: "Road works", 11: "Flooding", 14: "Broken-down vehicle" };
+async function ttCached(key, ttl, make, ctx) { const k = new Request("https://tt-cache.invalid/" + key), hit = await caches.default.match(k); if (hit) { try { return await hit.json(); } catch (e) {} }
+  const b = await make(); if (b && !b.err) ctx.waitUntil(caches.default.put(k, new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } }))); return b; }
+async function ttRoute(u, env, ctx) { const K = env.TOMTOM_KEY, P = u.pathname, H = { "TomTom-Api-Key": K, "TomTom-Api-Version": "3", "Accept": "application/json", "Accept-Language": "en-US" }, tmo = AbortSignal.timeout ? { signal: AbortSignal.timeout(7000) } : {};
+  if (P === "/tt/suggest") { const q = String(u.searchParams.get("q") || "").trim().slice(0, 120); if (q.length < 3) return { b: { r: [] } };
+    const nr = String(u.searchParams.get("near") || "").split(",").map(Number), near = nr.length === 2 && llOk(nr[0], nr[1]) ? [+nr[1].toFixed(1), +nr[0].toFixed(1)] : null;
+    return { ttl: 3600, b: await ttCached(`sg/${encodeURIComponent(q.toLowerCase())}/${near ? near.join(",") : ""}`, 3600, async () => {
+      const body = { query: q, maxResults: 6 }; if (near) body.preferences = { geometry: { type: "Point", coordinates: near } };
+      const r = await fetch("https://api.tomtom.com/maps/orbis/places/suggest", { method: "POST", headers: { ...H, "Attributes": "results", "Content-Type": "application/json" }, body: JSON.stringify(body), ...tmo });
+      if (!r.ok) return { err: "TomTom suggest " + r.status }; const j = await r.json(), T = { poi: "pois", address: "addresses", street: "streets", intersection: "intersections", area: "areas" };
+      return { r: (j.results || []).filter(x => T[x.type] && x.id).map(x => ({ n: String(x.title || ""), s: (x.subtitles || []).map(v => typeof v === "string" ? v : (v && (v.text || v.value)) || "").filter(Boolean).join(", "), t: T[x.type], id: x.id })) }; }, ctx) }; }
+  if (P === "/tt/place") { const t = String(u.searchParams.get("t") || ""), id = String(u.searchParams.get("id") || ""); if (!/^(pois|addresses|streets|intersections|areas)$/.test(t) || !/^[\w\-:.=]{4,200}$/.test(id)) return { b: { err: "bad place" } };
+    return { ttl: 86400, b: await ttCached(`pl/${t}/${id}`, 86400, async () => { const r = await fetch(`https://api.tomtom.com/maps/orbis/places/details/${t}/${encodeURIComponent(id)}`, { headers: { ...H, "Attributes": "position" }, ...tmo });
+      if (!r.ok) return { err: "TomTom details " + r.status }; const j = await r.json(), c = j && j.position && j.position.coordinates; return c ? { lat: +c[1], lon: +c[0] } : { err: "no position" }; }, ctx) }; }
+  if (P === "/tt/inc") { let [s, w, n, e] = String(u.searchParams.get("b") || "").split(",").map(Number); if (![s, w, n, e].every(isFinite) || !llOk(s, w) || !llOk(n, e) || n <= s || e <= w) return { b: { err: "bad box" } };
+    const km2 = () => (n - s) * 111 * (e - w) * 111 * Math.cos((s + n) / 2 * Math.PI / 180); if (km2() > 9500) { const f = Math.sqrt(9500 / km2()), cy = (s + n) / 2, cx = (w + e) / 2, hy = (n - s) / 2 * f, hx = (e - w) / 2 * f; s = cy - hy; n = cy + hy; w = cx - hx; e = cx + hx; }
+    const bb = [w, s, e, n].map(v => v.toFixed(3)).join(",");
+    return { ttl: 300, b: await ttCached(`in/${bb}`, 300, async () => {
+      const fields = "{incidents{geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description},startTime,endTime,from,to,delay,roadNumbers}}}";
+      const r = await fetch(`https://api.tomtom.com/traffic/services/5/incidentDetails?key=${encodeURIComponent(K)}&bbox=${bb}&fields=${encodeURIComponent(fields)}&language=en-US&timeValidityFilter=present,future`, tmo);
+      if (!r.ok) return { err: "TomTom incidents " + r.status }; const j = await r.json();
+      return { box: [s, w, n, e].map(v => +v.toFixed(3)), i: (j.incidents || []).filter(x => x.properties && TT_CAT[x.properties.iconCategory]).slice(0, 150).map(x => { const p = x.properties, g = x.geometry || {}, C = g.type === "Point" ? [g.coordinates] : g.coordinates || [];
+        const st = Math.max(1, Math.ceil(C.length / 40)); return { c: TT_CAT[p.iconCategory], m: p.magnitudeOfDelay || 0, d: ((p.events || [])[0] || {}).description || "", r: (p.roadNumbers || []).join("/"), f: p.from || "", to: p.to || "", s: p.startTime || null, e: p.endTime || null, dl: p.delay || 0, g: C.filter((_, k) => k % st === 0 || k === C.length - 1).map(q => [+(+q[1]).toFixed(5), +(+q[0]).toFixed(5)]) }; }) }; }, ctx) }; }
+  return { b: { err: "unknown" } }; }
 async function driveTimes(o, P, env) {
   const pts = [o, ...P];
   try { const url = `https://router.project-osrm.org/table/v1/driving/${pts.map(x => `${x[1].toFixed(5)},${x[0].toFixed(5)}`).join(";")}?sources=${P.map((_, i) => i + 1).join(";")}&destinations=0&annotations=duration,distance`;
@@ -1242,6 +1272,18 @@ export default {
       let b; try { b = await driveRoutes(o, P, env, ctx); } catch (e) { b = { err: String(e.message || e) }; }
       return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": b.err ? "no-store" : "public, max-age=3600" } });
     }
+    if (u.pathname.startsWith("/tt/")) { // TomTom extras (Steven picked 1 + 2 + 4, 2026-12-16): traffic tiles, place suggestions, road incidents
+      if (!env.TOMTOM_KEY) return new Response('{"err":"no TomTom key"}', { status: 503, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      const tm = u.pathname.match(/^\/tt\/tile\/(flow|inc)\/(\d{1,2})\/(\d+)\/(\d+)\.png$/);
+      if (tm) { const z = +tm[2]; if (z < 5 || z > 18) return new Response("", { status: 404, headers: cors });
+        const key = new Request(`https://tt-tile.invalid/${tm[1]}/${z}/${tm[3]}/${tm[4]}`), hit = await caches.default.match(key);
+        if (hit) { const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o; }
+        const r = await fetch(tm[1] === "flow" ? `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/${z}/${tm[3]}/${tm[4]}.png?tileSize=256&key=${encodeURIComponent(env.TOMTOM_KEY)}` : `https://api.tomtom.com/traffic/map/4/tile/incidents/s3/${z}/${tm[3]}/${tm[4]}.png?tileSize=256&key=${encodeURIComponent(env.TOMTOM_KEY)}`);
+        if (!r.ok) return new Response("", { status: r.status === 404 ? 404 : 502, headers: { ...cors, "Cache-Control": "no-store" } });
+        const out = new Response(await r.arrayBuffer(), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=300" } }); ctx.waitUntil(caches.default.put(key, out.clone()));
+        const o = new Response(out.body, out); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o; }
+      let b, ttl = 0; try { const R = await ttRoute(u, env, ctx); b = R.b; ttl = R.ttl || 0; } catch (e) { b = { err: String(e.message || e) }; }
+      return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": b && !b.err && ttl ? `public, max-age=${Math.min(ttl, 3600)}` : "no-store" } }); }
     if (u.pathname === "/drive" || u.pathname === "/geo") {
       const J = (b, ttl) => new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": ttl ? `public, max-age=${ttl}` : "no-store" } });
       let key, make, ttl;
