@@ -551,6 +551,27 @@ html body button.tpsg-df{all:unset;box-sizing:border-box;display:block;width:100
 .apbrp{display:block;width:calc(100% - 20px)!important;margin:2px 10px 6px!important;min-height:36px!important;padding:7px 10px!important;border:1px solid #e39a9a!important;border-radius:9px;background:#fde7e7!important;color:#8e1b1b!important;font:inherit!important;font-size:0.8125rem!important;font-weight:700!important;text-align:left;cursor:pointer;box-shadow:none!important}
 @media print{.brqw{height:auto!important}.brqw[hidden]{display:none}.brb{break-inside:avoid}}
 </style>
+<style id="tsbcss">/* Saved trip bar (B, 2026-12-17) */
+html body #tpw .tsb{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .32s ease,opacity .25s ease,margin .32s ease;margin:0;grid-column:1/-1}
+html body #tpw .tsb.on{grid-template-rows:1fr;opacity:1;margin:0 0 12px}
+html body #tpw .tsb>.tsbi{overflow:hidden;min-height:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:0 12px;border-radius:14px;color:var(--navy);background:#e8f0fb;border:1.5px solid #c9dbf3;transition:background .25s,border-color .25s}
+html body #tpw .tsb.on>.tsbi{padding:10px 12px}
+html body #tpw .tsbi .ic{width:30px;height:30px;border-radius:9px;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:15px;font-weight:800;flex:none;transition:background .25s}
+html body #tpw .tsbi .tx{flex:1 1 200px;min-width:0}
+html body #tpw .tsbi .k{display:block;font-size:.69rem;font-weight:800;letter-spacing:.08em;color:#4b6a8c;text-transform:uppercase}
+html body #tpw .tsbi .t{display:block;font-size:1rem;font-weight:800;margin-top:2px}
+html body #tpw .tsbi .s{display:block;font-size:.8rem;font-weight:500;color:#4b6a8c;margin-top:2px}
+html body #tpw .tsbi .bt{display:flex;gap:8px;flex-wrap:wrap}
+html body #tpw .tsbi .bt button{margin:0;min-height:38px;height:auto;padding:8px 13px;border-radius:10px;font:inherit;font-size:.86rem;font-weight:700;line-height:1.1;background:#fff;color:var(--navy);border:1.5px solid #c3d3e8;white-space:nowrap;cursor:pointer;width:auto}
+html body #tpw .tsbi .bt button.p{background:var(--navy);color:#fff;border-color:var(--navy)}
+html body #tpw .tsbi .bt button.dim,html body #tpw .tsbi .bt button:disabled{opacity:.45;cursor:default}
+html body #tpw .tsbi.chg{background:#fff4e0;border-color:#f0c983}html body #tpw .tsbi.chg .ic{background:#c27a0e}
+html body #tpw .tsbi.new{background:#eef1f5;border-color:#d4dae2}html body #tpw .tsbi.new .ic{background:#7a8797}
+html body #tpw .tsbi .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e08a00;margin-right:5px;vertical-align:1px}
+html body #tpw input.tsbchg,html body #tpw select.tsbchg,html body #tpw .tsbchg{outline:2px solid #f0b44c!important;outline-offset:1px!important;box-shadow:0 0 0 2px #f0b44c!important}
+@media (max-width:600px){html body #tpw .tsb.on{margin:0 0 10px}html body #tpw .tsb.on>.tsbi{padding:10px}html body #tpw .tsbi .bt{width:100%}html body #tpw .tsbi .bt button{flex:1 1 0;min-width:0;text-align:center;padding:9px 6px;white-space:normal}}
+@media (prefers-reduced-motion:reduce){html body #tpw .tsb,html body #tpw .tsb>.tsbi{transition:none}}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -18353,7 +18374,7 @@ function tbrCount() { const el = inp("tbr"); if (!el) return; const c = [...el.q
 // Kept per trip in this browser (localStorage "tbrTL"); a slot that came due while the page was closed is issued when it's next open.
 const TL_SLOTS = [["day", "Day before", -18 * 60], ["t2", "2 hr out", -120], ["air", "At the airplane", -15], ["enr", "Enroute", 30]];
 const TL_FOCUS = { air: ["tx", "hs", "obs", "wx", "ntm", "tal"], enr: ["dv", "rala", "wx2", "ntm2", "fal"], t2: ["ntm", "ntm2", "wx", "wx2", "rala"] };
-let TLV = { key: "", live: {}, open: -1, busy: false, iv: 0 };
+let TLV = { key: "", live: {}, open: -1, busy: false, iv: 0, base: null, ask: 0 };
 // Start briefing + My trips (Steven 2026-12-12): a briefing starts only when you tap Start briefing; with no ETD there are no scheduled issues.
 // Every started trip is kept (localStorage "tbrTL", newest 10) with its own chapters; it drops off a day after arrival.
 const tlHasEtd = () => !!(isArr() ? TR.eta : TR.etd);
@@ -18363,7 +18384,7 @@ const tlAll = () => { let A = {}; try { A = JSON.parse(localStorage.getItem("tbr
   if (ch) try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (e) {} return A; };
 const tlGet = () => tlAll()[TLV.key] || null;
 const tlLive = () => { const T = tlGet(); return !!(T && T.L && T.L.length); }; // a saved trip with no briefing yet (e.g. a dispatched leg) still shows Generate trip
-const tlPut = T => { const A = tlAll(); if (TLV.key === tlKey()) { T.trip = { tn: TR.tn || "", dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, eta: TR.eta, tm: TR.tm, fl: TR.fl, fr: TR.fr, rp: TR.rp, rs: TR.rs }; T.etd = tlHasEtd() && RT && RT.etd ? +RT.etd : null; T.eta = T.etd && RT.eta ? +RT.eta : null; } A[TLV.key] = T; const ks = Object.keys(A).sort((a, b) => (A[b].made || 0) - (A[a].made || 0)); ks.slice(30).forEach(k => delete A[k]); try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (e) {} if (window.PUREADY) puSyncSoon(); try { wlBtnUpd(); } catch (e) {} };
+const tlPut = T => { const A = tlAll(); if (TLV.key === tlKey() && !(A[TLV.key] && tlBase() === TLV.key)) { T.trip = { tn: TR.tn || "", dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, eta: TR.eta, tm: TR.tm, fl: TR.fl, fr: TR.fr, rp: TR.rp, rs: TR.rs }; T.etd = tlHasEtd() && RT && RT.etd ? +RT.etd : null; T.eta = T.etd && RT.eta ? +RT.eta : null; } A[TLV.key] = T; const ks = Object.keys(A).sort((a, b) => (A[b].made || 0) - (A[a].made || 0)); ks.slice(30).forEach(k => delete A[k]); try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (e) {} if (window.PUREADY) puSyncSoon(); try { wlBtnUpd(); } catch (e) {} };
 const tlLoc = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const tlDur = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4), s = Math.floor(ms % 6e4 / 1e3); return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`; };
 // Custom schedule (Steven 2026-12-12, C1): each briefing = minutes before (-) or after (+) ETD or ETA; localStorage "tlSched"; default = TL_SLOTS
@@ -18607,7 +18628,7 @@ function tlStart() { const el = inp("tbr"); if (!el || !RT || tlLive() || TLV.bu
   if (pv && h0) { el.style.boxSizing = "border-box"; el.style.height = h0 + "px"; el.style.overflow = "hidden"; }
   el.classList.remove("tlnew"); const st = el.querySelector(".tlst"); if (st && !pv) tlGlide(st, 0);
   // the same trip retimed: the old one is replaced, not kept as a second trip
-  const A = tlAll(), pre = `${TR.dep}>${TR.dest}@`; Object.keys(A).forEach(k => { if (k !== TLV.key && k.startsWith(pre) && TLV.prev === k) { delete A[k]; try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (e) {} } });
+  const A = tlAll(), pre = `${TR.dep}>${TR.dest}@`; Object.keys(A).forEach(k => { if (k !== TLV.key && k.startsWith(pre) && TLV.prev === k && k !== TLV.base) { delete A[k]; try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (e) {} } });
   if (TLV.edit && TLV.edit !== TLV.key) { const B = tlAll(); delete B[TLV.edit]; try { localStorage.setItem("tbrTL", JSON.stringify(B)); } catch (e) {} } TLV.edit = "";
   if (!pv) tlDrawAll(); tlIssue("init", "Initial briefing", 0, !!pv).then(() => { tabsDraw(); tlTripsDraw(); if (pv && h0) tlPanelGlide(el, h0); }); tabsDraw(); }
 // the panel grows or shrinks from its old height to its new one (Generate trip: preview -> saved timeline), no jump
@@ -18958,7 +18979,7 @@ function srToggle(k) { const L = srGet(), i = L.findIndex(r => srKey(r.dep, r.de
   const x = tlTripsList().find(y => srKey(y.dep, y.dest) === k), t = (x && x.T.trip) || {}, [dep, dest] = k.split(">");
   L.unshift({ dep, dest, alt: t.alt || "", alt2: t.alt2 || "", tal: t.tal || "", fl: t.fl || "", fr: t.fr || "", rp: t.rp, rs: t.rs, tm: t.tm || "d", at: Date.now() }); srPut(L); srRedraw(); }
 // Use: the route goes into the trip boxes with no time; the time box gets focus so the next thing to type is the new departure time
-function srUse(k) { const r = srGet().find(x => srKey(x.dep, x.dest) === k); if (!r) return; TLV.edit = "";
+function srUse(k) { const r = srGet().find(x => srKey(x.dep, x.dest) === k); if (!r) return; TLV.edit = ""; tlBaseSet("");
   ["dep", "dest", "alt", "alt2", "tal"].forEach(f => { TR[f] = r[f] || ""; }); if (r.fl) TR.fl = r.fl; if (r.fr) TR.fr = r.fr; TR.tm = r.tm || "d"; TR.rp = r.rp; TR.rs = r.rs; TR.etd = ""; TR.eta = ""; TR.tn = "";
   inp("tn").value = ""; flEast = null; tripSave(); fields.forEach(f => { inp(f).value = TR[f] || ""; }); try { etdDraw(); } catch (e) { inp("etd").value = ""; } flDraw(); inp("a2row").hidden = !TR.alt2;
   TR.tab = "dep"; tabsDraw(); if (apt.value.trim().toUpperCase() !== TR.dep) { apt.value = TR.dep; updateAnswers(); } hashSet(); routeRefresh(); try { tbrDraw(); } catch (e) {}
@@ -18975,10 +18996,51 @@ function wlStopsFill() { const W = wlGet(); document.querySelectorAll("#wlseq .w
     el.querySelector(".wtgs").innerHTML = wlTags(A) + `<span class="wlwhy">${wlWhyLine(d, A, "Nothing while parked here")}</span>`; WL["st:" + l + "@" + A0] = c;
     const rw = el.nextElementSibling; if (rw && rw.matches("[data-wlrpw]")) rw.innerHTML = wlRpHtml(d, A, W.s, l, 1); wlBtnUpd(); }
   catch (e) { if (el.isConnected) el.querySelector(".wtgs").innerHTML = `<span class="meta">Forecast not available</span>`; } }); }
-function tlTripLoad(k) { const T = tlAll()[k]; if (!T || !T.trip || k === tlKey()) return; const t = T.trip; if (T.disp && window.dTripProf) { try { dTripProf(T.disp.id); } catch (e) {} } else if (T.prof && T.prof !== PROF.cur && PROF.L.some(x => x.id === T.prof)) { try { profLoad(T.prof); alertLite(`Airplane set to ${profLabel(profCur())} for this leg`); } catch (e) {} }
+function tlTripLoad(k, force) { const T = tlAll()[k]; if (!T || !T.trip) return; if (k === tlKey() && !force) { tlBaseSet(k); tsbDraw(); return; } tlBaseSet(k); const t = T.trip; if (T.disp && window.dTripProf) { try { dTripProf(T.disp.id); } catch (e) {} } else if (T.prof && T.prof !== PROF.cur && PROF.L.some(x => x.id === T.prof)) { try { profLoad(T.prof); alertLite(`Airplane set to ${profLabel(profCur())} for this leg`); } catch (e) {} }
   ["dep", "dest", "alt", "alt2", "tal", "etd", "eta", "tm", "fl", "fr", "rp", "rs"].forEach(f => { if (t[f] !== undefined) TR[f] = t[f]; }); TR.tn = t.tn || ""; inp("tn").value = TR.tn; flEast = null; tripSave();
   fields.forEach(f => { inp(f).value = TR[f] || ""; }); try { etdDraw(); } catch (e) { inp("etd").value = TR.etd || ""; } flDraw(); inp("a2row").hidden = !TR.alt2;
-  try { localStorage.setItem("tbrHide", "0"); } catch (e) {} tbrShow(); TR.tab = "dep"; tabsDraw(); if (apt.value.trim().toUpperCase() !== TR.dep) { apt.value = TR.dep; updateAnswers(); } hashSet(); routeRefresh(); }
+  try { localStorage.setItem("tbrHide", "0"); } catch (e) {} tbrShow(); TR.tab = "dep"; tabsDraw(); if (apt.value.trim().toUpperCase() !== TR.dep) { apt.value = TR.dep; updateAnswers(); } hashSet(); routeRefresh(); tsbDraw(); }
+// ---- Saved trip bar (Steven picked B, 2026-12-17): a trip opened from My Trips shows a bar above the trip card. Edits wait for Save
+// (amber bar names them, the changed box is outlined, Undo puts it back). A different departure/destination is a new trip: the saved one
+// is untouched ("Save as new trip" or "Back to"). Done leaves the trip (asks Save/Discard first if anything is unsaved). TLV.base = open trip key.
+function tlBaseSet(k) { TLV.base = k || ""; TLV.ask = 0; try { localStorage.setItem("tlBase", TLV.base); } catch (e) {} }
+function tlBase() { if (!hasTrip()) { if (TLV.base) tlBaseSet(""); return ""; } const A = tlAll(), k = tlKey();
+  if (TLV.base == null) { try { TLV.base = localStorage.getItem("tlBase") || ""; } catch (e) { TLV.base = ""; } }
+  if (k && A[k]) { if (TLV.base !== k) tlBaseSet(k); } else if (TLV.base && !A[TLV.base]) tlBaseSet(""); return TLV.base; }
+const TSB_F = [["dep", "departure"], ["dest", "destination"], ["alt", "alternate"], ["alt2", "2nd alternate"], ["tal", "takeoff alternate"], ["time", "time"], ["fl", "cruise"], ["fr", "IFR/VFR"], ["rs", "route"], ["rp", "route picks"], ["tn", "Trip #"]];
+function tsbDiff() { const b = tlBase(); if (!b) return null; const T = tlAll()[b], t = (T && T.trip) || {}, v = x => { if (x == null) return ""; if (typeof x !== "object") return String(x); const o = {}; Object.keys(x).sort().forEach(q => { if (q !== "key" && x[q] != null && x[q] !== "") o[q] = x[q]; }); const j = JSON.stringify(o); return j === "{}" ? "" : j; };
+  const ch = TSB_F.filter(([f]) => f === "time" ? tlKey().split("@")[1] !== b.split("@")[1] : v(t[f]) !== v(TR[f]));
+  return { b, t, ch, isNew: (t.dep || "") !== TR.dep || (t.dest || "") !== TR.dest }; }
+function tsbWhat(D) { const c = D.ch.filter(([f]) => f !== "rp" || !D.ch.some(x => x[0] === "rs")), one = c.length === 1 && c[0][0];
+  const val = (f, x) => f === "fl" ? (x ? "FL" + String(x).padStart(3, "0") : "") : String(x || "").toUpperCase();
+  if (one && ["alt", "alt2", "tal", "fl", "tn"].includes(one)) { const a = val(one, D.t[one]), z = val(one, TR[one]); return `${c[0][1]} ${a || "none"} → ${z || "none"}`; }
+  const n = c.map(x => x[1]); return n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0] || ""; }
+const tsbRt = t => `${esc(t.dep || "")} → ${esc(t.dest || "")}`;
+function tsbDraw() { const tp = document.getElementById("tpw"); if (!tp) return; let w = document.getElementById("tsb");
+  if (!w) { const a = tp.querySelector(".tqpass") || tp.querySelector(".tpbar"); if (!a) return; a.insertAdjacentHTML("beforebegin", `<div id="tsb" class="tsb" aria-live="polite"><div class="tsbi"></div></div>`); w = document.getElementById("tsb"); }
+  const D = tsbDiff(); document.querySelectorAll("#tpw .tsbchg").forEach(e => e.classList.remove("tsbchg"));
+  if (!D) { w.classList.remove("on"); return; } const T = tlAll()[D.b], tn = D.t.tn ? ` · #${esc(D.t.tn)}` : "", dirty = D.ch.length > 0, ret = !D.isNew && dirty && D.ch.some(x => x[0] === "time");
+  ["dep", "dest", "alt", "alt2", "fl", "time"].forEach(f => { if (D.ch.some(x => x[0] === f)) { const e = inp(f === "time" ? "etd" : f); if (e) e.classList.add("tsbchg"); } });
+  const B = (a, t, c) => `<button type="button" class="${c || ""}" data-tsb="${a}">${t}</button>`; let cls = "", ic = "✈", k = "", t = "", sub = "", bt = "";
+  if (D.isNew) { cls = "new"; ic = "+"; k = "New trip · not saved"; t = `${esc(TR.dep)} → ${esc(TR.dest)}`; sub = `Your saved trip ${tsbRt(D.t)} is unchanged`; bt = B("new", "Save as new trip", "p") + B("back", `Back to ${tsbRt(D.t)}`); }
+  else if (TLV.ask && dirty) { cls = "chg"; ic = "?"; k = "Saved trip" + tn; t = "Save your changes first?"; sub = `<span class="dot"></span>Not saved yet: ${esc(tsbWhat(D))}`; bt = B("savedone", "Save and close", "p") + B("discard", "Discard") + B("keep", "Keep editing"); }
+  else if (dirty) { cls = "chg"; ic = "✎"; k = "Saved trip" + tn; t = tsbRt(D.t); sub = `<span class="dot"></span>Not saved yet: ${esc(tsbWhat(D))}`; bt = B("save", "Save", "p") + (ret ? B("new", "Save as new trip") : "") + B("undo", "Undo") + B("done", "Done"); }
+  else { k = "Saved trip" + tn; t = tsbRt(D.t); sub = "In My Trips · changes wait for Save"; bt = B("save", "Save", "dim\" disabled aria-disabled=\"true") + B("done", "Done", "p"); }
+  const h = `<span class="ic" aria-hidden="true">${ic}</span><span class="tx"><span class="k">${k}</span><span class="t">${t}</span><span class="s">${sub}</span></span><span class="bt">${bt}</span>`, i = w.firstElementChild;
+  if (i._h !== h) { i._h = h; i.innerHTML = h; i.className = "tsbi " + cls; } w.classList.add("on"); }
+function tsbSave(close) { const D = tsbDiff(); if (!D || D.isNew) return; const A = tlAll(), T = A[D.b]; if (!T) return; const k = tlKey();
+  T.trip = { tn: TR.tn || "", dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, eta: TR.eta, tm: TR.tm, fl: TR.fl, fr: TR.fr, rp: TR.rp, rs: TR.rs };
+  if (RT) { T.etd = tlHasEtd() && RT.etd ? +RT.etd : null; T.eta = T.etd && RT.eta ? +RT.eta : null; }
+  if (k !== D.b) { delete A[D.b]; A[k] = T; } try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (e) {} tlBaseSet(k);
+  try { tlTripsDraw(); } catch (e) {} try { tbrDraw(); } catch (e) {} try { tabsDraw(); } catch (e) {} if (window.PUREADY) try { puSyncSoon(); } catch (e) {} try { wlBtnUpd(); } catch (e) {}
+  alertLite(`Saved ${TR.dep} → ${TR.dest} to My Trips`); if (close) tsbClose(); else tsbDraw(); }
+function tsbClose() { tlBaseSet(""); const c = inp("clr"); if (c) c.click(); }
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#tsb [data-tsb]"); if (!b || b.disabled) return; const a = b.dataset.tsb, D = tsbDiff(); if (!D) return;
+  if (a === "save") tsbSave(); else if (a === "savedone") tsbSave(1); else if (a === "undo" || a === "back" || a === "discard") { const c = a === "discard"; tlTripLoad(D.b, 1); if (c) tsbClose(); }
+  else if (a === "new") { if (!RT) return; const A = tlAll(), k = tlKey(); if (!k || A[k]) return; TLV.base = D.b; // the record is written now, so the bar turns "Saved trip" at once; Generate trip then writes its first briefing
+    A[k] = { made: Date.now(), L: [], trip: { tn: TR.tn || "", dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, eta: TR.eta, tm: TR.tm, fl: TR.fl, fr: TR.fr, rp: TR.rp, rs: TR.rs }, etd: tlHasEtd() && RT.etd ? +RT.etd : null, eta: tlHasEtd() && RT.etd && RT.eta ? +RT.eta : null, prof: PROF.cur };
+    try { localStorage.setItem("tbrTL", JSON.stringify(A)); } catch (x) {} tlBaseSet(k); alertLite(`Saved ${TR.dep} → ${TR.dest} to My Trips as a new trip`); try { tlTripsDraw(); } catch (x) {} tsbDraw(); try { tlStart(); } catch (x) {} } else if (a === "done") { if (D.ch.length) { TLV.ask = 1; tsbDraw(); } else tsbClose(); } else if (a === "keep") { TLV.ask = 0; tsbDraw(); } });
+inp("tn").addEventListener("change", () => setTimeout(tsbDraw, 0));
 // ---- Trip schedule in My Trips (Steven picked S3 from mockups/trip-schedule, 2026-12-15): a Schedule tab with a two-week day strip
 // (where the airplane is each day, colored by your Watch List triggers) over a chain of stays and legs. Each leg is a normal My Trips trip
 // (tbrTL, L: [] until its first briefing) with the airplane profile it flies (T.prof). Plan sends a leg to the planning page (profile switches
@@ -19260,16 +19322,16 @@ CFG_SECTIONS.push({ id: "tbs", title: "Trip briefing",
     box.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; e.preventDefault(); if (b.dataset.tsreset != null) { tlSlotsPut(TL_DEF()); redo(); return; } const L = tlSchEdit(tlSlots(), b); if (L) { tlSlotsPut(tlSort(L)); redo(); } });
     box.addEventListener("change", e => { const L = tlSchInput(tlSlots(), e.target); if (L) { tlSlotsPut(tlSort(L)); if (e.target.dataset.tsv != null) redo(); } }); } });
 window.TLREADY = 1;
-function tbrDraw() { const el = inp("tbr"); if (!el) return; ++tbrTok;
+function tbrDraw() { const el = inp("tbr"); try { tsbDraw(); } catch (e) {} if (!el) return; ++tbrTok;
   if (!hasTrip() || !RT) { el.hidden = true; el.innerHTML = ""; clearInterval(TLV.iv); TLV.iv = 0; return; } el.hidden = false; el.classList.toggle("tqoff", localStorage.getItem("tbrHide") !== "0");
   const key = tlKey(), same = key === TLV.key && el.querySelector(".tltl");
-  if (key !== TLV.key && TLV.key) { const o = TLV.key.split("@")[0], n = key.split("@")[0]; TLV.prev = TLV.key; if (o === n && tlAll()[TLV.key] && !tlAll()[key]) TLV.auto = key; } TLV.key = key;
+  if (key !== TLV.key && TLV.key) { const o = TLV.key.split("@")[0], n = key.split("@")[0]; TLV.prev = TLV.key; if (o === n && tlAll()[TLV.key] && !tlAll()[key] && tlBase() !== TLV.key) TLV.auto = key; } TLV.key = key;
   if (!same) { TLV.open = -1; TLV.live = {}; TLV.pend = null;
     el.innerHTML = `<div class="tqhd"><b>✈ TRIP BRIEFING</b><span class="tqcnt"></span><span class="tqbt"><button type="button" class="xcl" data-tb="hide" aria-label="Close">${XCL}</button></span></div>`
       + `<div class="tlnx"><div class="tlring"><svg viewBox="0 0 46 46" aria-hidden="true"><circle class="tlbg" cx="23" cy="23" r="19"/><circle class="tlfg" cx="23" cy="23" r="19"/></svg><span class="tlrt"></span></div><div class="tlnxt"><div class="tlk">NEXT BRIEFING</div><div class="tlnt"></div><div class="tlns"></div></div>`
       + `<button type="button" class="tlgen" data-tb="gen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>Generate now</button><button type="button" class="tlsb" data-tb="sch">Schedule</button></div><div class="tlsch" hidden></div>`
       + `<div class="tltl"></div><div class="cap">Written from the tiles each briefing opens. Awareness only, not an official briefing.</div>`; }
-  el.classList.toggle("tlnew", !tlLive()); { const T0 = tlGet(); if (T0 && T0.trip && ["alt", "alt2", "tal", "fl", "fr", "rp", "rs", "tn"].some(f => (T0.trip[f] || "") !== (TR[f] || ""))) tlPut(T0); } tlTripsDraw(); 
+  el.classList.toggle("tlnew", !tlLive()); { const T0 = tlGet(); if (T0 && T0.trip && tlBase() !== TLV.key && ["alt", "alt2", "tal", "fl", "fr", "rp", "rs", "tn"].some(f => (T0.trip[f] || "") !== (TR[f] || ""))) tlPut(T0); } tlTripsDraw(); 
   const T = tlGet(); if (!T || !T.L.length) { if (TLV.auto === key) { TLV.auto = ""; tlStart(); } else tlStartDraw(); }
   else { tlDrawAll(); tbrCountTL(); if (!Object.keys(TLV.live).length) tlCollect().then(R => { if (key === TLV.key) { TLV.live = R; const o = el.querySelector(`.tlch[data-i="${T.L.length - 1}"] .tlbd`); if (o && TLV.open === T.L.length - 1) o.innerHTML = tlBody(T.L[T.L.length - 1], T.L[T.L.length - 2] || null, R); } }); }
   if (!TLV.iv) TLV.iv = setInterval(() => { const e = inp("tbr"); { const P = document.getElementById("wlp"); if (P && !P.hidden && document.getElementById("wlseq")) tlNxUpd(); } if (!e || e.hidden || !RT) return; if (tlGet()) tlBar(); }, 1000); }
