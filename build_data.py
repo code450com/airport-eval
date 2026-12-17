@@ -1285,6 +1285,66 @@ def build(zbytes, cyc, nxt):
             if links[lid][1]: a["ad"] = links[lid][1]
     return {"cycle": cyc, "next": nxt, "cs_ed": info.get("cs"), "tpp": info.get("tpp"), "apts": apts}
 
+# ---- outside the U.S.: waypoints and navaids for reading foreign route words (Steven picked W2 + W3, 2026-12-17) -> intl.js ----
+# window.G5I = {cifp, n, p: {IDENT: [[lat, lon, type, source, country], ...]}}; type F fix, V VOR, N NDB, T TACAN, D DME; source a = FAA (CIFP/NASR, public domain),
+# o = OurAirports navaids.csv (public domain, volunteer-kept: the page marks these "check"). Several candidates per ident: the page takes the one nearest the route.
+# No free worldwide set of IFR fixes/airways may be copied (Jeppesen/Lido/NAV CANADA are licensed), so foreign fixes beyond these come from the pilot's own pasted flight plan.
+US_REG = re.compile(r"^(K.|PA|PH|PG|PO|PP|TJ|TI|NS|PW|PJ|PM|PK|PL|PT)$")
+def add_intl(cyc, fetch=None):
+    P = {}
+    def put(i, la, lo, t, src, cc):
+        if not i or la is None or lo is None: return
+        la, lo = round(la, 4), round(lo, 4); L = P.setdefault(i, [])
+        if any(abs(x[0] - la) < .02 and abs(x[1] - lo) < .02 for x in L): return
+        L.append([la, lo, t, src, cc])
+    n = {"cifp": 0, "nasr": 0, "oa": 0}
+    # W3a: FAA CIFP enroute waypoints and navaids in foreign ICAO regions (Canada, Bahamas, Mexico edge, Caribbean...): add_procs keeps only the ones its procedures use
+    yymmdd = None
+    try:
+        yymmdd, zf, name = cifp_open(cyc)
+        for ln in io.TextIOWrapper(zf.open(name), encoding="latin-1"):
+            if len(ln) < 60 or ln[0] != "S": continue
+            sec = ln[4:6]
+            if sec == "EA": idn, t = ln[13:18].strip(), "F"
+            elif sec == "D ": idn, t = ln[13:17].strip(), ("V" if ln[27] == "V" else "T" if ln[28] == "T" else "D")
+            elif sec == "DB": idn, t = ln[13:17].strip(), "N"
+            else: continue
+            if ln[21] not in "01": continue
+            reg = ln[19:21]
+            if US_REG.match(reg): continue
+            ll = _cifp_ll(ln[32:41], ln[41:51]) or (sec == "D " and _cifp_ll(ln[55:64], ln[64:74]))
+            if ll: put(idn, ll[0], ll[1], t, "a", reg.strip()); n["cifp"] += 1
+    except Exception as e: print("intl.js: CIFP part skipped:", e)
+    # W3b: NASR fixes and navaids outside the U.S. (the FAA keeps some foreign points for flight plans); add_enroute keeps only fixes on U.S. airways
+    for k, part, idk in (("FIX", "FIX_BASE", ("FIX_ID",)), ("NAV", "NAV_BASE", ("NAV_ID",))):
+        if not EXTRA.get(k): continue
+        try:
+            for r in _zcsv(get(EXTRA[k]), part):
+                cc = _g(r, "COUNTRY_CODE", "CNTRY_CODE").upper()
+                if not cc or cc == "US": continue
+                i = _g(r, *idk)
+                try: la, lo = float(_g(r, "LAT_DECIMAL")), float(_g(r, "LONG_DECIMAL"))
+                except Exception: continue
+                ty = _g(r, "NAV_TYPE").upper()
+                t = "F" if k == "FIX" else ("N" if "NDB" in ty else "T" if ty == "TACAN" else "V" if "VOR" in ty else "D")
+                put(i, la, lo, t, "a", cc); n["nasr"] += 1
+        except Exception as e: print("intl.js: NASR", k, "skipped:", e)
+    # W2: OurAirports navaids outside the U.S. (public domain)
+    try:
+        raw = (fetch or (lambda nm: get(OA + nm)))("navaids.csv")
+        for r in csv.DictReader(io.StringIO(raw.decode("utf-8", "ignore"))):
+            cc = (r.get("iso_country") or "").strip()
+            if not cc or cc == "US": continue
+            ty = (r.get("type") or "").upper()
+            t = "N" if ty.startswith("NDB") else "T" if ty == "TACAN" else "V" if ty.startswith("VOR") else "D"
+            la, lo = num(r.get("latitude_deg")), num(r.get("longitude_deg"))
+            put((r.get("ident") or "").strip().upper(), la, lo, t, "o", cc); n["oa"] += 1
+    except Exception as e: print("intl.js: OurAirports navaids skipped:", e)
+    if not P: print("intl.js: nothing read, old file kept"); return
+    with open(os.path.join(HERE, "intl.js"), "w") as f:
+        f.write("window.G5I=" + json.dumps({"cifp": yymmdd, "n": n, "p": P}, separators=(",", ":")) + ";\n")
+    print(f"intl.js: {len(P)} idents (CIFP {n['cifp']}, NASR {n['nasr']}, OurAirports {n['oa']}), {os.path.getsize(os.path.join(HERE, 'intl.js')) // 1024} KB")
+
 # ---- en route: airway MEA/MOCA and likely Center frequencies (Steven 2026-12-10, "MEA & Center" route tile) -> enroute.js ----
 ARTCC_NAMES = {"ZAB": "Albuquerque", "ZAU": "Chicago", "ZBW": "Boston", "ZDC": "Washington", "ZDV": "Denver", "ZFW": "Fort Worth", "ZHU": "Houston", "ZID": "Indianapolis",
                "ZJX": "Jacksonville", "ZKC": "Kansas City", "ZLA": "Los Angeles", "ZLC": "Salt Lake City", "ZMA": "Miami", "ZME": "Memphis", "ZMP": "Minneapolis", "ZNY": "New York",
@@ -1543,6 +1603,8 @@ if __name__ == "__main__":
     except Exception as e: print("world.js not rebuilt:", e)
     try: add_enroute()
     except Exception as e: print("enroute.js not rebuilt:", e)
+    try: add_intl(data["cycle"])
+    except Exception as e: print("intl.js not rebuilt:", e)
     try: add_trauma()
     except Exception as e: print("trauma.js not rebuilt:", e)
     try: add_stroke()
