@@ -1101,7 +1101,7 @@ button.hspfaa{width:100%;font:inherit;text-align:left;cursor:pointer}
 .fgo svg.fgtr{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
 .fgchip{max-width:520px;margin:8px auto 0;border-radius:10px;padding:8px 12px;font-size:.86rem;font-weight:600;font-variant-numeric:tabular-nums;background:#e8f1fd;color:#0b4a8f}.fgchip[hidden]{display:none}
 .plfr.pldr{height:auto;max-height:none;overflow:visible;background:none}.plfr.pldr .fgw{max-width:min(100%,calc(78vh * var(--par,.652)))}
-.plbar .geobtn{margin-left:auto;flex:none;width:38px;height:38px}.plbar .geobtn+.plx{margin-left:0}
+.plbar .geobtn{margin-left:auto;flex:none;width:32px;height:32px}.plbar .geobtn+.plx{margin-left:0}
 .fdgld{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:0.7812rem;color:var(--mute)}
 .fdgcap{font-size:0.7188rem;color:var(--mute);margin-top:6px;text-align:center}
 .fdgcap a{color:#3b4f8a;font-weight:700}
@@ -21441,14 +21441,16 @@ ${n ? `<h6 class="wsec">${fm(R.dist)} NM = ${fm(n)} NAM</h6><p>Nautical air mile
 })();
 </script>
 <style id="geocss">/* You are here (location) */
-.geobtn{width:40px;height:40px;border-radius:12px;border:1px solid #d5dde5;background:rgba(255,255,255,.94);color:#5d6b7a;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.14);-webkit-tap-highlight-color:transparent;transition:color .2s,background .2s}
+.geobtn{position:relative;width:32px;height:32px;border-radius:8px;border:1px solid #d5dde5;background:rgba(255,255,255,.94);color:#5d6b7a;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12);-webkit-tap-highlight-color:transparent;transition:color .2s,background .2s}
 .geobtn[data-gs=on],.geobtn[data-gs=follow],.geobtn[data-gs=search]{color:#0a7aff}.geobtn[data-gs=stale]{color:#8a939e}.geobtn[data-gs=no]{color:#c62828}
 .geobtn[data-gs=search] svg{animation:geopu 1.2s ease-in-out infinite}@keyframes geopu{50%{opacity:.35}}
+.geobtn::before{content:"";position:absolute;inset:-6px}
+html body .geobtn svg{width:16px;height:16px;max-width:none;display:block;flex:none}
 .geobtn.geod{position:absolute;right:10px;bottom:10px;z-index:3}
 .geoctl{display:flex;flex-direction:column;align-items:flex-end;gap:6px;position:relative}
 .geochip{background:rgba(20,50,79,.9);color:#fff;font-size:.72rem;border-radius:999px;padding:3px 9px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
-.geomsg{position:absolute;right:0;bottom:48px;width:min(290px,80vw);background:#14324f;color:#fff;font-size:.8rem;line-height:1.35;border-radius:12px;padding:9px 11px;opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s;pointer-events:none;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.geobtn.geod+.geomsg,.geod~.geomsg{right:10px;bottom:58px}.geomsg.on{opacity:1;transform:none}
+.geomsg{position:absolute;right:0;bottom:40px;width:min(290px,80vw);background:#14324f;color:#fff;font-size:.8rem;line-height:1.35;border-radius:12px;padding:9px 11px;opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s;pointer-events:none;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.geobtn.geod+.geomsg,.geod~.geomsg{right:10px;bottom:50px}.geomsg.on{opacity:1;transform:none}
 .leaflet-div-icon.geoicon,.leaflet-div-icon.geotk{background:none;border:0}.geoicon svg{display:block;overflow:visible}
 .geotk span{position:absolute;transform:translate(-50%,-50%);font:700 10px/1 -apple-system,system-ui,sans-serif;color:#d81b60;text-shadow:0 0 2px #fff,0 0 2px #fff}
 .georw{margin:8px 0 0;border-radius:10px;padding:8px 12px;font-size:.86rem;font-weight:600;font-variant-numeric:tabular-nums;transition:background .3s,color .3s}
