@@ -9397,7 +9397,10 @@ function meaParse(R, G, rs) { const pos = id => { if (G && G.p[id]) return G.p[i
       if (a >= 0 && b >= 0 && a !== b) { const st = a < b ? 1 : -1; for (let k = a; k !== b; k += st) { const s = W[st > 0 ? k : k - 1], id = seq[k + st], c = pos(id); if (!c) { bad.push(id); continue; } leg({ id, c }, { awy: t, mea: s[2], moca: s[3], gps: s[4] }); } i++; continue; }
       bad.push(t); continue; }
     if (/\d$/.test(t) && !pos(t)) { const pr = procExp(t, T[i + 1]); if (pr) { pr.ids.forEach(id => { const c = pos(id); if (c && id !== pts[pts.length - 1].id) leg({ id, c }, { proc: t }); }); if (pr.used) i++; continue; } bad.push(t); continue; } // SID/STAR: expanded from procs.js when it has them
-    const c = pos(t); if (c) leg({ id: t, c }, {}); else bad.push(t); }
+    // a name that also matches something far off the route (Steven 2026-12-16, MMSD..UT9..KFNL: Mexican airway UT9 matched the Utah airport UT9) is skipped, not flown to
+    const c = pos(t), awyLike = /^[A-Z]{1,2}\d{1,3}$/.test(t) && !(G && G.p[t]) && !(D.apts[lidOf(t)] || {}).i, a0 = pts[pts.length - 1].c, dd = R.dest && R.dest.c ? nmTo(a0, R.dest.c) : 0;
+    const off = c && R.dest && R.dest.c && t !== R.dest.id && nmTo(a0, c) + nmTo(c, R.dest.c) > dd * 1.3 + 120;
+    if (c && !awyLike && !off) leg({ id: t, c }, {}); else bad.push(t); }
   leg({ id: R.dest.id, c: R.dest.c }, {}); return { pts, legs, bad, dist: legs.reduce((s, l) => s + l.d, 0) }; }
 async function meaData(R) { const key = [R.dep.id, R.dest.id, TR.rs || "", R.fl].join("|"); if (MEAC[key]) return MEAC[key];
   return (MEAC[key] = (async () => { const G = await needR(), P = meaParse(R, G); let along = 0; P.legs.forEach(l => { l.s0 = along; along += l.d; l.s1 = along; });
