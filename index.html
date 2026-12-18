@@ -5554,15 +5554,19 @@ function wbNone(A, lid) {
   const K = A.k || [], an = A.r.map(r => ({ status: "nodata", lab: strengthLine(r) === "none published" ? "No strength data" : strengthLine(r) }));
   let h = `<div class="card"><div class="kick">WEIGHT BEARING</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + lid : lid)}</span></div>`;
   h += `<div class="meta">${esc(A.c)}, ${esc(A.s)} · FAA data effective ${D.cycle}</div><div class="facts">${facts(A)}</div>`;
-  h += csExcerpt(A, lid) + SB("n", "NO AIRCRAFT SELECTED", "Published pavement strength only. Pick an aircraft above to check it against a weight.");
-  h += `<div class="tw"><table class="ckt"><thead><tr><th>Runway</th><th>Length × width</th><th>Published strength</th></tr></thead><tbody>${A.r.map(r => `<tr><td><b>${esc(r[0])}</b>${lid ? `<span class="ficslot fics2" data-ficl="${esc(lid)}" data-ficr="${esc(r[0])}"></span>` : ""}</td><td>${limSpan(fLW(r[1], r[2]), lenLv(r[1]))}${lenLv(r[1]) === "r" ? `<div class="meta limr">Under your ${fLen(PREF.rwmin)} minimum</div>` : ""}</td><td class="mono">${esc(strengthLine(r))}</td></tr>`).join("")}</tbody></table></div>`;
-  h += `<div class="cap">S, D, 2S and 2D are gear-type weights in thousands of lb (single, dual, dual tandem). PCN and PCR codes read value / pavement type / subgrade / tire pressure / method.</div>`;
+  const WS = window.wbAc && window.wbAc(); let wsHtml = "";
+  if (WS) { try { wsHtml = `<div class="meta" style="margin:6px 0"><b>${esc(WS.k ? WS.name : WS.name || "Your airplane")}</b> at ${lb(+WS.w)} · <span style="cursor:pointer;text-decoration:underline" data-wbchg>change airplane</span></div><div id="wbtR">${window.wbtResult(A, lid, WS, null)}</div>`; } catch (e) { wsHtml = ""; } }
+  h += csExcerpt(A, lid) + (wsHtml || SB("n", "NO AIRCRAFT SELECTED", "Published pavement strength only. Pick an aircraft above to check it against a weight."));
+  if (!wsHtml) h += `<div class="tw"><table class="ckt"><thead><tr><th>Runway</th><th>Length × width</th><th>Published strength</th></tr></thead><tbody>${A.r.map(r => `<tr><td><b>${esc(r[0])}</b>${lid ? `<span class="ficslot fics2" data-ficl="${esc(lid)}" data-ficr="${esc(r[0])}"></span>` : ""}</td><td>${limSpan(fLW(r[1], r[2]), lenLv(r[1]))}${lenLv(r[1]) === "r" ? `<div class="meta limr">Under your ${fLen(PREF.rwmin)} minimum</div>` : ""}</td><td class="mono">${esc(strengthLine(r))}</td></tr>`).join("")}</tbody></table></div>`;
+  if (!wsHtml) h += `<div class="cap">S, D, 2S and 2D are gear-type weights in thousands of lb (single, dual, dual tandem). PCN and PCR codes read value / pavement type / subgrade / tire pressure / method.</div>`;
   h += K.length ? `<div class="wxsec">WEIGHT REMARKS (${K.length})</div><ul class="rmk">${K.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : `<div class="cap">No airport remark mentions a weight limit.</div>`;
-  h += `<div class="diag"><div id="dgm">${diagram(A, an, null, 0)}</div></div><div class="cap" id="dcap">Diagram drawn from FAA runway-end coordinates, true north up. Not for navigation.</div></div>`;
+  if (!wsHtml) h += `<div class="diag"><div id="dgm">${diagram(A, an, null, 0)}</div></div><div class="cap" id="dcap">Diagram drawn from FAA runway-end coordinates, true north up. Not for navigation.</div>`;
+  h += `</div>`;
   if (window.navLink) h += `<p class="meta" style="margin-top:10px">Check any airplane, a registration or custom gear: ${navLink("wbx", lid, "Weight bearing tool in Tools", "", "span")}</p>`;
   out.innerHTML = h; setTimeout(() => { if (!A.world) ntmGet(A).then(() => ficFill()).catch(() => {}); }, 0);
+  const wc = out.querySelector("[data-wbchg]"); if (wc) wc.addEventListener("click", () => wbtOpen());
   const tok = (run.tok = (run.tok || 0) + 1);
-  loadOSM(A, lid).then(osm => { if (tok !== run.tok || !osm.length) return; const el = document.getElementById("dgm"); if (el) el.innerHTML = diagram(A, an, osm, 0); const cp = document.getElementById("dcap"); if (cp) cp.innerHTML = 'Runways from FAA data, true north up. Taxiways, ramps and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Not for navigation.'; }).catch(() => {});
+  loadOSM(A, lid).then(osm => { if (tok !== run.tok || !osm.length) return; if (WS) { const el = document.getElementById("wbtR"); if (el) { try { el.innerHTML = window.wbtResult(A, lid, WS, osm); } catch (e) {} } return; } const el = document.getElementById("dgm"); if (el) el.innerHTML = diagram(A, an, osm, 0); const cp = document.getElementById("dcap"); if (cp) cp.innerHTML = 'Runways from FAA data, true north up. Taxiways, ramps and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Not for navigation.'; }).catch(() => {});
 }
 function worldWB(q, icao) {
   const A = worldA(icao), out = document.getElementById("out");
@@ -7363,7 +7367,11 @@ document.querySelectorAll("[data-check]").forEach(b => { b.addEventListener("cli
   if (b.tagName !== "BUTTON") b.addEventListener("keydown", e => { if (e.target === b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleCheck(b.dataset.check); } }); });
 document.querySelector(".wbt").addEventListener("keydown", e => { if (e.target.closest("select")) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleCheck("wb"); } });
 function wbAnswer(A) {
-  if (NOAC) { const pub = A.r.filter(r => strengthLine(r) !== "none published"); if (!pub.length) return { t: "No strength data", c: "n" };
+  if (NOAC) { const S = window.wbAc && window.wbAc(), R = S && window.wbtRun(A, S);
+    if (R) { const an = R.an, ok = an.filter(a => a.status === "ok").length, ch = an.filter(a => a.status === "chk" || a.status === "lim").length, nm = S.k || S.name || "airplane", w = fmt(R.w);
+      if (an.every(a => a.status === "nodata")) return { t: "No strength data", c: "n" };
+      return ok ? { t: `${nm}: ✓ OK at ${w} lb · ${ok} rwy${ok > 1 ? "s" : ""}${ch ? ` · ${ch} to check` : ""}`, c: ok === an.length ? "g" : "a" } : ch ? { t: `${nm}: check at ${w} lb`, c: "a" } : { t: `${nm}: above rating at ${w} lb`, c: "r" }; }
+     const pub = A.r.filter(r => strengthLine(r) !== "none published"); if (!pub.length) return { t: "No strength data", c: "n" };
     const r = pub.reduce((m, x) => x[1] > m[1] ? x : m, pub[0]); return { t: `RWY ${esc(r[0])}: ${esc(strengthLine(r))}${pub.length > 1 ? ` · +${pub.length - 1} more` : ""}`, c: "n" }; }
   const an = A.r.map(analyze), ok = an.filter(a => a.status !== "nodata" && a.max > 0);
   if (!ok.length) return an.every(a => a.status === "nodata") ? { t: an.some(a => a.noAcr) ? "PCR: no AOM data" : "No strength data", c: "n" } : { t: "Above the rating", c: "r" };
@@ -18231,6 +18239,11 @@ function wbtDef() { const o = wbtGet(); if (o.kind) return o;
   if (!NOAC && M) { const k = Object.keys(MODELS).find(x => MODELS[x] === M); return { kind: "g", k, name: M.name, w: M.mtow, gear: "D" }; }
   if (PREF.acdm) return { kind: "acd", name: PREF.acdm, mtow: PREF.mtow || null, w: PREF.mtow || null, gear: (PREF.mtow || 0) > 12500 ? "D" : "S", gg: 1 };
   return { kind: "cus", name: "", w: null, gear: "D" }; }
+// the airplane the Runway tile's Weight bearing tab uses when the profile has no Gulfstream AOM: the profile's airplane, else the last one used in the Weight bearing tool
+function wbAc() { let S = null;
+  if (PREF.acdm && +PREF.mtow) S = /\bG[- ]?280\b/i.test(PREF.acdm) ? { kind: "g", k: "G280", name: "G280", w: MODELS.G280.mtow, gear: "D" } : { kind: "acd", name: PREF.acdm, mtow: +PREF.mtow, w: +PREF.mtow, gear: +PREF.mtow > 12500 ? "D" : "S", gg: 1 };
+  else { const o = wbtGet(); if (o.kind && +o.w && (o.kind !== "cus" || o.name !== undefined)) S = o; }
+  return S && +S.w ? S : null; }
 // one runway, generic airplane P = { w, gear, acn, acr, psi, light }
 function wbtGen(r, P) { const [, , , , cls, n, p, s, t] = r, w = P.w, L = [], why = [], o = { lims: L, status: "", max: null, why: "" };
   const pub = Object.keys(WBG).filter(g => r[WBG[g]] !== null && r[WBG[g]] !== undefined);
@@ -18315,7 +18328,7 @@ function wbtOpen() { const S0 = wbtDef(), q0 = tgA()[0] ? icaoOfA(tgA()[0]) : (m
     shown = ai.value; fields();
     aptToolWire(b, q0, async (l, msg) => { lid = l; osm = null; msg.textContent = ""; draw(); const A = D.apts[l];
       try { const o = await loadOSM(A, l); if (lid === l && o && o.length) { osm = o; draw(); } } catch (e) {} }); }); }
-window.wbtOpen = wbtOpen;
+window.wbtOpen = wbtOpen; window.wbAc = wbAc; window.wbtRun = wbtRun; window.wbtResult = wbtResult;
 
 function apxPlateIn(host) { if (host.dataset && host.dataset.k === "circ") circMap(host); const pop = host.querySelector(".apxpop"); if (!pop || pop.querySelector(".apxpl")) return; const pa = pop.querySelector("a.plate"); if (!pa || pa.getAttribute("href") === "#") return; const u = pa.getAttribute("href");
   pa.textContent = "Open full size ›"; pa.setAttribute("data-plext", "");
