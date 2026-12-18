@@ -21738,5 +21738,57 @@ window.addEventListener("click", e => { if (!matchMedia("(max-width:600px)").mat
 }
 @media (min-width: 700px) and (prefers-reduced-motion: no-preference) { #cfgP.cfgm1.cfgopening .cfgin { animation: cfgm1in .16s ease-out; } @keyframes cfgm1in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } } }
 </style>
+<style id="kpcss">
+/* Smart number pad (Steven 2026-12-18): every manual number box on touch devices opens a small pad that fits it (digits only, decimal point, minus) instead of the iPad/iPhone keyboard */
+.kpad{position:fixed;z-index:10050;width:228px;box-sizing:border-box;padding:10px;border-radius:16px;background:#fff;box-shadow:0 10px 34px rgba(20,50,79,.22),0 0 0 1px rgba(20,50,79,.08);display:grid;grid-template-columns:repeat(3,1fr);gap:7px;opacity:0;transform:translateY(-4px);transition:opacity .14s ease,transform .14s ease;pointer-events:none;-webkit-user-select:none;user-select:none}
+.kpad.on{opacity:1;transform:none;pointer-events:auto}
+.kpad .kh{grid-column:1/-1;font-size:.6875rem;font-weight:800;letter-spacing:.06em;color:#8592a0;padding:0 2px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpad button{font:inherit;font-size:1.25rem;font-weight:700;color:#14324f;background:#eef1f5;border:0;border-radius:10px;height:48px;min-height:0;padding:0;margin:0;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent;grid-column:auto}
+.kpad button:active{background:#dfe5ec}.kpad button.k2{font-size:.875rem}
+.kpad button.ok{background:#14324f;color:#fff;font-size:1rem}.kpad button.w2{grid-column:span 2}.kpad button.w3{grid-column:1/-1}
+@media (prefers-reduced-motion:reduce){.kpad{transition:none}}
+</style>
+<script>
+// Smart number pad (Steven 2026-12-18). Fields that already have their own pad (TAS, every HHMM time box) are skipped.
+(() => { const mq = matchMedia("(pointer:coarse)"); if (!mq.matches) return;
+  const SKIP = 'input.dftm,#tp-etd,#tp-tas,input[data-sf="t"],input[data-f="time"],.btg input[data-k^="t"],input[data-dut="on"],input[data-cv],[data-tmc],[data-nokp]';
+  const NEG = /temp|°c|variation|freez|\bvar\b/i;
+  const lab = el => { let s = el.getAttribute("aria-label"); if (!s) { const l = el.id && document.querySelector('label[for="' + el.id + '"]'); s = l ? l.textContent : ""; }
+    if (!s) { const p = el.closest("label,.crf,.cfgr,.crbx") , l = p && (p.matches("label") ? p : p.querySelector("label,span:first-child")); if (l && !l.contains(el)) s = l.textContent; else if (p && p.matches("label")) s = p.textContent; }
+    if (!s) s = el.getAttribute("title") || el.placeholder || ""; return s.replace(/\s+/g, " ").trim(); };
+  const cfg = el => { if (el.tagName !== "INPUT" || el.readOnly || el.disabled || el.matches(SKIP)) return null;
+    const t = el.type, om = el.dataset.kpm != null ? el.dataset.kpm : (el.getAttribute("inputmode") || ""); if (t !== "number" && t !== "text") return null; if (t === "text" && el.dataset.kpt !== "1" && om !== "numeric" && om !== "decimal" && !el.hasAttribute("data-cri")) return null;
+    const st = el.getAttribute("step") || "", L = lab(el), k = el.dataset.cri;
+    const dec = om === "decimal" || /\.|any/.test(st) || k === "alt" || k === "vis", neg = +el.min < 0 && el.min !== "" || k === "tc" || "iofz" in el.dataset || el.dataset.i === "var" || NEG.test(L);
+    return { dec, neg, head: (L || "Enter a number").toUpperCase().slice(0, 34) }; };
+  const prep = el => { const c = cfg(el); if (!c) return null; if (el.dataset.kpm == null) { el.dataset.kpm = el.getAttribute("inputmode") || ""; el.dataset.kpt = el.type === "number" ? "1" : "0"; } el.inputMode = "none"; return c; };
+  const scan = r => { (r.matches && r.matches("input") ? [r] : []).concat([...(r.querySelectorAll ? r.querySelectorAll("input") : [])]).forEach(prep); };
+  let kp = null, cur = null, v0 = "", fresh = false, c0 = null;
+  const fire = t => cur.dispatchEvent(new Event(t, { bubbles: true }));
+  const place = () => { if (!kp || !cur) return; const r = cur.getBoundingClientRect(), h = kp.offsetHeight, w = kp.offsetWidth, below = innerHeight - r.bottom > h + 12;
+    kp.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; kp.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + "px"; };
+  const build = c => { const b = (k, t, x) => `<button type="button" data-k="${k}"${x ? ` class="${x}"` : ""}>${t}</button>`; let h = `<div class="kh">${c.head.replace(/</g, "&lt;")}</div>` + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => b(d, d)).join("");
+    h += c.dec ? b("dot", ".") : c.neg ? b("neg", "±") : b("clr", "Clear", "k2"); h += b(0, 0) + b("bk", "⌫");
+    h += c.dec && c.neg ? b("neg", "±") + b("clr", "Clear", "k2") + b("ok", "Done", "ok") : c.dec ? b("clr", "Clear", "k2") + b("ok", "Done", "ok w2") : c.neg ? b("clr", "Clear", "k2") + b("ok", "Done", "ok w2") : b("ok", "Done", "ok w3");
+    kp.innerHTML = h; };
+  const make = () => { kp = document.createElement("div"); kp.className = "kpad"; kp.setAttribute("role", "group"); kp.setAttribute("aria-label", "Number pad");
+    const hit = e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest("button"); if (!b || !cur) return; const k = b.dataset.k;
+      if (k === "ok") { cur.blur(); return; } if (k === "clr") { cur.value = ""; fresh = false; fire("input"); return; }
+      let s = fresh ? "" : cur.value; fresh = false;
+      if (k === "bk") s = s.slice(0, -1); else if (k === "neg") s = s.startsWith("-") ? s.slice(1) : "-" + s; else if (k === "dot") { if (s.includes(".")) return; s = (s === "" || s === "-" ? s + "0" : s) + "."; }
+      else { const ml = cur.maxLength > 0 ? cur.maxLength : 99; if (s.replace(/[-.]/g, "").length >= ml) return; s += k; }
+      cur.value = s; fire("input"); };
+    kp.addEventListener("touchstart", hit, { passive: false }); kp.addEventListener("mousedown", hit); kp.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); }); document.body.appendChild(kp); };
+  document.addEventListener("pointerdown", e => { const el = e.target; if (el && el.tagName === "INPUT") prep(el); }, true);
+  document.addEventListener("focusin", e => { const el = e.target, c = el.tagName === "INPUT" && prep(el); if (!c) return; cur = el; c0 = c;
+    if ((c.dec || c.neg) && el.type === "number") el.type = "text"; /* a number box cannot hold "-" or "29." while typing */
+    if (!kp) make(); build(c); v0 = el.value; fresh = !!el.value; place(); requestAnimationFrame(() => { place(); kp.classList.add("on"); }); });
+  document.addEventListener("focusout", e => { const el = e.target; if (el !== cur) return; if (kp) kp.classList.remove("on");
+    if (el.dataset.kpt === "1" && el.type === "text") { const n = parseFloat(el.value); el.type = "number"; el.value = isNaN(n) ? "" : (/^-?\d*\.?\d*$/.test(el.value) ? String(n) : ""); }
+    if (el.value !== v0) el.dispatchEvent(new Event("change", { bubbles: true })); cur = null; });
+  addEventListener("scroll", () => { if (kp && kp.classList.contains("on")) place(); }, { passive: true, capture: true }); addEventListener("resize", () => { if (kp && kp.classList.contains("on")) place(); });
+  scan(document); new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && scan(n)))).observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>
