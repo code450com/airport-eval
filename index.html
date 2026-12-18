@@ -21668,7 +21668,8 @@ html body .geobtn svg{width:16px;height:16px;max-width:none;display:block;flex:n
     if (near.length) { near.sort((x, y) => x.ft - y.ft); return ["w", `${near[0].nm} ahead · ${r10(near[0].ft)} ft`]; }
     return ["g", "Clear of runways"]; }
   function dgPaint() { const svgs = document.querySelectorAll("svg[data-gll][data-tf]");
-    svgs.forEach(s => { let g = s.querySelector(":scope > g.geog"), host = s.parentElement; const W = s.viewBox && s.viewBox.baseVal ? s.viewBox.baseVal.width : 0, H = s.viewBox.baseVal.height, big = s.getBoundingClientRect().width >= 280;
+    svgs.forEach(s => { let g = s.querySelector(":scope > g.geog"), host = s.parentElement; const W = s.viewBox && s.viewBox.baseVal ? s.viewBox.baseVal.width : 0, H = s.viewBox.baseVal.height, big = s.getBoundingClientRect().width >= 280 && !s.closest(".dgmth,.cka,.ckb");
+      if (!big && host) host.querySelectorAll(":scope > .geobtn.geod, :scope > .georw, :scope > .geomsg").forEach(x => x.remove()); // tile covers are a tap-to-open preview: dot only, no button or runway line (Steven 2026-12-18, KJAC iPad)
       if (big && host && !host.querySelector(":scope > .geobtn")) { if (getComputedStyle(host).position === "static") host.style.position = "relative"; host.append(mkBtn("geod")); }
       if (big && host) { const b = host.querySelector(":scope > .geobtn"); if (b) btnState(b); }
       const on = G.st === "on" && G.fix && !gone(); let rl = host && host.querySelector(":scope > .georw");
