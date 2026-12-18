@@ -18257,8 +18257,8 @@ const cap1 = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 // one airport for a Gulfstream with AOM data, at weight w: the Runway tile's own analysis with that type and weight, then back to the page's type
 function wbtGulf(A, gk, w) { const k0 = WBK().find(x => MODELS[x] === M) || "G500"; let out;
   try { setModel(gk); MTOW = w; out = A.r.map(r => { const a = analyze(r), nm = MODELS[gk].name, fx = x => String(x || "").replace(/G500/g, nm);
-    const st = a.status === "ok" ? "ok" : a.status === "lim" ? (a.max >= w ? "ok" : "lim") : a.status;
-    return { status: st, max: a.max === ANY ? Infinity : a.max, classY: a.classY, why: cap1(fx(a.why)) + ".", lims: [a.gear !== null ? { k: "Gear rating", t: fx(a.gearTxt) } : null, r[4] ? { k: "Pavement code", t: fx(a.codeTxt) } : null].filter(Boolean), yAlt: a.yAlt }; }); }
+    const st0 = a.status === "ok" ? "ok" : a.status === "lim" ? (a.max >= w ? "ok" : "lim") : a.status, noY = r[4] === "PCR" && r[8] === "Y" && !MODELS[gk].ACRY && a.status === "no" && a.gear !== null && a.gear >= w, st = noY ? "chk" : st0;
+    return { status: st, max: a.max === ANY ? Infinity : a.max, classY: a.classY, why: noY ? `Partly verified: gear rating clears ${lb(w)}, but tire letter Y limits tires to 181 psi (yours run ${MODELS[gk].psi}) and the ${nm} manual has no Class Y data. Ask the airport.` : cap1(fx(a.why)) + ".", lims: [a.gear !== null ? { k: "Gear rating", t: fx(a.gearTxt) } : null, r[4] ? { k: "Pavement code", t: fx(a.codeTxt) } : null].filter(Boolean), yAlt: a.yAlt }; }); }
   finally { setModel(k0); } return out; }
 function wbtRun(A, S) { const w = +S.w || 0; if (!w) return null;
   if (S.kind === "g" && MODELS[S.k]) return { an: wbtGulf(A, S.k, w), w };
