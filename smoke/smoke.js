@@ -29,12 +29,12 @@ async function scene(browser, [dname, dev], sc) {
   const tag = `${dname} · ${sc.name}`, F = m => fails.push(`${tag}: ${m}`), W = m => warns.push(`${tag}: ${m}`), P = m => passes.push(`${tag}: ${m}`);
   const ctx = await browser.newContext({ ...dev });
   if (!sc.firstRun) await ctx.addInitScript(() => { try { localStorage.setItem("profSeen", "1"); } catch (e) {} });
-  const page = await ctx.newPage(), origin = new URL(BASE).origin + new URL(BASE).pathname.replace(/\/$/, ""), pageErrs = [], ownBad = [], extBad = new Set(), shards = [];
+  const page = await ctx.newPage(), origin = new URL(BASE).origin + new URL(BASE).pathname.replace(/\/?$/, "/"), pageErrs = [], ownBad = [], extBad = new Set(), shards = [];
   page.on("pageerror", e => { const m = e.message, o = m.match(/frame with origin "([^"]+)"/); if (o && !origin.startsWith(o[1])) return; pageErrs.push(m); }); // errors inside outside sites' frames (e.g. the traffic map) are theirs
   page.on("dialog", d => d.dismiss().catch(() => {}));
   page.on("popup", p => p.close().catch(() => {}));
-  page.on("requestfailed", r => { const u = r.url(); if (u.startsWith(origin)) ownBad.push(`${u.slice(origin.length)} (${r.failure() && r.failure().errorText})`); else if (/^https?:/.test(u)) extBad.add(new URL(u).host); });
-  page.on("response", r => { const u = r.url(); if (u.startsWith(origin)) { if (r.status() >= 400) ownBad.push(`${u.slice(origin.length)} (HTTP ${r.status()})`); if (/\/shards\/\d+\.json/.test(u)) shards.push(r.status()); }
+  page.on("requestfailed", r => { const u = r.url(); if (u.startsWith(origin)) ownBad.push(`${u.slice(origin.length - 1)} (${r.failure() && r.failure().errorText})`); else if (/^https?:/.test(u)) extBad.add(new URL(u).host); });
+  page.on("response", r => { const u = r.url(); if (u.startsWith(origin)) { if (r.status() >= 400) ownBad.push(`${u.slice(origin.length - 1)} (HTTP ${r.status()})`); if (/\/shards\/\d+\.json/.test(u)) shards.push(r.status()); }
     else if (r.status() >= 500 && /^https?:/.test(u)) extBad.add(new URL(u).host); });
   const shot = async n => { const f = `${slug(dname)}--${slug(sc.name)}--${slug(n)}.png`; try { await page.screenshot({ path: path.join(OUT, f), fullPage: false }); shots.push(f); } catch (e) {} return f; };
   const overflow = async where => { const o = await page.evaluate(() => { const w = document.documentElement.clientWidth, sw = document.documentElement.scrollWidth;
@@ -104,9 +104,13 @@ async function scene(browser, [dname, dev], sc) {
       if (!st.len) W(`tile "${name}" opened but stayed empty after 1 s`);
       await overflow(`with "${name}" open`);
       // group tabs inside the tile (e.g. Weather · Winds · ...)
-      const gt = page.locator("#checks .ckins > .rgtabs:not([hidden]) button[role=tab]"), gn = Math.min(await gt.count(), 6);
-      for (let i = 0; i < gn; i++) { const g = gt.nth(i); if ((await g.getAttribute("aria-selected")) === "true") continue;
-        const gl = (await g.innerText().catch(() => "")).trim(), gr = await tapTimed(g, `(() => { const g = document.querySelectorAll("#checks .ckins > .rgtabs:not([hidden]) button[role=tab]")[${i}]; return g && g.getAttribute("aria-selected") === "true"; })()`);
+      // On iPhone the opened tile hides its tab row and the chips in the tile's own header are the tabs (since 04af363); tap whichever set shows.
+      const TABQ = `(() => { const v = e => e.getClientRects().length > 0; const r = [...document.querySelectorAll("#checks .ckins > .rgtabs:not([hidden]) button[role=tab]")].filter(v);
+        return r.length ? r : [...document.querySelectorAll('#checks .ckb[aria-expanded="true"] .rgch [data-rgt]')].filter(v); })()`;
+      const ON = `(e => e && (e.getAttribute("aria-selected") === "true" || (e.matches(".rgch [data-rgt]") && !!document.querySelector('#checks .ckb[aria-expanded="true"] + .ckins .rgtabs [data-rgt="' + e.dataset.rgt + '"][aria-selected="true"]'))))`;
+      const gn = Math.min(await page.evaluate(`${TABQ}.length`), 6);
+      for (let i = 0; i < gn; i++) { const g = (await page.evaluateHandle(`${TABQ}[${i}]`)).asElement(); if (!g || await page.evaluate(`${ON}(${TABQ}[${i}])`)) continue;
+        const gl = (await g.innerText().catch(() => "")).replace(/\s+/g, " ").trim(), gr = await tapTimed(g, `${ON}(${TABQ}[${i}])`);
         if (gr.ms < 0) F(`tab "${gl}" in "${name}" didn't switch`); else { gtabs++; if (gr.ms > SLOW_MS) W(`tab "${gl}" in "${name}" took ${gr.ms} ms`); } }
       // close: the arrow tab under the open tile (tiles close in place, no separate X)
       const x = page.locator("#checks .clbot").filter({ visible: true }).first();
