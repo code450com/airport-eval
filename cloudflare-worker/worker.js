@@ -345,7 +345,7 @@ const frGeo = f => { if (!f || typeof f !== "object") return undefined; const id
   if (!id(f.d) || !id(f.i) || !(+f.t1 > +f.t0)) return undefined; return { s: n(f.s), g: n(f.g), a: n(f.a), d: id(f.d), i: id(f.i), t0: +f.t0, t1: +f.t1, p: Object.fromEntries(["ts", "hra", "fz", "w30", "low"].map(k => [k, n((f.p || {})[k])])), h: { d: b(f.h && f.h.d), a: b(f.h && f.h.a) } }; };
 // space weather (2026-12-16): a trip's ends, times and level, for SPACE WX alerts
 const swxGeo = g => { if (!g || !Array.isArray(g.d) || !Array.isArray(g.a)) return undefined; const n = v => +v, ok = p => p.length === 2 && p.every(v => isFinite(+v)) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
-  if (!ok(g.d) || !ok(g.a) || !(+g.t1 > +g.t0)) return undefined; return { d: g.d.map(n), a: g.a.map(n), t0: +g.t0, t1: +g.t1, fl: Math.max(50, Math.min(510, +g.fl || 410)), x: g.x ? 1 : 0 }; };
+  if (!ok(g.d) || !ok(g.a) || !(+g.t1 > +g.t0)) return undefined; return { d: g.d.map(n), a: g.a.map(n), t0: +g.t0, t1: +g.t1, fl: Math.max(50, Math.min(510, +g.fl || 410)), x: g.x ? 1 : 0, cc: (Array.isArray(g.cc) ? g.cc : []).filter(c => /^[A-Z]{2}$/.test(c)).slice(0, 4) }; };
 async function pushRoute(path, request, env) {
   if (!env.PUSH) return { notConfigured: true };
   if (path === "/push/key") return { key: (await vapidKeys(env)).pub };
@@ -376,9 +376,9 @@ async function pushCron(env) {
       for (const t of S.trips || []) for (const s of t.slots) { const id = t.k + "|" + s.n; if (S.sent[id] || s.at > now || s.at < now - 30 * 6e4) continue;
         S.sent[id] = now; ch = true; if (gone) continue;
         try { const st = await pushSend(env, S.sub, { title: `${t.label} · ${s.n} briefing`, body: `Ready to write with fresh data.${t.sum ? " Last briefing: " + t.sum : ""} Tap to open.`, tag: t.k, url: t.url }); if (st === 404 || st === 410) gone = true; } catch (e) {} }
-      if (!gone && S.wl && S.wl.L && S.wl.L.length && now - (S.wlAt || 0) >= 55 * 6e4) { try { const A = await wlxCheck(env, S, budget); if (A) { S.wlAt = now; ch = true;
+      if (!gone && S.wl && S.wl.L && S.wl.L.length && now - (S.wlAt || 0) >= 55 * 6e4) { try { const A = await wlxCheck(env, S, budget); if (A) { S.wlAt = now; ch = true; A.push(...await taCheck(S, now).catch(() => []));
           for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } } catch (e) { S.wlAt = now - 45 * 6e4; ch = true; } }
-      if (!gone && (S.trips || []).some(t => t.g && t.g.t1 > now) && now - (S.swAt || 0) >= 14 * 6e4) { S.swAt = now; ch = true; try { const A = [...await swxCheck(S, now).catch(() => []), ...await czCheck(S, now).catch(() => [])];
+      if (!gone && (S.trips || []).some(t => t.g && t.g.t1 > now) && now - (S.swAt || 0) >= 14 * 6e4) { S.swAt = now; ch = true; try { const A = [...await swxCheck(S, now).catch(() => []), ...await czCheck(S, now).catch(() => []), ...await taCheck(S, now).catch(() => [])];
           for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } catch (e) {} }
       if (!gone && (S.trips || []).some(t => t.fr && t.fr.t1 > now) && now - (S.frAt || 0) >= 29 * 6e4 && budget.n >= 1) { S.frAt = now; ch = true; try { for (const m of await frCheck(S, now)) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } catch (e) {} }
       if (gone) { await env.PUSH.delete(k.name); continue; }
@@ -440,6 +440,20 @@ async function czCheck(S, now) { const J = await czData(), out = []; S.czw = S.c
     if (g.x && !st.e && g.t0 - now <= 2 * 36e5 + 15 * 6e4 && g.t0 - now > 60 * 6e4) { st.e = 1; out.push({ title: `${t.label} · eAPIS due ${swxZ(g.t0 - 36e5)}`, body: "International leg: file the eAPIS manifest at least 60 minutes before departure (19 CFR 122.22) and wait for CBP's OK.", tag: "eapis-" + tag, url: t.url }); }
     S.czw[t.k] = st; }
   Object.keys(S.czw).forEach(k => { if (!(S.trips || []).some(t => t.k === k)) delete S.czw[k]; }); return out; }
+// ===== Travel advisory level change (Steven 2026-12-18) =====
+// The countries of this phone's Watch List places (cc) and its saved trips' ends (g.cc) against the layers job's advisories.json (U.S. State
+// Department levels 1-4 from travel.state.gov). The first look only records the level; a later change sends one push per country.
+// Off when the Watch List switch "Country level changes" (ta) is off. State per phone in S.taw { ISO: level }.
+const TAW = { at: 0, j: null }, TAW_W = { 1: "Exercise Normal Precautions", 2: "Exercise Increased Caution", 3: "Reconsider Travel", 4: "Do Not Travel" };
+async function taData() { if (Date.now() - TAW.at > 30 * 6e4) { TAW.at = Date.now(); try { const r = await fetch("https://code450com.github.io/airport-eval-layers/advisories.json", { cf: { cacheTtl: 900 } }); if (r.ok) { const J = await r.json(); if (J && J.c && !J.stale) TAW.j = J; } } catch (e) {} } return TAW.j; }
+async function taCheck(S, now) { const W = S.wl || {}, on = W.s ? W.s.ta !== 0 && W.s.ta !== false : true; if (!on) return [];
+  const want = new Map(); ((W.L) || []).forEach(a => { if (a.cc && a.cc !== "US" && !want.has(a.cc)) want.set(a.cc, { why: `${a.id} on your Watch List`, url: a.url }); });
+  (S.trips || []).forEach(t => { if (!t.g || t.g.t1 < now) return; (t.g.cc || []).forEach(c => { if (c && c !== "US" && !(want.get(c) || {}).trip) want.set(c, { why: `your trip ${t.label}`, url: t.url, trip: 1 }); }); });
+  if (!want.size) return []; const J = await taData(); if (!J || !J.c) return []; S.taw = S.taw || {}; const out = [];
+  want.forEach((w, c) => { const o = J.c[c]; if (!o) return; const was = S.taw[c]; S.taw[c] = o.lv; if (!was || was === o.lv) return;
+    out.push({ title: `${o.n} · travel advisory now Level ${o.lv}`, body: `The U.S. State Department ${o.lv > was ? "raised" : "lowered"} ${o.n} from Level ${was} to Level ${o.lv}: ${TAW_W[o.lv]} (${w.why}). Read the advisory on travel.state.gov.`, tag: "ta-" + c, url: w.url }); });
+  Object.keys(S.taw).forEach(c => { if (!want.has(c)) delete S.taw[c]; }); return out; }
+
 // ===== Space weather alerts (W1, 2026-12-16) =====
 // Every ~15 min per phone: each saved trip (with its ends, times and level) is checked against the ICAO space weather advisories
 // (HF COM, GNSS, RADIATION) and NOAA's S scale from the layers job (swx.json). One alert when the trip is first touched, one when it clears.
@@ -492,7 +506,7 @@ async function swxCheck(S, now) { const { J, T } = await swxData(); if (!J) retu
 // Once an hour per phone: Open-Meteo hourly forecast for all its Watch List airports in one request (+ NWS alerts per U.S. airport),
 // judged with the same rules as the page's Watch List (its outside-the-U.S. path), next 72 hours. One alert when a trigger first trips;
 // it can alert again only after that trigger has been gone for two checks in a row.
-const WLX_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1, ash: 1, smk: 1, brd: 1, fuel: 1, flow: 1 };
+const WLX_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1, ash: 1, smk: 1, brd: 1, fuel: 1, flow: 1, ta: 1 };
 // Alert replies (Steven 2026-12-12, plain wording T3). Same table as index.html WL_RP: [label, ends early if it gets worse, longest quiet in hours].
 // A reply keeps that trigger at that airport quiet until it clears (gone two checks in a row), until the time cap (then one "still on" alert),
 // or, for the "if worse" ones, until it gets worse (gusts +10 kt, snow total doubles and +1 in., storms/hail/freezing rain appear, low 5°C colder).
@@ -509,7 +523,7 @@ function wlxAckMerge(old, nu) { const out = {}; old = old || {};
     out[l] = M; }); return out; }
 const wlxWorse = (c, b) => !!(c && b && ((c.g || 0) >= (b.g || 0) + 10 || (c.sn || 0) >= Math.max(2 * (b.sn || 0), (b.sn || 0) + 1) || (c.ts && !b.ts) || (c.hl || 0) > (b.hl || 0) || (c.fz && !b.fz) || (c.lo != null && b.lo != null && c.lo <= b.lo - 5)));
 const cleanWl = w => { if (!w || !Array.isArray(w.L)) return null; const s = Object.assign({}, WLX_DEF); Object.keys(WLX_DEF).forEach(k => { if (w.s && isFinite(+w.s[k])) s[k] = +w.s[k]; });
-  const L = w.L.slice(0, 20).map(a => ({ l: String(a.l || "").slice(0, 24), id: String(a.id || a.l || "").slice(0, 24), lat: +a.lat, lon: +a.lon, us: !!a.us, a: +a.a || 0, b: +a.b || 0, url: /^https:\/\/code450com\.github\.io\//.test(a.url || "") ? String(a.url).slice(0, 300) : "https://code450com.github.io/airport-eval/" })).filter(a => a.l && isFinite(a.lat) && isFinite(a.lon) && Math.abs(a.lat) <= 90 && Math.abs(a.lon) <= 180);
+  const L = w.L.slice(0, 20).map(a => ({ l: String(a.l || "").slice(0, 24), id: String(a.id || a.l || "").slice(0, 24), lat: +a.lat, lon: +a.lon, us: !!a.us, cc: /^[A-Z]{2}$/.test(a.cc || "") ? a.cc : "", a: +a.a || 0, b: +a.b || 0, url: /^https:\/\/code450com\.github\.io\//.test(a.url || "") ? String(a.url).slice(0, 300) : "https://code450com.github.io/airport-eval/" })).filter(a => a.l && isFinite(a.lat) && isFinite(a.lon) && Math.abs(a.lat) <= 90 && Math.abs(a.lon) <= 180);
   return L.length ? { L, s } : null; };
 // Tropics (2026-12-16): storms from the airport-eval-layers job (NHC, CPHC, JTWC). Hours inside a storm's 34 kt wind radii count as HANGAR, with the storm named.
 const WLX_TR = { at: 0, j: null };

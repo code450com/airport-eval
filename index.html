@@ -5574,13 +5574,13 @@ function worldWB(q, icao) {
   const an = A.r.map(() => ({ status: "nodata", aip: true }));
   const rows = A.r.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${limSpan(fLW(r[1], r[2]), lenLv(r[1]))}${lenLv(r[1]) === "r" ? `<div class="meta limr">Under your ${fLen(PREF.rwmin)} minimum</div>` : ""}</td><td>${esc(r[3] || "—")}</td><td>${r.lit ? chip("Lighted", "b") : chip("Not listed", "n")}</td></tr>`);
   const fq = A.f.length ? A.f.map(f => chip(`${esc(f[0])} ${esc(f[1])}`, "b")).join(" ") : chip("None listed", "n");
-  out.innerHTML = `<div class="card"><div class="kick">WEIGHT BEARING</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + icao : icao)}</span></div><div class="meta">${esc(A.c)}${A.c ? ", " : ""}${esc(A.s)} · outside the U.S.</div><div id="czapt"></div>
+  out.innerHTML = `<div class="card"><div class="kick">WEIGHT BEARING</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + icao : icao)}</span></div><div class="meta">${esc(A.c)}${A.c ? ", " : ""}${esc(A.s)} · outside the U.S.</div><div data-ta="${esc(A.s)}"></div><div id="czapt"></div>
     ${SB("i", "STRENGTH CODE NEEDED", "Pavement strength isn't in any free worldwide data. Find each runway's PCN or PCR in the country's AIP (AD 2.12) and enter it in the calculator below.")}
     <h3 class="sech">Runways <span class="meta">from OurAirports</span></h3><div class="tw">${tbl(["Runway", "Size", "Surface", "Lights"], rows)}</div>
     <h3 class="sech">Frequencies</h3><div style="margin-top:6px">${fq}</div>
     <div class="diag" style="margin-top:12px"><div id="dgm">${diagram(A, an, null, MTOW).replace(/G500/g, M.name)}</div><div class="cap" id="dcap">Runways from OurAirports. Loading taxiways and ramps…</div></div>
     <div class="cap">Runway and frequency data from <a href="https://ourairports.com/" target="_blank" rel="noopener">OurAirports</a> (public domain, community-maintained). Check the AIP and NOTAMs; not for navigation.</div></div>` + tutorial(q);
-  try { czAptFlag(document.getElementById("czapt"), aptLL(A)); } catch (e) {}
+  try { czAptFlag(document.getElementById("czapt"), aptLL(A)); } catch (e) {} try { taFill(out); } catch (e) {}
   document.getElementById("mGo").addEventListener("click", runManual); out.querySelectorAll(".man input, .man select").forEach(el => el.addEventListener("change", runManual));
   const tok = (run.tok = (run.tok || 0) + 1);
   loadOSM(A, icao).then(osm => { if (tok !== run.tok) return; const el = document.getElementById("dgm"), cp = document.getElementById("dcap"); if (!el) return;
@@ -6849,7 +6849,7 @@ function runCheck(k) {
   if (!lid) { o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p class="meta">Loading…</p></div>`;
     needW().then(() => { if (run.mode !== k) return; const w = wOf(q);
       if (w && WX_KEYS.includes(k)) { const A = worldA(w); o.innerHTML = CHECKS[k](A, w) + (typeof pairHtml === "function" ? pairHtml(k, A, w) : ""); o.querySelectorAll("a").forEach(x => { if (/\/\/(\w+\.)?weather\.gov|wpc\.ncep|spc\.noaa/.test(x.href)) x.remove(); }); (({ low: loadLow, snw: loadSnow, frs: loadFrost, tsm: loadTs, wnd: loadWind, fog: loadFog, spr: loadSpr, fc: loadFc, alm: loadAltm, dna: loadDensAlt, dei: loadDeice, wsh: loadShear, wal: loadAlerts, tfr: loadTfr, pir: loadPirep, calc: loadCalc, tim: loadTime, met: loadMet, taf: loadTaf, ntm: loadNtm, trf: loadTrf, sr: () => {}, ss: () => {} })[k] || (() => {}))(A); return; }
-      if (w) { const A = worldA(w); o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + w : w)}</span></div><div class="meta">${esc(A.c)}${A.c ? ", " : ""}${esc(A.s)} · outside the U.S.</div>${SB("n", "U.S. AIRPORTS ONLY", "This check uses FAA data, which covers U.S. airports. For this airport, check the country's AIP and NOTAMs.")}</div>`; return; }
+      if (w) { const A = worldA(w); o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + w : w)}</span></div><div class="meta">${esc(A.c)}${A.c ? ", " : ""}${esc(A.s)} · outside the U.S.</div><div data-ta="${esc(A.s)}"></div>${SB("n", "U.S. AIRPORTS ONLY", "This check uses FAA data, which covers U.S. airports. For this airport, check the country's AIP and NOTAMs.")}</div>`; try { taFill(o); } catch (e) {} return; }
       o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p>${esc(q)} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more, or airports elsewhere with a 3,000 ft paved runway and a 4-letter ICAO code). The airport's AIP or the Chart Supplement can answer this one.</p></div>`; }).catch(() => { o.innerHTML = `<div class="card"><p>The airport list didn't load. Try again in a moment.</p></div>`; });
     return; }
   if (false) { o.innerHTML = `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><p>${esc(q)} isn't in this list (U.S. airports with a paved runway of 3,000 ft or more). The Chart Supplement, NOTAMs or the airport can answer this one.</p></div>`; return; }
@@ -10906,7 +10906,7 @@ window.mdSur = () => { try { const md = mdMine(), C = mdCodes(), io = RA.IO && R
 // (2-48 h before arrival, 15 people or fewer, AOE in CBSA hours); Mexico: AFAC central approval for every flight since June 2026 (AOPA news, 4 Jun 2026).
 const bdKey = R => R.dep.id + "-" + R.dest.id;
 const bdLs = () => { try { return JSON.parse(localStorage.getItem("bdChk") || "{}") || {}; } catch (e) { return {}; } };
-async function bdCompute(R) { const C = await trTO(czCty(), 8000); if (!R || !R.dist) return null;
+async function bdCompute(R) { const [C, TJ] = await Promise.all([trTO(czCty(), 8000), trTO(taGet(), 6000)]); if (!R || !R.dist) return null;
   const isW = r => r.A ? !!r.A.world : !!((D.apts[r.lid] || {}).world), dc = R.dep.c || (R.dep.A && aptLL(R.dep.A)), ac = R.dest.c || (R.dest.A && aptLL(R.dest.A));
   const depC = isW(R.dep) ? (C && dc && czCtyAt(C, dc)) || "abroad" : CZ_US, destC = isW(R.dest) ? (C && ac && czCtyAt(C, ac)) || "abroad" : CZ_US;
   const ov = []; if (C) { const n = Math.max(30, Math.min(400, Math.round(R.dist / 12))); for (let i = 1; i < n; i++) { const c = czCtyAt(C, rAt(R, i / n)); if (c && c !== depC && c !== destC && c !== CZ_US && !ov.includes(c)) ov.push(c); } }
@@ -10920,20 +10920,54 @@ async function bdCompute(R) { const C = await trTO(czCty(), 8000); if (!R || !R.
   if (destC === "Canada" && eta) L.push({ k: "canpass", due: new Date(+eta - 2 * 36e5), from: new Date(+eta - 48 * 36e5), t: "Call CBSA (CANPASS) 1-888-226-7277", d: `Between 48 and 2 hours before your ${hhmm(eta)} arrival. Telephone reporting is for 15 people or fewer, crew included (more: call the CBSA office at the airport). Land at an airport of entry during CBSA hours: confirm in the Canada Flight Supplement.`, u: "https://cbsa-asfc.gc.ca/prog/canpass/generalavi-eng.html" });
   if (destC === "Mexico") L.push({ k: "afac", t: "Mexico: AFAC authorization for this flight", d: "Since June 2026 every flight needs approval from AFAC's central office (AOPA news report, 4 Jun 2026; confirm in Mexico's AIP). Reports say it can take 2 hours or more.", st: "a" });
   if (!destUS && destC !== "Canada" && destC !== "Mexico") L.push({ k: "land", t: `Landing permit and entry: ${esc(destC === "abroad" ? R.dest.id : destC)}`, d: "Check its AIP GEN 1.2 (aircraft entry, landing permits) and GEN 1.3 (passengers and crew) for lead times.", st: "a" });
-  return { L, ov, depC, destC, t0, eta, depUS, destUS }; }
+  return { L, ov, depC, destC, t0, eta, depUS, destUS, TA: taTrip(R, TJ), TJ }; }
 const bdBad = () => new Set(((RA.CZ || {}).L || []).filter(x => x.lv === "p").map(x => x.z.n));
 function bdRow(B, R) { if (!B) return null; B.bad = bdBad(); const ck = new Set(bdLs()[bdKey(R)] || []), left = B.ov.filter(c => !ck.has("o:" + c) && !B.bad.has(c)).length, e = B.L.find(x => x.k === "eapis"), cp = B.L.find(x => x.k === "canpass");
-  const p = [e && !ck.has("eapis") ? `eAPIS BY ${hhmm(e.due)}` : e ? "eAPIS ✓" : "", cp && !ck.has("canpass") ? `CANPASS BY ${hhmm(cp.due)}` : "", B.ov.length ? (left ? `${left} PERMIT${left > 1 ? "S" : ""} TO CHECK` : "PERMITS ✓") : "", B.L.some(x => x.k === "afac") ? "MEXICO AFAC" : ""].filter(Boolean);
+  const p = [e && !ck.has("eapis") ? `eAPIS BY ${hhmm(e.due)}` : e ? "eAPIS ✓" : "", cp && !ck.has("canpass") ? `CANPASS BY ${hhmm(cp.due)}` : "", B.ov.length ? (left ? `${left} PERMIT${left > 1 ? "S" : ""} TO CHECK` : "PERMITS ✓") : "", B.L.some(x => x.k === "afac") ? "MEXICO AFAC" : "", taPart(B.TA)].filter(Boolean);
   const soon = e && !ck.has("eapis") && +e.due - Date.now() < 3 * 36e5 && +e.due > Date.now() - 36e5;
-  return { lv: soon ? "r" : "a", t: "BORDER · " + (p.length ? p.join(" · ") : "customs") }; }
+  return { lv: soon || (B.TA || []).some(x => x.o.lv >= 4) ? "r" : "a", t: "BORDER · " + (p.length ? p.join(" · ") : "customs") }; }
 function bdDetail(B, R) { B.bad = bdBad(); const ck = new Set(bdLs()[bdKey(R)] || []), box = (k, on) => `<input type="checkbox" class="bdck" data-bdk="${esc(k)}"${on ? " checked" : ""} aria-label="Done">`;
   const dl = B.L.map(x => `<div class="czal">${x.due ? box(x.k, ck.has(x.k)) : ""}<span class="chip ${x.due ? (+x.due < Date.now() ? "r" : "a") : x.st || "n"}">${x.due ? "by " + hhmm(x.due) : x.st === "g" ? "OK" : "CHECK"}</span><div><b>${x.t}</b><div class="meta">${x.d}${x.u ? ` <a href="${x.u}" target="_blank" rel="noopener">Open ›</a>` : ""}</div></div></div>`).join("");
   const ov = B.ov.length ? `<table class="xpt bdtb"><tr><th>Overflying</th><th>Permit</th></tr>${B.ov.map(c => `<tr><td><b>${esc(c)}</b>${B.bad.has(c) ? `<div class="meta">prohibited for U.S. operators: see CONFLICT ZONE</div>` : ""}</td><td>${B.bad.has(c) ? `<span class="chip r">avoid</span>` : `<label class="bdl">${box("o:" + c, ck.has("o:" + c))} have it / not needed</label>`}</td></tr>`).join("")}</table><p class="meta">Whether a state needs an overflight permit, and how far ahead, is in its AIP GEN 1.2; this list doesn't guess. Oceanic airspace over the high seas is left out. Ticks are saved for this trip on this device.</p>` : "";
-  return `<div class="czd bdd"><div class="xpk">BORDER · CUSTOMS · PERMITS</div>${B.t0 ? `<div class="meta">Departs ${hhmm(B.t0)}${B.eta ? `, arrives ${hhmm(B.eta)}` : ""}.</div>` : ""}${dl}${ov}
+  return `<div class="czd bdd"><div class="xpk">BORDER · CUSTOMS · PERMITS</div>${B.t0 ? `<div class="meta">Departs ${hhmm(B.t0)}${B.eta ? `, arrives ${hhmm(B.eta)}` : ""}.</div>` : ""}${dl}${ov}${taHtml(B.TA, B.TJ)}
     ${B.depUS || B.destUS ? `<p class="meta">Crossing a U.S. ADIZ needs an IFR or DVFR flight plan, an operating transponder and two-way radio (14 CFR 99).</p>` : ""}
     <p><a class="dgpb" href="https://eapis.cbp.dhs.gov/" target="_blank" rel="noopener">eAPIS ›</a> <a class="dgpb" href="https://www.cbp.gov/contact/ports" target="_blank" rel="noopener">CBP ports ›</a></p></div>`; }
 function bdWire(d) { const R = RA.R; if (!R) return; d.querySelectorAll("[data-bdk]").forEach(c => c.addEventListener("change", () => { const A = bdLs(), k = bdKey(R), s = new Set(A[k] || []); c.checked ? s.add(c.dataset.bdk) : s.delete(c.dataset.bdk); A[k] = [...s]; try { localStorage.setItem("bdChk", JSON.stringify(A)); } catch (e) {}
   const i = RA.L.findIndex(x => /^BORDER/.test(x.t)); if (i >= 0 && RA.BD) { const r = bdRow(RA.BD, R); RA.L[i].t = r.t; RA.L[i].lv = r.lv; const keep = RA.open; raDraw(); RA.open = keep; } })); }
+
+// ---- U.S. State Department travel advisories (Steven 2026-12-18 "Yes"): the country level (1-4) as a chip on international airports
+// (trip pop-over, airport check headers) and in the BORDER row (each country the trip lands in), linked to the full advisory on
+// travel.state.gov; the helper pushes a Watch List alert when a level changes. Layers advisories.json (hourly, travel.state.gov feed).
+// These are for people on the ground (crew rest, passengers); they aren't airspace rules. Aviation limits stay in CONFLICT ZONE (FAA/EASA).
+const TA = { at: 0, p: null, J: null };
+function taGet() { if (TA.p && Date.now() - TA.at < 60 * 6e4) return TA.p; TA.at = Date.now();
+  TA.p = fetch(`${WXG_URL}/advisories.json`, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(J => { if (J && J.c) TA.J = J; return TA.J; }).catch(() => TA.J); return TA.p; }
+const TA_W = { 1: "Exercise Normal Precautions", 2: "Exercise Increased Caution", 3: "Reconsider Travel", 4: "Do Not Travel" }, TA_URL = "https://travel.state.gov/content/travel/en/traveladvisories/traveladvisories.html";
+const taIso = A => !A ? "" : A.world ? String(A.s || "").toUpperCase() : "US";
+const taOf = (J, iso) => J && J.c && iso && iso !== "US" ? J.c[iso] || null : null;
+const taChip = o => `<a class="tachip ta${o.lv}" href="${esc(o.u || TA_URL)}" target="_blank" rel="noopener" title="U.S. State Department travel advisory: Level ${o.lv}, ${esc(TA_W[o.lv])}">LEVEL ${o.lv}</a>`;
+const taChg = o => o.was && o.was !== o.lv ? `${o.lv > o.was ? "Raised" : "Lowered"} from Level ${o.was}${o.at ? " on " + czDate(o.at) : ""}.` : "";
+// one line: chip, country, level words, change, link
+const taLine = (o, iso) => `${taChip(o)} <span class="taw"><b>${esc(o.n)}</b>: ${esc(TA_W[o.lv])}.${o.via && o.via !== iso ? ` <span class="meta">(covered by that advisory)</span>` : ""}${taChg(o) ? ` <b class="tachg">${taChg(o)}</b>` : ""}</span>`;
+// fill every [data-ta="ISO"] placeholder under root (airport check headers)
+async function taFill(root) { const E = [...(root || document).querySelectorAll("[data-ta]")]; if (!E.length) return; const J = await trTO(taGet(), 8000);
+  E.forEach(el => { const iso = el.dataset.ta, o = taOf(J, iso); el.removeAttribute("data-ta"); if (!o || !el.isConnected) return; el.className = "taln"; el.innerHTML = `<span class="tak">STATE DEPT</span> ${taLine(o, iso)} <a href="${esc(o.u || TA_URL)}" target="_blank" rel="noopener">Read it ›</a>`; }); }
+window.taFill = taFill;
+// trip-entry pop-over (world airport): its own row
+async function taPop(iso, el) { if (!el) return; const J = await trTO(taGet(), 8000), o = taOf(J, iso); if (!o || !el.isConnected) return;
+  el.innerHTML = `<a class="apta" href="${esc(o.u || TA_URL)}" target="_blank" rel="noopener" aria-label="State Department travel advisory for ${esc(o.n)}: Level ${o.lv}, ${esc(TA_W[o.lv])}. Opens travel.state.gov"><span class="tachip ta${o.lv}">LEVEL ${o.lv}</span><span class="tx"><b>Travel advisory · ${esc(o.n)}</b><small>${esc(TA_W[o.lv])}${taChg(o) ? " · " + taChg(o).replace(/\.$/, "") : ""} · U.S. State Dept</small></span><span class="chev">›</span></a>`; el.hidden = false; }
+// BORDER row: the countries this trip lands in (departure if abroad, destination, alternates)
+function taTrip(R, J) { if (!J || !J.c || !R) return []; const out = [], seen = new Set();
+  const isoR = r => { if (!r) return ""; const A = r.A || (window.G5W && G5W.apts[r.id] ? worldA(r.id) : D.apts[r.lid]); return taIso(A); };
+  [["Departure", R.dep], ["Destination", R.dest], ...(R.alts || []).map(a => ["Alternate", a])].forEach(([k, r]) => { const iso = isoR(r), o = taOf(J, iso); if (!o) return;
+    const x = out.find(y => y.iso === iso); if (x) { x.at.push(`${k} ${r.id}`); return; } if (seen.has(iso)) return; seen.add(iso); out.push({ iso, o, at: [`${k} ${r.id}`] }); });
+  return out; }
+const taPart = T => { const hi = (T || []).filter(x => x.o.lv >= 2).sort((a, b) => b.o.lv - a.o.lv); if (!hi.length) return (T || []).length ? "TRAVEL LEVEL 1" : "";
+  return "TRAVEL ADVISORY: " + hi.map(x => `${czUp(x.o.n.replace(/\s*\(.*\)$/, ""))} LEVEL ${x.o.lv}${x.o.was && x.o.was < x.o.lv ? " ↑" : ""}`).join(" · "); };
+function taHtml(T, J) { if (!T || !T.length) return "";
+  return `<div class="tablk"><div class="xpk">U.S. STATE DEPARTMENT TRAVEL ADVISORIES</div>${T.map(x => `<div class="czal">${taChip(x.o)}<div><b>${esc(x.o.n)}</b> <span class="meta">${x.at.map(esc).join(" · ")}</span><div>${x.o.y ? esc(x.o.y) : esc(TA_W[x.o.lv]) + "."}${taChg(x.o) ? ` <b class="tachg">${taChg(x.o)}</b>` : ""}</div><div class="meta">${x.o.via && x.o.via !== x.iso ? "Covered by a wider advisory. " : ""}${x.o.y && /some areas|certain areas|do not travel to/i.test(x.o.y) ? "Read which areas carry a higher level." : x.o.y ? "" : "Parts of a country can carry a higher level than the country as a whole: read the advisory for the area you'll stay in."}${x.o.d ? ` Updated ${czDate(x.o.d)}.` : ""} <a href="${esc(x.o.u || TA_URL)}" target="_blank" rel="noopener">travel.state.gov ›</a></div></div></div>`).join("")}
+    <p class="meta">For crew and passengers on the ground, not airspace: flying limits are in CONFLICT ZONE. Levels: 1 Exercise Normal Precautions, 2 Exercise Increased Caution, 3 Reconsider Travel, 4 Do Not Travel. Read from travel.state.gov${J && J.made ? `, checked ${czDate(J.made)}` : ""}${J && J.stale ? " (the last check didn't load; these may be out of date)" : ""}. <a href="https://step.state.gov/" target="_blank" rel="noopener">Enroll in STEP ›</a></p></div>`; }
+setTimeout(() => { try { taGet(); } catch (e) {} }, 0);
 
 // ---- Fuel outages (Steven 2026-12-16 "Build it"): fuel NOTAMs (AD AP JET A FUEL NOT AVBL, SELF SERVE / MOBILE / SINGLE POINT / FBO / PPR / LTD,
 // DLY and weekday schedules) read into one FUEL flag per airport, checked at your times, with NASR's listed fuel types as the baseline (no Jet A listed).
@@ -14729,7 +14763,7 @@ function rwpNtm(A, Z) { if (A.world) return "";
     if (!ok && cur === x) close(); });
   const open = x => { const l = x.parentElement, o = l.querySelector(":scope>.tpob"), k = o.dataset.ob, lid = lidOf(TR[k] || ""), A = D.apts[lid];
     if (!A) { const wi = (TR[k] || "").trim().toUpperCase(), W = window.G5W && G5W.apts[wi]; if (!W) return; // world airport: header + sourced brief line only
-      menu.innerHTML = `<div class="apmh"><b>${esc(wi)}</b><span>${esc(W.n || "")}</span></div><div class="apbrf" hidden></div>`; popBrW(wi, menu.querySelector(".apbrf"));
+      menu.innerHTML = `<div class="apmh"><b>${esc(wi)}</b><span>${esc(W.n || "")}</span></div><div class="aptaw" hidden></div><div class="apbrf" hidden></div>`; popBrW(wi, menu.querySelector(".apbrf")); taPop(String(W.s || "").toUpperCase(), menu.querySelector(".aptaw"));
       menu.hidden = false; const r = x.getBoundingClientRect(), w = Math.min(400, innerWidth - 16); menu.style.width = w + "px";
       const left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w + 14)); menu.style.left = (left + scrollX) + "px"; menu.style.top = (l.querySelector(":scope>input").getBoundingClientRect().bottom + scrollY + 10) + "px";
       menu.style.setProperty("--ax", (r.left + r.width / 2 - left) + "px"); menu.dataset.k = k;
@@ -16371,7 +16405,7 @@ window.tlOpen = tlOpen;
 // ---- Watch list (Steven picked W1 + D1 cards + D2 chart + 7-day, word "WATCH" button, 2026-12-11) ----
 // localStorage "watch" = { L: [LID...], s: { gust, snow, purge, frost, dei, alerts } }. Planning aid; reuses NWS grid, alerts, and the Frost tile's rule.
 // defaults (Steven 2026-12-11): any snow, wind or gust 35 kt
-const WL_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1, ash: 1, smk: 1, brd: 1, fuel: 1, flow: 1 };
+const WL_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna: 2, gps: 1, ash: 1, smk: 1, brd: 1, fuel: 1, flow: 1, ta: 1 };
 const wlGet = () => { let o = {}; try { o = JSON.parse(localStorage.getItem("watch") || "{}") || {}; } catch (e) {} const s0 = o.s || {}; if (!s0.d2 && +s0.gust === 45 && +s0.snow === 2) { s0.gust = 35; s0.snow = 0; } s0.d2 = 1; o.s = s0;
   return { L: Array.isArray(o.L) ? o.L.filter(l => D.apts[l] || /^[A-Z0-9]{4}$/.test(l) || (wlCityId(l) && wlCities()[l])) : [], s: Object.assign({}, WL_DEF, o.s || {}) }; };
 const wlPut = W => { try { localStorage.setItem("watch", JSON.stringify(W)); } catch (e) {} if (window.PUREADY) puSyncSoon(); };
@@ -16787,6 +16821,7 @@ function wlSetHtml(S) { const st = k => `<span class="wlstp"><button type="butto
     + grp("#c62828", "GPS", row("GPS interference", "Jamming likely near the airport: GPS test NOTAM, or airplanes losing GPS there most days", sw("gps")))
     + grp("#6d5a4b", "ASH, SMOKE &amp; BIRDS", row("Volcanic ash", "Ash forecast over the airport (VAAC advisories)", sw("ash")) + row("Smoke", "Smoke cutting visibility to 3 miles or less", sw("smk")) + row("Birds", "A bird or wildlife NOTAM at the airport", sw("brd")))
     + grp("#b25e00", "FUEL", row("Fuel outages", "Fuel NOTAMs: no Jet A, limited, truck out, self-serve only, PPR (U.S. airports)", sw("fuel")))
+    + grp("#1f5fa8", "TRAVEL ADVISORY", row("Country level changes", "U.S. State Department level (1-4) goes up or down for the country of an airport or trip outside the U.S.", sw("ta")))
     + grp("#a61b1b", "FLOW", row("Ground stops and delay programs", "FAA ground stops and ground delay programs at the airport (EDCTs)", sw("flow")))
     + grp("", "", row("NWS warnings, watches, advisories", "U.S. airports only", sw("alerts")))
     + `<div class="meta wlsft">Planning flags only. Your AFM and maintenance program govern.</div></div>`; }
@@ -19495,10 +19530,11 @@ function puTrips() { const base = "https://code450com.github.io/airport-eval/"; 
 function puGeo(x) { const T = x.T, t1 = T.eta || (T.etd ? T.etd + 3 * 36e5 : 0); if (!T.etd || t1 < Date.now() || T.etd > Date.now() + 4 * 864e5) return undefined;
   const ll = c => { try { const A = wlA((typeof lidOf === "function" && lidOf(c)) || c), q = A && aptLL(A); return q ? [+q[0].toFixed(3), +q[1].toFixed(3)] : null; } catch (e) { return null; } }, d = ll(x.dep), a = ll(x.dest);
   let xi = 0; try { const w = c => wlW((typeof lidOf === "function" && lidOf(c)) || c); xi = w(x.dep) !== w(x.dest) ? 1 : 0; } catch (e) {} // WL1: eAPIS reminder when exactly one end is in the U.S.
-  return d && a ? { d, a, t0: T.etd, t1, fl: +((T.trip && T.trip.fl) || 410) || 410, x: xi } : undefined; }
+  let cc; try { cc = [x.dep, x.dest].map(c => taIso(wlA((typeof lidOf === "function" && lidOf(c)) || c))).filter(i => i && i !== "US"); } catch (e) {} // travel advisory level change push
+  return d && a ? { d, a, t0: T.etd, t1, fl: +((T.trip && T.trip.fl) || 410) || 410, x: xi, cc } : undefined; }
 async function puTripsA() { try { if (tlTripsList().some(x => x.T.etd && wlW((typeof lidOf === "function" && lidOf(x.dest)) || x.dest))) await needW(); } catch (e) {} return puTrips(); }
 async function puWl() { const W = wlGet(), ST = tlStops().filter(s => !W.L.includes(s.l)); if (!W.L.length && !ST.length) return null; if (W.L.some(wlW) || ST.some(s => wlW(s.l))) await needW().catch(() => {});
-  const one = (l, a, b) => { const A = wlA(l), c = A && aptLL(A); return c ? { l: a ? `${l}@${Math.round(a / 6e4)}` : l, id: wlIcao(l), lat: +c[0].toFixed(4), lon: +c[1].toFixed(4), us: !wlW(l), a: a || 0, b: b || 0, url: "https://code450com.github.io/airport-eval/?wl=" + encodeURIComponent(l) } : null; };
+  const one = (l, a, b) => { const A = wlA(l), c = A && aptLL(A); return c ? { l: a ? `${l}@${Math.round(a / 6e4)}` : l, id: wlIcao(l), lat: +c[0].toFixed(4), lon: +c[1].toFixed(4), us: !wlW(l), cc: taIso(A), a: a || 0, b: b || 0, url: "https://code450com.github.io/airport-eval/?wl=" + encodeURIComponent(l) } : null; };
   const L = [...W.L.map(l => one(l)), ...ST.map(s => one(s.l, s.a, s.b))].filter(Boolean);
   return L.length ? { L, s: W.s, ack: wlAckWire() } : null; }
 async function puSub() { const reg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready; return { reg, sub: await reg.pushManager.getSubscription() }; }
@@ -20708,6 +20744,11 @@ body.cfg-open #navb,body.kpon #navb{opacity:0;pointer-events:none}
 .czst i{position:absolute;top:0;bottom:0;display:grid;place-items:center;font-size:0.625rem;font-weight:800;color:#fff;font-style:normal;white-space:nowrap;overflow:hidden}
 .czh{font-size:1.3rem;font-weight:900;line-height:1.2;margin:2px 0 4px}
 .czal{display:flex;gap:10px;align-items:flex-start;border-top:1px solid #e8ecf0;padding:8px 0;font-size:0.875rem}
+.tachip{display:inline-block;flex:none;border-radius:6px;padding:2px 8px;font-weight:800;font-size:0.7812rem;white-space:nowrap;text-decoration:none;min-width:64px;text-align:center}
+.tachip.ta1{background:#e4eefa;color:#1d4f86}.tachip.ta2{background:#fff1c2;color:#7a5600}.tachip.ta3{background:#ffe0c2;color:#9a4300}.tachip.ta4{background:#c62828;color:#fff}
+.tablk{margin-top:10px;border-top:1px solid #e8ecf0;padding-top:8px}.tablk .czal>.tachip{margin-top:1px}.tachg{color:#9a4300}
+.taln{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0 2px;font-size:0.875rem}.taln .tak{font-size:0.6875rem;font-weight:800;letter-spacing:.04em;color:var(--mute)}
+.aptaw{padding:0 4px}.apta{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;text-decoration:none;color:inherit}.apta:hover{background:#f3f6f9}.apta .tx{flex:1;min-width:0;display:flex;flex-direction:column}.apta .tx small{color:var(--mute)}.apta .chev{color:var(--mute)}
 .czal:first-of-type{border-top:0}.czal>.chip{flex:none;min-width:92px;text-align:center}.czal>input{margin-top:3px!important}
 .czdo{margin-top:8px}.czdo ul{margin:4px 0 0;padding-left:18px}
 .mdtb{width:100%;margin-top:6px}.mdtb td:first-child{min-width:120px}.mdtb td .chip{white-space:nowrap}
