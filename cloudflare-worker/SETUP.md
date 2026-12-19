@@ -185,3 +185,20 @@ Drive times from an airport to the destination or the passengers' address use ty
    Name `TOMTOM_KEY`, Value = the key → Deploy.
 
 The Worker asks TomTom only for the 12 shortest drives in each list, and keeps each answer for 1 day.
+
+## Email briefings (/e/...), 2026-12-19
+
+Deploys with worker.js (GitHub Action). Nothing new to bind: it uses the DISPATCH D1 database (tables e_* are made automatically),
+the existing `RESEND_KEY` secret and the existing every-3-minutes cron.
+- Who can be emailed: the signed-in user's own address always. Other people only when the From address (`BRIEF_FROM`, else `SYNC_FROM`)
+  is on a domain verified in Resend. With neither set, mail goes from onboarding@resend.dev, which Resend only delivers to the Resend
+  account owner, so the page offers "your own address only".
+- To allow other people: Resend → Domains → Add domain (for example code7700.com) → add the DNS records Resend lists (in Cloudflare:
+  your domain → DNS → Records → Add record, one per row, proxy OFF) → Verify. Then Cloudflare → Workers & Pages → airport-eval-wx →
+  Settings → Variables and Secrets → Add → Type Text, Name `SYNC_FROM` (or `BRIEF_FROM` for a different sender just for briefings),
+  Value `Airport Eval <brief@code7700.com>` → Deploy.
+- Optional `BRIEF_DAY_MAX` (default 60): the most briefing emails a day. Resend's free plan is 100 a day shared with sign-in codes.
+- `WORKER_URL` (optional): the helper's own address for the Stop / Yes links, if it ever moves from airport-eval-wx.steven-f5b.workers.dev.
+- Kept: email addresses, whether each confirmed, a random stop token each, and per trip its airports, times, last summary. A trip and its
+  list are deleted a day after landing. /e/stop and /e/yes are the only routes that answer without the site's origin (they're links in emails);
+  both show a page with a button, because mail scanners open GET links.

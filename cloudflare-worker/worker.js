@@ -4,6 +4,7 @@
 // for the Airport Eval page, which can't call those sites directly from a browser.
 // Briefing alerts (/push/key, /push/sub, /push/off, /push/ack + the cron): web push to phones; needs a KV namespace bound as PUSH (see the end of SETUP.md).
 // Feature use counts (/use, /popular, /stats): anonymous tile/tool open counts per day in the same D1 database (DISPATCH); /stats needs the secret STATS_KEY.
+// Email briefings (/e/...): scheduled summary emails per trip for signed-in Sync users (same D1 + RESEND_KEY; optional var BRIEF_FROM, BRIEF_DAY_MAX).
 // Sync my devices (/s/...): email sign-in code + trips/airplanes/Watch List synced across devices; same D1 database (DISPATCH), plus secret RESEND_KEY and var SYNC_FROM (see the end of SETUP.md).
 // Dispatch (/d/...): operator roster, invite links, dispatched trips and crew answers; needs a D1 database bound as DISPATCH (see the end of SETUP.md).
 // It only answers the routes below, only to the allowed site, and caches answers for a few minutes.
@@ -404,9 +405,11 @@ function frTafAt(raw, iss, t, dest) { const T = String(raw || "").replace(/^TAF\
   const S = [base, ...act].filter(Boolean), tok = S.flatMap(g => g.x), o = {}, wx = tok.filter(x => /^(\+|-|VC)?(MI|PR|BC|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)*$/.test(x) && /[A-Z]{2}/.test(x) && !/^(NSW|SKC|CLR|NSC|CAVOK)$/.test(x));
   o.ts = wx.some(x => /TS/.test(x)) || tok.some(x => /CB$/.test(x)); o.hra = wx.some(x => /^\+.*RA/.test(x)); o.fz = wx.some(x => /SN|SG|PL|GS|GR|IC|FZ/.test(x));
   o.w30 = tok.some(x => { const m = /^(\d{3}|VRB)(\d{2,3})(G(\d{2,3}))?KT$/.exec(x); return m && Math.max(+m[2], +(m[4] || 0)) > 30; });
-  if (dest) { const ceil = tok.map(x => /^(BKN|OVC|VV)(\d{3})/.exec(x)).filter(Boolean).map(m => +m[2] * 100); let vis = null;
+  { const ceil = tok.map(x => /^(BKN|OVC|VV)(\d{3})/.exec(x)).filter(Boolean).map(m => +m[2] * 100); let vis = null;
     S.forEach(g => g.x.forEach((x, k) => { let v = null, m; if ((m = /^P?(\d+)SM$/.exec(x))) v = +m[1]; else if ((m = /^(\d)\/(\d)SM$/.exec(x))) v = +m[1] / +m[2] + (/^\d$/.test(g.x[k - 1] || "") ? +g.x[k - 1] : 0); else if (/^\d{4}$/.test(x)) v = +x / 1609; if (v != null && (vis == null || v < vis)) vis = v; }));
-    o.low = (ceil.length && Math.min(...ceil) < 500) || (vis != null && vis < 2); }
+    if (dest) o.low = (ceil.length && Math.min(...ceil) < 500) || (vis != null && vis < 2);
+    // details for the email briefings (2026-12-19): lowest ceiling, lowest visibility, strongest wind token, weather words
+    o.ceil = ceil.length ? Math.min(...ceil) : null; o.vis = vis; o.wx = [...new Set(wx)]; let wb = null, wv = -1; tok.forEach(x => { const m = /^(\d{3}|VRB)(\d{2,3})(G(\d{2,3}))?KT$/.exec(x); if (m && Math.max(+m[2], +(m[4] || 0)) > wv) { wv = Math.max(+m[2], +(m[4] || 0)); wb = x; } }); o.wind = wb; o.gust = wb ? +((/G(\d{2,3})KT$/.exec(wb) || [])[1] || 0) : 0; o.spd = wb ? +(/^(?:\d{3}|VRB)(\d{2,3})/.exec(wb)[1]) : 0; }
   return o; }
 async function frCheck(S, now) { const L = (S.trips || []).filter(t => t.fr && t.fr.t1 > now && t.fr.t0 < now + 30 * 36e5); if (!L.length) return []; S.frw = S.frw || {};
   const ids = [...new Set(L.flatMap(t => [t.fr.d, t.fr.i]))].slice(0, 40), r = await fetch(`https://aviationweather.gov/api/data/taf?ids=${ids.join(",")}&format=json`, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)" } });
@@ -1193,6 +1196,205 @@ async function sCron(env) { if (!env.DISPATCH || new Date().getUTCMinutes() >= 5
     DB.prepare("DELETE FROM s_items WHERE del = 1 AND upd < ?").bind(now - 90 * 864e5), DB.prepare("DELETE FROM s_devs WHERE seen < ?").bind(now - 365 * 864e5)]); }
 
 
+// ===== Email briefings (Steven picked "as recommended" from mockups/email-briefings, 2026-12-19) =====
+// A signed-in Sync user turns emails on for a trip on its My Trips page. The page sends the trip (airports, times, the briefing schedule
+// times, the user's time zone) and who gets it; this helper sends at each scheduled briefing time a short summary email (weather at the
+// trip times from the TAFs, runway / ILS NOTAMs from the NOTAM database, fuel NOTAMs, flow programs) with a link that opens the full
+// briefing built fresh by the page. Passengers get the passenger sheet link once, the evening before. From the first email until departure
+// it re-checks every 15 minutes and sends a "what changed" email only when something got worse (at most one an hour, none from 10 PM to
+// 6 AM in the user's time zone unless departure is within 3 hours).
+// Privacy: kept are the addresses, whether each confirmed, a stop token per address, and per trip its airports, times and last summary.
+// Any address other than the signed-in user's own gets one confirm email first and nothing else until it says yes. Every email has
+// Stop this trip / Stop all links and a one-click List-Unsubscribe header. A trip and its list are deleted a day after landing.
+// Email goes through Resend (secret RESEND_KEY). From = var BRIEF_FROM, else SYNC_FROM. Other people can only be emailed once that
+// From address is on a domain verified in Resend (onboarding@resend.dev only reaches the Resend account owner), so other addresses
+// stay off until BRIEF_FROM or SYNC_FROM is set to an address that isn't resend.dev. Daily cap BRIEF_DAY_MAX (default 60, Resend free = 100/day).
+//   POST /e/get  {k}                                    -> {email, others, trips:{key:{on, chg, to:[{addr,kind,st}]}}}
+//   POST /e/set  {k, t:{k,label,dep,dest,alt,alt2,etd,eta,url,pxUrl,pxAt,tz}, slots:[{n,at}], chg, to:[{addr,kind}]} -> same as /e/get
+//   POST /e/off  {k, tk}                                -> turn a trip off (deleted)
+//   POST /e/now  {k, tk}                                -> send the summary to the signed-in user now
+//   GET/POST /e/stop?t=TOKEN[&k=trip][&a=trip|all|every|undo]  (from the email; no site origin needed)
+//   GET/POST /e/yes?t=TOKEN                              (confirm an address)
+const E_SQL = [
+  "CREATE TABLE IF NOT EXISTS e_trips (uid TEXT NOT NULL, k TEXT NOT NULL, j TEXT, slots TEXT, sent TEXT, chg INTEGER, last TEXT, chgAt INTEGER, endAt INTEGER, upd INTEGER, PRIMARY KEY (uid, k)) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS e_trips_end ON e_trips (endAt)",
+  "CREATE TABLE IF NOT EXISTS e_to (uid TEXT NOT NULL, k TEXT NOT NULL, addr TEXT NOT NULL, kind TEXT, off INTEGER DEFAULT 0, PRIMARY KEY (uid, k, addr)) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS e_addr (uid TEXT NOT NULL, addr TEXT NOT NULL, st TEXT, tok TEXT, at INTEGER, ask INTEGER, PRIMARY KEY (uid, addr)) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS e_addr_tok ON e_addr (tok)",
+  "CREATE TABLE IF NOT EXISTS e_stop (addr TEXT PRIMARY KEY, at INTEGER) WITHOUT ROWID",
+];
+let eReady = false;
+async function eInit(env) { if (eReady) return; await sInit(env); await env.DISPATCH.batch(E_SQL.map(s => env.DISPATCH.prepare(s))); eReady = true; }
+const E_SELF = "https://airport-eval-wx.steven-f5b.workers.dev";
+const eBase = env => String(env.WORKER_URL || E_SELF).replace(/\/+$/, "");
+const eFrom = env => env.BRIEF_FROM || env.SYNC_FROM || "Airport Eval <onboarding@resend.dev>";
+const eOthers = env => !!(env.BRIEF_FROM || env.SYNC_FROM) && !/resend\.dev/i.test(eFrom(env));
+const eEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const eKey = s => { s = String(s || ""); return s.length <= 80 && /^[A-Z0-9]{3,5}>[A-Z0-9]{3,5}@[-0-9]+$/.test(s) ? s : ""; };
+const eUrl = s => { s = String(s || ""); return s.length <= 400 && s.startsWith("https://code450com.github.io/airport-eval/") ? s : ""; };
+const eTz = s => { s = String(s || ""); try { new Intl.DateTimeFormat("en-US", { timeZone: s }); return s; } catch (e) { return "UTC"; } };
+const eUS = id => /^K[A-Z0-9]{3}$/.test(id) || /^P[AHGF][A-Z0-9]{2}$/.test(id) || /^[A-Z0-9]{3}$/.test(id);
+const eLocal = (t, tz) => { try { return new Date(t).toLocaleString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }); } catch (e) { return new Date(t).toUTCString(); } };
+const eZ = t => { const d = new Date(t); return String(d.getUTCHours()).padStart(2, "0") + String(d.getUTCMinutes()).padStart(2, "0") + "Z"; };
+const eHour = (t, tz) => { try { return +new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(new Date(t)); } catch (e) { return new Date(t).getUTCHours(); } };
+const eTok = () => dRand(32, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
+const eTrip = t => { if (!t || typeof t !== "object") return null; const k = eKey(t.k), dep = dIcao(t.dep), dest = dIcao(t.dest), etd = +t.etd;
+  if (!k || !dep || !dest || !isFinite(etd) || etd < Date.now() - 864e5 || etd > Date.now() + 60 * 864e5) return null;
+  const eta = isFinite(+t.eta) && +t.eta > etd && +t.eta < etd + 30 * 36e5 ? +t.eta : etd + 3 * 36e5;
+  return { k, label: dStr(t.label, 40) || `${dep} → ${dest}`, dep, dest, alt: dIcao(t.alt), alt2: dIcao(t.alt2), etd, eta, url: eUrl(t.url), pxUrl: eUrl(t.pxUrl), pxAt: isFinite(+t.pxAt) ? +t.pxAt : 0, tz: eTz(t.tz) }; };
+// METAR tokens -> the same details frTafAt gives for a TAF time
+function eObs(raw) { const tok = String(raw || "").replace(/^(METAR|SPECI)\s+/, "").split(/\s+/).filter(x => x && x !== "RMK"); const i = tok.indexOf("RMK"); const T = i < 0 ? tok : tok.slice(0, i), o = {};
+  const ceil = T.map(x => /^(BKN|OVC|VV)(\d{3})/.exec(x)).filter(Boolean).map(m => +m[2] * 100); o.ceil = ceil.length ? Math.min(...ceil) : null; let vis = null;
+  T.forEach((x, k) => { let v = null, m; if ((m = /^M?P?(\d+)SM$/.exec(x))) v = +m[1]; else if ((m = /^M?(\d)\/(\d)SM$/.exec(x))) v = +m[1] / +m[2] + (/^\d$/.test(T[k - 1] || "") ? +T[k - 1] : 0); else if (/^\d{4}$/.test(x) && k > 2) v = +x / 1609; if (v != null && (vis == null || v < vis)) vis = v; }); o.vis = vis;
+  o.wx = T.filter(x => /^(\+|-|VC)?(MI|PR|BC|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)*$/.test(x) && /[A-Z]{2}/.test(x) && !/^(NSW|SKC|CLR|NSC|CAVOK|AUTO|COR)$/.test(x));
+  const w = T.find(x => /^(\d{3}|VRB)(\d{2,3})(G(\d{2,3}))?KT$/.test(x)); o.wind = w || null; o.gust = w ? +((/G(\d{2,3})KT$/.exec(w) || [])[1] || 0) : 0; o.spd = w ? +(/^(?:\d{3}|VRB)(\d{2,3})/.exec(w)[1]) : 0;
+  o.ts = o.wx.some(x => /TS/.test(x)) || T.some(x => /CB$/.test(x)); o.fz = o.wx.some(x => /SN|SG|PL|GS|GR|IC|FZ/.test(x)); return o; }
+const eVis = v => v == null ? "" : v >= 6 ? "6+ SM" : v >= 1 ? `${Math.round(v * 2) / 2} SM` : v >= .5 ? "1/2 SM" : "1/4 SM";
+// one weather line for an airport at a time: level r (red) / a (amber) / g (green) / n (no data)
+function eWxItem(role, id, t, o, src) { const alt = role === "alt", fzr = (o.wx || []).some(x => /FZ(RA|DZ)/.test(x)), sn = (o.wx || []).some(x => /SN|PL|SG/.test(x)), c = o.ceil, v = o.vis, g = Math.max(o.gust || 0, o.spd || 0);
+  let lv = "g"; const why = [];
+  if (alt) { if ((c != null && c < 600) || (v != null && v < 2)) lv = "r"; else if ((c != null && c < 1000) || (v != null && v < 3) || o.ts) lv = "a"; }
+  else { if (o.ts || fzr || (c != null && c < 500) || (v != null && v < 1)) lv = "r"; else if ((c != null && c < 1000) || (v != null && v < 3) || g >= 25 || sn) lv = "a"; }
+  const parts = [o.wind, c != null ? `ceiling ${c.toLocaleString("en-US")} ft` : "no ceiling", eVis(v) && `vis ${eVis(v)}`, (o.wx || []).join(" ")].filter(Boolean);
+  if (alt && lv === "r") why.push("below standard alternate weather (600-2 / 800-2)");
+  return { k: `${role}:${id}:wx`, lv, ap: id, role, t, txt: `${parts.join(" · ")}${why.length ? " · " + why.join(", ") : ""}`, src }; }
+async function eSum(env, J) {
+  const P = [["dep", J.dep, J.etd], ["dest", J.dest, J.eta], J.alt && ["alt", J.alt, J.eta], J.alt2 && ["alt", J.alt2, J.eta]].filter(Boolean), ids = [...new Set(P.map(p => p[1]))], now = Date.now(), H = { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)" } }, items = [];
+  const [tr, mr] = await Promise.all([fetch(`${env.AWC_URL || "https://aviationweather.gov"}/api/data/taf?ids=${ids.join(",")}&format=json`, H).then(r => r.ok ? r.json() : []).catch(() => []), fetch(`${env.AWC_URL || "https://aviationweather.gov"}/api/data/metar?ids=${ids.join(",")}&format=json`, H).then(r => r.ok ? r.json() : []).catch(() => [])]);
+  const TAF = {}, MET = {}; (Array.isArray(tr) ? tr : []).forEach(x => { const id = x.icaoId || x.stationId; if (id && !TAF[id]) TAF[id] = x; }); (Array.isArray(mr) ? mr : []).forEach(x => { const id = x.icaoId || x.stationId; if (id && !MET[id]) MET[id] = x; });
+  for (const [role, id, t] of P) { const ta = TAF[id], o = ta ? frTafAt(ta.rawTAF, ta.issueTime, t, role === "dest") : null;
+    if (o) items.push(eWxItem(role, id, t, o, "TAF"));
+    else if (MET[id] && t < now + 2 * 36e5) items.push(eWxItem(role, id, t, eObs(MET[id].rawOb), "METAR now"));
+    else items.push({ k: `${role}:${id}:wx`, lv: "n", ap: id, role, t, txt: ta ? `the TAF doesn't reach ${eZ(t)} yet` : MET[id] ? `no TAF; latest METAR ${MET[id].rawOb}` : "no TAF or METAR found" }); }
+  // NOTAMs at the trip times (U.S. airports, from the helper's own NOTAM copy): runway closures, ILS / localizer / glideslope out
+  const us = ids.filter(eUS);
+  if (env.DB && us.length) { try { const q = us.flatMap(id => id.length === 4 && id[0] === "K" ? [id, id.slice(1)] : id.length === 3 ? [id, "K" + id] : [id]), iso = new Date(now).toISOString();
+      const R = (await env.DB.prepare(`SELECT id, ap, j FROM notams WHERE ap IN (${q.map(() => "?").join(",")}) AND (eff_end = '' OR eff_end > ?) AND (cxl = '' OR cxl > ?) LIMIT 1500`).bind(...q, iso, iso).all()).results || [];
+      for (const r of R) { let n; try { n = JSON.parse(r.j).notam; } catch (e) { continue; } const tx = String(n.text || "").toUpperCase().replace(/\s+/g, " "), ap4 = r.ap.length === 3 ? "K" + r.ap : r.ap;
+        const p = P.find(x => x[1] === ap4 || x[1] === r.ap); if (!p) continue; const t = p[2], a = Date.parse(n.effectiveStart) || 0, b = /PERM/i.test(n.effectiveEnd || "") ? 9e15 : Date.parse(n.effectiveEnd) || 9e15;
+        if (b < t - 36e5 || a > t + 36e5) continue;
+        let lv = null; if (/^RWY\b/.test(tx) && /\bCLSD\b/.test(tx) && !/\bTWY\b.*\bCLSD\b/.test(tx.replace(/^RWY [^ ]+ /, ""))) lv = /EXC|TAX/.test(tx) ? "a" : "r";
+        else if (/\b(ILS|LOC|GS|GP|GLIDESLOPE|LOCALIZER)\b/.test(tx) && /\b(U\/S|OTS|UNUSABLE|OUT OF SERVICE|DECOMMISSIONED)\b/.test(tx) && !/\bMKR|\bOM\b|\bMM\b|\bIM\b/.test(tx)) lv = "a";
+        if (!lv) continue; items.push({ k: `${p[0]}:${p[1]}:n:${r.id}`, lv, ap: p[1], role: p[0], t, txt: `NOTAM ${tx.slice(0, 140)}${tx.length > 140 ? "…" : ""}` }); } } catch (e) {} }
+  // fuel NOTAMs and flow programs (same helpers as the Watch List alerts)
+  try { const F = await wlxFuel(env, ids.map(id => ({ id, us: eUS(id) }))); if (F) P.forEach(([role, id, t]) => { const w = wlxFuK(F, id, t); if (w) items.push({ k: `${role}:${id}:fuel`, lv: "a", ap: id, role, t, txt: `FUEL ${w}` }); }); } catch (e) {}
+  try { const FL = await wlxFlow(); if (FL) P.filter(p => p[0] !== "alt").forEach(([role, id, t]) => { const o = FL[id.replace(/^K(?=[A-Z0-9]{3}$)/, "")]; if (o && t + 36e5 > o.t0 && t - 36e5 < o.t1) items.push({ k: `${role}:${id}:flow`, lv: /ground stop/.test(o.why) ? "r" : "a", ap: id, role, t, txt: o.why.charAt(0).toUpperCase() + o.why.slice(1) }); }); } catch (e) {}
+  const rk = { r: 0, a: 1, n: 2, g: 3 }, ro = { dep: 0, dest: 1, alt: 2 }; items.sort((x, y) => rk[x.lv] - rk[y.lv] || ro[x.role] - ro[y.role]);
+  return { at: now, items, nonUS: ids.filter(id => !eUS(id)) }; }
+// what got worse since the last summary: new red/amber items, or amber -> red
+function eWorse(prev, cur) { const P = {}; ((prev && prev.items) || []).forEach(i => P[i.k] = i); const out = [];
+  (cur.items || []).forEach(i => { const q = P[i.k], p = q && q.lv; if ((i.lv === "r" && p !== "r") || (i.lv === "a" && (p == null || p === "g" || p === "n"))) out.push(q && q.lv !== "n" && i.k.endsWith(":wx") ? { ...i, txt: `${i.txt} (was ${q.txt})` } : i); }); return out; }
+const E_ROLE = { dep: "Departure", dest: "Destination", alt: "Alternate" }, E_DOT = { r: "#c62828", a: "#e07b00", g: "#2e7d32", n: "#8a96a3" };
+function eRows(L) { return L.map(i => `<tr><td style="padding:6px 8px 6px 0;vertical-align:top;white-space:nowrap"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${E_DOT[i.lv]};margin-right:6px"></span><b>${eEsc(i.ap)}</b></td><td style="padding:6px 0;vertical-align:top">${eEsc(E_ROLE[i.role] || "")} at ${eZ(i.t)}: ${eEsc(i.txt)}</td></tr>`).join(""); }
+function eMail(J, kind, S, o) { // kind: brief | change | pax ; o: {slot, worse, stopTrip, stopAll}
+  const N = (S && S.items || []).filter(i => i.lv === "r" || i.lv === "a").length, when = `${eLocal(J.etd, J.tz)} (${eZ(J.etd)})`;
+  let subj, head, body, btn, url;
+  if (kind === "pax") { subj = `Your flight ${J.label.replace(" → ", " to ")}: trip sheet`; head = `Your flight, ${when}`; body = `<p>Here is your trip sheet: times, the time change, the weather at both ends and what the ride should be like. It builds with the latest forecast when you open it.</p>`; btn = "Open your trip sheet"; url = J.pxUrl || J.url; }
+  else if (kind === "change") { const W = o.worse || []; subj = `${J.label}: ${W.length === 1 ? (W[0].k.endsWith(":wx") ? `${W[0].ap} forecast got worse` : `new ${W[0].ap} item`) : `${W.length} things got worse`}`; head = `What changed since the last email`;
+    body = `<table style="border-collapse:collapse;width:100%">${eRows(W)}</table><p style="color:#5b6876;font-size:14px">Departs ${eEsc(when)}.</p>`; btn = "Open the full briefing"; url = J.url; }
+  else { subj = `${J.label}: ${N ? `${N} thing${N === 1 ? "" : "s"} need${N === 1 ? "s" : ""} you` : "nothing flagged"}`; head = `${eEsc(o.slot || "Briefing")} · departs ${eEsc(when)}`;
+    body = `<table style="border-collapse:collapse;width:100%">${eRows(S.items)}</table>${S.nonUS && S.nonUS.length ? `<p style="color:#5b6876;font-size:13px">NOTAMs and flow programs are checked for U.S. airports only (not ${eEsc(S.nonUS.join(", "))}).</p>` : ""}`; btn = "Open the full briefing"; url = J.url; }
+  const asof = S ? `Summary as of ${eZ(S.at)} from the TAFs, NOTAMs and FAA flow programs. The full briefing builds fresh when opened and has the final word with official sources.` : "";
+  const html = `<div style="font:16px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#1d2a36;max-width:560px"><div style="background:#14324f;color:#fff;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:700">${eEsc(J.label)}</div>
+<div style="border:1px solid #d6dee6;border-top:0;border-radius:0 0 10px 10px;padding:14px 16px"><p style="margin:0 0 8px;font-weight:700">${head}</p>${body}
+${url ? `<p style="margin:16px 0"><a href="${eEsc(url)}" style="display:inline-block;background:#14324f;color:#fff;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:10px">${btn}</a></p>` : ""}
+${asof ? `<p style="color:#5b6876;font-size:13px">${asof}</p>` : ""}</div>
+<p style="color:#5b6876;font-size:13px;margin-top:12px"><a href="${eEsc(o.stopTrip)}" style="color:#1f5fa8">Stop emails for this trip</a> · <a href="${eEsc(o.stopAll)}" style="color:#1f5fa8">Stop all</a><br>Sent by Airport Eval because emails were turned on for this trip.</p></div>`;
+  const text = `${J.label}\n${kind === "pax" ? head : kind === "change" ? head : (o.slot || "Briefing") + ", departs " + when}\n\n${kind === "pax" ? "Your trip sheet builds with the latest forecast when you open it." : ((kind === "change" ? o.worse : S.items) || []).map(i => `${i.lv === "r" ? "RED " : i.lv === "a" ? "AMBER " : ""}${i.ap} ${E_ROLE[i.role] || ""} at ${eZ(i.t)}: ${i.txt}`).join("\n")}\n\n${btn}: ${url}\n\n${asof}\n\nStop emails for this trip: ${o.stopTrip}\nStop all: ${o.stopAll}`;
+  return { subj, html, text }; }
+async function eSend(env, to, m, unsub) {
+  const r = await fetch(env.RESEND_URL || "https://api.resend.com/emails", { method: "POST", headers: { "Authorization": "Bearer " + env.RESEND_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: eFrom(env), to: [to], subject: m.subj, html: m.html, text: m.text, headers: unsub ? { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined }) });
+  if (!r.ok) { let t = ""; try { t = (await r.text()).slice(0, 200); } catch (e) {} throw new Error("mail " + r.status + " " + t); } }
+async function eDayOk(env) { return sRate(env.DISPATCH, "eday", Math.max(1, +env.BRIEF_DAY_MAX || 60), 864e5); }
+// the people a trip goes to right now: confirmed, not stopped for this trip, not on the stop-all list
+async function eTo(env, uid, k) { return (await env.DISPATCH.prepare("SELECT t.addr, t.kind, a.tok FROM e_to t JOIN e_addr a ON a.uid = t.uid AND a.addr = t.addr LEFT JOIN e_stop s ON s.addr = t.addr WHERE t.uid = ? AND t.k = ? AND t.off = 0 AND a.st = 'ok' AND s.addr IS NULL").bind(uid, k).all()).results || []; }
+const eStopUrls = (env, tok, k) => ({ stopTrip: `${eBase(env)}/e/stop?t=${tok}&k=${encodeURIComponent(k)}`, stopAll: `${eBase(env)}/e/stop?t=${tok}`, one: `${eBase(env)}/e/stop?t=${tok}&a=all` });
+async function eState(env, me) { const DB = env.DISPATCH, now = Date.now();
+  const T = (await DB.prepare("SELECT k, chg, sent, endAt FROM e_trips WHERE uid = ? AND endAt > ?").bind(me.uid, now).all()).results || [];
+  const R = (await DB.prepare("SELECT t.k, t.addr, t.kind, t.off, a.st, s.addr AS stp FROM e_to t LEFT JOIN e_addr a ON a.uid = t.uid AND a.addr = t.addr LEFT JOIN e_stop s ON s.addr = t.addr WHERE t.uid = ?").bind(me.uid).all()).results || [];
+  const trips = {}; T.forEach(t => trips[t.k] = { on: true, chg: !!t.chg, sent: Object.keys(dJ(t.sent, {})).length, to: [] });
+  R.forEach(r => { if (trips[r.k]) trips[r.k].to.push({ addr: r.addr, kind: r.kind, st: r.stp ? "stopall" : r.st === "stop" ? "stop" : r.off ? "stopped" : r.st || "wait" }); });
+  Object.values(trips).forEach(t => t.to.sort((a, b) => (b.addr === me.email) - (a.addr === me.email)));
+  const mine = await DB.prepare("SELECT a.st, s.addr AS stp FROM e_addr a LEFT JOIN e_stop s ON s.addr = a.addr WHERE a.uid = ? AND a.addr = ?").bind(me.uid, me.email).first();
+  return { email: me.email, others: eOthers(env), meStop: !!(mine && (mine.st === "stop" || mine.stp)), trips }; }
+async function eRoute(path, request, env) {
+  if (!env.DISPATCH) return { notConfigured: true }; if (!env.RESEND_KEY) return { notConfigured: true, why: "no email key" };
+  if (request.method !== "POST") return { err: "POST only" };
+  let j; try { j = JSON.parse((await request.text()).slice(0, 1e5)); } catch (e) { return { err: "Bad request" }; }
+  await eInit(env); const DB = env.DISPATCH, now = Date.now(), me = await sMe(env, j.k); if (!me) return { err: "signed out", out: true };
+  // the signed-in user's own address is confirmed by the sign-in; turning a trip on again ("again") undoes their own Stop all
+  await DB.prepare(`INSERT INTO e_addr (uid, addr, st, tok, at) VALUES (?, ?, 'ok', ?, ?) ON CONFLICT (uid, addr) DO ${j.again ? "UPDATE SET st = 'ok'" : "NOTHING"}`).bind(me.uid, me.email, eTok(), now).run();
+  if (j.again) await DB.prepare("DELETE FROM e_stop WHERE addr = ?").bind(me.email).run();
+  if (path === "/e/get") return await eState(env, me);
+  if (path === "/e/off") { const k = eKey(j.tk); if (!k) return { err: "Bad trip" }; await DB.batch([DB.prepare("DELETE FROM e_trips WHERE uid = ? AND k = ?").bind(me.uid, k), DB.prepare("DELETE FROM e_to WHERE uid = ? AND k = ?").bind(me.uid, k)]); return await eState(env, me); }
+  if (path === "/e/set") { const J = eTrip(j.t); if (!J) return { err: "This trip needs a departure time in the next 60 days." };
+    const slots = (Array.isArray(j.slots) ? j.slots : []).slice(0, 8).map(s => ({ n: dStr(s && s.n, 30) || "Briefing", at: +(s && s.at) })).filter(s => isFinite(s.at) && s.at <= J.etd + 6e4);
+    const to = (Array.isArray(j.to) ? j.to : []).slice(0, 12).map(x => ({ addr: sEmail(x && x.addr), kind: x && x.kind === "pax" ? "pax" : "crew" })).filter(x => x.addr);
+    if (!to.some(x => x.addr === me.email) && j.me !== false) to.unshift({ addr: me.email, kind: "crew" });
+    if (!eOthers(env) && to.some(x => x.addr !== me.email)) return { err: "Only your own address works until the sending domain is set up.", ...(await eState(env, me)) };
+    const old = await DB.prepare("SELECT sent FROM e_trips WHERE uid = ? AND k = ?").bind(me.uid, J.k).first();
+    await DB.prepare("INSERT INTO e_trips (uid, k, j, slots, sent, chg, last, chgAt, endAt, upd) VALUES (?, ?, ?, ?, ?, ?, NULL, 0, ?, ?) ON CONFLICT (uid, k) DO UPDATE SET j = excluded.j, slots = excluded.slots, chg = excluded.chg, endAt = excluded.endAt, upd = excluded.upd")
+      .bind(me.uid, J.k, JSON.stringify(J), JSON.stringify(slots), old ? old.sent : "{}", j.chg === false ? 0 : 1, J.eta + 864e5, now).run();
+    const have = (await DB.prepare("SELECT addr, off FROM e_to WHERE uid = ? AND k = ?").bind(me.uid, J.k).all()).results || [], keep = new Set(to.map(x => x.addr)), st = [];
+    have.filter(h => !keep.has(h.addr)).forEach(h => st.push(DB.prepare("DELETE FROM e_to WHERE uid = ? AND k = ? AND addr = ?").bind(me.uid, J.k, h.addr)));
+    to.forEach(x => st.push(DB.prepare("INSERT INTO e_to (uid, k, addr, kind, off) VALUES (?, ?, ?, ?, 0) ON CONFLICT (uid, k, addr) DO UPDATE SET kind = excluded.kind").bind(me.uid, J.k, x.addr, x.kind)));
+    if (st.length) await DB.batch(st);
+    // new addresses: one confirm email each (at most 10 a day per user), nothing else until they say yes
+    for (const x of to) { if (x.addr === me.email) continue; const a = await DB.prepare("SELECT st, ask FROM e_addr WHERE uid = ? AND addr = ?").bind(me.uid, x.addr).first();
+      if (a && (a.st === "ok" || (a.st === "wait" && now - (a.ask || 0) < 864e5))) continue; if (await DB.prepare("SELECT addr FROM e_stop WHERE addr = ?").bind(x.addr).first()) continue;
+      if (!(await sRate(DB, "econf:" + me.uid, 10, 864e5)) || !(await eDayOk(env))) break;
+      const tok = eTok(); await DB.prepare("INSERT INTO e_addr (uid, addr, st, tok, at, ask) VALUES (?, ?, 'wait', ?, ?, ?) ON CONFLICT (uid, addr) DO UPDATE SET st = 'wait', tok = excluded.tok, ask = excluded.ask").bind(me.uid, x.addr, tok, now, now).run();
+      const yes = `${eBase(env)}/e/yes?t=${tok}`, no = `${eBase(env)}/e/stop?t=${tok}`;
+      try { await eSend(env, x.addr, { subj: `${me.email} wants to send you flight briefings`,
+        html: `<div style="font:16px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#1d2a36;max-width:520px"><p><b>${eEsc(me.email)}</b> wants to send you ${x.kind === "pax" ? "the passenger trip sheet" : "flight briefing emails"} from Airport Eval, starting with <b>${eEsc(J.label)}</b> on ${eEsc(eLocal(J.etd, J.tz))}.</p><p><b>Nothing is sent until you say yes.</b></p><p style="margin:18px 0"><a href="${yes}" style="display:inline-block;background:#14324f;color:#fff;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:10px">Yes, send them</a></p><p style="color:#5b6876;font-size:14px">Not for you? Ignore this email and you won't hear from us. Or <a href="${no}" style="color:#1f5fa8">never email me from Airport Eval</a>.</p></div>`,
+        text: `${me.email} wants to send you ${x.kind === "pax" ? "the passenger trip sheet" : "flight briefing emails"} from Airport Eval, starting with ${J.label} on ${eLocal(J.etd, J.tz)}.\n\nNothing is sent until you say yes: ${yes}\n\nNot for you? Ignore this email. Never email me: ${no}` }); } catch (e) { return { err: "The confirm email to " + x.addr + " couldn't be sent.", why: String(e.message || e), ...(await eState(env, me)) }; } }
+    return await eState(env, me); }
+  if (path === "/e/now") { const k = eKey(j.tk), r = k && await DB.prepare("SELECT j FROM e_trips WHERE uid = ? AND k = ?").bind(me.uid, k).first(); if (!r) return { err: "Turn emails on for this trip first." };
+    if (!(await sRate(DB, "enow:" + me.uid, 6, 36e5))) return { err: "That's a lot of test emails this hour. Try again later." }; if (!(await eDayOk(env))) return { err: "Today's email limit is used up." };
+    const J = dJ(r.j, null), S = await eSum(env, J), a = await DB.prepare("SELECT tok FROM e_addr WHERE uid = ? AND addr = ?").bind(me.uid, me.email).first(), U = eStopUrls(env, a.tok, k);
+    try { await eSend(env, me.email, eMail(J, "brief", S, { slot: "Sent now", ...U }), U.one); } catch (e) { return { err: "The email couldn't be sent. Try again in a minute.", why: String(e.message || e) }; }
+    return { ok: true, n: S.items.filter(i => i.lv === "r" || i.lv === "a").length, to: me.email }; }
+  return { err: "not found" }; }
+// the links in the emails: a small page with a button (mail scanners open GET links, so only a POST changes anything)
+function ePage(title, msg, form) { return new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${eEsc(title)}</title><meta name="robots" content="noindex"></head>
+<body style="margin:0;background:#eef2f6;font:17px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#1d2a36"><div style="max-width:480px;margin:40px auto;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #d6dee6"><div style="background:#14324f;color:#fff;padding:14px 18px;font-weight:700">Airport Eval</div><div style="padding:18px">
+<h1 style="font-size:22px;margin:0 0 8px">${eEsc(title)}</h1><p>${msg}</p>${form || ""}</div></div></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } }); }
+const eBtn = (url, label, ghost) => `<form method="post" action="${eEsc(url)}" style="margin:10px 0"><button type="submit" style="width:100%;min-height:46px;border-radius:10px;border:${ghost ? "1.5px solid #c3cbd3" : "0"};background:${ghost ? "#fff" : "#14324f"};color:${ghost ? "#14324f" : "#fff"};font:inherit;font-weight:700;cursor:pointer">${eEsc(label)}</button></form>`;
+async function ePublic(u, request, env) {
+  if (!env.DISPATCH) return new Response("Not set up", { status: 404 }); await eInit(env); const DB = env.DISPATCH, now = Date.now(), tok = String(u.searchParams.get("t") || "");
+  const a = /^[A-Za-z0-9]{32}$/.test(tok) ? await DB.prepare("SELECT uid, addr, st FROM e_addr WHERE tok = ?").bind(tok).first() : null; if (!a) return ePage("Link not found", "This link has expired or was replaced by a newer email.");
+  const k = eKey(u.searchParams.get("k")), act = String(u.searchParams.get("a") || ""), here = p => `${eBase(env)}${p}?t=${tok}${k ? "&k=" + encodeURIComponent(k) : ""}`, post = request.method === "POST";
+  const tr = k ? await DB.prepare("SELECT j FROM e_trips WHERE uid = ? AND k = ?").bind(a.uid, k).first() : null, lbl = tr ? (dJ(tr.j, {}).label || k) : "";
+  if (u.pathname === "/e/yes") { if (!post) return ePage("Get flight briefings?", `Emails for <b>${eEsc(a.addr)}</b>. You can stop them any time from any email.`, eBtn(here("/e/yes"), "Yes, send them"));
+    await DB.prepare("UPDATE e_addr SET st = 'ok' WHERE tok = ?").bind(tok).run(); await DB.prepare("DELETE FROM e_stop WHERE addr = ?").bind(a.addr).run();
+    return ePage("You're set", `Briefings will come to <b>${eEsc(a.addr)}</b> at the times the sender picked. Every email has a Stop link.`); }
+  // /e/stop
+  if (!post) return ePage("Stop emails?", `For <b>${eEsc(a.addr)}</b>.`, (k && lbl ? eBtn(here("/e/stop") + "&a=trip", `Stop emails for ${lbl}`) : "") + eBtn(`${eBase(env)}/e/stop?t=${tok}&a=all`, "Stop all from this sender", !!k) + eBtn(`${eBase(env)}/e/stop?t=${tok}&a=every`, "Stop all Airport Eval emails", true));
+  if (act === "trip" && k) { await DB.prepare("UPDATE e_to SET off = 1 WHERE uid = ? AND k = ? AND addr = ?").bind(a.uid, k, a.addr).run(); return ePage("Stopped for this trip", `No more emails for <b>${eEsc(lbl || k)}</b>.`, eBtn(here("/e/stop") + "&a=undo", "Undo", true) + eBtn(`${eBase(env)}/e/stop?t=${tok}&a=all`, "Stop all from this sender too", true)); }
+  if (act === "every") { await DB.batch([DB.prepare("INSERT INTO e_stop (addr, at) VALUES (?, ?) ON CONFLICT (addr) DO UPDATE SET at = excluded.at").bind(a.addr, now), DB.prepare("UPDATE e_addr SET st = 'stop' WHERE tok = ?").bind(tok)]); return ePage("All stopped", `Airport Eval won't email <b>${eEsc(a.addr)}</b> again, from anyone. A new confirm request can't reach you either.`, eBtn(`${eBase(env)}/e/stop?t=${tok}&a=undo`, "Undo", true)); }
+  if (act === "undo") { if (k) await DB.prepare("UPDATE e_to SET off = 0 WHERE uid = ? AND k = ? AND addr = ?").bind(a.uid, k, a.addr).run(); else { await DB.prepare("UPDATE e_addr SET st = 'ok' WHERE tok = ?").bind(tok).run(); await DB.prepare("DELETE FROM e_stop WHERE addr = ?").bind(a.addr).run(); } return ePage("Back on", "Emails will come again as before."); }
+  // "all" (also the one-click List-Unsubscribe POST from mail apps): everything from this sender
+  await DB.prepare("UPDATE e_addr SET st = 'stop' WHERE tok = ?").bind(tok).run(); return ePage("Stopped", `No more Airport Eval emails to <b>${eEsc(a.addr)}</b> from this sender.`, eBtn(`${eBase(env)}/e/stop?t=${tok}&a=undo`, "Undo", true)); }
+// cron (every 3 minutes): scheduled emails that came due, change checks every 15 minutes until departure, tidy a day after landing
+async function eCron(env) { if (!env.DISPATCH || !env.RESEND_KEY) return; await eInit(env); const DB = env.DISPATCH, now = Date.now();
+  await DB.batch([DB.prepare("DELETE FROM e_to WHERE (uid, k) IN (SELECT uid, k FROM e_trips WHERE endAt < ?)").bind(now), DB.prepare("DELETE FROM e_trips WHERE endAt < ?").bind(now)]);
+  const R = (await DB.prepare("SELECT * FROM e_trips WHERE endAt > ?").bind(now).all()).results || []; let sums = 2, mails = 12; // per run: Workers free plan allows 50 outside calls per cron run, shared with the NOTAM pull and alerts
+  for (const r of R) { if (sums < 1 || mails < 1) break; const J = dJ(r.j, null); if (!J) continue; const slots = dJ(r.slots, []), sent = dJ(r.sent, {});
+    const due = slots.filter(s => !sent[s.n] && s.at <= now && s.at > now - 30 * 6e4), last = due[due.length - 1];
+    slots.filter(s => !sent[s.n] && s.at <= now - 30 * 6e4).forEach(s => sent[s.n] = -1); // missed (helper down): skip, don't send late
+    const pxDue = J.pxUrl && J.pxAt && !sent.__px && J.pxAt <= now && J.etd > now;
+    const firstSent = Object.values(sent).some(v => v > 0), chgDue = r.chg && firstSent && now < J.etd && now - (r.chgAt || 0) >= 15 * 6e4 && !last;
+    if (!last && !pxDue && !chgDue) { if (JSON.stringify(sent) !== r.sent) await DB.prepare("UPDATE e_trips SET sent = ? WHERE uid = ? AND k = ?").bind(JSON.stringify(sent), r.uid, r.k).run(); continue; }
+    const TO = await eTo(env, r.uid, r.k); let S = null, chgAt = r.chgAt || 0, lastJ = r.last;
+    if (last || chgDue) { sums--; S = await eSum(env, J); }
+    if (last) { due.forEach(s => sent[s.n] = now); for (const p of TO.filter(x => x.kind !== "pax")) { if (mails < 1 || !(await eDayOk(env))) break; mails--; const U = eStopUrls(env, p.tok, r.k); try { await eSend(env, p.addr, eMail(J, "brief", S, { slot: last.n + " briefing", ...U }), U.one); } catch (e) {} } lastJ = JSON.stringify(S); }
+    else if (chgDue) { chgAt = now; const prev = dJ(r.last, null), W = prev ? eWorse(prev, S) : [], h = eHour(now, J.tz), quiet = (h >= 22 || h < 6) && J.etd - now > 3 * 36e5;
+      if (W.length && !quiet && now - (sent.__chg || 0) >= 55 * 6e4) { sent.__chg = now; for (const p of TO.filter(x => x.kind !== "pax")) { if (mails < 1 || !(await eDayOk(env))) break; mails--; const U = eStopUrls(env, p.tok, r.k); try { await eSend(env, p.addr, eMail(J, "change", S, { worse: W, ...U }), U.one); } catch (e) {} } }
+      if (!W.length || !quiet) lastJ = JSON.stringify(S); } // during quiet hours keep the old summary so the change still goes out at 6 AM
+    if (pxDue) { sent.__px = now; for (const p of TO.filter(x => x.kind === "pax")) { if (mails < 1 || !(await eDayOk(env))) break; mails--; const U = eStopUrls(env, p.tok, r.k); try { await eSend(env, p.addr, eMail(J, "pax", null, U), U.one); } catch (e) {} } }
+    await DB.prepare("UPDATE e_trips SET sent = ?, last = ?, chgAt = ? WHERE uid = ? AND k = ?").bind(JSON.stringify(sent), lastJ, chgAt, r.uid, r.k).run(); } }
+
 // ============================== Flow programs (Steven picked the flow control helper "as recommended", 2026-12-16) ==============================
 // /flow -> one answer for the page: FAA NAS Status airport events (ground stops, delay programs with the FAA's delay-by-arrival-time table,
 // delays, closures, arrival rates), en route events (AFPs, CTOPs), the Operations Plan (planned and possible programs) and the current
@@ -1251,6 +1453,7 @@ export default {
     if (env.PUSH) ctx.waitUntil(pushCron(env).catch(() => {}));
     if (env.DISPATCH) ctx.waitUntil(dCron(env).catch(() => {}));
     if (env.DISPATCH) ctx.waitUntil(sCron(env).catch(() => {}));
+    if (env.DISPATCH && env.RESEND_KEY) ctx.waitUntil(eCron(env).catch(() => {})); // email briefings
     if (env.DISPATCH && new Date().getUTCMinutes() % 15 < 3) ctx.waitUntil(flowLog(env).catch(() => {})); // flow program history, every 15 min (cron runs every 3)
     if (!env.DB || !env.FAA_CLIENT_ID || !env.FAA_CLIENT_SECRET) return;
     try { await nmsDelta(env); }
@@ -1267,11 +1470,14 @@ export default {
       "Vary": "Origin",
     };
     if (request.method === "OPTIONS") return new Response(null, { status: allow ? 204 : 403, headers: cors });
+    { const p = new URL(request.url).pathname; if ((p === "/e/stop" || p === "/e/yes") && (request.method === "GET" || request.method === "POST")) { try { return await ePublic(new URL(request.url), request, env); } catch (e) { return new Response("The helper had a problem. Try the link again in a minute.", { status: 500 }); } } } // links in the briefing emails (opened from a mail app, no site origin)
     if (!allow) return new Response("Not allowed from this site", { status: 403, headers: cors });
     const u = new URL(request.url);
     if (u.pathname.startsWith("/d/")) { let b; try { b = await dRoute(u.pathname, request, env); } catch (e) { b = { err: String(e.message || e) }; }
       return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
     if (u.pathname.startsWith("/s/")) { let b; try { b = await sRoute(u.pathname, request, env); } catch (e) { b = { err: "The helper had a problem. Try again." , why: String(e.message || e) }; }
+      return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
+    if (u.pathname.startsWith("/e/")) { let b; try { b = await eRoute(u.pathname, request, env); } catch (e) { b = { err: "The helper had a problem. Try again.", why: String(e.message || e) }; }
       return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
     if (u.pathname.startsWith("/t/")) { let b; try { b = await tRoute(u.pathname, request, env); } catch (e) { b = { err: "The helper had a problem. Try again.", why: String(e.message || e) }; }
       return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
