@@ -65,6 +65,7 @@ html body #checks .ckins{position:relative}html body #checks .ckins>.swar{top:mi
 #kpp>.swar{position:fixed;top:50vh;width:40px;height:40px;margin-top:-20px}#kpp>.swar svg{width:16px;height:16px}}
 @media (hover:hover) and (pointer:fine){#swh .swdots{align-items:center}#swh .swdots>.swar{position:static;margin:0 2px;width:22px;height:22px;opacity:1;pointer-events:auto;transform:none;box-shadow:none;border-color:rgba(20,50,79,.16)}#swh .swdots>.swar svg{width:11px;height:11px}#swh .swdots>.swar.off{visibility:hidden}#swh .swhint{display:none}}
 @media (prefers-reduced-motion:reduce){.swar{transition:none}}
+.pbmap{margin:8px 0}.pbmap .diag{margin-top:8px;max-width:640px}.pbflow{animation:pbfl 1.2s linear infinite}@keyframes pbfl{to{stroke-dashoffset:-20}}@media(prefers-reduced-motion:reduce){.pbflow{animation:none}}
 </style>
 <style>
 /* VOICE: a dispatcher's briefing sheet. IDEA: the airport page of a flight-planning package.
@@ -13059,10 +13060,20 @@ function pbTaxi(A, osm, gll, rw) { const P = hsProj(A); if (!P || !osm || !osm.l
   const s = near(P(gll[0], gll[1]), 2000), t = near(thr, 1500); if (s < 0 || t < 0) return null;
   const dist = new Float64Array(xy.length).fill(Infinity), prev = new Int32Array(xy.length).fill(-1), pref = []; dist[s] = 0; const H = pbHeap(); H.push([0, s]);
   while (H.n) { const [d, u] = H.pop(); if (d > dist[u]) continue; if (u === t) break; for (const [v, w, ref] of adj[u]) { const nd = d + w; if (nd < dist[v]) { dist[v] = nd; prev[v] = u; pref[v] = ref; H.push([nd, v]); } } }
-  if (!isFinite(dist[t])) return null; const path = [], refs = []; for (let v = t; v !== -1; v = prev[v]) { path.unshift(xy[v]); if (prev[v] !== -1 && pref[v]) refs.unshift(pref[v]); }
+  if (!isFinite(dist[t])) return null; const path = [], refs = [], pr = []; for (let v = t; v !== -1; v = prev[v]) { path.unshift(xy[v]); pr.unshift(prev[v] !== -1 ? pref[v] || "" : ""); if (prev[v] !== -1 && pref[v]) refs.unshift(pref[v]); }
   const seq = refs.filter((r, i) => r && r !== refs[i - 1]);
   const cross = R.filter(r => r !== rr && path.some((p, i) => i && txSegX(path[i - 1], p, r.p[0], r.p[1]) != null)).map(r => r.id);
-  return { path, P, ft: dist[t], seq, cross, rw: rr.id }; }
+  return { path, P, ft: dist[t], seq, cross, rw: rr.id, pr }; }
+// taxi route drawn on the app's airport diagram: magenta line gate -> runway, taxiway letters along it (Steven, 2026-12-19)
+function pbRouteOv(d) { const T = d.tx; return pj => { const L = T.path.map(p => pj(T.P.inv(p))); if (L.length < 2) return "";
+  const pts = L.map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" "), lab = []; let i = 1;
+  while (i < L.length) { const r = T.pr[i]; let j = i, len = 0; while (j < L.length && T.pr[j] === r) { len += Math.hypot(L[j][0] - L[j - 1][0], L[j][1] - L[j - 1][1]); j++; }
+    if (r && r.length <= 3 && len > 14) { const m = Math.floor((i + j - 1) / 2), q = L[m]; lab.push(`<g><rect x="${(q[0] - 9 - 4 * (r.length - 1)).toFixed(1)}" y="${(q[1] - 9).toFixed(1)}" width="${18 + 8 * (r.length - 1)}" height="18" rx="9" fill="#d81b8a" stroke="#fff" stroke-width="2"/><text x="${q[0].toFixed(1)}" y="${(q[1] + 5).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">${esc(r)}</text></g>`); }
+    i = j; }
+  const a = L[0], z = L[L.length - 1];
+  return `<polyline points="${pts}" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/><polyline points="${pts}" fill="none" stroke="#d81b8a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 9" class="pbflow"/><polyline points="${pts}" fill="none" stroke="#d81b8a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>${lab.join("")}`
+   + `<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="7" fill="#1f5fa8" stroke="#fff" stroke-width="3"/><text x="${(a[0] + 11).toFixed(1)}" y="${(a[1] - 9).toFixed(1)}" font-size="14" font-weight="900" fill="#1f5fa8" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(d.gate)}</text>`
+   + `<circle cx="${z[0].toFixed(1)}" cy="${z[1].toFixed(1)}" r="7" fill="#1f8a4c" stroke="#fff" stroke-width="3"/><text x="${(z[0] + 11).toFixed(1)}" y="${(z[1] - 9).toFixed(1)}" font-size="14" font-weight="900" fill="#1f8a4c" stroke="#fff" stroke-width="4" paint-order="stroke">RWY ${esc(d.rw)}</text>`; }; }
 async function pbData(A, lid) { const out = { lid, gate: pbGateOf(lid) };
   const R = window.rpCur ? window.rpCur() : null, mine = R && R.dl === lid;
   try { if (mine) { out.rw = R.drw; out.rwSrc = R.drwSrc === "atis" ? "D-ATIS" : R.drwSrc === "you" ? "your pick" : "best wind"; out.sid = R.sid ? ncPN(R.sid) + (R.sidt ? " · " + R.sidt : "") : ""; out.sidWhy = R.sid ? "fits runway + route" : "none for this runway"; out.trip = 1; }
@@ -13086,6 +13097,7 @@ async function pbbOpen(A, lid) { const box = document.getElementById("pbbbox"); 
   const taxi = d.tx ? `${d.tx.seq.length ? esc(d.tx.seq.join(", ")) : "Mapped taxiways"}` : "—", taxiS = d.tx ? `~${(d.tx.ft / 6076).toFixed(1)} NM · ~${min} min at 15 kt` : d.g ? "No connected taxiways mapped" : "Add a mapped gate";
   box.innerHTML = `<div class="pbg"><label class="pbgl">GATE <input id="pbGate" value="${esc(d.gate)}" maxlength="8" autocomplete="off" spellcheck="false" placeholder="B28"></label><button type="button" class="dgpb" data-pbset>Save</button>${d.gate ? `<button type="button" class="dgpb" data-pbclr>Clear</button>` : ""}<span class="meta">${esc(gTxt)}</span></div>`
     + `<div class="pbgrid">${cell("GATE", esc(d.gate || "—"), d.g ? "OpenStreetMap" : "")}${cell("RUNWAY IN USE", d.rw ? "RWY " + esc(d.rw) : "—", d.rwSrc ? "from " + esc(d.rwSrc) : "")}${cell("EXPECTED SID", esc(d.sid || "—"), d.trip ? esc(d.sidWhy) : "add a destination")}${cell("TAXI", taxi, taxiS)}</div>`
+    + (d.tx ? `<div class="pbmap"><button type="button" class="dgpb" data-pbmap aria-expanded="false">Show route on diagram</button><div id="pbmapbox" class="diag" hidden></div></div>` : "")
     + `<div class="pbch">${pbNasChip(d)}</div>`
     + (d.tx && d.tx.cross.length ? `<div class="pbl"><b>Crosses:</b> RWY ${esc(d.tx.cross.join(", RWY "))}</div>` : "")
     + (d.hs && d.hs.length ? `<div class="pbl"><b>Hot spots on the way:</b> ${d.hs.map(h => `HS ${esc(String(h.n))}`).join(", ")}</div>` : d.tx ? `<div class="pbl meta">No FAA hot spots placed along this route.</div>` : "")
@@ -13096,6 +13108,9 @@ async function pbbOpen(A, lid) { const box = document.getElementById("pbbbox"); 
   box.querySelector("[data-pbset]").onclick = save; box.querySelector("#pbGate").onkeydown = e => { if (e.key === "Enter") save(); };
   const cl = box.querySelector("[data-pbclr]"); if (cl) cl.onclick = () => { pbSetGate(lid, ""); pbbOpen(A, lid); };
   const cn = box.querySelector("[data-pbconn]"); if (cn) cn.onclick = () => cfgOpen("conn");
+  const mb = box.querySelector("[data-pbmap]"); if (mb) mb.onclick = async () => { const mx = box.querySelector("#pbmapbox"), open = mx.hidden; if (!open) { mx.hidden = true; mb.textContent = "Show route on diagram"; mb.setAttribute("aria-expanded", "false"); return; }
+    mb.textContent = "Hide diagram"; mb.setAttribute("aria-expanded", "true"); mx.hidden = false; mx.innerHTML = `<p class="meta">Drawing…</p>`;
+    try { const osm = await loadOSM(A, lid); mx.innerHTML = diagram(A, A.r.map(analyze), osm, 0, pbRouteOv(d)) + `<div class="cap">Magenta line: shortest path on mapped taxiways from gate ${esc(d.gate)} to the RWY ${esc(d.rw)} departure end, with the taxiway letters. Planning picture only: ATC assigns the real route. Taxiways © OpenStreetMap contributors. Not for navigation.</div>`; mx.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { mx.innerHTML = `<p class="meta">The taxiway map didn't load. Try again.</p>`; } };
   const fb = box.querySelector("[data-pbfa]"); if (fb) fb.onclick = () => pbFa(A, lid, box);
   box.querySelector("[data-pbgg]").onclick = () => pbGuess(A, lid, box); box.querySelector("#pbFlt").onkeydown = e => { if (e.key === "Enter") pbGuess(A, lid, box); }; }
 // H1 gate guess (Steven, 2026-12-11): where this flight number was first heard on the ground here on recent days (OpenSky via the Worker), matched to the nearest OpenStreetMap gate
