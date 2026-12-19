@@ -1491,6 +1491,7 @@ html body .pff .pfeq .pfck input:focus-visible{outline:2px solid #1f5fa8;outline
 .dslx{margin-top:10px}.dslxb{margin-top:10px;display:inline-block}.dsbz{color:#a35a00!important;font-weight:800}
 .dsfoot2.dsfix{position:sticky;bottom:-12px;background:#fff;z-index:3;padding-bottom:8px}.dssum{flex-basis:100%;font-size:.75rem;font-weight:700;color:#6b7a8c;margin-bottom:2px}
 @media (max-width:600px){.dsg3{grid-template-columns:1fr}.dsstr{grid-template-columns:1fr 1fr}.dsstr>div:last-child{grid-column:1/-1}.dsopt{gap:12px}}
+.tqpc{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;margin:0 0 12px;padding:11px 14px;border:1px solid #d6dde4;border-radius:12px;background:#f3f6f9;font:inherit;font-weight:700;color:#14324f;text-align:left;cursor:pointer}.tqpc small{font-weight:500;color:#5b6876}.tqpc span{margin-left:auto;font-size:.82em;font-weight:600;color:#3d6fa3}
 </style>
 <script src="data.js"></script>
 <script>var XCL = '<i class="xci" aria-hidden="true"><svg viewBox="0 0 14 14"><path d="M1.5 1.5l11 11M12.5 1.5l-11 11"/></svg></i>';</script>
@@ -14013,7 +14014,7 @@ function hmToggle(on) { const m = document.getElementById("hmenu"), b = document
 function hbarPlace(cb, items) { const t = document.querySelector(".ttl"); if (!t) return; let h = document.getElementById("hbar");
   if (!h) { h = document.createElement("div"); h.id = "hbar"; h.innerHTML = `<button type="button" id="hmBtn" class="hmbtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" title="Menu: My airplane, Cockpit, Tools, Resources, Feedback">${HM_ICON}</button><div id="hmenu" role="menu" hidden></div>`;
     h.querySelector("#hmBtn").addEventListener("click", e => { e.stopPropagation(); hmToggle(); });
-    h.querySelector("#hmenu").addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.id !== "profChip") setTimeout(() => hmToggle(false), 0); }, true);
+    h.querySelector("#hmenu").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setTimeout(() => hmToggle(false), 0); }, true);
     document.addEventListener("click", e => { const m = document.getElementById("hmenu"); if (m && !m.hidden && !e.target.closest("#hmenu, #hmBtn")) hmToggle(false); });
     document.addEventListener("keydown", e => { if (e.key === "Escape") hmToggle(false); }); }
   if (h.parentElement !== t) t.append(h); const m = h.querySelector("#hmenu"), mb = h.querySelector("#hmBtn");
@@ -15982,22 +15983,23 @@ function profFormWire(R, onChange) { const ch = () => { profSync(); if (onChange
       ti.addEventListener("input", st); jb.addEventListener("pointerdown", e => e.preventDefault()); jb.addEventListener("click", () => { go(); st(); ti.blur(); }); st(); } } }
 
 // ---- C1: profile chip in the title row + switch menu ----
+function tqAcShow() { return window.tqAcShow ? window.tqAcShow() : false; }
 function profChipDraw() { const t = document.querySelector(".ttl"); if (!t) return; let b = document.getElementById("profChip");
-  if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "profChip"; b.className = "pchip"; b.addEventListener("click", e => { e.stopPropagation(); profMenu(); }); const hm = document.getElementById("hmenu"); if (hm) hm.prepend(b); else { const c = t.querySelector(".tlbtn, .kpbtn, .cfgbtn"); c ? t.insertBefore(b, c) : t.append(b); } }
-  const P = profCur(); b.innerHTML = `✈ ${esc(profLabel(P))} <small>${esc(profType(P))} · Cat ${esc(PREF.cat || "C")}</small> ▾`; b.title = "Your airplane profile: tap to switch or edit"; try { tqAcLabel(); } catch (e) {} }
+  if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "profChip"; b.className = "pchip"; b.addEventListener("click", e => { e.stopPropagation(); if (!tqAcShow()) profMenu(); }); const hm = document.getElementById("hmenu"); if (hm) hm.prepend(b); else { const c = t.querySelector(".tlbtn, .kpbtn, .cfgbtn"); c ? t.insertBefore(b, c) : t.append(b); } }
+  const P = profCur(); b.innerHTML = `✈ ${esc(profLabel(P))} <small>${esc(profType(P))} · Cat ${esc(PREF.cat || "C")}</small> ›`; b.title = "Your airplane: opens it on the trip card, where you switch or edit it"; try { tqAcLabel(); } catch (e) {} }
 // A (Steven 2026-12-14): each profile row has its own ⋯ that opens Edit / Rename / Copy / Delete in place under the row
-function profMenu() { let m = document.getElementById("profMenu"); if (m && !m.hidden) { m.hidden = true; return; }
+function profMenu(anc) { let m = document.getElementById("profMenu"); if (m && !m.hidden) { m.hidden = true; return; }
   if (!m) { document.body.insertAdjacentHTML("beforeend", `<div id="profMenu" class="pmenu" role="menu" hidden></div>`); m = document.getElementById("profMenu");
     // composedPath: a click that redraws the menu detaches its target, so m.contains() alone would close the menu
-    document.addEventListener("click", e => { if (!m.hidden && !e.composedPath().includes(m) && e.target.id !== "profChip") m.hidden = true; });
+    document.addEventListener("click", e => { if (!m.hidden && !e.composedPath().includes(m) && !e.target.closest("#profChip,[data-pmopen]")) m.hidden = true; });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !m.hidden && !m.querySelector(".pmren")) m.hidden = true; });
     m.addEventListener("click", e => {
       const x = e.target.closest("[data-pmx]"); if (x) { profMenuOpen(m, x.dataset.pmx); return; }
       const a = e.target.closest("[data-pma]"); if (a) { profMenuAct(m, a.dataset.pma, a.dataset.id); return; }
       const p = e.target.closest("[data-pm]"); if (!p) return; const k = p.dataset.pm; m.hidden = true;
-      if (k === "new") { profNew(); cfgOpen("prof"); } else profLoad(k); }); }
+      if (k === "new") { profNew(); if (!tqAcShow()) cfgOpen("prof"); else if (window.tqAcRedraw) window.tqAcRedraw(); } else { profLoad(k); if (window.tqAcRedraw) window.tqAcRedraw(); } }); }
   profMenuDraw(m);
-  const r = document.getElementById("profChip").getBoundingClientRect(); m.style.top = (r.bottom + scrollY + 6) + "px"; m.style.left = Math.max(8, Math.min(innerWidth - 320, r.left)) + "px"; m.hidden = false; }
+  const r = (anc || document.getElementById("profChip")).getBoundingClientRect(); m.style.top = (r.bottom + scrollY + 6) + "px"; m.style.left = Math.max(8, Math.min(innerWidth - 320, r.left)) + "px"; m.hidden = false; }
 function profMenuDraw(m) { const own = PROF.L.filter(P => P.fleet == null), fl = PROF.L.filter(P => P.fleet != null), one = own.length < 2;
   const row = P => { const on = P.id === PROF.cur, f = P.fleet != null, eq = (on && !f ? PREF.eq : P.p.eq) || {}, nm = esc(profLabel(P));
     return `<div class="pmrow${on ? " on" : ""}"><button type="button" class="pmuse" data-pm="${P.id}"><b>${nm}</b> · ${esc(profType(P))}${f ? ` <span class="pmfl">FROM DISPATCH</span>` : ""}<small>Cat ${esc((on && !f ? PREF.cat : P.p.cat) || "C")} · ${esc(profEqTxt(eq))}</small></button><button type="button" class="pmx" data-pmx="${P.id}" aria-expanded="false" aria-label="Options for ${nm}" title="${f ? "Copy to My airplanes" : `Edit, rename${one ? "" : " or delete"}`}">⋯</button></div>`
@@ -16011,7 +16013,7 @@ function profBarHtml(P, one) { const id = P.id; return P.fleet != null
 function profMenuOpen(m, id) { m.querySelectorAll(".pmact").forEach(d => { const o = d.dataset.pmfor === id && !d.classList.contains("open"); d.classList.toggle("open", o); if (!o) profMenuBar(d); const b = m.querySelector(`[data-pmx="${d.dataset.pmfor}"]`); if (b) { b.classList.toggle("open", o); b.setAttribute("aria-expanded", String(o)); } }); }
 function profMenuBar(d) { const P = PROF.L.find(x => x.id === d.dataset.pmfor); if (P) d.querySelector(".pmbar").outerHTML = profBarHtml(P, PROF.L.filter(x => x.fleet == null).length < 2); }
 function profMenuAct(m, k, id) { const P = PROF.L.find(x => x.id === id); if (!P) return;
-  if (k === "edit") { m.hidden = true; if (id !== PROF.cur) profLoad(id); cfgOpen("prof"); }
+  if (k === "edit") { m.hidden = true; if (id !== PROF.cur) profLoad(id); if (!tqAcShow()) cfgOpen("prof"); else if (window.tqAcRedraw) window.tqAcRedraw(); }
   else if (k === "copy") { m.hidden = true; const C = profNew({ name: P.tail || P.name, tail: "", p: JSON.parse(JSON.stringify(P.p)), ntf: P.ntf ? JSON.parse(JSON.stringify(P.ntf)) : null }); C.tail = P.tail || ""; profPut(PROF); profChipDraw(); alertLite(`Copied ${profLabel(P)} to My airplanes`); }
   else if (k === "del") { const d = m.querySelector(`.pmact[data-pmfor="${id}"] .pmbar`); d.innerHTML = `<span class="pmq">Delete ${esc(profLabel(P))}?</span><button type="button" class="del on" data-pma="delok" data-id="${id}">Delete</button><button type="button" data-pma="keep" data-id="${id}">Keep</button>`; d.querySelector("[data-pma=keep]").focus(); }
   else if (k === "keep") profMenuBar(m.querySelector(`.pmact[data-pmfor="${id}"]`));
@@ -16096,14 +16098,18 @@ CFG_SECTIONS.forEach(S => { if (["tiles", "units", "view", "fmt"].includes(S.id)
 function tqAcTiles(P) { let t = String(P.tail || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), ty = profType(P), tag = "";
   if (t) tag = ty; else { const w = String(ty).trim().split(/\s+/); t = (MODELS[P.p.ac] ? MODELS[P.p.ac].name : (w[w.length - 1] || "")).toUpperCase().replace(/[^A-Z0-9]/g, "") || "JET"; if (/^(OTHERJET|TURBOPROP|PISTON)$/.test(t)) t = ({ OTHERJET: "JET", TURBOPROP: "PROP", PISTON: "PISTON" })[t]; }
   return `<span class="tqat">${[...t.slice(0, 8)].map(c => `<span class="tqa">${esc(c)}</span>`).join("")}</span>${tag ? `<small class="tqag">${esc(tag)}</small>` : ""}`; }
-function tqAcLabel() { const b = document.getElementById("tqacb"); if (!b) return; const P = profCur(); if (!P) return; b.querySelector(".tqai").innerHTML = tqAcTiles(P); b.title = "Your airplane: tap to see and change its settings"; }
+function tqAcLabel() { const b = document.getElementById("tqacb"); if (!b) return; const P = profCur(); if (!P) return; b.querySelector(".tqai").innerHTML = tqAcTiles(P); b.title = "Your airplane: tap to see and change its settings"; const q = document.querySelector("#tqacd .tqpc"); if (q) q.innerHTML = `✈ <b>${esc(profLabel(P))}</b> <small>${esc(profType(P))} · Cat ${esc(PREF.cat || "C")}</small> <span>Switch or add airplane ▾</span>`; }
 function tqAcInit() { const c = document.getElementById("tpclk"); if (!c || document.getElementById("tqclkrow") || typeof profCur !== "function") return;
   c.insertAdjacentHTML("beforebegin", `<div class="tqclkrow" id="tqclkrow"></div>`); const row = document.getElementById("tqclkrow"); row.appendChild(c);
   row.insertAdjacentHTML("beforeend", `<button type="button" id="tqacb" class="tqacb" aria-expanded="false" aria-controls="tqacd"><span class="tqai"></span><svg class="tqacv" viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="tqacd" id="tqacd" hidden></div>`);
   const btn = document.getElementById("tqacb"), pan = document.getElementById("tqacd");
-  const draw = () => { pan.innerHTML = profFormHtml(false) + cfgRow("Approach category", cfgSeg("cat", [["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"]]), "Used for the lowest minimums and alternate minimums");
+  const pcHtml = () => { const P = profCur(); return `<button type="button" class="tqpc" data-pmopen aria-haspopup="true">✈ <b>${esc(profLabel(P))}</b> <small>${esc(profType(P))} · Cat ${esc(PREF.cat || "C")}</small> <span>Switch or add airplane ▾</span></button>`; };
+  const draw = () => { pan.innerHTML = pcHtml() + profFormHtml(false) + cfgRow("Approach category", cfgSeg("cat", [["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"]]), "Used for the lowest minimums and alternate minimums");
     try { cfgWireSeg(pan, () => { profSync(); tqAcLabel(); }); } catch (e) {}
     profFormWire(pan, (k, reg) => { tqAcLabel(); if (k === "redraw" || k === "redraw-keep") { draw(); if (reg) { const o = pan.querySelector(".pfreg"); if (o) o.outerHTML = reg; } } }); };
+  pan.addEventListener("click", e => { const q = e.target.closest("[data-pmopen]"); if (q) { e.stopPropagation(); profMenu(q); } });
+  window.tqAcRedraw = () => { if (!pan.hidden) draw(); };
+  window.tqAcShow = () => { if (pan.hidden) btn.click(); btn.scrollIntoView({ behavior: "smooth", block: "center" }); return true; };
   btn.addEventListener("click", e => { e.stopPropagation(); const o = pan.hidden; if (o) draw(); pan.hidden = !o; btn.setAttribute("aria-expanded", o ? "true" : "false"); row.classList.toggle("open", o); });
   tqAcLabel(); }
 window.tqAcInit = tqAcInit; tqAcInit();
