@@ -1431,6 +1431,18 @@ table.ref tbody td:nth-child(5), table.ref thead tr:nth-child(2) th:nth-child(4)
 .csl .pt.off { background: #eceae3; color: #8a857a; } .csl .pt.off sup { background: #b8c1ca; }
 .cslcap { font-size: 0.75rem; color: var(--mute); margin-bottom: 4px; }
 </style>
+<style>
+/* Airplane flip tiles beside the clocks (G2) */
+.tqclkrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;width:100%}.tqclkrow>#tpclk{flex:1 1 auto;width:auto;min-width:0}
+.tqacb{flex:none;display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:2px 4px 8px;font:inherit;cursor:pointer;color:var(--mute);margin-left:auto}
+.tqai{display:inline-flex;align-items:center;gap:8px}.tqat{display:inline-flex;gap:1px}
+.tqa{position:relative;display:inline-block;width:16px;height:23px;border-radius:5px;background:#e9edf2;color:#14324f;font-size:1rem;font-weight:900;line-height:23px;text-align:center;overflow:hidden}
+.tqa::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(20,50,79,.1)}
+.tqag{font-size:.6875rem;font-weight:800;letter-spacing:.06em;color:#5b6876;text-transform:uppercase}
+.tqacv{transition:transform .2s ease}.tqclkrow.open .tqacv{transform:rotate(180deg)}
+.tqacd{flex:0 0 100%;margin:2px 0 8px;padding:14px 16px;border-radius:16px;background:#f7f9fc;border:1px solid #e3e8f0}
+@media (max-width:600px){.tqclkrow{gap:2px 10px;flex-wrap:nowrap}.tqacb{padding-bottom:6px}.tqclkrow>#tpclk{flex:0 1 auto;width:auto}.tqacd{flex:0 0 100%}.tqclkrow{flex-wrap:wrap}}
+</style>
 <script src="data.js"></script>
 <script>var XCL = '<i class="xci" aria-hidden="true"><svg viewBox="0 0 14 14"><path d="M1.5 1.5l11 11M12.5 1.5l-11 11"/></svg></i>';</script>
 <script>
@@ -15904,7 +15916,7 @@ function profFormWire(R, onChange) { const ch = () => { profSync(); if (onChange
 // ---- C1: profile chip in the title row + switch menu ----
 function profChipDraw() { const t = document.querySelector(".ttl"); if (!t) return; let b = document.getElementById("profChip");
   if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "profChip"; b.className = "pchip"; b.addEventListener("click", e => { e.stopPropagation(); profMenu(); }); const hm = document.getElementById("hmenu"); if (hm) hm.prepend(b); else { const c = t.querySelector(".tlbtn, .kpbtn, .cfgbtn"); c ? t.insertBefore(b, c) : t.append(b); } }
-  const P = profCur(); b.innerHTML = `✈ ${esc(profLabel(P))} <small>${esc(profType(P))} · Cat ${esc(PREF.cat || "C")}</small> ▾`; b.title = "Your airplane profile: tap to switch or edit"; }
+  const P = profCur(); b.innerHTML = `✈ ${esc(profLabel(P))} <small>${esc(profType(P))} · Cat ${esc(PREF.cat || "C")}</small> ▾`; b.title = "Your airplane profile: tap to switch or edit"; try { tqAcLabel(); } catch (e) {} }
 // A (Steven 2026-12-14): each profile row has its own ⋯ that opens Edit / Rename / Copy / Delete in place under the row
 function profMenu() { let m = document.getElementById("profMenu"); if (m && !m.hidden) { m.hidden = true; return; }
   if (!m) { document.body.insertAdjacentHTML("beforeend", `<div id="profMenu" class="pmenu" role="menu" hidden></div>`); m = document.getElementById("profMenu");
@@ -16012,6 +16024,21 @@ CFG_SECTIONS.forEach(S => { if (["tiles", "units", "view", "fmt"].includes(S.id)
 { const i = CFG_SECTIONS.findIndex(S => S.id === "ac"); const sec = { id: "prof", title: "Airplane, kind and equipment", html: () => (profCur().fleet != null ? `<div class="pfflnote">You're using <b>${esc(profLabel(profCur()))}</b> from your company fleet. Changes here last until you switch airplanes; to keep your own version, use ⋯ › Copy to My airplanes in the airplane menu.</div>` : "") + profFormHtml(false) + cfgRow("Approach category", cfgSeg("cat", [["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"]]), PREF.catEst && PREF.cat === PREF.catEst && !PREF.catHand ? `Guessed ${catWhyTxt()}: tap to change` : "Used for the lowest minimums and alternate minimums"),
     wire: P => { cfgWireSeg(P, () => profSync()); profFormWire(P, (k, reg) => { if (k === "redraw" || k === "redraw-keep") { const cp = document.getElementById("cfgP"), sc = cp.scrollTop; cfgOpen("prof", true); cp.scrollTop = sc; if (reg) { const o = cp.querySelector(".pfreg"); if (o) o.outerHTML = reg; } } }); } };
   if (i >= 0) CFG_SECTIONS.splice(i, 1, sec); else CFG_SECTIONS.unshift(sec); }
+// ---- Airplane flip tiles beside the clocks in the trip card (Steven 2026-12-19, G2): tail (or type) as tiles, arrow opens the airplane's settings ----
+function tqAcTiles(P) { let t = String(P.tail || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), ty = profType(P), tag = "";
+  if (t) tag = ty; else { const w = String(ty).trim().split(/\s+/); t = (MODELS[P.p.ac] ? MODELS[P.p.ac].name : (w[w.length - 1] || "")).toUpperCase().replace(/[^A-Z0-9]/g, "") || "JET"; if (/^(OTHERJET|TURBOPROP|PISTON)$/.test(t)) t = ({ OTHERJET: "JET", TURBOPROP: "PROP", PISTON: "PISTON" })[t]; }
+  return `<span class="tqat">${[...t.slice(0, 8)].map(c => `<span class="tqa">${esc(c)}</span>`).join("")}</span>${tag ? `<small class="tqag">${esc(tag)}</small>` : ""}`; }
+function tqAcLabel() { const b = document.getElementById("tqacb"); if (!b) return; const P = profCur(); if (!P) return; b.querySelector(".tqai").innerHTML = tqAcTiles(P); b.title = "Your airplane: tap to see and change its settings"; }
+function tqAcInit() { const c = document.getElementById("tpclk"); if (!c || document.getElementById("tqclkrow") || typeof profCur !== "function") return;
+  c.insertAdjacentHTML("beforebegin", `<div class="tqclkrow" id="tqclkrow"></div>`); const row = document.getElementById("tqclkrow"); row.appendChild(c);
+  row.insertAdjacentHTML("beforeend", `<button type="button" id="tqacb" class="tqacb" aria-expanded="false" aria-controls="tqacd"><span class="tqai"></span><svg class="tqacv" viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="tqacd" id="tqacd" hidden></div>`);
+  const btn = document.getElementById("tqacb"), pan = document.getElementById("tqacd");
+  const draw = () => { pan.innerHTML = profFormHtml(false) + cfgRow("Approach category", cfgSeg("cat", [["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"]]), "Used for the lowest minimums and alternate minimums");
+    try { cfgWireSeg(pan, () => { profSync(); tqAcLabel(); }); } catch (e) {}
+    profFormWire(pan, (k, reg) => { tqAcLabel(); if (k === "redraw" || k === "redraw-keep") { draw(); if (reg) { const o = pan.querySelector(".pfreg"); if (o) o.outerHTML = reg; } } }); };
+  btn.addEventListener("click", e => { e.stopPropagation(); const o = pan.hidden; if (o) draw(); pan.hidden = !o; btn.setAttribute("aria-expanded", o ? "true" : "false"); row.classList.toggle("open", o); });
+  tqAcLabel(); }
+window.tqAcInit = tqAcInit; tqAcInit();
 const CFG_ORDER = ["prof", "lim", "trip", "tbs", "ntf", "units", "view", "fmt", "tiles", "conn", "dsp", "bdg", "use", "clr"];
 window.cfgSorted = () => [...CFG_SECTIONS].sort((a, b) => (CFG_ORDER.indexOf(a.id) + 99) % 99 - (CFG_ORDER.indexOf(b.id) + 99) % 99);
 window.cfgSumAir = id => { try {
@@ -17180,7 +17207,7 @@ async function clkDraw() { const el = document.getElementById("tpclk"); if (!el)
   el.innerHTML = `<span class="ca cl cz">UTC <b data-fl="z">${tmZ(now)}</b></span>${parts.length ? '<span class="csep">|</span>' : ""}${parts.join("")}<span class="ctaf">${now >= taf.a ? `<b data-fl="nt">${tmZ(taf.t)}</b> TAFs going out now` : `Next TAFs ~<b data-fl="nt">${tmZ(taf.a)}</b>`} ›</span>`; try { tqFlap(el, el._fl); } catch (x) {} }
 { const w = document.getElementById("tpw"); if (w && !document.getElementById("tpclk")) { w.insertAdjacentHTML("afterbegin", `<button type="button" id="tpclk" class="tpclk" title="Open the Time tile: clocks, sun and night, timers, weather schedule"></button>`);
   document.getElementById("tpclk").addEventListener("click", () => tbrOpen(lidOf(TR.dep || "") ? "dep" : "dest", "tim"));
-  clkDraw(); setInterval(clkDraw, 15e3); document.addEventListener("input", e => { if (e.target.closest && e.target.closest(".tpbar")) setTimeout(clkDraw, 400); }); document.addEventListener("change", e => { if (e.target.closest && e.target.closest(".tpbar")) setTimeout(clkDraw, 400); }); } }
+  clkDraw(); try { window.tqAcInit && window.tqAcInit(); } catch (e) {} setInterval(clkDraw, 15e3); document.addEventListener("input", e => { if (e.target.closest && e.target.closest(".tpbar")) setTimeout(clkDraw, 400); }); document.addEventListener("change", e => { if (e.target.closest && e.target.closest(".tpbar")) setTimeout(clkDraw, 400); }); } }
 window.clkDraw = clkDraw;
 function tbrOpen(role, k) {
   if (TOOL_KEYS.includes(k) && document.querySelector(`#tlsec [data-check="${k}"]`)) { if (role && role !== "cur" && TR[role]) show(role); setTimeout(() => tlOpen(k), 120); return; }
@@ -21045,7 +21072,7 @@ html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 
 <style>.nfn{font-size:.6875rem;color:#7a8794;text-align:right;margin:2px 2px 4px;letter-spacing:.02em}.nfnl{position:absolute;left:6px;bottom:4px;z-index:800;pointer-events:none;font-size:.625rem;color:#4a5866;background:rgba(255,255,255,.75);border-radius:4px;padding:1px 5px}@media print{.nfn{color:#555}}</style>
 <script>
 // One standard "opens to more" tab (Steven, 2026-12-11): every control that expands gets the tile's ⌄ tab; it flips to ⌃ (navy) when open.
-(() => { const SEL = 'button[aria-expanded],[role="button"][aria-expanded],summary,[data-brief],[data-ral]', SKIP = '.wxdd,.wxddb,.pmx,.ckb,.ckx,.circbx,.crwx,.wlchev,.wlcc,.apx,.rrs,.rqmore,#hbar,#hmenu,.ttl,.rgtabs,svg,.tour,#tour,#csft button';
+(() => { const SEL = 'button[aria-expanded],[role="button"][aria-expanded],summary,[data-brief],[data-ral]', SKIP = '.wxdd,.wxddb,.pmx,.tqacb,.ckb,.ckx,.circbx,.crwx,.wlchev,.wlcc,.apx,.rrs,.rqmore,#hbar,#hmenu,.ttl,.rgtabs,svg,.tour,#tour,#csft button';
   const strip = h => { let o = null; [...h.childNodes].forEach(n => { if (n.nodeType === 3 && /\s*[▾▴▼▲]\s*$/.test(n.nodeValue)) { o = /[▴▲]\s*$/.test(n.nodeValue); n.nodeValue = n.nodeValue.replace(/\s*[▾▴▼▲]\s*$/, ""); } }); return o; };
   const one = h => { if (h.closest(SKIP) || h.matches(SKIP)) return; const o = strip(h); if (o != null) h.dataset.xo = o ? "1" : "0";
     if (!h.classList.contains("xt")) { const cs = getComputedStyle(h), boxy = (parseFloat(cs.borderBottomWidth) > 0 || !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor)); h.classList.add("xt"); if (!boxy) h.classList.add("xti"); }
