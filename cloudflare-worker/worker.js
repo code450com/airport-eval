@@ -358,7 +358,9 @@ async function pushRoute(path, request, env) {
     Object.entries(old && old.wls || {}).forEach(([l, v]) => { if (keepL.has(l)) wls[l] = v; });
     const same = old && old.wl && wl && JSON.stringify(old.wl.s) === JSON.stringify(wl.s) && wl.L.every(a => old.wls && old.wls[a.l]);
     const ack = wlxAckMerge(old && old.ack, cleanAck(j.wl && j.wl.ack));
-    await env.PUSH.put("s:" + id, JSON.stringify({ sub: { endpoint: j.sub.endpoint, keys: { p256dh: j.sub.keys.p256dh, auth: j.sub.keys.auth } }, trips, sent, wl, wls, ack, wlAt: same ? old.wlAt || 0 : 0, frw: old && old.frw || {}, frAt: old && old.frAt || 0, at: Date.now() }), { expirationTtl: 60 * 864e2 });
+    // keep every "already told" record (czw conflict zones + eAPIS, swx space weather, taw advisories, frw FRAT, swAt/frAt timers): rebuilding the record
+    // without them made each page open re-send the same alerts (2026-12-19)
+    await env.PUSH.put("s:" + id, JSON.stringify({ ...(old || {}), sub: { endpoint: j.sub.endpoint, keys: { p256dh: j.sub.keys.p256dh, auth: j.sub.keys.auth } }, trips, sent, wl, wls, ack, wlAt: same ? old.wlAt || 0 : 0, frw: old && old.frw || {}, frAt: old && old.frAt || 0, at: Date.now() }), { expirationTtl: 60 * 864e2 });
     if (j.test) { const st = await pushSend(env, j.sub, { title: "Airport Eval alerts are on", body: "You'll get a note when each scheduled trip briefing is ready.", tag: "test", url: "https://code450com.github.io/airport-eval/" }); return { id, test: st }; }
     return { id, n: trips.length, wl: wl ? wl.L.length : 0 }; }
   if (path === "/push/ack") { // a reply tapped on the alert itself (Chrome/Android/desktop buttons), sent by sw.js
@@ -430,18 +432,22 @@ const CZW = { at: 0, j: null };
 const czwBB = R => { let a = 90, b = 180, c = -90, d = -180; (R || []).forEach(r => r.forEach(([la, lo]) => { if (la < a) a = la; if (la > c) c = la; if (lo < b) b = lo; if (lo > d) d = lo; })); return [a, b, c, d]; };
 const czwIn = (z, la, lo) => { if (la < z.bb[0] || la > z.bb[2] || lo < z.bb[1] || lo > z.bb[3]) return false; let inn = false; z.rings.forEach(r => { for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [yi, xi] = r[i], [yj, xj] = r[j]; if ((yi > la) !== (yj > la) && lo < (xj - xi) * (la - yi) / (yj - yi) + xi) inn = !inn; } }); return inn; };
 async function czData() { if (Date.now() - CZW.at > 30 * 6e4) { CZW.at = Date.now(); try { const r = await fetch("https://code450com.github.io/airport-eval-layers/conflict.json", { cf: { cacheTtl: 900 } }); if (r.ok) { const J = await r.json(); (J.z || []).forEach(z => { z.bb = czwBB(z.rings); }); CZW.j = J; } } catch (e) {} } return CZW.j; }
-async function czCheck(S, now) { const J = await czData(), out = []; S.czw = S.czw || {};
+async function czCheck(S, now) { const J = await czData(), out = [], cz = []; S.czw = S.czw || {};
   for (const t of S.trips || []) { if (!t.g || t.g.t1 < now) continue; const g = t.g, st = S.czw[t.k] || {}, tag = t.k.replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
     if (J && Array.isArray(J.z)) { const hit = new Map();
       for (let i = 0; i <= 60; i++) { const p = swxGc(g.d, g.a, i / 60), ft = i === 0 || i === 60 ? 0 : g.fl * 100;
         J.z.forEach(z => { if (!czwIn(z, p[0], p[1])) return; const lv = z.lv === "p" ? "p" : z.lv === "b" ? (ft < z.below * 100 ? "p" : "a") : "c", o = hit.get(z.k); if (!o || lv === "p") hit.set(z.k, { n: z.n, lv, ref: z.ref }); }); }
       const L = [...hit.values()], sig = L.map(x => x.n + ":" + x.lv + ":" + x.ref).sort().join("|");
-      if (sig !== (st.sig || "")) { const p = L.filter(x => x.lv === "p"), c = L.filter(x => x.lv !== "p");
-        if (L.length) out.push({ title: `${t.label} · CONFLICT ZONE`, body: `${p.length ? "Prohibited for U.S. operators: " + p.map(x => `${x.n} (${x.ref})`).join(", ") + ". " : ""}${c.length ? "Caution: " + c.map(x => `${x.n} (${x.ref})`).join(", ") + ". " : ""}Great-circle check; tap for your route.`, tag: "cz-" + tag, url: t.url });
-        else if (st.sig) out.push({ title: `${t.label} · conflict zone clear`, body: `No FAA or EASA conflict area on ${t.label} now (great-circle check).`, tag: "cz-" + tag, url: t.url });
-        st.sig = sig; } }
+      if (sig !== (st.sig || "")) { if (L.length || st.sig) cz.push({ t, L, sig }); st.sig = sig; } }
     if (g.x && !st.e && g.t0 - now <= 2 * 36e5 + 15 * 6e4 && g.t0 - now > 60 * 6e4) { st.e = 1; out.push({ title: `${t.label} · eAPIS due ${swxZ(g.t0 - 36e5)}`, body: "International leg: file the eAPIS manifest at least 60 minutes before departure (19 CFR 122.22) and wait for CBP's OK.", tag: "eapis-" + tag, url: t.url }); }
     S.czw[t.k] = st; }
+  // one push per city pair: an out-and-back (KFNL → MMSD and MMSD → KFNL) with the same areas is told once, as "KFNL ⇄ MMSD"; the tag is the pair,
+  // so a later change replaces the earlier note instead of stacking under it
+  const pairOf = t => { const m = /^(\S+) → (\S+)$/.exec(t.label); return m ? [m[1], m[2]].sort().join("-") : t.k; }, grp = new Map();
+  cz.forEach(x => { const gk = pairOf(x.t) + "|" + x.sig, o = grp.get(gk); if (o) o.T.push(x.t); else grp.set(gk, { ...x, T: [x.t] }); });
+  for (const { T, L } of grp.values()) { const t = T[0], m = /^(\S+) → (\S+)$/.exec(t.label), lab = T.length > 1 && m ? `${m[1]} ⇄ ${m[2]}` : t.label, tag = "cz-" + pairOf(t).replace(/[^A-Za-z0-9]/g, "").slice(0, 20), p = L.filter(x => x.lv === "p"), c = L.filter(x => x.lv !== "p");
+    if (L.length) out.unshift({ title: `${lab} · CONFLICT ZONE`, body: `${p.length ? "Prohibited for U.S. operators: " + p.map(x => `${x.n} (${x.ref})`).join(", ") + ". " : ""}${c.length ? "Caution: " + c.map(x => `${x.n} (${x.ref})`).join(", ") + ". " : ""}${T.length > 1 ? "Both legs. " : ""}Great-circle check; tap for your route.`, tag, url: t.url });
+    else out.unshift({ title: `${lab} · conflict zone clear`, body: `No FAA or EASA conflict area on ${lab} now (great-circle check).`, tag, url: t.url }); }
   Object.keys(S.czw).forEach(k => { if (!(S.trips || []).some(t => t.k === k)) delete S.czw[k]; }); return out; }
 // ===== Travel advisory level change (Steven 2026-12-18) =====
 // The countries of this phone's Watch List places (cc) and its saved trips' ends (g.cc) against the layers job's advisories.json (U.S. State
