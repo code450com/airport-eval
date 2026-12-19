@@ -1646,8 +1646,8 @@ const yMax = (n, p, s) => { if (!ACRY) return undefined; const w = inv(YW, ACRY[
 
 const fmt = n => Math.round(n).toLocaleString("en-US");
 // ---- personal settings from the Customize panel, saved in this browser only (localStorage "prefs") ----
-const PREF_KEY = "prefs", PREF_DEF = { aud: "off", ac: "", home: "", tz: "local", len: "ft", alt: "inhg", xw: null, tw: null, rwmin: null, cat: "C", view: "std", ts: "n", layout: "grid", fmm: "dec", fmt: "dec", fmn: "dec", psym: "paper" };
-let PREF = (() => { try { const v = JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); return { ...PREF_DEF, ...(v && typeof v === "object" ? v : {}) }; } catch (e) { return { ...PREF_DEF }; } })();
+const PREF_KEY = "prefs", PREF_DEF = { aud: "off", ac: "", home: "", tz: "local", len: "ft", alt: "inhg", xw: null, tw: 10, rwmin: null, cat: "C", view: "std", ts: "n", layout: "grid", fmm: "dec", fmt: "dec", fmn: "dec", psym: "paper" };
+let PREF = (() => { try { const v = JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); const o = { ...PREF_DEF, ...(v && typeof v === "object" ? v : {}) }; if (!o.tw10) { if (o.tw == null) o.tw = 10; o.tw10 = 1; } return o; } catch (e) { return { ...PREF_DEF }; } })();
 window.geoPref = () => PREF; // the location script (end of page) reads Position symbol
 function prefSave() { try { localStorage.setItem(PREF_KEY, JSON.stringify(PREF)); } catch (e) {} if (window.profSync) window.profSync(); }
 const PCAT = () => (/^[ABCD]$/.test(PREF.cat) ? PREF.cat : "C");
