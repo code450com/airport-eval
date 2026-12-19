@@ -21906,10 +21906,13 @@ input.gxin{padding-right:38px!important}
 (() => { const XI = '<i aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6"></path></svg></i>';
   const add = I => { if (I._gx || !I.parentElement) return; I._gx = 1; const p = I.parentElement; if (getComputedStyle(p).position === "static") p.style.position = "relative";
     const b = document.createElement("button"); b.type = "button"; b.className = "gxc"; b.tabIndex = -1; b.setAttribute("aria-label", "Clear"); b.innerHTML = XI; I.after(b); I.classList.add("gxin");
-    const r = I.getBoundingClientRect(), pr = p.getBoundingClientRect(); if (r.height) { b.style.top = (r.top - pr.top + r.height / 2) + "px"; b.style.right = Math.max(0, pr.right - r.right + 2) + "px"; }
+    const r = I.getBoundingClientRect(), pr = p.getBoundingClientRect(); if (r.height) { b.style.top = (r.top - pr.top + r.height / 2) + "px"; b.style.right = Math.max(0, pr.right - r.right + 2 + (p.querySelector(".apx") ? 36 : 0)) + "px"; if (p.querySelector(".apx")) I.style.setProperty("padding-right", "76px", "important"); }
     const upd = () => b.classList.toggle("on", !!I.value); I.addEventListener("input", upd); upd(); setInterval(() => { if (I.isConnected) upd(); }, 800);
     b.addEventListener("mousedown", e => e.preventDefault()); b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); I.value = ""; I.dispatchEvent(new Event("input", { bubbles: true })); I.dispatchEvent(new Event("change", { bubbles: true })); I.focus(); upd(); }); };
-  const scan = () => document.querySelectorAll('input[type="search"]').forEach(I => { if (I.offsetParent) add(I); });
+  // every text entry box (Steven 2026-12-19), except read-only, tiny boxes, ones with their own clear or button, and pop-up keypads
+  const SEL = 'input[type="search"],input:not([type]),input[type="text"],input[type="email"],input[type="url"],input[type="tel"]';
+  const okTxt = I => !I.readOnly && !I.disabled && !I.hidden && I.offsetWidth >= 110 && !I.closest(".uapx,.pfjw,.tme,.gxc,[data-noclr],#cfgP .cfgnum") && !(I.parentElement && I.parentElement.querySelector(".uaclr,.gxc,.tpclr"));
+  const scan = () => document.querySelectorAll(SEL).forEach(I => { if (I.offsetParent && (I.type === "search" || okTxt(I))) add(I); });
   new MutationObserver(() => { clearTimeout(scan._t); scan._t = setTimeout(scan, 120); }).observe(document.body, { childList: true, subtree: true }); setTimeout(scan, 500); })();
 /* N6 iPhone (Steven 2026-12-16): the opened tile's own chips switch its tabs, so the panel needs no second tab bar */
 const n6Sync = () => { const B = document.querySelector('#checks .ckb.rgb.rgm[aria-expanded="true"]'), P = B && B.nextElementSibling, s = P && P.querySelector('.rgtabs [aria-selected="true"]'); if (!s) return; B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === s.dataset.rgt)); };
