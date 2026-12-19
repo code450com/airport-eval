@@ -15806,6 +15806,9 @@ const acdLine = () => PREF.acdm ? `<div class="pfreg">From the FAA Aircraft Char
 async function acdMatch(mfr, model) { const A = await acdGet(); if (!A) return null; const m = acdNorm(model), f = acdNorm(mfr).slice(0, 5); if (m.length < 2) return null;
   const x = A.a.find(a => acdNorm(a[0]).startsWith(f) && acdNorm(a[1]) === m) || A.a.find(a => acdNorm(a[0]).startsWith(f) && (acdNorm(a[1]).includes(m) || m.includes(acdNorm(a[1])))); if (x) return x;
   // closest in the family: same maker, model stem before the second dash/space (PA-28-140 -> PA28) (Steven 2026-12-11)
+  // registry maker names differ from the type list (IAI LTD GULFSTREAM vs GULFSTREAM AEROSPACE): same model code and any shared maker word
+  const wd = String(mfr).toUpperCase().split(/[^A-Z0-9]+/).filter(w => w.length >= 4 && !/^(LTD|INC|CORP|CORPORATION|COMPANY|AIRCRAFT|AEROSPACE|AVIATION)$/.test(w));
+  const z = A.a.find(a => (acdNorm(a[2]) === m || acdNorm(a[1]).endsWith(m)) && wd.some(w => (a[0] + " " + a[1]).toUpperCase().includes(w))); if (z) return z;
   const st = acdNorm(String(model).trim().split(/[-\s]+/).slice(0, 2).join("")); if (st.length < 3) return null;
   const y = A.a.find(a => acdNorm(a[0]).startsWith(f) && acdNorm(a[1]).includes(st)); return y ? Object.assign([...y], { close: 1 }) : null; }
 // ---- Shared editor (first-run card and Customize "Airplane, kind and equipment") ----
