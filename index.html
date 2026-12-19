@@ -13080,9 +13080,9 @@ async function pbMapDraw(mx, A, lid, d, kind) {
   if (mx._t !== tok) return; if (!fit || !A.ad || !D.tpp) { mx.innerHTML = sw + `<p class="meta"><b>The FAA chart couldn't be lined up with the map at this airport</b> (no airport diagram, or the match wasn't accurate enough), so only the App map is available here.</p>`; wire(); return; }
   mx.innerHTML = sw + `<div class="fdgx on" data-f="${esc(A.ad)}" data-lid="${esc(lid)}"><div><div class="fdgin"></div></div></div>`; wire();
   const x = mx.querySelector(".fdgx"); await fdgLoad(x); if (mx._t !== tok) return; const V = x.querySelector(".fdgv"); if (!V || !V.querySelector("canvas")) return;
-  const T = fit.t, w = V.clientWidth || 360, h = V.clientHeight || 560, H1 = 1000 * h / w, U = ll => [T[4] + T[2] * (ll[1] - T[1]) + T[3] * (ll[0] - T[0]), T[7] + T[5] * (ll[1] - T[1]) + T[6] * (ll[0] - T[0])];
+  const T = fit.t, w = V.clientWidth || 360, h = V.clientHeight || 560, U = ll => [T[4] + T[2] * (ll[1] - T[1]) + T[3] * (ll[0] - T[0]), T[7] + T[5] * (ll[1] - T[1]) + T[6] * (ll[0] - T[0])];
   const d2 = { ...d, hsAll: d.hs || [] }; let o = V.querySelector(".fgo"); if (!o) { o = document.createElement("div"); o.className = "fgo"; o.setAttribute("aria-hidden", "true"); V.append(o); }
-  o.insertAdjacentHTML("afterbegin", `<svg class="pbfsv" viewBox="0 0 1000 ${H1.toFixed(1)}" preserveAspectRatio="none" style="position:absolute;left:0;top:0;width:100%;height:100%">${pbRouteOv(d2)(ll => { const q = U(ll); return [q[0] * 1000, q[1] * H1]; }).replace(/<text /g, '<text class="pbfst" ')}</svg>`);
+  o.insertAdjacentHTML("afterbegin", `<svg class="pbfsv" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="position:absolute;left:0;top:0;width:100%;height:100%">${pbRouteOv(d2)(ll => { const q = U(ll); return [q[0] * w, q[1] * h]; })}</svg>`);
   x.querySelector(".fdgcap").insertAdjacentHTML("beforebegin", pbKey(d2) + `<div class="meta">Route, closures and hot spot rings are laid over the FAA chart by map position, so they can be a little off; the chart's own printed hot spots and taxiway names are the reference.</div>`); }
 function pbRouteOv(d) { const T = d.tx; return pj => { let o = "";
   const L = T ? T.path.map(p => pj(T.P.inv(p))) : [], pts = L.map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" "), lab = [], poly = (sg, st) => { const q = sg.map(z => pj(T ? z : z)).map(z => z[0].toFixed(1) + "," + z[1].toFixed(1)).join(" "); return st(q); };
@@ -22092,7 +22092,7 @@ html body .geobtn svg{width:16px;height:16px;max-width:none;display:block;flex:n
   function faaPaint() { const on = G.st === "on" && G.fix && !gone(), f = G.fix;
     document.querySelectorAll(".fdgv[data-geo]").forEach(V => { const g = V._geo, o = V.querySelector(".fgo"), host = V.parentElement; if (!g || !o || !host) return;
       let rl = host.nextElementSibling && host.nextElementSibling.classList.contains("georw") ? host.nextElementSibling : null, chip = host.parentElement.querySelector(":scope > .fgchip");
-      if (!on) { o.innerHTML = ""; if (rl) rl.remove(); if (chip) chip.hidden = true; return; }
+      if (!on) { o.querySelectorAll(".fgtr,.fgdot").forEach(n => n.remove()); if (rl) rl.remove(); if (chip) chip.hidden = true; return; } // only the dot and trail: the Taxi route overlay (.pbfsv) lives in .fgo too
       const T = g.t, W = V.clientWidth, H = V.clientHeight, s = V._s || 1;
       const U = (la, lo) => [T[4] + T[2] * (lo - T[1]) + T[3] * (la - T[0]), T[7] + T[5] * (lo - T[1]) + T[6] * (la - T[0])];
       const inB = (b, u, v) => u >= b[0] && u <= b[2] && v >= b[1] && v <= b[3], [u, v] = U(f.lat, f.lon);
