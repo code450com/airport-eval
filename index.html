@@ -1865,7 +1865,7 @@ async function loadOSM0(A, key) {
 }
 
 // ---------- airport diagram ----------
-function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi);
+function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), FULL = !!(opt && opt.full);
   // purpose presets (Steven picked B, 2026-12-19): hi = taxiways that matter here (bold + named, the rest faint and unnamed); gf = ramps and taxiways faint; nolab = no taxiway names
   const LIT = !!(opt && opt.lit), HI = opt && opt.hi instanceof Set && opt.hi.size ? opt.hi : null, GF = !!(opt && opt.gf), NOLAB = !!(opt && opt.nolab), gop = GF ? ' opacity=".45"' : "";
   const rw = A.r.map((r, i) => ({ r, a: an[i], e: (r[14] || []).filter(e => e[1] != null && e[2] != null) })).filter(x => x.e.length === 2);
@@ -1901,11 +1901,11 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi);
     ground.filter(f => f.t.aeroway === "apron").forEach(f => gnd += `<path d="${pth(f.p, 1)}" fill="#e3e7ec" stroke="#cdd4db" stroke-width=".8"${gop}/>`);
     ground.filter(f => /terminal|hangar/.test(f.t.aeroway)).forEach(f => gnd += `<path d="${pth(f.p, 1)}" fill="${f.t.aeroway === "terminal" ? "#a3adb8" : "#bcc4cc"}" stroke="#97a1ab" stroke-width=".5"${gop}/>`);
     const tw = ground.filter(f => /taxiway|taxilane/.test(f.t.aeroway));
-    tw.forEach(f => { const r = f.t.ref || "", L = lims[r], tl0 = f.t.aeroway === "taxilane", dm = HI && !HI.has(r);
+    tw.forEach(f => { const r = f.t.ref || "", L = lims[r], tl0 = f.t.aeroway === "taxilane", dm = HI && !HI.has(r) && !FULL;
       gnd += `<path d="${pth(f.p)}" fill="none" stroke="${dm ? "#d3dae1" : TXI ? "#b9c4d0" : L ? (over(r) ? "#b0614a" : "#d9a441") : "#c6ced6"}" stroke-width="${Math.max(L && !dm ? 5 : tl0 || dm ? 2 : 3.5, (tl0 ? 35 : 60) * k).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"${dm ? ' opacity=".75"' : gop}/>`; });
     // yellow centerlines and hold-short bars once taxiways are wide enough to see (zoomed in)
     if (tw60 > 5) tw.forEach(f => gnd += `<path d="${pth(f.p)}" fill="none" stroke="#e0ac2b" stroke-width="${tw60 > 14 ? 1.3 : .8}" stroke-linejoin="round"/>`);
-    if (tw60 > 4) rw.forEach(x => { const [a, b] = x.p, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, off = (x.r[2] || 150) / 2 + 90, hl = 45;
+    if (tw60 > 4 || FULL) rw.forEach(x => { const [a, b] = x.p, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, off = (x.r[2] || 150) / 2 + 90, hl = FULL ? Math.max(45, 7 / k) : 45;
       tw.filter(f => f.t.aeroway === "taxiway").forEach(f => { try { hsX(f.p, [a, b]).forEach(q => [-1, 1].forEach(sg => { const c = [q[0] - uy * off * sg, q[1] + ux * off * sg], c1 = T([c[0] - ux * hl, c[1] - uy * hl]), c2 = T([c[0] + ux * hl, c[1] + uy * hl]);
         gnd += `<line x1="${c1[0].toFixed(1)}" y1="${c1[1].toFixed(1)}" x2="${c2[0].toFixed(1)}" y2="${c2[1].toFixed(1)}" stroke="#e0ac2b" stroke-width="${Math.max(1.6, 12 * k).toFixed(1)}"/>`; })); } catch (e) {} }); });
     // candidate label spots per taxiway letter, longest segments first
@@ -1917,20 +1917,21 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi);
       (byRef[f.t.ref] = byRef[f.t.ref] || []).push({ L, at });
     });
     rw.forEach(x => { const [a, b] = x.p.map(T); }); // runway areas are reserved below
-    var placeTwy = () => Object.entries(byRef).sort((a, b) => (lims[b[0]] ? 1 : 0) - (lims[a[0]] ? 1 : 0) || Math.max(...b[1].map(z => z.L)) - Math.max(...a[1].map(z => z.L))).forEach(([r, segs]) => {
+    var placeTwy = () => Object.entries(byRef).sort((a, b) => (HI && FULL ? (HI.has(b[0]) ? 1 : 0) - (HI.has(a[0]) ? 1 : 0) : 0) || (lims[b[0]] ? 1 : 0) - (lims[a[0]] ? 1 : 0) || Math.max(...b[1].map(z => z.L)) - Math.max(...a[1].map(z => z.L))).forEach(([r, segs]) => {
       const tot = segs.reduce((s, z) => s + z.L, 0);
       if (tot < 22 && !lims[r]) return;
-      if (NOLAB || (HI && !HI.has(r))) return;
-      const w = 10 + r.length * 7, placed = [];
-      const want = tot > 320 ? 2 : 1;
+      if (NOLAB || (HI && !HI.has(r) && !FULL)) return;
+      const w = 10 + r.length * 7, placed = [], quiet = FULL && HI && !HI.has(r);
+      const want = FULL ? Math.min(4, 1 + Math.floor(tot / 240)) : tot > 320 ? 2 : 1;
       segs.sort((a, b) => b.L - a.L);
       for (const z of segs) for (const fr of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
         if (placed.length >= want) break;
         const [x, y] = z.at(fr), bx = [x - w / 2 - 2, y - 11, x + w / 2 + 2, y + 11];
         if (bx[0] < 2 || bx[2] > W - 2 || bx[1] < 2 || bx[3] > H - 2 || hit(bx)) continue;
-        if (placed.some(p => Math.hypot(p[0] - x, p[1] - y) < 160)) continue;
+        if (placed.some(p => Math.hypot(p[0] - x, p[1] - y) < (FULL ? 110 : 160))) continue;
         boxes.push(bx); placed.push([x, y]);
         const c = lims[r] ? (over(r) ? "#b0614a" : "#9a6a12") : "#1d2733";
+        if (quiet) { tl += `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5f6f80" stroke="#f4f6f8" stroke-width="3" paint-order="stroke">${esc(r)}</text>`; continue; }
         tl += TXI ? `<g><rect x="${(x - w / 2 - 2).toFixed(1)}" y="${(y - 10.5).toFixed(1)}" width="${w + 4}" height="21" rx="4" fill="#223b55" stroke="#fff" stroke-width="1.8"/><text x="${x.toFixed(1)}" y="${(y + 5).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">${esc(r)}</text></g>` : `<g><rect x="${(x - w / 2).toFixed(1)}" y="${(y - 9).toFixed(1)}" width="${w}" height="18" rx="3" fill="${c}"/><text x="${x.toFixed(1)}" y="${(y + 4.5).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#ffd34d">${esc(r)}</text></g>`;
       }
     });
@@ -13134,7 +13135,7 @@ async function pbMapDraw(mx, A, lid, d, kind) { try { localStorage.setItem("pbKi
   const sw = `<div class="pbsw" role="tablist" aria-label="Map"><button type="button" role="tab" data-pbk="app" aria-selected="${kind === "app"}">App map</button><button type="button" role="tab" data-pbk="faa" aria-selected="${kind === "faa"}">FAA chart</button></div>`;
   const wire = () => mx.querySelectorAll("[data-pbk]").forEach(b => b.onclick = () => { if (b.dataset.pbk !== kind) pbMapDraw(mx, A, lid, d, b.dataset.pbk); });
   mx.innerHTML = sw + `<p class="meta pbld">Drawing…</p>`; wire(); const tok = mx._t = (mx._t || 0) + 1;
-  if (kind === "app") { try { const osm = await loadOSM(A, lid); if (mx._t !== tok) return; mx.innerHTML = sw + diagram(A, pbAn(A), osm, 0, pbRouteOv(d), undefined, { taxi: 1, hi: pbHi(d) }) + pbKey(d) + `<div class="cap">${d.mode === "in" ? `Taxi in: from the likely exit${d.exit ? " " + esc(d.exit.ref) : ""} off RWY ${esc(d.rw)} to ${esc(d.stN)} (tap a green exit dot to change it), the shortest path on mapped taxiways, avoiding` : `Route: shortest path on mapped taxiways from ${esc(d.stN)} to ${d.ix ? `intersection ${esc(d.ix.ref)} on RWY ${esc(d.rw)}` : `the RWY ${esc(d.rw)} departure end`}, avoiding`} taxiways the D-ATIS or NOTAMs say are closed where the closed stretch could be placed. Planning picture only: ATC assigns the real route. Taxiways © OpenStreetMap contributors. Not for navigation.</div>`; wire(); mx.scrollIntoView({ block: "nearest", behavior: "smooth" }); mx.querySelectorAll("[data-pbx]").forEach(g => g.addEventListener("click", ev => { ev.stopPropagation(); try { localStorage.setItem("pbExit:" + lid, g.dataset.pbx); } catch (e) {} const bx = document.getElementById("pbbbox"); pbBoxRefresh(A, lid); })); } catch (e) { mx.innerHTML = sw + `<p class="meta">The taxiway map didn't load. Try again.</p>`; wire(); } return; }
+  if (kind === "app") { try { const osm = await loadOSM(A, lid); if (mx._t !== tok) return; mx.innerHTML = sw + diagram(A, pbAn(A), osm, 0, pbRouteOv(d), undefined, { taxi: 1, full: 1, hi: pbHi(d) }) + pbKey(d) + `<div class="cap">${d.mode === "in" ? `Taxi in: from the likely exit${d.exit ? " " + esc(d.exit.ref) : ""} off RWY ${esc(d.rw)} to ${esc(d.stN)} (tap a green exit dot to change it), the shortest path on mapped taxiways, avoiding` : `Route: shortest path on mapped taxiways from ${esc(d.stN)} to ${d.ix ? `intersection ${esc(d.ix.ref)} on RWY ${esc(d.rw)}` : `the RWY ${esc(d.rw)} departure end`}, avoiding`} taxiways the D-ATIS or NOTAMs say are closed where the closed stretch could be placed. Planning picture only: ATC assigns the real route. Taxiways © OpenStreetMap contributors. Not for navigation.</div>`; wire(); mx.scrollIntoView({ block: "nearest", behavior: "smooth" }); mx.querySelectorAll("[data-pbx]").forEach(g => g.addEventListener("click", ev => { ev.stopPropagation(); try { localStorage.setItem("pbExit:" + lid, g.dataset.pbx); } catch (e) {} const bx = document.getElementById("pbbbox"); pbBoxRefresh(A, lid); })); } catch (e) { mx.innerHTML = sw + `<p class="meta">The taxiway map didn't load. Try again.</p>`; wire(); } return; }
   let fit = null; try { const g = await geoFit(lid); fit = g && g.tpp === D.tpp && A.ad && g.d && g.d.pdf === A.ad ? g.d : null; } catch (e) {}
   if (mx._t !== tok) return; if (!fit || !A.ad || !D.tpp) { mx.innerHTML = sw + `<p class="meta"><b>The FAA chart couldn't be lined up with the map at this airport</b> (no airport diagram, or the match wasn't accurate enough), so only the App map is available here.</p>`; wire(); return; }
   // the FAA chart (a multi-megapixel canvas) is rendered once per airport and reused: re-rendering it on every option change exhausted iPad Safari's canvas memory and crashed the page
@@ -13280,7 +13281,7 @@ async function pbbOpen(A, lid) { const box = document.getElementById("pbbbox"); 
   const ixt = box.querySelector("[data-pbixt]"); if (ixt) ixt.onclick = () => { try { localStorage.setItem("ixRw:" + lid, d.rw); } catch (e) {} const t = document.querySelector('.rgtabs [data-rgt="ixd"]'); if (t && !t.closest("[hidden]")) t.click(); else toggleCheck("ixd"); };
   const rs = box.querySelector("#pbRw"); if (rs) rs.onchange = () => { try { rs.value ? localStorage.setItem("pbRw:" + lid + (d.mode === "in" ? ":in" : ""), rs.value) : localStorage.removeItem("pbRw:" + lid + (d.mode === "in" ? ":in" : "")); } catch (e) {} pbCover(A, lid); pbbOpen(A, lid); };
   const pk = box.querySelector("[data-pbpick]"); if (pk) pk.onclick = async () => { const mx = box.querySelector("#pbmapbox"); mx.hidden = false; mx.innerHTML = `<p class="meta">Drawing…</p>`;
-    try { const osm = await loadOSM(A, lid); mx.innerHTML = `<div class="pbhint"><b>Tap the diagram where you are parked.</b></div>` + diagram(A, pbAn(A), osm, 0, pbRouteOv(d), undefined, { taxi: 1, hi: pbHi(d) }) + pbKey(d) + `<div class="cap">Taxiways © OpenStreetMap contributors. Not for navigation.</div>`; mx.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    try { const osm = await loadOSM(A, lid); mx.innerHTML = `<div class="pbhint"><b>Tap the diagram where you are parked.</b></div>` + diagram(A, pbAn(A), osm, 0, pbRouteOv(d), undefined, { taxi: 1, full: 1, hi: pbHi(d) }) + pbKey(d) + `<div class="cap">Taxiways © OpenStreetMap contributors. Not for navigation.</div>`; mx.scrollIntoView({ block: "nearest", behavior: "smooth" });
       const sv = mx.querySelector("svg"); sv.style.cursor = "crosshair"; sv.onclick = ev => { const [la0, lo0, cx, F] = sv.dataset.gll.split(",").map(Number), tf = sv.dataset.tf.split(",").map(Number), k = tf[3], ox = tf[4], oy = tf[5], m = sv.getScreenCTM(); if (!m) return; const q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
         try { localStorage.setItem("pbSpot:" + lid, JSON.stringify([+(la0 - (q.y - oy) / (F * k)).toFixed(6), +(lo0 + (q.x - ox) / (cx * F * k)).toFixed(6)])); } catch (e) {} pbCover(A, lid); pbbOpen(A, lid); }; } catch (e) { mx.innerHTML = `<p class="meta">The taxiway map didn't load. Try again.</p>`; } };
   const mb = box.querySelector("[data-pbmap]"); if (mb) mb.onclick = () => { const mx = box.querySelector("#pbmapbox"); if (!mx.hidden) { mx.hidden = true; try { localStorage.setItem("pbMapOff", "1"); } catch (e) {} mb.textContent = "Show potential taxi route on diagram"; mb.setAttribute("aria-expanded", "false"); return; }
