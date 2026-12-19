@@ -1491,7 +1491,7 @@ html body .pff .pfeq .pfck input:focus-visible{outline:2px solid #1f5fa8;outline
 .dslx{margin-top:10px}.dslxb{margin-top:10px;display:inline-block}.dsbz{color:#a35a00!important;font-weight:800}
 .dsfoot2.dsfix{position:sticky;bottom:-12px;background:#fff;z-index:3;padding-bottom:8px}.dssum{flex-basis:100%;font-size:.75rem;font-weight:700;color:#6b7a8c;margin-bottom:2px}
 @media (max-width:600px){.dsg3{grid-template-columns:1fr}.dsstr{grid-template-columns:1fr 1fr}.dsstr>div:last-child{grid-column:1/-1}.dsopt{gap:12px}}
-.tqpc{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;margin:0 0 12px;padding:11px 14px;border:1px solid #d6dde4;border-radius:12px;background:#f3f6f9;font:inherit;font-weight:700;color:#14324f;text-align:left;cursor:pointer}.tqpc small{font-weight:500;color:#5b6876}.tqpc span{margin-left:auto;font-size:.82em;font-weight:600;color:#3d6fa3}
+.tqpc{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;width:100%;box-sizing:border-box;margin:0 0 12px;padding:11px 14px;border:1px solid #d6dde4;border-radius:12px;background:#f3f6f9;font:inherit;font-weight:700;color:#14324f;text-align:left;cursor:pointer}.tqpc b,.tqpc small{white-space:nowrap;position:static!important}.tqpc small{font-weight:500;color:#5b6876}.tqpc span{flex:1 1 100%;margin-left:0;text-align:left;font-size:.82em;font-weight:600;color:#3d6fa3}
 </style>
 <script src="data.js"></script>
 <script>var XCL = '<i class="xci" aria-hidden="true"><svg viewBox="0 0 14 14"><path d="M1.5 1.5l11 11M12.5 1.5l-11 11"/></svg></i>';</script>
@@ -15841,6 +15841,7 @@ const profEqFromNtf = (F, old) => ({ ...(old || { rf: 1, efvs: 0 }), rnav: F.can
 function profNtfFromEq(eq, kind, F) { F = F || ntfGet(); const can = { ...F.can, ils: 1, cat2: eq.cat2 ? 1 : 0, cat3: eq.cat3 ? 1 : 0, rnav: eq.rnav ? 1 : 0, rnpar: eq.rnpar ? 1 : 0, vor: eq.vor ? 1 : 0, gls: eq.gls ? 1 : 0, rss: eq.rnav ? 1 : 0, css: 1 };
   return { p: "prof", can, nev: { ...F.nev, avg: kind === "pi" ? 0 : 1 } }; }
 const profLabel = P => P.name || P.tail || (MODELS[P.p.ac] ? MODELS[P.p.ac].name : "My airplane");
+const profTypeQ = P => { const t = profType(P); return t === "Other jet" ? "" : t; };
 const profType = P => MODELS[P.p.ac] ? MODELS[P.p.ac].name : P.p.acdm ? P.p.acdm : ({ jet: "Other jet", tp: "Turboprop", pi: "Piston" })[P.p.kind || "jet"];
 const profEqTxt = eq => { const L = [eq.rnav && "RNAV", eq.rf && "RF", eq.rnpar && "RNP AR", eq.cat3 ? "CAT III" : eq.cat2 ? "CAT II" : "CAT I", eq.efvs && "EFVS", eq.gls && "GLS"].filter(Boolean); return L.join(", "); };
 function profSnap() { const p = {}; PROF_KEYS.forEach(k => { if (PREF[k] !== undefined && PREF[k] !== null && PREF[k] !== "") p[k] = PREF[k]; }); if (!p.ac) p.ac = profCurAc(); return p; }
@@ -15986,7 +15987,7 @@ function profFormWire(R, onChange) { const ch = () => { profSync(); if (onChange
 function tqAcShow() { return window.tqAcShow ? window.tqAcShow() : false; }
 function profChipDraw() { const t = document.querySelector(".ttl"); if (!t) return; let b = document.getElementById("profChip");
   if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "profChip"; b.className = "pchip"; b.addEventListener("click", e => { e.stopPropagation(); if (!tqAcShow()) profMenu(); }); const hm = document.getElementById("hmenu"); if (hm) hm.prepend(b); else { const c = t.querySelector(".tlbtn, .kpbtn, .cfgbtn"); c ? t.insertBefore(b, c) : t.append(b); } }
-  const P = profCur(); b.innerHTML = `✈ ${esc(profLabel(P))} <small>${esc(profType(P))} · Cat ${esc(PREF.cat || "C")}</small> ›`; b.title = "Your airplane: opens it on the trip card, where you switch or edit it"; try { tqAcLabel(); } catch (e) {} }
+  const P = profCur(); b.innerHTML = `✈ ${esc(profLabel(P))} <small>${esc([profTypeQ(P), "Cat " + (PREF.cat || "C")].filter(Boolean).join(" · "))}</small> ›`; b.title = "Your airplane: opens it on the trip card, where you switch or edit it"; try { tqAcLabel(); } catch (e) {} }
 // A (Steven 2026-12-14): each profile row has its own ⋯ that opens Edit / Rename / Copy / Delete in place under the row
 function profMenu(anc) { let m = document.getElementById("profMenu"); if (m && !m.hidden) { m.hidden = true; return; }
   if (!m) { document.body.insertAdjacentHTML("beforeend", `<div id="profMenu" class="pmenu" role="menu" hidden></div>`); m = document.getElementById("profMenu");
@@ -16002,7 +16003,7 @@ function profMenu(anc) { let m = document.getElementById("profMenu"); if (m && !
   const r = (anc || document.getElementById("profChip")).getBoundingClientRect(); m.style.top = (r.bottom + scrollY + 6) + "px"; m.style.left = Math.max(8, Math.min(innerWidth - 320, r.left)) + "px"; m.hidden = false; }
 function profMenuDraw(m) { const own = PROF.L.filter(P => P.fleet == null), fl = PROF.L.filter(P => P.fleet != null), one = own.length < 2;
   const row = P => { const on = P.id === PROF.cur, f = P.fleet != null, eq = (on && !f ? PREF.eq : P.p.eq) || {}, nm = esc(profLabel(P));
-    return `<div class="pmrow${on ? " on" : ""}"><button type="button" class="pmuse" data-pm="${P.id}"><b>${nm}</b> · ${esc(profType(P))}${f ? ` <span class="pmfl">FROM DISPATCH</span>` : ""}<small>Cat ${esc((on && !f ? PREF.cat : P.p.cat) || "C")} · ${esc(profEqTxt(eq))}</small></button><button type="button" class="pmx" data-pmx="${P.id}" aria-expanded="false" aria-label="Options for ${nm}" title="${f ? "Copy to My airplanes" : `Edit, rename${one ? "" : " or delete"}`}">⋯</button></div>`
+    return `<div class="pmrow${on ? " on" : ""}"><button type="button" class="pmuse" data-pm="${P.id}"><b>${nm}</b>${profTypeQ(P) ? " · " + esc(profTypeQ(P)) : ""}${f ? ` <span class="pmfl">FROM DISPATCH</span>` : ""}<small>Cat ${esc((on && !f ? PREF.cat : P.p.cat) || "C")} · ${esc(profEqTxt(eq))}</small></button><button type="button" class="pmx" data-pmx="${P.id}" aria-expanded="false" aria-label="Options for ${nm}" title="${f ? "Copy to My airplanes" : `Edit, rename${one ? "" : " or delete"}`}">⋯</button></div>`
       + `<div class="pmact" data-pmfor="${P.id}"><div>${profBarHtml(P, one)}</div></div>`; };
   m.innerHTML = (fl.length ? `<div class="pmhd">MY AIRPLANES</div>` : "") + own.map(row).join("")
     + (fl.length ? `<div class="pmhd">${esc((fl[0].fleet || "Company").toUpperCase())} FLEET</div>` + fl.map(row).join("") : "")
@@ -16096,14 +16097,14 @@ CFG_SECTIONS.forEach(S => { if (["tiles", "units", "view", "fmt"].includes(S.id)
   if (i >= 0) CFG_SECTIONS.splice(i, 1, sec); else CFG_SECTIONS.unshift(sec); }
 // ---- Airplane flip tiles beside the clocks in the trip card (Steven 2026-12-19, G2): tail (or type) as tiles, arrow opens the airplane's settings ----
 function tqAcTiles(P) { let t = String(P.tail || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), ty = profType(P), tag = "";
-  if (t) tag = ty; else { const w = String(ty).trim().split(/\s+/); t = (MODELS[P.p.ac] ? MODELS[P.p.ac].name : (w[w.length - 1] || "")).toUpperCase().replace(/[^A-Z0-9]/g, "") || "JET"; if (/^(OTHERJET|TURBOPROP|PISTON)$/.test(t)) t = ({ OTHERJET: "JET", TURBOPROP: "PROP", PISTON: "PISTON" })[t]; }
+  if (t) tag = profTypeQ(P); else { const w = String(ty).trim().split(/\s+/); t = (MODELS[P.p.ac] ? MODELS[P.p.ac].name : (w[w.length - 1] || "")).toUpperCase().replace(/[^A-Z0-9]/g, "") || "JET"; if (/^(OTHERJET|TURBOPROP|PISTON)$/.test(t)) t = ({ OTHERJET: "JET", TURBOPROP: "PROP", PISTON: "PISTON" })[t]; }
   return `<span class="tqat">${[...t.slice(0, 8)].map(c => `<span class="tqa">${esc(c)}</span>`).join("")}</span>${tag ? `<small class="tqag">${esc(tag)}</small>` : ""}`; }
-function tqAcLabel() { const b = document.getElementById("tqacb"); if (!b) return; const P = profCur(); if (!P) return; b.querySelector(".tqai").innerHTML = tqAcTiles(P); b.title = "Your airplane: tap to see and change its settings"; const q = document.querySelector("#tqacd .tqpc"); if (q) q.innerHTML = `✈ <b>${esc(profLabel(P))}</b> <small>${esc(profType(P))} · Cat ${esc(PREF.cat || "C")}</small> <span>Switch or add airplane ▾</span>`; }
+function tqAcLabel() { const b = document.getElementById("tqacb"); if (!b) return; const P = profCur(); if (!P) return; b.querySelector(".tqai").innerHTML = tqAcTiles(P); b.title = "Your airplane: tap to see and change its settings"; const q = document.querySelector("#tqacd .tqpc"); if (q) q.innerHTML = `✈ <b>${esc(profLabel(P))}</b> <small>${esc([profTypeQ(P), "Cat " + (PREF.cat || "C")].filter(Boolean).join(" · "))}</small> <span>Switch or add airplane ▾</span>`; }
 function tqAcInit() { const c = document.getElementById("tpclk"); if (!c || document.getElementById("tqclkrow") || typeof profCur !== "function") return;
   c.insertAdjacentHTML("beforebegin", `<div class="tqclkrow" id="tqclkrow"></div>`); const row = document.getElementById("tqclkrow"); row.appendChild(c);
   row.insertAdjacentHTML("beforeend", `<button type="button" id="tqacb" class="tqacb" aria-expanded="false" aria-controls="tqacd"><span class="tqai"></span><svg class="tqacv" viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="tqacd" id="tqacd" hidden></div>`);
   const btn = document.getElementById("tqacb"), pan = document.getElementById("tqacd");
-  const pcHtml = () => { const P = profCur(); return `<button type="button" class="tqpc" data-pmopen aria-haspopup="true">✈ <b>${esc(profLabel(P))}</b> <small>${esc(profType(P))} · Cat ${esc(PREF.cat || "C")}</small> <span>Switch or add airplane ▾</span></button>`; };
+  const pcHtml = () => { const P = profCur(); return `<button type="button" class="tqpc" data-pmopen aria-haspopup="true">✈ <b>${esc(profLabel(P))}</b> <small>${esc([profTypeQ(P), "Cat " + (PREF.cat || "C")].filter(Boolean).join(" · "))}</small> <span>Switch or add airplane ▾</span></button>`; };
   const draw = () => { pan.innerHTML = pcHtml() + profFormHtml(false) + cfgRow("Approach category", cfgSeg("cat", [["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"]]), "Used for the lowest minimums and alternate minimums");
     try { cfgWireSeg(pan, () => { profSync(); tqAcLabel(); }); } catch (e) {}
     profFormWire(pan, (k, reg) => { tqAcLabel(); if (k === "redraw" || k === "redraw-keep") { draw(); if (reg) { const o = pan.querySelector(".pfreg"); if (o) o.outerHTML = reg; } } }); };
