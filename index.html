@@ -15960,7 +15960,9 @@ function profFormWire(R, onChange) { const ch = () => { profSync(); if (onChange
       ai.addEventListener("input", () => { clearTimeout(sgT); sgT = setTimeout(show, 200); });
       ai.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); hide(); ai.blur(); } if (e.key === "Escape") hide(); });
       ai.addEventListener("blur", () => setTimeout(hide, 150)); }
-    ai.addEventListener("change", async () => { const v = acdNorm(ai.value.replace(/^\s*gulfstream\s+(?=g\s*-?\d)/i, "")), g = Object.keys(MODELS).find(k => acdNorm(MODELS[k].name) === v || acdNorm(k) === v); if (g) { profSetType(g); profSync(); if (onChange) onChange("redraw"); return; }
+    ai.addEventListener("change", async () => { { const P0 = profCur(), rg = P0 && P0.reg; // a type that doesn't fit the registered tail clears the tail (Steven 2026-12-19)
+        if (rg && P0.tail) { const typed = acdNorm(ai.value), toks = String(rg.model || "").toUpperCase().split(/[^A-Z0-9]+/).filter(x => x.length >= 3); if (typed.length >= 2 && !toks.some(x => typed.includes(x)) && !typed.includes(acdNorm(rg.model || "~"))) { P0.tail = ""; P0.reg = null; profPut(PROF); const t = R.querySelector('[data-pf="tail"]'); if (t) t.value = ""; const o = R.querySelector(".pfreg"); if (o) { o.hidden = true; o.innerHTML = ""; } } } }
+      const v = acdNorm(ai.value.replace(/^\s*gulfstream\s+(?=g\s*-?\d)/i, "")), g = Object.keys(MODELS).find(k => acdNorm(MODELS[k].name) === v || acdNorm(k) === v); if (g) { profSetType(g); profSync(); if (onChange) onChange("redraw"); return; }
       const A = await acdGet(); const a = A && A.a.find(x => acdNorm(acdName(x)) === v); profSetType("none"); if (a) acdApply(a); else { PREF.acdm = null; PREF.mtow = null; } profSync(); if (onChange) onChange("redraw"); }); }
   const lk = R.querySelector("[data-pflook]"); let out = null;
   // find the result line at tap time: after a redraw it is replaced by the saved result, so a reference taken at wiring time went stale (errors never showed)
@@ -22036,8 +22038,8 @@ input.gxin{padding-right:38px!important}
     b.addEventListener("mousedown", e => e.preventDefault()); b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); I.value = ""; I.dispatchEvent(new Event("input", { bubbles: true })); I.dispatchEvent(new Event("change", { bubbles: true })); I.focus(); upd(); }); };
   // every text entry box (Steven 2026-12-19), except read-only, tiny boxes, ones with their own clear or button, and pop-up keypads
   const SEL = 'input[type="search"],input:not([type]),input[type="text"],input[type="email"],input[type="url"],input[type="tel"]';
-  const okTxt = I => !I.readOnly && !I.disabled && !I.hidden && I.offsetWidth >= 110 && !I.closest(".uapx,.pfjw,.tme,.gxc,[data-noclr],#cfgP .cfgnum") && !(I.parentElement && I.parentElement.querySelector(".uaclr,.gxc,.tpclr"));
-  const scan = () => document.querySelectorAll(SEL).forEach(I => { if (I.offsetParent && (I.type === "search" || okTxt(I))) add(I); });
+  const okTxt = I => !I.readOnly && !I.disabled && !I.hidden && I.offsetWidth >= 110 && !I.closest(".uapx,.pfjw,.tme,.gxc,[data-noclr],#cfgP .cfgnum,#tpw .tpbar") && !(I.parentElement && I.parentElement.querySelector(".uaclr,.gxc,.tpclr,.tpxc,.xcl"));
+  const scan = () => { document.querySelectorAll('#tpw .tpbar .gxc,.uapx .gxc').forEach(x => { const i = x.previousElementSibling; if (i) i.classList.remove("gxin"); x.remove(); }); document.querySelectorAll(SEL).forEach(I => { if (I.offsetParent && (I.type === "search" || okTxt(I))) add(I); }); };
   new MutationObserver(() => { clearTimeout(scan._t); scan._t = setTimeout(scan, 120); }).observe(document.body, { childList: true, subtree: true }); setTimeout(scan, 500); })();
 /* N6 iPhone (Steven 2026-12-16): the opened tile's own chips switch its tabs, so the panel needs no second tab bar */
 const n6Sync = () => { const B = document.querySelector('#checks .ckb.rgb.rgm[aria-expanded="true"]'), P = B && B.nextElementSibling, s = P && P.querySelector('.rgtabs [aria-selected="true"]'); if (!s) return; B.querySelectorAll(".rgch [data-rgt]").forEach(x => x.classList.toggle("cur", x.dataset.rgt === s.dataset.rgt)); };
@@ -22153,6 +22155,37 @@ window.addEventListener("click", e => { if (!matchMedia("(max-width:600px)").mat
   addEventListener("scroll", () => { if (kp && kp.classList.contains("on")) place(); }, { passive: true, capture: true }); addEventListener("resize", () => { if (kp && kp.classList.contains("on")) place(); });
   scan(document); new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && scan(n)))).observe(document.documentElement, { childList: true, subtree: true });
 })();
+</script>
+<style id="tkcss">
+/* Tail-number keyboard (Steven 2026-12-19, K1): digits on top, only the letters a U.S. tail can use, keys dim as the number fills in */
+.tkb{position:fixed;left:50%;bottom:0;transform:translate(-50%,102%);width:min(680px,100%);box-sizing:border-box;z-index:10060;background:#d3d8e0;border-radius:18px 18px 0 0;padding:8px 8px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(20,50,79,.25);transition:transform .2s ease;-webkit-user-select:none;user-select:none}
+.tkb.on{transform:translate(-50%,0)}
+.tkb .th{display:flex;align-items:center;gap:8px;padding:2px 6px 8px;font-size:.75rem;font-weight:700;color:#4d5a68}.tkb .th b{font-size:1.25rem;letter-spacing:.1em;color:#14324f}.tkb .th span{margin-left:auto}
+.tkb .tr{display:flex;gap:5px;margin-bottom:5px}.tkb .tr:last-child{margin-bottom:0}
+.tkb button{flex:1;min-width:0;height:46px;border:0;border-radius:9px;background:#fff;color:#14324f;font:inherit;font-size:1.125rem;font-weight:800;box-shadow:0 1px 0 rgba(0,0,0,.25);padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tkb button:active{background:#e4e9f0}.tkb button.d{opacity:.28;pointer-events:none}.tkb button.s{background:#aeb6c1;font-size:.8125rem}.tkb button.go{background:#14324f;color:#fff;font-size:.875rem}.tkb button.n{background:#e8edf3;font-size:.8125rem}.tkb button.w2{flex:2}
+@media (prefers-reduced-motion:reduce){.tkb{transition:none}}
+</style>
+<script>
+(() => { if (!matchMedia("(pointer:coarse)").matches) return; let kb = null, cur = null; const SEL = 'input[data-pf="tail"]', LET = "ABCDEFGHJKLMNPQRSTUVWXYZ".split("");
+  const body = v => v.replace(/^N/, ""), ok = (v, ch) => { const b = body(v); if (b.length >= 5) return false; const L = (b.match(/[A-Z]/g) || []).length, D = b.length - L;
+    if (/\d/.test(ch)) return !(L > 0) && !(b === "" && ch === "0"); if (D === 0) return false; return L < 2 && D <= 4 && b.length + 1 <= 5 && !(D === 4 && L >= 1); };
+  const intl = () => !!(cur && cur.dataset.tkx);
+  const draw = () => { if (!kb || !cur) return; const v = cur.value.toUpperCase(); kb.querySelector(".th b").textContent = v || "N"; kb.querySelectorAll("[data-c]").forEach(b => b.classList.toggle("d", !ok(v || "N", b.dataset.c))); };
+  const build = () => { kb = document.createElement("div"); kb.className = "tkb"; kb.setAttribute("role", "group"); kb.setAttribute("aria-label", "Tail number keyboard");
+    const k = (c, t, x) => `<button type="button" data-c="${c}"${x ? ` class="${x}"` : ""}>${t}</button>`;
+    kb.innerHTML = `<div class="th"><b>N</b><span>U.S. tail: N + 1 to 5 characters, letters last (max 2)</span></div><div class="tr">${"1234567890".split("").map(d => k(d, d)).join("")}<button type="button" data-a="bk" class="s">⌫</button></div><div class="tr">${LET.slice(0, 12).map(l => k(l, l)).join("")}</div><div class="tr">${LET.slice(12).map(l => k(l, l)).join("")}</div><div class="tr"><button type="button" data-a="intl" class="s w2">Other country</button><button type="button" data-a="clr" class="n w2">Clear</button><button type="button" data-a="go" class="go w2">Look up ✈</button></div>`;
+    const hit = e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest("button"); if (!b || !cur) return; const a = b.dataset.a, c = b.dataset.c;
+      if (a === "go") { cur.blur(); return; } if (a === "intl") { cur.dataset.tkx = "1"; cur.inputMode = "text"; hide(); const x = cur; x.blur(); setTimeout(() => x.focus(), 60); return; }
+      let v = cur.value.toUpperCase(); if (a === "clr") v = ""; else if (a === "bk") v = v.slice(0, -1); else if (c) { if (!v) v = "N"; if (!ok(v, c)) return; v += c; }
+      cur.value = v; cur.dispatchEvent(new Event("input", { bubbles: true })); draw(); };
+    kb.addEventListener("touchstart", hit, { passive: false }); kb.addEventListener("mousedown", hit); kb.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); }); document.body.appendChild(kb); };
+  const show = el => { if (!kb) build(); cur = el; if (!el.value) { el.value = "N"; } draw(); requestAnimationFrame(() => { kb.classList.add("on"); setTimeout(() => { const r = el.getBoundingClientRect(), top = innerHeight - kb.offsetHeight - 16; if (r.bottom > top) window.scrollBy({ top: r.bottom - top, behavior: "smooth" }); }, 230); }); };
+  const hide = () => { if (kb) kb.classList.remove("on"); };
+  const prep = r => (r.matches && r.matches(SEL) ? [r] : []).concat([...(r.querySelectorAll ? r.querySelectorAll(SEL) : [])]).forEach(el => { if (!el.dataset.tkx) el.inputMode = "none"; });
+  document.addEventListener("focusin", e => { const el = e.target; if (el.matches && el.matches(SEL) && !el.dataset.tkx) { el.inputMode = "none"; show(el); } });
+  document.addEventListener("focusout", e => { if (e.target.matches && e.target.matches(SEL)) { if (e.target.value === "N") e.target.value = ""; cur = null; setTimeout(() => { if (!cur) hide(); }, 80); } });
+  new MutationObserver(m => m.forEach(x => x.addedNodes.forEach(n => n.nodeType === 1 && prep(n)))).observe(document.body, { childList: true, subtree: true }); prep(document.body); })();
 </script>
 </body>
 </html>
