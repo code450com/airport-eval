@@ -743,7 +743,7 @@ async function dMe(env, k) { if (typeof k !== "string" || k.length < 20) return 
 const dQueue = (env, person, msg) => env.DISPATCH.prepare("INSERT INTO outbox (person, msg, at) VALUES (?, ?, ?)").bind(person, JSON.stringify(msg), Date.now());
 const dTripLabel = legs => legs.length ? [legs[0].dep, ...legs.map(l => l.dest)].join(" → ") : "";
 const dZ = t => { const d = new Date(t); return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()] + " " + String(d.getUTCHours()).padStart(2, "0") + String(d.getUTCMinutes()).padStart(2, "0") + "Z"; };
-function dCleanLegs(L) { return (Array.isArray(L) ? L : []).slice(0, 8).map(l => ({ dep: dIcao(l.dep), dest: dIcao(l.dest), alt: dIcao(l.alt), etd: Math.round(+l.etd || 0), eta: Math.round(+l.eta || 0) || null, fl: Math.max(0, Math.min(600, Math.round(+l.fl || 0))) || null, pax: Math.max(0, Math.min(99, Math.round(+l.pax || 0))), note: dStr(l.note, 200) }))
+function dCleanLegs(L) { return (Array.isArray(L) ? L : []).slice(0, 8).map(l => ({ dep: dIcao(l.dep), dest: dIcao(l.dest), alt: dIcao(l.alt), etd: Math.round(+l.etd || 0), eta: Math.round(+l.eta || 0) || null, fl: Math.max(0, Math.min(600, Math.round(+l.fl || 0))) || null, pax: Math.max(0, Math.min(99, Math.round(+l.pax || 0))), note: dStr(l.note, 200), xs: (Array.isArray(l.xs) ? l.xs : []).slice(0, 6).map(x => ({ seat: dStr(x && x.seat, 4), person: x && x.person ? dStr(x.person, 40) : null })) }))
   .filter(l => l.dep && l.dest && l.etd > 1.6e12); }
 // what changed for the crew: airports, ETD by more than 15 min, aircraft, leg count. Notes don't count.
 function dChanges(o, n) { const out = [];
