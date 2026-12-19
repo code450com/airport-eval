@@ -18249,8 +18249,8 @@ function circPlan(o) {
     Q.forEach(p => { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }); Q.slice().reverse().forEach(p => { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); });
     return lo.slice(0, -1).concat(up.slice(0, -1)); })();
   const HE = H.map((a, i) => { const b = H[(i + 1) % H.length], ex = b[0] - a[0], ey = b[1] - a[1], l = Math.hypot(ex, ey) || 1; return [a[0], a[1], ey / l, ex / l]; });
-  const inside = p => { let m = 1e9; for (const e of HE) { const d = (p[1] - e[1]) * e[3] - (p[0] - e[0]) * e[2]; if (d < m) m = d; } return m; };
-  const sgn = inside([0, 0]) < 0 ? -1 : 1, inA0 = p => inside(p) * sgn;
+  const sg0 = 1, inside = (p, lim) => { let m = 1e9; for (const e of HE) { const d = (p[1] - e[1]) * e[3] - (p[0] - e[0]) * e[2]; if (d < m) { m = d; if (lim != null && sg0 * m < lim) break; } } return m; }; // lim: stop once it is already outside the limit (callers that only compare)
+  const sgn = inside([0, 0]) < 0 ? -1 : 1, inA0 = (p, lim) => inside(p, sgn > 0 ? lim : null) * sgn;
   // circling NA from the plate notes (Steven 2026-12-13): [{dir:"N".."NW", rw:"13", rw2:"31"}] = no circling on that side of the runway line.
   // Several notes = several NA sides (union). The side is the one whose outward normal points closest to the compass direction.
   const CMP = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 }, rwE = n => end(n) || E.find(e => rw1(e.n).replace(/[LRC]$/, "") === rw1(n).replace(/[LRC]$/, ""));
@@ -18259,7 +18259,7 @@ function circPlan(o) {
     return { ...q, a, nx, ny, ux: dx / l, uy: dy / l }; }).filter(Boolean);
   const naIn = p => { let d = -1e9; for (const q of NAS) d = Math.max(d, (p[0] - q.a[0]) * q.nx + (p[1] - q.a[1]) * q.ny); return d; };
   const NA = NAS.length ? NAS : null;
-  const inA = p => { const m = inA0(p); if (!NA) return m; const d = naIn(p); return d > .05 ? Math.min(m, -d) : m; };
+  const inA = (p, lim) => { const m = inA0(p, lim); if (!NA) return m; const d = naIn(p); return d > .05 ? Math.min(m, -d) : m; };
   const naHit = pts => !!NA && pts.some(q => naIn(q) > .05);
   // NA part of the circling area, for the map: the hull clipped to each NA side (Sutherland-Hodgman)
   const naPoly = q => { let poly = H; const f = p => (p[0] - q.a[0]) * q.nx + (p[1] - q.a[1]) * q.ny, out = []; for (let i = 0; i < poly.length; i++) { const A1 = poly[i], B1 = poly[(i + 1) % poly.length], fa = f(A1), fb = f(B1);
@@ -18308,18 +18308,24 @@ function circPlan(o) {
       o2.sc = (o2.margin >= 0 ? 3 : 0) + (o2.sr.lost < .01 ? 1 : 0) - o2.sr.lost * 2 - (KV && o2.sr.lost > .02 ? 20 : 0) + (s1 === s2 ? .4 : 0) - d.len / 10 - (o2.na ? 5 : 0); C.push(o2); }
     C.sort((a, b) => b.sc - a.sc); return C[0] || null; }
   // long base (Steven): reach a base leg square to the landing runway as early as you can, fly it as long as the area allows (0.3 NM inside the edge), then turn final
-  function basePath() { const x0 = -(LS + r2); let best = null; const SEGS = (ys, xb, yy, s1, s3, BUF) => { const hb = ys > 0 ? -Math.PI / 2 : Math.PI / 2, s2 = ys > 0 ? 1 : -1, Eb = [xb, ys * yy], d = dubins(B, h0, Eb, hb, s1, s3); if (!d) return null;
+  function basePath(relax) { const x0 = -(LS + r2); let best = null; const SEGS = (ys, xb, yy, s1, s3, BUF) => { const hb = ys > 0 ? -Math.PI / 2 : Math.PI / 2, s2 = ys > 0 ? 1 : -1, Eb = [xb, ys * yy];
+      // cheap reject first: the base corners are on the path, so one outside the area (by the buffer) fails whatever the turn onto base does
+      if (inA(toMap(Eb)) < BUF || inA(toMap([xb, ys * r2])) < BUF || inA(toMap([xb + r2, 0])) < BUF) return null;
+      const d = dubins(B, h0, Eb, hb, s1, s3); if (!d) return null;
       const T2 = [xb, ys * r2], Rp = [xb + r2, 0], A2 = arc([xb + r2, ys * r2], T2, Rp, s2);
       const segs = d.segs.map(g => g.k === "t2" ? { ...g, k: "t1b" } : g.k === "st" ? { ...g, k: "lead" } : g).concat([{ k: "base", P: [Eb, T2] }, { k: "t2", s: s2, P: A2.P, deg: A2.deg }, { k: "fin", P: [Rp, [0, 0]] }]);
-      let m = 1e9; for (const g of segs) for (const q of g.P) { m = Math.min(m, inA(toMap(q))); if (m < BUF) break; } if (m < BUF) return null; return { segs, m, len: d.len + (yy - r2) + A2.len - xb - r2, baseL: yy - r2, rollD: -(xb + r2), dl: d.len, s1, s3, s2 }; };
+      let m = 1e9; for (const g of segs) for (const q of g.P) { m = Math.min(m, inA(toMap(q), BUF)); if (m < BUF) break; } if (m < BUF) return null; return { segs, m, len: d.len + (yy - r2) + A2.len - xb - r2, baseL: yy - r2, rollD: -(xb + r2), dl: d.len, s1, s3, s2 }; };
     // every base line (distance out, length) that fits: score = longer base, short legs to get there, airport kept in view
-    for (const BUF of [.3, 0]) { if (best) break;
-      for (const ys of [1, -1]) for (let xb = x0; xb >= x0 - 3; xb -= .2) for (const s1 of [1, -1]) for (const s3 of [1, -1]) for (let yy = r2 + .2; yy <= 6; yy += .25) {
+    // no long base fits inside the circling area (MEM LOC 27 to 18R, Steven 2026-12-19: stable 500 ft out + turn radius is wider than the area): still draw the long base, the one that leaves the area least, and let the margin check flag it
+    for (const BUF of relax ? [-9] : [.3, 0]) { if (best) break; const PEN = BUF < 0 ? 8 : 0;
+      for (const ys of [1, -1]) for (let xb = x0; xb >= x0 - (relax ? 1.2 : 3); xb -= .2) for (const s1 of [1, -1]) for (const s3 of [1, -1]) { let seen = 0; for (let yy = r2 + .2; yy <= (relax ? r2 + 1.7 : 6); yy += .25) {
+        // the area is convex, so once the base corner has been inside and goes outside, a longer base stays outside
+        if (inA(toMap([xb, ys * yy]), BUF) >= BUF) seen = 1; else if (seen) break;
         const ok = SEGS(ys, xb, yy, s1, s3, BUF); if (!ok) continue; if (ok.segs.some(g => g.deg > 200)) continue;
-        const pre = ok.baseL - .35 * (ok.rollD - LS) - .25 * ok.dl; if (best && pre + 1.2 < best.sc) continue;
+        const pre = ok.baseL - .35 * (ok.rollD - LS) - .25 * ok.dl + PEN * Math.min(0, ok.m); if (best && pre + 1.2 < best.sc) continue;
         const o2 = finish(ok.segs, { mode: "base", rollD: ok.rollD, len: ok.len, baseL: ok.baseL, side: ok.s2 > 0 ? "L" : "R", jTurn: ok.s1 > 0 ? "L" : "R" });
         o2.sc = pre + (o2.sr.lost < .01 ? 1 : 0) - o2.sr.lost * 5 - (KV && o2.sr.lost > .02 ? 20 : 0) - (o2.na ? 5 : 0) + (ok.s1 === ok.s3 && ok.s3 === ok.s2 ? .3 : 0);
-        if (!best || o2.sc > best.sc) best = o2; } }
+        if (!best || o2.sc > best.sc) best = o2; } } }
     return best; }
   // standard traffic pattern for your type (Steven 2026-12-12): downwind o.pat.d NM out on the pattern side, base turn with the threshold about 45° behind,
   // corners at the widest wind radius. Overlay = the pattern itself; mode "pat" = from visual, join it (turn-straight-turn onto mid-downwind) and fly it.
@@ -18340,7 +18346,11 @@ function circPlan(o) {
   // keep the airport in view (Steven 2026-12-13, TEB): paths that put the airport more than 120° off the nose are scored out above; if your shape still can't,
   // use another shape that can, and when none can, keep the drawing but mark it not flyable (p.noView)
   const lostOk = q => q && q.sr.lost <= .02, FN = { vis: visPath, base: basePath, pat: patPath };
-  let pick = (FN[o.mode] || basePath)(); if (!pick) pick = visPath(); if (!pick) return null;
+  let pick = (FN[o.mode] || basePath)(); if (!pick) pick = visPath();
+  // Long base that fits nowhere inside the area (MEM LOC 27 to 18R, Steven 2026-12-19): when Shortest doesn't fit either, still draw the long base that leaves the area least; the margin check flags it
+  if ((o.mode || "base") === "base" && (!pick || pick.mode !== "base" && pick.margin < 0)) { const rb = basePath(true); if (rb) pick = rb; }
+  if (pick && (o.mode || "base") === "base" && pick.mode !== "base") pick.noFit = o.mode || "base"; // asked for Long base but none fits inside the area: say so
+  if (!pick) return null;
   if (KV && !lostOk(pick)) { const alt = ["base", "vis", "pat"].filter(m => m !== o.mode).map(m => FN[m]()).find(q => lostOk(q) && q.margin >= 0); if (alt) { alt.fellBack = o.mode; pick = alt; } else pick.noView = 1; }
   // time on each leg: ground speed along the track at each step (true airspeed with the wind)
   pick.legs = pick.segs.map(g => { let t = 0, dist = 0; for (let i = 1; i < g.P.length; i++) { const a = g.P[i - 1], b = g.P[i], dl = Math.hypot(b[0] - a[0], b[1] - a[1]); if (dl < 1e-9) continue; const ux = (b[0] - a[0]) / dl, uy = (b[1] - a[1]) / dl, along = wx * ux + wy * uy, cr = wx * uy - wy * ux; t += dl * NM / (Math.sqrt(Math.max(1, V * V - cr * cr)) + along); dist += dl; }
@@ -18588,7 +18598,7 @@ function crResHtml(p, host) { if (!p) { const o2 = crRuleO(host), PL = crPlateTx
   p.legs.forEach(g => { if (tl[g.k]) { if (g.t >= 4) st.push(`${lr(g.s)} ${tl[g.k]}`); } else if (g.k === "base") st.push(`base ${Z(g.crs)} ${g.dist.toFixed(1)} NM`); else if (g.k === "dw") st.push(`downwind ${Z(g.crs)}`); else if (g.k !== "fin" && g.dist >= .2) st.push(`${Z(g.crs)} ${g.dist.toFixed(1)} NM`); });
   const mL = k => ((CR_MODES.find(x => x[0] === k) || [, k])[1] || k);
   const plan = p.noView ? `<div class="crstab no crnv"><b>⚠ No circle here keeps the airport in view</b><div>Every path that's stable by 500 ft turns the airport more than 120° off the nose (grey on the map). The drawn path is not flyable: it shows why.</div></div>`
-    : `<div class="crplan"><span class="crpk">SAMPLE PATH</span> ${st.join(" → ")} → final ${esc(o.land)} <span class="t">· ${crMmss(p.total)}</span>${p.fellBack ? `<span class="t"> · ${esc(mL(p.mode))} shape: ${esc(mL(p.fellBack))} would lose sight of the airport</span>` : ""}</div>`;
+    : `<div class="crplan"><span class="crpk">SAMPLE PATH</span> ${st.join(" → ")} → final ${esc(o.land)} <span class="t">· ${crMmss(p.total)}</span>${p.fellBack ? `<span class="t"> · ${esc(mL(p.mode))} shape: ${esc(mL(p.fellBack))} would lose sight of the airport</span>` : ""}${p.noFit && !p.fellBack ? `<span class="t"> · ${esc(mL(p.mode))} shape: no ${esc(mL(p.noFit))} fits inside the circling area</span>` : ""}</div>`;
   const pt = o.pat, agl = pt.tpa != null && pt.el != null ? pt.tpa - pt.el : null;
   const ld = crLastDesc(p), r3 = crR3(p), l3 = ld && !ld.late ? crLastDesc(p, r3) : null, nmL = { t1: "turn at visual", st: "straight leg", lead: "leg to base", t1b: "turn onto base", join: "leg to downwind", t1d: "turn onto downwind", dw: "downwind", t3: "turn to base", base: "base leg", t2: "turn to final", fin: "final" };
   const ovT = ovs ? `<div class="crtl"><span class="crtag o">OVERSHOOTING TAILWIND</span><span>${ovs.tw} kt tailwind on the ${crZ3(ovs.crs)}° leg into the turn to final. A calm-day turn there would carry you about ${ovs.over.toFixed(2)} NM past the final course; holding it needs about ${ovs.bank}° of bank (limit ${ovs.lim}°). The path above already starts that turn early for this wind.</span></div>` : "";
