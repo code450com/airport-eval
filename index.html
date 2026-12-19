@@ -18348,7 +18348,7 @@ function circPlan(o) {
   const lostOk = q => q && q.sr.lost <= .02, FN = { vis: visPath, base: basePath, pat: patPath };
   let pick = (FN[o.mode] || basePath)(); if (!pick) pick = visPath();
   // Long base that fits nowhere inside the area (MEM LOC 27 to 18R, Steven 2026-12-19): when Shortest doesn't fit either, still draw the long base that leaves the area least; the margin check flags it
-  if ((o.mode || "base") === "base" && (!pick || pick.mode !== "base" && pick.margin < 0)) { const rb = basePath(true); if (rb) pick = rb; }
+  if (!o.noRelax && (o.mode || "base") === "base" && (!pick || pick.mode !== "base" && pick.margin < 0)) { const rb = basePath(true); if (rb) pick = rb; }
   if (pick && (o.mode || "base") === "base" && pick.mode !== "base") pick.noFit = o.mode || "base"; // asked for Long base but none fits inside the area: say so
   if (!pick) return null;
   if (KV && !lostOk(pick)) { const alt = ["base", "vis", "pat"].filter(m => m !== o.mode).map(m => FN[m]()).find(q => lostOk(q) && q.margin >= 0); if (alt) { alt.fellBack = o.mode; pick = alt; } else pick.noView = 1; }
@@ -18546,7 +18546,7 @@ function crStab(p, o) { const hA = o.mda - o.elev, ti = p.legs.findIndex(g => g.
 function crAtMin(host, o) { const k = JSON.stringify(o); if (host._crMk === k) return host._crM; host._crMk = k;
   // every path shape counts: at the minimum the question is whether ANY sensible circle works, starting with the one picked
   const MO = [o.mode].concat(CR_MODES.map(x => x[0]).filter(x => x !== o.mode));
-  const one = (v, mo) => { let q = null; try { q = circPlan({ ...o, mode: mo, cvis: v, vis: v, ceil: null }); } catch (e) { q = null; } if (!q) return null; const s = crStab(q, o), far = (q.sr && q.sr.whereF) || [], bh = q.sr && q.sr.lost > .02 ? q.sr.where || [] : []; return { v, mo, q, s, far, bh, ok: !s.why.length && !far.length && !bh.length }; };
+  const one = (v, mo) => { let q = null; try { q = circPlan({ ...o, mode: mo, cvis: v, vis: v, ceil: null, noRelax: 1 }); } catch (e) { q = null; } if (!q) return null; const s = crStab(q, o), far = (q.sr && q.sr.whereF) || [], bh = q.sr && q.sr.lost > .02 ? q.sr.where || [] : []; return { v, mo, q, s, far, bh, ok: !s.why.length && !far.length && !bh.length }; };
   const run = v => { let f = null; for (const mo of MO) { const r = one(v, mo); if (r && r.ok) return r; if (!f && r) f = r; } return f; };
   const m = run(o.cvis); let need = null; const fixV = m ? m.s.fixV : 0;
   if (m && !m.ok && fixV && (m.s.why.length || m.far.length)) { for (let v = Math.ceil((o.cvis + .25) * 2) / 2; v <= 5.001; v += .5) { const r = run(v); if (r && r.ok) { const r2 = v - .25 > o.cvis + .01 ? run(v - .25) : null; need = r2 && r2.ok ? r2 : r; break; } } }
