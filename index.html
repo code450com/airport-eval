@@ -1819,9 +1819,15 @@ async function osmFetch(ep, q, stop) {
     return j.elements;
   } finally { clearTimeout(tm); }
 }
+// callers asking for the same airport while a lookup is under way share it (2026-12-19: one airport open sent the same taxiway
+// query 6 times to each of the 3 servers, because the cache only fills when the first answer comes back)
+const osmLive = {};
 async function loadOSM(A, key) {
   if (window.__OSM_MOCK) return window.__OSM_MOCK;
   if (key in osmCache) return osmCache[key];
+  return osmLive[key] || (osmLive[key] = loadOSM0(A, key).finally(() => { delete osmLive[key]; }));
+}
+async function loadOSM0(A, key) {
   const local = osmLoadLocal(key); if (local) return (osmCache[key] = local);
   const b = osmBox(A); if (!b) throw new Error("no box");
   const q = `[out:json][timeout:25];way["aeroway"~"^(taxiway|taxilane|apron|terminal|hangar)$"](${b.map(v => v.toFixed(4)).join(",")});out tags geom;`;
@@ -3354,13 +3360,19 @@ const METC = {};
 const WXRF = { on: false, busy: false, gen: 0, at: {}, obs: {}, A: null };
 // outside the U.S. (Steven 2026-12-10): METARs and TAFs from aviationweather.gov through your Worker helper
 const WHC = {};
-async function helperWx(kind, ic) { const k = kind + ic; if (WHC[k] && Date.now() - WHC[k].at < 5 * 6e4) return WHC[k].v; if (typeof HELPER_URL !== "string" || !HELPER_URL) return null;
+async function helperWx(kind, ic) { const k = kind + ic, f = k + "|" + WXRF.gen; if (WHC[k] && Date.now() - WHC[k].at < 5 * 6e4) return Promise.resolve(WHC[k].v);
+  return WHP[f] || (WHP[f] = helperWx0(kind, ic, k).finally(() => { delete WHP[f]; })); }
+async function helperWx0(kind, ic, k) { if (typeof HELPER_URL !== "string" || !HELPER_URL) return null;
   let v = null; try { const r = await fetch(`${HELPER_URL}/${kind}?ids=${encodeURIComponent(ic)}${WXRF.on ? "&fresh=1" : ""}`, { cache: "no-store" }); if (r.ok) { const j = await r.json(); v = (Array.isArray(j) ? j : []).find(x => x && (x.icaoId || "").toUpperCase() === ic) || null; } } catch (e) {}
   WHC[k] = { at: Date.now(), v }; return v; }
 async function metGetW(A) { const ic = icaoOfA(A), x = await helperWx("metar", ic); if (!x || !x.rawOb) return null; const raw = String(x.rawOb).replace(/^(METAR|SPECI)\s+/, "").trim(), T = raw.split(/\s+/), m = /^(\d{2})(\d{2})(\d{2})Z$/.exec(T[1] || ""), n = new Date();
   let at = x.obsTime ? new Date(x.obsTime * 1000) : m ? new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), +m[1], +m[2], +m[3])) : n; if (at - n > 864e5) at = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - 1, +m[1], +m[2], +m[3]));
   const o = { raw, at, g: wxGroup(T.slice(2)) }; return { st: ic, dist: 0, obs: [o], now: o, intl: true }; }
-async function metGet(A) { if (A.world) return metGetW(A);
+// one fetch per airport at a time (2026-12-19 optimization): up to 9 tiles asked for the same METAR at once on every airport open,
+// and each started its own fetch because the 5-minute cache is only filled when the first one finishes. Callers now share it.
+const METP = {}, WHP = {};
+async function metGet(A) { if (A.world) return metGetW(A); const k = icaoOfA(A) + "|" + WXRF.gen; return METP[k] || (METP[k] = metGet0(A).finally(() => { delete METP[k]; })); }
+async function metGet0(A) {
   const ic = icaoOfA(A), c = aptLL(A), key = ic; if (METC[key] && Date.now() - METC[key].at < 5 * 6e4) return METC[key].v;
   const tryS = async id => { const j = await nwsGet(nwsAged(`https://api.weather.gov/stations/${id}/observations?limit=40`, 5 * 6e4)), all = (j.features || []).map(x => x.properties), f = all.filter(p => p.rawMessage);
     if (!f.length || Date.now() - new Date(f[0].timestamp) > 4 * 36e5) return null; f.now = all.find(p => p.temperature && p.temperature.value != null) || null; return f; };
@@ -7089,10 +7101,12 @@ function ldBar() { LDS.q = 0; faceCheck(); let b = document.getElementById("ldba
 // flies off the right edge and the bar fades. Reduced motion: no flying or holding; the jet stays parked and the bar fills.
 const LDJ = { x: 0, tgt: 0, g: 0, fly: 0, done: false, hold: null, step: 0, raf: 0, last: 0 };
 const ldRM = matchMedia("(prefers-reduced-motion: reduce)");
+// the bar's width is read once per resize, not every frame: reading it each frame made the browser redo the page's styles 60 times a second while loading (2026-12-19)
+addEventListener("resize", () => { LDJ.w = 0; }, { passive: true });
 function ldJetGo() { if (!LDJ.raf) { LDJ.last = performance.now(); LDJ.raf = requestAnimationFrame(ldJet); } }
 function ldHoldOff(b) { const h = b.querySelector("svg"); if (h) h.classList.remove("on"); }
 function ldJet(now) { const J = LDJ, b = document.getElementById("ldbar"); J.raf = 0; if (!b || !b.classList.contains("on")) return;
-  const dt = Math.min(.05, (now - J.last) / 1000); J.last = now; const RM = ldRM.matches, w = b.clientWidth || innerWidth, bar = b.querySelector("i"), jet = b.querySelector(".ldjet");
+  const dt = Math.min(.05, (now - J.last) / 1000); J.last = now; const RM = ldRM.matches, w = J.w || (J.w = b.clientWidth || innerWidth), bar = b.querySelector("i"), jet = b.querySelector(".ldjet");
   const cy = 9.5, r = 5, v = 44; let X, Y, A = 0;
   if (RM) { J.x = J.tgt; J.hold = null; }
   else if (!J.hold) { const cap = J.done ? 1 : Math.min(J.tgt + .035, .94); J.g = Math.min(cap, Math.max(J.g, J.tgt) + (J.done ? 0 : .006 * dt));
@@ -7871,7 +7885,7 @@ html body #tpw .tqpass>#tp-opt>.tplk input.tptn{width:120px!important;text-trans
 html body #tpw .tqpass>#tp-opt>.tplk #tp-clr{height:34px!important;min-height:0!important;border:0!important;background:none!important;color:#b3261e!important;font-size:.875rem!important;font-weight:700;padding:0 4px!important;display:flex;align-items:center}
 /* the flight-time line moves onto the stub; it still shows when it carries an error */
 html body #tpw .tqpass>#tp-opt>#tp-etdx{display:none}
-html body #tpw .tqpass>#tp-opt>#tp-etdx:has(>b[style]){display:block;flex:1 1 100%;font-size:.875rem}
+html body #tpw .tqpass>#tp-opt>#tp-etdx:has(>b.etdxe){display:block;flex:1 1 100%;font-size:.875rem}
 /* stub */
 html body #tpw .tqpass>.tqstub:not([hidden]){display:block;position:absolute;top:0;right:0;bottom:0;width:230px;box-sizing:border-box;padding:18px;background:#f7f9fb;border-left:1px solid #eef1f4;border-radius:0 22px 22px 0;color:#14324f;overflow:hidden}
 .tqstub .tqrt{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:1.25rem;font-weight:800;padding-bottom:10px}
@@ -8037,7 +8051,7 @@ html body #tpw .tqpass>#tp-opt .tpfr{height:38px!important}html body #tpw .tqpas
 @media (prefers-reduced-motion:reduce){html body #tpw .tqpass>#tp-opt .tptm::before,html body #tpw .tqpass>#tp-opt .tpez::before,html body #tpw .tqpass>#tp-opt .tpfr::before{transition:none}}
 html body #tpw .tqpass>#tp-opt .tqf-tn{grid-column:span 2;order:8}
 html body #tpw .tqpass>#tp-opt>#tp-etdx{grid-column:1/-1;order:11;display:none}
-html body #tpw .tqpass>#tp-opt>#tp-etdx:has(>b[style]){display:block;font-size:.8125rem}
+html body #tpw .tqpass>#tp-opt>#tp-etdx:has(>b.etdxe){display:block;font-size:.8125rem}
 html body #tpw .tqpass>#tp-opt .tplk .tptnl{display:none!important}
 html body #tpw .tqpass>#tp-opt .tplk .tptn{text-transform:uppercase}
 html body #tpw .tqpass>#tp-opt #tp-clr{grid-column:span 1;order:9;align-self:end;justify-self:start;height:38px!important;min-height:0!important;width:auto!important;border:0!important;background:none!important;box-shadow:none!important;color:#b3261e!important;font-size:.875rem!important;font-weight:700;padding:0 6px!important;margin:0!important;display:flex;align-items:center}
@@ -8412,7 +8426,7 @@ function eteBreak(R) { const B = R.TB, P = planSet();
     + `<small>Flight time is takeoff to landing; block time is out to in (what you log). Distance ${fmt(R.dist)} NM great circle${P.rte ? ` + ${P.rte}% routing` : ""}, winds at ${flLbl(R.fl)}. ${R.p.mach ? ` Cruise M${machTxt(R.p.mach)} is ${fmt(Math.round(R.p.tas))} KTAS at ${Math.round(R.p.tasT)}°C${R.p.tasIsa ? " (standard day until the forecast loads)" : " (forecast)"}. Climb 250 KIAS to 10,000 ft, then ${+PREF.cias || clbDef().c} KIAS, then M${machTxt(R.p.mach)}; descent the reverse at ${+PREF.dias || clbDef().d} KIAS.` : ""} Climb, descent, routing and taxi are your settings in Customize › Trip and planning (generic jet numbers until you change them).</small>`; }
 inp("etd").addEventListener("change", async () => { const arr = isArr(), v = inp("etd").value.trim().toUpperCase().replace(/Z$/, ""), tz = arr ? await arrTz() : await depTz(), mode = tz ? EZ : "z", key = arr ? "eta" : "etd";
   const ymd = (inp("dt").value || "").replace(/-/g, "");
-  if (!v) TR[key] = ""; else { const m = hhmmMin(v); if (m == null) { inp("etdx").innerHTML = `<b style="color:#b3261e">Use HHMM, like 1400.</b>`; return; }
+  if (!v) TR[key] = ""; else { const m = hhmmMin(v); if (m == null) { inp("etdx").innerHTML = `<b class="etdxe" style="color:#b3261e">Use HHMM, like 1400.</b>`; return; }
     if (ymd) { const d = wallToUtc(+ymd.slice(0, 4), +ymd.slice(4, 6), +ymd.slice(6, 8), m, mode === "z" ? null : tz); TR[key] = d.toISOString().slice(0, 10).replace(/-/g, "") + "T" + tmZ(d); }
     else if (mode === "z") TR[key] = String(Math.floor(m / 60)).padStart(2, "0") + String(m % 60).padStart(2, "0") + "Z"; else { const d = fpFromLocal(m, tz); if (!d) return; TR[key] = tmZ(d); } }
   tripSave(); hashSet(); await routeRefresh(); etdDraw(); });
@@ -12204,7 +12218,10 @@ const barb = (dir, spd) => `<svg width="28" height="28" viewBox="-30 -30 60 60">
 // ---- icing and turbulence images (NOAA DAFS IFI/GTG), drawn hourly by the airport-eval-layers GitHub job; CWAs, international SIGMETs, prog charts ----
 const WXG_URL = "https://code450com.github.io/airport-eval-layers";
 let WXM = null;
-async function wxMan() { if (WXM && Date.now() - WXM.at < 10 * 6e4) return WXM.j; const r = await fetch(WXG_URL + "/manifest.json", { cache: "no-store" }); if (!r.ok) throw new Error("wx " + r.status); const j = await r.json(); WXM = { at: Date.now(), j }; return j; }
+// one manifest fetch shared by every caller (2026-12-19: a trip asked for it 28 times at once on load)
+let WXMP = null;
+async function wxMan() { if (WXM && Date.now() - WXM.at < 10 * 6e4) return WXM.j; return WXMP || (WXMP = wxMan0().finally(() => { WXMP = null; })); }
+async function wxMan0() { const r = await fetch(WXG_URL + "/manifest.json", { cache: "no-store" }); if (!r.ok) throw new Error("wx " + r.status); const j = await r.json(); WXM = { at: Date.now(), j }; return j; }
 const WXG_LBL = { ice: "ICING", turb: "TURBULENCE" };
 const WXG_KEY = { ice: [["#a9d4f5", "Trace/light"], ["#3d8fd6", "Moderate"], ["#173f8f", "Heavy"]], turb: [["#f3d38a", "Light"], ["#e08a2b", "Moderate"], ["#b3261e", "Severe"]] };
 async function gridLayer(c, k) { const M = await wxMan(), P = M[k]; if (!P || !(P.hours || []).length) throw new Error("no " + k);
@@ -19729,7 +19746,7 @@ if (puOn()) setTimeout(puSync, 4000);
     try { const t = await newest(); if (!t || t <= lm + 1000) return; const sv = await served(fresh()); if (!sv || sv <= lm + 1000 || sv < t) return;
       try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) reg.update(); } catch (e) {}
       document.body.insertAdjacentHTML("beforeend", `<div id="nvbar" role="status"><span>New version available</span><button type="button" data-nvr>Refresh</button></div>`);
-      requestAnimationFrame(() => requestAnimationFrame(() => { const b = document.getElementById("nvbar"); if (b) b.classList.add("on"); })); } catch (e) {} };
+      requestAnimationFrame(() => requestAnimationFrame(() => { const b = document.getElementById("nvbar"); if (b) { b.classList.add("on"); document.documentElement.classList.add("nvon"); } })); } catch (e) {} };
   setTimeout(look, 3000); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") look(); }); setInterval(look, 30 * 6e4);
   document.addEventListener("click", async e => { const btn = e.target.closest("[data-nvr]"); if (!btn || busy) return; busy = 1;
     const sp = btn.parentNode.querySelector("span"), end = Date.now() + 4 * 6e4; let u = fresh();
@@ -19739,7 +19756,7 @@ if (puOn()) setTimeout(puSync, 4000);
     try { location.replace(u.href); } catch (x) { location.reload(); } });
   // ☰ Check for updates: same test on demand. Up to date: say so and stay. Newer code: wait for its deploy (up to 4 min), refresh the
   // service worker, then load the ?nv= copy that no browser or CDN cache can answer. localStorage (settings, trips) is untouched.
-  window.nvManual = async () => { if (busy) return; busy = 1; { const nb = document.getElementById("nvbar"); if (nb) { nb.classList.remove("on"); setTimeout(() => nb.remove(), 500); } } shareNote("Checking for updates…", 0);
+  window.nvManual = async () => { if (busy) return; busy = 1; { const nb = document.getElementById("nvbar"); if (nb) { nb.classList.remove("on"); document.documentElement.classList.remove("nvon"); setTimeout(() => nb.remove(), 500); } } shareNote("Checking for updates…", 0);
     const go = u => { shareNote("Updating…", 0); setTimeout(() => { try { location.replace(u.href); } catch (x) { location.reload(); } }, 350); };
     const swUp = async () => { try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await Promise.race([reg.update(), new Promise(r => setTimeout(r, 2500))]); } catch (e) {} };
     try { const t = await newest();
@@ -20672,7 +20689,7 @@ let APX_SWD = 0;
   const RM = () => matchMedia("(prefers-reduced-motion: reduce)").matches, wait = ms => new Promise(r => setTimeout(r, ms)), glideP = y => new Promise(r => glideTo(y, r));
   document.head.insertAdjacentHTML("beforeend", `<style>#navb{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));z-index:1500;display:flex;align-items:center;max-width:calc(100vw - 24px);background:rgba(20,50,79,.94);color:#fff;border-radius:24px;box-shadow:0 8px 24px rgba(20,50,79,.35),inset 0 1px 0 rgba(255,255,255,.08);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transform:translate(-50%,calc(100% + 34px));opacity:0;pointer-events:none;transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .25s ease}
 #navb.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
-body:has(#nvbar.on) #navb{bottom:calc(78px + env(safe-area-inset-bottom))}
+html.nvon #navb{bottom:calc(78px + env(safe-area-inset-bottom))}
 #navb button{font:inherit;color:#fff;background:none;border:0;margin:0;cursor:pointer;min-height:44px;display:flex;align-items:center;-webkit-tap-highlight-color:transparent}
 #navb .nbb{font-size:.9rem;font-weight:700;padding:0 8px 0 12px;gap:4px;white-space:nowrap;min-width:0;border-radius:24px 0 0 24px}
 #navb .nbb>span{overflow:hidden;text-overflow:ellipsis}
