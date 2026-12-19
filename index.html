@@ -1443,6 +1443,10 @@ table.ref tbody td:nth-child(5), table.ref thead tr:nth-child(2) th:nth-child(4)
 .tqacd{flex:0 0 100%;margin:2px 0 8px;padding:14px 16px;border-radius:16px;background:#f7f9fc;border:1px solid #e3e8f0}
 @media (max-width:600px){.tqclkrow{gap:2px 10px;flex-wrap:nowrap}.tqacb{padding-bottom:6px}.tqclkrow>#tpclk{flex:0 1 auto;width:auto}.tqacd{flex:0 0 100%}.tqclkrow{flex-wrap:wrap}}
 </style>
+<style>/* Next TAFs in the TAF tile header */
+[data-rg="ag2"]{position:relative}[data-rg="ag2"] .tafnx{position:absolute;top:14px;right:14px;font-size:.75rem;font-weight:600;color:var(--mute);white-space:nowrap;pointer-events:none}[data-rg="ag2"] .tafnx b{color:var(--navy);font-weight:800;font-variant-numeric:tabular-nums}
+@media (max-width:600px){[data-rg="ag2"] .tafnx{top:12px;right:12px;font-size:.6875rem}}
+</style>
 <script src="data.js"></script>
 <script>var XCL = '<i class="xci" aria-hidden="true"><svg viewBox="0 0 14 14"><path d="M1.5 1.5l11 11M12.5 1.5l-11 11"/></svg></i>';</script>
 <script>
@@ -17204,7 +17208,9 @@ async function clkDraw() { const el = document.getElementById("tpclk"); if (!el)
   let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (x) {}
   if (tz && tz !== "UTC" && tz !== "Etc/UTC") parts.push(`<span class="ca cl">Local <b data-fl="tl">${esc(tmF(now, tz).replace(":", ""))}</b> <span class="cab">${esc(tmAbbr(tz, now))}</span></span>`);
   const taf = tmTaf(now);
-  el.innerHTML = `<span class="ca cl cz">UTC <b data-fl="z">${tmZ(now)}</b></span>${parts.length ? '<span class="csep">|</span>' : ""}${parts.join("")}<span class="ctaf">${now >= taf.a ? `<b data-fl="nt">${tmZ(taf.t)}</b> TAFs going out now` : `Next TAFs ~<b data-fl="nt">${tmZ(taf.a)}</b>`} ›</span>`; try { tqFlap(el, el._fl); } catch (x) {} }
+  el.innerHTML = `<span class="ca cl cz">UTC <b data-fl="z">${tmZ(now)}</b></span>${parts.length ? '<span class="csep">|</span>' : ""}${parts.join("")}`; try { tqFlap(el, el._fl); } catch (x) {}
+  /* Next TAFs now lives in the TAF tile header (Steven 2026-12-19) */
+  const tb = document.querySelector('[data-rg="ag2"]'); if (tb) { let n = tb.querySelector(".tafnx"); if (!n) { n = document.createElement("span"); n.className = "tafnx"; tb.appendChild(n); } n.innerHTML = now >= taf.a ? `<b>${tmZ(taf.t)}</b> TAFs going out now` : `Next TAFs ~<b>${tmZ(taf.a)}</b>`; } }
 { const w = document.getElementById("tpw"); if (w && !document.getElementById("tpclk")) { w.insertAdjacentHTML("afterbegin", `<button type="button" id="tpclk" class="tpclk" title="Open the Time tile: clocks, sun and night, timers, weather schedule"></button>`);
   document.getElementById("tpclk").addEventListener("click", () => tbrOpen(lidOf(TR.dep || "") ? "dep" : "dest", "tim"));
   clkDraw(); try { window.tqAcInit && window.tqAcInit(); } catch (e) {} setInterval(clkDraw, 15e3); document.addEventListener("input", e => { if (e.target.closest && e.target.closest(".tpbar")) setTimeout(clkDraw, 400); }); document.addEventListener("change", e => { if (e.target.closest && e.target.closest(".tpbar")) setTimeout(clkDraw, 400); }); } }
