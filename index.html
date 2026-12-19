@@ -20104,7 +20104,7 @@ async function puWl() { const W = wlGet(), ST = tlStops().filter(s => !W.L.inclu
   return L.length ? { L, s: W.s, ack: wlAckWire() } : null; }
 async function puSub() { const reg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready; return { reg, sub: await reg.pushManager.getSubscription() }; }
 async function puSync() { if (!puOn() || !hasHelper()) return; const E = puEnv(); if (!E.sup || E.perm !== "granted") return; await wlAckFromSw();
-  try { const { sub } = await puSub(); if (!sub) { localStorage.removeItem("pushOn"); puDraw(); return; } await puPost("/push/sub", { sub: sub.toJSON(), trips: await puTripsA(), wl: await puWl() }); } catch (e) {} }
+  try { const { sub } = await puSub(); if (!sub) { localStorage.removeItem("pushOn"); puDraw(); return; } await puPost("/push/sub", { sub: sub.toJSON(), trips: await puTripsA(), wl: await puWl(), sk: typeof synK === "function" && synK() || undefined }); } catch (e) {} }
 const puSyncSoon = () => { clearTimeout(PU.t); PU.t = setTimeout(puSync, 1500); };
 async function puTurnOn() { if (PU.busy) return; PU.busy = true; puDraw("Turning on…");
   try { const p = await Notification.requestPermission(); if (p !== "granted") throw new Error(p === "denied" ? "blocked" : "not allowed");
@@ -20728,7 +20728,7 @@ html:root body #tpw .tprl .rldd{display:grid!important;width:30px!important;heig
 // with the time it was noticed, and the helper keeps the newest copy of each item. Runs on open, on return to the page, about 2 s after
 // any change to those keys (a localStorage hook) and every minute while open. localStorage: synK (device key), synE (email), synRev, synSnap, synAt.
 const SYN = { busy: false, again: false, t: 0, applying: false, step: "", msg: "", em: "", devs: null, wipe: false };
-const SYN_KEYS = ["tbrTL", "tlSched", "savedRoutes", "acProfiles", "watch"];
+const SYN_KEYS = ["tbrTL", "tlSched", "savedRoutes", "acProfiles", "watch", "wlAck"];
 const synK = () => { try { return localStorage.getItem("synK") || ""; } catch (e) { return ""; } };
 const synOn = () => !!synK() && hasHelper();
 const synH = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + "." + s.length; };
@@ -20738,6 +20738,7 @@ async function synPost(path, b) { const r = await fetch(HELPER_URL + path, { met
 function synCollect() { const o = {};
   const A = synJ("tbrTL", {}); Object.keys(A).forEach(k => o["t:" + k] = JSON.stringify(A[k]));
   const P = synJ("acProfiles", null); if (P && Array.isArray(P.L)) P.L.forEach(x => { if (x && x.id && x.fleet == null && !String(x.id).startsWith("d:")) o["p:" + x.id] = JSON.stringify(x); });
+  { const A = synJ("wlAck", {}); if (Object.keys(A).length) o.ack = JSON.stringify(A); } // Watch List replies (2026-12-19), merged per reply, newest wins
   [["sched", "tlSched"], ["routes", "savedRoutes"], ["watch", "watch"]].forEach(([k, ls]) => { const v = localStorage.getItem(ls); if (v != null) o[k] = v; });
   return o; }
 // write one item from the helper into this device's storage; returns a short label of what came in
@@ -20749,6 +20750,12 @@ function synApply(it, first) { const k = it.k, v = it.del ? null : it.v;
     else if (P && i >= 0) PROF.L[i] = P; else if (P) PROF.L.push(P);
     else { if (i < 0) return ""; if (PROF.L.filter(x => x.fleet == null).length < 2) return ""; PROF.L.splice(i, 1); if (PROF.cur === id) { PROF.cur = PROF.L[0].id; } }
     profPut(PROF); if (PROF.cur === id || !PROF.L.some(x => x.id === PROF.cur)) { profBusy = true; profLoad(PROF.L.some(x => x.id === PROF.cur) ? PROF.cur : PROF.L[0].id); } return "airplane"; }
+  if (k === "ack") { if (v == null) return ""; let B; try { B = JSON.parse(v); } catch (e) { return ""; } if (!B || typeof B !== "object") return "";
+    const A = synJ("wlAck", {}); let ch = 0, mine = 0; Object.keys(B).forEach(l => { const M = B[l]; if (!M || typeof M !== "object") return; const O = A[l] = A[l] || {};
+      Object.keys(M).forEach(q => { const y = M[q]; if (y && isFinite(+y.at) && (!O[q] || +y.at > +O[q].at)) { O[q] = y; ch = 1; } }); if (!Object.keys(O).length) delete A[l]; });
+    Object.keys(A).forEach(l => Object.keys(A[l]).forEach(q => { const y = (B[l] || {})[q]; if (!y || +A[l][q].at > +y.at) mine = 1; }));
+    // nothing newer here: take the synced copy as is (same text on every device, so they stop trading it); else keep the merge and send it back
+    localStorage.setItem("wlAck", mine ? JSON.stringify(A) : v); if (!ch && !mine) return ""; setTimeout(() => { try { wlRpRefresh(); } catch (e) {} try { if (window.PUREADY) puSyncSoon(); } catch (e) {} try { bdgSoon(); } catch (e) {} if (mine) synSoon(3000); }, 0); return ""; }
   const ls = { sched: "tlSched", routes: "savedRoutes", watch: "watch" }[k]; if (!ls) return "";
   if (first && v != null && k === "routes") { let R, L; try { R = JSON.parse(v); } catch (e) { R = []; } L = synJ("savedRoutes", []); const id = r => [r.dep, r.dest, r.alt, r.alt2].join("|"), have = new Set(R.map(id));
     localStorage.setItem(ls, JSON.stringify(R.concat(L.filter(r => !have.has(id(r)))).slice(0, 30))); return "routes"; }

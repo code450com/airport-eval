@@ -358,9 +358,12 @@ async function pushRoute(path, request, env) {
     Object.entries(old && old.wls || {}).forEach(([l, v]) => { if (keepL.has(l)) wls[l] = v; });
     const same = old && old.wl && wl && JSON.stringify(old.wl.s) === JSON.stringify(wl.s) && wl.L.every(a => old.wls && old.wls[a.l]);
     const ack = wlxAckMerge(old && old.ack, cleanAck(j.wl && j.wl.ack));
+    // Watch List replies follow the person (2026-12-19): a device signed in to Sync my devices sends its device key; the cron then merges the
+    // replies saved from every signed-in device (s_items "ack") before each Watch List check, newest reply wins
+    let uid; if (typeof j.sk === "string" && env.DISPATCH) { try { await sInit(env); const me = await sMe(env, j.sk); if (me) uid = me.uid; } catch (e) { uid = old && old.uid; } }
     // keep every "already told" record (czw conflict zones + eAPIS, swx space weather, taw advisories, frw FRAT, swAt/frAt timers): rebuilding the record
     // without them made each page open re-send the same alerts (2026-12-19)
-    await env.PUSH.put("s:" + id, JSON.stringify({ ...(old || {}), sub: { endpoint: j.sub.endpoint, keys: { p256dh: j.sub.keys.p256dh, auth: j.sub.keys.auth } }, trips, sent, wl, wls, ack, wlAt: same ? old.wlAt || 0 : 0, frw: old && old.frw || {}, frAt: old && old.frAt || 0, at: Date.now() }), { expirationTtl: 60 * 864e2 });
+    await env.PUSH.put("s:" + id, JSON.stringify({ ...(old || {}), sub: { endpoint: j.sub.endpoint, keys: { p256dh: j.sub.keys.p256dh, auth: j.sub.keys.auth } }, trips, sent, wl, wls, ack, wlAt: same ? old.wlAt || 0 : 0, frw: old && old.frw || {}, frAt: old && old.frAt || 0, uid, at: Date.now() }), { expirationTtl: 60 * 864e2 });
     if (j.test) { const st = await pushSend(env, j.sub, { title: "Airport Eval alerts are on", body: "You'll get a note when each scheduled trip briefing is ready.", tag: "test", url: "https://code450com.github.io/airport-eval/" }); return { id, test: st }; }
     return { id, n: trips.length, wl: wl ? wl.L.length : 0 }; }
   if (path === "/push/ack") { // a reply tapped on the alert itself (Chrome/Android/desktop buttons), sent by sw.js
@@ -372,6 +375,9 @@ async function pushRoute(path, request, env) {
     await env.PUSH.put(key, JSON.stringify(S), { expirationTtl: 60 * 864e2 }); return { ok: true }; }
   if (path === "/push/off") { if (typeof j.endpoint !== "string") return { err: "Bad request" }; await env.PUSH.delete("s:" + await subId(j.endpoint)); return { off: true }; }
   return { err: "Not found" }; }
+// replies from the person's other signed-in devices (Sync my devices item "ack" = the page's wlAck), merged into this phone's S.ack
+async function syncAckIn(env, S) { if (!env.DISPATCH) return; await sInit(env); const r = await env.DISPATCH.prepare("SELECT v, del FROM s_items WHERE uid = ? AND k = 'ack'").bind(S.uid).first();
+  if (!r || r.del || !r.v) return; let A; try { A = JSON.parse(r.v); } catch (e) { return; } S.ack = wlxAckMerge(S.ack, cleanAck(A)); }
 async function pushCron(env) {
   if (!env.PUSH) return; const now = Date.now(), budget = { n: 35 }; let cursor;
   do { const L = await env.PUSH.list({ prefix: "s:", cursor }); cursor = L.list_complete ? null : L.cursor;
@@ -379,7 +385,7 @@ async function pushCron(env) {
       for (const t of S.trips || []) for (const s of t.slots) { const id = t.k + "|" + s.n; if (S.sent[id] || s.at > now || s.at < now - 30 * 6e4) continue;
         S.sent[id] = now; ch = true; if (gone) continue;
         try { const st = await pushSend(env, S.sub, { title: `${t.label} · ${s.n} briefing`, body: `Ready to write with fresh data.${t.sum ? " Last briefing: " + t.sum : ""} Tap to open.`, tag: t.k, url: t.url }); if (st === 404 || st === 410) gone = true; } catch (e) {} }
-      if (!gone && S.wl && S.wl.L && S.wl.L.length && now - (S.wlAt || 0) >= 55 * 6e4) { try { const A = await wlxCheck(env, S, budget); if (A) { S.wlAt = now; ch = true; A.push(...await taCheck(S, now).catch(() => []));
+      if (!gone && S.wl && S.wl.L && S.wl.L.length && now - (S.wlAt || 0) >= 55 * 6e4) { if (S.uid) await syncAckIn(env, S).catch(() => {}); try { const A = await wlxCheck(env, S, budget); if (A) { S.wlAt = now; ch = true; A.push(...await taCheck(S, now).catch(() => []));
           for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } } catch (e) { S.wlAt = now - 45 * 6e4; ch = true; } }
       if (!gone && (S.trips || []).some(t => t.g && t.g.t1 > now) && now - (S.swAt || 0) >= 14 * 6e4) { S.swAt = now; ch = true; try { const A = [...await swxCheck(S, now).catch(() => []), ...await czCheck(S, now).catch(() => []), ...await taCheck(S, now).catch(() => [])];
           for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } catch (e) {} }
