@@ -15976,7 +15976,7 @@ function profFormWire(R, onChange) { const ch = () => { profSync(); if (onChange
   const ti = R.querySelector('[data-pf="tail"]'); if (lk && ti) { const P0 = profCur(); let last = P0 && P0.reg ? String(P0.tail || "").toUpperCase() : "";
     const go = () => { const v = ti.value.trim().toUpperCase(); if (v.replace(/[^A-Z0-9]/g, "").length < 2 || v === last) return; last = v; lk.click(); };
     ti.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); ti.blur(); } });
-    ti.addEventListener("blur", () => setTimeout(go, 150));
+    ti.addEventListener("blur", () => setTimeout(go, 150)); ti.addEventListener("tkgo", () => { if (ti.value.trim() === "N") return; last = ""; go(); });
     // E5 Enter button joined to the box (Steven 2026-12-12): dims when empty or that tail was already looked up
     const jb = R.querySelector("[data-pfgo]"); if (jb) { const st = () => { const v = ti.value.trim().toUpperCase(); jb.disabled = v.replace(/[^A-Z0-9]/g, "").length < 2 || v === last; };
       ti.addEventListener("input", st); jb.addEventListener("pointerdown", e => e.preventDefault()); jb.addEventListener("click", () => { go(); st(); ti.blur(); }); st(); } } }
@@ -22158,8 +22158,8 @@ window.addEventListener("click", e => { if (!matchMedia("(max-width:600px)").mat
 </script>
 <style id="tkcss">
 /* Tail-number keyboard (Steven 2026-12-19, K1): digits on top, only the letters a U.S. tail can use, keys dim as the number fills in */
-.tkb{position:fixed;left:50%;bottom:0;transform:translate(-50%,102%);width:min(680px,100%);box-sizing:border-box;z-index:10060;background:#d3d8e0;border-radius:18px 18px 0 0;padding:8px 8px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(20,50,79,.25);transition:transform .2s ease;-webkit-user-select:none;user-select:none}
-.tkb.on{transform:translate(-50%,0)}
+.tkb{position:fixed;left:8px;top:8px;width:min(620px,calc(100vw - 16px));box-sizing:border-box;z-index:10060;background:#d3d8e0;border-radius:16px;padding:8px;box-shadow:0 10px 34px rgba(20,50,79,.28),0 0 0 1px rgba(20,50,79,.1);opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .14s ease,transform .14s ease;-webkit-user-select:none;user-select:none}
+.tkb.on{opacity:1;transform:none;pointer-events:auto}
 .tkb .th{display:flex;align-items:center;gap:8px;padding:2px 6px 8px;font-size:.75rem;font-weight:700;color:#4d5a68}.tkb .th b{font-size:1.25rem;letter-spacing:.1em;color:#14324f}.tkb .th span{margin-left:auto}
 .tkb .tr{display:flex;gap:5px;margin-bottom:5px}.tkb .tr:last-child{margin-bottom:0}
 .tkb button{flex:1;min-width:0;height:46px;border:0;border-radius:9px;background:#fff;color:#14324f;font:inherit;font-size:1.125rem;font-weight:800;box-shadow:0 1px 0 rgba(0,0,0,.25);padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -22171,16 +22171,19 @@ window.addEventListener("click", e => { if (!matchMedia("(max-width:600px)").mat
   const body = v => v.replace(/^N/, ""), ok = (v, ch) => { const b = body(v); if (b.length >= 5) return false; const L = (b.match(/[A-Z]/g) || []).length, D = b.length - L;
     if (/\d/.test(ch)) return !(L > 0) && !(b === "" && ch === "0"); if (D === 0) return false; return L < 2 && D <= 4 && b.length + 1 <= 5 && !(D === 4 && L >= 1); };
   const intl = () => !!(cur && cur.dataset.tkx);
-  const draw = () => { if (!kb || !cur) return; const v = cur.value.toUpperCase(); kb.querySelector(".th b").textContent = v || "N"; kb.querySelectorAll("[data-c]").forEach(b => b.classList.toggle("d", !ok(v || "N", b.dataset.c))); };
+  const draw = () => { if (!kb || !cur) return; const v = cur.value.toUpperCase(); kb.querySelector(".th b").textContent = v || "N"; kb.querySelectorAll("[data-c]").forEach(b => b.classList.toggle("d", !ok(v || "N", b.dataset.c) && !ok("N", b.dataset.c))); };
   const build = () => { kb = document.createElement("div"); kb.className = "tkb"; kb.setAttribute("role", "group"); kb.setAttribute("aria-label", "Tail number keyboard");
     const k = (c, t, x) => `<button type="button" data-c="${c}"${x ? ` class="${x}"` : ""}>${t}</button>`;
     kb.innerHTML = `<div class="th"><b>N</b><span>U.S. tail: N + 1 to 5 characters, letters last (max 2)</span></div><div class="tr">${"1234567890".split("").map(d => k(d, d)).join("")}<button type="button" data-a="bk" class="s">⌫</button></div><div class="tr">${LET.slice(0, 12).map(l => k(l, l)).join("")}</div><div class="tr">${LET.slice(12).map(l => k(l, l)).join("")}</div><div class="tr"><button type="button" data-a="intl" class="s w2">Other country</button><button type="button" data-a="clr" class="n w2">Clear</button><button type="button" data-a="go" class="go w2">Look up ✈</button></div>`;
     const hit = e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest("button"); if (!b || !cur) return; const a = b.dataset.a, c = b.dataset.c;
-      if (a === "go") { cur.blur(); return; } if (a === "intl") { cur.dataset.tkx = "1"; cur.inputMode = "text"; hide(); const x = cur; x.blur(); setTimeout(() => x.focus(), 60); return; }
-      let v = cur.value.toUpperCase(); if (a === "clr") v = ""; else if (a === "bk") v = v.slice(0, -1); else if (c) { if (!v) v = "N"; if (!ok(v, c)) return; v += c; }
+      if (a === "go") { const x = cur; x.dispatchEvent(new Event("tkgo")); x.blur(); return; } if (a === "intl") { cur.dataset.tkx = "1"; cur.inputMode = "text"; hide(); const x = cur; x.blur(); setTimeout(() => x.focus(), 60); return; }
+      let v = cur.value.toUpperCase(); if (a === "clr") v = ""; else if (a === "bk") v = v.slice(0, -1); else if (c) { if (!v) v = "N"; if (ok(v, c)) v += c; else if (ok("N", c)) v = "N" + c; else return; }
       cur.value = v; cur.dispatchEvent(new Event("input", { bubbles: true })); draw(); };
     kb.addEventListener("touchstart", hit, { passive: false }); kb.addEventListener("mousedown", hit); kb.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); }); document.body.appendChild(kb); };
-  const show = el => { if (!kb) build(); cur = el; if (!el.value) { el.value = "N"; } draw(); requestAnimationFrame(() => { kb.classList.add("on"); setTimeout(() => { const r = el.getBoundingClientRect(), top = innerHeight - kb.offsetHeight - 16; if (r.bottom > top) window.scrollBy({ top: r.bottom - top, behavior: "smooth" }); }, 230); }); };
+  const place = () => { if (!kb || !cur) return; const r = cur.getBoundingClientRect(), h = kb.offsetHeight, w = kb.offsetWidth, below = innerHeight - r.bottom > h + 12;
+    kb.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; kb.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + "px"; };
+  const show = el => { if (!kb) build(); cur = el; if (!el.value) { el.value = "N"; } draw(); kb.style.visibility = "hidden"; kb.classList.add("on"); place(); kb.style.visibility = ""; kb.classList.remove("on"); requestAnimationFrame(() => { place(); kb.classList.add("on"); setTimeout(() => { if (!cur) return; const r = cur.getBoundingClientRect(); if (innerHeight - r.bottom < kb.offsetHeight + 20 && r.top < kb.offsetHeight + 20) window.scrollBy({ top: Math.min(r.top - 80, kb.offsetHeight), behavior: "smooth" }); setTimeout(place, 350); }, 60); }); };
+  addEventListener("scroll", place, { passive: true }); addEventListener("resize", place);
   const hide = () => { if (kb) kb.classList.remove("on"); };
   const prep = r => (r.matches && r.matches(SEL) ? [r] : []).concat([...(r.querySelectorAll ? r.querySelectorAll(SEL) : [])]).forEach(el => { if (!el.dataset.tkx) el.inputMode = "none"; });
   document.addEventListener("focusin", e => { const el = e.target; if (el.matches && el.matches(SEL) && !el.dataset.tkx) { el.inputMode = "none"; show(el); } });
