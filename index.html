@@ -1465,6 +1465,8 @@ html body .pff .pfeq .pfck input{-webkit-appearance:none;appearance:none;flex:no
 html body .pff .pfeq .pfck input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0003;transition:transform .18s ease}
 html body .pff .pfeq .pfck input:checked{background:var(--navy)!important}html body .pff .pfeq .pfck input:checked::after{transform:translateX(18px)}
 html body .pff .pfeq .pfck input:focus-visible{outline:2px solid #1f5fa8;outline-offset:2px}
+.tpalt .tpalf{display:block;width:100%;text-align:left;background:var(--navy)!important;color:#fff!important;border-radius:12px 12px 0 0;padding:11px 36px 11px 12px;position:relative}.tpalt .tpalf b,.tpalt .tpalf small{color:#fff!important;display:block}.tpalt .tpalf small{font-weight:600;opacity:.8;font-size:.75rem;text-transform:none;letter-spacing:0}.tpalt{min-width:min(340px,86vw)}.tpalt .tpalf i{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:1.25rem}
+.tpalt .tpals{padding:10px 12px;color:var(--mute);font-size:.8125rem}.tpalt .alr{display:flex;align-items:center;gap:8px;border-top:1px solid #e8edf3;padding-right:10px}.tpalt .alr>button:first-child{flex:1;min-width:0;text-align:left}.tpalt .alr small{display:block;color:var(--mute);font-weight:600}.tpalt .alr .snb{flex:none}.tpalt .alr .chip{flex:none}
 </style>
 <script src="data.js"></script>
 <script>var XCL = '<i class="xci" aria-hidden="true"><svg viewBox="0 0 14 14"><path d="M1.5 1.5l11 11M12.5 1.5l-11 11"/></svg></i>';</script>
@@ -8251,7 +8253,19 @@ function sgShow(k) { const raw0 = inp(k).value.trim();
   sgEl.addEventListener("mousedown", e => { const b = e.target.closest("button"); if (!b) return; e.preventDefault(); if (b.dataset.df) { const v = inp(k).value.trim(); inp(k).value = TR[k] || ""; sgHide(); inp(k).blur(); window.dfOpen(v); return; } inp(k).value = b.dataset.id; sgHide(); commit(k); }); }
 // Recent airports (Steven 2026-12-13 picked "tap airport entry and it brings up previous, not favorites"): tapping an empty Departure,
 // Destination or Alternate box drops down the airports you used last (localStorage "recentApts", newest first), minus the trip's other boxes.
-function sgRecent(k) { let R = []; try { R = JSON.parse(localStorage.getItem("recentApts") || "[]"); } catch (e) {} const used = fields.filter(f => f !== k).map(f => (TR[f] || "").toUpperCase());
+// Alternate box (Steven 2026-12-19, option A): tapping an empty Alternate drops down "Find the best alternate" on top, then the best three
+// near the destination for the arrival time (weather chip + a Snapshot button on each), then the recent list.
+function sgAltOpen(k) { if (k !== "alt" && k !== "alt2") return false; const dl = lidOf(TR.dest || inp("dest").value || ""); if (!dl || !D.apts[dl] || typeof falData !== "function") return false;
+  sgEl = document.createElement("div"); sgEl.className = "tpsg tpalt"; sgEl.setAttribute("role", "listbox"); const mine = sgEl;
+  const head = `<button type="button" class="tpalf" data-altfind="1"><b>Find the best alternate</b><small>Map and table of every option near ${esc(icaoOfA(D.apts[dl]))}</small><i>›</i></button>`;
+  mine.innerHTML = head + `<div class="tprch">BEST NEARBY FOR YOUR TIME</div><div class="tpals">Checking weather…</div>`; inp(k).parentElement.appendChild(mine);
+  mine.addEventListener("mousedown", e => { if (e.target.closest("[data-snap]")) return; const b = e.target.closest("button"); if (!b) return; e.preventDefault();
+    if (b.dataset.altfind) { sgHide(); inp(k).blur(); acxToggle("fal:" + dl); return; } inp(k).value = b.dataset.id; sgHide(); commit(k); inp(k).blur(); });
+  falData(dl).then(F => { if (sgEl !== mine) return; const used = fields.filter(f => f !== k).map(f => (TR[f] || "").toUpperCase()), top = F.L.filter(a => a.ok && !used.includes(String(a.id).toUpperCase())).slice(0, 3), box = mine.querySelector(".tpals");
+    if (!box) return; box.outerHTML = top.length ? top.map(a => `<div class="alr"><button type="button" role="option" data-id="${esc(a.id)}"><b>${esc(a.id)}</b> · ${esc(a.A && a.A.n ? a.A.n : "")}<small>${fmt(a.d)} NM · files ${esc(a.m.txt)}${a.wok ? "" : " · TEMPO below"}</small></button>${a.lid ? window.snBtn(a.lid) : ""}${fChip(a)}</div>`).join("") : `<div class="tpals">${F.far ? "Too far out to check. Use Find the best alternate." : "None meets at " + hhmm(F.t0) + "."}</div>`; }).catch(() => { const b = mine.querySelector(".tpals"); if (b) b.textContent = "Didn't load. Try Find the best alternate."; });
+  return true; }
+function sgRecent(k) { let R = [];
+  if (sgAltOpen(k)) return; try { R = JSON.parse(localStorage.getItem("recentApts") || "[]"); } catch (e) {} const used = fields.filter(f => f !== k).map(f => (TR[f] || "").toUpperCase());
   R = R.filter(id => id && !used.includes(String(id).toUpperCase())).slice(0, 6); if (!R.length) return;
   sgEl = document.createElement("div"); sgEl.className = "tpsg tprc"; sgEl.setAttribute("role", "listbox");
   sgEl.innerHTML = `<div class="tprch">RECENT</div>` + R.map(id => { const l = lidOf(id), a = l && D.apts[l], w = !a && window.G5W && wOf(id), W = w && G5W.apts[w]; return `<button type="button" role="option" data-id="${esc(id)}"><b>${esc(id)}</b>${a ? ` · ${esc(a.n)} · ${esc(a.c)}${a.s ? ", " + esc(a.s) : ""}` : W ? ` · ${esc(W.n)} · ${esc([W.c, cntName(W.s)].filter(Boolean).join(", "))}` : ""}</button>`; }).join("");
