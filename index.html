@@ -2921,6 +2921,15 @@ var TCF = f => f == null || isNaN(f) ? "—" : `${fToC(f)}°C (${Math.round(f)}�
 const COLD = [[-20, "c6", "−29°C (−20°F) and below"], [-1, "c5", "−28 to −18°C (−19 to −1°F)"], [14, "c4", "−18 to −10°C (0 to 14°F)"], [24, "c3", "−9 to −4°C (15 to 24°F)"], [32, "c2", "−4 to 0°C (25 to 32°F)"], [39, "c1", "1 to 4°C (33 to 39°F)"]];
 const coldCls = f => { for (const [t, c] of COLD) if (f <= t) return c; return ""; };
 const NWSC = {};
+// ---- Model forecast where the NWS has no grid (Steven 2026-12-20, NSTU Pago Pago): American Samoa, Guam and the Northern Marianas get no
+// api.weather.gov gridded forecast, so their 7-day tiles use the same Open-Meteo model path as airports outside the U.S. Any other airport whose
+// NWS point lookup comes back "not found" falls back the same way. Checked once per airport per visit.
+const NWS_NOGRID = new Set(["AS", "GU", "MP", "FM", "MH", "PW"]), NWSOK = {};
+const omSync = A => !!A && (!!A.world || NWS_NOGRID.has(A.s));
+function omUse(A) { if (omSync(A)) return Promise.resolve(true); const c = aptLL(A); if (!c) return Promise.resolve(false); const l = lidOfA(A);
+  return NWSOK[l] || (NWSOK[l] = (async () => { const u = `https://api.weather.gov/points/${c[0].toFixed(4)},${c[1].toFixed(4)}`;
+    try { const r = await fetch(u, { headers: { Accept: "application/geo+json" }, cache: "no-store" }); if (r.status === 404) return true; if (r.ok) { const j = await r.json(); NWSC[u] = Promise.resolve(j); return !(j.properties && j.properties.forecastGridData); } } catch (e) {}
+    delete NWSOK[l]; return false; })()); }
 const nwsGet = u => NWSC[u] || (NWSC[u] = (async () => {
   // the NWS API sometimes answers 500/503 for a moment; try up to 3 times
   let last;
@@ -2933,7 +2942,7 @@ const nwsGet = u => NWSC[u] || (NWSC[u] = (async () => {
   throw last;
 })().catch(e => { delete NWSC[u]; throw e; }));
 async function loadLow(A, sum) {
-  if (A.world) return omRender("low", A, sum);
+  if (await omUse(A)) return omRender("low", A, sum);
   const box = () => document.getElementById("lowbox"), c = aptLL(A);
   const fail = msg => { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", msg); };
   if (!c) return fail("No position is listed for this airport. Use the NWS link below.");
@@ -2969,7 +2978,7 @@ const COVR = { slight_chance: 1, isolated: 1, chance: 2, scattered: 2, likely: 3
 const COVL = ["None", "Slight chance", "Chance", "Likely", "Expected"];
 function durH(d) { const m = /P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/.exec(d || ""); return m ? (+(m[1] || 0)) * 24 + (+(m[2] || 0)) : 1; }
 async function loadTs(A, sum) {
-  if (A.world) return omRender("tsm", A, sum);
+  if (await omUse(A)) return omRender("tsm", A, sum);
   const box = () => document.getElementById("tsbox"), c = aptLL(A);
   const fail = msg => { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", msg); };
   if (!c) return fail("No position is listed for this airport. Use the links below.");
@@ -3013,7 +3022,7 @@ async function loadTs(A, sum) {
 // ---- snow and ice: NWS gridded snowfall/ice amounts + weather types, 7 days (live) ----
 const hgLine = d => d.length ? `<div class="hgline"><b>Consider a hangar:</b> ${d.map(esc).join(", ")}.</div>` : "";
 async function loadSnow(A, sum) {
-  if (A.world) return omRender("snw", A, sum);
+  if (await omUse(A)) return omRender("snw", A, sum);
   const box = () => document.getElementById("snbox"), c = aptLL(A);
   const fail = msg => { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", msg); };
   if (!c) return fail("No position is listed for this airport. Use the links below.");
@@ -3133,7 +3142,7 @@ const snbHowHtml = t => t ? `<details class="snhow"><summary>How we got this</su
 // ---- frost: NWS frost mentions + an estimate from the NWS hourly grid (temp, dew point, sky, wind), by night (live) ----
 function hourly(ser, conv) { const m = {}; ((ser || {}).values || []).forEach(v => { if (v.value == null) return; const [st, du] = v.validTime.split("/"), t0 = new Date(st).getTime(), h = durH(du) || 1; for (let i = 0; i < h; i++) m[t0 + i * 36e5] = conv(v.value); }); return m; }
 async function loadFrost(A, sum) {
-  if (A.world) return omRender("frs", A, sum);
+  if (await omUse(A)) return omRender("frs", A, sum);
   const box = () => document.getElementById("frbox"), c = aptLL(A);
   const fail = msg => { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", msg); };
   if (!c) return fail("No position is listed for this airport. Use the links below.");
@@ -3297,7 +3306,7 @@ async function nwsDays(A, build) {
   return { DD, cap: `NWS forecast near ${esc(city || "the airport")}, updated ${esc(new Date(gd.properties.updateTime).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: tz }))}.` };
 }
 async function loadWind(A, sum) {
-  if (A.world) return omRender("wnd", A, sum);
+  if (await omUse(A)) return omRender("wnd", A, sum);
   const box = () => document.getElementById("wdbox");
   try {
     const r = await nwsDays(A, G => { const S = hourly(G.windSpeed, kuW((G.windSpeed || {}).uom)), Gu = hourly(G.windGust, kuW((G.windGust || {}).uom)), Dr = hourly(G.windDirection, v => v);
@@ -3306,7 +3315,7 @@ async function loadWind(A, sum) {
   } catch (e) { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", "The live NWS forecast loads on the website version of this tool, and couldn't load here. Use the NWS link below."); }
 }
 async function loadFog(A, sum) {
-  if (A.world) return omRender("fog", A, sum);
+  if (await omUse(A)) return omRender("fog", A, sum);
   const box = () => document.getElementById("fgbox");
   try {
     const r = await nwsDays(A, G => { const V = hourly(G.visibility, v => v / 1609.34), T = hourly(G.temperature, v => v * 9 / 5 + 32), F = {}, Z = {};
@@ -3845,7 +3854,7 @@ function renderSpr(DD, box, sum, cap) {
     + `<div class="cap">Spread is the forecast temperature minus the dewpoint at about 6 ft (2 m) above the ground. The 7-day forecast has no cloud ceilings, so the spread is the best hint of fog and low cloud beyond the TAF. Dewpoint forecasts get less reliable after the first 2–3 days. ${cap || ""}</div>`;
 }
 async function loadSpr(A, sum) {
-  if (A.world) return omRender("spr", A, sum);
+  if (await omUse(A)) return omRender("spr", A, sum);
   const box = () => document.getElementById("spbox");
   try {
     const r = await nwsDays(A, G => { const T = hourly(G.temperature, v => v), D = hourly(G.dewpoint, v => v), S = hourly(G.windSpeed, kuW((G.windSpeed || {}).uom));
@@ -3864,7 +3873,7 @@ const dCard = d => ({ N: "N", NNE: "NNE", NE: "NE", ENE: "ENE", E: "E", ESE: "ES
 const deg2c = d => d == null ? "" : ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round(d / 22.5) % 16];
 const tzAbbr = (tz, d) => ((new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "short" }).formatToParts(d || new Date()).find(x => x.type === "timeZoneName") || {}).value) || "";
 async function loadFc(A, sum) {
-  if (A.world) return omRender("fc", A, sum);
+  if (await omUse(A)) return omRender("fc", A, sum);
   const box = () => document.getElementById("fcbox"), c = aptLL(A);
   const fail = msg => { if (sum) return null; if (box()) box().innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", msg); };
   if (!c) return fail("No position is listed for this airport. Use the NWS link below.");
@@ -13846,8 +13855,8 @@ async function wxaBuild(A) {
   const tw = (p, ms) => Promise.race([p.catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
   const smP = tw(smFor(c), 9000);
   let tz, T, Td, S, Gu, Dr, Sk, Pp, Th, Vi, Ce, Wx, Sn, Ic, FZ = {}, LC = {}, fc = null, afd = null, F = null, TPc = null, SNB = null, STX = null, P = null, G = null, OMX = null;
-  if (A.world) {
-    // Outside the U.S. (Steven 2026-12-20, NZQN): no NWS grid or forecaster discussion, so the same hours come from Open-Meteo's blended global models,
+  if (await omUse(A)) {
+    // Outside the U.S. (Steven 2026-12-20, NZQN), or no NWS grid (NSTU): no NWS grid or forecaster discussion, so the same hours come from Open-Meteo's blended global models,
     // with four separate models (ECMWF, GFS, ICON, UK Met Office) compared day by day for the confidence line. TAF, tropics, snow and smoke work as in the U.S.
     let OJ, MM; [OJ, MM, F, TPc, SNB, STX] = await Promise.all([wxaOmGet(c), tw(wxaOmModels(c), 12000), tw(tafGet(A), 9000), tw(trGet(), 6000), tw(snbGet(A), 12000), stAll(6000)]);
     OMX = wxaOmHrs(OJ); OMX.mm = MM; ({ tz, T, Td, S, Gu, Dr, Sk, Pp, Th, Vi, Ce, Wx, Sn, FZ, LC } = OMX); Ic = [];
@@ -13960,7 +13969,7 @@ async function loadWxa(A, sum) {
     const strip = `<div class="wxast">${R.DD.map(d => `<span class="${d.lv}" title="${esc(d.wd)}">${esc(d.wd.slice(0, 2))}</span>`).join("")}</div>`;
     const sd = d => d.wd.slice(0, 3), t = b.worst ? `${sd(b.worst)}: ${b.worst.B[0].tag.toLowerCase()}` : "Quiet week";
     return { t, c: lv === "i" ? "g" : lv, h: `<div class="wxah1">${esc(t)}</div>` + strip + `<div class="sbl">${esc(b.best ? `Best window ${b.best.a === b.best.b ? sd(b.best.a) : sd(b.best.a) + "–" + sd(b.best.b)}` : "No fully quiet day")}</div>` }; }
-  catch (e) { return sum ? (A.world ? fcFail("wxa") : null) : { t: "Tap for details", c: "n" }; }
+  catch (e) { return sum ? (omSync(A) ? fcFail("wxa") : null) : { t: "Tap for details", c: "n" }; }
 }
 // K1 (Steven 2026-12-11): same sentences, key words stand out: times and amounts highlighted, winds and temps bold, hazards bold amber, actions bold. Input is already escaped text.
 const WXK_RE = new RegExp([
@@ -13980,7 +13989,7 @@ function wxaHtml(R) {
   const lim = p => esc(wxaCase(p.length > 700 ? p.slice(0, 690).replace(/\s\S*$/, "") + "…" : p));
   const big = `<div class="wxab"><div class="wxak">THE BIG PICTURE</div>${bigp.length ? (bigp.every(p => /^[-*•]\s/.test(p)) ? `<ul>${bigp.slice(0, 6).map(p => `<li>${lim(p.replace(/^[-*•]\s+/, ""))}</li>`).join("")}</ul>` : bigp.slice(0, 4).map(p => `<p>${lim(p)}</p>`).join("")) : ""}<p><b>${esc(b.txt)}</b></p>
     <div class="wxas" data-noswipe>${R.DD.map(d => `<div class="${d.lv}" data-ro="${esc(`<b>${esc(wxaDay(d))} ${esc(d.md)}</b> <span class="wxap ${d.lv}">${esc(d.B[0] ? d.B[0].tag : "Quiet")}</span><div>${esc([d.short ? d.short + "." : "", d.hi != null ? `High ${TCF(d.hi)}, low ${TCF(d.lo)}.` : "", d.pk && d.gmax >= 5 ? `Peak wind ${KTW(d.pk.dir, d.pk.s, d.pk.g && d.pk.g > d.pk.s + 3 ? d.pk.g : null, 1)}.` : "Light wind."].filter(Boolean).join(" "))}</div>${d.B.slice(0, 3).map(x => `<div>· ${esc(x.txt)}</div>`).join("")}`)}"><b>${esc(d.wd.slice(0, 3))}</b>${esc(d.md.replace(/^\w+ /, ""))}<br>${esc(d.B[0] ? d.B[0].tag : "Quiet")}</div>`).join("")}</div><div class="wxro" aria-live="polite"><span class="meta">Drag along the days for a quick read of each.</span></div>
-    ${af ? `<div class="meta">From the NWS ${esc(af.cwa)} forecast discussion, ${esc(fT(af.at))}.</div>` : R.om ? `<div class="meta">No forecaster wrote this. Outside the U.S. there's no NWS forecast, so this is read from computer model forecasts (Open-Meteo)${R.om.n >= 2 ? `, with ${R.om.n} separate models compared each day for confidence` : ""}. The TAF is the official forecast.</div>` : `<div class="meta">The NWS forecast discussion didn't load, so this is from the gridded forecast only.</div>`}</div>`;
+    ${af ? `<div class="meta">From the NWS ${esc(af.cwa)} forecast discussion, ${esc(fT(af.at))}.</div>` : R.om ? `<div class="meta">No forecaster wrote this. There's no NWS gridded forecast here, so this is read from computer model forecasts (Open-Meteo)${R.om.n >= 2 ? `, with ${R.om.n} separate models compared each day for confidence` : ""}. The TAF is the official forecast.</div>` : `<div class="meta">The NWS forecast discussion didn't load, so this is from the gridded forecast only.</div>`}</div>`;
   let dd = ""; const day = d => `<div class="wxad ${d.lv}"><div class="wxah"><h4>${esc(wxaDay(d))} <small>${esc(d.md)}</small></h4><span class="wxap ${d.lv}">${esc(d.B[0] ? d.B[0].tag : "Quiet")} · ${WXA_LBL[d.lv]}</span></div>
     <p>${wxaK(esc([d.short ? d.short + "." : "", d.hi != null ? `High ${TCF(d.hi)}, low ${TCF(d.lo)}.` : "", d.pk && d.gmax >= 5 ? `Peak wind ${KTW(d.pk.dir, d.pk.s, d.pk.g && d.pk.g > d.pk.s + 3 ? d.pk.g : null, 1)}.` : "Light wind."].filter(Boolean).join(" ")))}</p>
     ${d.B.length ? `<ul>${d.B.map(x => `<li><span class="wxat ${x.lv}">${esc(x.tag)}</span> ${wxaK(esc(x.txt))}${x.act ? ` <span class="wxaa">${wxaK(esc(x.act))}</span>` : ""}${x.how ? snbHowHtml(x.how) : ""}</li>`).join("")}</ul>` : `<ul><li>Nothing in the forecast that should affect the flight.</li></ul>`}
@@ -14139,8 +14148,8 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
   const end = () => { box.style.height = box.style.overflow = box.style.transition = ""; box.removeEventListener("transitionend", end); }; box.addEventListener("transitionend", end); setTimeout(end, 400); });
 WXL.push(["wxa", loadWxa]);
 CHECKS.wxa = (A, lid) => {
-  setTimeout(() => { const box = document.getElementById("wxabox"); wxaGet(A).then(R => { if (box && box.isConnected) box.innerHTML = wxaHtml(R); }).catch(() => { if (box && box.isConnected) box.innerHTML = A.world ? SB("n", "FORECAST DIDN'T LOAD", "The model forecast (Open-Meteo) couldn't load. Try again in a minute.") : SB("n", "FORECAST NOT AVAILABLE HERE", "The live NWS forecast loads on the website version of this tool, and couldn't load here."); }); }, 0);
-  return card(A.world ? "7-DAY WEATHER ANALYSIS · FROM THE MODELS" : "7-DAY WEATHER ANALYSIS · METEOROLOGIST'S READ", `<div id="wxabox"><span class="meta">Reading the forecast…</span></div>`); };
+  setTimeout(() => { const box = document.getElementById("wxabox"); wxaGet(A).then(R => { if (box && box.isConnected) box.innerHTML = wxaHtml(R); }).catch(() => { if (box && box.isConnected) box.innerHTML = omSync(A) ? SB("n", "FORECAST DIDN'T LOAD", "The model forecast (Open-Meteo) couldn't load. Try again in a minute.") : SB("n", "FORECAST NOT AVAILABLE HERE", "The live NWS forecast loads on the website version of this tool, and couldn't load here."); }); }, 0);
+  return card(omSync(A) ? "7-DAY WEATHER ANALYSIS · FROM THE MODELS" : "7-DAY WEATHER ANALYSIS · METEOROLOGIST'S READ", `<div id="wxabox"><span class="meta">Reading the forecast…</span></div>`); };
 const COMP = ["north", "north-northeast", "northeast", "east-northeast", "east", "east-southeast", "southeast", "south-southeast", "south", "south-southwest", "southwest", "west-southwest", "west", "west-northwest", "northwest", "north-northwest"];
 const audN = n => Number(n).toLocaleString("en-US");
 const audCap = t => t.charAt(0).toUpperCase() + t.slice(1);
