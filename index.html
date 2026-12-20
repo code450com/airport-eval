@@ -8337,6 +8337,7 @@ summary.xt{list-style:none}summary.xt::-webkit-details-marker{display:none}
 
 // ============================== trip state ==============================
 const TR = { dep: "", dest: "", alt: "", alt2: "", tal: "", etd: "", fl: +PREF.fl || 410, fr: PREF.fr === "vfr" ? "vfr" : "ifr", tab: "dep", tm: "d", eta: "" };
+Object.defineProperty(TR, "alt2", { get: () => "", set: () => {}, enumerable: true }); // no 2nd alternate anywhere (Steven 2026-12-20): always empty, old saved trips with one just drop it
 window.tripAps = () => ({ dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2 }); // for the D-ATIS cover runway highlight
 try { const s = JSON.parse(localStorage.getItem("trip") || "null"); if (s && typeof s === "object") ["dep", "dest", "alt", "alt2", "tal", "etd", "fl", "fr", "tm", "eta", "rp", "rs", "tn", "pax", "flM"].forEach(k => { if (s[k] != null) TR[k] = s[k]; }); } catch (e) {}
 const tripSave = () => { try { localStorage.setItem("trip", JSON.stringify({ tn: TR.tn || "", dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tal: TR.tal, etd: TR.etd, fl: TR.fl, fr: TR.fr, tm: TR.tm, eta: TR.eta, rp: TR.rp, rs: TR.rs, pax: TR.pax || null, flM: TR.flM ? 1 : 0 })); } catch (e) {} try { uaSend(); } catch (e) {} };
@@ -8397,7 +8398,7 @@ aBox.insertAdjacentHTML("beforebegin", `<div id="tpw">
 <div class="tqstub" id="tp-stub" hidden></div></div>
 <div class="tpac" id="tp-ac" hidden></div><div class="tpacx" id="tp-acx" hidden></div><div class="tptabs" id="tp-tabs" hidden></div></div>`);
 const inp = k => document.getElementById("tp-" + k);
-const fields = ["dep", "dest", "alt", "alt2"];
+const fields = ["dep", "dest", "alt"];
 fields.forEach(k => { inp(k).value = TR[k] || ""; });
 inp("etd").value = TR.etd || "";
 if (TR.alt2) inp("a2row").hidden = false;
@@ -8448,7 +8449,7 @@ fields.forEach(k => { const el = inp(k);
   el.addEventListener("input", () => { const a = k === "dest" && sgAddr(el.value.trim()); el.classList.toggle("tpaddr", a); clearTimeout(sgT); sgT = setTimeout(() => sgShow(k), el.value.trim() ? (a ? 120 : 250) : 0); });
   el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); sgHide(); const v = el.value.trim();
       if (k === "dest" && window.dfOpen && v.length >= 4 && !lidOf(v.toUpperCase()) && !/^[A-Za-z0-9]{3,4}$/.test(v)) { el.value = TR[k] || ""; el.classList.remove("tpaddr"); el.blur(); window.dfOpen(v); return; } commit(k); el.blur(); } if (e.key === "Escape") sgHide(); });
-  el.addEventListener("blur", () => setTimeout(() => { if (document.activeElement === el) return; sgHide(); if (k === "dest" && sgAddr(el.value.trim())) return; el.classList.remove("tpaddr"); if (el.value.trim().toUpperCase() !== (TR[k] || "")) commit(k); }, 150)); });
+  el.addEventListener("blur", () => setTimeout(() => { if (document.activeElement === el) return; if (sgEl && sgEl.parentElement === el.parentElement) sgHide(); if (k === "dest" && sgAddr(el.value.trim())) return; el.classList.remove("tpaddr"); if (el.value.trim().toUpperCase() !== (TR[k] || "")) commit(k); }, 150)); });
 // departure time typed in departure-airport local or Z (Steven picked D1, Dec 2026); TR.etd is always kept in Z
 let EZ = (() => { try { return localStorage.getItem("etdMode") || (PREF.tz === "z" ? "z" : "l"); } catch (e) { return "l"; } })();
 // foreign airports: world.js has no zone, so ask Open-Meteo once for the IANA zone at the airport (DST comes from the zone); kept per device
@@ -19581,7 +19582,7 @@ function tlStops() { const now = Date.now(), L = tlTripsList().filter(x => x.T.e
 const tlWhen = t => new Date(t).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
 // Domestic trips show U.S. identifiers without the K (FNL, TEB); a trip that touches any other airport keeps the 4-letter ICAO (Steven 2026-12-18). Display only.
 const tlK = c => /^K[A-Z]{3}$/.test(c || ""), tlDomT = (...ids) => { const a = ids.filter(Boolean); return a.length > 0 && a.every(tlK); }, tlSh = (c, dom) => dom && tlK(c) ? c.slice(1) : c;
-const tlDomX = x => { const t = x.T.trip || {}; return tlDomT(x.dep, x.dest, t.alt, t.alt2); };
+const tlDomX = x => { const t = x.T.trip || {}; return tlDomT(x.dep, x.dest, t.alt); };
 function tlStopHtml(st) { const tx = tlTripsList().find(x => st.after ? x.k === st.after : x.dep === st.code), sc = tlSh(st.code, tx && tlDomX(tx)); const now = Date.now(), here = st.k === "now" || st.a <= now;
   return `<button type="button" class="wlstop" data-wlo="${esc(st.l)}" data-wla="${st.a}" data-wlb="${st.b || ""}"><span class="wlsh1"><i class="dot"></i><b>${here ? "Now at" : "Parked at"} <span class="tlid" data-c="${esc(sc)}" aria-label="${esc(sc)}">${esc(sc)}</span></b><span class="nm">${esc((() => { try { return wlNm(st.l); } catch (e) { return ""; } })())}</span><span class="meta">${here ? (st.b ? `until ${esc(tlWhen(st.b))}` : "no trip after this") : st.b ? `${esc(tlWhen(st.a))} – ${esc(tlWhen(st.b))}` : `from ${esc(tlWhen(st.a))}`}</span></span><span class="wtgs"><span class="meta">Checking the forecast…</span></span></button><div class="wlrpw st" data-wlrpw="${esc(st.l)}"></div>`; }
 // flight facts under each My Trips row (Steven 2026-12-18, "flight information, not weather"): arrive time, flight time, cruise, airplane, alternate
@@ -19615,7 +19616,7 @@ function tlTripsDraw() { if (document.getElementById("schv") && window.schDraw &
 const TPG_SH = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>`;
 const tpgT = (id, t) => { const tz = tlTz(id) || undefined; try { return new Date(t).toLocaleString("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" }); } catch (e) { return tlWhen(t); } };
 const tpgFl = t => t.fr === "vfr" ? "VFR" + (t.fl ? " · " + (+t.fl >= 180 ? "FL" + t.fl : fmt(+t.fl * 100) + " ft") : "") : t.fl ? (+t.fl >= 180 ? "FL" + t.fl : fmt(+t.fl * 100) + " ft") + " · IFR" : "IFR";
-function tpgHash(T) { const t = T.trip || {}, L = [t.dep, t.dest, t.alt, t.alt2].filter(Boolean); if (L.length < 2) return "";
+function tpgHash(T) { const t = T.trip || {}, L = [t.dep, t.dest, t.alt].filter(Boolean); if (L.length < 2) return "";
   const e = T.etd ? new Date(T.etd) : null; return L.join("-") + (e ? "-" + e.toISOString().slice(0, 10).replace(/-/g, "") + "-" + hhmm(e) : "") + (t.fl ? "-FL" + t.fl : "") + (t.fr === "vfr" ? "-VFR" : "") + (t.tn ? "-TRIP" + t.tn : ""); }
 const tpgLine = T => { const t = T.trip || {}; return [t.tn && `Trip #${t.tn}`, [t.dep, t.dest].filter(Boolean).join(" → ") + (t.alt ? ` (alt ${t.alt})` : ""), T.etd && `${new Date(T.etd).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" })} ${hhmmZ(T.etd)}`].filter(Boolean).join(" · "); };
 function tpgPhase(B, ph, code) { if (!B) return `<div class="tpgr"><i></i><b>${esc(code)}</b><span>No briefing yet</span></div>`; const L = (TBR.find(r => r[0] === ph) || [, , []])[2], f = L.filter(it => B.it[it[0]] && /[ra]/.test(B.it[it[0]][0])).sort((a, b) => (B.it[a[0]][0] === "r" ? 0 : 1) - (B.it[b[0]][0] === "r" ? 0 : 1));
@@ -19624,13 +19625,13 @@ function tpgPhase(B, ph, code) { if (!B) return `<div class="tpgr"><i></i><b>${e
 window.TLPAGE = (k, x) => { const T = tlAll()[k]; if (!T) return ""; const t = T.trip || {}, [d0, r0] = k.split(">"), dep = t.dep || d0, dest = t.dest || (r0 || "").split("@")[0], now = Date.now();
   const B = T.L && T.L.length ? T.L[T.L.length - 1] : null, done = new Set((T.L || []).map(y => y.k)), S = tlSched(T), nx = S.find(s => !s.skip && !done.has(s.k));
   const nm = c => { try { return tlPN(c); } catch (e) { return ""; } }, n1 = nm(dep), n2 = nm(dest);
-  const dm = tlDomT(dep, dest, t.alt, t.alt2), P = T.prof ? schProf(T.prof) : null, tzA = tlTz(dep), tzB = tlTz(dest), zn = (id, tt) => { try { return new Date(tt).toLocaleTimeString("en-US", { timeZone: tlTz(id) || undefined, timeZoneName: "short" }).split(" ").pop(); } catch (e) { return ""; } },
+  const dm = tlDomT(dep, dest, t.alt), P = T.prof ? schProf(T.prof) : null, tzA = tlTz(dep), tzB = tlTz(dest), zn = (id, tt) => { try { return new Date(tt).toLocaleTimeString("en-US", { timeZone: tlTz(id) || undefined, timeZoneName: "short" }).split(" ").pop(); } catch (e) { return ""; } },
     lc = (id, tt) => { try { return new Date(tt).toLocaleTimeString("en-US", { timeZone: tlTz(id) || undefined, hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } },
     dy = (id, tt) => { try { return new Date(tt).toLocaleDateString("en-US", { timeZone: tlTz(id) || undefined, weekday: "short", month: "short", day: "numeric" }); } catch (e) { return ""; } },
     sp = P ? (() => { try { return Math.round(schTas(P)); } catch (e) { return 0; } })() : 0, chg = tzA && tzB && T.etd ? (() => { const m = pxOff(tzB, new Date(T.etd)) - pxOff(tzA, new Date(T.etd)); return m ? `${m > 0 ? "+" : "−"}${pxHrs(m)}` : "Same time zone"; })() : "";
   const side = (lbl, id, tt) => `<div><div class="tpgh">${lbl}</div><div class="tpgbt">${tt ? esc(lc(id, tt)) : "—"}</div><div class="tpgbs">${tt ? esc(zn(id, tt)) + " · " + esc(dy(id, tt)) + "<br>" + esc(hhmmZ(tt)) : "No time yet"}</div></div>`;
   const bp = `<div class="tpgbp">${side("DEPART", dep, T.etd)}<div class="tpgbm">${T.etd && T.eta ? esc(durTxt((T.eta - T.etd) / 36e5)) : ""}<i class="aej" role="img" aria-label="to"></i></div>${side("ARRIVE", dest, T.eta)}</div>`;
-  const g = [t.alt || t.alt2 ? ["Alternate", esc([t.alt, t.alt2].filter(Boolean).join(", "))] : null, ["Distance", `<span data-tpgnm="${esc(dep)}|${esc(dest)}|${sp}">…</span>`], ["Cruise", esc(tpgFl(t)) + (sp ? ` · ${sp} kt` : "")], P && ["Aircraft", esc(schProfTxt(P))], t.tal && ["Takeoff alt", esc(t.tal)], chg && ["Clock change", esc(chg)], t.tn && ["Trip #", esc(t.tn)], T.fbo && Object.keys(T.fbo).length && ["FBO", Object.entries(T.fbo).map(([r, y]) => `${esc(t[r] || y.l)} ${esc(String(y.v).split("|")[0])}`).join("<br>")]].filter(Boolean);
+  const g = [t.alt ? ["Alternate", esc(t.alt)] : null, ["Distance", `<span data-tpgnm="${esc(dep)}|${esc(dest)}|${sp}">…</span>`], ["Cruise", esc(tpgFl(t)) + (sp ? ` · ${sp} kt` : "")], P && ["Aircraft", esc(schProfTxt(P))], t.tal && ["Takeoff alt", esc(t.tal)], chg && ["Clock change", esc(chg)], t.tn && ["Trip #", esc(t.tn)], T.fbo && Object.keys(T.fbo).length && ["FBO", Object.entries(T.fbo).map(([r, y]) => `${esc(t[r] || y.l)} ${esc(String(y.v).split("|")[0])}`).join("<br>")]].filter(Boolean);
   g.unshift(["Route", t.rs ? `<span class="tpgrt">${esc(t.rs)}</span>` : `<span style="font-weight:600;color:#5b6876">Not set</span>`]);
   const br = (done.has("init") ? `<span class="ok">✓ Initial</span>` : "") + (!T.etd ? `<span>Generate now only</span>` : "") + S.map(s => done.has(s.k) ? `<span class="ok">✓ ${esc(s.n)}</span>` : s.skip ? `<span class="sk">${esc(s.n)}</span>` : s === nx ? `<span class="nx">${esc(s.n)} · ${s.at <= now ? "ready" : "in " + esc(tlDur(s.at - now))}</span>` : `<span>${esc(s.n)}</span>`).join("");
   return `<div class="dgph"><button type="button" class="wlbk" data-tpgback>‹ My Trips</button><span style="flex:1"></span><button type="button" class="tpgsh" data-tpgshare="${esc(k)}" aria-label="Share this trip" title="Share this trip">${TPG_SH}</button>${x}</div>
@@ -19918,7 +19919,7 @@ function emPxAt(T) { const dep = (T.trip || {}).dep, tz = dep && tlTz(dep); if (
     const g = Date.UTC(+q.year, +q.month - 1, +q.day - 1, 19); return g - pxOff(tz, new Date(g)) * 6e4; } catch (e) { return T.etd - 14 * 36e5; } }
 function emTrip(k) { const T = tlAll()[k]; if (!T || !T.etd || !T.trip) return null; const t = T.trip, now = Date.now(), h = puHash(T); let tz = "UTC"; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) {}
   let pxAt = emPxAt(T); if (pxAt < now) pxAt = T.etd - now > 2 * 36e5 ? now : 0;
-  return { t: { k, label: `${t.dep} → ${t.dest}`, dep: t.dep, dest: t.dest, alt: t.alt || "", alt2: t.alt2 || "", etd: T.etd, eta: T.eta || 0, url: emBase + "?eb=1#" + h, pxUrl: emBase + "?px=1#" + h, pxAt, tz },
+  return { t: { k, label: `${t.dep} → ${t.dest}`, dep: t.dep, dest: t.dest, alt: t.alt || "", alt2: "", etd: T.etd, eta: T.eta || 0, url: emBase + "?eb=1#" + h, pxUrl: emBase + "?px=1#" + h, pxAt, tz },
     slots: tlSched(T).filter(s => !s.skip && s.at > now && s.at <= T.etd).map(s => ({ n: s.n, at: s.at })) }; }
 async function emGet(force) { if (!emOk()) return null; if (!force && EM.S && Date.now() - EM.at < 6e4) return EM.S;
   try { const r = await emPost("/e/get", {}); if (r.out) { EM.S = null; return null; } if (r.notConfigured) { EM.S = { off: true }; EM.at = Date.now(); return EM.S; } if (!r.err) { EM.S = r; EM.at = Date.now(); } } catch (e) {} return EM.S; }
@@ -19998,7 +19999,7 @@ const srPut = L => { try { localStorage.setItem("savedRoutes", JSON.stringify(L.
 const srKey = (a, b) => `${a}>${b}`, srHas = (a, b) => srGet().some(r => srKey(r.dep, r.dest) === srKey(a, b));
 const SR_STAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 6-5.3-2.9-5.3 2.9 1.1-6-4.4-4.1 6-.8z"/></svg>`;
 function srStar(a, b) { const on = srHas(a, b); return `<button type="button" class="tltb srs${on ? " on" : ""}" data-srs="${esc(srKey(a, b))}" aria-pressed="${on}" aria-label="${on ? "Remove saved route" : "Save route"} ${esc(a)} to ${esc(b)}" title="${on ? "Saved route. Tap to remove." : "Save this route"}">${SR_STAR}</button>`; }
-function srLine(r) { return [r.alt && `alt ${r.alt}${r.alt2 ? ", " + r.alt2 : ""}`, r.tal && `takeoff alt ${r.tal}`, r.fr === "vfr" ? "VFR" : r.fl && `FL${r.fl}`].filter(Boolean).join(" · "); }
+function srLine(r) { return [r.alt && `alt ${r.alt}`, r.tal && `takeoff alt ${r.tal}`, r.fr === "vfr" ? "VFR" : r.fl && `FL${r.fl}`].filter(Boolean).join(" · "); }
 function srHtml() { const L = srGet(); if (!L.length) return "";
   return `<div class="wlsec">SAVED ROUTES <span>tap Use, then add the time</span></div>` + L.map(r => { const k = srKey(r.dep, r.dest);
     return `<div class="srw" data-srrow="${esc(k)}"><button type="button" class="tltb srs on" data-srs="${esc(k)}" aria-pressed="true" aria-label="Remove saved route ${esc(r.dep)} to ${esc(r.dest)}" title="Saved route. Tap to remove.">${SR_STAR}</button><span class="srt"><b>${esc(r.dep)}<i class="aej" role="img" aria-label="to"></i>${esc(r.dest)}</b><span>${esc(srLine(r)) || "No alternate"}</span></span><button type="button" class="srgo" data-sru="${esc(k)}">Use</button></div>`; }).join(""); }
@@ -20040,20 +20041,20 @@ function tlBaseSet(k) { TLV.base = k || ""; TLV.ask = 0; try { localStorage.setI
 function tlBase() { if (!hasTrip()) { if (TLV.base) tlBaseSet(""); return ""; } const A = tlAll(), k = tlKey();
   if (TLV.base == null) { try { TLV.base = localStorage.getItem("tlBase") || ""; } catch (e) { TLV.base = ""; } }
   if (k && A[k]) { if (TLV.base !== k) tlBaseSet(k); } else if (TLV.base && !A[TLV.base]) tlBaseSet(""); return TLV.base; }
-const TSB_F = [["dep", "departure"], ["dest", "destination"], ["alt", "alternate"], ["alt2", "2nd alternate"], ["tal", "takeoff alternate"], ["time", "time"], ["fl", "cruise"], ["fr", "IFR/VFR"], ["rs", "route"], ["rp", "route picks"], ["tn", "Trip #"]];
+const TSB_F = [["dep", "departure"], ["dest", "destination"], ["alt", "alternate"], ["tal", "takeoff alternate"], ["time", "time"], ["fl", "cruise"], ["fr", "IFR/VFR"], ["rs", "route"], ["rp", "route picks"], ["tn", "Trip #"]];
 function tsbDiff() { const b = tlBase(); if (!b) return null; const T = tlAll()[b], t = (T && T.trip) || {}, v = x => { if (x == null) return ""; if (typeof x !== "object") return String(x); const o = {}; Object.keys(x).sort().forEach(q => { if (q !== "key" && x[q] != null && x[q] !== "") o[q] = x[q]; }); const j = JSON.stringify(o); return j === "{}" ? "" : j; };
   const ch = TSB_F.filter(([f]) => f === "time" ? tlKey().split("@")[1] !== b.split("@")[1] : v(t[f]) !== v(TR[f]));
   return { b, t, ch, isNew: (t.dep || "") !== TR.dep || (t.dest || "") !== TR.dest }; }
 function tsbWhat(D) { const c = D.ch.filter(([f]) => f !== "rp" || !D.ch.some(x => x[0] === "rs")), one = c.length === 1 && c[0][0];
   const val = (f, x) => f === "fl" ? (x ? "FL" + String(x).padStart(3, "0") : "") : String(x || "").toUpperCase();
-  if (one && ["alt", "alt2", "tal", "fl", "tn"].includes(one)) { const a = val(one, D.t[one]), z = val(one, TR[one]); return `${c[0][1]} ${a || "none"} → ${z || "none"}`; }
+  if (one && ["alt", "tal", "fl", "tn"].includes(one)) { const a = val(one, D.t[one]), z = val(one, TR[one]); return `${c[0][1]} ${a || "none"} → ${z || "none"}`; }
   const n = c.map(x => x[1]); return n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0] || ""; }
 const tsbRt = t => `${esc(t.dep || "")} → ${esc(t.dest || "")}`;
 function tsbDraw() { const tp = document.getElementById("tpw"); if (!tp) return; let w = document.getElementById("tsb");
   if (!w) { const a = tp.querySelector(".tqpass") || tp.querySelector(".tpbar"); if (!a) return; a.insertAdjacentHTML("beforebegin", `<div id="tsb" class="tsb" aria-live="polite"><div class="tsbi"></div></div>`); w = document.getElementById("tsb"); }
   const D = tsbDiff(); document.querySelectorAll("#tpw .tsbchg").forEach(e => e.classList.remove("tsbchg"));
   if (!D) { w.classList.remove("on"); return; } const T = tlAll()[D.b], tn = D.t.tn ? ` · #${esc(D.t.tn)}` : "", dirty = D.ch.length > 0, ret = !D.isNew && dirty && D.ch.some(x => x[0] === "time");
-  ["dep", "dest", "alt", "alt2", "fl", "time"].forEach(f => { if (D.ch.some(x => x[0] === f)) { const e = inp(f === "time" ? "etd" : f); if (e) e.classList.add("tsbchg"); } });
+  ["dep", "dest", "alt", "fl", "time"].forEach(f => { if (D.ch.some(x => x[0] === f)) { const e = inp(f === "time" ? "etd" : f); if (e) e.classList.add("tsbchg"); } });
   const B = (a, t, c) => `<button type="button" class="${c || ""}" data-tsb="${a}">${t}</button>`; let cls = "", ic = "✈", k = "", t = "", sub = "", bt = "";
   if (D.isNew) { cls = "new"; ic = "+"; k = "New trip · not saved"; t = `${esc(TR.dep)} → ${esc(TR.dest)}`; sub = `Your saved trip ${tsbRt(D.t)} is unchanged`; bt = B("new", "Save as new trip", "p") + B("back", `Back to ${tsbRt(D.t)}`); }
   else if (TLV.ask && dirty) { cls = "chg"; ic = "?"; k = "Saved trip" + tn; t = "Save your changes first?"; sub = `<span class="dot"></span>Not saved yet: ${esc(tsbWhat(D))}`; bt = B("savedone", "Save and close", "p") + B("discard", "Discard") + B("keep", "Keep editing"); }
@@ -20364,7 +20365,7 @@ function tbrDraw() { const el = inp("tbr"); try { tsbDraw(); } catch (e) {} if (
       + `<div class="tlnx"><div class="tlring"><svg viewBox="0 0 46 46" aria-hidden="true"><circle class="tlbg" cx="23" cy="23" r="19"/><circle class="tlfg" cx="23" cy="23" r="19"/></svg><span class="tlrt"></span></div><div class="tlnxt"><div class="tlk">NEXT BRIEFING</div><div class="tlnt"></div><div class="tlns"></div></div>`
       + `<button type="button" class="tlgen" data-tb="gen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>Generate now</button><button type="button" class="tlsb" data-tb="sch">Schedule</button></div><div class="tlsch" hidden></div>`
       + `<div class="tltl"></div><div class="cap">Written from the tiles each briefing opens. Awareness only, not an official briefing.</div>`; }
-  el.classList.toggle("tlnew", !tlLive()); { const T0 = tlGet(); if (T0 && T0.trip && tlBase() !== TLV.key && ["alt", "alt2", "tal", "fl", "fr", "rp", "rs", "tn"].some(f => (T0.trip[f] || "") !== (TR[f] || ""))) tlPut(T0); } tlTripsDraw(); 
+  el.classList.toggle("tlnew", !tlLive()); { const T0 = tlGet(); if (T0 && T0.trip && tlBase() !== TLV.key && ["alt", "tal", "fl", "fr", "rp", "rs", "tn"].some(f => (T0.trip[f] || "") !== (TR[f] || ""))) tlPut(T0); } tlTripsDraw(); 
   const T = tlGet(); if (!T || !T.L.length) { if (TLV.auto === key) { TLV.auto = ""; tlStart(); } else tlStartDraw(); }
   else { tlDrawAll(); tbrCountTL(); if (!Object.keys(TLV.live).length) tlCollect().then(R => { if (key === TLV.key) { TLV.live = R; const o = el.querySelector(`.tlch[data-i="${T.L.length - 1}"] .tlbd`); if (o && TLV.open === T.L.length - 1) o.innerHTML = tlBody(T.L[T.L.length - 1], T.L[T.L.length - 2] || null, R); } }); }
   if (!TLV.iv) TLV.iv = setInterval(() => { const e = inp("tbr"); { const P = document.getElementById("wlp"); if (P && !P.hidden && document.getElementById("wlseq")) tlNxUpd(); } if (!e || e.hidden || !RT) return; if (tlGet()) tlBar(); }, 1000); }
@@ -20396,7 +20397,7 @@ function puEnv() { let top = true; try { top = window.top === window; } catch (e
   return { top, ios, sa, sup, perm: "Notification" in window ? Notification.permission : "default" }; }
 async function puPost(path, b) { const r = await fetch(HELPER_URL + path, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(b) }); return r.json(); }
 function puHash(T) { const t = T.trip || {}, p = n => String(n).padStart(2, "0"), d = x => { const D = new Date(x); return `${D.getUTCFullYear()}${p(D.getUTCMonth() + 1)}${p(D.getUTCDate())}-${p(D.getUTCHours())}${p(D.getUTCMinutes())}Z`; };
-  const L = [t.dep, t.dest, t.alt, t.alt2].filter(Boolean); if (t.tm === "a" && T.eta) { const s = d(T.eta).split("-"); L.push(s[0], "ARR" + s[1]); } else if (T.etd) L.push(d(T.etd)); if (t.fl) L.push("FL" + t.fl); if (t.fr === "vfr") L.push("VFR"); return L.join("-"); }
+  const L = [t.dep, t.dest, t.alt].filter(Boolean); if (t.tm === "a" && T.eta) { const s = d(T.eta).split("-"); L.push(s[0], "ARR" + s[1]); } else if (T.etd) L.push(d(T.etd)); if (t.fl) L.push("FL" + t.fl); if (t.fr === "vfr") L.push("VFR"); return L.join("-"); }
 function puTrips() { const base = "https://code450com.github.io/airport-eval/"; return tlTripsList().filter(x => x.T.etd).map(x => { const done = new Set((x.T.L || []).map(b => b.k)), L = x.T.L || [], last = L[L.length - 1];
   const c = last ? Object.values(last.it).map(v => v[0]) : [], r = c.filter(v => v === "r").length, a = c.filter(v => v === "a").length;
   return { k: x.k, label: `${x.dep} → ${x.dest}`, url: base + "?al=1#" + puHash(x.T), sum: last ? ([r && `${r} red`, a && `${a} amber`].filter(Boolean).join(", ") || "nothing flagged") + "." : "", slots: tlSched(x.T).filter(s => !s.skip && !done.has(s.k) && s.at > Date.now()).map(s => ({ n: s.n, at: s.at })), g: puGeo(x), fr: window.frtPu ? window.frtPu(x.T) : undefined }; }).filter(t => t.slots.length || t.g || t.fr); }
@@ -22288,7 +22289,7 @@ html:root body #tpw .tqpass>#tp-opt{column-gap:12px!important}
 html:root body #tpw .tqpass>#tp-opt .tqf-tn input.tptn{width:134px!important}
 }
 </style>
-<style>/* No option to add a 2nd alternate (Steven 2026-12-14); a trip saved with one still shows it */ html body #tp-add2,html body #tp-add{display:none!important}</style>
+<style>/* No 2nd alternate at all (Steven 2026-12-14, row removed 2026-12-20) */ html body #tp-add2,html body #tp-add,html body #tp-a2row{display:none!important}</style>
 <style>/* No Trip # in the trip entry (Steven 2026-12-14: add it later in My Trips or Dispatch); TR.tn kept */
 html:root body #tpw .tqpass>#tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn>.tql,html body #tpw #tp-opt .tplk input.tptn,html body #tpw #tp-opt .tnkb,html body #tpw #tp-opt .tptnl{display:none!important}
 @media (min-width:601px) and (max-width:900px){html:root body #tpw .tqpass>#tp-opt #tp-clr{order:1!important;margin-left:auto!important}html:root body #tpw .tqpass>#tp-opt .tpsw3{order:1!important;margin-left:6px!important}}</style>
