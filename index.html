@@ -13494,7 +13494,8 @@ function ixList(A, osm, rw) { const P = hsProj(A); if (!P || !osm) return null; 
   const ei = rr.ends.findIndex(e => txRwN(e) === txRwN(rw)), th = rr.p[ei], fr = rr.p[1 - ei], len = Math.hypot(fr[0] - th[0], fr[1] - th[1]) || 1, u = [(fr[0] - th[0]) / len, (fr[1] - th[1]) / len], out = [];
   osm.filter(w => /^(taxiway|taxilane)$/.test(w.tags && w.tags.aeroway)).forEach(w => { const ref = (w.tags.ref || "").toUpperCase().trim(); if (!ref) return; let best = null;
     w.geometry.forEach(g => { const q = P(g.lat, g.lon), dx = q[0] - th[0], dy = q[1] - th[1], sd = dx * u[0] + dy * u[1], pe = Math.abs(dx * u[1] - dy * u[0]);
-      if (sd > -150 && sd < len - 300 && pe < (rr.w || 100) / 2 + 45 && (!best || pe < best.pe)) best = { ref, ll: [g.lat, g.lon], s: Math.max(0, Math.round(sd)), pe }; }); if (best) out.push(best); });
+      if (sd > -150 && sd < len - 300 && pe < (rr.w || 100) / 2 + 45 && (!best || pe < best.pe)) best = { ref, ll: [g.lat, g.lon], s: Math.max(0, Math.round(sd)), pe }; });
+    if (best) { let fo = 0; w.geometry.forEach(g => { const q = P(g.lat, g.lon), dx = q[0] - th[0], dy = q[1] - th[1], sd = dx * u[0] + dy * u[1], so = dy * u[0] - dx * u[1]; if (Math.abs(sd - best.s) < 700 && Math.abs(so) > Math.abs(fo)) fo = so; }); best.side = fo < 0 ? "L" : "R"; out.push(best); } });
   out.sort((a, b) => a.s - b.s); const U = []; out.forEach(x => { if (!U.some(y => y.ref === x.ref && Math.abs(y.s - x.s) < 250)) U.push(x); });
   U.forEach(x => x.key = x.ref + "@" + Math.round(x.s / 50)); return { U, len: Math.round(len), rid: rr.id }; }
 // runway ends with their row; e = [id, lat, lon, elev, TORA, LDA, displ, grad, gdir, TODA, ASDA, ...]
@@ -13528,31 +13529,59 @@ async function ixData(A, lid, rw0) { const out = { lid };
   const startRef = XL ? (XL.U.filter(x => x.s < 300).sort((a, b) => a.pe - b.pe)[0] || null) : null;
   const rows = [{ key: "full", ref: startRef ? startRef.ref : "", full: 1, s: st0, ll: startRef ? startRef.ll : null, tora: val(D.tora, st0, !!st0), toda: val(D.toda, st0, !!st0), asda: val(D.asda, st0, !!st0), atc: ixD50(L0 - st0) || L0 }];
   if (!st0) rows[0].atc = L0;
-  (XL ? XL.U.filter(x => x.s >= 300 && x !== startRef) : []).forEach(x => { const shut = x.s < st0; rows.push({ key: x.key, ref: x.ref, s: x.s, ll: x.ll, shut, tora: shut ? 0 : val(D.tora, x.s, 1), toda: shut ? 0 : val(D.toda, x.s, 1), asda: shut ? 0 : val(D.asda, x.s, 1), atc: ixD50(L0 - x.s) }); });
-  out.rows = rows.filter(x => x.full || x.tora >= 1000 || x.shut);
+  (XL ? XL.U.filter(x => x.s >= 300 && x !== startRef) : []).forEach(x => { const shut = x.s < st0; rows.push({ key: x.key, ref: x.ref, side: x.side, s: x.s, ll: x.ll, shut, tora: shut ? 0 : val(D.tora, x.s, 1), toda: shut ? 0 : val(D.toda, x.s, 1), asda: shut ? 0 : val(D.asda, x.s, 1), atc: ixD50(L0 - x.s) }); });
+  out.rows = rows.filter(x => x.full || x.tora >= 1000 || x.shut); try { out.ri = await pbRInfo(A, lid, out.rw); } catch (e) {}
   const sk = ixGet(IX_LS.sel + lid); out.sel = out.rows.find(x => x.key === sk && sk !== "full") || out.rows[0];
   try { await needX(lid); } catch (e) {} out.rmk = ixRemarks(A, lid);
   return out; }
-function ixBar(d) { const L = Math.max(d.L0 || 1, 1), X = f => (Math.max(0, Math.min(f, L)) / L * 340).toFixed(1), sel = d.sel, sx = sel ? sel.s : 0;
-  let b = `<svg viewBox="0 0 340 52" class="ixbar" role="img" aria-label="Runway ${esc(d.rw)} with the taxiway intersections marked"><text x="0" y="9" font-size="9" font-weight="800" fill="#5b6b7b">START${d.rows[0] && d.rows[0].ref ? " · " + esc(d.rows[0].ref) : ""}</text><text x="340" y="9" font-size="9" font-weight="800" fill="#5b6b7b" text-anchor="end">END ▸</text>`
-    + `<rect x="0" y="16" width="340" height="16" rx="4" fill="#dfe6ec"/>` + (d.st0 ? `<rect x="0" y="16" width="${X(d.st0)}" height="16" rx="4" fill="#f2c4c4"/>` : "") + (isFinite(d.cap) ? `<rect x="${X(d.cap)}" y="16" width="${(340 - X(d.cap)).toFixed(1)}" height="16" rx="4" fill="#f2c4c4"/>` : "")
-    + `<rect x="${X(sx)}" y="16" width="${Math.max(0, X(isFinite(d.cap) ? d.cap : L) - X(sx)).toFixed(1)}" height="16" fill="#bfe5cc"/>`;
-  d.rows.forEach(x => { if (x.full && !d.st0) return; const on = sel && sel.key === x.key, cx = X(x.s);
-    b += `<g data-ixr="${esc(x.key)}" style="cursor:pointer"><line x1="${cx}" y1="12" x2="${cx}" y2="36" stroke="${on ? "#0e2a47" : "#1f5fa8"}" stroke-width="${on ? 3 : 2}"/><text x="${cx}" y="50" font-size="${on ? 12 : 11}" font-weight="${on ? 900 : 800}" fill="${on ? "#0e2a47" : "#1f5fa8"}" text-anchor="middle">${esc(x.full ? "START" : x.ref)}</text></g>`; });
-  return b + `</svg>` + (sel ? `<div class="ixbl">${sel.full ? "Full length" : "From " + esc(sel.ref)}: <b>${fmt(sel.tora)} ft</b> takeoff run left${sel.asda < sel.tora ? `, ASDA ${fmt(sel.asda)} ft` : ""}</div>` : "")
+// Intersections picture (Steven 2026-12-20): same tilted runway as the Taxi in card (pbExitList), takeoff start at the bottom.
+// Gray = runway behind the chosen taxiway, green = runway remaining, yellow bar = line-up point. Labels show only the remaining distance.
+function ixBar(d) { const L = Math.max(d.L0 || 1, 1), ri = d.ri || {}, sel = d.sel, ss = sel ? sel.s : 0, W = 340, cx = 170, hw0 = 46, Hs = Math.max(400, Math.min(560, Math.round(L * .056))), top = 48, yb = top + Hs, kmin = .45, a = 1 / kmin - 1,
+    k = s => 1 / (1 + a * s / L), Y = s => yb - Hs * (1 - k(s)) / (1 - kmin), P = (o, s) => [cx + o * k(s), Y(s)], f = n => n.toFixed(1);
+  const quad = (s0, s1, o0, o1, fill, ex) => `<polygon points="${[P(o0, s0), P(o1, s0), P(o1, s1), P(o0, s1)].map(q => f(q[0]) + "," + f(q[1])).join(" ")}" fill="${fill}" ${ex || ""}/>`;
+  const txt = (s, t, fs, rot) => { const q = P(0, s), kk = k(s); return `<text transform="translate(${f(q[0])} ${f(q[1])}) scale(${f(kk)} ${f(kk * .62)})${rot ? " rotate(180)" : ""}" font-size="${fs}" font-weight="800" fill="#fff" text-anchor="middle" dominant-baseline="central">${esc(t)}</text>`; };
+  const dt = Math.min(ri.dthr || 0, L / 3), fdt = Math.min(ri.fdthr || 0, L / 3), FT = L - fdt, cap = isFinite(d.cap) ? d.cap : L;
+  let g = quad(-40, L + 30, -hw0 - 3, hw0 + 3, "#2d3540");
+  if (d.st0) g += quad(0, d.st0, -hw0, hw0, "#8a4a4a");
+  g += quad(d.st0 || 0, Math.min(ss, cap), -hw0, hw0, "#6d7783") + quad(Math.max(ss, d.st0 || 0), cap, -hw0, hw0, "#2f7a52");
+  if (cap < L) g += quad(cap, L, -hw0, hw0, "#8a4a4a");
+  g += quad(ss - 14, ss + 14, -hw0, hw0, "#ffd84a", 'opacity=".95"');
+  g += quad(0, L, -hw0 + 3, -hw0 + 4.6, "#fff", 'opacity=".85"') + quad(0, L, hw0 - 4.6, hw0 - 3, "#fff", 'opacity=".85"');
+  for (let s = dt + 620; s < FT - 620; s += 240) g += quad(s, s + 130, -1.3, 1.3, "#fff", 'opacity=".9"');
+  const ns = ri.w >= 200 ? 16 : ri.w >= 150 ? 12 : ri.w >= 100 ? 8 : ri.w >= 75 ? 6 : 4, half = ns / 2, sp = (hw0 - 9) / half;
+  const stripes = (s0, s1) => { for (let i = 0; i < half; i++) { const o0 = 6 + i * sp; g += quad(s0, s1, o0, o0 + sp * .63, "#fff") + quad(s0, s1, -o0 - sp * .63, -o0, "#fff"); } };
+  const arrows = (from, to, dir) => { for (let s = from; dir > 0 ? s < to - 60 : s > to + 60; s += dir * 210) { const p0 = P(0, s + dir * 70), p1 = P(-9, s - dir * 40), p2 = P(9, s - dir * 40); g += `<polyline points="${f(p1[0])},${f(p1[1])} ${f(p0[0])},${f(p0[1])} ${f(p2[0])},${f(p2[1])}" fill="none" stroke="#fff" stroke-width="${f(2.2 * k(s))}"/>`; } };
+  if (dt > 150) { g += quad(dt - 18, dt, -hw0 + 3, hw0 - 3, "#fff"); arrows(60, dt - 100, 1); } stripes(dt + 25, dt + 175);
+  if (fdt > 150) { g += quad(FT, FT + 18, -hw0 + 3, hw0 - 3, "#fff"); arrows(L - 60, FT + 100, -1); } stripes(FT - 175, FT - 25);
+  [[dt, 1, { ils: ri.ils, farIls: ri.farIls, dthr: ri.dthr }], [FT, -1, { ils: ri.farIls, farIls: ri.ils, dthr: ri.fdthr }]].forEach(([b0, dir, inf]) => { const mk = ri.id ? pbMarks(inf, L) : { G: [[1020, 0]], aim: L >= 3000 }, G = mk.G.some(x => !x[1]) || !mk.aim ? mk.G : mk.G.concat([[1020, 0]]);
+    G.forEach(([dd, n]) => { const s0 = b0 + dir * dd; if (s0 < 0 || s0 > L) return; if (!n) g += quad(s0 - 75, s0 + 75, 9, 21, "#fff") + quad(s0 - 75, s0 + 75, -21, -9, "#fff"); else for (let j = 0; j < n; j++) { const o0 = 9 + j * 4.2; g += quad(s0 - 38, s0 + 38, o0, o0 + 2.5, "#fff") + quad(s0 - 38, s0 + 38, -o0 - 2.5, -o0, "#fff"); } }); });
+  const nm = id => [String(id || "").replace(/[LRC]$/, ""), (String(id || "").match(/[LRC]$/) || [""])[0]], [n0, l0] = nm(d.rw), [n1, l1] = nm(ri.far);
+  g += (l0 ? txt(dt + 265, l0, 15) : "") + txt(dt + (l0 ? 410 : 300), n0, 17); if (n1) g += (l1 ? txt(FT - 265, l1, 15, 1) : "") + txt(FT - (l1 ? 410 : 300), n1, 17, 1);
+  for (let s = 1000; s < L - 300; s += 1000) { const a1 = P(hw0, s), b1 = P(hw0 - 8, s), t1 = P(hw0 - 15, s); g += `<line x1="${f(a1[0])}" y1="${f(a1[1])}" x2="${f(b1[0])}" y2="${f(b1[1])}" stroke="#fff" stroke-width="1"/><text transform="translate(${f(t1[0])} ${f(t1[1])}) scale(${f(k(s))} ${f(k(s) * .7)})" font-size="8" fill="#fff" opacity=".8" text-anchor="middle" dominant-baseline="central">${Math.round((L - s) / 1000)}</text>`; }
+  const last = { L: 1e9, R: 1e9 }; let lab = "", minY = 0;
+  d.rows.filter(x => !x.full).forEach(x => { const sd = x.side === "L" ? "L" : "R", sg = sd === "L" ? -1 : 1, e0 = P(sg * hw0, x.s), e1 = P(sg * (hw0 + 22), x.s), on = sel && sel.key === x.key, behind = x.s < ss || x.shut, cc = on ? "#d99a00" : behind ? "#9aa7b4" : "#1f8a4c";
+    g += `<polyline points="${f(e0[0])},${f(e0[1])} ${f(e1[0])},${f(e1[1])}" stroke="${cc}" stroke-width="${f(Math.max(3, 6 * k(x.s)))}" stroke-linecap="round" fill="none"/>`;
+    const ly = Math.min(e1[1], last[sd] - 36); last[sd] = ly; minY = Math.min(minY, ly - 20); const pw = x.ref.length > 2 ? 40 : 34, pl = sg < 0 ? 100 - pw : 240, tx = sg < 0 ? pl - 4 : pl + pw + 4, an = sg < 0 ? "end" : "start", hx = sg < 0 ? 1 : pl - 3, hwid = sg < 0 ? pl + pw + 3 - 1 : W - 1 - hx;
+    lab += `<g data-ixr="${esc(x.key)}" style="cursor:pointer" role="button" tabindex="0" aria-label="${esc(x.ref)}, ${x.shut ? "in the closed part" : fmt(x.tora) + " feet remaining"}"${behind && !on ? ' opacity=".7"' : ""}><rect x="${hx}" y="${f(ly - 16)}" width="${f(hwid)}" height="32" rx="8" fill="${on ? "#fff8d6" : "transparent"}"${on ? ' stroke="#b89b00" stroke-width="2"' : ""}/><polyline points="${f(e1[0])},${f(e1[1])} ${f(sg < 0 ? pl + pw : pl)},${f(ly)}" stroke="${cc}" stroke-width="1.2" fill="none" opacity=".8"/>`
+      + `<rect x="${pl}" y="${f(ly - 10)}" width="${pw}" height="20" rx="8" fill="${cc}" stroke="#fff" stroke-width="1.5"/><text x="${pl + pw / 2}" y="${f(ly + 4)}" font-size="12" font-weight="900" fill="#fff" text-anchor="middle">${esc(x.ref)}</text>`
+      + (x.shut ? `<text x="${tx}" y="${f(ly + 4)}" font-size="10" font-weight="800" fill="#8a4a4a" text-anchor="${an}">closed</text>` : `<text x="${tx}" y="${f(ly - 1)}" font-size="10.5" font-weight="800" fill="#14324f" text-anchor="${an}">${fmt(x.tora)} ft</text><text x="${tx}" y="${f(ly + 10)}" font-size="8.5" font-weight="700" fill="#5b6b7a" text-anchor="${an}">remaining</text>`) + `</g>`; });
+  const full = d.rows.find(x => x.full), onF = sel && sel.full, ey = Y(L) - 20; minY = Math.min(minY, ey - 18);
+  lab += `<g><rect x="${cx - 74}" y="${f(ey - 15)}" width="148" height="28" rx="8" fill="#fff" stroke="#1f8a4c" stroke-width="2"/><rect x="${cx - 70}" y="${f(ey - 11)}" width="44" height="20" rx="7" fill="#1f8a4c"/><text x="${cx - 48}" y="${f(ey + 3)}" font-size="10.5" font-weight="900" fill="#fff" text-anchor="middle">TORA</text><text x="${cx - 20}" y="${f(ey - 2)}" font-size="11" font-weight="900" fill="#14324f">${sel ? fmt(sel.tora) : ""} ft</text><text x="${cx - 20}" y="${f(ey + 8)}" font-size="8.5" font-weight="700" fill="#5b6b7a">${sel && sel.full ? "full length" : "from " + esc(sel ? sel.ref : "")}</text></g>`;
+  lab += `<g data-ixr="full" style="cursor:pointer" role="button" tabindex="0" aria-label="Full length, ${full ? fmt(full.tora) : ""} feet remaining"><rect x="${cx - 100}" y="${yb + 14}" width="200" height="30" rx="10" fill="${onF ? "#fff8d6" : "#fff"}" stroke="${onF ? "#b89b00" : "#e1e7ee"}" stroke-width="${onF ? 2 : 1}"/><text x="${cx}" y="${yb + 26}" font-size="9.5" font-weight="800" fill="#5b6b7a" text-anchor="middle">▲ START${full && full.ref ? " · " + esc(full.ref) : ""} · full length</text><text x="${cx}" y="${yb + 38}" font-size="10.5" font-weight="900" fill="#14324f" text-anchor="middle">${full ? fmt(full.tora) : ""} ft remaining</text></g>`;
+  const y0 = Math.floor(Math.min(0, minY)), hgt = yb + 50 - y0;
+  return `<svg viewBox="0 ${y0} ${W} ${hgt}" class="ixbar ixpic" role="img" aria-label="Runway ${esc(d.rw)} drawn from the takeoff start at the bottom to the far end at the top, with the taxiway intersections and the runway remaining from each">${g}${lab}</svg>`
+    + `<div class="pbkey"><span style="color:#6d7783"><i style="background:#6d7783"></i>behind you</span><span style="color:#2f7a52"><i style="background:#2f7a52"></i>runway remaining</span><span style="color:#b89b00"><i style="background:#ffd84a"></i>line-up point</span></div>`
     + (d.D.asda < d.D.tora ? `<div class="ixs">ASDA ends ${fmt(d.D.tora - d.D.asda)} ft before TORA at the far end.</div>` : ""); }
 async function ixOpen(A, lid, rw0) { const box = document.getElementById("ixbox"); if (!box) return; const d = await ixData(A, lid, rw0).catch(() => null); if (!d || !document.getElementById("ixbox")) return;
   const chips = d.ends.map(x => `<button type="button" class="ixc${x.n === d.rw ? " on" : ""}" data-ixrw="${esc(x.n)}" aria-pressed="${x.n === d.rw}">RWY ${esc(x.n)}</button>`).join("");
   let h = `<div class="ixch" role="group" aria-label="Departure runway">${chips}</div>`
-    + `<div class="meta" style="margin:-2px 0 8px">${d.src && d.src !== "your pick" ? `RWY ${esc(d.rw)} from ${esc(d.src)}. ` : ""}Tap a runway to switch.</div>`;
+    + `<div class="meta" style="margin:-2px 0 8px">${d.src && d.src !== "your pick" ? `RWY ${esc(d.rw)} from ${esc(d.src)}. ` : ""}Tap a runway to switch. Tap a taxiway to see its numbers.</div>`;
   if (!d.L0) { box.innerHTML = h + `<p class="meta">No runway data for this airport.</p>`; ixWire(box, A, lid, d); return; }
   if (d.closed) h += `<div class="pbw r"><b>RWY ${esc(d.rw)} is closed at your time (NOTAM).</b></div>`;
   const est = d.rows.length > 1;
   h += `<div class="ixcard">${ixBar(d)}</div>`
-    + `<div class="ixtw"><table class="tpt ixt"><thead><tr><th>From</th><th class="n">TORA</th><th class="n">TODA</th><th class="n">ASDA</th><th class="n" title="What tower gives on request">ATC*</th></tr></thead><tbody>`
-    + d.rows.map(x => { const on = d.sel && d.sel.key === x.key;
-      return `<tr class="${on ? "sel" : ""}" data-ixr="${esc(x.key)}" tabindex="0" aria-selected="${on}"><td><b>${x.full ? (x.ref ? esc(x.ref) + " · " : "") + (d.st0 ? "past closure" : "full length") : esc(x.ref)}</b>${on ? " ▸" : ""}${x.full ? "" : `<div class="ixs">${fmt(x.s)} ft in</div>`}</td>`
-        + (x.shut ? `<td colspan="3" class="ixx">In the closed part</td>` : `<td class="n">${fmt(x.tora)}</td><td class="n">${fmt(x.toda)}</td><td class="n">${fmt(x.asda)}</td>`) + `<td class="n ixa">${fmt(x.atc)}</td></tr>`; }).join("")
+    + `<div class="ixtw"><table class="tpt ixt"><thead><tr><th>${d.sel && d.sel.full ? "Full length" : "From " + esc(d.sel ? d.sel.ref : "")}</th><th class="n">TORA</th><th class="n">TODA</th><th class="n">ASDA</th><th class="n" title="What tower gives on request">ATC*</th></tr></thead><tbody>`
+    + (d.sel ? `<tr class="sel"><td><b>${d.sel.full ? (d.sel.ref ? esc(d.sel.ref) + " · " : "") + (d.st0 ? "past closure" : "full length") : esc(d.sel.ref)}</b></td>` + (d.sel.shut ? `<td colspan="3" class="ixx">In the closed part</td>` : `<td class="n"><b>${fmt(d.sel.tora)}</b></td><td class="n">${fmt(d.sel.toda)}</td><td class="n">${fmt(d.sel.asda)}</td>`) + `<td class="n ixa">${fmt(d.sel.atc)}</td></tr>` : "")
     + `</tbody></table></div>`
     + `<div class="meta ixnote">${d.decl ? "" : `<b>No declared distances published for RWY ${esc(d.rw)}</b>: TORA, TODA and ASDA use the runway length (${fmt(d.L0)} ft). `}${d.lda ? `LDA (for landing, not changed by an intersection): ${fmt(d.lda)} ft. ` : ""}*ATC = what tower gives on request: the distance to the runway end, rounded down to 50 ft (AIM 4-3-10). Tower can't give declared distances.</div>`;
   const chipsB = [];
