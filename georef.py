@@ -22,7 +22,7 @@ import concurrent.futures, json, math, os, re, sys, time, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UA = {"User-Agent": "Mozilla/5.0 (G500 pavement tool data builder)"}
-GV = "3"                 # bump to refit everything
+GV = "4"                 # bump to refit everything
 DG_TOL_FT = 100          # diagram: every matched runway end within this of NASR
 DG_SIM_TOL_FT = 60       # diagram without a usable grid: runway-only fit, at least 2 runways
 PL_TOL_NM = 0.2          # plate: inlier fixes within this
@@ -104,7 +104,7 @@ def _rw_shapes(D, minlen=12):
             out.append((complex(mx + ux * min(a), -(my + uy * min(a))), complex(mx + ux * max(a), -(my + uy * max(a)))))
     return out
 
-def fit_diagram(path, rw):
+def fit_diagram0(path, rw):
     import pymupdf
     with pymupdf.open(path) as doc:
         pg = doc[0]
@@ -198,6 +198,38 @@ def fit_diagram(path, rw):
         fu = (a.real, -a.imag, b.real); fv = (-a.imag, -a.real, -b.imag)
         return {"t": _T(lat0, lon0, W, H, fu, fv), "r": rot, "e": round(res_sim), "n": len(best) // 2}, None
     return None, f"{fail}; runway fit {res_sim:.0f} ft"
+
+TW_SKIP = {"N", "S", "E", "W", "NE", "NW", "SE", "SW", "AD", "AL", "AP", "HS", "FBO", "TWR", "ELEV", "TDZE", "NA", "ATIS", "ASOS", "AWOS", "DME", "VOR", "RWY", "TWY", "MAG", "VAR", "UTC", "ILS", "LOC", "GS", "IS", "OF", "TO", "BE", "IN", "ON", "AT", "BY", "OR", "AS", "IF", "NO", "OK", "UP", "DO"}
+TW_NAME = re.compile(r"^[A-Z]{1,2}\d{0,2}$")
+def fit_diagram(path, rw):
+    """fit_diagram0 plus "w": the taxiway names printed on the diagram as [name, lat, lon] (Steven 2026-12-20: OpenStreetMap connectors
+    often have no ref, so the app falls back to these)."""
+    r, e = fit_diagram0(path, rw)
+    if not r: return r, e
+    try:
+        import pymupdf
+        la0, lo0, a, b, c, d, ee, f = r["t"]
+        det = a * ee - b * d
+        if not det: return r, e
+        with pymupdf.open(path) as doc:
+            pg = doc[0]; W, H = pg.rect.width, pg.rect.height; words = pg.get_text("words")
+        ends = [(q[1], q[2]) for x in rw for q in (x[14] if len(x) > 14 and x[14] else []) if len(q) > 2 and q[1] is not None and q[2] is not None]
+        la_lo, la_hi = min(q[0] for q in ends) - 0.05, max(q[0] for q in ends) + 0.05
+        lo_lo, lo_hi = min(q[1] for q in ends) - 0.06, max(q[1] for q in ends) + 0.06
+        out, seen = [], set()
+        for x0, y0, x1, y1, w, *_ in words:
+            w = w.strip()
+            if not TW_NAME.match(w) or w in TW_SKIP or (y1 - y0) > 16 or (x1 - x0) > 40: continue
+            u, v = ((x0 + x1) / 2) / W - c, ((y0 + y1) / 2) / H - f
+            dlon = (ee * u - b * v) / det; dlat = (a * v - d * u) / det
+            la, lo = la0 + dlat, lo0 + dlon
+            if not (la_lo < la < la_hi and lo_lo < lo < lo_hi): continue
+            k = (w, round(la, 4), round(lo, 4))
+            if k in seen: continue
+            seen.add(k); out.append([w, round(la, 5), round(lo, 5)])
+        if out: r["w"] = out
+    except Exception: pass
+    return r, e
 
 # ---------- approach plates ----------
 NAME = re.compile(r"^[A-Z]{3,5}$|^RW\d{2}[LRC]?$")

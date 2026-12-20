@@ -1849,7 +1849,10 @@ async function osmFetch(ep, q, stop) {
 // callers asking for the same airport while a lookup is under way share it (2026-12-19: one airport open sent the same taxiway
 // query 6 times to each of the 3 servers, because the cache only fills when the first answer comes back)
 const osmLive = {};
-async function loadOSM(A, key) {
+const GEOW = {}; // taxiway names printed on the FAA airport diagram, as [name, lat, lon] (georef.py -> geo/<LID>.json d.w): fallback when OpenStreetMap connectors have no ref
+const GEOWP = {};
+async function loadOSM(A, key) { if (window.geoFit) await (GEOWP[key] = GEOWP[key] || window.geoFit(key).then(g => { if (g && g.tpp === D.tpp && g.d && g.d.w) GEOW[key] = g.d.w; }).catch(() => {})); return loadOSMa(A, key); }
+async function loadOSMa(A, key) {
   if (window.__OSM_MOCK) return window.__OSM_MOCK;
   if (key in osmCache) return osmCache[key];
   return osmLive[key] || (osmLive[key] = loadOSM0(A, key).finally(() => { delete osmLive[key]; }));
@@ -1901,7 +1904,7 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
   const zm = !!(z && z.f > 1), tw60 = 60 * k;
   const T = q => [q[0] * k + ox, q[1] * k + oy];
   const pth = (pts, z) => "M" + pts.map(q => T(q).map(v => v.toFixed(1)).join(",")).join(" L") + (z ? " Z" : "");
-  const boxes = [], hit = (b) => boxes.some(c => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]);
+  const lblAt = [], boxes = [], hit = (b) => boxes.some(c => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]);
   let gnd = "", g = "", lab = "", chips = "", tl = "", endl = ""; const ereq = [];
   const cust = an.some(a => a && a.lab != null && !a.twy), lims = cust ? {} : twyLimits(A.k), over = r => lims[r] && lims[r].lim < wt;
   if (ground.length) {
@@ -1939,7 +1942,7 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
         const [x0, y0, ux, uy] = z.at(fr), x = x0 - uy * off * 10, y = y0 + ux * off * 10, bx = MORE ? [x - w / 2, y - 7, x + w / 2, y + 7] : [x - w / 2 - 2, y - 11, x + w / 2 + 2, y + 11];
         if (bx[0] < 2 || bx[2] > W - 2 || bx[1] < 2 || bx[3] > H - 2 || hit(bx)) continue;
         if (placed.some(p => Math.hypot(p[0] - x, p[1] - y) < (MORE ? (/\d/.test(r) ? 42 : 130) : FULL ? 110 : 160))) continue;
-        boxes.push(bx); placed.push([x, y]);
+        boxes.push(bx); placed.push([x, y]); lblAt.push([r, x, y]);
         if (MORE) { const rt = HI && HI.has(r), ln = lims[r]; tl += `<g><rect x="${(x - w / 2).toFixed(1)}" y="${(y - 6.5).toFixed(1)}" width="${w.toFixed(1)}" height="13" rx="3" fill="${rt ? "rgba(34,59,85,.82)" : ln ? (over(r) ? "rgba(176,97,74,.85)" : "rgba(217,164,65,.85)") : "rgba(255,255,255,.62)"}" stroke="${rt ? "#fff" : "rgba(34,59,85,.35)"}" stroke-width=".8"/><text x="${x.toFixed(1)}" y="${(y + 3.6).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${rt || (ln && over(r)) ? "#fff" : "#1d2733"}">${esc(r)}</text></g>`; continue; }
         const c = lims[r] ? (over(r) ? "#b0614a" : "#9a6a12") : "#1d2733";
         if (quiet) { tl += `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5f6f80" stroke="#f4f6f8" stroke-width="3" paint-order="stroke">${esc(r)}</text>`; continue; }
@@ -2026,6 +2029,15 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
   const sPos = [[16, H - 18], [W - 16 - bpx, H - 18], [16, 30]].find(([x, y]) => !hit([x - 2, y - 18, x + bpx + 30, y + 8])) || [16, H - 18];
   boxes.push([sPos[0] - 2, sPos[1] - 18, sPos[0] + bpx + 30, sPos[1] + 8]);
   if (ground.length) placeTwy();
+  if (MORE && ground.length) { // taxiway names printed on the FAA diagram where OpenStreetMap has none (connectors A2, B3...)
+    const gw = (GEOW[lidOfA(A)] || []).map(([n, la, lo]) => [n, T(G({ lat: la, lon: lo }))]).filter(([n, q]) => q[0] > 6 && q[0] < W - 6 && q[1] > 6 && q[1] < H - 6);
+    gw.sort((a, b) => b[0].length - a[0].length);
+    for (const [n, q] of gw) { if (!/\d/.test(n) && lblAt.some(l => l[0] === n)) continue; if (lblAt.some(l => l[0] === n && Math.hypot(l[1] - q[0], l[2] - q[1]) < 36)) continue;
+      const w = 6 + n.length * 5.6;
+      for (const [dx, dy] of [[0, 0], [0, -9], [0, 9], [-12, 0], [12, 0], [-12, -9], [12, -9], [-12, 9], [12, 9], [0, -16], [0, 16]]) { const x = q[0] + dx, y = q[1] + dy, bx = [x - w / 2, y - 7, x + w / 2, y + 7];
+        if (bx[0] < 2 || bx[2] > W - 2 || bx[1] < 2 || bx[3] > H - 2 || hit(bx)) continue;
+        boxes.push(bx); lblAt.push([n, x, y]); const rt = HI && HI.has(n);
+        tl += `<g><rect x="${(x - w / 2).toFixed(1)}" y="${(y - 6.5).toFixed(1)}" width="${w.toFixed(1)}" height="13" rx="3" fill="${rt ? "rgba(34,59,85,.82)" : "rgba(255,255,255,.62)"}" stroke="${rt ? "#fff" : "rgba(34,59,85,.35)"}" stroke-width=".8"/><text x="${x.toFixed(1)}" y="${(y + 3.6).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${rt ? "#fff" : "#1d2733"}">${esc(n)}</text></g>`; break; } } }
   const north = `<g transform="translate(${nPos[0]},${nPos[1]})"><path d="M0,-18 L7,6 L0,1 L-7,6 Z" fill="#14324f"/><text y="20" text-anchor="middle" font-size="11" font-weight="800" fill="#14324f" stroke="#fff" stroke-width="3" paint-order="stroke">N</text></g>`;
   const scale = `<g transform="translate(${sPos[0].toFixed(1)},${sPos[1]})"><rect width="${bpx.toFixed(1)}" height="5" fill="#14324f"/><text y="-5" font-size="11" fill="#5b6b7a" stroke="#fff" stroke-width="3" paint-order="stroke">${fmt(bar)} ft</text></g>`;
   const ovS = ov ? ov(ll => T(P([0, ll[0], ll[1]])), { boxes, hit, W, H }) : ""; // FICON pills (ficdg) go on top of the light chips and labels
@@ -6664,6 +6676,7 @@ function fdgView(x) { const V = x.querySelector(".fdgv"); x._z = { s: 1, tx: 0, 
 // ---- You are here on FAA charts (Steven picked T2 + A2, 2026-12-15): the daily job fits each d-TPP airport diagram and approach plan view to
 // latitude/longitude (georef.py -> geo/<LID>.json, loaded only when a chart opens). No fit, no dot. The location script (end of page) draws it.
 const GEOF = {};
+window.geoFit = geoFit;
 function geoFit(lid) { if (!lid) return Promise.resolve(null);
   return GEOF[lid] || (GEOF[lid] = fetch(`geo/${encodeURIComponent(lid)}.json`, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => { delete GEOF[lid]; return null; })); }
 function pdfLid(pdf) { const A = (window.G5X && G5X.apts) || {}; for (const l in A) if ((A[l].iap || []).some(p => p[1] === pdf)) return l; return null; }
