@@ -7156,7 +7156,7 @@ const TINFO = {
   rnl: { w: "A fix-by-fix nav log for your route: course, distance, wind, ground speed, ETA and fuel at each fix, with Center changes, top of climb and descent, the ETP and hourly fuel checks. Tap a fix in flight to log the time and fuel; the arrival time and landing fuel move with what you log.", s: "Your route, Open-Meteo winds, your speed and burn", l: "Planning aid, not an approved flight plan." },
   rpg: { w: "Free NOAA charts for your flight: prog, surface analysis, high and mid level SigWx, winds aloft by flight level, convective outlook, satellite, ceiling and visibility. Tap a chart to open it big.", s: "NOAA WPC, AWC, SPC and NESDIS", l: "Big picture only. Not a weather briefing." },
   rad: { w: "Radar loop, last hour.", s: "Iowa Mesonet radar tiles (every 5 min)" },
-  wxa: { w: "A written read of the week's weather.", s: "NWS forecast · the tool's rules of thumb", l: "Not an official briefing. Confidence drops each day out." },
+  wxa: { w: "A written read of the week's weather.", s: "NWS forecast in the U.S., model forecasts (Open-Meteo) elsewhere · the tool's rules of thumb", l: "Not an official briefing. Confidence drops each day out." },
   fal: { w: "Nearby airports you can file as an alternate, with weather.", s: "FAA NASR and d-TPP · TAFs", l: "Check the plate and your operating rules." },
   tal: { w: "Airports you could use if you couldn't land back here.", s: "FAA NASR and d-TPP · TAFs", l: "Check your operating rules for takeoff alternate distance." },
   ixd: { w: "Takeoff run, takeoff distance and accelerate-stop distance left from each taxiway that meets the runway.", s: "FAA NASR declared distances · OpenStreetMap taxiways · NOTAMs", l: "Intersection positions are estimates (about ±100 ft). Check your performance data and confirm with ATC." }
@@ -13796,27 +13796,81 @@ async function wxaAfd(cwa) {
   const L = await nwsGet(`https://api.weather.gov/products/types/AFD/locations/${cwa}`), it = (L["@graph"] || [])[0]; if (!it) return null;
   const p = await nwsGet(it["@id"] || `https://api.weather.gov/products/${it.id}`);
   return { at: p.issuanceTime, cwa, S: wxaSects(p.productText), url: `https://forecast.weather.gov/product.php?site=${cwa}&issuedby=${cwa}&product=AFD` }; }
+// ---- 7-Day Weather Analysis outside the U.S. (Steven 2026-12-20, NZQN): Open-Meteo hours shaped like the NWS grid, plus a 4-model agreement check ----
+const WXA_OMM = [["ecmwf_ifs025", "ECMWF"], ["gfs_seamless", "GFS"], ["icon_seamless", "ICON"], ["ukmo_seamless", "UK Met Office"]];
+const wxaOmW = c => c === 45 ? "fog" : c === 48 ? "freezing_fog" : c >= 51 && c <= 55 ? "drizzle" : c === 56 || c === 57 ? "freezing_drizzle" : c >= 61 && c <= 65 ? "rain" : c === 66 || c === 67 ? "freezing_rain" : c >= 71 && c <= 77 ? "snow" : c >= 80 && c <= 82 ? "rain_showers" : c === 85 || c === 86 ? "snow_showers" : c >= 95 ? "thunderstorms" : "";
+const wxaOmI = c => [51, 56, 61, 66, 71, 77, 80, 85].includes(c) ? "light" : [55, 57, 65, 67, 75, 82, 86, 99].includes(c) ? "heavy" : "moderate";
+async function wxaOmFetch(u) { let last; for (let k = 0; k < 3; k++) { const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
+  try { const r = await fetch(u, { signal: ctl.signal }); clearTimeout(tm); if (r.ok) return await r.json(); last = new Error(r.status); } catch (e) { clearTimeout(tm); last = e; } await new Promise(res => setTimeout(res, 1200 * (k + 1))); } throw last; }
+const wxaOmLL = c => `latitude=${c[0].toFixed(4)}&longitude=${c[1].toFixed(4)}`;
+const wxaOmGet = c => wxaOmFetch(`https://api.open-meteo.com/v1/forecast?${wxaOmLL(c)}&hourly=temperature_2m,dew_point_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,cloud_cover_low,precipitation_probability,visibility,weather_code,snowfall,freezing_level_height&temperature_unit=fahrenheit&wind_speed_unit=kn&precipitation_unit=inch&timezone=auto&timeformat=unixtime&forecast_days=8`);
+async function wxaOmModels(c) {
+  const j = await wxaOmFetch(`https://api.open-meteo.com/v1/forecast?${wxaOmLL(c)}&hourly=wind_gusts_10m,precipitation,weather_code&models=${WXA_OMM.map(m => m[0]).join(",")}&wind_speed_unit=kn&precipitation_unit=inch&timezone=UTC&timeformat=unixtime&forecast_days=8`);
+  const H = (j && j.hourly) || {}, t = (H.time || []).map(u => u * 1000), has = a => Array.isArray(a) && a.some(v => v != null);
+  const M = WXA_OMM.map(([id, nm]) => ({ id, nm, g: H["wind_gusts_10m_" + id], p: H["precipitation_" + id], wc: H["weather_code_" + id] })).filter(m => has(m.g) || has(m.p) || has(m.wc));
+  return { t, M, n: M.length }; }
+function wxaOmHrs(j) {
+  const H = (j && j.hourly) || {}, U = (j && j.hourly_units) || {}; if (!H.time || !H.time.length) throw new Error("no forecast");
+  const O = { tz: j.timezone && !/^(GMT|UTC)$/.test(j.timezone) ? j.timezone : "UTC", T: {}, Td: {}, S: {}, Gu: {}, Dr: {}, Sk: {}, Pp: {}, Th: {}, Vi: {}, Ce: {}, Wx: {}, Sn: [], FZ: {}, LC: {}, WC: {}, upd: Date.now() };
+  const vk = /ft/.test(U.visibility || "") ? 1 / 5280 : 1 / 1609.34, fk = /ft/.test(U.freezing_level_height || "") ? 1 : 3.28084, sk = /cm/.test(U.snowfall || "") ? 1 / 2.54 : /mm/.test(U.snowfall || "") ? 1 / 25.4 : 1, at = (k, i) => (H[k] || [])[i];
+  H.time.forEach((u, i) => { const t = u * 1000, T = at("temperature_2m", i), Td = at("dew_point_2m", i), wc = at("weather_code", i), pp = at("precipitation_probability", i), lc = at("cloud_cover_low", i);
+    if (T != null) O.T[t] = T; if (Td != null) O.Td[t] = Td; [["S", "wind_speed_10m"], ["Gu", "wind_gusts_10m"], ["Dr", "wind_direction_10m"], ["Sk", "cloud_cover"]].forEach(([o, k]) => { const v = at(k, i); if (v != null) O[o][t] = v; });
+    if (pp != null) O.Pp[t] = pp; if (wc != null) { O.WC[t] = wc; O.Th[t] = wc >= 95 ? (pp != null ? pp : 40) : 0; }
+    const v = at("visibility", i); if (v != null) O.Vi[t] = v * vk;
+    const fz = at("freezing_level_height", i); if (fz != null) O.FZ[t] = fz * fk; if (lc != null) O.LC[t] = lc;
+    // no cloud base in the model: estimate it from the temperature/dew point spread (about 228 ft per °F) when low cloud covers most of the sky
+    if (lc != null && lc >= 70 && T != null && Td != null) { const b = Math.max(100, (T - Td) * 228); if (b <= 3000) O.Ce[t] = b; }
+    const w = wxaOmW(wc); if (w) O.Wx[t] = [{ weather: w, intensity: wxaOmI(wc), coverage: /fog/.test(w) ? "patchy" : pp == null ? "chance" : pp >= 55 ? "likely" : pp >= 25 ? "chance" : "slight_chance" }];
+    const sn = at("snowfall", i); if (sn) O.Sn.push({ t, v: sn * sk }); });
+  return O; }
+function wxaOmShort(O, d) {
+  const H = d.H.filter(h => h.h >= 7 && h.h <= 19), wc = H.map(h => O.WC[h.t]).filter(v => v != null); if (!wc.length) return "";
+  const n = f => wc.filter(f).length, sk = H.map(h => h.sk).filter(v => v != null), av = sk.length ? sk.reduce((a, b) => a + b, 0) / sk.length : null;
+  const sky = av == null ? "" : av < 20 ? "sunny" : av < 50 ? "partly cloudy" : av < 85 ? "mostly cloudy" : "cloudy";
+  const fogAm = H.some(h => [45, 48].includes(O.WC[h.t]) && h.h <= 11), fogAll = n(c => c === 45 || c === 48) >= 6;
+  let w = n(c => c >= 95) ? "showers and thunderstorms possible" : n(c => [56, 57, 66, 67].includes(c)) ? "freezing rain" : n(c => c >= 71 && c <= 77) >= 3 ? "snow" : n(c => c === 85 || c === 86) ? "snow showers" : n(c => c >= 61 && c <= 65) >= 4 ? "rain" : n(c => (c >= 61 && c <= 65) || (c >= 80 && c <= 82)) ? "showers" : n(c => c >= 51 && c <= 55) >= 3 ? "drizzle" : "";
+  const t = fogAll ? "fog" : fogAm ? `morning fog, then ${w || sky}` : w ? `${sky ? sky + " with " : ""}${w}` : sky;
+  return audCap(t); }
+function wxaAgree(MM, d, key) {
+  if (!MM || MM.n < 2 || !MM.t.length) return null; const ix = MM.t.map((t, i) => [t, i]).filter(([t]) => key(new Date(t)) === d.k).map(z => z[1]); if (ix.length < 6) return null;
+  const per = MM.M.map(m => { const g = ix.map(i => (m.g || [])[i]).filter(v => v != null), p = ix.map(i => (m.p || [])[i]).filter(v => v != null), w = ix.map(i => (m.wc || [])[i]).filter(v => v != null);
+    return { nm: m.nm, g: g.length ? Math.round(Math.max(...g)) : null, p: p.length ? p.reduce((a, b) => a + b, 0) : null, ts: w.length ? w.some(c => c >= 95) : null }; });
+  const out = [], nmL = L => anList(L.map(x => x.nm));
+  const G = per.filter(x => x.g != null).sort((a, b) => a.g - b.g); if (G.length >= 2) { const lo = G[0], hi = G[G.length - 1]; if (hi.g - lo.g >= 15 && hi.g >= 25) out.push(`models differ on wind, gusts ${lo.g} to ${hi.g} kt (${lo.nm} lowest, ${hi.nm} highest)`); }
+  const P = per.filter(x => x.p != null), wet = P.filter(x => x.p >= 0.2), dry = P.filter(x => x.p < 0.04); if (wet.length && dry.length) out.push(`models differ on rain (${nmL(wet)} wet, ${nmL(dry)} mostly dry)`);
+  const S = per.filter(x => x.ts != null), y = S.filter(x => x.ts), no = S.filter(x => !x.ts); if (y.length && no.length) out.push(y.length <= no.length ? `only ${nmL(y)} ${y.length > 1 ? "show" : "shows"} thunderstorms` : `${nmL(no)} ${no.length > 1 ? "show" : "shows"} no thunderstorms`);
+  const n = per.filter(x => x.g != null || x.p != null).length;
+  return out.length ? { split: true, txt: audCap(out.join("; ")) } : n >= 2 ? { split: false, txt: `${n} models agree` } : null; }
 async function wxaBuild(A) {
   const c = aptLL(A); if (!c) throw new Error("no position");
   const tw = (p, ms) => Promise.race([p.catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
-  const pt = await nwsGet(`https://api.weather.gov/points/${c[0].toFixed(4)},${c[1].toFixed(4)}`), P = pt.properties, tz = P.timeZone || "UTC";
-  const omz = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c[0].toFixed(4)}&longitude=${c[1].toFixed(4)}&hourly=freezing_level_height,cloud_cover_low&forecast_days=8&timezone=UTC&timeformat=unixtime`).then(r => r.ok ? r.json() : null);
   const smP = tw(smFor(c), 9000);
-  const [gd, fc, afd, F, OZ, TPc, SNB, STX] = await Promise.all([nwsGet(P.forecastGridData), tw(nwsGet(P.forecast), 12000), tw(wxaAfd(P.gridId || P.cwa), 12000), tw(tafGet(A), 9000), tw(omz, 9000), tw(trGet(), 6000), tw(snbGet(A), 12000), stAll(6000)]), SMX = await smP;
-  // Deep dive extras: Open-Meteo freezing level (ft MSL) and low cloud by hour, and the TAF flight category by hour
-  const FZ = {}, LC = {}; try { const oh = OZ && OZ.hourly; if (oh) oh.time.forEach((u, j) => { const t = u * 1000; if (oh.freezing_level_height[j] != null) FZ[t] = oh.freezing_level_height[j] * 3.28084; if (oh.cloud_cover_low && oh.cloud_cover_low[j] != null) LC[t] = oh.cloud_cover_low[j]; }); } catch (e) {}
+  let tz, T, Td, S, Gu, Dr, Sk, Pp, Th, Vi, Ce, Wx, Sn, Ic, FZ = {}, LC = {}, fc = null, afd = null, F = null, TPc = null, SNB = null, STX = null, P = null, G = null, OMX = null;
+  if (A.world) {
+    // Outside the U.S. (Steven 2026-12-20, NZQN): no NWS grid or forecaster discussion, so the same hours come from Open-Meteo's blended global models,
+    // with four separate models (ECMWF, GFS, ICON, UK Met Office) compared day by day for the confidence line. TAF, tropics, snow and smoke work as in the U.S.
+    let OJ, MM; [OJ, MM, F, TPc, SNB, STX] = await Promise.all([wxaOmGet(c), tw(wxaOmModels(c), 12000), tw(tafGet(A), 9000), tw(trGet(), 6000), tw(snbGet(A), 12000), stAll(6000)]);
+    OMX = wxaOmHrs(OJ); OMX.mm = MM; ({ tz, T, Td, S, Gu, Dr, Sk, Pp, Th, Vi, Ce, Wx, Sn, FZ, LC } = OMX); Ic = [];
+  } else {
+    const pt = await nwsGet(`https://api.weather.gov/points/${c[0].toFixed(4)},${c[1].toFixed(4)}`); P = pt.properties; tz = P.timeZone || "UTC";
+    const omz = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c[0].toFixed(4)}&longitude=${c[1].toFixed(4)}&hourly=freezing_level_height,cloud_cover_low&forecast_days=8&timezone=UTC&timeformat=unixtime`).then(r => r.ok ? r.json() : null);
+    let gd, OZ; [gd, fc, afd, F, OZ, TPc, SNB, STX] = await Promise.all([nwsGet(P.forecastGridData), tw(nwsGet(P.forecast), 12000), tw(wxaAfd(P.gridId || P.cwa), 12000), tw(tafGet(A), 9000), tw(omz, 9000), tw(trGet(), 6000), tw(snbGet(A), 12000), stAll(6000)]);
+    // Deep dive extras: Open-Meteo freezing level (ft MSL) and low cloud by hour, and the TAF flight category by hour
+    try { const oh = OZ && OZ.hourly; if (oh) oh.time.forEach((u, j) => { const t = u * 1000; if (oh.freezing_level_height[j] != null) FZ[t] = oh.freezing_level_height[j] * 3.28084; if (oh.cloud_cover_low && oh.cloud_cover_low[j] != null) LC[t] = oh.cloud_cover_low[j]; }); } catch (e) {}
+    G = gd.properties; const F2C = v => v * 9 / 5 + 32, num = (s, f) => hourly(G[s], f || (v => v));
+    T = num("temperature", F2C), Td = num("dewpoint", F2C), S = num("windSpeed", kuW((G.windSpeed || {}).uom)), Gu = num("windGust", kuW((G.windGust || {}).uom)), Dr = num("windDirection"),
+      Sk = num("skyCover"), Pp = num("probabilityOfPrecipitation"), Th = num("probabilityOfThunder"), Vi = num("visibility", v => v / 1609.34), Ce = num("ceilingHeight", v => v * 3.28084), Wx = num("weather");
+    Sn = wxaAmt(G.snowfallAmount, v => v / 25.4), Ic = wxaAmt(G.iceAccumulation, v => v / 25.4);
+  }
+  const SMX = await smP;
   const TC = {}; let TPd = null; if (F && F.txt) { try { TPd = tafParse(F.txt, F.at); (TPd.H || []).forEach(h => { TC[Math.floor(+h.t / 36e5) * 36e5] = h.c; }); } catch (e) {} }
-  const G = gd.properties, F2C = v => v * 9 / 5 + 32, num = (s, f) => hourly(G[s], f || (v => v));
-  const T = num("temperature", F2C), Td = num("dewpoint", F2C), S = num("windSpeed", kuW((G.windSpeed || {}).uom)), Gu = num("windGust", kuW((G.windGust || {}).uom)), Dr = num("windDirection"),
-    Sk = num("skyCover"), Pp = num("probabilityOfPrecipitation"), Th = num("probabilityOfThunder"), Vi = num("visibility", v => v / 1609.34), Ce = num("ceilingHeight", v => v * 3.28084), Wx = num("weather");
-  const Sn = wxaAmt(G.snowfallAmount, v => v / 25.4), Ic = wxaAmt(G.iceAccumulation, v => v / 25.4);
   const key = d => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
   const hrOf = t => +new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(new Date(t)) % 24;
   const hrTx = h => h === 0 ? "midnight" : h === 12 ? "noon" : h < 12 ? h + " AM" : (h - 12) + " PM";
   const t0 = Math.floor(Date.now() / 36e5) * 36e5, DD = [];
   for (let i = 0; i < 7; i++) { const d = new Date(Date.now() + i * 864e5); DD.push({ k: key(d), wd: d.toLocaleDateString("en-US", { weekday: "long", timeZone: tz }), md: d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz }), H: [] }); }
   const byK = Object.fromEntries(DD.map(x => [x.k, x]));
-  for (let t = t0; t < t0 + 7 * 864e5; t += 36e5) { const d = byK[key(new Date(t))]; if (d) d.H.push({ t, h: hrOf(t), T: T[t], Td: Td[t], s: S[t], g: Gu[t], dir: Dr[t], sk: Sk[t], pp: Pp[t], th: Th[t], vis: Vi[t], ce: Ce[t], wx: Wx[t] || [], fz: FZ[t], lc: LC[t], tc: TC[t] }); }
+  for (let t = t0; t < t0 + 7 * 864e5; t += 36e5) { const d = byK[key(new Date(t))]; if (d) d.H.push({ t, h: hrOf(t), T: T[t], Td: Td[t], s: S[t], g: Gu[t], dir: Dr[t], sk: Sk[t], pp: Pp[t], th: Th[t], vis: Vi[t], ce: Ce[t], wx: Wx[t] || [], fz: FZ[t], lc: LC[t], tc: TC[t], wc: OMX ? OMX.WC[t] : undefined }); }
   const elev = A.e != null ? +A.e : 0, isaF = 59 - 3.566 * elev / 1000;
   const NP = (fc && fc.properties && fc.properties.periods) || [];
   const cov = w => COVR[w.coverage] || (w.weather ? 2 : 0);
@@ -13835,7 +13889,7 @@ async function wxaBuild(A) {
     const span = hs => { hs = [...new Set(hs)].sort((a, b) => a - b); return hs.length ? (hs.length >= 20 ? "most of the day" : `${hrTx(hs[0])} to ${hrTx((hs[hs.length - 1] + 1) % 24)}`) : ""; };
     // narrative from the NWS text forecast
     const per = NP.filter(p => key(new Date(p.startTime)) === d.k); d.nws = per.map(p => `${p.name}: ${p.detailedForecast || p.shortForecast}`);
-    d.short = per.map(p => p.shortForecast).filter(Boolean)[0] || "";
+    d.short = per.map(p => p.shortForecast).filter(Boolean)[0] || (OMX ? wxaOmShort(OMX, d) : "");
     const add = (lv, tag, txt, act) => d.B.push({ lv, tag, txt, act });
     // wind and crosswind against your limits
     if (pk) { const g = { wd: pk.dir, ws: Math.round(pk.s), wg: pk.g && pk.g > pk.s + 3 ? Math.round(pk.g) : null }, rb = g.ws >= 3 ? rwyWindBest(A, g) : null; d.rb = rb;
@@ -13870,7 +13924,7 @@ async function wxaBuild(A) {
     { const si = SMX && d.H.length ? smDayItem(SMX, d.H[0].t, d.H[d.H.length - 1].t + 36e5, t => hrTx(hrOf(t))) : null; if (si) { d.smk = 1; d.B.push(si); } }
     if (d.vmin != null && d.vmin < 1) add("r", "Low visibility", `Visibility down to ${fmtV(d.vmin)}${d.vH.length ? `, ${span(d.vH)}` : ""}${wxs.freezing_fog ? " in freezing fog" : fog ? " in fog" : ""}.`, "Check approach minimums and plan an alternate.");
     else if (((d.vmin != null && d.vmin < 3) && !d.smk) || fog) add("a", fog ? "Fog" : "Reduced visibility", `${fog ? `${COVL[Math.min(4, fog)]} of ${wxs.freezing_fog ? "freezing " : ""}fog` : "Visibility below 3 miles"}${d.vH.length ? `, ${span(d.vH)}` : ""}${d.vmin != null ? `; lowest ${fmtV(d.vmin)}` : ""}.`, "Time arrivals for after it lifts, or have an alternate ready.");
-    if (d.cmin != null && d.cmin < 1000) add(d.cmin < 500 ? "r" : "a", "Low ceilings", `Ceilings as low as ${Math.round(d.cmin / 100) * 100} ft.`, "Check approach minimums and alternate requirements.");
+    if (d.cmin != null && d.cmin < 1000) add(d.cmin < 500 ? "r" : "a", OMX ? "Low cloud" : "Low ceilings", OMX ? `Low cloud likely, base near ${Math.max(100, Math.round(d.cmin / 100) * 100)} ft (estimated from the model's low cloud, temperature and dew point; check the TAF).` : `Ceilings as low as ${Math.round(d.cmin / 100) * 100} ft.`, "Check approach minimums and alternate requirements.");
     // airframe icing on the ground and frost
     const precip = ["rain", "rain_showers", "drizzle", ...snowy].some(k => wxs[k]);
     if (!frz.length && !snowy.length && precip && d.lo != null && d.lo <= 35) add("a", "Cold rain", `Rain with temperatures near freezing (low ${TCF(d.lo)}).`, "Plan for deicing and watch for slick spots.");
@@ -13887,8 +13941,9 @@ async function wxaBuild(A) {
         if (w && w.c > 0) { const hs = HH.filter(h => h.c === w.c).map(h => hrOf(h.t)); add(w.c >= 3 ? "r" : "a", "TAF", `The TAF${F.near ? ` (nearest, ${F.near.id})` : ""} has ${["VFR", "MVFR", "IFR", "LIFR"][w.c]}, ${span(hs)}.`, "Check approach minimums and plan an alternate."); } } }
     d.lv = wxaLv(d.B.map(b => b.lv)); d.B.sort((a, b) => "rai".indexOf(a.lv) - "rai".indexOf(b.lv));
     d.conf = i <= 1 ? "High" : i <= 3 ? (lsf ? "Medium" : "Medium to high") : lsf ? "Low" : "Low to medium";
+    if (OMX) { const ag = wxaAgree(OMX.mm, d, key); if (ag) { d.agree = ag.txt; if (ag.split) d.conf = { High: "Medium to high", "Medium to high": "Medium", "Low to medium": "Low" }[d.conf] || d.conf; } }
   });
-  return { A, tz, DD: DD.filter(d => d.H.length), afd, fzOk: Object.keys(FZ).length > 0, tafNear: F && F.near ? F.near.id : null, city: ((P.relativeLocation || {}).properties || {}).city, upd: G.updateTime, made: Date.now(), elev, F };
+  return { A, tz, DD: DD.filter(d => d.H.length), afd, fzOk: Object.keys(FZ).length > 0, tafNear: F && F.near ? F.near.id : null, city: P ? ((P.relativeLocation || {}).properties || {}).city : null, upd: G ? G.updateTime : OMX.upd, made: Date.now(), elev, F, om: OMX ? { n: OMX.mm ? OMX.mm.n : 0 } : null };
 }
 function AFDlow(afd) { if (!afd) return false; const t = Object.entries(afd.S).filter(([k]) => /LONG|EXTENDED|DISCUSSION/.test(k)).flatMap(([, v]) => v.paras).join(" "); return /low confidence|uncertain|uncertainty|spread|disagree|differ/i.test(t); }
 function wxaGet(A) { const l = lidOfA(A); if (WXA.lid !== l || Date.now() - WXA.at > 15 * 6e4) { WXA.lid = l; WXA.at = Date.now(); WXA.p = wxaBuild(A).catch(e => { WXA.lid = null; throw e; }); } return WXA.p; }
@@ -13901,12 +13956,11 @@ function wxaBig(R) {
   const nm = d => d.i === 0 ? "today" : d.i === 1 ? "tomorrow" : d.wd;
   return { worst, best, txt: [worst ? `The main concern is ${nm(worst)}: ${worst.B[0].tag.toLowerCase()}.` : "No significant weather concerns this week.", best ? `The best window is ${best.a === best.b ? nm(best.a) : `${nm(best.a)} through ${nm(best.b)}`}.` : "There's no fully quiet day this week.", AFDlow(R.afd) ? "The forecasters note uncertainty later in the period, so check again before committing." : ""].filter(Boolean).join(" ") }; }
 async function loadWxa(A, sum) {
-  if (A.world) return { t: "U.S. only", c: "n" };
   try { const R = await wxaGet(A), b = wxaBig(R), lv = wxaLv(R.DD.map(d => d.lv));
     const strip = `<div class="wxast">${R.DD.map(d => `<span class="${d.lv}" title="${esc(d.wd)}">${esc(d.wd.slice(0, 2))}</span>`).join("")}</div>`;
     const sd = d => d.wd.slice(0, 3), t = b.worst ? `${sd(b.worst)}: ${b.worst.B[0].tag.toLowerCase()}` : "Quiet week";
     return { t, c: lv === "i" ? "g" : lv, h: `<div class="wxah1">${esc(t)}</div>` + strip + `<div class="sbl">${esc(b.best ? `Best window ${b.best.a === b.best.b ? sd(b.best.a) : sd(b.best.a) + "–" + sd(b.best.b)}` : "No fully quiet day")}</div>` }; }
-  catch (e) { return sum ? null : { t: "Tap for details", c: "n" }; }
+  catch (e) { return sum ? (A.world ? fcFail("wxa") : null) : { t: "Tap for details", c: "n" }; }
 }
 // K1 (Steven 2026-12-11): same sentences, key words stand out: times and amounts highlighted, winds and temps bold, hazards bold amber, actions bold. Input is already escaped text.
 const WXK_RE = new RegExp([
@@ -13926,17 +13980,17 @@ function wxaHtml(R) {
   const lim = p => esc(wxaCase(p.length > 700 ? p.slice(0, 690).replace(/\s\S*$/, "") + "…" : p));
   const big = `<div class="wxab"><div class="wxak">THE BIG PICTURE</div>${bigp.length ? (bigp.every(p => /^[-*•]\s/.test(p)) ? `<ul>${bigp.slice(0, 6).map(p => `<li>${lim(p.replace(/^[-*•]\s+/, ""))}</li>`).join("")}</ul>` : bigp.slice(0, 4).map(p => `<p>${lim(p)}</p>`).join("")) : ""}<p><b>${esc(b.txt)}</b></p>
     <div class="wxas" data-noswipe>${R.DD.map(d => `<div class="${d.lv}" data-ro="${esc(`<b>${esc(wxaDay(d))} ${esc(d.md)}</b> <span class="wxap ${d.lv}">${esc(d.B[0] ? d.B[0].tag : "Quiet")}</span><div>${esc([d.short ? d.short + "." : "", d.hi != null ? `High ${TCF(d.hi)}, low ${TCF(d.lo)}.` : "", d.pk && d.gmax >= 5 ? `Peak wind ${KTW(d.pk.dir, d.pk.s, d.pk.g && d.pk.g > d.pk.s + 3 ? d.pk.g : null, 1)}.` : "Light wind."].filter(Boolean).join(" "))}</div>${d.B.slice(0, 3).map(x => `<div>· ${esc(x.txt)}</div>`).join("")}`)}"><b>${esc(d.wd.slice(0, 3))}</b>${esc(d.md.replace(/^\w+ /, ""))}<br>${esc(d.B[0] ? d.B[0].tag : "Quiet")}</div>`).join("")}</div><div class="wxro" aria-live="polite"><span class="meta">Drag along the days for a quick read of each.</span></div>
-    ${af ? `<div class="meta">From the NWS ${esc(af.cwa)} forecast discussion, ${esc(fT(af.at))}.</div>` : `<div class="meta">The NWS forecast discussion didn't load, so this is from the gridded forecast only.</div>`}</div>`;
+    ${af ? `<div class="meta">From the NWS ${esc(af.cwa)} forecast discussion, ${esc(fT(af.at))}.</div>` : R.om ? `<div class="meta">No forecaster wrote this. Outside the U.S. there's no NWS forecast, so this is read from computer model forecasts (Open-Meteo)${R.om.n >= 2 ? `, with ${R.om.n} separate models compared each day for confidence` : ""}. The TAF is the official forecast.</div>` : `<div class="meta">The NWS forecast discussion didn't load, so this is from the gridded forecast only.</div>`}</div>`;
   let dd = ""; const day = d => `<div class="wxad ${d.lv}"><div class="wxah"><h4>${esc(wxaDay(d))} <small>${esc(d.md)}</small></h4><span class="wxap ${d.lv}">${esc(d.B[0] ? d.B[0].tag : "Quiet")} · ${WXA_LBL[d.lv]}</span></div>
     <p>${wxaK(esc([d.short ? d.short + "." : "", d.hi != null ? `High ${TCF(d.hi)}, low ${TCF(d.lo)}.` : "", d.pk && d.gmax >= 5 ? `Peak wind ${KTW(d.pk.dir, d.pk.s, d.pk.g && d.pk.g > d.pk.s + 3 ? d.pk.g : null, 1)}.` : "Light wind."].filter(Boolean).join(" ")))}</p>
     ${d.B.length ? `<ul>${d.B.map(x => `<li><span class="wxat ${x.lv}">${esc(x.tag)}</span> ${wxaK(esc(x.txt))}${x.act ? ` <span class="wxaa">${wxaK(esc(x.act))}</span>` : ""}${x.how ? snbHowHtml(x.how) : ""}</li>`).join("")}</ul>` : `<ul><li>Nothing in the forecast that should affect the flight.</li></ul>`}
-    <div class="wxdf"><div class="wxac">Confidence: ${esc(d.conf)}${d.nws.length ? `<details><summary>NWS forecast text</summary>${d.nws.map(t => `<div>${esc(t)}</div>`).join("")}</details>` : ""}</div>${(dd = wxdHtml(R, d)) ? `<button type="button" class="wxddb" aria-expanded="false"><svg class="wxddi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h9M3 12h7M3 17h9M17 4v15M14 16l3 3 3-3"/></svg>Deep dive</button>` : ""}</div>${dd}</div>`;
+    <div class="wxdf"><div class="wxac">Confidence: ${esc(d.conf)}${d.agree ? ` · ${esc(d.agree)}` : ""}${d.nws.length ? `<details><summary>NWS forecast text</summary>${d.nws.map(t => `<div>${esc(t)}</div>`).join("")}</details>` : ""}</div>${(dd = wxdHtml(R, d)) ? `<button type="button" class="wxddb" aria-expanded="false"><svg class="wxddi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h9M3 12h7M3 17h9M17 4v15M14 16l3 3 3-3"/></svg>Deep dive</button>` : ""}</div>${dd}</div>`;
   const rows = R.DD.filter(d => /^[ra]$/.test(d.lv)).map(d => `<tr><td>${esc(wxaDay(d))}</td><td>${esc(d.B.filter(x => /^[ra]$/.test(x.lv)).map(x => x.tag).join(", "))}</td><td>${esc((d.B.find(x => x.act) || {}).act || "")}</td></tr>`).join("");
   const bl = `<h3 class="sech">Bottom line for the pilot</h3><table class="wxatb"><tr><th>When</th><th>Main concern</th><th>What to do</th></tr>${b.best ? `<tr><td>${esc(b.best.a === b.best.b ? wxaDay(b.best.a) : wxaDay(b.best.a) + " to " + wxaDay(b.best.b))}</td><td>None</td><td>Best window of the week.</td></tr>` : ""}${rows || `<tr><td colspan="3">No days of concern.</td></tr>`}</table>`;
   const sec = (k, t) => k ? `<details class="wxax"><summary>${esc(t)}${S[k].when ? ` <span class="meta">${esc(S[k].when)}</span>` : ""}</summary>${S[k].paras.map(p => `<p>${esc(wxaCase(p))}</p>`).join("")}</details>` : "";
-  const afx = af ? `<h3 class="sech">From the forecasters</h3>${sec(av, "Aviation discussion")}${sec(dk, "Near-term discussion")}${sec(lk, "Extended discussion")}<div class="links"><a href="${af.url}" target="_blank" rel="noopener">Full forecast discussion ›</a></div>` : "";
-  return `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(A.n)}</h2><div class="meta">Written ${esc(fT(R.made))} · elevation ${fmt(R.elev)} ft ${PREF.xw ? ` · your crosswind limit ${PREF.xw} kt` : ""}${PREF.tw ? `, tailwind ${PREF.tw} kt` : ""}</div>${big}${R.DD.map(day).join("")}${bl}${afx}
-    <div class="cap">Written by this page from the NWS gridded and text forecast${R.city ? ` near ${esc(R.city)}` : ""} (updated ${esc(fT(R.upd))}), the NWS Area Forecast Discussion and the TAF. Crosswind uses the best runway at the peak gust and your Customize limits. Turbulence, wind shear and deice lines are this tool's rules of thumb, not forecasts. Confidence drops with each day out. Not an official briefing: verify with official weather sources before flight.</div>`; }
+  const ic = R.om ? icaoOfA(A) : "", afx = af ? `<h3 class="sech">From the forecasters</h3>${sec(av, "Aviation discussion")}${sec(dk, "Near-term discussion")}${sec(lk, "Extended discussion")}<div class="links"><a href="${af.url}" target="_blank" rel="noopener">Full forecast discussion ›</a></div>` : R.om && ic ? `<h3 class="sech">Official forecasts</h3><div class="links"><a href="https://aviationweather.gov/data/taf/?ids=${encodeURIComponent(ic)}" target="_blank" rel="noopener">${esc(ic)} TAF ›</a> <a href="https://aviationweather.gov/data/metar/?ids=${encodeURIComponent(ic)}&hours=12" target="_blank" rel="noopener">${esc(ic)} METARs ›</a>${/^NZ/.test(ic) ? ` <a href="https://about.metservice.com/weather-for-business/aviation-weather/preflight" target="_blank" rel="noopener">MetService PreFlight (NZ official briefing) ›</a>` : ""}</div>` : "";
+  return `<h2 style="margin:4px 0 2px;color:var(--navy)">${esc(A.n)}</h2><div class="meta">Written ${esc(fT(R.made))} · elevation ${fmt(R.elev)} ft${PREF.xw ? ` · your crosswind limit ${PREF.xw} kt` : ""}${PREF.tw ? `${PREF.xw ? "," : " · your"} tailwind ${PREF.xw ? "" : "limit "}${PREF.tw} kt` : ""}</div>${big}${R.DD.map(day).join("")}${bl}${afx}
+    <div class="cap">${R.om ? `Written by this page from the <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> model forecast (CC BY 4.0; blended national weather service models such as ECMWF, GFS, ICON and the UK Met Office), compared model by model, and the TAF. Cloud bases are estimated from the model's low cloud, temperature and dew point. Model forecasts aren't checked by a forecaster and can miss local effects like valley fog and terrain wind.` : `Written by this page from the NWS gridded and text forecast${R.city ? ` near ${esc(R.city)}` : ""} (updated ${esc(fT(R.upd))}), the NWS Area Forecast Discussion and the TAF.`} Crosswind uses the best runway at the peak gust and your Customize limits. Turbulence, wind shear and deice lines are this tool's rules of thumb, not forecasts. Confidence drops with each day out. Not an official briefing: verify with official weather sources before flight.</div>`; }
 // ---- Deep dive (Steven 2026-12-15): optional thorough walk through one day, in three formats the user switches inside the window ----
 // Time of day (story by part of the day), By topic, Hour by hour. Choice remembered in localStorage "wxaMd". Facts only from the NWS hourly grid,
 // Open-Meteo freezing level / low cloud, the TAF (while in range) and this tool's rules of thumb (chop, frost, DA).
@@ -14069,7 +14123,7 @@ function wxdHtml(R, d) {
   let top = "", hr = ""; try { top = wxdTop(R, d, M); } catch (e) {} try { hr = wxdHrs(R, d, M); } catch (e) {}
   return `<details class="wxdd"><summary aria-hidden="true" tabindex="-1">Deep dive</summary><div class="wxdb"><div class="wxdsw" role="tablist" aria-label="Deep dive format">${WXD_MODES.map(([k, l]) => `<button type="button" role="tab" data-wxmd="${k}">${l}</button>`).join("")}</div>${wxdStrip(M)}
     <div class="wxdv" data-v="tod">${wxdTod(M)}</div><div class="wxdv" data-v="top">${top}</div><div class="wxdv" data-v="hr">${hr}</div>
-    <div class="wxdsrc">From the NWS hourly forecast grid${R.fzOk ? ", Open-Meteo (freezing level, low cloud)" : ""}${d.H.some(h => h.tc != null) ? ", the TAF" : ""} and your runways and Customize limits. Chop, frost and density altitude are this tool's rules of thumb.${d.i >= 3 ? " Times this far out are approximate." : ""}</div></div></details>`; }
+    <div class="wxdsrc">${R.om ? "From the Open-Meteo hourly model forecast (cloud bases estimated)" : `From the NWS hourly forecast grid${R.fzOk ? ", Open-Meteo (freezing level, low cloud)" : ""}`}${d.H.some(h => h.tc != null) ? ", the TAF" : ""} and your runways and Customize limits. Chop, frost and density altitude are this tool's rules of thumb.${d.i >= 3 ? " Times this far out are approximate." : ""}</div></div></details>`; }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".wxddb"); if (!b) return; e.preventDefault();
   const card = b.closest(".wxad"), d = card && card.querySelector(":scope > .wxdd"); if (!d) return; const body = d.querySelector(".wxdb"), op = !d.open, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   b.setAttribute("aria-expanded", op ? "true" : "false"); clearTimeout(body._t);
@@ -14084,9 +14138,9 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
   box.style.height = h0 + "px"; box.style.overflow = "hidden"; void box.offsetHeight; box.style.transition = "height .28s ease"; box.style.height = h1 + "px";
   const end = () => { box.style.height = box.style.overflow = box.style.transition = ""; box.removeEventListener("transitionend", end); }; box.addEventListener("transitionend", end); setTimeout(end, 400); });
 WXL.push(["wxa", loadWxa]);
-CHECKS.wxa = (A, lid) => { if (A.world) return card("7-DAY WEATHER ANALYSIS", SB("n", "U.S. ONLY", "This analysis uses the National Weather Service forecast, which covers U.S. airports."));
-  setTimeout(() => { const box = document.getElementById("wxabox"); wxaGet(A).then(R => { if (box && box.isConnected) box.innerHTML = wxaHtml(R); }).catch(() => { if (box && box.isConnected) box.innerHTML = SB("n", "FORECAST NOT AVAILABLE HERE", "The live NWS forecast loads on the website version of this tool, and couldn't load here."); }); }, 0);
-  return card("7-DAY WEATHER ANALYSIS · METEOROLOGIST'S READ", `<div id="wxabox"><span class="meta">Reading the forecast…</span></div>`); };
+CHECKS.wxa = (A, lid) => {
+  setTimeout(() => { const box = document.getElementById("wxabox"); wxaGet(A).then(R => { if (box && box.isConnected) box.innerHTML = wxaHtml(R); }).catch(() => { if (box && box.isConnected) box.innerHTML = A.world ? SB("n", "FORECAST DIDN'T LOAD", "The model forecast (Open-Meteo) couldn't load. Try again in a minute.") : SB("n", "FORECAST NOT AVAILABLE HERE", "The live NWS forecast loads on the website version of this tool, and couldn't load here."); }); }, 0);
+  return card(A.world ? "7-DAY WEATHER ANALYSIS · FROM THE MODELS" : "7-DAY WEATHER ANALYSIS · METEOROLOGIST'S READ", `<div id="wxabox"><span class="meta">Reading the forecast…</span></div>`); };
 const COMP = ["north", "north-northeast", "northeast", "east-northeast", "east", "east-southeast", "southeast", "south-southeast", "south", "south-southwest", "southwest", "west-southwest", "west", "west-northwest", "northwest", "north-northwest"];
 const audN = n => Number(n).toLocaleString("en-US");
 const audCap = t => t.charAt(0).toUpperCase() + t.slice(1);
