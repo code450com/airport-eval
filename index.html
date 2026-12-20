@@ -19789,7 +19789,7 @@ window.tpgNm = tpgNm;
 // page in (dir -1) or back to the list (dir 1): content slides a little and fades, the list keeps its scroll spot
 function tpgGo(k, dir) { const box = document.getElementById("wlin"); if (!box) return; const sc = box.closest(".dgpc") || box; if (k) WL.trY = sc.scrollTop; WL.trip = k || null; wlDraw();
   sc.scrollTop = k ? 0 : (WL.trY || 0); if (!matchMedia("(prefers-reduced-motion: reduce)").matches && box.animate) box.animate([{ opacity: 0, transform: `translateX(${dir < 0 ? 22 : -22}px)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: ME || "ease" }); }
-function tpgOpen(k, brief) { TLV.edit = ""; wlClose(); tlTripLoad(k); if (!brief) return; try { localStorage.setItem("tbrHide", "0"); } catch (e) {} try { tbrShow(); tabsDraw(); } catch (e) {}
+function tpgOpen(k, brief) { TLV.edit = ""; wlClose(); tlTripLoad(k); if (!brief) return; TLV.briefUser = true; try { localStorage.setItem("tbrHide", "0"); } catch (e) {} try { tbrShow(); tabsDraw(); } catch (e) {}
   setTimeout(() => { const el = inp("tbr"); if (el && !el.hidden) glideTo(Math.max(0, el.getBoundingClientRect().top + scrollY - 80)); }, 120); }
 async function tpgShare(k, btn) { const T = tlAll()[k]; if (!T) return; const h = tpgHash(T); if (!h) return; const u = location.href.split("#")[0] + "#" + h, t = tpgLine(T);
   if (navigator.share) { try { await navigator.share({ title: t, text: t + "\nOpen it, then tap Generate trip for your own briefings.", url: u }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
@@ -20131,7 +20131,7 @@ setTimeout(emSyncAll, 4000); setInterval(emSyncAll, 3 * 6e4); document.addEventL
     (async () => { const t0 = Date.now(); let R = null; while (Date.now() - t0 < 15000) { R = typeof rtNow === "function" ? rtNow() : null; if (R && R.dep && R.dest && R.etd) break; await new Promise(r => setTimeout(r, 250)); }
       if (!R || !R.etd) return;
       if (px) { const k = tlKey(), T = tlAll()[k] || { trip: { dep: TR.dep, dest: TR.dest, alt: TR.alt, alt2: TR.alt2, tn: TR.tn || "" }, etd: +R.etd, eta: R.eta ? +R.eta : null }; pxOpen(k || "px-link", T); return; }
-      try { localStorage.setItem("tbrHide", "0"); tbrShow(); tabsDraw(); } catch (e) {} setTimeout(() => { const el = inp("tbr"); if (el && !el.hidden) glideTo(Math.max(0, el.getBoundingClientRect().top + scrollY - 80)); }, 300); })(); } }
+      TLV.briefUser = true; try { localStorage.setItem("tbrHide", "0"); tbrShow(); tabsDraw(); } catch (e) {} setTimeout(() => { const el = inp("tbr"); if (el && !el.hidden) glideTo(Math.max(0, el.getBoundingClientRect().top + scrollY - 80)); }, 300); })(); } }
 // ---- Saved routes (Steven 2026-12-13 picked B from mockups/favorites.html): star a trip in My Trips to keep its route
 // (departure, destination, alternates, takeoff alternate, cruise, IFR/VFR, route picks). The trip itself still ends a day after arrival;
 // the route stays under SAVED ROUTES, and Use fills the trip boxes and asks only for the new time. localStorage "savedRoutes", newest first.
@@ -20174,7 +20174,7 @@ function wlStopsFill() { const W = wlGet(); { const sq = document.getElementById
 function tlTripLoad(k, force) { const T = tlAll()[k]; if (!T || !T.trip) return; if (T.fbo && window.gpPut) Object.values(T.fbo).forEach(x => window.gpPut(x)); if (k === tlKey() && !force) { tlBaseSet(k); tsbDraw(); return; } tlBaseSet(k); const t = T.trip; if (T.disp && window.dTripProf) { try { dTripProf(T.disp.id); } catch (e) {} } else if (T.prof && T.prof !== PROF.cur && PROF.L.some(x => x.id === T.prof)) { try { profLoad(T.prof); alertLite(`Airplane set to ${profLabel(profCur())} for this leg`); } catch (e) {} }
   ["dep", "dest", "alt", "alt2", "tal", "etd", "eta", "tm", "fl", "fr", "rp", "rs"].forEach(f => { if (t[f] !== undefined) TR[f] = t[f]; }); TR.tn = t.tn || ""; inp("tn").value = TR.tn; flEast = null; tripSave();
   fields.forEach(f => { inp(f).value = TR[f] || ""; }); try { etdDraw(); } catch (e) { inp("etd").value = TR.etd || ""; } flDraw(); inp("a2row").hidden = !TR.alt2;
-  try { localStorage.setItem("tbrHide", "0"); } catch (e) {} tbrShow(); TR.tab = "dep"; tabsDraw(); if (apt.value.trim().toUpperCase() !== TR.dep) { apt.value = TR.dep; updateAnswers(); } hashSet(); routeRefresh(); tsbDraw(); }
+  TLV.briefUser = true; try { localStorage.setItem("tbrHide", "0"); } catch (e) {} tbrShow(); TR.tab = "dep"; tabsDraw(); if (apt.value.trim().toUpperCase() !== TR.dep) { apt.value = TR.dep; updateAnswers(); } hashSet(); routeRefresh(); tsbDraw(); }
 // ---- Saved trip bar (Steven picked B, 2026-12-17): a trip opened from My Trips shows a bar above the trip card. Edits wait for Save
 // (amber bar names them, the changed box is outlined, Undo puts it back). A different departure/destination is a new trip: the saved one
 // is untouched ("Save as new trip" or "Back to"). Done leaves the trip (asks Save/Discard first if anything is unsaved). TLV.base = open trip key.
@@ -20498,7 +20498,9 @@ CFG_SECTIONS.push({ id: "tbs", title: "Trip briefing",
     box.addEventListener("change", e => { const L = tlSchInput(tlSlots(), e.target); if (L) { tlSlotsPut(tlSort(L)); if (e.target.dataset.tsv != null) redo(); } }); } });
 window.TLREADY = 1;
 function tbrDraw() { const el = inp("tbr"); try { tsbDraw(); } catch (e) {} if (!el) return; ++tbrTok;
-  if (!hasTrip() || !RT) { el.hidden = true; el.innerHTML = ""; clearInterval(TLV.iv); TLV.iv = 0; return; } el.hidden = false; el.classList.toggle("tqoff", localStorage.getItem("tbrHide") !== "0");
+  if (!hasTrip() || !RT) { TLV.hadTrip = false; el.hidden = true; el.innerHTML = ""; clearInterval(TLV.iv); TLV.iv = 0; return; }
+  if (!TLV.hadTrip) { TLV.hadTrip = true; if (!TLV.briefUser) { try { localStorage.setItem("tbrHide", "1"); } catch (e) {} tbrShow(); } TLV.briefUser = false; } /* 2026-12-20 Steven: entering airports must not auto-expand the Trip Briefing; only an explicit open does */
+  el.hidden = false; el.classList.toggle("tqoff", localStorage.getItem("tbrHide") !== "0");
   const key = tlKey(), same = key === TLV.key && el.querySelector(".tltl");
   if (key !== TLV.key && TLV.key) { const o = TLV.key.split("@")[0], n = key.split("@")[0]; TLV.prev = TLV.key; if (o === n && tlAll()[TLV.key] && !tlAll()[key] && tlBase() !== TLV.key) TLV.auto = key; } TLV.key = key;
   if (!same) { TLV.open = -1; TLV.live = {}; TLV.pend = null;
