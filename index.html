@@ -14189,7 +14189,7 @@ async function brWorld(icao) {
         (/^2\.2[0-3]$/.test(num) ? pieces(r0) : [r0]).forEach(r => {
         let t = r, m = /^(\d{2}[LRC]?)\s*\|\s*([\s\S]*)$/.exec(r);
         if (m) { const H = hdr.split(/\s*\|\s*/), V = r.split(/\s*\|\s*/); t = num === "2.13" && H.length >= 5 ? `Rwy ${m[1]}: ` + V.slice(1).map((v, i) => (H[i + 1] && i < 4 ? H[i + 1] + " " : "") + v).join(" · ") : `Rwy ${m[1]}: ${m[2].replace(/\s*\|\s*/g, " · ")}`; }
-        const U = r.toUpperCase(), hit = !tab && KW.test(U), sent = hit ? (r.split("\n").filter((x, i) => !(i === 0 && /^\d+(\.\d+)+\s/.test(x))).join(" ").split(/(?<=\.)\s+/).find(x => KW.test(x.toUpperCase())) || r) : "";
+        const U = r.toUpperCase(), hit = !tab && KW.test(U), sent = hit ? (r.split("\n").filter((x, i) => !(i === 0 && /^\d+(\.\d+)*\s/.test(x))).join(" ").split(/(?<=\.)\s+/).find(x => KW.test(x.toUpperCase())) || r) : "";
         const short = t.length > 420 ? t.slice(0, 400).replace(/\s+\S*$/, "") + " …" : t;
         add(sec, { st: "off", t: `${title}${/^\d+\.\d/.test(short) ? " " : ": "}${short}`, q: (hdr && tab ? hdr + "\n" : "") + r, src: `${E.src || "SIA eAIP"} AD ${num}`, d: `AIRAC ${d}`, u: E.u, w: hit ? (HARD.test(U) ? 50 : 38) : 0, kb: hit ? anCut(sent, 110) : "", pre: 1 });
         const ws = /wingspan[^.\n]{0,40}?(?:<|>=?|≥|less than|smaller than|greater than|more than|max(?:imum)?|up to|limited to)\s*(\d{2}(?:[.,]\d+)?)\s*m\b/i.exec(r);
