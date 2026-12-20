@@ -1799,7 +1799,7 @@ function twyLimits(K) {
 }
 
 // ---------- OpenStreetMap ground layer (live; falls back to runways only) ----------
-const OSM_EP = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+const OSM_EP = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
 const osmCache = {};
 function osmBox(A) {
   const e = A.r.flatMap(r => (r[14] || []).filter(x => x[1] != null && x[2] != null));
@@ -1859,6 +1859,7 @@ async function loadOSM0(A, key) {
     try {
       const stop = new AbortController(), els = await Promise.any(OSM_EP.map(ep => osmFetch(ep, q, stop.signal))); stop.abort();
       const out = els.filter(e => e.geometry && e.geometry.length > 1 && e.tags);
+      if (!out.length) throw new Error("no ways"); // an empty answer is almost always a busy server, not an airport with no taxiways: don't keep it
       osmSave(key, out);
       return (osmCache[key] = out);
     } catch (x) { if (attempt === 0) await new Promise(r => setTimeout(r, 2500)); }
@@ -13292,7 +13293,7 @@ async function pbData0(A, lid) { const out = { lid, gate: pbGateOf(lid) };
       if (t0 && blocks.length) { const changed = !t1 || Math.abs(t1.ft - t0.ft) > 1 || t1.path.length !== t0.path.length, hit = changed ? blocks.filter(b => t0.seq.includes(b.ref)) : [];
         if (hit.length) { out.hit = [...new Set(hit.map(b => b.ref))]; if (t1) { out.tx.orig = t0.path; out.reroute = Math.round(t1.ft - t0.ft); } else out.blocked = 1; } }
       if (out.tx && unc.length) out.uncOn = [...new Set(out.tx.pr.filter(r => r && unc.some(c => c.t === r)))];
-      out.noTw = !osm.some(w => /^(taxiway|taxilane)$/.test(w.tags && w.tags.aeroway)); } catch (e) {}
+      out.noTw = !osm.some(w => /^(taxiway|taxilane)$/.test(w.tags && w.tags.aeroway)); } catch (e) { out.osmErr = 1; }
     if (out.tx) { try { const D0 = await hspData(A, lid); out.hsAll = (D0.H || []).filter(h => h.ll); out.hs = (D0.H || []).filter(h => h.ll && out.tx.path.some((p, i) => { const q = out.tx.P(h.ll[0], h.ll[1]); return i && txPtSeg(q, out.tx.path[i - 1], p) < 600; })); } catch (e) {} } }
   if (mode !== "in" && out.rw && !out.ixs) { try { const osm = await loadOSM(A, lid), XL = ixList(A, osm, out.rw); out.ixs = XL ? XL.U.filter(x => x.s >= 300) : []; out.ix = pbIxOf(lid, out.rw); } catch (e) { out.ixs = []; } }
   try { if (out.rw) { const r = (A.r || []).find(r => (r[14] || []).some(e => txRwN(e[0]) === txRwN(out.rw))), e = r ? r[14].filter(x => x[1] != null && x[2] != null) : [], i = e.findIndex(x => txRwN(x[0]) === txRwN(out.rw));
@@ -13324,7 +13325,7 @@ async function pbbOpen(A, lid) { const box = document.getElementById("pbbbox"); 
   const min = d.tx ? Math.max(1, Math.round(d.tx.ft / 6076 / 15 * 60)) : null, key = faKey();
   const cell = (k, v, s) => `<div><small>${k}</small><b>${v}</b>${s ? `<i>${s}</i>` : ""}</div>`;
   const gTxt = !d.gate ? "" : d.gErr ? "Gate list didn't load (OpenStreetMap)." : d.g ? `Found in OpenStreetMap${d.g[3] === "p" ? " (stand)" : ""}.` : `Not in OpenStreetMap${d.gn ? ` (${d.gn} gates and stands mapped here)` : " (none mapped here)"}, so no taxi route.`;
-  const taxi = d.tx ? `${d.tx.seq.length ? esc(d.tx.seq.join(", ")) : "Mapped taxiways"}` : "—", taxiS = d.noTw ? "No taxiways mapped in OpenStreetMap here" : d.pk === "spot" && !d.sp ? "Tap Place my spot above" : d.tx ? `${d.mode === "in" ? "exit " + esc(d.exit ? d.exit.ref : "") + " to" : "from"} ${esc(d.stN)} · ~${(d.tx.ft / 6076).toFixed(1)} NM · ~${min} min at 15 kt` : d.g ? "No connected taxiways mapped" : "Add a mapped gate";
+  const taxi = d.tx ? `${d.tx.seq.length ? esc(d.tx.seq.join(", ")) : "Mapped taxiways"}` : "—", taxiS = d.osmErr ? `The taxiway map didn't load (the free map servers were busy or unreachable). <button type="button" class="pbpl" data-pbretry>Try again</button>` : d.noTw ? "No taxiways mapped in OpenStreetMap here" : d.pk === "spot" && !d.sp ? "Tap Place my spot above" : d.tx ? `${d.mode === "in" ? "exit " + esc(d.exit ? d.exit.ref : "") + " to" : "from"} ${esc(d.stN)} · ~${(d.tx.ft / 6076).toFixed(1)} NM · ~${min} min at 15 kt` : d.st ? "No connected taxiways mapped from here" : "Add a mapped gate";
   const gH = d.noGates ? "" : `<span class="pbc pbcg"><span class="pbcl">Gate</span><span class="pbgi"><input id="pbGate" value="${esc(d.gate)}" maxlength="8" autocomplete="off" spellcheck="false" placeholder="B28" aria-label="Gate"><button type="button" class="pbpl" data-pbset>Save</button>${d.gate ? `<button type="button" class="pbpl" data-pbclr>Clear</button>` : ""}</span></span>`;
   const fromSel = `<span class="pbc pbcf"><span class="pbcl">${d.mode === "in" ? "Taxi to" : "Start from"}</span><select id="pbFrom" aria-label="${d.mode === "in" ? "Taxi to" : "Start from"}">${d.noGates ? "" : `<option value="">Gate${d.gate ? " " + esc(d.gate) : ""}</option>`}<option value="spot"${d.pk === "spot" ? " selected" : ""}>A spot I pick on the diagram</option>${(d.fb || []).map(x => { const v = "fbo:" + x.n + "|" + x.ph; return `<option value="${esc(v)}"${d.pk === v ? " selected" : ""}>${esc(x.n)}${x.star ? " ★" : ""}</option>`; }).join("")}</select></span>`;
   const rwSel = `<span class="pbc pbcr"><span class="pbcl">${d.mode === "in" ? "Landing runway" : "Runway"}</span><select id="pbRw" aria-label="Runway"><option value="">Auto${d.rw && d.rwSrc !== "your pick" ? " (" + esc(d.rw) + ")" : ""}</option>${d.rws.map(r => `<option value="${esc(r)}"${localStorage.getItem("pbRw:" + lid + (d.mode === "in" ? ":in" : "")) === r ? " selected" : ""}>${esc(r)}</option>`).join("")}</select></span>`;
@@ -13344,6 +13345,7 @@ async function pbbOpen(A, lid) { const box = document.getElementById("pbbbox"); 
     + (d.fq.length ? `<div class="pbl">${d.fq.map(([k, v]) => `${esc(k)} <b>${esc(v)}</b>`).join(" · ")}</div>` : "")
     + `<div class="cap">Gates and taxiways: OpenStreetMap (© OpenStreetMap contributors). Taxi route = shortest path on mapped taxiways, a planning picture only: ATC assigns the route. Runway: D-ATIS, else the best wind. Delays: FAA airport status.</div>`;
   const save = () => { pbSetGate(lid, box.querySelector("#pbGate").value); pbCover(A, lid); pbbOpen(A, lid); };
+  const rt0 = box.querySelector("[data-pbretry]"); if (rt0) rt0.onclick = () => { rt0.textContent = "Loading…"; rt0.disabled = true; try { delete osmCache[lid]; localStorage.removeItem(OSM_LS + lid); delete PBG[lid]; delete PB_MEMO[lid]; } catch (e) {} pbCover(A, lid); pbbOpen(A, lid); };
   const sv0 = box.querySelector("[data-pbset]"); if (sv0) { sv0.onclick = save; box.querySelector("#pbGate").onkeydown = e => { if (e.key === "Enter") save(); }; }
   const cl = box.querySelector("[data-pbclr]"); if (cl) cl.onclick = () => { pbSetGate(lid, ""); pbbOpen(A, lid); };
   const cn = box.querySelector("[data-pbconn]"); if (cn) cn.onclick = () => cfgOpen("conn");
