@@ -5919,7 +5919,7 @@ function sunCover(k, S) {
   if (!main) { setAns(k, { t: rise ? "No sunrise today" : "No sunset today", c: "i" }); return; }
   const [tm, ap] = ampmSplit(S.fT(main)), c = g.length ? "a" : "i";
   const l1 = rise ? `Night ends ${S.fT(t.cd)}` : `Night begins ${S.fT(t.ce)}`, l2 = rise ? `Landings count as night until ${S.fT(new Date(t.rise - H))}` : `Night landings count from ${S.fT(new Date(t.set.getTime() + H))}`;
-  el.innerHTML = `<div class="sunb"><span class="chip ${c}">${esc(tm)} ${esc(ap)}</span><div class="sbl"><b>${rise ? "Sunset" : "Sunrise"} ${esc(S.fT(rise ? t.set : t.rise))}</b><br>${esc(l1)}<br>${esc(l2)}${g.length ? `<br><b class="sbg">Sun glare RWY ${esc(g.map(e => e.id).join(", "))}</b>` : ""}</div></div>`;
+  el.innerHTML = `<div class="sunb"><span class="chip ${c}">${esc(tm)} ${esc(ap)}</span><div class="sbl"><b>Sunrise ${esc(S.fT(t.rise))} · Sunset ${esc(S.fT(t.set))}</b><br>${esc(l1)}<br>${esc(l2)}${g.length ? `<br><b class="sbg">Sun glare RWY ${esc(g.map(e => e.id).join(", "))}</b>` : ""}</div></div>`;
   const d = document.querySelector(`[data-check="${k}"] .dot`); if (d) d.className = "dot " + c; dotWhy(k, { c, t: "", why: g.length ? "Sun glare RWY " + g.map(e => e.id).slice(0, 2).join(", ") : "" });
 }
 function sunAnswers(A, lid, tok) { sunCtx(A, lid).then(S => { if (!S || (tok != null && tok !== ansTok)) return; sunCover("sr", S); sunCover("ss", S); try { moonCover(moonAdd(S)); } catch (e) {} }).catch(() => {}); }
