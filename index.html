@@ -17637,12 +17637,17 @@ const fboTelI = p => { const d = String(p || "").replace(/\D/g, ""); return /^\+
 const fboKey = ph => { const d = String(ph || "").replace(/\D/g, ""); return d.length >= 10 && (d.length === 10 || d[0] === "1") ? d.slice(-10) : d; };
 const fboTelHref = ph => { const t = String(ph || "").trim(), d = t.replace(/\D/g, ""); return t.startsWith("+") && !/^\+1\b/.test(t) && d[0] !== "1" ? "tel:+" + d : "tel:+1" + d.slice(-10); };
 const fboA = lid => D.apts[lid] || (window.G5W && G5W.apts[lid] ? worldA(lid) : null);
+const FBO_NOPE = /\b(institute|museum|hall of fame|school|academy|college|universit\w*|cater\w*|restaurant|caf[eé]|hotel|parking|rental|hair|police|sheriff|fire|rescue|weather|control tower)\b/i;
 async function fboList(lid) { const A = fboA(lid); if (!A) return { L: [], osm: null }; try { await needX(lid); } catch (e) {}
   const my = (fboMine()[lid] || []).map((x, i) => ({ ...x, src: "you", i })), faa = A.world ? [] : fboFaa(A, lid).map(x => ({ ...x, src: "faa" })), [osm, ovt] = await Promise.all([fboOsm(A, lid).catch(() => null), fboOvt(lid)]);
   // same FBO twice: same phone, or the same name start within 400 m (OpenStreetMap often maps the building without a phone)
   const nk = x => x.n.toLowerCase().replace(/[^a-z]/g, "").slice(0, 10), near = (a, b) => a.ll && b.ll && Math.hypot(a.ll[0] - b.ll[0], (a.ll[1] - b.ll[1]) * Math.cos(a.ll[0] * Math.PI / 180)) * 111e3 < 400;
-  const L = [...my, ...(osm || []).map(x => ({ ...x, src: "osm" })), ...(ovt || []), ...faa], seen = new Set(), U = [];
+  // not FBOs (Steven 2026-12-20, KTEB list): schools, museums etc. that OpenStreetMap's "AVIATION" name match pulls in, and a bare "FBO" with no name; yours always stay
+  const nope = x => x.src !== "you" && (FBO_NOPE.test(x.n) || /^\s*(the\s+)?fbo(\s+building)?\s*$/i.test(x.n));
+  const fk = x => x.n.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const L = [...my, ...(osm || []).map(x => ({ ...x, src: "osm" })), ...(ovt || []), ...faa].filter(x => x && x.n && !nope(x)), seen = new Set(), U = [];
   L.forEach(x => { x.ph = fboTelI(x.ph); const k = fboKey(x.ph);
+    const dup = x.src !== "you" && U.find(y => fk(y) === fk(x)); if (dup) { if (!dup.ph && x.ph) { dup.ph = x.ph; if (k) seen.add(k); } if (!dup.ll && x.ll) dup.ll = x.ll; return; } // same full name twice at one airport (two "Meridian Teterboro" rows)
     if (k && seen.has(k)) return; const tw = U.find(y => nk(y) === nk(x) && (near(x, y) || (!x.ll && !y.ll)));
     if (tw) { if (!tw.ph && x.ph) { tw.ph = x.ph; seen.add(k); } if (!tw.ll && x.ll) tw.ll = x.ll; return; }
     if (k) seen.add(k); U.push(x); });
@@ -22116,7 +22121,7 @@ html body .apfr{display:flex;align-items:center;gap:10px;width:100%;font:inherit
 .apfl{padding:0 0 4px 50px}
 html body .apfo{display:flex;align-items:center;gap:8px;width:100%;font:inherit;text-align:left;background:none;border:0;border-top:1px solid #f1f3f6;border-radius:0;padding:7px 4px;min-height:38px;margin:0;cursor:pointer;color:var(--navy);box-shadow:none;text-transform:none;letter-spacing:0;font-size:.82rem}
 .apfo:first-child{border-top:0}.apfo .rd{width:15px;height:15px;border-radius:50%;border:1.5px solid #9aa6b4;flex:none;box-sizing:border-box;transition:border-width .15s,border-color .15s}.apfo.on .rd{border:4.5px solid #0a5fd0}
-.apfo .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.apfo.on .n{font-weight:700}.apfo small{color:var(--mute);font-size:.72rem;white-space:nowrap}
+.apfo .n{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.3}.apfo.on .n{font-weight:700}.apfo small{color:var(--mute);font-size:.72rem;white-space:nowrap}
 html body .rlfb{all:unset;box-sizing:border-box;display:inline-block;flex:none;cursor:pointer;font-size:.75rem;font-weight:700;color:#5b6b7b;background:#f1f4f8;border:1px solid #e1e6ec;border-radius:999px;padding:0 8px;line-height:20px;vertical-align:1px;white-space:nowrap;max-width:12em;overflow:hidden;text-overflow:ellipsis;transition:background .15s,border-color .15s}
 html body .rlfb[hidden]{display:none}html body .rlfb.e{background:#fff;border-style:dashed;color:#8a96a3;font-weight:600}html body .rlfb:hover{background:#e8eef5;border-color:#cfd8e2}
 #rlfm{position:absolute;z-index:1200;background:#fff;border-radius:14px;border:1px solid #dfe5ec;box-shadow:0 10px 30px rgba(16,32,48,.18),0 2px 6px rgba(16,32,48,.08);padding:8px 10px;box-sizing:border-box;opacity:0;transform:translateY(-4px);transition:opacity .16s ease,transform .2s cubic-bezier(.2,.8,.2,1)}#rlfm.on{opacity:1;transform:none}
