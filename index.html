@@ -13241,7 +13241,7 @@ async function pbMapDraw(mx, A, lid, d, kind) { try { localStorage.setItem("pbKi
   o.insertAdjacentHTML("afterbegin", `<svg class="pbfsv" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" preserveAspectRatio="none" style="position:absolute;left:0;top:0;width:100%;height:100%">${pbRouteOv(d2)(ll => { const q = U(ll); return [q[0] * vw, q[1] * vh]; }, { W: vw, H: vh, boxes: [], hit: () => false })}</svg>`);
   o.querySelectorAll("[data-pbx]").forEach(g => g.addEventListener("click", ev => { ev.stopPropagation(); try { localStorage.setItem("pbExit:" + lid, g.dataset.pbx); } catch (e) {} pbBoxRefresh(A, lid); }));
   x.querySelector(".fdgcap").insertAdjacentHTML("beforebegin", `<div class="pbfk">` + pbKey(d2) + `<div class="meta">Route, closures and hot spot rings are laid over the FAA chart by map position, so they can be a little off; the chart's own printed hot spots and taxiway names are the reference.</div></div>`); }
-let PB_RT = 0; const PB_CAT = { too: "#9aa7b4", ok: "#2f6fb0", likely: "#1f8a4c", long: "#c07a12", end: "#6a4fb3" }, PB_CATN = { too: "Too early", ok: "Reachable", likely: "Likely", long: "Long", end: "End of runway" };
+let PB_RT = 0; const PB_CAT = { too: "#c0392b", ok: "#d08a1e", likely: "#1f8a4c", long: "#8a96a3", end: "#6a4fb3" }, PB_CATN = { too: "Too early", ok: "Reachable", likely: "Likely", long: "Long", end: "End of runway" };
 // route arrows only run while their map is on screen and the page is visible (SMIL otherwise keeps burning CPU: ~10% of a throttled core per map)
 const pbIO = typeof IntersectionObserver === "function" ? new IntersectionObserver(es => es.forEach(e => { const sv = e.target; try { if (e.isIntersecting && !document.hidden) sv.unpauseAnimations(); else sv.pauseAnimations(); } catch (x) {} })) : null;
 function pbAnimWatch(ms) { ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType !== 1) return; (n.matches && n.matches("svg") ? [n] : n.querySelectorAll ? [...n.querySelectorAll("svg")] : []).forEach(sv => { if (sv._pbw || !sv.querySelector(".pbarr")) return; sv._pbw = 1; if (pbIO) pbIO.observe(sv); }); })); }
@@ -13386,12 +13386,14 @@ function pbMarks(ri, rlen) { const len = rlen - (ri.dthr || 0), prec = x => /ILS
   const G = [[500, 3], [1020, 0], [1500, 2], [2000, 2], [2500, 1], [3000, 1]].slice(0, Math.max(1, n)); return { prec: prec(ri.ils), G, aim: len >= 3000 }; }
 // exit picture T3 (Steven 2026-12-20): runway from the threshold (bottom) tilting away to the far end (top), both ends marked, exit labels in two straight columns
 function pbExitList(d) { const L = d.rlen || 5600, ri = d.ri || {}, W = 340, cx = 170, hw0 = 46, Hs = Math.max(400, Math.min(560, Math.round(L * .056))), top = 48, yb = top + Hs, kmin = .45, a = 1 / kmin - 1,
-    k = s => 1 / (1 + a * s / L), Y = s => yb - Hs * (1 - k(s)) / (1 - kmin), P = (o, s) => [cx + o * k(s), Y(s)], f = n => n.toFixed(1), tg = d.rtgt || 3400, too = d.rtoo || 2000, ZC = { too: "#656f7c", ok: "#3e5a78", likely: "#2f7a52", long: "#8c6b30" };
+    k = s => 1 / (1 + a * s / L), Y = s => yb - Hs * (1 - k(s)) / (1 - kmin), P = (o, s) => [cx + o * k(s), Y(s)], f = n => n.toFixed(1), tg = d.rtgt || 3400, too = d.rtoo || 2000, ZC = { too: "#9b2c2c", ok: "#a8661c", likely: "#2f7a52", long: "#5f6b78" };
   const quad = (s0, s1, o0, o1, fill, ex) => `<polygon points="${[P(o0, s0), P(o1, s0), P(o1, s1), P(o0, s1)].map(q => f(q[0]) + "," + f(q[1])).join(" ")}" fill="${fill}" ${ex || ""}/>`;
   const txt = (s, t, fs, rot) => { const q = P(0, s), kk = k(s); return `<text transform="translate(${f(q[0])} ${f(q[1])}) scale(${f(kk)} ${f(kk * .62)})${rot ? " rotate(180)" : ""}" font-size="${fs}" font-weight="800" fill="#fff" text-anchor="middle" dominant-baseline="central">${esc(t)}</text>`; };
   const dt = Math.min(ri.dthr || 0, L / 3), fdt = Math.min(ri.fdthr || 0, L / 3), FT = L - fdt;
   let g = quad(dt > 0 ? 0 : -40, L + 30, -hw0 - 3, hw0 + 3, "#2d3540");
-  [[0, too, "too"], [too, tg, "ok"], [tg, tg + 1500, "likely"], [tg + 1500, L, "long"]].forEach(([s0, s1, c]) => { s0 = Math.max(0, s0); s1 = Math.min(L, s1); if (s1 > s0) g += quad(s0, s1, -hw0, hw0, ZC[c]); });
+  // braking colors (Steven picked K2, 2026-12-20): max (red) > firm (amber) > normal (green) > light (grey), each blending into the next over 1,000 ft
+  { const off = s0 => ((yb - Y(Math.max(0, Math.min(L, s0)))) / Hs * 100).toFixed(2) + "%", st = [[0, ZC.too], [too - 500, ZC.too], [too + 500, ZC.ok], [tg - 500, ZC.ok], [tg + 500, ZC.likely], [tg + 1000, ZC.likely], [tg + 2000, ZC.long], [L, ZC.long]].filter((q, i, A) => i === 0 || q[0] >= A[i - 1][0]);
+    g += `<defs><linearGradient id="pbzb${esc(d.lid || "")}" gradientUnits="userSpaceOnUse" x1="0" y1="${yb}" x2="0" y2="${yb - Hs}">${st.map(q => `<stop offset="${off(q[0])}" stop-color="${q[1]}"/>`).join("")}</linearGradient></defs>` + quad(0, L, -hw0, hw0, `url(#pbzb${esc(d.lid || "")})`); }
   g += quad(0, L, -hw0 + 3, -hw0 + 4.6, "#fff", 'opacity=".85"') + quad(0, L, hw0 - 4.6, hw0 - 3, "#fff", 'opacity=".85"');
   for (let s = dt + 620; s < FT - 620; s += 240) g += quad(s, s + 130, -1.3, 1.3, "#fff", 'opacity=".9"');
   // threshold stripes (count by width) at each threshold; bar + arrows where it is displaced
@@ -13421,7 +13423,7 @@ function pbExitList(d) { const L = d.rlen || 5600, ri = d.ri || {}, W = 340, cx 
   lab += `<text x="${cx}" y="${yb + (ri.als ? 90 : 40)}" font-size="10" font-weight="800" fill="#5b6b7a" text-anchor="middle">▲ landing direction · threshold ${esc(d.rw || "")}</text>`;
   const y0 = Math.floor(Math.min(0, minY)), hgt = yb + (ri.als ? 98 : 48) - y0;
   return `<div class="pbexh">Runway ${esc(d.rw)} · landing roll · exits</div><svg viewBox="0 ${y0} ${W} ${hgt}" class="pbrb pbrv" role="img" aria-label="Runway ${esc(d.rw)} drawn from the threshold at the bottom to the far end at the top, exits labeled left and right">${g}${lab}</svg>`
-    + `<div class="pbkey"><span style="color:#656f7c"><i style="background:#656f7c"></i>too early</span><span style="color:#3e5a78"><i style="background:#2f6fb0"></i>reachable</span><span style="color:#2f7a52"><i style="background:#2f7a52"></i>likely stop</span><span style="color:#8c6b30"><i style="background:#8c6b30"></i>long roll</span></div>`
+    + `<div class="pbkey"><span style="color:#9b2c2c"><i style="background:#c0392b"></i>max braking</span><span style="color:#a8661c"><i style="background:#d08a1e"></i>firm braking</span><span style="color:#2f7a52"><i style="background:#1f8a4c"></i>normal braking</span><span style="color:#5f6b78"><i style="background:#8a96a3"></i>light braking</span></div>`
     + `<div class="meta">Tap an exit to taxi from it.</div>`; }
 let PB_BUSY = 0, PB_AGAIN = 0;
 async function pbBoxRefresh(A, lid) { if (PB_BUSY) { PB_AGAIN = 1; return; } PB_BUSY = 1; try { await pbBoxRefresh0(A, lid); while (PB_AGAIN) { PB_AGAIN = 0; await pbBoxRefresh0(A, lid); } } finally { PB_BUSY = 0; } }
