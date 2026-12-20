@@ -1917,23 +1917,26 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
         gnd += `<line x1="${c1[0].toFixed(1)}" y1="${c1[1].toFixed(1)}" x2="${c2[0].toFixed(1)}" y2="${c2[1].toFixed(1)}" stroke="#e0ac2b" stroke-width="${Math.max(1.6, 12 * k).toFixed(1)}"/>`; })); } catch (e) {} }); });
     // candidate label spots per taxiway letter, longest segments first
     const byRef = {};
-    tw.filter(f => (f.t.aeroway === "taxiway" || (MORE && f.t.aeroway === "taxilane")) && f.t.ref && f.t.ref.length <= (MORE ? 4 : 3)).forEach(f => {
+    const twRefs = f => { let r = String(f.t.ref || (MORE && /^(taxiway|twy)\s+\S+$/i.test(f.t.name || "") ? f.t.name.replace(/^(taxiway|twy)\s+/i, "") : "")).toUpperCase(); return MORE ? r.split(/\s*[;\/,]\s*/).map(z => z.trim()).filter(z => z && z.length <= 4) : (r && r.length <= 3 ? [r] : []); };
+    tw.filter(f => f.t.aeroway === "taxiway" || (MORE && f.t.aeroway === "taxilane")).forEach(f => {
+      const refs = twRefs(f); if (!refs.length) return;
       const q = f.p.map(T), seg = []; let L = 0;
       for (let i = 0; i < q.length - 1; i++) { const d = Math.hypot(q[i + 1][0] - q[i][0], q[i + 1][1] - q[i][1]); seg.push([L, d, q[i], q[i + 1]]); L += d; }
-      const at = fr => { const s = fr * L, sg = seg.find(z => s <= z[0] + z[1]) || seg[seg.length - 1], u = sg[1] ? (s - sg[0]) / sg[1] : 0; return [sg[2][0] + (sg[3][0] - sg[2][0]) * u, sg[2][1] + (sg[3][1] - sg[2][1]) * u]; };
-      (byRef[f.t.ref] = byRef[f.t.ref] || []).push({ L, at });
+      const at = fr => { const s = fr * L, sg = seg.find(z => s <= z[0] + z[1]) || seg[seg.length - 1], u = sg[1] ? (s - sg[0]) / sg[1] : 0, d = sg[1] || 1; return [sg[2][0] + (sg[3][0] - sg[2][0]) * u, sg[2][1] + (sg[3][1] - sg[2][1]) * u, (sg[3][0] - sg[2][0]) / d, (sg[3][1] - sg[2][1]) / d]; };
+      refs.forEach(r => (byRef[r] = byRef[r] || []).push({ L, at }));
     });
     rw.forEach(x => { const [a, b] = x.p.map(T); }); // runway areas are reserved below
     var placeTwy = () => Object.entries(byRef).sort((a, b) => (HI && FULL ? (HI.has(b[0]) ? 1 : 0) - (HI.has(a[0]) ? 1 : 0) : 0) || (lims[b[0]] ? 1 : 0) - (lims[a[0]] ? 1 : 0) || Math.max(...b[1].map(z => z.L)) - Math.max(...a[1].map(z => z.L))).forEach(([r, segs]) => {
       const tot = segs.reduce((s, z) => s + z.L, 0);
-      if (tot < (MORE ? 13 : 22) && !lims[r]) return;
+      if (tot < (MORE ? 6 : 22) && !lims[r]) return;
       if (NOLAB || (HI && !HI.has(r) && !FULL)) return;
       const w = 10 + r.length * 7, placed = [], quiet = FULL && HI && !HI.has(r);
       const want = MORE ? Math.min(14, 1 + Math.floor(tot / 150)) : FULL ? Math.min(4, 1 + Math.floor(tot / 240)) : tot > 320 ? 2 : 1;
       segs.sort((a, b) => b.L - a.L);
-      for (const z of segs) for (const fr of MORE ? [0.5, 0.25, 0.75, 0.38, 0.62, 0.12, 0.88, 0.06, 0.94, 0.31, 0.69, 0.19, 0.81] : [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
+      const FRS = MORE ? [0.5, 0.25, 0.75, 0.38, 0.62, 0.12, 0.88, 0.06, 0.94, 0.31, 0.69, 0.19, 0.81, 0.03, 0.97, 0.44, 0.56, 0.1, 0.9, 0.16, 0.84, 0.22, 0.78, 0.34, 0.66].flatMap(f => [[f, 0], [f, 1], [f, -1]]) : [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9].map(f => [f, 0]); // MORE: also beside the line, when on it is taken
+      for (const z of segs) for (const [fr, off] of FRS) {
         if (placed.length >= want) break;
-        const [x, y] = z.at(fr), bx = MORE ? [x - w / 2 - 1, y - 9, x + w / 2 + 1, y + 9] : [x - w / 2 - 2, y - 11, x + w / 2 + 2, y + 11];
+        const [x0, y0, ux, uy] = z.at(fr), x = x0 - uy * off * 14, y = y0 + ux * off * 14, bx = MORE ? [x - w / 2 - 1, y - 9, x + w / 2 + 1, y + 9] : [x - w / 2 - 2, y - 11, x + w / 2 + 2, y + 11];
         if (bx[0] < 2 || bx[2] > W - 2 || bx[1] < 2 || bx[3] > H - 2 || hit(bx)) continue;
         if (placed.some(p => Math.hypot(p[0] - x, p[1] - y) < (MORE ? 85 : FULL ? 110 : 160))) continue;
         boxes.push(bx); placed.push([x, y]);
