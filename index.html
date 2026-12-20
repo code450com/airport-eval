@@ -490,6 +490,14 @@ details.fmd { margin: 6px 0; } details.fmd > summary { font-size: 0.8125rem; fon
 .nttbl tr.ntxr td { padding: 0; border-bottom: 0; } .ntfo { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s ease; } .ntfo.open { grid-template-rows: 1fr; } .ntfo > div { overflow: hidden; } .ntfo .ntn2 { padding: 6px 8px 10px; background: #f8fafc; border-bottom: 1px solid var(--line); }
 .ntim, .ntet { display: inline-block; font-size: 0.6875rem; font-weight: 800; border-radius: 5px; padding: 1px 6px; white-space: nowrap; } .ntim.s { background: #f8e3e1; color: #a3271d; } .ntim.l { background: #fbeedd; color: #a0590c; } .ntim.m { background: #eceff2; color: var(--mute); } .ntim.ntfr { white-space: nowrap; overflow-wrap: normal; word-break: keep-all; } .ntfdn { margin: 8px 0 2px; } .ntfdn .ntfc { margin-left: 4px; }
 .ntet.y { background: #e3ebf4; color: var(--navy); } .ntet.n { background: #e3f1e8; color: #1d6b3a; } .ntet.p { background: #eceff2; color: var(--mute); }
+/* "Most important" strip (ntTop3) and Table sort row, 2026-12-20 */
+.nttop { margin: 8px 0 6px; padding: 7px 10px 6px; border: 1px solid var(--line); border-radius: 10px; background: #fbfcfd; } .nttk { font-size: 0.6875rem; font-weight: 800; color: var(--mute); letter-spacing: .02em; } .nttop .meta { margin: 3px 0 1px; }
+.nttop ol { list-style: none; margin: 3px 0 0; padding: 0; } .nttop li + li { border-top: 1px solid #eef1f4; } .nttop li button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 14px 1fr auto; gap: 6px; align-items: start; width: 100%; padding: 5px 0; cursor: pointer; font-size: 0.8438rem; color: var(--ink, #1c2733); overflow-wrap: anywhere; }
+.nttop li button:hover b { text-decoration: underline; } .nttop li button:focus-visible { outline: 2px solid #7fb0e0; border-radius: 4px; } .nttop li b { color: var(--navy); } .nttop li em { font-style: normal; font-size: 0.6875rem; font-weight: 700; color: var(--mute); white-space: nowrap; padding-top: 2px; } .nttop .ntd { margin-top: 4px; }
+@media (max-width: 560px) { .nttop li button { grid-template-columns: 14px 1fr; } .nttop li em { grid-column: 2; padding-top: 0; } }
+.nttop.cv { list-style: none; margin: 6px 0 2px; padding: 0; border: 0; background: none; } .nttop.cv li { display: flex; gap: 6px; align-items: baseline; font-size: 0.75rem; font-weight: 700; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 1px 0; border: 0; } .nttop.cv .ntd { width: 8px; height: 8px; flex: none; margin: 0; }
+.ntsrt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 6px; font-size: 0.75rem; color: var(--mute); font-weight: 700; } .ntsrt span { margin-right: 2px; } .ntsrt button { font: inherit; font-size: 0.75rem; border: 1px solid var(--line); background: #fff; color: var(--navy); border-radius: 14px; padding: 3px 11px; min-height: 30px; min-width: 0; line-height: 1.2; cursor: pointer; } .ntsrt button[aria-pressed="true"] { background: #e3ebf4; border-color: #b9cbe0; }
+.ntst { margin-top: 4px; } .ntst .ntn2 { padding: 6px 8px 10px; background: #f8fafc; border-bottom: 1px solid var(--line); } .ntst .ntpl { font-size: 0.8125rem; margin-bottom: 4px; } .ntst code { white-space: pre-wrap; font-size: 0.75rem; }
 .ntd { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; } .ntd.s { background: #b3261e; } .ntd.l { background: #b7791f; } .ntd.m { background: #9aa8b5; } .nttbl.nr td:first-child, .nttbl.nr th:first-child { width: 16px; padding-right: 0; }
 .ntpn { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; font-size: 0.75rem; color: var(--mute); } .ntpn button { font: inherit; font-weight: 800; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: var(--navy); cursor: pointer; } .ntpn[hidden] { display: none; }
 .ntemp { padding: 12px 6px; }
@@ -4278,11 +4286,30 @@ function ntmSum(N0, A) {
   let fuH = ""; try { const lid = A && lidOfA(A); if (lid && !A.world) { const W = apnWhen(lid), J = fuJudge(lid, W.t, W.t + 2 * 36e5, N0); fuH = `<span data-fuel="${esc(lid)}" data-fut="${W.t}" data-fut1="${W.t + 2 * 36e5}" data-fum="line">${fuSpot(lid, J, "line")}</span>`; if (J.lv === "r" && c === "g") c = "a"; } } catch (e) { console.warn("fuel line", e); }
   const chipT = (N.length ? `${N.length} NOTAM${N.length > 1 ? "s" : ""}${cnt.rw ? ` · ${cnt.rw} RWY` : " · RWYs clear"}` : "No NOTAMs") + (FL.fold.length ? ` · ${FL.fold.length} filtered` : "");
   const cg = NTK.map(([k, l]) => `<div class="${cnt[k] ? (k === "rw" ? "r" : k === "ot" || k === "tw" ? "" : "a") : ""}"><b>${cnt[k]}</b><span>${l}</span></div>`).join("");
-  return { t: chipT, c, h: `<div class="sunb"><span class="chip ${c}">${esc(chipT)}</span>${fuH}<div class="ncg" data-antx="${esc(NTK.filter(([k]) => cnt[k]).map(([k, l]) => `${cnt[k]} ${l === "ILS / NAV" ? "ILS/nav" : l.toLowerCase()}`).join(", "))}">${cg}</div>${N.test ? `<div class="sbl" style="color:#b45309;font-weight:600">TEST DATA: from the FAA's test system, may be old or made up. Use FAA NOTAM Search.</div>` : ""}</div>` };
+  let t3 = ""; try { if (A) t3 = ntTop3(N.filter(n => !(ntLS("ntmHide", {}))[n.key]), A, { cv: 1 }); } catch (e) {}
+  return { t: chipT, c, h: `<div class="sunb"><span class="chip ${c}">${esc(chipT)}</span>${fuH}${t3}<div class="ncg" data-antx="${esc(NTK.filter(([k]) => cnt[k]).map(([k, l]) => `${cnt[k]} ${l === "ILS / NAV" ? "ILS/nav" : l.toLowerCase()}`).join(", "))}">${cg}</div>${N.test ? `<div class="sbl" style="color:#b45309;font-weight:600">TEST DATA: from the FAA's test system, may be old or made up. Use FAA NOTAM Search.</div>` : ""}</div>` };
 }
 // ---- NOTAM Presentation Options (Steven, 2026-12-09): List (as before), Impact, Top 3, Timeline, Diagram; one at a time, choice remembered ----
 // "At a glance" (Steven 2026-12-12 picked N1): airport diagram with NOTAMs drawn in place + group chips; replaces the Diagram view (same diagram, plus chips); Table stays first
-const NTV = [["tbl", "Table"], ["gl", "At a glance"], ["list", "List"], ["imp", "Impact"], ["top", "Top 3"], ["tl", "Timeline"]];
+// Steven 2026-12-20: narrowed to three views (Table, At a glance, Timeline). List folded into Table (tap a row for the full text), Impact into Table's sort,
+// Top 3 into the "Most important" strip (ntTop3) above every view, on the tile cover, in the trip briefing and the Snapshot; text style lives only in Customize.
+const NTV = [["tbl", "Table"], ["gl", "At a glance"], ["tl", "Timeline"]];
+// "Most important" strip: up to 3 NOTAMs that stop or limit a jet, most important first, the same everywhere NOTAMs show. L = NOTAMs already filtered/hidden-out.
+// o.imp(n) gives the impact (default ntmImpact), o.at(n) true = in force at your time (sorted first), o.ch(n) = time text, o.cv = compact cover lines (no buttons)
+function ntTop3(L, A, o = {}) { const im = o.imp || (n => ntmImpact(n, A)), rk = { stop: 0, lim: 1 }, at = o.at || (() => 1);
+  const T = L.map((n, i) => ({ n, k: im(n), i })).filter(x => x.k in rk).sort((a, b) => rk[a.k] - rk[b.k] || (at(b.n) ? 1 : 0) - (at(a.n) ? 1 : 0) || a.i - b.i), S = T.slice(0, 3);
+  const ln = x => { const [sj, cd] = ntSubj(x.n), t = `${ntPl(sj)} · ${ntPl(cd)}`; return o.cv ? `<li class="${x.k === "stop" ? "s" : "l"}"><i class="ntd ${x.k === "stop" ? "s" : "l"}"></i>${esc(t)}</li>`
+    : `<li><button type="button" data-ntop="${esc(x.n.key)}"><i class="ntd ${x.k === "stop" ? "s" : "l"}"></i><span><b>${esc(ntPl(sj))}</b> · ${esc(ntPl(cd))}</span>${o.ch ? `<em>${esc(o.ch(x.n))}</em>` : ""}</button></li>`; };
+  if (o.cv) return S.length ? `<ul class="nttop cv">${S.map(ln).join("")}</ul>` : "";
+  return `<div class="nttop"><div class="nttk">MOST IMPORTANT${T.length > 3 ? ` · 3 OF ${T.length} THAT STOP OR LIMIT A JET` : ""}</div>${S.length ? `<ol>${S.map(ln).join("")}</ol>` : `<p class="meta">Nothing here stops or limits a large jet.</p>`}</div>`; }
+// the Table layout without the swipe pages, for the trip briefing and the route NOTAM check: dot · WHAT · ENDS, tap a row for the NOTAM text
+function ntTblStatic(L, A, o = {}) { const im = o.imp || (n => ntmImpact(n, A)), rk = { stop: 0, lim: 1, min: 2 }, cl = { stop: "s", lim: "l", min: "m" }, ends = o.ends || (n => n.perm || !n.b ? "Until further notice" : String(n.b));
+  const R = L.map((n, i) => ({ n, k: im(n) in rk ? im(n) : "min", i })).sort((a, b) => rk[a.k] - rk[b.k] || a.i - b.i);
+  return R.length ? `<table class="nttbl nr ntst"><tr><th></th><th>WHAT</th><th>ENDS</th></tr>${R.map(({ n, k }) => { const [sj, cd] = ntSubj(n);
+    return `<tr class="ntr2" data-r="${esc(n.key)}" tabindex="0" aria-expanded="false"><td><i class="ntd ${cl[k]}" title="${NT_IMPL[k][0]}"></i></td><td><b>${esc(ntPl(sj))}</b> · ${esc(ntPl(cd))}</td><td class="nw">${esc(ends(n))}</td></tr><tr class="ntxr"><td colspan="3"><div class="ntfo"><div><div class="ntn2" data-k="${esc(n.key)}">${fmtOf("n") !== "raw" ? `<div class="ntpl">${esc(ntPlain(n))}</div>` : ""}<code class="ntrw">${esc(n.raw)}</code></div></div></div></td></tr>`; }).join("")}</table>` : ""; }
+document.addEventListener("click", e => { if (!e.target.closest || e.target.closest("button,a,abbr,input,label,summary,.ntxr")) return; const r = e.target.closest(".ntst tr.ntr2"); if (r) ntStRow(r); });
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".ntst tr.ntr2")) { e.preventDefault(); ntStRow(e.target); } });
+function ntStRow(r) { const x = r.nextElementSibling && r.nextElementSibling.querySelector(".ntfo"); if (!x) return; const o = !x.classList.contains("open"); x.classList.toggle("open", o); r.classList.toggle("op", o); r.setAttribute("aria-expanded", String(o)); }
 const GL_G = [["rw", "Runways"], ["nv", "ILS, NAV & approaches"], ["lt", "Lights"], ["cr", "Cranes & obstacles"], ["tw", "Taxiways"], ["ot", "Other"]];
 let glSel = null;
 function glApply(host) { host.querySelectorAll("[data-glc]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.glc === glSel)));
@@ -4544,6 +4571,13 @@ function ntSubj(n) { if (n.sc) return n.sc; let t = String(n.body || n.head || "
   const m = NT_COND.exec(t); if (m && m.index > 0 && m.index <= 70) return (n.sc = [t.slice(0, m.index).trim(), t.slice(m.index).trim()]);
   return (n.sc = [(NTK.find(z => z[0] === n.c) || ["", "NOTAM"])[1], t]); }
 const ntPl = s => ntPlain({ body: s });
+// jump to one NOTAM in whichever view is open: Table switches to All and opens the row, Timeline opens its row, At a glance lights its mark
+function ntJump(key) { const host = document.getElementById("ntv"); if (!host) return false; const q = CSS.escape(key); let el = null;
+  const tb = host.querySelector(".nttb"); if (tb && tb._all) { tb._all(); el = host.querySelector(`.ntpt > .ntpg:nth-child(${host.querySelectorAll(".ntpt > .ntpg").length > 1 ? 2 : 1}) tr.ntr2[data-r="${q}"]`); if (el && el.getAttribute("aria-expanded") !== "true") el.click(); }
+  else { const d = host.querySelector(`details.ntr [data-k="${q}"]`); if (d) { el = d.closest("details"); el.open = true; }
+    else { el = host.querySelector(`.glg [data-k="${q}"], .glg .crit[data-k="${q}"]`); const m = host.querySelector(`.ntdg [data-dk~="${q}"]`); if (m) m.classList.add("hi"); if (el && el.tagName === "DETAILS") el.open = true; } }
+  if (!el) return false; setTimeout(() => { el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); el.classList.remove("tjhit"); void el.offsetWidth; el.classList.add("tjhit"); setTimeout(() => el.classList.remove("tjhit"), 2000); }, 60); return true; }
+window.ntJump = ntJump;
 function ntmView(NL, tz, ic, A) {
   FMQ.n = () => ntfRedraw(); if (!window.CNT && !ntmView._c) { ntmView._c = 1; try { rfCnt().then(c => { if (c) { NTC = null; ntfRedraw(); } }); } catch (e) {} }
   const host = document.getElementById("ntv"); if (!host) return; ntfLast = [NL, tz, ic, A]; const FL = ntmFilt(NL, A), fset = new Set(FL.fold.map(n => n.key));
@@ -4563,24 +4597,16 @@ function ntmView(NL, tz, ic, A) {
   const srt = L => L.slice().sort((a, b) => NTI[a.imp][2] - NTI[b.imp][2] || (atW(b) - atW(a)) || ((a.a || 0) - (b.a || 0)));
   const tail = (jets.length ? `<details class="ntx"><summary><span class="xpb">Experimental</span> Filtered by your NOTAM settings${jets.some(n => n.rf && !n.lp) ? " and trip" : ""}${jets.some(n => n.lp) ? ", low priority" : ""} · ${jets.length} <span class="meta">(${esc(ntfWhy(jets, A))})</span></summary>${jets.map(n => (n.rf ? `<div class="meta ntrf">${esc(n.rf)}</div>` : "") + item(n)).join("")}<div class="meta"><button type="button" class="ntfc" data-na="cfg">Change what's filtered ›</button></div></details>` : "")
     + (mine.length ? `<details class="ntx"><summary>Hidden by you · ${mine.length}</summary>${mine.map(n => item(n)).join("")}</details>` : "");
-  let v = ntLS("ntmView", "tbl"); if (v === "dgm") v = "gl"; if (!NTV.some(x => x[0] === v)) v = "tbl";
-  let body = ""; const crm = v === "imp" || v === "top" ? crGroup(main.filter(n => n.c === "cr"), A, n => item(n, { bare: 1 }), chip) : "", mainC = crm ? main.filter(n => n.c !== "cr") : main;
-  if (v === "list") body = ntmHtml(NL.filter(n => !hid[n.key] && !fset.has(n.key)), tz, ic, { A }) + (jets.length ? tail.split("</details>")[0] + "</details>" : "") + (mine.length ? `<details class="ntx"><summary>Hidden by you · ${mine.length}</summary>${mine.map(n => item(n)).join("")}</details>` : "");
-  else if (v === "imp") body = ["stop", "lim", "min"].map(k => { const g = srt(mainC.filter(n => n.imp === k)); if (!g.length) return "";
-      const h = `<span class="gh"><i style="background:${NTI[k][1]}"></i>${NTI[k][0]}<em>${g.length}</em></span>`;
-      return k === "min" ? `<details class="ntgi"><summary>${h}</summary>${g.map(n => item(n)).join("")}</details>` : `<div class="ntgi">${h}${g.map(n => item(n)).join("")}</div>`; }).join("") + crm + tail;
-  else if (v === "top") { const T3 = srt(main).slice(0, 3);
-    body = (T3.length ? `<ol class="nt3">${T3.map(n => { const [ct] = chip(n); return `<li><b style="color:${NTI[n.imp][1]}">${esc(n.head)}</b>${n.isNew ? '<span class="ntnew">NEW</span>' : ""} <span class="meta">${esc(ct)}</span></li>`; }).join("")}</ol>` : `<p class="meta">No NOTAMs that matter for a large jet.</p>`)
-      + ["rw", "nv", "lt", "tw", "cr", "ot"].map(k => { if (k === "cr") return crm; const g = srt(main.filter(n => n.c === k)); if (!g.length) return ""; const w = Math.min(...g.map(n => NTI[n.imp][2])), col = ["#b3261e", "#b7791f", "#8d99a5"][w];
-        return `<details class="ntgi"${w === 0 ? " open" : ""}><summary><span class="gh"><i style="background:${col}"></i>${NTK.find(z => z[0] === k)[2]}<em>${g.length}</em></span></summary>${g.map(n => item(n)).join("")}</details>`; }).join("") + tail; }
-  else if (v === "tl") { const t0 = now, t1 = Math.max(now + 24 * 36e5, wT + 6 * 36e5), span = t1 - t0, X = ms => Math.max(0, Math.min(100, (ms - t0) / span * 100));
+  let v = ntLS("ntmView", "tbl"); if (v === "dgm") v = "gl"; if (!NTV.some(x => x[0] === v)) { v = "tbl"; ntLSs("ntmView", v); }
+  let body = "";
+  if (v === "tl") { const t0 = now, t1 = Math.max(now + 24 * 36e5, wT + 6 * 36e5), span = t1 - t0, X = ms => Math.max(0, Math.min(100, (ms - t0) / span * 100));
     const rows = srt(main).filter(n => !n.b || +n.b > t0).filter(n => !n.a || +n.a < t1);
     const ticks = []; for (let ms = Math.ceil(t0 / (6 * 36e5)) * 6 * 36e5; ms < t1; ms += 6 * 36e5) ticks.push(`<span style="left:${X(ms).toFixed(1)}%">${esc(new Date(ms).toLocaleString("en-US", { timeZone: tz, hour: "numeric" }).replace(" AM", "a").replace(" PM", "p"))}</span>`);
     body = `<div class="meta">Now to ${esc(f(new Date(t1)))}${W ? `. Dashed line: your ${wL} ${esc(f(new Date(wT)))} (from the trip bar)` : ". Set a trip to see your arrival on this line"}. Tap a row for the NOTAM.</div><div class="nttl">`
       + rows.map(n => { const a = n.a ? X(+n.a) : 0, b = n.b ? X(+n.b) : 100; return `<details class="ntr"><summary><span class="l">${esc(n.head.length > 34 ? n.head.slice(0, 33) + "…" : n.head)}${n.isNew ? '<span class="ntnew">NEW</span>' : ""}</span><span class="r"><i style="left:${a.toFixed(1)}%;width:${Math.max(1, b - a).toFixed(1)}%;background:${NTI[n.imp][1]}"></i></span></summary>${item(n)}</details>`; }).join("")
       + `<div class="ntax"><span class="l"></span><span class="r">${ticks.join("")}${W ? `<b class="eta" style="left:${X(wT).toFixed(1)}%"></b>` : ""}</span></div></div>`
       + `<div class="coldkey"><span><i style="background:#b3261e"></i>Stop</span><span><i style="background:#b7791f"></i>Limits</span><span><i style="background:#8d99a5"></i>Other</span></div>` + tail; }
-  else if (v === "tbl") { const TC = ntLS("ntmTblC", "all"); body = `<div class="nttb" data-noswipe>${W ? `<label class="cfgsw nteo"><span>Only active at your ${wL}</span><input type="checkbox" data-nteo${ntLS("ntmTblE", 0) ? " checked" : ""}><i></i></label>` : ""}<div class="ntpch" role="tablist"><b class="ntpill"></b></div><div class="ntpv"><div class="ntpt"></div></div><div class="ntpn"><button type="button" data-pn="-1" aria-label="Previous category">‹</button><span></span><button type="button" data-pn="1" aria-label="Next category">›</button></div></div>` + (mine.length ? `<details class="ntx"><summary>Hidden by you · ${mine.length}</summary>${mine.map(n => item(n)).join("")}</details>` : "");
+  else if (v === "tbl") { const TC = ntLS("ntmTblC", "all"); body = `<div class="nttb" data-noswipe>${W ? `<label class="cfgsw nteo"><span>Only active at your ${wL}</span><input type="checkbox" data-nteo${ntLS("ntmTblE", 0) ? " checked" : ""}><i></i></label>` : ""}<div class="ntsrt" role="group" aria-label="Sort the table"><span>Sort by</span>${[["i", "Impact"], ["s", "Subject"], ["e", "Ends"]].map(([k, l]) => `<button type="button" data-srt="${k}">${l}</button>`).join("")}</div><div class="ntpch" role="tablist"><b class="ntpill"></b></div><div class="ntpv"><div class="ntpt"></div></div><div class="ntpn"><button type="button" data-pn="-1" aria-label="Previous category">‹</button><span></span><button type="button" data-pn="1" aria-label="Next category">›</button></div></div>` + (mine.length ? `<details class="ntx"><summary>Hidden by you · ${mine.length}</summary>${mine.map(n => item(n)).join("")}</details>` : "");
     host._tb = { TC, main, fold: jets, FM, chip, atW, act, f, W, wL, now, srt, item }; }
   else if (v === "gl") { const wc = L => L.some(n => n.imp === "stop") ? "#b3261e" : L.some(n => n.imp === "lim") ? "#b7791f" : "#8d99a5", G = GL_G.map(([k, l]) => [k, l, srt(main.filter(n => n.c === k))]).filter(g => g[2].length);
     if (glSel && !G.some(g => g[0] === glSel)) glSel = null;
@@ -4591,9 +4617,10 @@ function ntmView(NL, tz, ic, A) {
       + G.map(([k, l, L]) => k === "cr" ? `<div class="glg" data-g="cr">${crGroup(L, A, n => item(n, { bare: 1, dg: 1 }), chip)}</div>` : `<div class="glg ntgi" data-g="${k}"><span class="gh"><i style="background:${wc(L)}"></i>${esc(l.toUpperCase())}<em>${L.length}</em></span>${L.map(n => item(n, { dg: 1 })).join("")}</div>`).join("")
       : `<p class="meta">No NOTAMs that matter for a large jet here.</p>`) + tail; }
   const pf = NTF_PRO.find(p => p[0] === ntfGet().p);
-  host.innerHTML = `<div class="ntvp"><span>NOTAM Presentation Options</span><div>${NTV.map(([k, l]) => `<button type="button" data-nv="${k}"${k === v ? ' aria-pressed="true"' : ""}>${l}</button>`).join("")}</div></div>` + fmtQuick("n")
+  host.innerHTML = `<div class="ntvp"><span>View</span><div>${NTV.map(([k, l]) => `<button type="button" data-nv="${k}"${k === v ? ' aria-pressed="true"' : ""}>${l}</button>`).join("")}</div></div>`
+    + ntTop3(main, A, { imp: n => n.imp, at: n => W ? atW(n) : act(n), ch: n => chip(n)[0] })
     + `<details class="ntfs"${ntfPanel ? " open" : ""}><summary><span class="xpb">Experimental</span> NOTAM settings: what you can fly <span class="meta">· ${esc(pf ? pf[1] : "Custom")}${FL.fold.length ? ` · ${FL.fold.length} filtered here` : ""}</span></summary><div class="meta">NOTAMs only about things you can't use are filtered out at every airport, never deleted. Runway and airport closures are never filtered. Saved in this browser.</div><div class="ntfsb">${ntfFormHtml()}</div></details>`
-    + (v === "list" ? "" : `<div class="meta" style="margin:4px 0"><span class="xpb">Experimental</span> Stop / Limits / Other sorting and NOTAM filtering are the tool's own reading of the NOTAM text.</div>`) + `<div class="ntvb">${body}</div>` + (v === "list" ? "" : `<div class="cap">Stop, Limits and Other are this tool's reading of the NOTAM text${W ? `; "during your ${wL}" means within an hour of it` : ""}. NEW, read and hidden are kept in this browser only. The NOTAM text is the official wording.</div>`);
+    + (`<div class="meta" style="margin:4px 0"><span class="xpb">Experimental</span> Stop / Limits / Other sorting and NOTAM filtering are the tool's own reading of the NOTAM text.</div>`) + `<div class="ntvb">${body}</div>` + (`<div class="cap">Stop, Limits and Other are this tool's reading of the NOTAM text${W ? `; "during your ${wL}" means within an hour of it` : ""}. NEW, read and hidden are kept in this browser only. The NOTAM text is the official wording.</div>`);
   if (v === "tbl" && host._tb) ntTblWire(host, host._tb, A);
   host.querySelectorAll(".ntn[data-k]").forEach(e => { if (read[e.dataset.k]) e.classList.add("rd"); });
   { const d = host.querySelector(".ntfs"); d.addEventListener("toggle", () => { ntfPanel = d.open; });
@@ -4602,6 +4629,7 @@ function ntmView(NL, tz, ic, A) {
   host.onclick = e => { if (e.target.closest(".ntdgw") && ntdgTap(e, host)) return; const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.glc) { glSel = glSel === b.dataset.glc ? null : b.dataset.glc; glApply(host); if (b.classList.contains("glfar")) { const g = host.querySelector('.glg[data-g="cr"]'); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
     if (b.dataset.nv) { ntLSs("ntmView", b.dataset.nv); ntmView(NL, tz, ic, A); return; }
+    if (b.dataset.ntop) { ntJump(b.dataset.ntop); return; }
     if (b.dataset.na === "cfg") { const d = host.querySelector(".ntfs"); if (d) { d.open = true; ntfPanel = true; d.scrollIntoView({ block: "start", behavior: "smooth" }); return; } cfgOpen(); setTimeout(() => { const s = document.querySelector('#cfgP [data-cfg="ntf"]'); if (s) s.scrollIntoView({ block: "start" }); }, 50); return; }
     const k = (b.closest("[data-k]") || {}).dataset ? b.closest("[data-k]").dataset.k : null; if (!k) return; const a = b.dataset.na;
     if (a === "nfm") { const m = b.closest("[data-k]").querySelector(".nfm"); if (m) { m.hidden = !m.hidden; b.setAttribute("aria-expanded", m.hidden ? "false" : "true"); } return; }
@@ -4650,7 +4678,7 @@ function ntTblWire(host, T, A) {
     const m = document.createElement("div"); m.style.cssText = `position:absolute;left:0;top:0;width:${pv.clientWidth}px;visibility:hidden;pointer-events:none`; m.innerHTML = C.map((c, i) => page(i)).join(""); pv.appendChild(m); H = Math.max(0, ...[...m.children].map(x => x.offsetHeight)); m.remove();
     const cur = pt.children[K > 1 ? 1 : 0]; if (ro) ro.disconnect(); ro = new ResizeObserver(() => { pv.style.height = Math.max(H, cur.offsetHeight) + "px"; }); ro.observe(cur); pv.style.height = Math.max(H, cur.offsetHeight) + "px";
     CB.forEach((b, i) => { b.querySelector("em").textContent = list(i).length; }); pill.classList.add("nopa"); pillTo(PC, 0); requestAnimationFrame(() => pill.classList.remove("nopa"));
-    num.textContent = `${C[PC][1]} · ${PC + 1} of ${K}`; root.querySelector(".ntpn").hidden = K < 2; ntLSs("ntmTblC", C[PC][0]); };
+    root.querySelectorAll("[data-srt]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.srt === S.k))); num.textContent = `${C[PC][1]} · ${PC + 1} of ${K}`; root.querySelector(".ntpn").hidden = K < 2; ntLSs("ntmTblC", C[PC][0]); };
   const go = (dir, tg) => { if (busy || K < 2) return; busy = true; const nx = tg != null ? tg : wrap(PC + dir); if (tg != null && tg !== wrap(PC + dir)) pt.children[dir > 0 ? 2 : 0].outerHTML = page(tg);
     pillTo(nx, 0); pt.style.transition = DUR ? `transform ${DUR}ms ${ME}` : "none"; pt.style.transform = `translateX(${-100 - dir * 100}%)`;
     setTimeout(() => { PC = nx; busy = false; lay(); }, DUR + 20); };
@@ -4670,6 +4698,8 @@ function ntTblWire(host, T, A) {
   root.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("tr.ntr2")) { e.preventDefault(); ntTblRow(e.target); } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !e.target.closest("input,select,textarea")) { e.preventDefault(); go(e.key === "ArrowRight" ? 1 : -1); } });
   ch.addEventListener("click", e => { const b = e.target.closest("button[data-ci]"); if (!b) return; const i = +b.dataset.ci; if (i !== PC) go(i > PC ? 1 : -1, i); });
   root.querySelectorAll("[data-pn]").forEach(b => b.addEventListener("click", () => go(+b.dataset.pn)));
+  root.querySelectorAll("[data-srt]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.srt; S = { k, d: S.k === k ? -S.d : 1 }; ntLSs("ntmTblS", S); lay(); }));
+  root._all = () => { const i = C.findIndex(x => x[0] === "all"); if (i >= 0 && i !== PC) { PC = i; lay(); } };
   const eob = root.querySelector("[data-nteo]"); if (eob) eob.addEventListener("change", () => { ntLSs("ntmTblE", eob.checked ? 1 : 0); lay(); });
   let lw = 0; new ResizeObserver(() => { const w = pv.clientWidth; if (!w || w === lw || busy) return; const was = lw; lw = w; if (!was) return; if ((w < 560) !== nar) lay(); else pillTo(PC, 0); }).observe(pv);
   lay(); lw = pv.clientWidth;
@@ -4833,14 +4863,6 @@ function crGroup(list, A, row, chip) { if (!list.length) return ""; const L = []
   const r = n => { const g = G[n.key], c = chip ? chip(n) : null; return `<details class="crit" data-k="${esc(n.key)}"><summary>${no[n.key] ? `<span class="crnum${g.on ? " on" : ""}">${no[n.key]}</span>` : ""}<b>${esc(n.head)}</b>${c ? ` <span class="wh ${c[1]}">${esc(c[0])}</span>` : ""}</summary>${g ? crProf(g) : `<div class="meta">No position in this NOTAM, so it isn't on the map.</div>`}${row ? row(n) : `<details><summary class="meta">NOTAM text</summary><code>${esc(n.raw)}</code></details>`}</details>`; };
   return `<details class="ntgi crg"><summary><span class="gh"><i style="background:${on ? "#b3261e" : "#b7791f"}"></i>CRANES AND OBSTACLES${on ? ` <span class="crs">· ${on} on a climb-out</span>` : ""}<em>${list.length}</em></span></summary>${crMap(L, A)}${L.map(z => r(z.x)).join("")}${rest.map(r).join("")}</details>`; }
 document.addEventListener("click", e => { const p = e.target.closest && e.target.closest(".crpin"); if (p) crOpenK(p, p.dataset.crk); });
-function ntmHtml(N, tz, ic, o = {}) {
-  const now = Date.now(), f = d => d.toLocaleString("en-US", { timeZone: tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  const when = n => { const act = !n.a || n.a <= now; return (act ? "Active now" : `Starts ${f(n.a)}`) + " · " + (n.perm ? "until further notice" : n.b ? `until ${f(n.b)}` : "no end time given"); };
-  const FM = fmtOf("n"), one = n => `<div class="ntn ${!n.a || n.a <= now ? "now" : "later"}" data-k="${esc(n.key)}" data-noswipe>${FM === "raw" ? `<code class="ntrw">${ntTap(n.raw)}</code><div class="t">${esc(when(n))}</div>` : FM === "dec" ? `<code class="ntrw">${ntTap(n.raw)}</code><div class="ntpl">${esc(ntPlain(n))}</div><div class="t">${esc(when(n))}</div>` : `<b>${esc(ntPlain(n))}</b><div class="t">${esc(when(n))}</div><details class="ntrd"><summary>NOTAM text</summary><code>${ntTap(n.raw)}</code></details>`}</div>`;
-  return ["rw", "nv", "lt", "cr", "tw", "ot"].map(k => NTK.find(z => z[0] === k)).map(([k, , L]) => { const g = N.filter(n => n.c === k).sort((a, b) => (a.a || 0) - (b.a || 0)); if (!g.length) return "";
-    if (k === "cr" && o.A) return crGroup(g, o.A, n => `<div class="t">${esc(when(n))}</div><code>${esc(n.raw)}</code>`); const body = g.map(one).join(""); return (k === "tw" || k === "ot") ? `<details class="ntg"><summary>${L} · ${g.length}</summary>${body}</details>` : `<div class="ntg"><h4>${L} · ${g.length}</h4>${body}</div>`; }).join("")
-    + `<div class="cap">Plain-English lines are the tool's reading of each NOTAM; the raw text is the NOTAM itself. The NOTAM service isn't the official source for NOTAMs outside the U.S. Times are local at ${esc(ic)}. Awareness only: get a full briefing (1-800-WX-BRIEF or an approved provider) close to departure.</div>`;
-}
 // ---- FAA Airport Status: ground stops, delay programs, delays and closures from nasstatus.faa.gov, through the helper ----
 const NAS_SRC = HELPER_URL ? HELPER_URL + "/nas" : "";
 let NASC = null;
@@ -8662,7 +8684,8 @@ async function ntmTripBody(lid) { const A = D.apts[lid]; let NL = null; try { NL
   const tz = await tzOfA(A), f = d => d.toLocaleString("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit" }), F = ntmFilt(NL, A), G = { stop: [], lim: [], min: [] }, hid = ntLS("ntmHide", {}), rd = ntLS("ntmRead", {}), nh = F.show.filter(n => hid[n.key]).length; F.show.filter(n => !hid[n.key]).forEach(n => G[ntmImpact(n, A)].push(n));
   const tch = n => [(!n.a || +n.a <= Date.now() ? "Now" : "From " + f(n.a)) + (n.b ? " → " + f(n.b) : ""), !n.a || +n.a <= Date.now() ? "now" : "lat"], CR = ["stop", "lim", "min"].flatMap(k => G[k]).filter(n => n.c === "cr");
   ["stop", "lim", "min"].forEach(k => G[k] = G[k].filter(n => n.c !== "cr"));
-  return ["stop", "lim", "min"].map(k => G[k].length ? `<div class="ntgi"><button type="button" class="ghgo" data-ntmopen="${esc(lid)}" data-ntmk="${esc(G[k][0].key)}" title="Show these in the NOTAMs tile"><span class="gh"><i style="background:${NTI[k][1]}"></i>${NTI[k][0]}<em>${G[k].length}</em></span><span class="ghgt">NOTAMs tile ›</span></button>${G[k].map(n => `<div class="ntn2"><div class="h"><b>${esc(n.head)}</b><span class="wh ${!n.a || +n.a <= Date.now() ? "now" : "lat"}">${!n.a || +n.a <= Date.now() ? "Now" : "From " + esc(f(n.a))}${n.b ? " → " + esc(f(n.b)) : ""}</span></div><details><summary class="meta">NOTAM text</summary><code>${esc(n.raw)}</code></details></div>`).join("")}</div>` : "").join("") + crGroup(CR, A, null, tch)
+  const V = F.show.filter(n => !hid[n.key]), ends = n => n.perm || !n.b ? "Until further notice" : f(n.b);
+  return (V.length ? ntTop3(V, A, { ch: n => tch(n)[0] }).replace(/data-ntop=/g, `data-ntmopen="${esc(lid)}" data-ntmk=`) + ntTblStatic(V, A, { ends }) : `<p class="meta">No NOTAMs here that matter for your flight.</p>`)
     + `<div style="margin-top:6px"><button type="button" class="tmb" data-ntmopen="${esc(lid)}">Open in the NOTAMs view ›</button>${nh ? ` <span class="meta">${nh} you hid there</span>` : ""}</div>`
     + (F.fold.length ? `<div class="meta" style="margin-top:6px"><span class="xpb">Experimental</span> +${F.fold.length} filtered by your NOTAM settings${F.fold.some(n => n.rf && !n.lp) ? " and trip" : ""}${F.fold.some(n => n.lp) ? ", low priority" : ""} (${esc(ntfWhy(F.fold, A))}). Open the airport's NOTAMs tile to see them.</div>` : "") + (NL.test ? `<div class="meta" style="color:#b45309">TEST DATA from the FAA's NMS test system.</div>` : ""); }
 async function altCards() { const el = inp("ac"), tok = ++acTok; if (!el) return; const dl = lidOf(TR.dep), al = TR.dest ? (lidOf(TR.dest) || (window.G5W ? wOf(TR.dest) : null)) : null;
@@ -14754,8 +14777,8 @@ async function kpDraw(refresh) { const o = document.getElementById("kpp"); if (!
   // key NOTAMs at that time, most important first
   let nt = `<div class="kpk">KEY NOTAMS</div><div class="kpsm kpmu">NOTAMs didn't load here. Check the NOTAMs tile.</div>`;
   if (NL) { const F = ntmFilt(NL, A), act = F.show.filter(n => (!n.a || +n.a <= t + 36e5) && (!n.b || +n.b >= t - 36e5)), rk = { stop: 0, lim: 1, min: 2 };
-    const S = act.map(n => ({ n, k: ntmImpact(n, A) })).sort((a, b) => rk[a.k] - rk[b.k]).slice(0, 4);
-    nt = `<div class="kpk">KEY NOTAMS · ${S.length} OF ${act.length}${F.fold.length ? ` · ${F.fold.length} FILTERED BY YOUR SETTINGS` : ""}${NL.test ? " · TEST DATA" : ""}</div>` + (S.length ? `<ul class="kpntl">${S.map(x => `<li class="${x.k === "stop" ? "kpr" : x.k === "lim" ? "kpa" : ""}">${esc(x.n.raw.replace(/^!?\S+\s+\S+\s+/, "").replace(/\s+/g, " ").slice(0, 120))}</li>`).join("")}</ul>` : `<div class="kpmid kpg">None in effect at ${esc(tl)}</div>`); }
+    const S = act.map(n => ({ n, k: ntmImpact(n, A) })).sort((a, b) => rk[a.k] - rk[b.k]).slice(0, 3);
+    nt = `<div class="kpk">KEY NOTAMS · ${S.length} OF ${act.length}${F.fold.length ? ` · ${F.fold.length} FILTERED BY YOUR SETTINGS` : ""}${NL.test ? " · TEST DATA" : ""}</div>` + (S.length ? `<ul class="kpntl">${S.map(x => `<li class="${x.k === "stop" ? "kpr" : x.k === "lim" ? "kpa" : ""}">${(([sj, cd]) => `${esc(ntPl(sj))} · ${esc(ntPl(cd))}`)(ntSubj(x.n))}</li>`).join("")}</ul>` : `<div class="kpmid kpg">None in effect at ${esc(tl)}</div>`); }
   const C = { wnd: [wc, "met"], atis: [atis, "met"], alm: [alt, "alm"], msa: [msa, "msa"], wxm: [mn || `<div class="kpk">WEATHER VS YOUR MINIMUMS</div><div class="kpmid kpmu">—</div>`, "apa"], ntm: [nt, "ntm"] };
   const ph = kpPh(r[0]), sel = kpSel(ph), XC = { A, lid, g, rwN, W, t };
   const H = await Promise.all(sel.map(k => C[k] ? C[k] : k === "chk" ? [kpChkHtml(ph), ""] : k.startsWith("n_") ? [kpNoteHtml(k, ph, XC), ""] : kpCard(k, XC))); if (tok !== CK.tok) return;
@@ -15007,7 +15030,8 @@ const ntmLv = (L, A) => L.some(n => ntmImpact(n, A) === "stop") ? "r" : L.some(n
 const NTM_RK = { stop: 0, lim: 1, min: 2, jet: 3 };
 function ncList(L, A, nH) { if (A) L = L.map((n, i) => [n, NTM_RK[ntmImpact(n, A)], i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]).map(x => x[0]);
   const cr = A ? L.filter(n => n.c === "cr") : [], o = cr.length ? L.filter(n => n.c !== "cr") : L;
-  return o.map(n => nH(n, A)).join("") + (cr.length ? crGroup(cr, A, n => `<code>${esc(n.raw)}</code>`, n => n.b ? ["until " + ncUntil(n.b), "now"] : n.perm ? ["permanent", "now"] : null) : ""); }
+  // same Table layout as the NOTAMs tile (Steven 2026-12-20: one NOTAM look everywhere); enroute/FDC lists without an airport keep their lines
+  return (A ? ntTblStatic(o, A, { ends: n => n.b ? ncUntil(n.b) : n.perm ? "Permanent" : "Until further notice" }) : o.map(n => nH(n, A)).join("")) + (cr.length ? crGroup(cr, A, n => `<code>${esc(n.raw)}</code>`, n => n.b ? ["until " + ncUntil(n.b), "now"] : n.perm ? ["permanent", "now"] : null) : ""); }
 const ncUntil = d => (Math.abs(d - Date.now()) > 18 * 36e5 ? d.toUTCString().slice(5, 11) + " " : "") + tmZ(d);
 // ---- More jet NOTAM filters (Steven 2026-12-15, "All"): time, procedures you didn't pick, runways not in use, daylight lighting, obstacles off every path.
 // Each has its own switch in NOTAM settings; each goes under Filtered with the reason. Runway FICONs are never filtered (Steven: "I do want to see runway FICONs").
@@ -21603,7 +21627,7 @@ body.cfg-open #navb,body.kpon #navb{opacity:0;pointer-events:none}
   const SNK = { met: "met", taf: "taf", ntm: "ntm", apa: "apa" };
   window.snGo = tab => { const k = SNK[tab]; return k && SN.lid ? navLink(k, SN.lid, `Open the full ${CHK[k] ? CHK[k][0] : ""} tile`) : ""; };
   // after a jump into the NOTAMs tile: bring one NOTAM into view and ring it (waits for the tile to load)
-  window.navFind = key => { const t0 = Date.now(), f = () => { const e = document.querySelector(`#out [data-k="${CSS.escape(key)}"]`); if (!e || e.offsetParent === null) { if (Date.now() - t0 < 6000) setTimeout(f, 250); return; }
+  window.navFind = key => { const t0 = Date.now(), f = () => { if (document.querySelector("#out #ntv .ntvb") && window.ntJump && ntJump(key)) return; const e = document.querySelector(`#out [data-k="${CSS.escape(key)}"]`); if (!e || e.offsetParent === null) { if (Date.now() - t0 < 6000) setTimeout(f, 250); return; }
     setTimeout(() => glideTo(() => e.getBoundingClientRect().top + scrollY - innerHeight * .3, () => { e.classList.remove("tjhit"); void e.offsetWidth; e.classList.add("tjhit"); setTimeout(() => e.classList.remove("tjhit"), 2000); }), 150); }; setTimeout(f, 700); };
   function navGo(b) { const k = b.dataset.navgo, l = b.dataset.navlid || ""; if (!k) return;
     if (b.dataset.navclose) document.querySelectorAll(b.dataset.navclose).forEach(x => { x.hidden = true; });
