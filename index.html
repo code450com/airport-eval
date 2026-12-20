@@ -14165,9 +14165,10 @@ function brBuild(A, lid) { brLid = String(lid || "").toUpperCase();
   const cnt = {}; L.forEach(l => { cnt[l.st] = (cnt[l.st] || 0) + 1; });
   return { A, lid, secs, kb, n: L.length, cnt, rm: rmk.length, made: Date.now() }; }
 async function brGet(A, lid) { await needX(lid); try { await needBR(lid); } catch (e) {} try { await rfCnt(); NTC = null; } catch (e) {} try { await needS(lid); } catch (e) {} return brBuild(A, lid); }
-// ---- World airports: French eAIP lines (SIA, Licence Ouverte, layers job each AIRAC) + OurAirports reference data ----
+// ---- World airports: eAIP lines (France SIA Licence Ouverte, Estonia EANS, Finland Fintraffic; layers job each AIRAC) + OurAirports reference data ----
 const BRW = { ix: null, ad: {} };
 const BR_FRC = new Set(["FR", "PF", "NC", "GP", "MQ", "GF", "RE", "YT", "PM", "BL", "MF", "WF"]);
+const BR_EAIP = c => BR_FRC.has(c) ? "French" : c === "EE" ? "Estonian" : c === "FI" ? "Finnish" : "";
 const brEix = () => BRW.ix || (BRW.ix = fetch(`${WXG_URL}/eaip/eaip.json`).then(r => r.ok ? r.json() : null).catch(() => { BRW.ix = null; return null; }));
 const brEad = icao => BRW.ad[icao] || (BRW.ad[icao] = fetch(`${WXG_URL}/eaip/ad/${icao}.json`).then(r => r.ok ? r.json() : null).catch(() => { delete BRW.ad[icao]; return null; }));
 const BR_EX = { "2.3": "ngt", "2.4": "ops", "2.6": "ops", "2.9": "rw", "2.12": "rw", "2.13": "rw", "2.14": "rw", "2.20": "loc", "2.21": "loc", "2.22": "apc", "2.23": "haz" };
@@ -14176,7 +14177,7 @@ async function brWorld(icao) {
   const L = [], add = (sec, l) => L.push({ sec, w: 0, ...l }), fmt = n => Math.round(n).toLocaleString("en-US");
   const ourU = `https://ourairports.com/airports/${encodeURIComponent(icao)}/`, ref = { st: "ref", src: "OurAirports (public domain)", d: "reference, not official", u: ourU };
   let E = null, ix = null;
-  if (BR_FRC.has(G.s)) { ix = await brEix(); if (ix && ix.apts && ix.apts[icao]) E = await brEad(icao); }
+  if (BR_EAIP(G.s)) { ix = await brEix(); if (ix && ix.apts && ix.apts[icao]) E = await brEad(icao); }
   if (E && E.s) {
     const d = brDate(E.airac + "T00:00Z"), sp = typeof ntmSpan === "function" ? ntmSpan() : null, ac = typeof M !== "undefined" && M && (M.name || M.full) || "";
     const KW = /\bPPR\b|PROHIBITED|NOT AUTHORI[SZ]ED|FORBIDDEN|RESERVED|CLOSED|CLSD|CUSTOMS|WINGSPAN|MTOW|CURFEW|SLOT/, HARD = /PROHIBITED|NOT AUTHORI|FORBIDDEN|CLOSED|CLSD|RESERVED/;
@@ -14190,18 +14191,18 @@ async function brWorld(icao) {
         if (m) { const H = hdr.split(/\s*\|\s*/), V = r.split(/\s*\|\s*/); t = num === "2.13" && H.length >= 5 ? `Rwy ${m[1]}: ` + V.slice(1).map((v, i) => (H[i + 1] && i < 4 ? H[i + 1] + " " : "") + v).join(" · ") : `Rwy ${m[1]}: ${m[2].replace(/\s*\|\s*/g, " · ")}`; }
         const U = r.toUpperCase(), hit = !tab && KW.test(U), sent = hit ? (r.split("\n").filter((x, i) => !(i === 0 && /^\d+(\.\d+)+\s/.test(x))).join(" ").split(/(?<=\.)\s+/).find(x => KW.test(x.toUpperCase())) || r) : "";
         const short = t.length > 420 ? t.slice(0, 400).replace(/\s+\S*$/, "") + " …" : t;
-        add(sec, { st: "off", t: `${title}${/^\d+\.\d/.test(short) ? " " : ": "}${short}`, q: (hdr && tab ? hdr + "\n" : "") + r, src: `SIA eAIP AD ${num}`, d: `AIRAC ${d}`, u: E.u, w: hit ? (HARD.test(U) ? 50 : 38) : 0, kb: hit ? anCut(sent, 110) : "", pre: 1 });
+        add(sec, { st: "off", t: `${title}${/^\d+\.\d/.test(short) ? " " : ": "}${short}`, q: (hdr && tab ? hdr + "\n" : "") + r, src: `${E.src || "SIA eAIP"} AD ${num}`, d: `AIRAC ${d}`, u: E.u, w: hit ? (HARD.test(U) ? 50 : 38) : 0, kb: hit ? anCut(sent, 110) : "", pre: 1 });
         const ws = /wingspan[^.\n]{0,40}?(?:<|>=?|≥|less than|smaller than|greater than|more than|max(?:imum)?|up to|limited to)\s*(\d{2}(?:[.,]\d+)?)\s*m\b/i.exec(r);
         if (ws && sp) { const lim = +ws[1].replace(",", "."); if (sp > lim * 3.28084) add(sec === "loc" ? "rw" : sec, { st: "prof", t: `Your ${ac || "airplane"}: ${sp} ft (${(sp / 3.28084).toFixed(1)} m) wingspan is over a ${lim} m wingspan limit in AD ${num}. Read the source for what it covers.`, q: r, src: "Your aircraft profile", d: "today", u: E.u, w: 100, kb: `Wingspan ${lim} m limit in AD ${num}: your ${ac || "airplane"} is over it`, pre: 1 }); } }); }); });
   }
   if (G.e != null) add("ter", { ...ref, t: `Field elevation ${fmt(G.e)} ft.` });
   (G.r || []).forEach(r => add("rw", { ...ref, t: `${r[0]}: ${fmt(r[1])}${r[2] ? " × " + fmt(r[2]) : ""} ft${r[3] ? ", " + r[3].toLowerCase() : ""}${r[4] ? ", lighted" : ""}.` }));
-  if (!E) add("ops", { st: "nc", t: BR_FRC.has(G.s) ? (ix ? "Not in the French eAIP aerodrome list this cycle. Check the official AIP." : "French eAIP lines didn't load. Check the official AIP.") : `Official aerodrome data for this country isn't read here yet. Check its AIP (AD 2 ${icao}) before flight.`, src: "Not checked", d: "", u: E ? E.u : "", w: 0 });
+  if (!E) add("ops", { st: "nc", t: BR_EAIP(G.s) ? (ix ? `Not in the ${BR_EAIP(G.s)} eAIP aerodrome list this cycle. Check the official AIP.` : `${BR_EAIP(G.s)} eAIP lines didn't load. Check the official AIP.`) : `Official aerodrome data for this country isn't read here yet. Check its AIP (AD 2 ${icao}) before flight.`, src: "Not checked", d: "", u: E ? E.u : "", w: 0 });
   const secs = BR_SECS.map(([k, n]) => ({ k, n, L: L.filter(l => l.sec === k).sort((a, b) => (b.st === "prof") - (a.st === "prof") || (a.st === "ref") - (b.st === "ref") || b.w - a.w) })).filter(s => s.L.length);
   const kb = L.filter(l => l.w >= 35).sort((a, b) => b.w - a.w).slice(0, 3).map(l => l.kb || anCut(l.t.replace(/\n/g, " "), 110));
   const cnt = {}; L.forEach(l => { cnt[l.st] = (cnt[l.st] || 0) + 1; });
   return { world: 1, icao, name: G.n, secs, kb, n: L.length, cnt, rm: 1, made: Date.now(),
-    cap: E ? `Official lines are the English text of the French eAIP (SIA, AIRAC ${brDate(E.airac + "T00:00Z")}, Licence Ouverte), copied word for word. Reference lines come from OurAirports and are not official. Nothing here is written from memory. Confirm with the current AIP, charts and NOTAMs before flight.` : "Reference lines come from OurAirports and are not official. Nothing here is written from memory. Confirm with the official AIP, charts and NOTAMs before flight." }; }
+    cap: E ? `Official lines are ${E.who ? `copied word for word from the ${E.who}.${E.note ? " " + E.note : ""}` : `the English text of the French eAIP (SIA, AIRAC ${brDate(E.airac + "T00:00Z")}, Licence Ouverte), copied word for word.`} Reference lines come from OurAirports and are not official. Nothing here is written from memory. Confirm with the current AIP, charts and NOTAMs before flight.` : "Reference lines come from OurAirports and are not official. Nothing here is written from memory. Confirm with the official AIP, charts and NOTAMs before flight." }; }
 window.brWorld = brWorld;
 // world airports have no Airport Analysis: the brief opens in the same window on its own
 async function brOpenWorld(icao) { anEnsure(); const o = document.getElementById("anx"), G = window.G5W && G5W.apts[icao]; if (!G) return;
