@@ -1878,7 +1878,7 @@ async function loadOSM0(A, key) {
 }
 
 // ---------- airport diagram ----------
-function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), FULL = !!(opt && opt.full), MORE = !!(opt && opt.more); // more: label as many taxiways as fit (A5, B2...), more of them as you zoom (Steven 2026-12-20)
+function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), FULL = !!(opt && opt.full), MORE = !(opt && opt.more === 0); // every diagram labels taxiways the same small see-through way (Steven 2026-12-20) // more: label as many taxiways as fit (A5, B2...), more of them as you zoom (Steven 2026-12-20)
   // purpose presets (Steven picked B, 2026-12-19): hi = taxiways that matter here (bold + named, the rest faint and unnamed); gf = ramps and taxiways faint; nolab = no taxiway names
   const LIT = !!(opt && opt.lit), HI = opt && opt.hi instanceof Set && opt.hi.size ? opt.hi : null, GF = !!(opt && opt.gf), NOLAB = !!(opt && opt.nolab), gop = GF ? ' opacity=".45"' : "";
   const rw = A.r.map((r, i) => ({ r, a: an[i], e: (r[14] || []).filter(e => e[1] != null && e[2] != null) })).filter(x => x.e.length === 2);
@@ -2035,7 +2035,7 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
   if (MORE && ground.length) { // taxiway names printed on the FAA diagram where OpenStreetMap has none (connectors A2, B3...)
     const gw = (GEOW[lidOfA(A)] || []).map(([n, la, lo]) => [n, T(G({ lat: la, lon: lo }))]).filter(([n, q]) => q[0] > 6 && q[0] < W - 6 && q[1] > 6 && q[1] < H - 6);
     gw.sort((a, b) => b[0].length - a[0].length);
-    for (const [n, q] of gw) { if (!/\d/.test(n) && lblAt.some(l => l[0] === n)) continue; if (lblAt.some(l => l[0] === n && Math.hypot(l[1] - q[0], l[2] - q[1]) < 36)) continue;
+    for (const [n, q] of gw) { if (NOLAB || (HI && !HI.has(n) && !FULL) || (!/\d/.test(n) && lblAt.some(l => l[0] === n))) continue; if (lblAt.some(l => l[0] === n && Math.hypot(l[1] - q[0], l[2] - q[1]) < 36)) continue;
       const w = 6 + n.length * 5.6;
       for (const [dx, dy] of [[0, 0], [0, -9], [0, 9], [-12, 0], [12, 0], [-12, -9], [12, -9], [-12, 9], [12, 9], [0, -16], [0, 16]]) { const x = q[0] + dx, y = q[1] + dy, bx = [x - w / 2, y - 7, x + w / 2, y + 7];
         if (bx[0] < 2 || bx[2] > W - 2 || bx[1] < 2 || bx[3] > H - 2 || hit(bx)) continue;
@@ -4696,7 +4696,7 @@ function ntmDiagram(N, A, o = {}) {
       const pt = h.length && h.every(z => new RegExp(`\\b${e.tags.ref}\\s+BTN\\b|\\bBTN\\b`).test(z.t));
       svg += `<path d="${pth(e.geometry)}" fill="none" stroke="${h.length ? (pt ? "#d9822b" : "#c0392b") : "#c6ced6"}" stroke-width="${h.length ? 4 : e.tags.aeroway === "taxiway" ? 3 : 1.6}" stroke-linecap="round"${h.length ? ` stroke-dasharray="6 4" data-dk="${esc(h.map(z => z.n.key).join(" "))}" data-gs="tw"` : ""}/>`; });
     const seen = {}; osm.filter(e => e.tags.aeroway === "taxiway" && e.tags.ref && e.tags.ref.length <= 3).forEach(e => { if ((seen[e.tags.ref] = (seen[e.tags.ref] || 0) + 1) > 2) return; const q = e.geometry[Math.floor(e.geometry.length / 2)], x = X(q.lon), y = Y(q.lat); if (x < 4 || y < 4 || x > W - 4 || y > H - 4) return;
-      svg += `<text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" font-size="9.5" font-weight="800" text-anchor="middle" fill="${twHit(e.tags.ref).length ? "#c0392b" : "#6b7785"}" paint-order="stroke" stroke="#f6f8fa" stroke-width="3">${esc(e.tags.ref)}</text>`; }); }
+      const hz = twHit(e.tags.ref).length > 0, wd = e.tags.ref.length * 5.6 + 6; svg += `<g><rect x="${(x - wd / 2).toFixed(1)}" y="${(y - 6.5).toFixed(1)}" width="${wd.toFixed(1)}" height="13" rx="3" fill="${hz ? "rgba(192,57,43,.85)" : "rgba(255,255,255,.62)"}" stroke="${hz ? "#fff" : "rgba(34,59,85,.35)"}" stroke-width=".8"/><text x="${x.toFixed(1)}" y="${(y + 3.6).toFixed(1)}" font-size="9.5" font-weight="800" text-anchor="middle" fill="${hz ? "#fff" : "#1d2733"}">${esc(e.tags.ref)}</text></g>`; }); }
   const rwN = id => N.filter(n => n.c === "rw" || n.c === "lt" || n.c === "nv").filter(n => { const t = n.raw.toUpperCase(); return id.split("/").some(e => new RegExp(`\\bRWY ${e}\\b|\\b${e}(\\/|\\b)`).test(t)); });
   // V1 (Steven 2026-12-12): closed-except-taxi runways amber TAXI ONLY; PAPI/VASI drawn on its side (4 lights, red slash), REIL as flashes, other light outages as a tag past the end.
   // Only NOTAMs in force at your trip time (within an hour) get these marks. Tap a mark for its NOTAM.
@@ -6580,7 +6580,7 @@ function hspSvg(A, H, o) {
   // taxiway letters: one per name, spread out
   if (OS.length && o.lab) { const done = []; TW.forEach(e => { const ref = twRef(e); if (!ref || ref.length > 4 || !twOn(e)) return; const g = e.geometry, m = g[Math.floor(g.length / 2)], q = pj(P(m.lat, m.lon));
       if (q[0] < 8 || q[1] < 8 || q[0] > o.W - 8 || q[1] > o.H - 8) return; if (done.some(d => (d[0] === ref && Math.hypot(d[1] - q[0], d[2] - q[1]) < 140) || Math.hypot(d[1] - q[0], d[2] - q[1]) < 22)) return; done.push([ref, q[0], q[1]]);
-      const wd = ref.length * 7.2 + 8; s += `<g><rect x="${f(q[0] - wd / 2)}" y="${f(q[1] - 8)}" width="${f(wd)}" height="16" rx="3" fill="#1d2733"/><text x="${f(q[0])}" y="${f(q[1] + 4)}" font-size="11" font-weight="800" fill="#f5c84c" text-anchor="middle">${esc(ref)}</text></g>`; }); }
+      const wd = ref.length * 5.6 + 6, nv = HTW.size > 0; s += `<g><rect x="${f(q[0] - wd / 2)}" y="${f(q[1] - 6.5)}" width="${f(wd)}" height="13" rx="3" fill="${nv ? "rgba(34,59,85,.82)" : "rgba(255,255,255,.62)"}" stroke="${nv ? "#fff" : "rgba(34,59,85,.35)"}" stroke-width=".8"/><text x="${f(q[0])}" y="${f(q[1] + 3.6)}" font-size="9.5" font-weight="800" fill="${nv ? "#fff" : "#1d2733"}" text-anchor="middle">${esc(ref)}</text></g>`; }); }
   s += R.map(r => r.p.map((q, i) => { const a = pj(q), b = pj(r.p[1 - i]), L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, d = o.fs * 1.25;
     return `<text x="${f(a[0] + (a[0] - b[0]) / L * d)}" y="${f(a[1] + (a[1] - b[1]) / L * d + o.fs * .35)}" font-size="${o.fs}" fill="#14324f" font-weight="700" text-anchor="middle" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">${esc(r.ends[i])}</text>`; }).join("")).join("");
   { const lid = lidOfA(A), t = rcTime(lid); s += R.map(r => { const rr = (A.r || []).find(q => q[0] === r.id); if (!rr || !r.ends.some(e => HRW.has(rwN1(e)))) return ""; const S = rcRw(lid, r.id, t); if (S.st === "o") return ""; const a = pj(r.p[0]), b = pj(r.p[1]);
