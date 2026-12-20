@@ -5540,11 +5540,13 @@ const WXL = [["met", loadMet], ["hsp", loadHsp], ["rcc", loadRcc], ["tpt", loadP
 let CNTN = null;
 const cntName = cc => { try { if (!CNTN) CNTN = new Intl.DisplayNames(["en"], { type: "region" }); return CNTN.of(cc) || cc; } catch (e) { return cc; } };
 const afWords = s => " " + String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim() + " ";
+// Renamed airports: the old code still finds the new one (Palm Beach PBI/KPBI is now DJT/KDJT; FAA data has no PBI any more)
+const OLD_ID = { PBI: "DJT", KPBI: "DJT" }, OLD_BY = Object.entries(OLD_ID).reduce((o, [k, v]) => ((o[v] = o[v] || []).push(k), o), {});
 function aptFind(q, max, usOnly) { q = String(q || "").trim().toUpperCase(); const tk = q.split(/[^A-Z0-9]+/).filter(Boolean); if (!tk.length) return [];
   const one = tk.length === 1 ? tk[0] : null, hits = [], seen = new Set();
   const txt = hay => tk.every(t => hay.includes(" " + t)), big = (lr, iata, intl, twr) => (lr || 0) / 1000 + (iata ? 3 : 0) + (intl ? 3 : 0) + (twr ? 2 : 0);
   const push = (id, n, w, r, z) => { if (seen.has(id)) return; seen.add(id); hits.push({ id, n, w, r, z }); };
-  for (const [l, a] of Object.entries(D.apts)) { const id = a.i || l, codes = [a.i, l].filter(Boolean);
+  for (const [l, a] of Object.entries(D.apts)) { const id = a.i || l, codes = [a.i, l, ...(OLD_BY[l] || [])].filter(Boolean);
     let r = -1; if (one && codes.includes(one)) r = 0; else if (one && one.length >= 3 && codes.some(c => c.startsWith(one))) r = 2;
     const hay = afWords(`${a.n} ${a.c} ${a.s}`); if (r < 0 && txt(hay)) r = 3; if (r < 0) continue;
     const lr = Math.max(0, ...(a.r || []).map(x => +x[1] || 0)); push(id, a.n, `${a.c}, ${a.s}`, r, big(lr, false, /\bINTL\b|INTERNATIONAL/.test(a.n), a.tw === "ATCT") + (a.i ? 1 : 0)); }
@@ -7120,7 +7122,7 @@ function tileToast(k) { let t = document.getElementById("tltoast"); if (!t) { t 
   t.innerHTML = `<span><b>${esc((CHK[k] || [k])[0])}</b> hidden. Bring it back in ⚙ Customize.</span><button type="button">Undo</button>`; t.hidden = false; clearTimeout(t._t);
   t.querySelector("button").onclick = () => { tilesOff.delete(k); cfgSave(); cfgApply(); t.hidden = true; try { updateAnswers(); } catch (e) {} };
   t._t = setTimeout(() => { t.hidden = true; }, 8000); } clBot.addEventListener("click", closeBack);
-const lidOf = q => { q = (q || "").trim().toUpperCase(); return idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null); };
+const lidOf = q => { q = (q || "").trim().toUpperCase(); return idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null) || (OLD_ID[q] ? idx[OLD_ID[q]] || null : null); };
 function setAns(k, a) { const el = document.getElementById("ans-" + k), ld = !!(a && a.t === "…" && !a.h);
   if (el) el.innerHTML = ld ? ldLine(k) : a ? (a.h || `<span class="chip ${a.c || "n"}">${a.t}</span>`) : "";
   const b = document.querySelector(`[data-check="${k}"]`), d = (b && b.querySelector(".dot"));
