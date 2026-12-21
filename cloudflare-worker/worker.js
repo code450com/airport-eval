@@ -357,7 +357,7 @@ async function pushRoute(path, request, env) {
     const sent = old && old.sent || {}, wl = cleanWl(j.wl), keepL = wl ? new Set(wl.L.map(a => a.l)) : new Set(), wls = {};
     Object.entries(old && old.wls || {}).forEach(([l, v]) => { if (keepL.has(l)) wls[l] = v; });
     const same = old && old.wl && wl && JSON.stringify(old.wl.s) === JSON.stringify(wl.s) && wl.L.every(a => old.wls && old.wls[a.l]);
-    const ack = wlxAckMerge(old && old.ack, cleanAck(j.wl && j.wl.ack));
+    wlxAckFix(old); const ack = wlxAckMerge(old && old.ack, cleanAck(j.wl && j.wl.ack));
     // Watch List replies follow the person (2026-12-19): a device signed in to Sync my devices sends its device key; the cron then merges the
     // replies saved from every signed-in device (s_items "ack") before each Watch List check, newest reply wins
     let uid; if (typeof j.sk === "string" && env.DISPATCH) { try { await sInit(env); const me = await sMe(env, j.sk); if (me) uid = me.uid; } catch (e) { uid = old && old.uid; } }
@@ -532,6 +532,8 @@ const cleanAck = A => { const out = {}; if (!A || typeof A !== "object") return 
   Object.keys(A).slice(0, 30).forEach(l => { const M = A[l]; if (!M || typeof M !== "object") return; const o = {};
     Object.keys(M).slice(0, 10).forEach(k => { const x = M[k]; if (!x || !isFinite(+x.at)) return; const r = String(x.r || ""); o[String(k).slice(0, 60)] = { r: WLX_RP[r] ? r : "", at: +x.at }; });
     if (Object.keys(o).length) out[String(l).slice(0, 24)] = o; }); return out; };
+// one-time repair (2026-12-21): drop "ended" marks the old rule wrote too early (a parked stop judged on its own hours), so replies still saved on the page take effect again
+const wlxAckFix = S => { if (!S || S.ackv) return; if (S.ack) Object.keys(S.ack).forEach(l => { Object.keys(S.ack[l] || {}).forEach(k => { if (!S.ack[l][k].r) delete S.ack[l][k]; }); if (!Object.keys(S.ack[l] || {}).length) delete S.ack[l]; }); S.ackv = 2; };
 function wlxAckMerge(old, nu) { const out = {}; old = old || {};
   new Set([...Object.keys(old), ...Object.keys(nu)]).forEach(l => { const a = old[l] || {}, b = nu[l] || {}, M = {};
     new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => { const x = a[k], y = b[k]; M[k] = !y ? x : !x || y.at > x.at ? y : x; });
@@ -678,16 +680,24 @@ async function wlxCheck(env, S, budget) { // returns alerts to send; updates S.w
   const r = await fetch(u, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)" } }); if (!r.ok) throw new Error("Open-Meteo " + r.status);
   let J = await r.json(); if (!Array.isArray(J)) J = [J]; const now = Date.now(), t0 = Math.floor(now / 36e5) * 36e5;
   const ALs = await Promise.all(L.map(a => !W.s.alerts || !a.us ? null : fetch(`https://api.weather.gov/alerts/active?point=${a.lat.toFixed(4)},${a.lon.toFixed(4)}`, { headers: { "User-Agent": "Code450-AirportEval/1.0 (aviation awareness tool)", Accept: "application/geo+json" } }).then(x => x.ok ? x.json() : null).catch(() => null)));
-  S.wls = S.wls || {}; const TRO = await wlxTrop(), STO = await wlxStorm(), GPO = W.s.gps ? await wlxGps(env) : null, HZO = W.s.ash || W.s.smk ? await wlxHz() : null, FUO = W.s.fuel ? await wlxFuel(env, L) : null, FLO = W.s.flow ? await wlxFlow() : null;
+  S.wls = S.wls || {}; const has = {};
+  // one-time repair (2026-12-21): drop "ended" marks the old rule wrote too early, so the replies still saved on the page take effect again
+  wlxAckFix(S);
+  const TRO = await wlxTrop(), STO = await wlxStorm(), GPO = W.s.gps ? await wlxGps(env) : null, HZO = W.s.ash || W.s.smk ? await wlxHz() : null, FUO = W.s.fuel ? await wlxFuel(env, L) : null, FLO = W.s.flow ? await wlxFlow() : null;
   const BRD = W.s.brd ? await Promise.all(L.map(a => a.us && !a.a ? wlxBirds(env, a.l.split("@")[0]) : null)) : [];
   L.forEach((a, i) => { const j = J[i]; if (!j || !j.hourly) return; const Hh = j.hourly, off = j.utc_offset_seconds || 0, H = [];
     // a parked stop (T2): only the hours the airplane is there; otherwise the next 72 h
-    const w0 = Math.max(t0, a.a ? Math.floor(a.a / 36e5) * 36e5 : 0), w1 = Math.min(t0 + 72 * 36e5, a.b || 9e15);
-    Hh.time.forEach((ts, k) => { const t = ts * 1000; if (t < w0 || t >= w1) return; H.push({ t, T: Hh.temperature_2m[k], Td: Hh.dew_point_2m[k], cc: Hh.cloud_cover[k], w: Hh.wind_speed_10m[k], g: Hh.wind_gusts_10m[k], wc: Hh.weather_code[k], sn: Hh.snowfall[k] || 0 }); });
-    if (!H.length) return; if (TRO) H.forEach(h => { const k = wlxTrK(TRO, h.t, a.lat, a.lon); if (k) { h.trk = k.k; h.trn = k.n; } }); if (STO) H.forEach(h => { const k = wlxStK(STO, h.t, a.lat, a.lon); if (k) h.svr = k; }); if (GPO) H.forEach(h => { const k = wlxGpK(GPO, h.t, a.lat, a.lon); if (k) h.gp = k; }); if (HZO) H.forEach(h => { if (W.s.ash && h.t < now + 24 * 36e5) { const k = wlxAsK(HZO, h.t, a.lat, a.lon); if (k) h.ash = k; } if (W.s.smk) { const k = wlxSmK(HZO, h.t, a.lat, a.lon); if (k) h.smk = k; } });
-    if (FUO) H.forEach(h => { const k = wlxFuK(FUO, a.id, h.t); if (k) h.fu = k; });
-    if (FLO) { const o = FLO[String(a.id || "").toUpperCase().replace(/^K(?=[A-Z0-9]{3}$)/, "")]; if (o) H.forEach(h => { if (h.t + 36e5 > o.t0 && h.t < o.t1) h.fl = o.why; }); }
-    const A = wlxJudge(H, W.s), end = t0 + 72 * 36e5; if (BRD[i]) A.bd = { t: "BIRDS", why: "NOTAM " + BRD[i], at: now };
+    const w0 = Math.max(t0, a.a ? Math.floor(a.a / 36e5) * 36e5 : 0), w1 = Math.min(t0 + 72 * 36e5, a.b || 9e15), Hall = [];
+    Hh.time.forEach((ts, k) => { const t = ts * 1000; if (t < t0 || t >= t0 + 72 * 36e5) return; Hall.push({ t, T: Hh.temperature_2m[k], Td: Hh.dew_point_2m[k], cc: Hh.cloud_cover[k], w: Hh.wind_speed_10m[k], g: Hh.wind_gusts_10m[k], wc: Hh.weather_code[k], sn: Hh.snowfall[k] || 0 }); });
+    if (!Hall.length) return; if (TRO) Hall.forEach(h => { const k = wlxTrK(TRO, h.t, a.lat, a.lon); if (k) { h.trk = k.k; h.trn = k.n; } }); if (STO) Hall.forEach(h => { const k = wlxStK(STO, h.t, a.lat, a.lon); if (k) h.svr = k; }); if (GPO) Hall.forEach(h => { const k = wlxGpK(GPO, h.t, a.lat, a.lon); if (k) h.gp = k; }); if (HZO) Hall.forEach(h => { if (W.s.ash && h.t < now + 24 * 36e5) { const k = wlxAsK(HZO, h.t, a.lat, a.lon); if (k) h.ash = k; } if (W.s.smk) { const k = wlxSmK(HZO, h.t, a.lat, a.lon); if (k) h.smk = k; } });
+    if (FUO) Hall.forEach(h => { const k = wlxFuK(FUO, a.id, h.t); if (k) h.fu = k; });
+    if (FLO) { const o = FLO[String(a.id || "").toUpperCase().replace(/^K(?=[A-Z0-9]{3}$)/, "")]; if (o) Hall.forEach(h => { if (h.t + 36e5 > o.t0 && h.t < o.t1) h.fl = o.why; }); }
+    // replies are per airport and end when the trigger is gone from the airport's next 72 h, the same rule the page uses (2026-12-21). Judging only a
+    // parked stop's hours here ended a "Hangared" reply made while the stop's window was still quiet, so the alert fired once the window caught up.
+    const lid0 = a.l.split("@")[0], P = has[lid0] = has[lid0] || new Set();
+    Hall.forEach(h => { if (h.t >= w0 && h.t < w1) H.push(h); }); Object.keys(a.a || a.b ? wlxJudge(Hall.map(h => ({ ...h })), W.s) : {}).forEach(k => P.add(k));
+    ((ALs[i] && ALs[i].features) || []).forEach(f => { const p = f.properties; if (p && p.event) P.add("al:" + p.event); }); if (BRD[i]) P.add("bd");
+    if (!H.length) return; const A = wlxJudge(H, W.s), end = t0 + 72 * 36e5; Object.keys(A).forEach(k => P.add(k)); if (BRD[i]) A.bd = { t: "BIRDS", why: "NOTAM " + BRD[i], at: now };
     ((ALs[i] && ALs[i].features) || []).map(f => f.properties).filter(p => p && p.event && !/test/i.test(p.status || "") && new Date(p.onset || p.effective || now).getTime() < Math.min(end, a.b || 9e15) && new Date(p.ends || p.expires || now + 864e5).getTime() > Math.max(now, a.a || 0))
       .forEach(p => { A["al:" + p.event] = { t: p.event.toUpperCase(), why: "NWS alert", at: Math.max(now, new Date(p.onset || p.effective || now).getTime()) }; });
     const seen = S.wls[a.l] || {}, nu = [], lid = a.l.split("@")[0], AK = (S.ack = S.ack || {})[lid] || {}, quiet = new Set(), worse = [], still = [];
@@ -696,14 +706,19 @@ async function wlxCheck(env, S, budget) { // returns alerts to send; updates S.w
       if (!x.b) { x.b = v; x.u = x.at + R[2] * 36e5; }
       if (now >= x.u) { still.push(k); AK[k] = { r: "", at: now }; } else if (R[1] && wlxWorse(v, x.b)) { worse.push(k); AK[k] = { r: "", at: now }; } else quiet.add(k); });
     Object.keys(A).forEach(k => { if ((!seen[k] || seen[k].gone) && !quiet.has(k) && !worse.includes(k) && !still.includes(k)) nu.push(k); seen[k] = { at: now, miss: 0 }; });
-    Object.keys(seen).forEach(k => { if (A[k]) return; seen[k].miss = (seen[k].miss || 0) + 1; if (seen[k].miss >= 2) { seen[k].gone = 1; if (AK[k] && AK[k].r) AK[k] = { r: "", at: now }; } if (seen[k].miss > 48) delete seen[k]; });
-    Object.keys(AK).forEach(k => { if (!AK[k].r && AK[k].at < now - 3 * 864e5) delete AK[k]; }); if (Object.keys(AK).length) S.ack[lid] = AK; else delete S.ack[lid];
+    Object.keys(seen).forEach(k => { if (A[k]) return; seen[k].miss = (seen[k].miss || 0) + 1; if (seen[k].miss >= 2) seen[k].gone = 1; if (seen[k].miss > 48) delete seen[k]; });
+    if (Object.keys(AK).length) S.ack[lid] = AK;
     S.wls[a.l] = seen;
     const ks = [...nu, ...worse, ...still]; if (!ks.length) return;
     const tt = k => A[k].t + (worse.includes(k) ? " WORSE" : still.includes(k) ? " STILL ON" : "");
     const btn = ks.length === 1 && WLX_BTN[ks[0]] ? WLX_BTN[ks[0]] : ks.length === 1 ? ["mon", "hgd"] : ["hgd", "mon"];
     out.push({ title: `${a.id}${a.a ? " (parked)" : ""} · ${ks.map(tt).join(", ")}`, body: ks.map(k => { const v = A[k]; return `${tt(k)}: ${v.why}${v.at > now + 36e5 ? ", from " + wlxWhen(v.at, off) : ", now"}`; }).join(". ") + ". Tap to reply or see My Trips.", tag: "wl-" + a.l, url: a.url,
       acts: btn.map(r => ({ action: r, title: WLX_RP[r][0] })), ack: { l: lid, ks } }); });
+  // a reply ends ("cleared") once its trigger has been missing from the airport's next 72 h on 2 checks in a row (S.ackg counts the misses)
+  S.ackg = S.ackg || {}; Object.keys(has).forEach(lid => { const AK = S.ack[lid], G = S.ackg[lid] = S.ackg[lid] || {}; if (!AK) { delete S.ackg[lid]; return; }
+    Object.keys(AK).forEach(k => { if (!AK[k].r) { delete G[k]; if (AK[k].at < now - 3 * 864e5) delete AK[k]; return; } if (has[lid].has(k)) { delete G[k]; return; }
+      G[k] = (G[k] || 0) + 1; if (G[k] >= 2) { AK[k] = { r: "", at: now }; delete G[k]; } });
+    if (!Object.keys(AK).length) delete S.ack[lid]; if (!Object.keys(G).length) delete S.ackg[lid]; });
   return out; }
 
 // ===== Dispatch (2026-12-12): operator roster, invite links, dispatched trips, crew accept/decline =====

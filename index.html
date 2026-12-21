@@ -18291,11 +18291,15 @@ function ntKind(tag) { if (/^wl-/.test(tag)) return { k: "Weather", f: "w", c: "
   if (/^ta-/.test(tag)) return { k: "Border", f: "t", c: "#d98a00", hrs: 72 }; if (/^eapis-/.test(tag)) return { k: "Border", f: "t", c: "#1f6fb5", need: 1 }; if (/^fr-/.test(tag)) return { k: "Flight risk", f: "d", c: "#c0392b", need: 1 };
   if (/^d-/.test(tag)) return { k: "Dispatch", f: "d", c: "#c0392b", need: 1 }; return { k: "Briefing", f: "t", c: "#1f6fb5" }; }
 const ntClr = g => /(\bclear\b|clear$|cancelled|removed)/i.test(g.last.title);
+// an alert whose every trigger already has a reply still in force (e.g. "Hangared" before the alert came) doesn't need you again (2026-12-21)
+const NT_TRG = { "HANGAR": "hg", "PURGE WATER": "pu", "FROST": "fr", "DEICE": "de", "SNOW": "sn", "GPS": "gp", "ASH": "as", "SMOKE": "sm", "FUEL": "fu", "FLOW": "fl", "BIRDS": "bd" };
+function ntQuietBy(title, M) { const t = String(title || "").replace(/^[^·]*·\s*/, ""), ks = t.split(/,\s*/).map(x => NT_TRG[x.replace(/\s+(WORSE|STILL ON)$/, "").trim()]);
+  if (!ks.length || ks.some(k => !k) || /WORSE|STILL ON/.test(t)) return null; const L = ks.map(k => M[k]); return L.every(x => x && x.r && (!x.u || x.u > Date.now())) ? L.sort((a, b) => b.at - a.at)[0] : null; }
 // groups: one per tag, newest first
 function ntGroups() { const D = ntDoneAll(), W = wlAckAll(), M = {}; ntLogAll().forEach(x => { (M[x.tag] = M[x.tag] || []).push(x); });
   return Object.keys(M).map(tag => { const L = M[tag], last = L[L.length - 1], K = ntKind(tag), g = { tag, L, last, first: L[0], n: L.length, K }; let st = ["Info", "ok"], need = 0;
     if (ntClr(g) && !/^wl-/.test(tag)) st = [/cancel|remov/i.test(last.title) ? "Closed" : "Cleared", "ok"];
-    else if (K.need) { if (D[tag] >= last.t) st = ["Done", "ok"]; else { const lid = tag.replace(/^wl-/, "").replace(/@.*$/, "").toUpperCase(), M2 = /^wl-/.test(tag) ? (W[lid] || {}) : {}, r = Object.keys(M2).map(k => M2[k]).filter(x => x && x.r && x.at >= last.t - 3e5).sort((a, b) => b.at - a.at)[0];
+    else if (K.need) { if (D[tag] >= last.t) st = ["Done", "ok"]; else { const lid = tag.replace(/^wl-/, "").replace(/@.*$/, "").toUpperCase(), M2 = /^wl-/.test(tag) ? (W[lid] || {}) : {}, r = Object.keys(M2).map(k => M2[k]).filter(x => x && x.r && x.at >= last.t - 3e5).sort((a, b) => b.at - a.at)[0] || ntQuietBy(last.title, M2);
       if (r) { st = ["You replied: " + ((WL_RP[r.r] || [r.r])[0]), "rep"]; g.reply = r; } else { st = ["Needs you", "need"]; need = 1; } } }
     else if (K.hrs) st = Date.now() - last.t < K.hrs * 36e5 ? ["Still active", "act"] : ["Earlier", "ok"];
     g.st = st; g.need = need; g.act = st[1] === "act"; return g; }).sort((a, b) => b.last.t - a.last.t); }
