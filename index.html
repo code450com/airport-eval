@@ -14382,12 +14382,17 @@ async function anBuild(A, lid, opt) {
   AN_SECS.forEach(([s]) => T[s].forEach(d => { if (s === "wx" || own[s].includes(d.k) || /^(tim|trf|rad|fal|tal)$/.test(d.k) || !d.t || /^…$|^Tap for/.test(d.t)) return;
     if (/^[ar]$/.test(d.c)) S[s].push({ lv: d.c, tag: d.n, txt: dot(d.t), act: "", k: d.k });
     else if (s === "now" || /^(sr|ss|txc)$/.test(d.k)) S[s].push({ lv: d.c === "g" ? "g" : "i", tag: d.n, txt: dot(d.t), act: "", k: d.k }); }));
+  // Current conditions with no tiles to read (report for an airport other than the one on screen, or tiles off): read METAR and TAF directly (2026-12-21, KBED was empty)
+  if (!T.now.length) { const nm = k => (CHK[k] || NEWT[k] || [k])[0];
+    try { const m = await trTO(metGet(A), 8000), o = m && m.now; if (o && o.raw) { const c = catOf(o.g), mins = Math.round((Date.now() - o.at) / 6e4);
+      S.now.push({ lv: c >= 3 ? "r" : c === 2 ? "a" : c === 1 ? "i" : "g", tag: "Weather now", txt: `${VCN[c]}${m.st && m.st !== icaoOfA(A) ? ` at ${m.st}, ${Math.round(m.dist)} NM away` : ""}, ${mins < 120 ? mins + " min old" : Math.round(mins / 60) + " h old"}: ${o.raw}`, act: c >= 2 ? "Check the approach minimums against it." : "", k: "met" }); T.now.push({ k: "met", n: nm("met") }); } } catch (e) {}
+    try { const t = await trTO(tafGet(A), 8000); if (t && t.txt) { S.now.push({ lv: "i", tag: "TAF", txt: `${t.near ? `None here; nearest from ${t.near.id}, ${Math.round(t.near.d)} NM away. ` : ""}${t.txt}`, act: "", k: "taf" }); T.now.push({ k: "taf", n: nm("taf") }); } } catch (e) {} }
   // W1 (2026-12-16): one Wildlife line in Airport operations (FAA strike counts, bird remarks, bird NOTAMs)
   try { const N = A.world ? null : await trTO(ntmGet(A), 6000), wi = await wfItem(A, lid, N); if (wi) S.op.push(wi); } catch (e) {}
   let W = null; try { W = await wxaGet(A); } catch (e) {}
   if (W) { W.DD.filter(d => /^[ra]$/.test(d.lv)).forEach(d => S.wx.push({ lv: d.lv, tag: `${wxaDay(d)}: ${d.B[0].tag.toLowerCase()}`, txt: d.B.filter(b => /^[ra]$/.test(b.lv)).map(b => b.txt).join(" "), act: (d.B.find(b => b.act) || {}).act || "" })); const bb = wxaBig(W); if (bb.best) S.wx.push({ lv: "g", tag: "Best window", txt: bb.best.a === bb.best.b ? wxaDay(bb.best.a) + "." : `${wxaDay(bb.best.a)} through ${wxaDay(bb.best.b)}.`, act: "" }); }
   const lvOf = L => L.some(i => i.lv === "r") ? "r" : L.some(i => i.lv === "a") ? "a" : L.length ? "g" : "n";
-  const R = { A, lid, S, T, W, made: Date.now(), V: {} };
+  const R = { A, lid, S, T, W, made: Date.now(), V: {}, dom: !(opt && opt.dom === false) };
   try { R.B = await brGet(A, lid); } catch (e) { R.B = null; }
   AN_SECS.forEach(([s]) => { S[s].sort((a, b) => "raig".indexOf(a.lv) - "raig".indexOf(b.lv)); R.V[s] = lvOf(S[s]); });
   return R; }
@@ -14428,7 +14433,7 @@ async function anOpen(lid0, tab0) {
   const cur = lidOf(apt.value.trim().toUpperCase()), lid = typeof lid0 === "string" ? lid0 : cur, A = lid && D.apts[lid]; if (!A) { const n = document.getElementById("aptnote"); if (n) n.textContent = "Type a U.S. airport first, then open the analysis."; return; }
   anEnsure(); const o = document.getElementById("anx"); document.body.classList.remove("anxtrip"); o.querySelector(".anxh b").textContent = "AIRPORT ANALYSIS"; o.classList.remove("anxw");
   o.hidden = false; document.body.classList.add("anxon"); AN.tab = tab0 || "sum";
-  if (AN.lid !== lid || !AN.R || Date.now() - AN.R.made > 10 * 6e4) { AN.R = null; AN.lid = lid; anDraw(); try { AN.R = lid === cur ? await anBuild(A, lid) : await anVerdictR(lid); } catch (e) { AN.R = null; document.getElementById("anxb").innerHTML = SB("n", "ANALYSIS DIDN'T LOAD", "Try again in a moment."); return; } }
+  if (AN.lid !== lid || !AN.R || Date.now() - AN.R.made > 10 * 6e4 || (lid === cur && !AN.R.dom)) { /* built while another airport was on screen: rebuild from this airport's tiles */ AN.R = null; AN.lid = lid; anDraw(); try { AN.R = lid === cur ? await anBuild(A, lid) : await anVerdictR(lid); } catch (e) { AN.R = null; document.getElementById("anxb").innerHTML = SB("n", "ANALYSIS DIDN'T LOAD", "Try again in a moment."); return; } }
   anDraw(); }
 const ANR = {};
 function anVerdictR(lid) { const c = ANR[lid], cur = lidOf(apt.value.trim().toUpperCase()); if (c && Date.now() - c.t < 10 * 6e4) return c.p;
