@@ -6174,7 +6174,7 @@ function fbShort(n, A) { const lid = String(lidOfA(A) || ""), ic = String(icaoOf
   if (!t) t = String(n).trim(); return t.length > 22 ? t.slice(0, 21).trim() + "…" : t; }
 // FBO layer: a dot at each FBO and a see-through name tag beside it (Steven picked style A, 2026-12-20). Tags go where they cover no runway and no other tag, with a thin line if
 // they had to move; one that finds no room is left to the list below. The picked FBO gets a solid tag with its full name.
-function fbSvg(pj, F, sel, small, cx) { const A = mState && mState.A, fs = small ? 15 : 12.5, cw = fs * .56, h = fs + 6, P = F.map(f => pj(f.ll)), RP = [];
+function fbSvg(pj, F, sel, small, cx, AA) { const A = AA || (mState && mState.A), fs = small ? 15 : 12.5, cw = fs * .56, h = fs + 6, P = F.map(f => pj(f.ll)), RP = [];
   if (A) (A.r || []).forEach(r => { const e = (r[14] || []).filter(q => q && q[1] != null && q[2] != null); if (e.length > 1) { const a = pj([e[0][1], e[0][2]]), b = pj([e[1][1], e[1][2]]), n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)); for (let i = 0; i <= n; i++) RP.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; [[a, -1], [b, 1]].forEach(([q, k]) => { const c = [q[0] + u[0] * k * 20, q[1] + u[1] * k * 20]; for (let dx = -14; dx <= 14; dx += 7) for (let dy = -10; dy <= 10; dy += 7) RP.push([c[0] + dx, c[1] + dy]); }); } });
   const bx = P.map(([x, y]) => [x - 7, y - 7, x + 7, y + 7]), hit = r => r[0] < 4 || r[2] > 556 || r[1] < 4 || RP.some(([x, y]) => x > r[0] - 4 && x < r[2] + 4 && y > r[1] - 4 && y < r[3] + 4) || (cx && cx.boxes && cx.boxes.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) || bx.some(q => r[0] < q[2] + 2 && r[2] > q[0] - 2 && r[1] < q[3] + 2 && r[3] > q[1] - 2);
@@ -6186,7 +6186,7 @@ function fbSvg(pj, F, sel, small, cx) { const A = mState && mState.A, fs = small
   const one = i => { const [x, y] = P[i], on = sel === i + 1, l = L[i], c = on ? "#0b4f9c" : "#1f6fd1";
     let g = ""; if (l) { const r = l.r, mv = l.d > 10; g += mv ? `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${Math.max(r[0], Math.min(r[2], x)).toFixed(1)}" y2="${((r[1] + r[3]) / 2).toFixed(1)}" stroke="${c}" stroke-opacity=".7" stroke-width="1.2"/>` : "";
       g += `<rect x="${r[0].toFixed(1)}" y="${r[1].toFixed(1)}" width="${(r[2] - r[0]).toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${on ? "#fff" : "rgba(255,255,255,.58)"}" stroke="${c}" stroke-opacity="${on ? 1 : .5}" stroke-width="${on ? 1.8 : 1.1}"/><text x="${((r[0] + r[2]) / 2).toFixed(1)}" y="${(r[3] - 5.5).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="${on ? 900 : 800}" fill="${on ? "#0b3f7e" : "#14304f"}" fill-opacity="${on ? 1 : .86}">${esc(T[i])}</text>`; }
-    return `<g data-fbp="${i + 1}" style="cursor:pointer">${g}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${on ? 7.5 : small ? 6.5 : 5.5}" fill="${c}" stroke="#fff" stroke-width="2"/></g>`; };
+    return `<g data-fbp="${i + 1}" style="cursor:pointer">${g}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="15" fill="transparent"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${on ? 7.5 : small ? 6.5 : 5.5}" fill="${c}" stroke="#fff" stroke-width="2"/></g>`; };
   return P.map((_, i) => i).filter(i => sel !== i + 1).map(one).join("") + (sel ? P.map((_, i) => i).filter(i => sel === i + 1).map(one).join("") : "");
 }
 function rwslSvg(pj, M) {
@@ -15430,18 +15430,19 @@ document.querySelectorAll(".tpob").forEach(o => o.insertAdjacentHTML("afterbegin
   place(); mq.addEventListener ? mq.addEventListener("change", place) : mq.addListener(place); }
 // Runway Picture (Steven picked 2026-12-13): the airport pop-over shows MSA, Sunrise/Sunset, then the real diagram with approach boxes and METAR wind,
 // best runway / crosswind / lowest minimums, and a card per runway end; Analysis, Snapshot and the alternate check become a slim button row under it
-function rpDiagram(A, lid) {
+function rpDiagram(A, lid, F) {
   const x = (typeof G5X !== "undefined" && G5X) ? X(lid) : {}, tr = x.tr || {}, ap = typeof G5M !== "undefined" && G5M && x.iap ? apEnds(lid, x.iap) : null;
   const an = A.r.map((r, i) => { const w = analyze(r), g = ["GRVD", "PFC"].includes(tr[r[0]]), parts = [];
     if (g && A.r.length <= 3) parts.push(tr[r[0]] === "PFC" ? "PFC" : "Grooved"); const l = (x.lt || []).find(z => z[0] === r[0]); if (l && l[1]) parts.push(l[1]);
     return { ...w, status: "nodata", classY: false, grv: g, lab: parts.join(" · "), dimT: fLW(r[1], r[2], 1).replace("×", "X"), twy: false, ends: mergeLit(r, ap ? ap.an[i].ends : null, x) }; });
   const osm = osmLoadLocal(lid) || (typeof mState !== "undefined" && mState && mState.lid === lid ? mState.osm : null);
   // Runway preset (B, 2026-12-19): length × width only; no grooved or lighting pills, no approach end boxes
-  let svg = ""; try { svg = diagram(A, an.map(a => ({ ...a, lab: "", grv: false, ends: null })), osm, 0, null, null, { gf: 1, nolab: 1 }); } catch (e) { svg = ""; }
+  let svg = ""; try { const FB = F && F.L && F.L.length ? F.L : null, fsel = FB ? FB.findIndex(f => f.n + "|" + f.ph === F.pk) + 1 : 0; // Steven 2026-12-20: FBO dots + approach minimums boxes on the pop-over picture
+    svg = diagram(A, an.map((a, i) => ({ ...a, lab: "", grv: false, ends: ap ? ap.an[i].ends : null })), osm, 0, FB ? (pj, cx) => fbSvg(pj, FB, fsel || null, true, cx, A) : null, null, { gf: 1, nolab: 1 }); } catch (e) { svg = ""; }
   return { x, svg: /<svg/.test(svg) ? svg.replace(/<svg /, '<svg aria-hidden="true" ').replace(/id="dclip"/g, 'id="dclipr"').replace(/url\(#dclip\)/g, "url(#dclipr)") : "", an, ap };
 }
 function rpHtml(A, lid, g, st, Z) { Z = Z || {};
-  const nm = n => /^\d([LRC])?$/.test(n) ? "0" + n : n, D0 = rpDiagram(A, lid), rad = Math.PI / 180, ends = [];
+  const nm = n => /^\d([LRC])?$/.test(n) ? "0" + n : n, D0 = rpDiagram(A, lid, Z.F), rad = Math.PI / 180, ends = [];
   (A.r || []).forEach((r, i) => { const e = (r[14] || []).filter(z => z[1] != null && z[2] != null); if (e.length !== 2) return;
     e.forEach((a, j) => { const b = e[1 - j], dl = (b[2] - a[2]) * rad, y = Math.sin(dl) * Math.cos(b[1] * rad), xx = Math.cos(a[1] * rad) * Math.sin(b[1] * rad) - Math.sin(a[1] * rad) * Math.cos(b[1] * rad) * Math.cos(dl);
       ends.push({ n: nm(a[0]), id: a[0], h: (Math.atan2(y, xx) / rad + 360) % 360, r, info: (D0.an[i] && D0.an[i].ends || {})[a[0]] }); }); });
@@ -15532,6 +15533,10 @@ function rwpNtm(A, Z) { if (A.world) return "";
     el.setAttribute("aria-label", `Sunrise ${el.querySelector('[data-s="r"]').textContent}, sunset ${el.querySelector('[data-s="s"]').textContent}, ${S.abbr}`); };
   const popRp = (A, lid, el) => { if (!el) return; let g, st = ""; const Z = { open: false, W: window.tripWin ? window.tripWin(lid) : null };
     const draw = () => { if (!el.isConnected) return; const h = rpHtml(A, lid, g, st, Z); el.hidden = !h; if (h) { el.innerHTML = h; } };
+    // FBO dots on the picture (Steven 2026-12-20): tap a dot to pick it, tap your picked one again to clear; the FBO row below follows
+    const fbLoad = () => { if (!window.fboList) return; window.fboList(lid).then(v => { Z.F = { L: v.L.filter(f => f.ll && f.src !== "mgr"), pk: window.fboPickOf ? window.fboPickOf(lid) : "" }; draw(); }).catch(() => {}); };
+    fbLoad(); const onPick = () => { if (!el.isConnected) { document.removeEventListener("fbopick", onPick); return; } if (Z.F) { Z.F.pk = window.fboPickOf(lid); draw(); } }; document.addEventListener("fbopick", onPick);
+    el.addEventListener("click", e => { const d = e.target.closest("[data-fbp]"); if (!d || !Z.F) return; e.preventDefault(); e.stopPropagation(); const f = Z.F.L[+d.dataset.fbp - 1]; if (!f) return; const k = f.n + "|" + f.ph; if (Z.F.pk === k) window.gpClear(A, lid); else window.fboPickSet(A, lid, k); }, true);
     el.addEventListener("click", e => { const b = e.target.closest(".rwpoth"); if (!b) return; e.preventDefault(); e.stopPropagation(); const f = el.querySelector(".rwpof"); if (!f) return;
       Z.open = !Z.open; b.setAttribute("aria-expanded", String(Z.open));
       const h0 = f.offsetHeight, h1 = Z.open ? f.firstElementChild.offsetHeight : 0; f.style.height = h0 + "px"; f.offsetHeight; f.style.height = h1 + "px";
@@ -15552,7 +15557,8 @@ function rwpNtm(A, Z) { if (A.world) return "";
       el.innerHTML = `<button type="button" class="apfr" aria-expanded="${Z.open}">${head()}</button><div class="apfl gpw"${Z.open ? "" : " hidden"}></div><div class="apms"></div>`; el.hidden = false;
       window.gpMount(el.querySelector(".apfl"), S, () => { const hb = el.querySelector(".apfr"), hv = document.createElement("span"); hv.innerHTML = head(); hb.querySelectorAll(".k,.v").forEach(x => x.remove()); hb.prepend(...hv.childNodes); Z.open = false; hb.setAttribute("aria-expanded", "false"); setTimeout(() => { const f = el.querySelector(".apfl"); if (f && el.isConnected) fold(f, false); }, 160); }, () => { const f = el.querySelector(".apfl"); if (f && !f.hidden) f.style.height = ""; }); };
     el.addEventListener("click", e => { const h = e.target.closest(".apfr"); if (!h) return; e.preventDefault(); e.stopPropagation(); Z.open = !Z.open; h.setAttribute("aria-expanded", String(Z.open)); const f = el.querySelector(".apfl"); if (f) fold(f, Z.open); });
-    window.gpLoad(lid, A, role).then(S => { Z.S = S; draw(); }).catch(() => { el.hidden = true; }); };
+    window.gpLoad(lid, A, role).then(S => { Z.S = S; draw(); }).catch(() => { el.hidden = true; });
+    const onP = () => { if (!el.isConnected) { document.removeEventListener("fbopick", onP); return; } if (Z.open) return; window.gpLoad(lid, A, role).then(S => { Z.S = S; draw(); }).catch(() => {}); }; document.addEventListener("fbopick", onP); };
   // P2 (sourced pilot brief, Steven 2026-12-16): one line, "Brief: N things to know", and a red line when your airplane is over a published limit
   const popBrW = (icao, el) => { if (!el || !window.brWorld) return; el.hidden = false; el.innerHTML = `<div class="apmr"><span class="tx"><small>Writing the brief…</small></span></div>`;
     window.brWorld(icao).then(B => { if (!el.isConnected) return; if (!B || !B.n) { el.innerHTML = ""; el.hidden = true; return; } const pr = B.secs.flatMap(s => s.L).filter(l => l.st === "prof"), n = B.kb.length, fr = (B.cnt.off || 0) > 0;
@@ -15598,7 +15604,7 @@ function rwpNtm(A, Z) { if (A.world) return "";
     menu.style.setProperty("--ax", (r.left + r.width / 2 - left) + "px"); menu.dataset.k = k;
     cur = x; x.classList.add("on"); x.setAttribute("aria-expanded", "true"); requestAnimationFrame(() => menu.classList.add("on")); };
   document.addEventListener("click", e => { const x = e.target.closest && e.target.closest("#tpw .apx"); if (x) { e.preventDefault(); e.stopPropagation(); const was = cur === x; close(); if (!was && !x.disabled) open(x); return; }
-    const r = e.target.closest && e.target.closest("#apm [data-apm]");
+    const r = e.target.closest && !e.target.closest("#apm [data-fbp]") && e.target.closest("#apm [data-apm]"); // FBO dots on the picture pick instead (popRp)
     if (r) { e.preventDefault(); e.stopPropagation(); const k = menu.dataset.k, l = document.querySelector(`#tpw .tpob[data-ob="${k}"]`).parentElement, id = r.dataset.apm; close();
       if (id === "dg") { const lid = lidOf(TR[k] || ""); if (lid) dgmPop(lid, window.tripDgList ? window.tripDgList() : null); return; }
       if (id === "brfw") { if (window.brOpenWorld) window.brOpenWorld((TR[k] || "").trim().toUpperCase()); return; }
@@ -17844,7 +17850,7 @@ async function fboList(lid) { const A = fboA(lid); if (!A) return { L: [], osm: 
   const FP = fboPosAll(); U.forEach(x => { const p = FP[fboPosKey(lid, x)]; if (p) { x.ll = p; x.llMine = 1; } });
   const st = fboStar()[lid]; U.forEach(x => { x.star = !!st && st === x.n + "|" + x.ph; }); U.sort((a, b) => b.star - a.star); return { L: U, osm }; }
 const FBO_SRC = { you: ["YOURS", "y"], osm: ["OSM", "o"], ovt: ["OVERTURE", "o"], faa: ["CHART SUPPLEMENT", ""], mgr: ["FAA", ""] };
-window.fboList = fboList; window.fboTelHref = fboTelHref; window.FBO_SRC = FBO_SRC;
+window.fboList = fboList; window.fboPickSet = (...a) => fboPickSet(...a); window.gpClear = (...a) => gpClear(...a); window.fboPickOf = lid => fboPickOf(lid); window.fboTelHref = fboTelHref; window.FBO_SRC = FBO_SRC;
 // Shared FBO pick (Steven 2026-12-20): ONE pick per airport, the same localStorage key Taxi route's "Start from" uses (pbFrom:<lid> = "fbo:name|phone"),
 // so picking in the trip-entry pop-over or in Taxi route changes both. The current saved trip keeps a copy (T.fbo = {dep|dest|alt: {l, v}}) so My Trips shows it,
 // Sync my devices carries it, and opening the trip again puts its picks back. Nothing set = your starred "usual" FBO, as before.
@@ -17862,7 +17868,7 @@ const gpPut = x => { if (!x || !x.l) return; try { if (x.v) localStorage.setItem
 const gpTxt = x => x.v ? String(x.v).split("|")[0] : x.g ? "Gate " + x.g : x.s ? x.n || "Spot on map" : "";
 function fboTripSync() { try { if (!window.tlKeyX) return; const k = tlKeyX(); if (!k) return; const A = tlAllX(), T = A[k]; if (!T) return; const f = fboPicksNow(); if (JSON.stringify(T.fbo || {}) === JSON.stringify(f)) return;
   if (Object.keys(f).length) T.fbo = f; else delete T.fbo; localStorage.setItem("tbrTL", JSON.stringify(A)); try { if (window.PUREADY) puSyncSoon(); } catch (e) {} } catch (e) {} }
-function gpAfter(A, lid) { fboTripSync(); try { if (A && D.apts[lid]) { pbCover(A, lid); if (document.getElementById("pbbbox")) pbbOpen(A, lid); } } catch (e) {} try { if (window.rlFboFill) window.rlFboFill(); } catch (e) {} }
+function gpAfter(A, lid) { fboTripSync(); try { document.dispatchEvent(new Event("fbopick")); } catch (e) {} try { if (A && D.apts[lid]) { pbCover(A, lid); if (document.getElementById("pbbbox")) pbbOpen(A, lid); } } catch (e) {} try { if (window.rlFboFill) window.rlFboFill(); } catch (e) {} }
 function fboPickSet(A, lid, v) { try { v ? localStorage.setItem("pbFrom:" + lid, "fbo:" + v) : localStorage.removeItem("pbFrom:" + lid); } catch (e) {} gpAfter(A, lid); }
 function gpClear(A, lid) { try { localStorage.setItem("pbFrom:" + lid, ""); const G = JSON.parse(localStorage.getItem("pbGate") || "{}") || {}; if (G[lid]) { delete G[lid]; localStorage.setItem("pbGate", JSON.stringify(G)); } localStorage.removeItem("pbSpot:" + lid); localStorage.removeItem("gpSpotN:" + lid); } catch (e) {} gpAfter(A, lid); }
 function gpSetGate(A, lid, g) { g = String(g || "").toUpperCase().trim().slice(0, 8); if (!g) return; try { if (typeof pbSetGate === "function") pbSetGate(lid, g); else gpPut({ l: lid, g }); localStorage.setItem("pbFrom:" + lid, ""); } catch (e) {} gpAfter(A, lid); }
