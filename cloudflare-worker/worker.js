@@ -1292,7 +1292,7 @@ async function eSum(env, J) {
   for (const [role, id, t] of P) { const ta = TAF[id], o = ta ? frTafAt(ta.rawTAF, ta.issueTime, t, role === "dest") : null;
     if (o) items.push(eWxItem(role, id, t, o, "TAF"));
     else if (MET[id] && t < now + 2 * 36e5) items.push(eWxItem(role, id, t, eObs(MET[id].rawOb), "METAR now"));
-    else items.push({ k: `${role}:${id}:wx`, lv: "n", ap: id, role, t, txt: ta ? `the TAF doesn't reach ${eZ(t)} yet` : MET[id] ? `no TAF; latest METAR ${MET[id].rawOb}` : "no TAF or METAR found" }); }
+    else items.push({ k: `${role}:${id}:wx`, lv: "n", ap: id, role, t, txt: ta ? `the TAF doesn't reach ${eZ(t)} yet` : MET[id] ? `no TAF; latest METAR: ${String(MET[id].rawOb).replace(/^(METAR|SPECI)\s+/, "")}` : "no TAF or METAR found" }); }
   // NOTAMs at the trip times (U.S. airports, from the helper's own NOTAM copy): runway closures, ILS / localizer / glideslope out
   const us = ids.filter(eUS);
   if (env.DB && us.length) { try { const q = us.flatMap(id => id.length === 4 && id[0] === "K" ? [id, id.slice(1)] : id.length === 3 ? [id, "K" + id] : [id]), iso = new Date(now).toISOString();
@@ -1313,14 +1313,25 @@ function eWorse(prev, cur) { const P = {}; ((prev && prev.items) || []).forEach(
   (cur.items || []).forEach(i => { const q = P[i.k], p = q && q.lv; if ((i.lv === "r" && p !== "r") || (i.lv === "a" && (p == null || p === "g" || p === "n"))) out.push(q && q.lv !== "n" && i.k.endsWith(":wx") ? { ...i, txt: `${i.txt} (was ${q.txt})` } : i); }); return out; }
 const E_ROLE = { dep: "Departure", dest: "Destination", alt: "Alternate" }, E_DOT = { r: "#c62828", a: "#e07b00", g: "#2e7d32", n: "#8a96a3" };
 function eRows(L) { return L.map(i => `<tr><td style="padding:6px 8px 6px 0;vertical-align:top;white-space:nowrap"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${E_DOT[i.lv]};margin-right:6px"></span><b>${eEsc(i.ap)}</b></td><td style="padding:6px 0;vertical-align:top">${eEsc(E_ROLE[i.role] || "")} at ${eZ(i.t)}: ${eEsc(i.txt)}</td></tr>`).join(""); }
+// a short plain-language name for one flagged item (email subject and lead line)
+function eShort(i) { const t = String(i.txt || ""), ap = i.ap;
+  if (i.k.endsWith(":wx")) return `${ap} ${E_ROLE[i.role] ? E_ROLE[i.role].toLowerCase() + " " : ""}weather ${i.lv === "r" ? "is poor" : "is marginal"}`;
+  if (i.k.includes(":n:")) { const tx = t.replace(/^NOTAM /, ""), r = tx.match(/^RWY ([0-9]{1,2}[LRC]?(?:\/[0-9]{1,2}[LRC]?)?)/);
+    if (r) return `RWY ${r[1]} closed${/EXC|TAX/.test(tx) ? " except taxi" : ""} at ${ap}`;
+    const n = tx.match(/\b(ILS|LOC|LOCALIZER|GS|GP|GLIDESLOPE)\b/); return `${n ? ({ LOC: "localizer", GS: "glideslope", GP: "glideslope" }[n[1]] || n[1].toLowerCase().replace(/^ils$/, "ILS")) : "navaid"} out at ${ap}`; }
+  if (i.k.endsWith(":fuel")) return `fuel NOTAM at ${ap}`;
+  if (i.k.endsWith(":flow")) return `${t.charAt(0).toLowerCase() + t.slice(1)} at ${ap}`;
+  return `${ap} item`; }
+// "RWY 06/24 closed except taxi at KFNL" or "RWY 06/24 closed at KFNL +1 more"
+function eNames(items) { const L = (items || []).filter(i => i.lv === "r" || i.lv === "a"); if (!L.length) return ""; return eShort(L[0]) + (L.length > 1 ? ` +${L.length - 1} more` : ""); }
 function eMail(J, kind, S, o) { // kind: brief | change | pax ; o: {slot, worse, stopTrip, stopAll}
   const N = (S && S.items || []).filter(i => i.lv === "r" || i.lv === "a").length, when = `${eLocal(J.etd, J.tz)} (${eZ(J.etd)})`;
   let subj, head, body, btn, url;
   if (kind === "pax") { subj = `Your flight ${J.label.replace(" → ", " to ")}: trip sheet`; head = `Your flight, ${when}`; body = `<p>Here is your trip sheet: times, the time change, the weather at both ends and what the ride should be like. It builds with the latest forecast when you open it.</p>`; btn = "Open your trip sheet"; url = J.pxUrl || J.url; }
-  else if (kind === "change") { const W = o.worse || []; subj = `${J.label}: ${W.length === 1 ? (W[0].k.endsWith(":wx") ? `${W[0].ap} forecast got worse` : `new ${W[0].ap} item`) : `${W.length} things got worse`}`; head = `What changed since the last email`;
+  else if (kind === "change") { const W = o.worse || []; subj = `${J.label}: ${W.length ? eNames(W) : "things got worse"}`; head = `What changed since the last email`;
     body = `<table style="border-collapse:collapse;width:100%">${eRows(W)}</table><p style="color:#5b6876;font-size:14px">Departs ${eEsc(when)}.</p>`; btn = "Open the full briefing"; url = J.url; }
-  else { subj = `${J.label}: ${N ? `${N} thing${N === 1 ? "" : "s"} need${N === 1 ? "s" : ""} you` : "nothing flagged"}`; head = `${eEsc(o.slot || "Briefing")} · departs ${eEsc(when)}`;
-    body = `<table style="border-collapse:collapse;width:100%">${eRows(S.items)}</table>${S.nonUS && S.nonUS.length ? `<p style="color:#5b6876;font-size:13px">NOTAMs and flow programs are checked for U.S. airports only (not ${eEsc(S.nonUS.join(", "))}).</p>` : ""}`; btn = "Open the full briefing"; url = J.url; }
+  else { subj = `${J.label}: ${N ? eNames(S.items) : "nothing flagged"}`; head = `${eEsc(o.slot || "Briefing")} · departs ${eEsc(when)}`;
+    body = `${N ? `<p style="margin:0 0 8px;font-size:17px;font-weight:700;color:#14324f">${eEsc(N === 1 ? "Needs you: " + eNames(S.items) : N + " things need you: " + eNames(S.items))}</p>` : ""}<table style="border-collapse:collapse;width:100%">${eRows(S.items)}</table>${S.nonUS && S.nonUS.length ? `<p style="color:#5b6876;font-size:13px">NOTAMs and flow programs are checked for U.S. airports only (not ${eEsc(S.nonUS.join(", "))}).</p>` : ""}`; btn = "Open the full briefing"; url = J.url; }
   const asof = S ? `Summary as of ${eZ(S.at)} from the TAFs, NOTAMs and FAA flow programs. The full briefing builds fresh when opened and has the final word with official sources.` : "";
   const html = `<div style="font:16px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#1d2a36;max-width:560px"><div style="background:#14324f;color:#fff;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:700">${eEsc(J.label)}</div>
 <div style="border:1px solid #d6dee6;border-top:0;border-radius:0 0 10px 10px;padding:14px 16px"><p style="margin:0 0 8px;font-weight:700">${head}</p>${body}
