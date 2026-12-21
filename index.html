@@ -13656,6 +13656,7 @@ async function pbMapDraw0(mx, A, lid, d, kind) { try { localStorage.setItem("pbK
   const V = x.querySelector(".fdgv"); if (!V || !V.querySelector("canvas")) return;
   const T = fit.t, w = V.clientWidth || 360, h = V.clientHeight || 560, U = ll => [T[4] + T[2] * (ll[1] - T[1]) + T[3] * (ll[0] - T[0]), T[7] + T[5] * (ll[1] - T[1]) + T[6] * (ll[0] - T[0])];
   const d2 = { ...d, hsAll: d.hs || [] }; let o = V.querySelector(".fgo"); if (!o) { o = document.createElement("div"); o.className = "fgo"; o.setAttribute("aria-hidden", "true"); V.append(o); }
+  o.style.mixBlendMode = "multiply"; // Steven 2026-12-21: the highlight tints the chart instead of covering it, so printed taxiway letters stay black and readable
   // same size and feel as the App map (Steven, 2026-12-20): the App map draws in a 560-wide space shown at <=640 px, so draw in that same space (k = on-screen scale) and let the svg scale it
   const k = Math.min(w, 640) / 560, vw = w / k, vh = h / k;
   o.insertAdjacentHTML("afterbegin", `<svg class="pbfsv" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" preserveAspectRatio="none" style="position:absolute;left:0;top:0;width:100%;height:100%">${pbRouteOv(d2)(ll => { const q = U(ll); return [q[0] * vw, q[1] * vh]; }, { W: vw, H: vh, boxes: [], hit: () => false })}</svg>`);
