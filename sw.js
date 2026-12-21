@@ -39,11 +39,15 @@ async function bdgPush(m) { if (!self.navigator || !("setAppBadge" in self.navig
   const fits = s.m === "all" || (s.m === "wl" && /^wl-/.test(tag)) || (s.m === "need" && (/^wl-/.test(tag) || (/^d-(?!rem-)/.test(tag) && /^(New trip|Trip #\S* changed)/.test(tl))));
   if (!fits || s.t.includes(tag)) return; s.t.push(tag); s.n = (s.n || 0) + 1; await bdgPut(s); try { await self.navigator.setAppBadge(s.n); } catch (x) {} }
 self.addEventListener("message", e => { const b = e.data && e.data.bdg; if (b && typeof b.n === "number") e.waitUntil(bdgPut({ m: b.m, n: b.n, t: Array.isArray(b.t) ? b.t : [] })); });
+// Notification log (2026-12-21): every push is also written to Cache Storage "ae-log" (list "q") for the page to move into its notification log.
+async function nlogPush(m) { const tag = m.tag || "brief"; if (tag === "test") return; const c = await caches.open("ae-log"), old = await c.match("q"), Q = old ? await old.json() : [], t = Date.now();
+  Q.push({ id: t.toString(36) + Math.random().toString(36).slice(2, 7), t, tag, title: String(m.title || "Airport Eval").slice(0, 200), body: String(m.body || "").slice(0, 600), url: String(m.url || "") }); await c.put("q", new Response(JSON.stringify(Q.slice(-100))));
+  try { (await self.clients.matchAll({ type: "window", includeUncontrolled: true })).forEach(w => w.postMessage({ nlog: 1 })); } catch (x) {} }
 self.addEventListener("push", e => {
   let m = {}; try { m = e.data ? e.data.json() : {}; } catch (x) { m = { body: e.data ? e.data.text() : "" }; }
   const o = { body: m.body || "A trip briefing is ready.", tag: m.tag || "brief", icon: "icon-192.png", badge: "favicon-32.png", data: { url: m.url || "./", ack: m.ack || null, tag: m.tag || "brief" } };
   if (Array.isArray(m.acts) && m.acts.length) o.actions = m.acts.slice(0, 2).map(a => ({ action: String(a.action), title: String(a.title) })); // Chrome/Edge/Android only; iPhone shows none
-  e.waitUntil(Promise.all([self.registration.showNotification(m.title || "Airport Eval", o), bdgPush(m).catch(() => {})]));
+  e.waitUntil(Promise.all([self.registration.showNotification(m.title || "Airport Eval", o), bdgPush(m).catch(() => {}), nlogPush(m).catch(() => {})]));
 });
 // Alert replies (2026-12-12): a reply button on a Watch List alert answers without opening the page. Tells the helper (so the next
 // check stays quiet), leaves the reply in Cache Storage "ae-ack" for the page to pick up, and takes the alert off the icon badge.
