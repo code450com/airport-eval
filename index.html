@@ -4901,7 +4901,7 @@ function crOpenK(from, k) { let h = from.closest(".crmap"), el = null; const q =
   if (el.tagName === "TR") { const x = el.nextElementSibling && el.nextElementSibling.querySelector(".ntfo"); if (x && !x.classList.contains("open")) { x.classList.add("open"); el.classList.add("op"); el.setAttribute("aria-expanded", "true"); } } else el.open = true;
   el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.remove("crhi"); void el.offsetWidth; el.classList.add("crhi"); }
 const crLmIO = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && e.target.isConnected) { crLmIO.unobserve(e.target); crLmInit(e.target); } }), { rootMargin: "120px" }) : null;
-async function crLmInit(el) { if (el._m) return; let Z; try { Z = JSON.parse(el.dataset.cz); } catch (e) { return; } const CB = window.crBase; if (!CB) return; const CR_ME = CB.ME, crSave = CB.save; try { await CB.needL(); } catch (e) { return; } if (!el.isConnected || el._m) return;
+async function crLmInit(el) { if (el._m) return; let Z; try { Z = JSON.parse(el.dataset.cz); } catch (e) { return; } const CB = window.crBase; if (!CB) return; const CR_ME = CB.ME, crSave = CB.save, BASES = CB.BASES || {}, baseTL = CB.baseTL; /* BASES/baseTL live inside the map block: reaching them directly threw and left the map blank (2026-12-21) */ try { await CB.needL(); } catch (e) { return; } if (!el.isConnected || el._m) return;
   const m = L.map(el, { zoomControl: true, scrollWheelZoom: false, attributionControl: true }); el._m = m; m.fitBounds(Z.b, { padding: [6, 6] });
   const TL = { street: "World_Street_Map", topo: "World_Topo_Map", sat: "World_Imagery" }, rwL = []; let tl = null; // Satellite added 2026-12-21 (Steven): see what sits under the climb-out and final
   let tl2 = null; const setT = key => { if (tl) m.removeLayer(tl); if (tl2) m.removeLayer(tl2); tl2 = null; const st = key === "sat", bl = key === "blend", bd = BASES[key] && BASES[key][2].ov; // blend = the street map with the photo at half strength over it
@@ -19518,7 +19518,7 @@ function circPlan(o) {
 const CR_CATV = { A: 90, B: 120, C: 140, D: 165 };
 const CR_ME = (() => { try { return JSON.parse(localStorage.getItem("circMe") || "{}"); } catch (e) { return {}; } })();
 const crSave = () => { try { localStorage.setItem("circMe", JSON.stringify(CR_ME)); } catch (e) {} };
-window.crBase = { needL, ME: CR_ME, save: crSave }; // for the crane maps (crLmInit), which sit outside this block
+window.crBase = { needL, ME: CR_ME, save: crSave, BASES, baseTL }; // for the crane maps (crLmInit), which sit outside this block
 const CR_MODES = [["base", "Long base"], ["vis", "Shortest"], ["pat", "Pattern"]];
 const crMgTxt = () => { const g = crMg(); return g ? `Plans turns at ${Math.round(crBank() * (1 - g / 100) * 10) / 10}°, speed +${g / 2}%, stable point ${g}% farther out, ${fmt(1000 * (1 - g / 100))} fpm max: fixed, like the TALPA 15% landing factor.` : "No margin: textbook numbers, flown perfectly."; };
 // fixed 15% pilot margin like TALPA landing distance factors (Steven 2026-12-13: not adjustable)
