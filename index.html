@@ -2135,7 +2135,7 @@ function findings(A, an, dep, arr) {
   const per = A.r.map((r, i) => `<li><span class="dot" style="background:${COL[an[i].status]}"></span><b>RWY ${esc(r[0])}</b> (${fLen(r[1])}): ${an[i].status === "ok" ? "within the rating at any G500 weight, because " : an[i].status === "no" ? "above the rating at any weight, because " : an[i].status === "nodata" ? "can't be checked, because " : `within the rating up to ${lb(an[i].max)}${an[i].classY ? " as Class Y" : ""}, because `}${an[i].why}.</li>`).join("");
   const notes = [];
   if (an.some(a => a.classY)) notes.push("<b>Class Y:</b> a runway here appears usable only as a Class Y operation: mains serviced to 181 psi, gross weight " + lb(YMAX) + " or less, runway not contaminated, and within the Class Y table. Expect the cyan Tire Pressure Low CAS.");
-  const lim = Math.max(dep, arr), k = A.k || [];
+  const lim = Math.max(dep, arr), k = (A.k || []).map(wkClean).filter(Boolean);
   const low = k.filter(t => (t.match(/\b\d{1,3},?\d{3}(?=\s*(LB|LBS|POUNDS)\b)/gi) || []).some(x => parseInt(x.replace(",", ""), 10) < lim));
   if (k.length) notes.push(`<b>Airport remarks:</b> ${k.length} remark${k.length > 1 ? "s mention" : " mentions"} weight${low.length ? `, and <b>${low.length}</b> give${low.length > 1 ? "" : "s"} a limit below MTOW` : ""}. They can limit ramps, taxiways or whole runways, so read them below. <span class="kst">Check every surface you will use.</span>`);
   else notes.push("<b>Airport remarks:</b> none mention a weight limit. Ramps and taxiways can still be weaker than the runway, so ask the FBO if you're unsure.");
@@ -2441,7 +2441,7 @@ function run(ev) {
         : arrOK ? ["mid", "MLW appears to be within the published rating, but MTOW is above it on every runway. A reduced takeoff weight may work: see the runway cards."]
         : depOK ? ["mid", "MTOW appears to be within the published rating, but MLW is above it on every runway. A reduced landing weight may work: see the runway cards."]
         : ["no", "MTOW and MLW appear to be above the published rating. The runway cards show whether a reduced weight or lower tire pressure may help. The airport may also be able to approve an overload operation."];
-  const lim = Math.max(dep, arr), K = A.k || [];
+  const lim = Math.max(dep, arr), K = (A.k || []).map(wkClean).filter(Boolean);
   const lowK = K.filter(t => (t.match(/\b\d{1,3},?\d{3}(?=\s*(LB|LBS|POUNDS)\b)/gi) || []).some(x => parseInt(x.replace(",", ""), 10) < lim));
   const cap1 = t => t.charAt(0).toUpperCase() + t.slice(1);
   const yn = (ok, nd) => nd ? '<span class="ck nd">?</span>' : ok ? '<span class="ck y">✓</span>' : '<span class="ck n">No</span>';
@@ -14304,11 +14304,13 @@ function anTxt(el) {
 const anDot = k => { const b = document.querySelector(`[data-check="${k}"]`); if (!b || tileOff(k) || b.closest("[hidden]")) return null; const d = b.querySelector(".dot"), m = d && /\bdot\s+(\w)\b/.exec(d.className);
   const t = anTxt(b.querySelector(".cka")).replace(/Show ▾|Hide ▴/g, "").split(" · ").filter(z => !/^tap for\b|^NWS links\b|^Forecast unavailable\b/i.test(z)).join(" · ").replace(/\s*›/g, "").replace(/(\s*·\s*)+/g, " · ").replace(/^[\s·]+|[\s·]+$/g, "").trim();
   return { k, n: (CHK[k] || NEWT[k] || [k])[0], c: m ? m[1] : "n", t }; };
+// Chart Supplement remarks about practice low approaches / touch-and-go ("NO PLAS/TGLS FOR ACFT 12500 LBS & OVR") are not landing weight limits (Steven 2026-12-20): drop those sentences before any weight-limit reading
+function wkClean(t) { return String(t || "").split(/(?<=\.)\s+/).filter(z => !/\bPLAS?\b|\bTGLS?\b|\bT\/GS?\b|TOUCH[- ]?AND[- ]?GO|PRACTICE (?:LOW )?APP?CH|STOP[- ]?AND[- ]?GO|LOW APCHS?|\bTRAINING\b/i.test(z)).join(" ").trim(); }
 const anRw1 = n => /^\d([LRC])?$/.test(n) ? "0" + n : n;
 const anList = L => L.length < 2 ? (L[0] || "") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1];
 function anRunway(A, lid, Q) {
   const x = X(lid), XE = x.x || {}, I = [], add = (lv, tag, txt, act) => I.push({ lv, tag, txt, act });
-  const wr = (A.k || []).filter(t => /\d{2,3},?\d{3}\s*LBS?\b/.test(t));
+  const wr = (A.k || []).map(wkClean).filter(t => /\d{2,3},?\d{3}\s*LBS?\b/.test(t));
   if (wr.length) { const nums = wr.join(" ").match(/\d{2,3},?\d{3}(?=\s*LBS?\b)/g).map(s => +s.replace(",", "")), mx = Math.max(...nums), over = !NOAC && MTOW > mx;
     add(over ? "r" : "i", "Airport weight limit", `FAA remark: "${wr[0]}"${!NOAC ? ` The ${M.full} is certificated at ${fmt(MTOW)} lb${over ? `, above the ${fmt(mx)} lb in the remark` : ""}.` : ""}`, over ? "Call airport management before you file and ask for permission (PPR or exception) for your date." : ""); }
   let use = A.r;
