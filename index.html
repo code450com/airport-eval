@@ -1857,7 +1857,15 @@ async function osmFetch(ep, q, stop) {
 const osmLive = {};
 const GEOW = {}; // taxiway names printed on the FAA airport diagram, as [name, lat, lon] (georef.py -> geo/<LID>.json d.w): fallback when OpenStreetMap connectors have no ref
 const GEOWP = {};
-async function loadOSM(A, key) { if (window.geoFit) await (GEOWP[key] = GEOWP[key] || window.geoFit(key).then(g => { if (g && g.tpp === D.tpp && g.d && g.d.w) GEOW[key] = g.d.w; }).catch(() => {})); return loadOSMa(A, key); }
+const GEOWN = {}; // every taxiway name printed on the FAA airport diagram (georef.py -> geo/<LID>.json wn): tags for other names are hidden
+async function loadOSM(A, key) { if (window.geoFit) await (GEOWP[key] = GEOWP[key] || window.geoFit(key).then(g => { if (g && g.tpp === D.tpp && g.d && g.d.w) GEOW[key] = g.d.w.filter(w => w[0] !== "X"); if (g && g.tpp === D.tpp && Array.isArray(g.wn)) GEOWN[key] = new Set(g.wn); }).catch(() => {})); return loadOSMa(A, key); }
+// Steven 2026-12-20 (KAPA "X"): show a taxiway name tag only when that name is on the FAA airport diagram. Pavement is always drawn.
+// No FAA list (non-U.S. airport, a diagram drawn with outlined letters, data not built yet) -> every tag shows as before. If the FAA list
+// misses most OpenStreetMap names, the list is likely incomplete, so it is not used either.
+function faaTwOk(lid, osm) { const S = GEOWN[lid]; if (!S || !S.size) return () => true;
+  const R = new Set((osm || []).filter(e => e.tags && /^(taxiway|taxilane)$/.test(e.tags.aeroway)).flatMap(e => String(e.tags.ref || "").toUpperCase().split(/\s*[;\/,]\s*/)).map(z => z.trim()).filter(Boolean));
+  if (R.size >= 4 && [...R].filter(r => S.has(r)).length < R.size * .5) return () => true;
+  return r => S.has(String(r || "").toUpperCase().replace(/^(TAXIWAY|TWY)\s+/, "").trim()); }
 async function loadOSMa(A, key) {
   if (window.__OSM_MOCK) return window.__OSM_MOCK;
   if (key in osmCache) return osmCache[key];
@@ -1946,7 +1954,8 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
         gnd += `<line x1="${c1[0].toFixed(1)}" y1="${c1[1].toFixed(1)}" x2="${c2[0].toFixed(1)}" y2="${c2[1].toFixed(1)}" stroke="#e0ac2b" stroke-width="${Math.max(1.6, 12 * k).toFixed(1)}"/>`; })); } catch (e) {} }); });
     // candidate label spots per taxiway letter, longest segments first
     const byRef = {};
-    const twRefs = f => { let r = String(f.t.ref || (MORE && /^((taxiway|twy)\s+)?[A-Za-z]{1,2}\d{0,2}$/i.test(f.t.name || "") ? f.t.name.replace(/^(taxiway|twy)\s+/i, "") : "")).toUpperCase(); return MORE ? r.split(/\s*[;\/,]\s*/).map(z => z.trim()).filter(z => z && z.length <= 4) : (r && r.length <= 3 ? [r] : []); };
+    const faaOk = faaTwOk(lidOfA(A), osm);
+    const twRefs = f => { let r = String(f.t.ref || (MORE && /^((taxiway|twy)\s+)?[A-Za-z]{1,2}\d{0,2}$/i.test(f.t.name || "") ? f.t.name.replace(/^(taxiway|twy)\s+/i, "") : "")).toUpperCase(); return (MORE ? r.split(/\s*[;\/,]\s*/).map(z => z.trim()).filter(z => z && z.length <= 4) : (r && r.length <= 3 ? [r] : [])).filter(faaOk); };
     tw.filter(f => f.t.aeroway === "taxiway" || (MORE && f.t.aeroway === "taxilane")).forEach(f => {
       const refs = twRefs(f); if (!refs.length) return;
       const q = f.p.map(T), seg = []; let L = 0;
@@ -4759,7 +4768,7 @@ function ntmDiagram(N, A, o = {}) {
     osm.filter(e => /taxiway|taxilane/.test(e.tags.aeroway)).forEach(e => { const h = e.tags.ref ? twHit(e.tags.ref) : [];
       const pt = h.length && h.every(z => new RegExp(`\\b${e.tags.ref}\\s+BTN\\b|\\bBTN\\b`).test(z.t));
       svg += `<path d="${pth(e.geometry)}" fill="none" stroke="${h.length ? (pt ? "#d9822b" : "#c0392b") : "#c6ced6"}" stroke-width="${h.length ? 4 : e.tags.aeroway === "taxiway" ? 3 : 1.6}" stroke-linecap="round"${h.length ? ` stroke-dasharray="6 4" data-dk="${esc(h.map(z => z.n.key).join(" "))}" data-gs="tw"` : ""}/>`; });
-    const seen = {}; osm.filter(e => e.tags.aeroway === "taxiway" && e.tags.ref && e.tags.ref.length <= 3).forEach(e => { if ((seen[e.tags.ref] = (seen[e.tags.ref] || 0) + 1) > 2) return; const q = e.geometry[Math.floor(e.geometry.length / 2)], x = X(q.lon), y = Y(q.lat); if (x < 4 || y < 4 || x > W - 4 || y > H - 4) return;
+    const seen = {}, faaOk = faaTwOk(lidOfA(A), osm); osm.filter(e => e.tags.aeroway === "taxiway" && e.tags.ref && e.tags.ref.length <= 3 && faaOk(e.tags.ref)).forEach(e => { if ((seen[e.tags.ref] = (seen[e.tags.ref] || 0) + 1) > 2) return; const q = e.geometry[Math.floor(e.geometry.length / 2)], x = X(q.lon), y = Y(q.lat); if (x < 4 || y < 4 || x > W - 4 || y > H - 4) return;
       const hz = twHit(e.tags.ref).length > 0, wd = e.tags.ref.length * 5.6 + 6; svg += `<g><rect x="${(x - wd / 2).toFixed(1)}" y="${(y - 6.5).toFixed(1)}" width="${wd.toFixed(1)}" height="13" rx="3" fill="${hz ? "rgba(192,57,43,.85)" : "rgba(255,255,255,.62)"}" stroke="${hz ? "#fff" : "rgba(34,59,85,.35)"}" stroke-width=".8"/><text x="${x.toFixed(1)}" y="${(y + 3.6).toFixed(1)}" font-size="9.5" font-weight="800" text-anchor="middle" fill="${hz ? "#fff" : "#1d2733"}">${esc(e.tags.ref)}</text></g>`; }); }
   const rwN = id => N.filter(n => n.c === "rw" || n.c === "lt" || n.c === "nv").filter(n => { const t = n.raw.toUpperCase(); return id.split("/").some(e => new RegExp(`\\bRWY ${e}\\b|\\b${e}(\\/|\\b)`).test(t)); });
   // V1 (Steven 2026-12-12): closed-except-taxi runways amber TAXI ONLY; PAPI/VASI drawn on its side (4 lights, red slash), REIL as flashes, other light outages as a tag past the end.

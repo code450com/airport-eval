@@ -13,7 +13,7 @@ Plates: fix names printed in the plan view are matched to CIFP fix positions and
 (RANSAC). A plate gets a fit only when at least 3 fixes agree within PL_TOL_NM. The dot is limited to the plan view, inside the area the fixes
 cover, and never in a NOT TO SCALE inset, the profile or the minimums.
 
-geo/<LID>.json: {"d": {"pdf": "05715AD.PDF", "t": T}, "p": {"05715R35R.PDF": {"t": T, "b": [u0, v0, u1, v1], "x": [[u0, v0, u1, v1], ...],
+geo/<LID>.json: {"wn": [taxiway names on the FAA diagram], "d": {"pdf": "05715AD.PDF", "t": T, "w": [[name, lat, lon], ...]}, "p": {"05715R35R.PDF": {"t": T, "b": [u0, v0, u1, v1], "x": [[u0, v0, u1, v1], ...],
 "f": [[ident, lat, lon], ...]}}}
 T = [lat0, lon0, a, b, c, d, e, f]: page fraction u = c + a*(lon-lon0) + b*(lat-lat0), v = f + d*(lon-lon0) + e*(lat-lat0)
 (u, v from the top-left corner of the page as PDF.js draws it, 0..1).
@@ -201,6 +201,45 @@ def fit_diagram0(path, rw):
 
 TW_SKIP = {"N", "S", "E", "W", "NE", "NW", "SE", "SW", "AD", "AL", "AP", "HS", "FBO", "TWR", "ELEV", "TDZE", "NA", "ATIS", "ASOS", "AWOS", "DME", "VOR", "RWY", "TWY", "MAG", "VAR", "UTC", "ILS", "LOC", "GS", "IS", "OF", "TO", "BE", "IN", "ON", "AT", "BY", "OR", "AS", "IF", "NO", "OK", "UP", "DO"}
 TW_NAME = re.compile(r"^[A-Z]{1,2}\d{0,2}$")
+DG_KEY = "w2"  # bump to re-read the taxiway names on every diagram (not the plates)
+
+def tw_words(pg):
+    """Words on a diagram page that can be taxiway names, as (x0, y0, x1, y1, name), plus the set of names that may appear on it.
+    Left out (Steven 2026-12-20, KAPA showed a stray "X" tag): the X in runway sizes ("10001 X 100"), the X crosses printed over closed
+    pavement (they come in pairs or rows), and letters inside the small circles of chart symbols (P parking, H helipad, A5 lights).
+    The name set keeps a lone X that is not part of a size, because a few airports do have a Taxiway X: a stray tag kept is safer than a
+    real one hidden. The positioned words never include X."""
+    words = pg.get_text("words")
+    circ = []
+    for d in pg.get_drawings():
+        c = d.get("color") or d.get("fill")
+        if not c or max(c[:3]) > 0.3 or not any(it[0] == "c" for it in d["items"]): continue
+        r = d["rect"]
+        if 3 < r.width < 11 and 3 < r.height < 11 and abs(r.width - r.height) < 3: circ.append(r)
+    nums = [q for q in words if re.fullmatch(r"\d{2,5}", q[4].strip(",."))]
+    near = lambda a, b, g=4: a[0] - g < b[2] and b[0] - g < a[2] and a[1] - g < b[3] and b[1] - g < a[3]
+    mid = lambda q: ((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)
+    xs = [q for q in words if q[4].strip() == "X" and not any(near(q, n) for n in nums)]
+    lone_x = any(all(abs(mid(a)[0] - mid(b)[0]) + abs(mid(a)[1] - mid(b)[1]) > 20 for b in xs if b is not a) for a in xs)
+    out, names = [], set()
+    for i, q in enumerate(words):
+        x0, y0, x1, y1, w = q[:5]; w = w.strip(",.;:()")
+        if w == "X" or not TW_NAME.match(w) or (y1 - y0) > 16 or (x1 - x0) > 40: continue
+        if len(w) == 1 and any(r.x0 < mid(q)[0] < r.x1 and r.y0 < mid(q)[1] < r.y1 for r in circ): continue
+        nx = words[i + 1] if i + 1 < len(words) else None  # a turned label can come apart as "W" "1"
+        if nx and len(w) <= 2 and w.isalpha() and re.fullmatch(r"\d{1,2}", nx[4]) and tuple(nx[5:7]) == tuple(q[5:7]): names.add(w + nx[4])
+        if w in ("N", "S", "E", "W"): names.add(w)  # compass letters are also taxiway names (KAPA S): keep them in the set, never place them
+        if w in TW_SKIP: continue
+        out.append((x0, y0, x1, y1, w)); names.add(w)
+    if lone_x: names.add("X")
+    return out, names
+
+def tw_names(path):
+    """Sorted taxiway name list for one diagram, or None when the diagram has no text (some are drawn with outlined letters)."""
+    import pymupdf
+    with pymupdf.open(path) as doc: _, names = tw_words(doc[0])
+    return sorted(names) if len(names) >= 2 else None
+
 def fit_diagram(path, rw):
     """fit_diagram0 plus "w": the taxiway names printed on the diagram as [name, lat, lon] (Steven 2026-12-20: OpenStreetMap connectors
     often have no ref, so the app falls back to these)."""
@@ -212,14 +251,12 @@ def fit_diagram(path, rw):
         det = a * ee - b * d
         if not det: return r, e
         with pymupdf.open(path) as doc:
-            pg = doc[0]; W, H = pg.rect.width, pg.rect.height; words = pg.get_text("words")
+            pg = doc[0]; W, H = pg.rect.width, pg.rect.height; words, _ = tw_words(pg)
         ends = [(q[1], q[2]) for x in rw for q in (x[14] if len(x) > 14 and x[14] else []) if len(q) > 2 and q[1] is not None and q[2] is not None]
         la_lo, la_hi = min(q[0] for q in ends) - 0.05, max(q[0] for q in ends) + 0.05
         lo_lo, lo_hi = min(q[1] for q in ends) - 0.06, max(q[1] for q in ends) + 0.06
         out, seen = [], set()
-        for x0, y0, x1, y1, w, *_ in words:
-            w = w.strip()
-            if not TW_NAME.match(w) or w in TW_SKIP or (y1 - y0) > 16 or (x1 - x0) > 40: continue
+        for x0, y0, x1, y1, w in words:
             u, v = ((x0 + x1) / 2) / W - c, ((y0 + y1) / 2) / H - f
             dlon = (ee * u - b * v) / det; dlat = (a * v - d * u) / det
             la, lo = la0 + dlat, lo0 + dlon
@@ -399,9 +436,13 @@ def _work(j):
     try:
         r, e = fit_diagram(p, *extra) if kind == "d" else fit_plate(p, _G["fx"], *extra)
     except Exception as ex: r, e = None, f"error {type(ex).__name__}"
+    wn = None
+    if kind == "d":
+        try: wn = tw_names(p)
+        except Exception: pass
     try: os.remove(p)
     except Exception: pass
-    return pdf, {"k": key, "g": r or 0, **({"why": e} if e else {})}
+    return pdf, {"k": key, "g": r or 0, **({"why": e} if e else {}), **({"wn": wn} if wn else {})}
 
 def main(only=None):
     t0 = time.time()
@@ -420,7 +461,7 @@ def main(only=None):
         alat = sum(e[0] for e in ends) / len(ends); alon = sum(e[1] for e in ends) / len(ends)
         rends = [("~" + e[0], e[1], e[2]) for r in A.get("r") or [] for e in (r[14] if len(r) > 14 and r[14] else []) if len(e) > 2 and e[1] is not None and e[2] is not None]
         if A.get("ad"):
-            jobs.append(("d", lid, A["ad"], f"{GV}|{tpp}", (A.get("r"),)))
+            jobs.append(("d", lid, A["ad"], f"{GV}|{tpp}|{DG_KEY}", (A.get("r"),)))
         for name, pdf in (X.get(lid) or {}).get("iap", []):
             k = (MC.get(pdf) or {}).get("k") or tpp
             jobs.append(("p", lid, pdf, f"{GV}|{k}|{P.get('cifp', '')}", (alat, alon, rends)))
@@ -438,6 +479,7 @@ def main(only=None):
     for kind, lid, pdf, key, _ in jobs:
         c = cache.get(pdf)
         if not c or c.get("k") != key: continue
+        if kind == "d" and c.get("wn"): out.setdefault(lid, {})["wn"] = c["wn"]  # every taxiway name on the FAA diagram: the app hides other tags
         if not c["g"]: why[c.get("why", "?").split(";")[0]] = why.get(c.get("why", "?").split(";")[0], 0) + 1; continue
         g = {k: v for k, v in c["g"].items() if k not in ("e", "n", "g")}
         if kind == "d": out.setdefault(lid, {})["d"] = {"pdf": pdf, **g}
