@@ -15438,7 +15438,7 @@ function rpDiagram(A, lid, F) {
   // Runway preset (B, 2026-12-19): length × width only; no grooved or lighting pills, no approach end boxes
   let svg = ""; try { const FB = F && F.L && F.L.length ? F.L : null, fsel = FB ? FB.findIndex(f => f.n + "|" + f.ph === F.pk) + 1 : 0; // Steven 2026-12-20: FBO dots + approach minimums boxes on the pop-over picture
     const TT = F && F.T && F.T.length ? F.T : null;
-    svg = diagram(A, an.map((a, i) => ({ ...a, lab: "", grv: false, ends: ap ? ap.an[i].ends : null })), osm, 0, FB || TT ? (pj, cx) => (TT ? rpTerm(pj, TT, cx) : "") + (FB ? fbSvg(pj, FB, fsel || null, true, cx, A) : "") : null, null, { gf: 1, nolab: 1 }); } catch (e) { svg = ""; }
+    svg = diagram(A, an.map((a, i) => ({ ...a, lab: "", grv: false, ends: ap && !(F && F.noAp) ? ap.an[i].ends : null })), osm, 0, FB || TT ? (pj, cx) => (TT ? rpTerm(pj, TT, cx) : "") + (FB ? fbSvg(pj, FB, fsel || null, true, cx, A) : "") : null, null, { gf: 1, nolab: 1 }); } catch (e) { svg = ""; }
   return { x, svg: /<svg/.test(svg) ? svg.replace(/<svg /, '<svg aria-hidden="true" ').replace(/id="dclip"/g, 'id="dclipr"').replace(/url\(#dclip\)/g, "url(#dclipr)") : "", an, ap };
 }
 function rpHtml(A, lid, g, st, Z) { Z = Z || {};
@@ -17910,13 +17910,11 @@ function gpBody(S) { const lid = S.lid, k = gpKind(lid);
   if (S.tab === "spot") { const has = k === "spot" && gpSpotLL(lid); return `<div class="gpspot"><div>${has ? "Your spot is set on the Taxi route map." : "Tap where you park on the Taxi route map."}</div><button type="button" class="gpgo" data-gpspot>${has ? "Change it on the map" : "Open the map"} ›</button></div>`; }
   const c = k === "fbo" ? fboPickOf(lid) : "", none = `<button type="button" class="apfo${k ? "" : " on"}" role="menuitemradio" aria-checked="${!k}" data-gpclr><span class="rd"></span><span class="n">None</span><small>Clear my pick</small></button>`; return S.L.length ? none + S.L.map(x => { const v = x.n + "|" + x.ph, on = v === c; return `<button type="button" class="apfo${on ? " on" : ""}" role="menuitemradio" aria-checked="${on}" data-gpf="${esc(v)}"><span class="rd"></span><span class="n">${esc(x.n)}</span>${x.ph ? `<small>${esc(x.ph)}</small>` : ""}</button>`; }).join("") : `<div class="apfn">No FBOs listed here. Try Gate or Spot on map.</div>`; }
 // Diagram tab (Steven 2026-12-20): the Runway picture with FBO dots and approach boxes, plus a legend that says what each mark is. Tap an FBO dot to pick it.
-function gpDgBody(S) { let h = ""; try { S.LL = S.L.filter(x => x.ll); const pk = fboPickOf(S.lid), D0 = rpDiagram(S.A, S.lid, { L: S.LL, pk, T: S.TD && S.TD.t });
+function gpDgBody(S) { let h = ""; try { S.LL = S.L.filter(x => x.ll); const pk = fboPickOf(S.lid), D0 = rpDiagram(S.A, S.lid, { L: S.LL, pk, T: S.TD && S.TD.t, noAp: 1 });
     if (D0 && D0.svg) h = `<div class="gpdg">${D0.svg.replace(/dclipr/g, "dclipg")}</div>`; } catch (e) {}
   if (!h) return `<div class="apfn">No airport diagram for this airport.</div>`;
   const lg = (sw, t, d) => `<div class="gplg"><span class="gpsw">${sw}</span><span><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span></div>`;
   return h + `<div class="gplgs">${lg('<i class="gpr"></i>', "Runway", "Gray bar. The label on it is length × width in feet. 09L / 27R are the two ends.")
-    + lg('<i class="gpb1">ILS 200-½</i>', "Approach box", "Best approach to that runway end: decision height in feet, then visibility in miles. A dotted line joins it to its runway end.")
-    + lg('<i class="gpb1 lo">★ LOWEST</i>', "Lowest minimums", "The lowest straight-in minimums at this airport.")
     + (S.TD && S.TD.t && S.TD.t.length ? lg('<i class="gpt"></i>', "Terminal", "Airline terminal building, with its name when the map has one.") : "")
     + lg('<i class="gpd"></i>', "FBO", "Tap a dot to pick it. Tap your picked one again to clear it.")
     + lg('<i class="gpd on"></i>', "Your FBO", "Solid dot with its full name.")}</div>`; }
