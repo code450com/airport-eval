@@ -14305,7 +14305,7 @@ const anDot = k => { const b = document.querySelector(`[data-check="${k}"]`); if
   const t = anTxt(b.querySelector(".cka")).replace(/Show ▾|Hide ▴/g, "").split(" · ").filter(z => !/^tap for\b|^NWS links\b|^Forecast unavailable\b/i.test(z)).join(" · ").replace(/\s*›/g, "").replace(/(\s*·\s*)+/g, " · ").replace(/^[\s·]+|[\s·]+$/g, "").trim();
   return { k, n: (CHK[k] || NEWT[k] || [k])[0], c: m ? m[1] : "n", t }; };
 // Chart Supplement remarks about practice low approaches / touch-and-go ("NO PLAS/TGLS FOR ACFT 12500 LBS & OVR") are not landing weight limits (Steven 2026-12-20): drop those sentences before any weight-limit reading
-function wkClean(t) { return String(t || "").split(/(?<=\.)\s+/).filter(z => !/\bPLAS?\b|\bTGLS?\b|\bT\/GS?\b|TOUCH[- ]?AND[- ]?GO|PRACTICE (?:LOW )?APP?CH|STOP[- ]?AND[- ]?GO|LOW APCHS?|\bTRAINING\b/i.test(z)).join(" ").trim(); }
+function wkClean(t) { return String(t || "").split(/(?<=\.)\s+/).filter(z => !/\bPLAS?\b|\bTGLS?\b|\bT\/GS?\b|TOUCH[- ]?AND[- ]?GO|PRACTICE (?:LOW )?APP?CH|STOP[- ]?AND[- ]?GO|LOW APCHS?|\bTRAINING\b|\b(?:RIGHT|LEFT) (?:TFC|TRAFFIC)\b|\bTFC PATTERN\b/i.test(z)).join(" ").trim(); }
 const anRw1 = n => /^\d([LRC])?$/.test(n) ? "0" + n : n;
 const anList = L => L.length < 2 ? (L[0] || "") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1];
 function anRunway(A, lid, Q) {
