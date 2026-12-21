@@ -22973,7 +22973,7 @@ html body #checks .ckcath{color:var(--sc)!important;font-size:.82rem;margin:2px 
 (() => { const AFTER = ".mzsvg, .hspd, svg.odsvg, svg.lrmap, svg.pfsvg, svg.rpmap", C = '<div class="nfn">Not for navigation</div>';
   const run = () => { q = 0;
     document.querySelectorAll(AFTER).forEach(el => { if (el.closest(".ckb")) return; const n = el.nextElementSibling; if (n && n.classList.contains("nfn")) return; el.insertAdjacentHTML("afterend", C); });
-    document.querySelectorAll(".leaflet-container").forEach(m => { if (!m.querySelector(":scope > .nfnl")) m.insertAdjacentHTML("beforeend", '<div class="nfnl">Not for navigation</div>'); }); };
+    document.querySelectorAll(".leaflet-container").forEach(m => { if (m.classList.contains("rrm") || m.querySelector(":scope > .nfnl")) return; if (true) m.insertAdjacentHTML("beforeend", '<div class="nfnl">Not for navigation</div>'); }); };
   let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(document.body, { childList: true, subtree: true }); run(); })();
 </script>
 <style>.nfn{font-size:.6875rem;color:#7a8794;text-align:right;margin:2px 2px 4px;letter-spacing:.02em}.nfnl{position:absolute;left:6px;bottom:4px;z-index:800;pointer-events:none;font-size:.625rem;color:#4a5866;background:rgba(255,255,255,.75);border-radius:4px;padding:1px 5px}@media print{.nfn{color:#555}}</style>
