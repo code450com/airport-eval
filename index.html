@@ -7773,7 +7773,7 @@ function tjGo(k) { cfgClose(); const G = typeof rgOf === "function" ? rgOf(k) : 
 // ---- R1 route groups (Steven, 2026-12-10): 12 route tiles shown as 6 covers with tabs; the tiles themselves stay (Customize, Analysis, cockpit, briefing use them) ----
 // R3 (Steven 2026-12-13): route tiles in one row of three; merged chips (PAIR) open both parts, one under the other
 const RGRP = [{ id: "rg1", n: "Weather & Hazards", s: "Your times, route map, icing & turbulence, charts", k: [["rtw", "Your times"], ["rmap", "Route map"], ["rci", "Icing & turbulence"], ["rpg", "Charts"]] },
-  { id: "rg2", n: "Fuel & Altitudes", s: "Fuel & winds, ETP, position checks, MEA & terrain, nav log", k: [["rtf", "Fuel & winds"], ["retp", "ETP"], ["rpc", "Position checks"], ["rmea", "MEA & terrain"], ["rnl", "Nav log"]] },
+  { id: "rg2", n: "Fuel & Altitudes", s: "Fuel & winds, ETP, position checks, nav log", k: [["rtf", "Fuel & winds"], ["retp", "ETP"], ["rpc", "Position checks"], ["rnl", "Nav log"]] },
   { id: "rg3", n: "Alternates & Diversions", s: "Alternate check, diversions, compare", k: [["ral", "Alternate"], ["rdv", "Diversions"], ["rcmp", "Compare"]] }];
 // A1: airport tiles grouped the same way (cover in the section of the group's first tile)
 // Steven 2026-12-13 (A5, three tiles across in every row, rows in preflight priority): 12 group tiles in 4 rows.
@@ -17784,7 +17784,7 @@ function emgQuick(compact) { const P = emgPos(); if (!P) return `<p class="meta"
 function emgLc() { const S = LS("emgLc", {}), M = MEAV && RT && MEAV.dep === RT.dep.id ? MEAV : null, hi = M && M.hi ? M.hi.v : null;
   const f = (k, v, ph, w) => `<input data-lck="${k}" value="${esc(S[k] != null ? S[k] : v || "")}" placeholder="${esc(ph || "")}" style="width:${w || 90}px">`;
   return `<div class="xpred"><div class="xpk" style="color:#c62828">TWO-WAY RADIO FAILURE · SQUAWK 7600</div><p><b>In VFR conditions</b> (or if you reach them): stay VFR and land as soon as practicable.</p><p><b>In IFR conditions, route:</b> the <b>A</b>ssigned route · if vectored, direct to the fix, route or airway in the vector clearance · else the <b>E</b>xpected route · else the <b>F</b>iled route.</p>
-    <table class="xpt"><tr><td><b>Filed route</b></td><td>${TR.rs ? esc(TR.rs) : `<span class="meta">Type it in the MEA &amp; terrain tile (Route view).</span>`}</td></tr>
+    <table class="xpt"><tr><td><b>Filed route</b></td><td>${TR.rs ? esc(TR.rs) : `<span class="meta">Paste it in Your route (Route view).</span>`}</td></tr>
     <tr><td><b>Altitude: highest of</b></td><td>Assigned ${f("asg", TR.fl ? flLbl(TR.fl) : "", "FL…")} · MEA ${hi ? `<b>${fmt(hi)}</b> <span class="meta">(highest on the route, MEA tile)</span>` : `<span class="meta">open MEA & Center</span>`} · Expected ${f("exp", "", "FL…")}</td></tr>
     <tr><td><b>Clearance limit</b></td><td>${f("lim", TR.dest || "", "fix")} · ETA ${RT ? `<b>${esc(tmZ(RT.eta))}</b> <span class="meta">(your plan; use the latest ETA filed or given to ATC)</span>` : "—"}</td></tr>
     <tr><td><b>At the limit</b></td><td>If it's the fix where an approach begins: start descent and approach as close as possible to the ETA. If not: leave it at the EFC (or on arrival if none), go to a fix where an approach begins, and start descent and approach as close as possible to the ETA.</td></tr></table>
