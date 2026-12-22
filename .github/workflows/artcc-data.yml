@@ -1,0 +1,41 @@
+name: Update Center boundaries
+
+# artcc.js: official FAA ARTCC (Center) and U.S. oceanic CTA/FIR boundaries from the NASR ARB file, for the
+# MEA & Center tile's Centers & FIRs map. NASR changes every 28 days; a weekly run picks a new cycle up within a week.
+on:
+  schedule:
+    - cron: "53 10 * * 2"   # Tuesdays 10:53 UTC (3:53 AM Mountain), after the daily FAA job
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: artcc-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build artcc.js from the FAA NASR ARB boundaries
+        run: python3 artcc.py
+
+      - name: Commit if anything changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add artcc.js
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Update Center boundaries ($(date -u +%Y-%m-%d))"
+            for i in 1 2 3 4; do git push && break; sleep $((i * 10)); git pull --rebase -X theirs origin main || { git rebase --abort; exit 1; }; done
+          fi
