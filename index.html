@@ -5462,7 +5462,7 @@ const txMappable = c => c.k === "rw" || !!(c.segs && c.segs.length);
 // a close-up centred on the spot sits on top of its text: the closed stretch (red, X marks, end bars at the limits), a size or weight limit (amber),
 // a work area beside an open taxiway (orange hatch), a closure not in effect at your time (pale blue dashes), or the whole taxiway striped when the
 // limits can't be placed. Map / Blend / Satellite switch (Blend = Esri photo faded under the diagram, the default; remembered in twcSty, same switch as the other maps).
-const TWC_N = {}, twcSty = () => satMode("twcSty");
+const TWC_N = {}, twcSty = () => satMode("twcSty2");
 function twcParse(raw) {
   const t = String(raw || "").toUpperCase().replace(/\s+/g, " "), ID = "[A-Z]{1,2}\\d{0,2}[A-Z]?"; let m;
   const dly = /\b(?:DLY|DAILY)\s+(\d{4})\s*-\s*(\d{4})\b/.exec(t), D = dly ? [+dly[1], +dly[2], dly[1], dly[2]] : null;
@@ -5493,7 +5493,7 @@ async function twcFill(el) { const z = TWC_N[el.dataset.twc]; if (!z) return; co
     if (!was) requestAnimationFrame(() => requestAnimationFrame(() => { const f = el.querySelector(".twcf"); if (f) f.classList.add("open"); })); return true; };
   el._draw = draw; draw(); }
 document.addEventListener("click", e => { const zb = e.target.closest && e.target.closest("[data-twcz]"); if (zb) { e.stopPropagation(); const c = zb.closest(".twc"); if (c && c._draw && c._v) { if (zb.dataset.twcz === "0") { c._z = null; c._draw(); } else twcZc(c, ((c._z && c._z.f) || 1) * (zb.dataset.twcz === "in" ? 1.6 : 1 / 1.6)); } return; }
-  const b = e.target.closest && e.target.closest("[data-twcsty]"); if (!b) return; e.stopPropagation(); satSet("twcSty", b.dataset.twcsty);
+  const b = e.target.closest && e.target.closest("[data-twcsty]"); if (!b) return; e.stopPropagation(); satSet("twcSty2", b.dataset.twcsty);
   document.querySelectorAll(".twc").forEach(c => { if (c._draw) c._draw(); }); }, true);
 // pinch to zoom, drag to move once zoomed in (same feel as the Taxi routes map): the viewBox follows the fingers, the picture redraws sharp on release.
 // Not zoomed, one finger still scrolls the NOTAM list; zoomed in, a drag on the picture moves the picture.
@@ -5553,7 +5553,7 @@ function twcBuild(n, A, osm, sty, z) {
   if (later && !q.work) chip = daily ? `CLOSED DAILY ${q.dly[2]}-${q.dly[3]}Z · OPEN AT YOUR TIME`.replace("AT YOUR TIME", trip ? "AT YOUR TIME" : "NOW") : chip + (trip ? " · NOT AT YOUR TIME" : " · NOT IN EFFECT NOW");
   // view: centred on the spot, never tighter than about 1,100 ft across
   const F = poly || segs.flat(), xs = F.map(p => p[0]), ys = F.map(p => p[1]), fcx = (Math.min(...xs) + Math.max(...xs)) / 2, fcy = (Math.min(...ys) + Math.max(...ys)) / 2, cx = z ? z.cx : fcx, cy = z ? z.cy : fcy;
-  const Wf = (1 / ((z && z.f) || 1)) * Math.max((Math.max(...xs) - Math.min(...xs)) / .6, (Math.max(...ys) - Math.min(...ys)) * 1.5 / .6, 1080), sc = W / Wf, S = p => [(p[0] - cx) * sc + W / 2, (p[1] - cy) * sc + H / 2];
+  const Wf = (1 / ((z && z.f) || 1)) * 1.9 * Math.max((Math.max(...xs) - Math.min(...xs)) / .6, (Math.max(...ys) - Math.min(...ys)) * 1.5 / .6, 1080), sc = W / Wf, S = p => [(p[0] - cx) * sc + W / 2, (p[1] - cy) * sc + H / 2];
   const pl = c => c.map(p => { const s = S(p); return f(s[0]) + "," + f(s[1]); }).join(" "), tw = Math.max(9, 72 * sc);
   let o = `<defs><pattern id="twhz" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="11" height="11" fill="#ff8a00" fill-opacity=".28"/><rect width="4.5" height="11" fill="#ff8a00" fill-opacity=".8"/></pattern><pattern id="twhx" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="11" height="11" fill="${COL}" fill-opacity=".28"/><rect width="4.5" height="11" fill="${COL}" fill-opacity=".75"/></pattern><clipPath id="twlc"><rect x="11" y="${H - 111}" width="140" height="100" rx="7"/></clipPath></defs>`;
   if (sty !== "map") { const inv = (x, y) => P.inv([cx + (x - W / 2) / sc, cy + (y - H / 2) / sc]); // Esri photo through this drawing's own projection (shared satTiles)
