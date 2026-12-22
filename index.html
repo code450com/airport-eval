@@ -10041,20 +10041,30 @@ function meaParse(R, G, rs) { const pos = id => { if (G && G.p[id]) return G.p[i
     const off = c && R.dest && R.dest.c && t !== R.dest.id && nmTo(a0, c) + nmTo(c, R.dest.c) > dd * 1.3 + 120;
     if (c && !awyLike && !off) leg({ id: t, c }, {}); else bad.push(t); }
   leg({ id: R.dest.id, c: R.dest.c }, {}); bad.forEach(b => delete src[b]); return { pts, legs, bad, src, dist: legs.reduce((s, l) => s + l.d, 0) }; }
-// ---- Centers & FIRs (C1, Steven 2026-12-22): which FIR each point is in (VATSpy outlines, approximate), the likely U.S. Center
+// ---- Centers & FIRs (C1, Steven 2026-12-22): which FIR each point is in, the likely U.S. Center
+// U.S. Centers and U.S. oceanic FIRs use the FAA's official NASR ARB boundaries (artcc.js, weekly artcc-data job; HIGH lines at FL180 and up,
+// LOW below); only foreign FIRs still use the approximate VATSpy outlines (airspace.js).
 // frequency only inside U.S. Centers (never the nearest U.S. site over Mexico), guard 121.5/243.0 skipped, top three per stretch.
-const FIRNM = { MMZT: "Mazatlán", MMTY: "Monterrey", MMEX: "México", MMID: "Mérida", MMFR: "México", MMFO: "Mazatlán Oceanic", CZVR: "Vancouver", CZEG: "Edmonton", CZWG: "Winnipeg", CZYZ: "Toronto", CZUL: "Montréal", CZQM: "Moncton", CZQX: "Gander", CZQO: "Gander Oceanic", MUFH: "Havana", MYNA: "Nassau", TJZS: "San Juan", KZWY: "New York Oceanic", KZAK: "Oakland Oceanic", PAZA: "Anchorage", PHZH: "Honolulu", MHCC: "Central America", MKJK: "Kingston", MDCS: "Santo Domingo", TTZP: "Piarco", EGGX: "Shanwick", BIRD: "Reykjavík", LPPO: "Santa Maria" };
+const FIRNM = { MMZT: "Mazatlán", MMTY: "Monterrey", MMEX: "México", MMID: "Mérida", MMFR: "México", MMFO: "Mazatlán Oceanic", CZVR: "Vancouver", CZEG: "Edmonton", CZWG: "Winnipeg", CZYZ: "Toronto", CZUL: "Montréal", CZQM: "Moncton", CZQX: "Gander", CZQO: "Gander Oceanic", MUFH: "Havana", MYNA: "Nassau", TJZS: "San Juan", KZWY: "New York Oceanic", KZAK: "Oakland Oceanic", KZAP: "Anchorage Oceanic", PAZA: "Anchorage", PHZH: "Honolulu", MHCC: "Central America", MKJK: "Kingston", MDCS: "Santo Domingo", TTZP: "Piarco", EGGX: "Shanwick", BIRD: "Reykjavík", LPPO: "Santa Maria" };
 const usCtrOf = id => /^KZ/.test(id) ? id.slice(1) : ({ PAZA: "ZAN", PHZH: "ZHN", TJZS: "ZSU", PGZU: "ZUA" })[id] || null;
-let FIRIX = null; const firIx = () => FIRIX || (FIRIX = (window.G5AIRSPACE || []).map(([id, oc, la, lo, rings]) => { let a = 180, b = -180, c = 90, d = -90; rings.forEach(r => r.forEach(([x, y]) => { if (x < a) a = x; if (x > b) b = x; if (y < c) c = y; if (y > d) d = y; })); return { id, oc, la, lo, rings, bb: [a, b, c, d], ar: (b - a) * (d - c) }; }));
+// official FAA lines replace every VATSpy U.S. entry; one Center line set per band, plus each oceanic CTA/FIR (FIR preferred over CTA, UTA skipped)
+const ARTID = { ZAN: "PAZA", ZHN: "PHZH", ZSU: "TJZS" }, artId = z => ARTID[z] || "K" + z;
+const firBox = (id, oc, la, lo, rings, off) => { let a = 1e3, b = -1e3, c = 90, d = -90; rings.forEach(r => r.forEach(([x, y]) => { if (x < a) a = x; if (x > b) b = x; if (y < c) c = y; if (y > d) d = y; })); return { id, oc, la, lo, rings, bb: [a, b, c, d], ar: (b - a) * (d - c), off }; };
+const FIRIX = {}; const firIx = (hi = true) => { const A = window.G5ARTCC && window.G5ARTCC.c && window.G5ARTCC.c.length ? window.G5ARTCC.c : null, k = (hi ? "H" : "L") + (A ? 1 : 0), L = []; if (FIRIX[k]) return FIRIX[k];
+  if (A) { const pick = {}; A.forEach(e => { const [z, nm, alt, ty] = e; if (ty === "ARTCC" ? alt !== (hi ? "HIGH" : "LOW") : ty === "UTA") return; const q = ty === "ARTCC" ? 0 : ty === "FIR" ? 1 : ty === "CTA/FIR" ? 2 : 3, kk = z + (ty === "ARTCC" ? "a" : "o"); if (!pick[kk] || pick[kk].q > q) pick[kk] = { e, q }; });
+    Object.values(pick).forEach(({ e }) => { const [z, nm, alt, ty, la, lo, rings] = e, R = rings.map(r => { const o = []; for (let i = 0; i + 1 < r.length; i += 2) o.push([r[i], r[i + 1]]); return o; }); L.push(firBox(artId(z), ty === "ARTCC" ? 0 : 1, la, lo, R, 1)); }); }
+  (window.G5AIRSPACE || []).forEach(([id, oc, la, lo, rings]) => { if (A && (usCtrOf(id) || /^KZ/.test(id))) return; L.push(firBox(id, oc, la, lo, rings, 0)); });
+  return FIRIX[k] = L; };
 const firPip = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
-function firAt(c) { const x = c[1], y = c[0]; let best = null; for (const F of firIx()) { const [a, b, cc, d] = F.bb; if (x < a || x > b || y < cc || y > d || (best && F.ar >= best.ar)) continue; if (F.rings.some(r => firPip(x, y, r))) best = F; } return best ? best.id : ""; }
+function firAt(c, hi = true) { const y = c[0]; let best = null; for (const F of firIx(hi)) { const [a, b, cc, d] = F.bb; if (y < cc || y > d || (best && (best.off > F.off || (best.off === F.off && F.ar >= best.ar)))) continue;
+  for (const x of [c[1], c[1] - 360, c[1] + 360]) if (x >= a && x <= b && F.rings.some(r => firPip(x, y, r))) { best = F; break; } } return best ? best.id : ""; }
 const firName = (id, G) => { const u = usCtrOf(id); return u && G && G.n && G.n[u] ? G.n[u] : FIRNM[id] || id || "Outside U.S."; };
 async function meaCtr(P, cr, G) { const C = []; if (!G || !G.s || !G.s.length || !P.dist) return C;
-  try { await needAS(); } catch (e) {} const hasAS = !!(window.G5AIRSPACE && window.G5AIRSPACE.length);
+  try { await needAS(); } catch (e) {} try { await needArtcc(); } catch (e) {} const hasAS = !!(window.G5AIRSPACE && window.G5AIRSPACE.length || window.G5ARTCC), hi = cr >= 18000;
   const want = cr >= 35000 ? ["U", "H", "B"] : cr >= 18000 ? ["H", "B"] : ["L", "B"], ok = x => want.includes(x[5]) && x[4] !== "121.5" && x[4] !== "243.0";
   const m = Math.max(2, Math.round(P.dist / 10)), Pts = [];
   for (let i = 0; i <= m; i++) { const s = P.dist * i / m, l = P.legs.find(q => s <= q.s1 + 1e-6) || P.legs[P.legs.length - 1], c = gcAt(l.a.c, l.b.c, l.d ? Math.min(1, (s - l.s0) / l.d) : 0);
-    const fir = hasAS ? firAt(c) : "", ctr = hasAS ? usCtrOf(fir) : null; let best = null, bd = 1e9;
+    const fir = hasAS ? firAt(c, hi) : "", ctr = hasAS ? usCtrOf(fir) : null; let best = null, bd = 1e9;
     if (!hasAS || ctr) G.s.forEach(x => { if (!ok(x) || (ctr && x[0] !== ctr)) return; const d = nmTo(c, [x[2], x[3]]); if (d < bd) { bd = d; best = x; } });
     Pts.push({ s, c, fir, best, d: bd }); }
   Pts.forEach(p => { const b = p.best, k = b ? b[0] + b[4] : "x" + p.fir, z = C[C.length - 1];
@@ -10112,9 +10122,10 @@ function meaMap(M, R, B) { const pts = M.C.length ? M.C.flatMap(c => c.P) : M.pt
   if (B && B.land) g += `<path d="${B.land.filter(inb).map(A => flat(A, 1)).join("")}" fill="#f6f4ee" stroke="#b9c3cc" stroke-width=".8"/>`; else g += `<rect width="${W}" height="${H}" fill="#f3f1ea"/>`;
   if (B && B.brd) { g += `<path d="${(B.brd.s || []).filter(inb).map(A => flat(A)).join("")}" fill="none" stroke="#d6dbe0" stroke-width=".7"/><path d="${(B.brd.c || []).filter(inb).map(A => flat(A)).join("")}" fill="none" stroke="#9aa5b0" stroke-width="1.1" stroke-dasharray="4 3"/>`; }
   const cols = mmCol(M), on = new Set(M.C.map(c => c.fir).filter(Boolean)), labs = [];
-  firIx().forEach(F => { const [a, b, c, d] = F.bb; if (b < lo0 || a > lo1 || d < la0 || c > la1) return; const hit = on.has(F.id), us = !!usCtrOf(F.id);
+  const fx0 = firIx(M.cr >= 18000), cen = new Set(fx0.filter(F => F.off && !F.oc).map(F => F.id));
+  fx0.forEach(F => { const [a, b, c, d] = F.bb; if (b < lo0 || a > lo1 || d < la0 || c > la1) return; const hit = on.has(F.id), us = !!usCtrOf(F.id);
     g += `<path d="${F.rings.map(r => flat(r.flat(), 1)).join("")}" fill="${us ? "#2f6fb5" : "#8a939e"}" fill-opacity="${hit ? .07 : 0}" stroke="${hit ? "#4a5866" : "#aab4be"}" stroke-width="${hit ? 1.3 : .8}"${hit ? "" : ' stroke-dasharray="3 3"'}/>`;
-    if (hit || F.ar > 4) labs.push(F); });
+    if ((hit || F.ar > 4) && !(F.oc && F.off && cen.has(F.id) && labs.some(q => q.id === F.id))) labs.push(F); });
   const lineOf = c => c.P.map(p => `${f(X(p[1]))},${f(Y(p[0]))}`).join(" ");
   M.C.forEach((c, i) => { g += `<polyline data-mmi="${i}" class="mmseg" points="${lineOf(c)}" fill="none" stroke="${cols[i]}" stroke-width="${c.nd ? 4 : 5}" stroke-linecap="round"${c.nd ? ' stroke-dasharray="7 5"' : ""}/>`; });
   if (!M.C.length) g += `<polyline points="${M.pts.map(p => `${f(X(p.c[1]))},${f(Y(p.c[0]))}`).join(" ")}" fill="none" stroke="#14324f" stroke-width="3"/>`;
@@ -10122,7 +10133,7 @@ function meaMap(M, R, B) { const pts = M.C.length ? M.C.flatMap(c => c.P) : M.pt
   // tags + MEA pills, placed so they don't overlap each other
   const R0 = [], rp = M.C.flatMap(c => c.P).map(p => [X(p[1]), Y(p[0])]), nearR = (x, y, d) => rp.some(([a, b]) => Math.abs(a - x) < d && Math.abs(b - y) < d), free = (x, y, w, h) => x >= 2 && x + w <= W - 2 && y >= 2 && y + h <= H - 2 && !R0.some(r => x < r[0] + r[2] + 3 && x + w + 3 > r[0] && y < r[1] + r[3] + 3 && y + h + 3 > r[1]);
   const place = (x, y, w, h, side) => { const tries = [0, 1, -1, 2, -2, 3, -3, 4, -4], st = tall ? 22 : 30; for (const sd of [side, -side]) for (const t of tries) { const bx = tall ? (sd > 0 ? x + 16 : x - 16 - w) : x - w / 2 + t * st, by = tall ? y - h / 2 + t * st : (sd > 0 ? y + 14 : y - 14 - h); if (free(bx, by, w, h)) { R0.push([bx, by, w, h]); return [bx, by]; } } return null; };
-  let lb = ""; labs.forEach(F => { const nm = firName(F.id, window.G5R).toUpperCase(), sub = usCtrOf(F.id) ? (usCtrOf(F.id) + " · Center") : "FIR · outline approximate", w = Math.max(nm.length * 8, sub.length * 5.4) + 6; let x = X(F.lo), y = Y(F.la);
+  let lb = ""; labs.forEach(F => { const nm = firName(F.id, window.G5R).toUpperCase(), sub = F.off ? (usCtrOf(F.id) + (F.oc ? " · Oceanic" : " · Center")) : usCtrOf(F.id) ? (usCtrOf(F.id) + " · Center") : "FIR · outline approximate", w = Math.max(nm.length * 8, sub.length * 5.4) + 6; let x = X(F.lo), y = Y(F.la);
     if (!on.has(F.id) && (x < w / 2 + 4 || x > W - w / 2 - 4)) return; if (nearR(x, y, 34)) x += x < W / 2 ? -(w / 2 + 40) : w / 2 + 40; x = cl(x, w / 2 + 4, W - w / 2 - 4); if (y < 16 || y > H - 18 || !free(x - w / 2, y - 12, w, 28) || nearR(x, y, 18)) return; R0.push([x - w / 2, y - 12, w, 28]);
     lb += `<text x="${f(x)}" y="${f(y)}" text-anchor="middle" class="mmfl">${esc(nm)}</text><text x="${f(x)}" y="${f(y + 13)}" text-anchor="middle" class="mmfs">${esc(sub)}</text>`; });
   let fx = ""; M.pts.forEach((p, i) => { const end = !i || i === M.pts.length - 1, x = X(p.c[1]), y = Y(p.c[0]), w = p.id.length * 7 + 4, bx = tall ? x - 7 - w : x - w / 2, by = tall ? y - 7 : y + 5;
@@ -11705,8 +11716,8 @@ const tmiDur = m => { m = Math.max(0, Math.round(m)); return m >= 60 ? `${Math.f
 const tmiPlus = m => (m >= 0 ? "+" : "−") + tmiDur(Math.abs(m));
 const tmiCap = s => String(s || "").toLowerCase().replace(/^./, c => c.toUpperCase());
 const tmiLid = a => a && !a.A?.world ? (a.lid || lidOf(a.id)) : null;
-// which Center the departure is in (VATSIM outlines, approximate), "ZDV"
-async function tmiCtr(c) { try { const F = await mdFirs(); const z = F.find(f => /^KZ/.test(f.id) && czIn(f, c[0], c[1])); return z ? z.id.slice(1) : null; } catch (e) { return null; } }
+// which Center the departure is in (FAA official LOW Center lines when artcc.js loads, else VATSIM outlines), "ZDV"
+async function tmiCtr(c) { try { await needArtcc(); const id = firAt(c, false); if (/^KZ/.test(id)) return id.slice(1); } catch (e) {} try { const F = await mdFirs(); const z = F.find(f => /^KZ/.test(f.id) && czIn(f, c[0], c[1])); return z ? z.id.slice(1) : null; } catch (e) { return null; } }
 // Is the departure inside the program's scope? true / false / null (can't tell: treated as in)
 async function tmiScope(x, R) { if (!x) return { in: null }; const dep = R.dep, dI = (dep.id || "").toUpperCase(), world = dep.A && dep.A.world;
   const inc = Array.isArray(x.inc) ? x.inc : null, sc = +x.sc || 0, dist = nmTo(dep.c, R.dest.c);
@@ -12802,6 +12813,7 @@ function mcShow(m) { const map = m._map, lid = m._snapId, L = window.L; if (!map
   if (swap) { c.classList.add("mcfo"); setTimeout(() => { if (tok === MC.tok) go(); }, 160); } else go();
   snData(lid).then(S => { if (tok !== MC.tok || !c._on) return; c.classList.add("mcfi"); put(S); requestAnimationFrame(() => c.classList.remove("mcfi")); }).catch(() => {}); }
 const needAS = () => window.G5AIRSPACE ? Promise.resolve() : needJs("airspace.js");
+const needArtcc = () => window.G5ARTCC ? Promise.resolve() : needJs("artcc.js");
 // Board map look (Steven 2026-12-21, from the trip board's mini map): Esri's gray canvas tinted soft grey-blue (CSS filter on className bd-l / bd-n) with faint place names on top.
 const boardTL = (t, ov, o) => { const r = L.tileLayer(ov, { ...o, className: (o.className || "") + " bd-r", opacity: .7 }), g = L.layerGroup([t, r]); g.bringToBack = () => { t.bringToBack(); return g; }; g.once = (e, f) => { t.once(e, f); return g; }; g.on = (e, f) => { t.on(e, f); return g; }; g._bd = o.className; return g; };
 const FAAT = s => `https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/${s}/MapServer/tile/{z}/{y}/{x}`;
@@ -13195,8 +13207,9 @@ async function windLayer(R) { const W = await routeWinds(R), G = L.layerGroup();
   W.rows.forEach(r => { if (!r.w) return; L.marker(r.c, { icon: L.divIcon({ className: "wbarb", html: barb(r.w.dir, r.w.spd), iconSize: [30, 38], iconAnchor: [15, 13] }) }).bindPopup(`${KTW(r.w.dir, r.w.spd, null, 1)} · ${Math.round(r.w.t)}°C (ISA ${r.isa >= 0 ? "+" : ""}${Math.round(r.isa)}) · ${hhmm(r.t)}`).addTo(G); });
   return G; }
 async function tfrLayer() { const T = await tfrFetch(), G = L.layerGroup(); T.G.forEach(f => { const id = tfrId(f.properties) || ""; hzRings(f.geometry).forEach(r => { if (r.length > 2) L.polygon(toLL(r), { color: "#d9822b", weight: 1.5, fillOpacity: .18 }).bindPopup(`<b>TFR ${esc(id)}</b><br><a href="https://tfr.faa.gov/" target="_blank" rel="noopener">Read the NOTAM</a>`).addTo(G); }); }); return G; }
-async function artccLayer(c) { await needAS(); const G = L.layerGroup();
-  window.G5AIRSPACE.forEach(([id, oc, la, lo, rings]) => { const us = /^KZ|^PAZA|^PHZH/.test(id); rings.forEach(r => L.polygon(toLL(r), { color: us ? "#5b2a9a" : "#8b6fb0", weight: us ? 1.4 : .9, fill: false, dashArray: oc ? "4 4" : null, interactive: false }).addTo(G));
+async function artccLayer(c) { await needAS(); try { await needArtcc(); } catch (e) {} const G = L.layerGroup();
+  // FAA official Center lines (HIGH) and U.S. oceanic FIRs when artcc.js loaded; foreign FIRs VATSpy (approximate)
+  firIx(true).forEach(({ id, oc, la, lo, rings }) => { const us = !!usCtrOf(id) || /^KZ/.test(id); rings.forEach(r => L.polygon(toLL(r), { color: us ? "#5b2a9a" : "#8b6fb0", weight: us ? 1.4 : .9, fill: false, dashArray: oc ? "4 4" : null, interactive: false }).addTo(G));
     L.marker([la, lo], { icon: L.divIcon({ className: "lfl-lbl", html: esc(us ? id.replace(/^K/, "") : id), iconSize: [44, 14], iconAnchor: [22, 7] }), interactive: false }).addTo(G); });
   return G; }
 function apMark(r, col, lab) { return L.circleMarker(r.c, { radius: 7, color: "#fff", weight: 2, fillColor: col, fillOpacity: 1 }).bindTooltip(`${lab} ${r.id}`, { permanent: true, direction: "right", className: "lfl-lbl" }).on("click", () => dgmPop(r.lid || lidOf(r.id), tripDgList())); }
