@@ -13253,21 +13253,21 @@ async function windLayer(R, ctx = {}) { const W = await routeWinds(R), G = L.lay
     W.rows.forEach((r, i) => { if (V[i]) mark(llW(r.c, ref), V[i], r.t, false).addTo(onRt); }); thin(); };
   // zoomed far out, the route arrows would sit on top of each other: show every one that has room
   const thin = () => { if (!map || !map._loaded) return; let last = null; onRt.eachLayer(m => { const q = map.latLngToContainerPoint(m.getLatLng()), ok = !last || Math.hypot(q.x - last.x, q.y - last.y) >= 30; if (ok) last = q; m.setOpacity(ok ? 1 : 0); }); };
-  const STEPS = [.25, .5, 1, 2, 3, 4, 5, 8, 10, 15, 20, 30];
+  const STEPS = [.25, .5, .75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 15, 20, 30];
   const grid = async () => { if (!map || !map._loaded) return; const n = ++tok, f = fl, sz = map.getSize(); if (!sz.x || !sz.y) return;
     thin();
-    const b = map.getBounds(), px = sz.x < 600 ? 72 : 90, dpp = 360 / (256 * 2 ** map.getZoom()), cos = Math.max(.3, Math.cos(map.getCenter().lat * D2R));
+    const b = map.getBounds(), px = sz.x < 600 ? 44 : 54, dpp = 360 / (256 * 2 ** map.getZoom()), cos = Math.max(.3, Math.cos(map.getCenter().lat * D2R));
     let i = STEPS.findIndex(v => v >= px * dpp); if (i < 0) i = STEPS.length - 1;
     const rp = line.map(c => map.latLngToContainerPoint(c)), near = q => rp.some((a, k) => { const c = rp[k + 1] || a, dx = c.x - a.x, dy = c.y - a.y, u = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(q.x - a.x - u * dx, q.y - a.y - u * dy) < 34; });
     let P; for (;; i++) { const lo = STEPS[i], la = STEPS.reduce((m, v) => Math.abs(v - lo * cos) < Math.abs(m - lo * cos) ? v : m, lo); P = [];
       for (let y = Math.ceil(Math.max(-78, b.getSouth()) / la) * la; y <= Math.min(78, b.getNorth()); y += la)
         for (let x = Math.ceil(b.getWest() / lo) * lo; x <= b.getEast(); x += lo) { const q = map.latLngToContainerPoint([y, x]); if (q.x > 14 && q.y > 14 && q.x < sz.x - 14 && q.y < sz.y - 28 && !near(q)) P.push([y, x]); }
-      if (P.length <= 90 || i >= STEPS.length - 1) break; }
+      if (P.length <= 220 || i >= STEPS.length - 1) break; }
     const key = c => `${f}|${c[0]}|${((c[1] + 540) % 360) - 180}`;
     const show = () => { off.clearLayers(); P.forEach(c => { const w = C.get(key(c)); if (w) mark(c, w, mid, true).addTo(off); }); };
     const need = P.filter(c => !C.has(key(c))); show(); if (!need.length) { if (note) { note = ""; draw(); } return; }
     note = "Loading winds…"; draw();
-    try { const V = await windsAt(need.map(c => ({ c: [c[0], ((c[1] + 540) % 360) - 180], t: mid })), f); need.forEach((c, k) => { if (V[k]) C.set(key(c), V[k]); }); if (n !== tok) return; note = ""; show(); }
+    try { for (let at = 0; at < need.length; at += 100) { const part = need.slice(at, at + 100), V = await windsAt(part.map(c => ({ c: [c[0], ((c[1] + 540) % 360) - 180], t: mid })), f); part.forEach((c, k) => { if (V[k]) C.set(key(c), V[k]); }); if (n !== tok) return; show(); } note = ""; }
     catch (e) { if (n !== tok) return; note = "Winds across the map didn't load just now. Tap an altitude to try again."; }
     draw(); };
   const later = () => { clearTimeout(tm); tm = setTimeout(grid, 450); };
