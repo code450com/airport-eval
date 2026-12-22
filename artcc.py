@@ -3,9 +3,9 @@
 Usage:  python3 artcc.py              # finds the current cycle on faa.gov and downloads ARB_CSV.zip
         python3 artcc.py --zip FILE   # use an already-downloaded *_ARB_CSV.zip
 
-Writes artcc.js: window.G5ARTCC = {eff, src, c: [[id, name, code, labLat, labLon, rings]]}
+Writes artcc.js: window.G5ARTCC = {eff, src, c: [[id, name, alt, type, labLat, labLon, rings]]}
   id    NASR location id (ZDV, ZAN, ZNY ...)
-  code  NASR boundary code as published: HIGH, LOW, FIR, CTA, UTA, CTA/FIR, BDRY ...
+  alt   NASR ALTITUDE as published (HIGH, LOW, UNLIMITED ...); type NASR TYPE (ARTCC, CTA, FIR, CTA/FIR, UTA)
   rings list of rings, each a flat [lon, lat, lon, lat, ...] list, longitudes unwrapped so a ring never jumps 360 degrees.
 Used by the MEA & Center tile's Centers & FIRs map in place of the approximate VATSpy outlines for U.S. Centers.
 """
@@ -65,10 +65,10 @@ def main():
         for r in rows(z, base): B[(r.get("LOCATION_ID") or "").strip()] = r
         print("ARB_BASE columns:", list(next(iter(B.values())).keys()) if B else [])
     k = lambda r, *ks: next(((r.get(x) or "").strip() for x in ks if (r.get(x) or "").strip()), "")
-    print("boundary codes:", Counter(k(r, "BNDRY_CODE", "ALT_STRUCTURE", "TYPE") for r in S).most_common())
+    print("altitude / type:", Counter((k(r, "ALTITUDE"), k(r, "TYPE")) for r in S).most_common())
     G = defaultdict(list); name = {}
     for r in S:
-        lid = k(r, "LOCATION_ID"); code = k(r, "BNDRY_CODE", "ALT_STRUCTURE", "TYPE"); la = num(k(r, "LAT_DECIMAL")); lo = num(k(r, "LONG_DECIMAL", "LON_DECIMAL"))
+        lid = k(r, "LOCATION_ID"); code = (k(r, "ALTITUDE") or "-") + "|" + (k(r, "TYPE") or "-"); la = num(k(r, "LAT_DECIMAL")); lo = num(k(r, "LONG_DECIMAL", "LON_DECIMAL"))
         if not lid or la is None or lo is None: continue
         seq = num(k(r, "POINT_SEQ", "SEQ")) or 0; G[(lid, code)].append((seq, lo, la, k(r, "BNDRY_PT_DESCRIP").upper())); name[lid] = k(r, "LOCATION_NAME") or name.get(lid, "")
     out = []; npt = 0
@@ -88,8 +88,8 @@ def main():
             c = x0 * y1 - x1 * y0; A += c; Cx += (x0 + x1) * c; Cy += (y0 + y1) * c
         lab = (round(Cy / (3 * A), 2), round(Cx / (3 * A), 2)) if abs(A) > 1e-9 else (big[0][1], big[0][0])
         npt += sum(len(r) for r in rings)
-        out.append([lid, name.get(lid, ""), code, lab[0], lab[1], [[round(v, 3) for p in r for v in p] for r in rings]])
-        print(f"  {lid:5} {code:9} {name.get(lid, '')[:40]:40} rings={len(rings)} pts={sum(len(r) for r in rings)}")
+        out.append([lid, name.get(lid, ""), *code.split("|", 1), lab[0], lab[1], [[round(v, 3) for p in r for v in p] for r in rings]])
+        print(f"  {lid:5} {code:16} {name.get(lid, '')[:40]:40} rings={len(rings)} pts={sum(len(r) for r in rings)}")
     if len(out) < 20: raise SystemExit(f"only {len(out)} boundaries parsed; keeping the old artcc.js")
     eff = k(S[0], "EFF_DATE") or cyc
     with open(os.path.join(HERE, "artcc.js"), "w") as f:
