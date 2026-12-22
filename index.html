@@ -12883,9 +12883,10 @@ const WXG_KEY = { ice: [["#a9d4f5", "Trace/light"], ["#3d8fd6", "Moderate"], ["#
 async function gridLayer(c, k) { const M = await wxMan(), P = M[k]; if (!P || !(P.hours || []).length) throw new Error("no " + k);
   const want = +(c.when || new Date()); let hi = P.hours.reduce((b, h, i) => Math.abs(Date.parse(h.valid) - want) < Math.abs(Date.parse(P.hours[b].valid) - want) ? i : b, 0);
   if (c[k + "H"] != null && P.hours[c[k + "H"]]) hi = c[k + "H"];
-  let bi = c[k + "B"]; if (bi == null || !P.bands[bi]) { const fl = c.R ? c.R.fl * 100 : (k === "ice" ? 9000 : 35000); bi = Math.max(0, (P.lims || []).findIndex(([a, b]) => fl >= a && fl < b)); if (k === "ice" && (!c.R || fl >= 30000)) bi = 1; }
+  let bi = c[k + "B"], above = 0; if (c.R) { const ft = (c.windFl || c.R.fl) * 100, L0 = P.lims || []; bi = L0.findIndex(([a, b]) => ft >= a && ft < b); if (bi < 0) { above = L0.length ? L0[L0.length - 1][1] : 0; bi = k === "ice" ? 1 : P.bands.length - 1; } }
+  else if (bi == null || !P.bands[bi]) { const ft = k === "ice" ? 9000 : 35000; bi = Math.max(0, (P.lims || []).findIndex(([a, b]) => ft >= a && ft < b)); if (k === "ice") bi = 1; }
   const h = P.hours[hi], G = L.imageOverlay(`${WXG_URL}/${h.files[bi]}`, M.bounds, { opacity: .72, interactive: false, attribution: "Icing/turbulence: NOAA DAFS (IFI, GTG)" });
-  G.P = P; G.hi = hi; G.bi = bi; G.cyc = M.cycle; return G; }
+  G.P = P; G.hi = hi; G.bi = bi; G.above = above; G.cyc = M.cycle; return G; }
 const awT = v => v == null ? null : new Date(typeof v === "number" ? v * 1000 : v);
 const awRings = g => g.coords ? [g.coords.map(q => [+q.lon, +q.lat])] : g.geometry ? hzRings(g.geometry) : [];
 const awList = J => Array.isArray(J) ? J : (J && J.features || []).map(f => ({ ...f.properties, geometry: f.geometry }));
@@ -13241,11 +13242,12 @@ async function dvLinesLayer(R) { let PCk = null; try { PCk = await needJsOnce("p
 const WIND_FLS = [50, 100, 180, 240, 300, 340, 390, 450];
 async function windLayer(R, ctx = {}) { const W = await routeWinds(R), G = L.layerGroup(), onRt = L.layerGroup().addTo(G), off = L.layerGroup().addTo(G), ref = llRef(R);
   const C = new Map(), line = llLine(rLine(R, 64), ref), mid = R.at(R.dist / 2);
-  let fl = ctx.windFl || R.fl, map = null, bar = null, tm = 0, tok = 0, rtok = 0, note = "";
+  let fl = ctx.windFl || R.fl, map = null, tm = 0, tok = 0, rtok = 0, note = "";
   const mark = (c, w, t, small) => L.marker(c, { icon: L.divIcon({ className: "wbarb" + (small ? " wboff" : ""), html: barb(w.dir, w.spd), iconSize: [30, 38], iconAnchor: [15, 13] }), zIndexOffset: small ? -200 : 0 })
     .bindPopup(`<b>${esc(flLbl(fl))}</b> ${KTW(w.dir, w.spd, null, 1)} · ${Math.round(w.t)}°C (ISA ${w.t - isaT(fl) >= 0 ? "+" : ""}${Math.round(w.t - isaT(fl))}) · ${hhmm(t)}`);
-  const draw = () => { if (!bar) return; const L0 = [...new Set([...WIND_FLS, R.fl])].sort((a, b) => a - b);
-    bar.innerHTML = `<div class="wndh"><b>Wind altitude</b>${L0.map(f => `<button type="button" data-wfl="${f}" class="${f === fl ? "on" : ""}" aria-pressed="${f === fl}">${esc(flLbl(f))}${f === R.fl ? "<i>yours</i>" : ""}</button>`).join("")}</div><div class="meta" aria-live="polite">${note || `Knots. Route arrows are for when you pass; the rest of the map is for ${hhmm(mid)}, mid-flight. Move or zoom the map to fill in more.`}</div>`; };
+  const draw = () => { if (ctx.onAlt) ctx.onAlt(); };
+  G.info = () => note || `Winds in knots. Route arrows are for when you pass; the rest of the map is for ${hhmm(mid)}, mid-flight.`;
+  G.setFl = f => { fl = f; note = ""; route(); grid(); };
   const route = async () => { const n = ++rtok, f = fl; let V; try { V = f === R.fl ? W.rows.map(r => r.w) : await windsAt(W.rows, f); } catch (e) { V = null; }
     if (n !== rtok) return; onRt.clearLayers(); if (!V) { note = "Winds didn't load just now. Tap an altitude to try again."; draw(); return; }
     W.rows.forEach((r, i) => { if (V[i]) mark(llW(r.c, ref), V[i], r.t, false).addTo(onRt); }); thin(); };
@@ -13269,12 +13271,8 @@ async function windLayer(R, ctx = {}) { const W = await routeWinds(R), G = L.lay
     catch (e) { if (n !== tok) return; note = "Winds across the map didn't load just now. Tap an altitude to try again."; }
     draw(); };
   const later = () => { clearTimeout(tm); tm = setTimeout(grid, 450); };
-  G.on("add", e => { map = e.target._map; const mm = map && map.getContainer().closest(".mm"); map.on("moveend resize", later);
-    if (mm) { bar = document.createElement("div"); bar.className = "wndb"; const at = mm.querySelector(":scope > .mcg") || mm.querySelector(".mmbot"); at.parentElement.insertBefore(bar, at);
-      bar.addEventListener("click", ev => { const t = ev.target.closest("[data-wfl]"); if (!t) return; fl = +t.dataset.wfl; ctx.windFl = fl; note = ""; draw(); if (ctx.onWind) ctx.onWind(); route(); grid(); });
-      draw(); setTimeout(() => { try { map.invalidateSize({ pan: false }); } catch (x) {} }, 30); }
-    later(); });
-  G.on("remove", () => { clearTimeout(tm); tok++; if (bar) bar.remove(); bar = null; if (map) { map.off("moveend resize", later); const m = map; setTimeout(() => { try { m.invalidateSize({ pan: false }); } catch (x) {} }, 30); } });
+  G.on("add", e => { map = e.target._map; map.on("moveend resize", later); later(); });
+  G.on("remove", () => { clearTimeout(tm); tok++; if (map) map.off("moveend resize", later); });
   await route(); return G; }
 async function tfrLayer() { const T = await tfrFetch(), G = L.layerGroup(); T.G.forEach(f => { const id = tfrId(f.properties) || ""; hzRings(f.geometry).forEach(r => { if (r.length > 2) L.polygon(toLL(r), { color: "#d9822b", weight: 1.5, fillOpacity: .18 }).bindPopup(`<b>TFR ${esc(id)}</b><br><a href="https://tfr.faa.gov/" target="_blank" rel="noopener">Read the NOTAM</a>`).addTo(G); }); }); return G; }
 async function artccLayer(c) { await needAS(); try { await needArtcc(); } catch (e) {} const G = L.layerGroup();
@@ -13386,7 +13384,7 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
       if (k === "wx") return "Radar, SIGMETs and G-AIRMETs along the route. Tap a shape for details. More weather under All layers.";
       if (k === "air") return "TFRs and Center lines" + (GPH.hit ? ", GPS jamming" : "") + (CZ.hit ? ", conflict zones" : "") + ". Tap a shape for details.";
       if (k === "radio") { const M = MEAV && MEAV.dep === R.dep.id && MEAV.dest === R.dest.id ? MEAV : null; if (M && M.C.length) { const a = M.C.find(c => !c.nd), n = new Set(M.C.map(c => c.ctr || c.fir)).size; return `${n} Center${n > 1 ? "s" : ""} on the route${a ? ` · first <b>${esc(a.ctr)} ${esc(a.f)}</b>` : ""} · tap a frequency tag for the top three`; } return "Likely Center frequencies and MEAs along the route. Tap a frequency tag for the top three."; }
-      if (k === "fuel") return "ETPs on your route with their two airports, and winds across the map. Pick the wind altitude below. Tap a diamond for the minutes.";
+      if (k === "fuel") return "ETPs on your route with their two airports, and winds across the map. Pick the altitude below. Tap a diamond for the minutes.";
       if (k === "div") { const n = routeDiv(R).length; return `${n} diversion airport${n === 1 ? "" : "s"} on the route that suit your airplane (runway, approach, weight bearing). Tap one for details.`; }
     } catch (e) {} return ""; };
   const mcKeys = () => { const P = pgDef(pg), O = P.o.filter(has).slice(0, 5), chk = k => !!side.querySelector(`[data-ly="${k}"]:checked`);
@@ -13397,7 +13395,7 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
     W.querySelector(".mck.L").innerHTML = n ? "" : left; W.querySelector(".mck.R").innerHTML = n ? "" : right; W.querySelector(".mcg").innerHTML = n ? `<div class="mcgl">${right}</div><div class="mcgp">${left}</div>` : ""; };
   const mcSet = k => { if (!MC_PG.some(p => p.k === k)) return; pg = k; skey = "mapL-route-" + k; try { localStorage.setItem("mapPg-route", k); } catch (e) {} const want = pgOn(k);
     side.querySelectorAll("[data-ly]").forEach(x => { const y = want.includes(x.dataset.ly); if (x.checked !== y) { x.checked = y; turn(x.dataset.ly, y); } }); lyCnt(); mcDraw(); say(mcSum(k)); };
-  ctx.onWind = () => { const t = side.querySelector('[data-ly="wind"] ~ span'); if (t) t.textContent = `Winds at ${flLbl(ctx.windFl || ctx.R.fl)}`; mcDraw(); if (mc) say(`Winds now at ${esc(flLbl(ctx.windFl || ctx.R.fl))}`); };
+  ctx.onWind = () => { const t = side.querySelector('[data-ly="wind"] ~ span'); if (t) t.textContent = `Winds at ${flLbl(ctx.windFl || ctx.R.fl)}`; mcDraw(); if (mc) say(`Altitude now ${esc(flLbl(ctx.windFl || ctx.R.fl))}`); };
   if (mc) { MC_LIVE = { el: W, set: mcSet };
     W.addEventListener("click", e => { const p = e.target.closest("[data-mcp]"); if (p) return mcSet(p.dataset.mcp);
       const t = e.target.closest("[data-mct]"); if (t) { const x = side.querySelector(`[data-ly="${t.dataset.mct}"]`); if (x) { x.checked = !x.checked; x.dispatchEvent(new Event("change")); say(`${esc(lbl(t.dataset.mct))} ${x.checked ? "on" : "off"}`); } return; }
@@ -13418,10 +13416,25 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
   // radar loop
   let tm = null; const loopStop = () => { clearInterval(tm); tm = null; bar(); }; ctx.onFrame = i => { stx.hidden = false; stx.textContent = `Radar ${hhmm(rdrTime(i))}${i === RDR_FR.length - 1 ? " · latest" : ""}`; const s = bot.querySelector("[data-fr]"); if (s) { s.querySelectorAll("i").forEach((x, k) => x.classList.toggle("on", k === i)); s.setAttribute("aria-valuenow", i); s.setAttribute("aria-valuetext", hhmm(rdrTime(i))); } };
   const loopPlay = () => { const R0 = LY.radar; if (!R0 || tm) return; let i = 0; tm = setInterval(() => { if (!document.body.contains(mapEl)) return clearInterval(tm); i = (i + 1) % (RDR_FR.length + 2); R0.setFrame(Math.min(i, RDR_FR.length - 1)); }, 550); bar(); };
+  // one altitude for winds, turbulence and icing (Steven 2026-12-22)
+  let ab = null; const shown = k => LY[k] && map.hasLayer(LY[k]);
+  const altBar = () => { const R = ctx.R, on = !!R && ["wind", "turb", "ice"].some(shown), was = !!ab;
+    if (!on) { if (ab) { ab.remove(); ab = null; setTimeout(() => map.invalidateSize({ pan: false }), 30); } return; }
+    if (!ab) { ab = document.createElement("div"); ab.className = "wndb"; const mm = mapEl.closest(".mm"), at = mm.querySelector(":scope > .mcg") || mm.querySelector(".mmbot"); at.parentElement.insertBefore(ab, at); ab.addEventListener("click", e => { const t = e.target.closest("[data-wfl]"); if (t) setAlt(+t.dataset.wfl); }); }
+    const fl = ctx.windFl || R.fl, L0 = [...new Set([...WIND_FLS, R.fl])].sort((a, b) => a - b), info = [];
+    if (shown("wind") && LY.wind.info) info.push(LY.wind.info());
+    ["turb", "ice"].forEach(k => { if (!shown(k) || !LY[k].P) return; const n = k === "turb" ? "Turbulence" : "Icing", band = LY[k].P.bands[LY[k].bi];
+      info.push(LY[k].above ? `${n} data stops at ${flLbl(Math.floor(LY[k].above / 100))}, so the map shows ${band}${k === "ice" ? " (climb and descent)" : ""}.` : `${n} comes in altitude bands: showing ${band}.`); });
+    ab.innerHTML = `<div class="wndh"><b>Altitude</b>${L0.map(f => `<button type="button" data-wfl="${f}" class="${f === fl ? "on" : ""}" aria-pressed="${f === fl}">${esc(flLbl(f))}${f === R.fl ? "<i>yours</i>" : ""}</button>`).join("")}</div><div class="meta" aria-live="polite">${info.map(esc).join("<br>")}</div>`;
+    if (!was) setTimeout(() => map.invalidateSize({ pan: false }), 30); };
+  const setAlt = f => { ctx.windFl = f; ["turb", "ice"].forEach(k => { const l = LY[k]; if (!l) return; const was = map.hasLayer(l); if (was) map.removeLayer(l); delete LY[k]; if (was) turn(k, true); });
+    if (LY.wind && LY.wind.setFl) LY.wind.setFl(f); altBar(); if (ctx.onWind) ctx.onWind(); };
+  ctx.onAlt = () => altBar();
   const bar = () => { const r = LY.radar && map.hasLayer(LY.radar), g = LY.gair && map.hasLayer(LY.gair);
+    altBar();
     bot.innerHTML = (r ? `<button type="button" class="pill${tm ? " on" : ""}" data-play>${tm ? "❚❚ Pause" : "▶ Loop last hour"}</button><div class="rfs" data-fr role="slider" tabindex="0" aria-label="Radar frame" aria-valuemin="0" aria-valuemax="${RDR_FR.length - 1}" aria-valuenow="${LY.radar.ix}" aria-valuetext="${hhmm(rdrTime(LY.radar.ix))}">${RDR_FR.map((_, i) => `<i${i === LY.radar.ix ? ' class="on"' : ""}></i>`).join("")}</div>` : "")
       + (g && LY.gair.times && LY.gair.times.length ? `<span class="lb" style="font-weight:800;color:var(--mute)">G-AIRMET</span><select data-ga style="font:inherit;font-size:0.75rem">${LY.gair.times.map(t => `<option value="${t}"${t === LY.gair.pick ? " selected" : ""}>${hhmm(new Date(t))}</option>`).join("")}</select>` : "")
-      + ["ice", "turb"].map(k => { const l = LY[k]; if (!l || !map.hasLayer(l) || !l.P) return ""; return `<span class="lb" style="font-weight:800;color:var(--mute)">${WXG_LBL[k]}</span><select data-gb="${k}" style="font:inherit;font-size:0.75rem">${l.P.bands.map((b, i) => `<option value="${i}"${i === l.bi ? " selected" : ""}>${esc(b)}</option>`).join("")}</select><select data-gh="${k}" style="font:inherit;font-size:0.75rem">${l.P.hours.map((h, i) => `<option value="${i}"${i === l.hi ? " selected" : ""}>${hhmm(new Date(h.valid))}</option>`).join("")}</select><span class="wxgk">${WXG_KEY[k].map(([c, t]) => `<i style="background:${c}"></i>${t}`).join(" ")}</span>`; }).join("")
+      + ["ice", "turb"].map(k => { const l = LY[k]; if (!l || !map.hasLayer(l) || !l.P) return ""; return `<span class="lb" style="font-weight:800;color:var(--mute)">${WXG_LBL[k]}</span>${ctx.R ? `<b style="font-size:0.75rem">${esc(l.P.bands[l.bi])}</b>` : `<select data-gb="${k}" style="font:inherit;font-size:0.75rem">${l.P.bands.map((b, i) => `<option value="${i}"${i === l.bi ? " selected" : ""}>${esc(b)}</option>`).join("")}</select>`}<select data-gh="${k}" style="font:inherit;font-size:0.75rem">${l.P.hours.map((h, i) => `<option value="${i}"${i === l.hi ? " selected" : ""}>${hhmm(new Date(h.valid))}</option>`).join("")}</select><span class="wxgk">${WXG_KEY[k].map(([c, t]) => `<i style="background:${c}"></i>${t}`).join(" ")}</span>`; }).join("")
       + ["jet", "etop"].map(k => { const l = LY[k]; if (!l || !map.hasLayer(l)) return ""; return `<span class="lb" style="font-weight:800;color:var(--mute)">${k === "jet" ? "JET" : "ECHO TOPS"} ${l.valid ? hhmm(new Date(l.valid)) : ""}</span><span class="wxgk">${UA_KEY[k].map(([c, t]) => `<i style="background:${c}"></i>${t}`).join(" ")}</span>`; }).join("")
       + (!r && !g && !["ice", "turb", "jet", "etop"].some(k => LY[k] && map.hasLayer(LY[k])) ? `<span class="meta">Turn on Radar for the loop.</span>` : "");
     const p = bot.querySelector("[data-play]"); if (p) p.addEventListener("click", () => tm ? loopStop() : loopPlay());
