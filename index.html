@@ -6492,7 +6492,7 @@ const dgBtn = (pre, lid, lbl) => `<button type="button" class="mcgo" data-dgpp="
 const IPH = () => { try { return matchMedia("(pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 500; } catch (e) { return false; } };
 const iphSync = () => { const v = IPH(), h = document.documentElement; if (v !== h.classList.contains("iph")) h.classList.toggle("iph", v); };
 iphSync(); addEventListener("resize", iphSync); addEventListener("orientationchange", () => setTimeout(iphSync, 120));
-const mcHandle = (n, c, open, det, detOpen) => `<div class="mcgr"><button type="button" class="mcgh" data-mcsheet aria-pressed="${!!open}"><span class="mcgt"><b>${n}</b> · ${c} layer${c === 1 ? "" : "s"} on</span><span class="mcgc" aria-hidden="true">▲</span></button>${det ? `<button type="button" class="mcgd" data-mcdet aria-pressed="${!!detOpen}"><span class="d1">${det}</span><span class="d2">Back to map</span></button>` : ""}</div>`;
+const mcHandle = (n, c, open, det, detOpen) => `<div class="mcgr"><button type="button" class="mcgh" data-mcsheet aria-pressed="${!!open}"><span class="mcgt"><b>${n} layers</b> · ${c} on</span><span class="mcgc" aria-hidden="true">▲</span></button>${det ? `<button type="button" class="mcgd" data-mcdet aria-pressed="${!!detOpen}"><span class="d1">${det}</span><span class="d2">Back to map</span></button>` : ""}</div>`;
 function mcBarHtml(o) { return `<div class="mct"><span class="mctp">${o.t || ""}</span><span class="mctr">${o.sub || ""}</span><button type="button" class="mchl" data-mchl aria-pressed="${!!o.hid}">${o.hid ? "Show labels" : "Hide labels"}</button><span class="mctb"><button type="button" class="mcz" data-mcz="-1" aria-label="Zoom out">−</button><button type="button" class="mcz" data-mcz="1" aria-label="Zoom in">+</button><button type="button" class="mcmb" data-mcmenu aria-label="More: labels, zoom, layers" aria-pressed="false">⋯</button>${o.tail || ""}</span><div class="mcmenu" role="menu"><button type="button" data-mcprox="[data-mchl]" data-mcpl="hl"></button><button type="button" data-mcprox='[data-mcz="-1"]'>− Zoom out</button><button type="button" data-mcprox='[data-mcz="1"]'>+ Zoom in</button><button type="button" data-mcprox="[data-lyb]">◧ All layers</button></div></div>`; }
 const DG_ALSL = t => /^ALSF|MALSR|SSALR|ALSAF/.test(t || "") ? 2400 : /ODALS/.test(t || "") ? 1500 : /MALS|SSAL|SALS/.test(t || "") ? 1400 : 0;
 const dgLS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
@@ -6659,7 +6659,7 @@ function masterDraw() {
   const cirOn = apxK === "circ", cirT = cirL.length ? "Circle " + circMin(cirL.find(c => c.mn && !c.mn.na) || cirL[0]).replace(" (check plate)", "") : "";
   const nar = (box.clientWidth || innerWidth) < 600 || IPH(), ky = (cls, attr, txt, dot, lab) => `<button type="button" class="mcky${cls}" ${attr}${lab ? ` aria-label="${esc(lab)}"` : ""}><i class="lsk" aria-hidden="true"></i><span>${txt}${dot ? '<i class="mcdt" aria-hidden="true"></i>' : ""}</span></button>`;
   const pgIn = mState.pgIn ? " mcin" : ""; mState.pgIn = 0;
-  const kL = DGPG.map(p => ky(p.k === pg ? " mcsl" : "", `data-dgpg="${p.k}" aria-pressed="${p.k === pg}"`, esc(p.n))).join("");
+  const kL = DGPG.map((p, i) => ky(p.k === pg ? " mcsl" : "", `data-dgpg="${p.k}" aria-pressed="${p.k === pg}" style="--kc:${MC_COL[i]}"`, esc(p.n))).join("");
   const RO = PG.o.filter(avail).slice(0, 5), kRa = RO.map(k => k === "circ" ? ky(cirOn ? " on" : "", `data-dgcirc aria-pressed="${cirOn}"`, esc(cirT), 1, "Circling area map, " + (cirOn ? "open" : "closed")) : ky(on(k) ? " on" : "", `data-lay="${k}" aria-pressed="${on(k)}"`, esc(DG_SHORT[k] || k), 1, (DG_SHORT[k] || k) + (on(k) ? ", on" : ", off"))), kAll = ky(" mcmo", `data-dgall aria-pressed="${!!mState.all}"`, "All layers ›");
   const kR = kRa.join("") + [...Array(5 - RO.length)].map(() => `<span class="mcky mcsp" aria-hidden="true"></span>`).join("") + kAll;
   if (!A.world && !mState.atL && typeof datisGet === "function") { mState.atL = 1; const ms = mState; datisGet(A).then(v => { if (mState === ms) { ms.atis = v || null; masterDraw(); } }).catch(() => {}); }
@@ -8329,6 +8329,12 @@ html body .mm.mcdu .mctb .xt{padding:4px 10px!important;height:30px!important}
 .mm.mcdu .mck.R.mcin .mcky{animation:mcsl .28s cubic-bezier(.2,.8,.2,1) both}
 .mm.mcdu .mck.R.mcin .mcky:nth-child(3){animation-delay:45ms}.mm.mcdu .mck.R.mcin .mcky:nth-child(4){animation-delay:90ms}.mm.mcdu .mck.R.mcin .mcky:nth-child(5){animation-delay:135ms}.mm.mcdu .mck.R.mcin .mcky:nth-child(6){animation-delay:180ms}.mm.mcdu .mck.R.mcin .mcky:nth-child(7){animation-delay:225ms}
 .mm.mcdu .mck.L.mcin .mcky.mcsl .lsk{animation:mcpl .5s ease-out}
+html.iph .mm.mcdu.fs .mcg{border-top:3px solid var(--pc,var(--navy))}
+html.iph .mm.mcdu.fs .mcgh b{color:var(--pc,var(--navy));text-transform:uppercase;letter-spacing:.06em;font-size:0.75rem}
+html.iph .mm.mcdu.fs .mcg .mcgl .mcky.on>span{border-color:var(--pc,#2b8a3e)}
+html.iph .mm.mcdu.fs .mcgp .mcky>span{box-shadow:inset 0 -4px 0 var(--kc,transparent)}
+html.iph .mm.mcdu.fs .mcgp .mcky.mcsl>span{background:var(--pc,var(--navy));color:#fff;box-shadow:none}
+@media (orientation:landscape){html.iph .mm.mcdu.fs .mcg{border-top:0}html.iph .mm.mcdu.fs .mcgp .mcky>span{box-shadow:inset 4px 0 0 var(--kc,transparent)}html.iph .mm.mcdu.fs .mcgp .mcky.mcsl>span{box-shadow:none}}
 @keyframes mcsl{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
 @keyframes mcpl{0%{box-shadow:0 0 0 0 var(--pc),0 1px 3px rgba(0,0,0,.3)}100%{box-shadow:0 0 0 9px transparent,0 1px 3px rgba(0,0,0,.3)}}
 @media (prefers-reduced-motion:reduce){.mm.mcdu .mck.R.mcin .mcky,.mm.mcdu .mck.L.mcin .mcky.mcsl .lsk{animation:none}}
@@ -13667,7 +13673,7 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
       if (k === "div") { const n = routeDiv(R).length; return `${n} diversion airport${n === 1 ? "" : "s"} on the route that suit your airplane (runway, approach, weight bearing). Tap one for details.`; }
     } catch (e) {} return ""; };
   const mcKeys = () => { const P = pgDef(pg), O = P.o.filter(has).slice(0, 5), chk = k => !!side.querySelector(`[data-ly="${k}"]:checked`);
-    const left = MC_PG.map(p => `<button type="button" class="mcky${p.k === pg ? " mcsl" : ""}" data-mcp="${p.k}" aria-pressed="${p.k === pg}"><i class="lsk" aria-hidden="true"></i><span>${esc(p.n)}</span></button>`).join("");
+    const left = MC_PG.map((p, i) => `<button type="button" class="mcky${p.k === pg ? " mcsl" : ""}" style="--kc:${MC_COL[i]}" data-mcp="${p.k}" aria-pressed="${p.k === pg}"><i class="lsk" aria-hidden="true"></i><span>${esc(p.n)}</span></button>`).join("");
     const right = O.map(k => `<button type="button" class="mcky${chk(k) ? " on" : ""}" data-mct="${k}" aria-pressed="${chk(k)}"><i class="lsk" aria-hidden="true"></i><span>${esc(lbl(k))}<i class="mcdt" aria-hidden="true"></i></span></button>`).join("") + [...Array(5 - O.length)].map(() => `<span class="mcky mcsp" aria-hidden="true"></span>`).join("") + `<button type="button" class="mcky mcmo" data-mcall><i class="lsk" aria-hidden="true"></i><span>All layers ›</span></button>`;
     return { left, right, cnt: O.filter(chk).length }; };
   const mcDraw = () => { if (!mc) return; const { left, right, cnt } = mcKeys(), n = W.classList.contains("mcn"); W.querySelector(".mctp").textContent = pgDef(pg).n.toUpperCase();
