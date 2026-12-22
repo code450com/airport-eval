@@ -498,6 +498,7 @@ details.fmd { margin: 6px 0; } details.fmd > summary { font-size: 0.8125rem; fon
 .ntpv { position: relative; overflow: hidden; touch-action: pan-y; transition: height .24s ease; } .ntpt { display: flex; align-items: flex-start; will-change: transform; } .ntpg { flex: 0 0 100%; display: flow-root; }
 .nttbl { border-collapse: collapse; width: 100%; font-size: 0.8125rem; } .nttbl th { background: transparent; text-align: left; font-size: 0.6875rem; color: var(--mute); padding: 5px 6px; border-bottom: 1.5px solid var(--line); white-space: nowrap; font-weight: 800; } .nttbl th.s { cursor: pointer; } .nttbl th.s:hover { color: var(--navy); }
 .nttbl td { padding: 7px 6px; border-bottom: 1px solid #eef1f4; vertical-align: top; overflow-wrap: anywhere; } .nttbl td.nw { white-space: nowrap; } .nttbl .ntsd { white-space: nowrap; } .nttbl td.ntsj, .nttbl td b { overflow-wrap: normal; word-break: normal; hyphens: none; } .nttbl td b { color: var(--navy); }
+.ntmw{z-index:9500}.ntmw .anxin{width:min(760px,100%);padding:0 14px 16px}.ntmwb{padding-top:10px}.ntmwt{margin:0 0 8px;font-size:1rem;color:var(--navy)}.ntmwr{margin-top:8px}.ntmw .crmap svg,.ntmw .ntdg svg{max-width:100%}
 .ntmapb { font: inherit; font-size: 0.6875rem; font-weight: 800; color: var(--navy); background: #fff; border: 1.5px solid var(--navy); border-radius: 999px; padding: 1px 9px; margin-left: 6px; vertical-align: 1px; cursor: pointer; min-height: 24px; } .ntmapb::before { content: "\25CE  "; } .ntmapb:active { background: #eef3f8; }
 .nttbl tr.ntr2 { cursor: pointer; transition: background-color .15s ease; } .nttbl tr.ntr2:hover { background: #f6f9fb; } .nttbl tr.ntr2.op { background: #eef3f8; } .nttbl tr.ntr2.rd { opacity: .55; } .nttbl tr.ntr2:focus-visible { outline: 2px solid #7fb0e0; outline-offset: -2px; }
 .nttbl tr.ntxr td { padding: 0; border-bottom: 0; } .ntfo { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s ease; } .ntfo.open { grid-template-rows: 1fr; } .ntfo > div { overflow: hidden; } .ntfo .ntn2 { padding: 6px 8px 10px; background: #f8fafc; border-bottom: 1px solid var(--line); }
@@ -4700,7 +4701,7 @@ function ntmView(NL, tz, ic, A) {
   if (v === "gl") glApply(host);
   host.onclick = e => { if (e.target.closest(".ntdgw") && ntdgTap(e, host)) return; const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.glc) { glSel = glSel === b.dataset.glc ? null : b.dataset.glc; glApply(host); if (b.classList.contains("glfar")) { const g = host.querySelector('.glg[data-g="cr"]'); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
-    if (b.dataset.mk) { const k = b.dataset.mk; ntLSs("ntmView", "gl"); glSel = null; ntmView(NL, tz, ic, A); setTimeout(() => { const el = host.querySelector(`.ntdg [data-dk~="${CSS.escape(k)}"]`); if (el) { el.classList.add("hi"); el.scrollIntoView({ behavior: "smooth", block: "center" }); return; } const row = host.querySelector(`.glg .crit[data-k="${CSS.escape(k)}"]`); if (row) { let p = row.parentElement; while (p && p !== host) { if (p.tagName === "DETAILS") p.open = true; p = p.parentElement; } row.open = true; row.classList.add("crhi"); row.scrollIntoView({ behavior: "smooth", block: "center" }); } }, 60); return; }
+    if (b.dataset.mk) { const nn = NL.find(z => z.key === b.dataset.mk); if (nn) ntMapWin(nn, A); return; }
     if (b.dataset.nv) { ntLSs("ntmView", b.dataset.nv); ntmView(NL, tz, ic, A); return; }
     if (b.dataset.na === "cfg") { const d = host.querySelector(".ntfs"); if (d) { d.open = true; ntfPanel = true; d.scrollIntoView({ block: "start", behavior: "smooth" }); return; } cfgOpen(); setTimeout(() => { const s = document.querySelector('#cfgP [data-cfg="ntf"]'); if (s) s.scrollIntoView({ block: "start" }); }, 50); return; }
     const k = (b.closest("[data-k]") || {}).dataset ? b.closest("[data-k]").dataset.k : null; if (!k) return; const a = b.dataset.na;
@@ -4720,7 +4721,22 @@ const NT_FSH = { "Not at your time": "Time", "Not your procedure": "Procedure", 
 const ntFoldShort = (n, A) => { if (n.rfs) return NT_FSH[n.rfs] || n.rfs; const r = n.rf || ""; if (r) return /approach procedure/.test(r) ? "Approach" : /approach item/.test(r) ? "Wx good" : /STAR/.test(r) ? "STAR" : /SID|departure procedure/.test(r) ? "SID / ODP" : /crane or obstacle/.test(r) ? "Off path" : /daylight/.test(r) ? "Daylight" : /away from the runways/.test(r) ? "Off path" : /Not monitored/.test(r) ? "Unwatched" : /Non-standard/.test(r) ? "Low" : (r.replace(/^[^:]*:\s*/, "").split(/[\s,;]+/).slice(0, 2).join(" ")).slice(0, 12);
   const F = ntfGet(), off = ntmTags(n, A).filter(k => ntfOff(F, k) || ntmEqOffK(k)); return off.length ? (NT_TSH[off[0]] || NTF_LAB[off[0]] || off[0]) + (off.length > 1 ? " +" + (off.length - 1) : "") : "Settings"; };
 const ntFoldLong = (n, A) => n.rf || (F => { const off = ntmTags(n, A).filter(k => ntfOff(F, k) || ntmEqOffK(k)); return `Your NOTAM settings: ${off.length ? off.map(k => NTF_LAB[k] || k).join(", ") : "filtered"}`; })(ntfGet());
-const ntMapB = (n, fd) => !fd && /^(tw|rw|cr|ua|lt)$/.test(n.c) ? ` <button type="button" class="ntmapb" data-mk="${esc(n.key)}" aria-label="Show this NOTAM on the At a glance map">Map</button>` : "";
+function ntMapOk(n, A) { try { if (!n || !A) return false; if (n.c === "tw") return !!(txProj(A) && twcParse(n.raw, 1)); if (n.c === "cr" || n.c === "ua") { const g = crGeo(n.raw, A); return !!(g && g.d <= (n.c === "ua" ? 30 : 12)); } return n.c === "rw" || n.c === "lt"; } catch (e) { return false; } }
+// Map button in the Table: opens the NOTAM's map in a window over the list (same close button as other windows)
+function ntMapWin(n, A) { let w = document.getElementById("ntmw");
+  if (!w) { document.body.insertAdjacentHTML("beforeend", `<div id="ntmw" class="anx ntmw" role="dialog" aria-label="NOTAM map" hidden><div class="anxin"><div class="anxh"><b></b><span><button type="button" class="xcl" data-ntmwx aria-label="Close">${XCL}</button></span></div><div class="ntmwb"></div></div></div>`);
+    w = document.getElementById("ntmw"); const cl = () => { w.hidden = true; document.body.classList.remove("acwon"); w.querySelector(".ntmwb").innerHTML = ""; };
+    w.addEventListener("click", e => { if (e.target === w || e.target.closest("[data-ntmwx]")) cl(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !w.hidden) cl(); }); }
+  const [sj, cd] = ntSubj(n), b = w.querySelector(".ntmwb"); let m = "";
+  if (n.c === "tw") m = twcSlotAny(n, A);
+  else if (n.c === "cr" || n.c === "ua") { const g = crGeo(n.raw, A); m = crMap([{ n: 1, g, k: n.key }], A, n.c === "ua" ? { ua: 1 } : undefined); }
+  else m = ntmDiagram([n], A, {});
+  w.querySelector(".anxh b").textContent = `NOTAM · ${icaoOfA(A) || ""}`;
+  b.innerHTML = `<p class="ntmwt"><b>${esc(ntPl(sj))}</b> · ${esc(ntPl(cd))}</p>${m}<p class="meta ntmwr">${esc(ntPlain(n))}</p>`;
+  w.hidden = false; document.body.classList.add("acwon");
+  b.querySelectorAll(`[data-dk~="${CSS.escape(n.key)}"]`).forEach(e => e.classList.add("hi")); }
+const ntMapB = (n, fd, A) => !fd && ntMapOk(n, A) ? ` <button type="button" class="ntmapb" data-mk="${esc(n.key)}" aria-label="Show this NOTAM on a map">Map</button>` : "";
 function ntTblWire(host, T, A) { ntSubj.A = A;
   const root = host.querySelector(".nttb"); if (!root) return;
   const pv = root.querySelector(".ntpv"), pt = root.querySelector(".ntpt"), ch = root.querySelector(".ntpch"), num = root.querySelector(".ntpn span");
@@ -4737,8 +4753,8 @@ function ntTblWire(host, T, A) { ntSubj.A = A;
   const page = i => { const L = list(i), nr = nar, cs = nr ? 3 : 5, fd = C[i][0] === "fold", crq = C[i][0] === "cr" ? (() => { const Q = []; L.forEach(n => { const g = crGeo(n.raw, A); if (g && g.d <= 30) Q.push({ n: Q.length + 1, g, k: n.key }); }); return Q; })() : C[i][0] === "ua" ? uaList(L, A) : null, crN = crq ? Object.fromEntries(crq.map(z => [z.k, z])) : {}, th = (k, l) => `<th${k ? ` class="s" data-sk="${k}"` : ""}>${l}${k && S.k === k ? (S.d > 0 ? " ▴" : " ▾") : ""}</th>`;
     const hd = nr ? `<tr>${th("i", "")}${th("s", "WHAT")}${th("e", "ENDS")}</tr>` : `<tr>${th("i", fd ? "FILTERED" : "IMPACT")}${th("s", "SUBJECT")}${th("", "CONDITION")}${th("", T.W ? "AT YOUR " + T.wL.toUpperCase() : "NOW")}${th("e", "ENDS")}</tr>`;
     const rows = L.map(n => { const [sj, cd] = ntSubj(n), im = NT_IMPL[n.imp] || NT_IMPL.min, e = eta(n), nw = n.isNew ? '<span class="ntnew">NEW</span>' : "", fs = fd ? esc(ntFoldShort(n, A)) : "";
-      const r = nr ? `<td><i class="ntd ${fd ? "m" : im[1]}" title="${fd ? fs : im[0]}"></i></td><td>${fd ? `<span class="ntim m ntfr">${fs}</span> ` : ""}${crN[n.key] ? `<span class="crnum${crN[n.key].g.on ? " on" : ""}${n.c === "ua" ? " ua" : ""}">${crN[n.key].n}</span>` : ""}<b>${txS(sj)}</b>${nw}${ntMapB(n, fd)} · ${tx(cd)}${e[0] === "y" ? "" : ` <span class="ntet ${e[0]}">${e[1]}</span>`}</td><td class="nw">${esc(ends(n))}</td>`
-        : `<td>${fd ? `<span class="ntim m ntfr" title="${esc(ntFoldLong(n, A))}">${fs}</span>` : `<span class="ntim ${im[1]}">${im[0]}</span>`}</td><td class="ntsj">${crN[n.key] ? `<span class="crnum${crN[n.key].g.on ? " on" : ""}${n.c === "ua" ? " ua" : ""}">${crN[n.key].n}</span>` : ""}<b>${txS(sj)}</b>${nw}${ntMapB(n, fd)}${n.fx ? `<span class="ntfxt" title="${esc(n.fx)}">AFFECTS YOU</span>` : ""}</td><td>${tx(cd)}</td><td><span class="ntet ${e[0]}">${e[1]}</span></td><td class="nw">${esc(ends(n))}</td>`;
+      const r = nr ? `<td><i class="ntd ${fd ? "m" : im[1]}" title="${fd ? fs : im[0]}"></i></td><td>${fd ? `<span class="ntim m ntfr">${fs}</span> ` : ""}${crN[n.key] ? `<span class="crnum${crN[n.key].g.on ? " on" : ""}${n.c === "ua" ? " ua" : ""}">${crN[n.key].n}</span>` : ""}<b>${txS(sj)}</b>${nw}${ntMapB(n, fd, A)} · ${tx(cd)}${e[0] === "y" ? "" : ` <span class="ntet ${e[0]}">${e[1]}</span>`}</td><td class="nw">${esc(ends(n))}</td>`
+        : `<td>${fd ? `<span class="ntim m ntfr" title="${esc(ntFoldLong(n, A))}">${fs}</span>` : `<span class="ntim ${im[1]}">${im[0]}</span>`}</td><td class="ntsj">${crN[n.key] ? `<span class="crnum${crN[n.key].g.on ? " on" : ""}${n.c === "ua" ? " ua" : ""}">${crN[n.key].n}</span>` : ""}<b>${txS(sj)}</b>${nw}${ntMapB(n, fd, A)}${n.fx ? `<span class="ntfxt" title="${esc(n.fx)}">AFFECTS YOU</span>` : ""}</td><td>${tx(cd)}</td><td><span class="ntet ${e[0]}">${e[1]}</span></td><td class="nw">${esc(ends(n))}</td>`;
       return `<tr class="ntr2${n.rd ? " rd" : ""}" data-r="${esc(n.key)}" tabindex="0" aria-expanded="false">${r}</tr><tr class="ntxr"><td colspan="${cs}"><div class="ntfo"><div>${fd ? `<div class="meta ntrf ntfrl">Filtered: ${esc(ntFoldLong(n, A))}</div>` : ""}${T.item(n)}</div></div></td></tr>`; }).join("");
     return `<div class="ntpg" data-i="${i}">${crq && crq.length ? crMap(crq, A, C[i][0] === "ua" ? { ua: 1 } : undefined) : ""}<table class="nttbl${nr ? " nr" : ""}">${hd}${rows}</table>${fd && L.length ? `<p class="meta ntfdn">Filtered out as not about your flight. Tap a row for the NOTAM and why it was filtered. <button type="button" class="ntfc" data-na="cfg">Change what's filtered ›</button></p>` : ""}${L.length ? "" : `<p class="meta ntemp">No ${C[i][1].toLowerCase()} NOTAMs${eo() ? ` in force at your ${esc(T.wL)}` : ""}.</p>`}</div>`; };
   ch.innerHTML = `<b class="ntpill"></b>` + C.map(([c, l], i) => `<button type="button" role="tab" data-ci="${i}">${l} <em></em></button>`).join(""); const pill = ch.querySelector(".ntpill"), CB = [...ch.querySelectorAll("button")];
@@ -5463,19 +5479,20 @@ const txMappable = c => c.k === "rw" || !!(c.segs && c.segs.length);
 // a work area beside an open taxiway (orange hatch), a closure not in effect at your time (pale blue dashes), or the whole taxiway striped when the
 // limits can't be placed. Map / Blend / Satellite switch (Blend = Esri photo faded under the diagram, the default; remembered in twcSty, same switch as the other maps).
 const TWC_N = {}, twcSty = () => satMode("twcSty2");
-function twcParse(raw) {
+function twcParse(raw, info) {
   const t = String(raw || "").toUpperCase().replace(/\s+/g, " "), ID = "[A-Z]{1,2}\\d{0,2}[A-Z]?"; let m;
   const dly = /\b(?:DLY|DAILY)\s+(\d{4})\s*-\s*(\d{4})\b/.exec(t), D = dly ? [+dly[1], +dly[2], dly[1], dly[2]] : null;
   if ((m = /\bAPRON\s+(.+?)\s+(?:(NORTH|SOUTH|EAST|WEST)\s+(\d+)\s?FT\s+)?(CLSD|CLOSED|WIP)\b/.exec(t)) && !/\bTWY\b/.test(m[1]))
     return { k: "ap", name: m[1], side: m[2] || "", ft: +m[3] || 0, work: m[4] === "WIP", dly: D };
   m = new RegExp(`\\bTWYS?\\s+(${ID}(?:\\s*(?:,|AND|&)\\s*(?:TWY\\s+)?${ID})*)\\s+(.*)$`).exec(t); if (!m) return null;
   const ids = m[1].replace(/\bTWY\s+/g, "").split(/\s*(?:,|AND|&)\s*/).filter(Boolean), rest = m[2], cm = /\b(?:CLSD|CLOSED)\b/.exec(rest), closed = !!cm;
-  const work = !closed && /\b(WIP|CONST|CONSTRUCTION)\b/.test(rest); if (!closed && !work) return null;
+  const work = !closed && /\b(WIP|CONST|CONSTRUCTION)\b/.test(rest); if (!closed && !work) return info ? { k: "tw", ids, closed: false, work: false, info: true, lim: false, btn: null, part: false, side: "", dly: null } : null;
   const b = /\b(?:BTN|BETWEEN)\s+(?:(TWY|RWY)\s+)?([\w\/-]+)\s+(?:AND|&)\s+(?:(TWY|RWY)\s+)?([\w\/-]+)/.exec(rest);
   const pre = closed ? rest.slice(0, cm.index).trim() : "", sd = /\b(NORTH|SOUTH|EAST|WEST)\s+SIDE\b/.exec(rest);
   return { k: "tw", ids, closed, work, lim: closed && /\b(?:CLSD|CLOSED)\s+(?:TO|EXC|FOR)\b/.test(rest), btn: b ? { x: [b[1] || "TWY", b[2]], y: [b[3] || b[1] || "TWY", b[4]] } : null,
     part: closed && !b && !!pre, side: sd ? sd[1] : "", dly: D };
 }
+window.twcSlotAny = (n, A) => { TWC_N[n.key] = { n, A }; return `<div class="twc" data-noswipe data-twc="${esc(n.key)}"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="twcWatch(this.parentNode)"></div>`; };
 // the slot in an opened NOTAM: nothing is loaded or drawn until the row is actually on screen
 function twcSlot(n, A) { try { if (!n || n.c !== "tw" || !A || !txProj(A) || !twcParse(n.raw)) return ""; } catch (e) { return ""; }
   TWC_N[n.key] = { n, A };
@@ -5514,7 +5531,7 @@ function twcPan(el) { const zs = el.querySelector(".twcp svg"), v = el._v; if (!
   zs.addEventListener("pointerup", end); zs.addEventListener("pointercancel", end);
   zs.addEventListener("wheel", e => { if (!e.ctrlKey) return; e.preventDefault(); clearTimeout(zs._wt); zs._wf = (zs._wf || 1) * Math.exp(-e.deltaY / 200); zs._wt = setTimeout(() => { const k = zs._wf; zs._wf = 1; twcZc(el, f0 * k); }, 120); }, { passive: false }); }
 function twcBuild(n, A, osm, sty, z) {
-  const q = twcParse(n.raw), P = txProj(A); if (!q || !P) return null;
+  const q = twcParse(n.raw, 1), P = txProj(A); if (!q || !P) return null;
   const CH = txChains(osm, P), R = txRunways(A, P), lid = lidOfA(A), W = 600, H = 400, f = v => v.toFixed(1), len = c => txCum(c).slice(-1)[0];
   let segs = [], poly = null, ctx = null, exact = true;
   if (q.k === "ap") {
@@ -5544,13 +5561,13 @@ function twcBuild(n, A, osm, sty, z) {
   let T = Date.now(), trip = false; try { const w = window.tripWhen && window.tripWhen(lid); if (w && w.t) { T = +new Date(w.t); trip = true; } } catch (e) {}
   let later = !!((n.a && +n.a > T + 36e5) || (n.b && +n.b < T - 36e5)), daily = false;
   if (q.dly && !later) { const d = new Date(T), hm = d.getUTCHours() * 100 + d.getUTCMinutes(), [a, b] = q.dly; if (!(a <= b ? hm >= a && hm < b : hm >= a || hm < b)) later = daily = true; }
-  const sz = q.lim ? ntmSize(n) : null, st = q.work ? "work" : later ? "later" : !exact ? "unk" : q.lim ? "limit" : "closed";
-  const COL = { closed: "#ff2d1f", limit: "#ffab00", work: "#ff8a00", later: "#8c9cf5", unk: "#ff2d1f" }[st], CC = { closed: "#c0271c", limit: "#9a5a00", work: "#a85400", later: "#2c3f9e", unk: "#c0271c" }[st];
+  const sz = q.lim ? ntmSize(n) : null, st = q.info ? "info" : q.work ? "work" : later ? "later" : !exact ? "unk" : q.lim ? "limit" : "closed";
+  const COL = { closed: "#ff2d1f", limit: "#ffab00", work: "#ff8a00", later: "#8c9cf5", unk: "#ff2d1f", info: "#2f7bff" }[st], CC = { closed: "#c0271c", limit: "#9a5a00", work: "#a85400", later: "#2c3f9e", unk: "#c0271c", info: "#1f4fa8" }[st];
   const nm = q.k === "ap" ? "RAMP" : "", idl = q.k === "tw" ? q.ids.join(", ") : "", rwn = s => String(s).replace("/", "-"), lim = q.btn ? ` ${q.btn.x[0] === "RWY" ? "RWY " : ""}${rwn(q.btn.x[1])} TO ${q.btn.y[0] === "RWY" ? "RWY " : ""}${rwn(q.btn.y[1])}` : "";
   const szr = q.lim ? ntmSizeRules(n.raw)[0] : null, szc = szr && /^>/.test(szr.op) && szr.k === "wt" ? `MAX ${fmt(szr.v)} LB` : szr && /^>/.test(szr.op) && szr.k === "span" ? `MAX WINGSPAN ${szr.v} FT` : sz && sz.short ? sz.short.toUpperCase().replace(/^(WEIGHT|WINGSPAN|ADG)$/, "$1 LIMIT") : "RESTRICTED";
-  let chip = q.work ? (q.k === "ap" ? "RAMP WORK AREA" : "WORK AREA · TAXIWAY OPEN") : q.k === "ap" ? (poly !== ctx ? "RAMP PART CLOSED" : exact ? "RAMP CLOSED" : "PART OF RAMP CLOSED") : !exact ? `CLOSED SOMEWHERE ON ${idl}`
+  let chip = q.info ? `TAXIWAY ${idl} · NOTAM` : q.work ? (q.k === "ap" ? "RAMP WORK AREA" : "WORK AREA · TAXIWAY OPEN") : q.k === "ap" ? (poly !== ctx ? "RAMP PART CLOSED" : exact ? "RAMP CLOSED" : "PART OF RAMP CLOSED") : !exact ? `CLOSED SOMEWHERE ON ${idl}`
     : q.lim ? (szc + (sz && sz.hit === true ? " · CLOSED TO YOU" : sz && sz.hit === false ? " · OPEN TO YOU" : "")) : "CLOSED" + (exact ? lim : "");
-  if (later && !q.work) chip = daily ? `CLOSED DAILY ${q.dly[2]}-${q.dly[3]}Z · OPEN AT YOUR TIME`.replace("AT YOUR TIME", trip ? "AT YOUR TIME" : "NOW") : chip + (trip ? " · NOT AT YOUR TIME" : " · NOT IN EFFECT NOW");
+  if (later && !q.work && !q.info) chip = daily ? `CLOSED DAILY ${q.dly[2]}-${q.dly[3]}Z · OPEN AT YOUR TIME`.replace("AT YOUR TIME", trip ? "AT YOUR TIME" : "NOW") : chip + (trip ? " · NOT AT YOUR TIME" : " · NOT IN EFFECT NOW");
   // view: centred on the spot, never tighter than about 1,100 ft across
   const F = poly || segs.flat(), xs = F.map(p => p[0]), ys = F.map(p => p[1]), fcx = (Math.min(...xs) + Math.max(...xs)) / 2, fcy = (Math.min(...ys) + Math.max(...ys)) / 2, cx = z ? z.cx : fcx, cy = z ? z.cy : fcy;
   const Wf = (1 / ((z && z.f) || 1)) * 1.9 * Math.max((Math.max(...xs) - Math.min(...xs)) / .6, (Math.max(...ys) - Math.min(...ys)) * 1.5 / .6, 1080), sc = W / Wf, S = p => [(p[0] - cx) * sc + W / 2, (p[1] - cy) * sc + H / 2];
@@ -5602,7 +5619,7 @@ function twcBuild(n, A, osm, sty, z) {
     o += `<g><rect x="11" y="${H - 111}" width="140" height="100" rx="7" fill="#0e1c2b" fill-opacity=".84" stroke="#fff" stroke-opacity=".7"/><g clip-path="url(#twlc)">${Object.values(CH).map(L => L.map(c => `<polyline points="${lp(c)}" fill="none" stroke="#8fa1b3" stroke-width="1"/>`).join("")).join("")}${R.map(r => `<polyline points="${lp(r.p)}" fill="none" stroke="#fff" stroke-width="3.5"/>`).join("")}</g><circle cx="${f(d[0])}" cy="${f(d[1])}" r="8.5" fill="${COL}" fill-opacity=".35"/><circle cx="${f(d[0])}" cy="${f(d[1])}" r="4" fill="${COL}" stroke="#fff" stroke-width="1.5"/><text x="17" y="${H - 97}" font-size="10" font-weight="800" fill="#fff">${esc(icaoOfA(A) || "")}</text><text x="145" y="${H - 97}" font-size="9" font-weight="700" fill="#fff" text-anchor="end">N ↑</text></g>`; }
   const dk = sty === "sat"; o += `<text x="${W - 6}" y="${H - 6}" text-anchor="end" font-size="8.5" fill="${dk ? "#fff" : "#3b4a58"}" stroke="${dk ? "#000" : "#fff"}" stroke-width="2" paint-order="stroke" stroke-opacity=".6">${sty === "map" ? "" : "© Esri, Maxar · "}© OpenStreetMap</text>`;
   const ft = Math.round(segs.reduce((s, c) => s + len(c), 0) / 50) * 50, tn = q.k === "tw" ? `Taxiway ${q.ids.join(", ")}` : "";
-  const cap = q.k === "ap" ? (exact ? "Closed part of the ramp, drawn from the NOTAM's words." : "The NOTAM doesn't say which part in a way the map knows, so the whole ramp is marked.") + " Not for navigation."
+  const cap = q.info ? `${tn} is the taxiway this NOTAM names. It isn't a closure. Not for navigation.` : q.k === "ap" ? (exact ? "Closed part of the ramp, drawn from the NOTAM's words." : "The NOTAM doesn't say which part in a way the map knows, so the whole ramp is marked.") + " Not for navigation."
     : q.work ? `Work area ${q.side ? "on the " + q.side.toLowerCase() + " side of" : "along"} ${tn}, about ${fmt(ft)} ft. Its exact edges aren't in the NOTAM. Not for navigation.`
     : !exact ? `The map can't place this NOTAM's limits, so all of ${tn} is striped. Ask Ground. Not for navigation.` : `${tn}: marked stretch is about ${fmt(ft)} ft. Not for navigation.`;
   return { svg: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Close-up: ${esc(chip.toLowerCase())}" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">${o}</svg>`, cap, st, chip, v: { cx, cy, sc, W, H } };
