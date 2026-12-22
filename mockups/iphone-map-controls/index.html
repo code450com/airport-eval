@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iPhone map controls: options</title>
+<meta name="claude:search" content="Mockup comparing three iPhone layouts for the map and airport diagram controls of a pilot airport tool. Shows today's iPhone screens next to a bottom dock, a single Layers sheet and a chip strip, in portrait and landscape, with a recommendation. Also called map controls redesign or thumb reach layout.">
+<style>
+:root{--navy:#14324f;--g:#7ee0a1;--mag:#c2187a}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,sans-serif;background:#eef1f5;color:#1d2733}
+main{max-width:1180px;margin:0 auto;padding:18px 14px 60px}
+h1{font-size:1.5rem;margin:0 0 4px;color:var(--navy)}h2{font-size:1.15rem;margin:34px 0 6px;color:var(--navy)}
+.sub{color:#55626e;margin:0 0 14px}
+.sw{display:inline-flex;border:2px solid var(--navy);border-radius:999px;overflow:hidden;margin:6px 0 4px}
+.sw button{font:inherit;font-weight:800;border:0;background:#fff;color:var(--navy);padding:8px 18px;cursor:pointer}.sw button.on{background:var(--navy);color:#fff}
+.card{background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.card ul{margin:6px 0 0;padding-left:20px}.card li{margin:3px 0}
+.bad{color:#b42318;font-weight:700}.rec{background:#e7f6ec;border:2px solid #2b8a3e}
+.row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}
+.ph{flex:none;position:relative}.ph figcaption,.pi figcaption{font-size:.8rem;color:#55626e;margin-top:5px;max-width:240px}
+.fr{position:relative;overflow:hidden;background:#0b1620;border-radius:34px;padding:7px;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+.pi img{display:block;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+/* phone */
+.scr{position:relative;overflow:hidden;background:#dfe6ee;border-radius:28px;transform-origin:0 0;font-size:14px}
+.map{position:absolute;inset:0}
+.map svg{width:100%;height:100%;display:block}
+.top{position:absolute;left:0;right:0;top:0;z-index:5;background:var(--navy);color:#fff;display:flex;align-items:center;gap:8px;padding:34px 12px 8px;min-height:84px}
+.l .top{padding:8px 52px 8px 52px;min-height:44px}
+.top b{font:800 13px ui-monospace,Menlo,monospace;letter-spacing:.06em;color:var(--g)}.top span{font-size:12px;opacity:.75;font-weight:700}
+.top .x{margin-left:auto;border:1.5px solid rgba(255,255,255,.6);border-radius:15px;height:30px;min-width:30px;padding:0 10px;display:flex;align-items:center;font-weight:800;font-size:12px}
+.fab{position:absolute;z-index:4;width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.95);box-shadow:0 1px 6px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:var(--navy)}
+.pill{position:absolute;z-index:4;background:rgba(255,255,255,.95);box-shadow:0 1px 6px rgba(0,0,0,.3);border-radius:22px;height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;font-weight:800;color:var(--navy);font-size:14px}
+.pill i{font-style:normal;background:var(--mag);color:#fff;border-radius:10px;padding:0 7px;font-size:12px}
+.dock{position:absolute;left:0;right:0;bottom:0;z-index:6;background:rgba(255,255,255,.97);border-radius:18px 18px 0 0;box-shadow:0 -2px 12px rgba(0,0,0,.25);padding:6px 0 26px}
+.l .dock{padding-bottom:6px}
+.grab{width:38px;height:5px;border-radius:3px;background:#b7c0cc;margin:2px auto 6px}
+.tabs{display:flex;gap:8px;overflow:hidden;padding:0 12px 0 12px;white-space:nowrap}
+.tab{flex:none;height:44px;padding:0 16px;border-radius:22px;background:#e9edf3;color:var(--navy);font-weight:800;display:flex;align-items:center;font-size:14px}
+.tab.on{background:var(--navy);color:#fff}
+.ls{display:flex;align-items:center;gap:8px;padding:2px 14px 8px;font-size:12px;color:#55626e;font-weight:700}
+.ls b{color:var(--navy)}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:7;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.35);padding:8px 14px 28px}
+.l .sheet{left:auto;top:44px;width:330px;border-radius:20px 0 0 0;padding-bottom:10px;overflow:hidden}
+.sheet h4{margin:4px 0 8px;font-size:15px;color:var(--navy);display:flex;align-items:center;gap:8px}.sheet h4 em{font-style:normal;font-weight:600;color:#55626e;font-size:12px;margin-left:auto}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.l .chips{grid-template-columns:1fr 1fr}
+.ch{height:48px;border-radius:12px;border:1.5px solid #c9d1dc;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:800;color:var(--navy);font-size:14px;background:#fff}
+.ch s{width:30px;height:18px;border-radius:9px;background:#c9d1dc;position:relative;flex:none}.ch s::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.ch.on s{background:#2b8a3e}.ch.on s::after{left:14px}
+.ch.all{color:var(--mag);border-color:var(--mag)}
+.seg{display:flex;gap:6px;overflow:hidden;margin-bottom:10px}
+.seg .tab{height:38px;padding:0 13px;font-size:13px}
+.list .ch{border:0;border-bottom:1px solid #e3e6ec;border-radius:0;height:50px}
+.strip{position:absolute;left:0;right:0;z-index:5;display:flex;gap:8px;overflow:hidden;padding:0 10px}
+.strip .tab{background:rgba(255,255,255,.96);box-shadow:0 1px 5px rgba(0,0,0,.25);height:40px;padding:0 13px;gap:7px}
+.strip .tab.on{color:var(--navy)}.strip .tab i{width:9px;height:9px;border-radius:50%;border:1.6px solid #7b8798;display:inline-block}.strip .tab.on i{background:#2b8a3e;border-color:#2b8a3e}
+.bar{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;background:rgba(255,255,255,.97);border-top:1px solid #c9d1dc;padding:6px 4px 24px}
+.l .bar{position:absolute;left:0;top:44px;bottom:0;right:auto;flex-direction:column;width:76px;padding:4px 2px;border-top:0;border-right:1px solid #c9d1dc;justify-content:space-around}
+.bar div{flex:1;text-align:center;font-size:10.5px;font-weight:800;color:#55626e;display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 0;border-radius:10px}
+.bar div u{text-decoration:none;font-size:20px;line-height:1.1}.bar div.on{color:#fff;background:var(--navy)}
+.rail{position:absolute;left:0;top:44px;bottom:0;width:128px;z-index:6;background:rgba(255,255,255,.97);border-right:1px solid #c9d1dc;display:flex;flex-direction:column;gap:6px;padding:8px;overflow:hidden}
+.rail .tab{height:40px;padding:0 12px;border-radius:12px}
+.note{position:absolute;z-index:3;background:rgba(255,255,255,.9);border-radius:6px;padding:2px 8px;font-size:11px;color:#55626e;font-weight:700}
+.thumbz{position:absolute;left:0;right:0;bottom:0;z-index:2;background:linear-gradient(transparent,rgba(43,138,62,.28))}
+.tzl{position:absolute;z-index:8;right:8px;font-size:10px;font-weight:800;color:#1b6b2f;background:#e7f6ec;border:1px solid #2b8a3e;border-radius:8px;padding:1px 6px}
+.tbl{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:8px}.tbl td,.tbl th{border-top:1px solid #e3e6ec;padding:6px 8px;text-align:left;vertical-align:top}.tbl th{color:var(--navy)}
+.opt{margin-top:30px}.opt h2{margin-top:0}
+</style></head><body><main>
+<h1>iPhone map controls</h1>
+<p class="sub">One layout for both the Route map and the Airport Diagram. iPad stays as it is. Pinch to zoom out keeps working in every option. Real screens below were captured from the live site on an iPhone-size screen.</p>
+<div class="sw" id="sw"><button class="on" data-m="rt">Route map</button><button data-m="dg">Airport Diagram</button></div>
+
+<h2>What is wrong today</h2>
+<div class="card">
+<ul>
+<li><span class="bad">The map is small.</span> Portrait: the Airport Diagram is about 290 x 210 pt; Route map is 270 wide. The 12 keys, a note box and sometimes a time bar sit under it and take more room than the map itself.</li>
+<li><span class="bad">Keys are in the wrong place.</span> Portrait keys are at the bottom of a long scrolling page, so you scroll away from the map to change a layer. On the Diagram the page is a pop-up with a header, title and tabs above the map, so the map starts 135 pt down.</li>
+<li><span class="bad">Landscape is broken.</span> The side keys (6 left, 6 right) sit on top of the map and cover about 170 pt each side, and the map is taller than the screen (620 pt tall on a 390 pt screen), so you have to scroll to see it. The Diagram map is cut off the same way.</li>
+<li><span class="bad">Header crowding.</span> The Route map sits under the navy routing header, a swipe-dots row and a close row (about 250 pt in portrait). The map title bar then adds 42 pt with Hide labels, − + and Layers, which are hidden on iPhone portrait.</li>
+<li><span class="bad">Full screen exists but is a button hunt.</span> It works, but you only reach it from a small corner icon, and it still stacks 12 keys and the note under a short map.</li>
+<li>Tap targets are fine in size (about 36-42 pt) but the 3-column grid makes labels wrap (G-AIRMETs, Radio &amp; MEA).</li>
+</ul></div>
+<div class="row" id="today"></div>
+
+<h2>Three options</h2>
+<p class="sub">Each shows portrait (closed and with layers open) and landscape. Switch the toggle above to see the same layout on the other map. Green shading = thumb reach.</p>
+
+<div class="opt"><h2>A. Dock: page tabs under your thumb, layers slide up  <span style="color:#2b8a3e">(recommended)</span></h2>
+<p class="sub">Map fills the screen. One swipeable row of 6 page tabs sits at the bottom. Tapping the active tab (or pulling the handle) slides up a sheet with that page's layers as big switches. Landscape: pages become a left rail, the sheet slides in from the right.</p>
+<div class="row" id="A"></div></div>
+
+<div class="opt"><h2>B. One Layers button</h2>
+<p class="sub">Map is almost bare: title bar, a Layers button and zoom. The button opens a bottom sheet with the page picker on top and every switch for that page in a list.</p>
+<div class="row" id="B"></div></div>
+
+<div class="opt"><h2>C. Tab bar plus chip strip</h2>
+<p class="sub">An iOS-style bottom tab bar shows all 6 pages at once (icons + short labels, no swiping). The current page's layers are a one-line strip floating on the map, swipe sideways. No sheet.</p>
+<div class="row" id="C"></div></div>
+
+<h2>How they compare</h2>
+<div class="card"><table class="tbl"><tr><th></th><th>A Dock + sheet</th><th>B Layers button</th><th>C Tab bar + strip</th></tr>
+<tr><th>Map room (portrait)</th><td>Most: about 70% of screen with sheet closed; sheet 40% when open</td><td>Most: about 90% with sheet closed</td><td>Good: about 80% (strip + bar always on)</td></tr>
+<tr><th>Thumb reach</th><td>Pages and layers both low</td><td>Layers low; page picker inside sheet</td><td>Pages low; layers mid-screen</td></tr>
+<tr><th>Taps to change a layer</th><td>1 (sheet remembers open state)</td><td>2 (open sheet, tap)</td><td>1 (strip always visible)</td></tr>
+<tr><th>Taps to change page</th><td>1 (swipe or tap tab)</td><td>2</td><td>1</td></tr>
+<tr><th>Feels like MCDU keys</th><td>Yes: page keys + layer keys</td><td>Least</td><td>Yes: page keys at bottom</td></tr>
+<tr><th>Landscape</th><td>Rail + side sheet, map keeps ~60%</td><td>Map nearly full</td><td>Tab rail left, strip bottom</td></tr></table></div>
+<div class="card rec" style="margin-top:14px"><b>My recommendation: A.</b> It keeps the MCDU idea you chose (page keys, then that page's layer keys), puts both within thumb reach, and gives the map most of the screen. Full screen becomes the default way to open either map on iPhone: tapping the small map opens it full screen with an X to go back, so the old full-screen button is not needed there. Hide labels, − and + move into a small ⋯ menu in the title bar; pinch still zooms. iPad is untouched. <br><br>If you want the cleanest map, pick B. If you never want to swipe the page row, pick C.</div>
+<p class="sub" style="margin-top:14px">Nothing has been built yet. Tell me A, B or C (or a mix) and I'll build it for iPhone only.</p>
+</main>
+<script>
+const MAPS={rt:{name:'WEATHER',sub:'KVNY-KASE',pages:['Route','Weather','Airspace','Radio & MEA','ETP & winds','Diverts'],short:['Route','Weather','Airspace','Radio','ETP','Diverts'],ico:['➤','☁','▣','📡','⏱','⛨'],on:1,ph:'Weather',ls:[['Radar',1],['SIGMETs',1],['G-AIRMETs',1],['Icing',0],['Turbulence',0]]},
+dg:{name:'TAXI',sub:'KSEA',pages:['Taxi','Runways','Approach','Lights','NOTAMs','Parking'],short:['Taxi','Runways','Approach','Lights','NOTAMs','Parking'],ico:['⇢','═','⌖','✦','⚠','P'],on:0,ph:'Taxi',ls:[['Taxi route',1],['Hot spots',1],['Closures',1],['RWSL',0],['FBOs',1]]}};
+let M='rt';
+function mapSvg(l){const w=l?844:390,h=l?390:844;
+ if(M==='rt')return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice"><rect width="${w}" height="${h}" fill="#eef1f5"/><path d="M0 ${h*.3}Q${w*.3} ${h*.2} ${w*.5} ${h*.35}T${w} ${h*.3}" stroke="#d3dae3" stroke-width="2" fill="none"/><ellipse cx="${w*.4}" cy="${h*.45}" rx="${w*.22}" ry="${h*.1}" fill="rgba(60,200,80,.35)"/><ellipse cx="${w*.45}" cy="${h*.47}" rx="${w*.08}" ry="${h*.04}" fill="rgba(240,200,40,.55)"/><polygon points="${w*.55},${h*.25} ${w*.85},${h*.3} ${w*.78},${h*.45} ${w*.58},${h*.42}" fill="rgba(200,60,60,.25)" stroke="#c92a2a" stroke-dasharray="5 3"/><path d="M${w*.2} ${h*.62}L${w*.6} ${h*.5}L${w*.82} ${h*.38}" stroke="#14324f" stroke-width="4" fill="none"/><circle cx="${w*.2}" cy="${h*.62}" r="8" fill="#1864ab"/><circle cx="${w*.82}" cy="${h*.38}" r="8" fill="#14324f"/><text x="${w*.2+12}" y="${h*.62+4}" font-size="13" font-weight="800" fill="#14324f">DEP KVNY</text><text x="${w*.82-76}" y="${h*.38-12}" font-size="13" font-weight="800" fill="#14324f">DEST KASE</text></svg>`;
+ return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice"><rect width="${w}" height="${h}" fill="#f8fafc"/><g fill="#9aa5b1"><rect x="${w*.38}" y="${h*.12}" width="14" height="${h*.62}"/><rect x="${w*.5}" y="${h*.1}" width="14" height="${h*.6}"/><rect x="${w*.58}" y="${h*.08}" width="14" height="${h*.7}"/></g><g stroke="#d9a400" stroke-width="3" fill="none"><path d="M${w*.45} ${h*.6}H${w*.7}V${h*.35}"/></g><g fill="#1864ab"><circle cx="${w*.7}" cy="${h*.35}" r="6"/><circle cx="${w*.3}" cy="${h*.55}" r="6"/></g><g fill="#c92a2a" opacity=".7"><circle cx="${w*.45}" cy="${h*.6}" r="10"/></g><text x="${w*.3-30}" y="${h*.55-12}" font-size="12" font-weight="800" fill="#14324f">Signature</text><text x="${w*.36}" y="${h*.1}" font-size="12" font-weight="800" fill="#14324f">16R</text></svg>`}
+function chipHtml(c,cls){return `<div class="ch ${c[1]?'on':''} ${cls||''}">${c[0]}${cls==='all'?'':'<s></s>'}</div>`}
+function tabsHtml(d,n){return d.pages.map((p,i)=>`<div class="tab ${i===d.on?'on':''}">${p}</div>`).join('')}
+function topb(d,l,x){return `<div class="top"><b>${d.name}</b><span>${d.sub}</span><div class="x">${x||'✕'}</div></div>`}
+function phone(opt,l,open){const d=MAPS[M],W=l?844:390,H=l?390:844,S=l?.58:.6;
+ let h=`<div class="scr ${l?'l':''}" style="width:${W}px;height:${H}px"><div class="map">${mapSvg(l)}</div>${topb(d,l,'✕')}`;
+ const L=d.ls;
+ if(opt==='A'){
+  if(!l){
+   h+=`<div class="fab" style="right:12px;top:98px">+</div><div class="fab" style="right:12px;top:150px">−</div><div class="fab" style="left:12px;top:98px">⋯</div>`;
+   if(!open) h+=`<div class="dock"><div class="grab"></div><div class="tabs">${tabsHtml(d)}</div><div class="ls"><b>${d.ph}</b> · ${L.filter(x=>x[1]).length} layers on ▲ tap to change</div></div>`;
+   else h+=`<div class="dock" style="bottom:0;z-index:8"><div class="grab"></div><div class="tabs">${tabsHtml(d)}</div><div style="padding:10px 14px 0"><h4 style="margin:0 0 8px;color:var(--navy)">${d.ph} layers <em style="font-weight:600;font-size:12px;color:#55626e;float:right">swipe down to close</em></h4><div class="chips">${L.map(c=>chipHtml(c)).join('')}${chipHtml(['All layers ›'],'all')}</div></div></div>`;
+  } else {
+   h+=`<div class="rail">${d.pages.map((p,i)=>`<div class="tab ${i===d.on?'on':''}">${p}</div>`).join('')}</div><div class="fab" style="right:12px;bottom:58px">+</div><div class="fab" style="right:12px;bottom:10px">−</div>`;
+   h+= open?`<div class="sheet"><div class="grab" style="transform:rotate(90deg);position:absolute;left:-14px;top:50%"></div><h4>${d.ph} layers<em>swipe right to close</em></h4><div class="chips">${L.map(c=>chipHtml(c)).join('')}${chipHtml(['All layers ›'],'all')}</div></div>`:`<div class="pill" style="right:12px;top:56px">Layers · ${L.filter(x=>x[1]).length} ▸</div>`;
+  }
+ }
+ if(opt==='B'){
+  h+=`<div class="fab" style="right:12px;${l?'bottom:58px':'top:98px'}">+</div><div class="fab" style="right:12px;${l?'bottom:10px':'top:150px'}">−</div>`;
+  if(!open) h+=`<div class="pill" style="${l?'left:12px;bottom:10px':'left:50%;transform:translateX(-50%);bottom:34px'}">▤ Layers <i>${L.filter(x=>x[1]).length}</i></div>`;
+  else h+=`<div class="sheet"><div class="grab"></div><div class="seg">${tabsHtml(d)}</div><div class="list">${L.map(c=>chipHtml(c)).join('')}${chipHtml(['All layers ›'],'all')}</div></div>`;
+ }
+ if(opt==='C'){
+  h+=`<div class="fab" style="right:12px;${l?'top:56px':'top:98px'}">+</div><div class="fab" style="right:12px;${l?'top:108px':'top:150px'}">−</div>`;
+  h+=`<div class="strip" style="${l?'left:86px;bottom:8px;padding-left:0':'bottom:92px'}">${L.map(c=>`<div class="tab ${c[1]?'on':''}"><i></i>${c[0]}</div>`).join('')}<div class="tab" style="color:var(--mag)">All ›</div></div>`;
+  h+=`<div class="bar">${d.pages.map((p,i)=>`<div class="${i===d.on?'on':''}"><u>${d.ico[i]}</u>${d.short[i]}</div>`).join('')}</div>`;
+ }
+ h+='</div>';
+ return `<figure class="ph" style="margin:0"><div class="fr" style="border-radius:${l?26:34}px;width:${(W+14)*S}px;height:${(H+14)*S}px;padding:0"><div style="transform:scale(${S});transform-origin:0 0;position:absolute;left:${7*S}px;top:${7*S}px">${h}</div></div></figure>`;
+}
+function cap(t){return t}
+function render(){
+ for(const o of ['A','B','C']){
+  const id=document.getElementById(o);
+  id.innerHTML=(o==='C'?[['Portrait',phone(o,0,0)],['Landscape',phone(o,1,0)]]:[['Portrait',phone(o,0,0)],['Portrait, layers open',phone(o,0,1)],['Landscape',phone(o,1,0)],['Landscape, layers open',phone(o,1,1)]]).map(([c,p])=>`<div class="pi">${p}<figcaption>${c}</figcaption></div>`).join('');
+ }
+ const t=M==='rt'?[['today-route-fs-p','Today, full screen, portrait (map ~375 x 430, then 12 keys and a note)'],['today-route-p','Today, inline: the map sits under about 250 pt of headers'],['today-route-fs-l','Today, landscape full screen: keys cover both sides, map ~240 pt tall'],['today-route-l','Today, landscape inline: map 620 pt tall on a 390 pt screen']]:[['today-diag-p','Today, portrait: pop-up header above, map ~290 x 210, 12 keys below'],['today-diag-l','Today, landscape: the map starts below the header and is cut off']];
+ document.getElementById('today').innerHTML=t.map(([f,c])=>`<figure class="pi" style="margin:0"><img src="${f}.jpg" height="${/-l|l\.jpg/.test(f)?190:380}" alt=""><figcaption>${c}</figcaption></figure>`).join('');
+}
+document.getElementById('sw').onclick=e=>{const b=e.target.closest('button');if(!b)return;M=b.dataset.m;[...document.querySelectorAll('#sw button')].forEach(x=>x.classList.toggle('on',x===b));render()};
+render();
+</script></body></html>

@@ -6487,7 +6487,12 @@ const DG_FROM_PRE = { ov: "rwy", taxi: "taxi", hs: "ntm", app: "app", lit: "lit"
 // small diagrams folded into the Airport Diagram (2026-12-22): their tiles keep the tables and get this button, which opens the pop-up on the right page
 const dgBtn = (pre, lid, lbl) => `<button type="button" class="mcgo" data-dgpp="${pre}" data-lid="${esc(lid)}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="2"/></svg>Show on Airport Diagram <b>› ${esc(lbl)}</b></button>`;
 // one title bar for every map with MCDU keys (Route map, Airport Diagram; Steven 2026-12-22 "controls consistent"): page, place, Hide labels, then − + Layers full screen on the right
-function mcBarHtml(o) { return `<div class="mct"><span class="mctp">${o.t || ""}</span><span class="mctr">${o.sub || ""}</span><button type="button" class="mchl" data-mchl aria-pressed="${!!o.hid}">${o.hid ? "Show labels" : "Hide labels"}</button><span class="mctb"><button type="button" class="mcz" data-mcz="-1" aria-label="Zoom out">−</button><button type="button" class="mcz" data-mcz="1" aria-label="Zoom in">+</button>${o.tail || ""}</span></div>`; }
+// iPhone (Steven 2026-12-22, A): on a phone (touch, short side under 500 px) both MCDU maps open full screen with a bottom dock: page keys in one row, that page's layers in a sheet; landscape = page rail left, layers sheet right. html.iph marks it; iPad is untouched.
+const IPH = () => { try { return matchMedia("(pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 500; } catch (e) { return false; } };
+const iphSync = () => { const v = IPH(), h = document.documentElement; if (v !== h.classList.contains("iph")) h.classList.toggle("iph", v); };
+iphSync(); addEventListener("resize", iphSync); addEventListener("orientationchange", () => setTimeout(iphSync, 120));
+const mcHandle = (n, c, open) => `<button type="button" class="mcgh" data-mcsheet aria-pressed="${!!open}"><span class="mcgt"><b>${n}</b> · ${c} layer${c === 1 ? "" : "s"} on</span><span class="mcgc" aria-hidden="true">▲</span></button>`;
+function mcBarHtml(o) { return `<div class="mct"><span class="mctp">${o.t || ""}</span><span class="mctr">${o.sub || ""}</span><button type="button" class="mchl" data-mchl aria-pressed="${!!o.hid}">${o.hid ? "Show labels" : "Hide labels"}</button><span class="mctb"><button type="button" class="mcz" data-mcz="-1" aria-label="Zoom out">−</button><button type="button" class="mcz" data-mcz="1" aria-label="Zoom in">+</button><button type="button" class="mcmb" data-mcmenu aria-label="More: labels, zoom, layers" aria-pressed="false">⋯</button>${o.tail || ""}</span><div class="mcmenu" role="menu"><button type="button" data-mcprox="[data-mchl]" data-mcpl="hl"></button><button type="button" data-mcprox='[data-mcz="-1"]'>− Zoom out</button><button type="button" data-mcprox='[data-mcz="1"]'>+ Zoom in</button><button type="button" data-mcprox="[data-lyb]">◧ All layers</button></div></div>`; }
 const DG_ALSL = t => /^ALSF|MALSR|SSALR|ALSAF/.test(t || "") ? 2400 : /ODALS/.test(t || "") ? 1500 : /MALS|SSAL|SALS/.test(t || "") ? 1400 : 0;
 const dgLS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
 const dgPgL = k => { try { const v = JSON.parse(dgLS("dgL-" + k) || "null"); if (Array.isArray(v)) return v; } catch (e) {} const P = DGPG.find(p => p.k === k); return P ? P.d.slice() : []; };
@@ -6651,7 +6656,7 @@ function masterDraw() {
   // MCDU frame (Steven picked A, 2026-12-22)
   const pg = (mBox && dgTmpPg) || dgPg, PG = DGPG.find(p => p.k === pg) || DGPG[0], cirL = ap ? (ap.cAll || []).filter(c => !c.why) : [], avail = k => k === "wb" ? !NOAC : k === "hs" ? hsL.length > 0 : k === "rwsl" ? !!rs.on : k === "circ" ? cirL.length > 0 : true;
   const cirOn = apxK === "circ", cirT = cirL.length ? "Circle " + circMin(cirL.find(c => c.mn && !c.mn.na) || cirL[0]).replace(" (check plate)", "") : "";
-  const nar = (box.clientWidth || innerWidth) < 600, ky = (cls, attr, txt, dot, lab) => `<button type="button" class="mcky${cls}" ${attr}${lab ? ` aria-label="${esc(lab)}"` : ""}><i class="lsk" aria-hidden="true"></i><span>${txt}${dot ? '<i class="mcdt" aria-hidden="true"></i>' : ""}</span></button>`;
+  const nar = (box.clientWidth || innerWidth) < 600 || IPH(), ky = (cls, attr, txt, dot, lab) => `<button type="button" class="mcky${cls}" ${attr}${lab ? ` aria-label="${esc(lab)}"` : ""}><i class="lsk" aria-hidden="true"></i><span>${txt}${dot ? '<i class="mcdt" aria-hidden="true"></i>' : ""}</span></button>`;
   const kL = DGPG.map(p => ky(p.k === pg ? " mcsl" : "", `data-dgpg="${p.k}" aria-pressed="${p.k === pg}"`, esc(p.n))).join("");
   const RO = PG.o.filter(avail).slice(0, 5), kRa = RO.map(k => k === "circ" ? ky(cirOn ? " on" : "", `data-dgcirc aria-pressed="${cirOn}"`, esc(cirT), 1, "Circling area map, " + (cirOn ? "open" : "closed")) : ky(on(k) ? " on" : "", `data-lay="${k}" aria-pressed="${on(k)}"`, esc(DG_SHORT[k] || k), 1, (DG_SHORT[k] || k) + (on(k) ? ", on" : ", off"))), kAll = ky(" mcmo", `data-dgall aria-pressed="${!!mState.all}"`, "All layers ›");
   const kR = kRa.join("") + [...Array(5 - RO.length)].map(() => `<span class="mcky mcsp" aria-hidden="true"></span>`).join("") + kAll;
@@ -6668,8 +6673,8 @@ function masterDraw() {
   const sumL = `<div class="mcs dgs">${atLine}${atFull}<div class="dgh">${bmSw}${pg === "taxi" && rtOn ? (pbd ? `<b>Potential route, not a clearance:</b> ${esc(pbd.mode === "in" ? "RWY " + pbd.rw + " to " + pbd.stN : pbd.stN + " to RWY " + pbd.rw)}${pbd.tx.seq.length ? " via " + esc(pbd.tx.seq.join(", ")) : ""}, about ${(pbd.tx.ft / 6076).toFixed(1)} NM. Arrows are your planned roll, not live traffic.` : mState.pbd === undefined ? "Finding your taxi route…" : "No taxi route yet: pick where you start (FBO, gate or spot) and the runway under Taxi setup, below the diagram.") : esc(PG.h)}${pg === "taxi" && rtOn && !mState.pick ? ` <button type="button" class="tmb" data-dgtxgo>Taxi setup ↓</button>` : ""}</div></div>`;
   const sumP = mState.pick ? `<div class="mcs dgs"><div class="dgh"><b>Tap the diagram where you are parked.</b> <button type="button" class="tmb" data-dgpkx>Cancel</button></div></div>` : "";
   const nLay = lays.filter(([k]) => on(k)).length;
-  const frame = `<div class="mm mcdu dgk${nar ? " mcn" : ""}${dgHid ? " mchid" : ""}${mState.fs ? " fs" : ""}">${mcBarHtml({ t: esc(PG.n.toUpperCase()), sub: esc(icaoOfA(A)), hid: dgHid, tail: `<button type="button" class="pill mmlb" data-lyb data-dgall aria-pressed="${!!mState.all}">◧ Layers <b class="mmn">· ${nLay}</b></button><button type="button" class="pill mmfs" data-fs data-dgfs aria-label="${mState.fs ? "Exit full screen" : "Full screen"}" title="${mState.fs ? "Exit full screen" : "Full screen"}">${mState.fs ? "✕" : "⤢"}</button>` })}${mState.fs ? '<div class="swgrab" aria-hidden="true"></div>' : ""}`
-    + `<div class="dgkb">${mState.all ? `<div class="mmside dgallp" role="dialog" aria-label="Layers"><h5>BASE MAP</h5><div class="mmbase">${bmL.map(([k, t]) => `<button type="button" class="pill${bm === k ? " on" : ""}" data-dgbk="${k}" aria-pressed="${bm === k}">${t}</button>`).join("")}</div>${faaV ? `<p class="meta">Layers draw on Map, Blend and Satellite. The FAA chart shows your route and hot spots.</p>` : ""}<h5>LAYERS</h5>${lays.map(([k, t]) => `<label class="ly"><input type="checkbox" data-lay="${k}"${on(k) ? " checked" : ""}><i class="sw" style="background:transparent" aria-hidden="true"></i><span>${esc(t)}</span></label>`).join("")}</div>` : ""}<div class="mcw"><div class="mck L">${nar ? "" : kL}</div><div class="dgmw"><div class="mzsvg">${faaV ? `<div class="dgfaa"></div>` : svg}</div></div><div class="mck R">${nar ? "" : kR}</div></div>${nar ? `<div class="mcg"><div class="mcgl">${kRa.join("") + kAll}</div><div class="mcgp">${kL}</div></div>` : ""}${sumP || sumL}</div></div>`;
+  const frame = `<div class="mm mcdu dgk${nar ? " mcn" : ""}${dgHid ? " mchid" : ""}${mState.fs ? " fs" : ""}${mState.sh ? " mcsh" : ""}">${mcBarHtml({ t: esc(PG.n.toUpperCase()), sub: esc(icaoOfA(A)), hid: dgHid, tail: `<button type="button" class="pill mmlb" data-lyb data-dgall aria-pressed="${!!mState.all}">◧ Layers <b class="mmn">· ${nLay}</b></button><button type="button" class="pill mmfs" data-fs data-dgfs aria-label="${mState.fs ? "Exit full screen" : "Full screen"}" title="${mState.fs ? "Exit full screen" : "Full screen"}">${mState.fs ? "✕" : "⤢"}</button>` })}${mState.fs ? '<div class="swgrab" aria-hidden="true"></div>' : ""}`
+    + `<div class="dgkb">${mState.all ? `<div class="mmside dgallp" role="dialog" aria-label="Layers"><h5>BASE MAP</h5><div class="mmbase">${bmL.map(([k, t]) => `<button type="button" class="pill${bm === k ? " on" : ""}" data-dgbk="${k}" aria-pressed="${bm === k}">${t}</button>`).join("")}</div>${faaV ? `<p class="meta">Layers draw on Map, Blend and Satellite. The FAA chart shows your route and hot spots.</p>` : ""}<h5>LAYERS</h5>${lays.map(([k, t]) => `<label class="ly"><input type="checkbox" data-lay="${k}"${on(k) ? " checked" : ""}><i class="sw" style="background:transparent" aria-hidden="true"></i><span>${esc(t)}</span></label>`).join("")}</div>` : ""}<div class="mcw"><div class="mck L">${nar ? "" : kL}</div><div class="dgmw"><div class="mzsvg">${faaV ? `<div class="dgfaa"></div>` : svg}</div></div><div class="mck R">${nar ? "" : kR}</div></div>${nar ? `<div class="mcg">${mcHandle(esc(PG.n), RO.filter(k => k === "circ" ? cirOn : on(k)).length, mState.sh)}<div class="mcgl">${kRa.join("") + kAll}</div><div class="mcgp">${kL}</div></div>` : ""}${sumP || sumL}</div></div>`;
   const txS = pg === "taxi" && PB && !A.world ? `<div class="dgtxs"><div class="dgtxh">TAXI SETUP <span>where you start, the runway, gate lookup, delays and frequencies</span></div><div class="dgpbx"></div></div>` : "";
   const pbKeep = box.querySelector(".dgpbb"), faKeep = box.querySelector(".dgfaa"), faK = faaV ? JSON.stringify([lid, pbd.stN, pbd.rw, pbd.tx.ft, pbd.mode, pbd.exit && pbd.exit.ref, D.tpp]) : "";
   box.innerHTML = `<div class="mhead"><div><b>${esc(A.n)}</b> <span class="meta">${esc(!NOAC && PREF.ac && MODELS[PREF.ac] ? M.name : (PREF.acdm || ""))}</span></div></div>${frame}${txS}`
@@ -6962,7 +6967,7 @@ function dgmPop(lid, list) { const A = D.apts[lid]; if (!A) return;
 function dgmLoad(A, lid) {
   if (!(A.r || []).some(r => (r[14] || []).filter(e => e[1] != null).length === 2)) { mBox.innerHTML = `<p class="meta">No runway coordinates published for ${esc(icaoOfA(A))}, so no diagram.</p>`; mState = null; return; }
   const box = mBox, live = () => mBox === box && mState && mState.lid === lid;
-  mState = { A, lid, osm: null, wind: undefined }; masterDraw();
+  mState = { A, lid, osm: null, wind: undefined }; if (IPH()) { mState.fs = 1; mState.fsY = scrollY; document.documentElement.classList.add("g5fs"); } masterDraw();
   metGet(A).then(M0 => { if (live()) { mState.wind = M0 && M0.now ? { g: M0.now.g, st: M0.st, dist: M0.dist } : null; masterDraw(); } }).catch(() => { if (live()) { mState.wind = null; masterDraw(); } });
   needX(lid).then(() => { if (live()) masterDraw(); if ((X(lid).iap || []).length) return needM(lid).then(() => { if (live()) masterDraw(); }); }).catch(() => {});
   loadOSM(A, lid).then(osm => { if (live() && osm.length) { mState.osm = osm; masterDraw(); } }).catch(() => {});
@@ -8004,6 +8009,7 @@ function toggleCheck(k) {
   if (!inp.value.trim()) { inp.reportValidity(); inp.focus(); return; }
   if (openK === k) { smoothClose(); return; }
   if (k === "hsp") { try { const l = lidOf(inp.value), hp = hsPdf(D.apts[l], l); if (hp) window.open(hp.u, "_blank", "noopener"); } catch (e) {} }
+  if (k === "rmap") window.__mcAuto = 1;
   closePanel(); openK = k; if (window.useNote) window.useNote(k);
   { // open the details right under the tapped tile's row, so they're in view on a phone
     const b0 = rgBtn(k) || document.querySelector(`[data-check="${k}"]`), grid = b0 && b0.closest(".ckgrid");
@@ -8338,6 +8344,55 @@ html body .mm.mcdu .mctb .xt{padding:4px 10px!important;height:30px!important}
 .dgk .dgfaa .pbsw{display:none}.dgk .dgfaa{min-height:320px}.dgk .dgfaa .fdgx{margin:0}
 .mm.mcdu .mcs{margin-top:6px;min-height:36px;background:#fff;border:1px solid #c9d1dc;border-radius:6px;padding:7px 10px;font-size:0.8125rem;line-height:1.35;color:#1d2733}
 .mm.mcdu .mmst{left:50%;transform:translateX(-50%)}
+/* iPhone dock (Steven 2026-12-22): full screen map, page keys in one row, layers in a sheet; landscape = rail left + sheet right */
+.mcgh,.mcmb,.mcmenu{display:none}
+html.iph .mm.mcdu:not(.fs) .mcg,html.iph .mm.mcdu:not(.fs) .mchl,html.iph .mm.mcdu:not(.fs) .mcz,html.iph .mm.mcdu:not(.fs) .mmlb{display:none}
+html.iph .mm.mcdu:not(.fs) .mmfs{background:#fff;color:var(--navy);border-color:#fff;min-height:36px;padding:4px 14px;font-weight:800}
+html.iph .mm.mcdu.fs .mchl,html.iph .mm.mcdu.fs .mcz,html.iph .mm.mcdu.fs .mmlb,html.iph .mm.mcdu.fs .mck{display:none}
+html.iph .mm.mcdu.fs .mct{position:relative;padding-top:max(5px,env(safe-area-inset-top))}
+html.iph .mm.mcdu.fs .mcmb{display:inline-flex;align-items:center;justify-content:center;width:40px;height:34px;border-radius:17px;border:1.5px solid rgba(255,255,255,.55);background:transparent;color:#fff;font:800 1.2rem/1 system-ui,sans-serif;cursor:pointer;padding:0}
+html.iph .mm.mcdu.fs .mcmenu.on{display:flex;flex-direction:column;position:absolute;right:8px;top:calc(100% - 2px);z-index:1100;background:#fff;color:var(--navy);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.35);padding:6px;min-width:200px}
+html.iph .mcmenu button{display:flex;align-items:center;min-height:46px;border:0;background:none;font:inherit;font-weight:800;font-size:0.9rem;color:var(--navy);padding:0 12px;border-radius:8px;text-align:left;cursor:pointer}
+html.iph .mcmenu button:active{background:#e9edf3}
+html.iph .mm.mcdu.fs .mcw .mmap{margin:0}
+html.iph .mm.mcdu.fs .mcs{margin:6px 8px 0;max-height:4.8em;overflow:auto;flex:none;font-size:0.78rem}
+html.iph .mm.mcdu.fs .mmmsg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 10px}
+html.iph .mm.mcdu.fs .mmbot{padding:4px 8px;gap:6px}
+html.iph .mm.mcdu.fs .mcg{position:fixed;left:0;right:0;bottom:0;z-index:1010;display:flex;flex-direction:column;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -3px 14px rgba(0,0,0,.28);margin:0;padding:0 0 env(safe-area-inset-bottom)}
+html.iph .mm.mcdu.fs .mcgh{display:flex;order:0;align-items:center;gap:8px;width:100%;min-height:38px;border:0;background:none;font:inherit;font-size:0.8125rem;color:#55626e;font-weight:700;padding:10px 14px 2px;cursor:pointer;position:relative;text-align:left}
+html.iph .mm.mcdu.fs .mcgh::before{content:"";position:absolute;left:50%;top:5px;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:#b7c0cc}
+html.iph .mm.mcdu.fs .mcgh b{color:var(--navy)}
+html.iph .mm.mcdu.fs .mcgc{margin-left:auto;transition:transform .2s;font-size:0.75rem;color:var(--navy)}
+html.iph .mm.mcdu.fs.mcsh .mcgc{transform:rotate(180deg)}
+html.iph .mm.mcdu.fs .mcgl{display:none;order:1;grid-template-columns:1fr 1fr;gap:8px;padding:6px 12px 8px;margin:0}
+html.iph .mm.mcdu.fs.mcsh .mcgl{display:grid}
+html.iph .mm.mcdu.fs .mcgp{order:2;display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 12px 10px;margin:0;scroll-snap-type:x proximity;scroll-padding-inline:12px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+html.iph .mm.mcdu.fs .mcgp::-webkit-scrollbar{display:none}
+html.iph .mm.mcdu.fs .mcg .mcgp .mcky{width:auto;flex:none;scroll-snap-align:start}
+html.iph .mm.mcdu.fs .mcgp .mcky>span{width:auto;height:44px;padding:0 17px;border-radius:22px;white-space:nowrap;justify-content:center;font-size:0.875rem}
+html.iph .mm.mcdu.fs .mcgl .mcky>span{height:50px;border-radius:12px;background:#fff;border:1.5px solid #c9d1dc;box-shadow:none;white-space:nowrap;font-size:0.84rem;justify-content:space-between}
+html.iph .mm.mcdu.fs .mcgl .mcky.on>span{border-color:#2b8a3e}
+html.iph .mm.mcdu.fs{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+html.iph .mm.mcdu.fs .leaflet-bottom{bottom:0}
+html.iph .mm.mcdu.fs .mmside{top:8px;max-height:calc(100% - 170px);z-index:1005}
+html.iph .mm.mcdu.dgk.fs .dgmw{margin:0;border-radius:0;border:0}
+@media (orientation:landscape){
+html.iph .mm.mcdu.fs{padding-bottom:0}
+html.iph .mm.mcdu.fs>.mmb,html.iph .mm.mcdu.fs>.dgkb,html.iph .mm.mcdu.fs>.mmbot,html.iph .mm.mcdu.fs>.mmmsg{margin-left:calc(124px + env(safe-area-inset-left))}
+html.iph .mm.mcdu.fs .mcg{display:contents}
+html.iph .mm.mcdu.fs .mcgp{position:fixed;left:0;top:50px;bottom:0;width:calc(124px + env(safe-area-inset-left));z-index:1010;flex-direction:column;overflow-x:hidden;overflow-y:auto;background:#fff;border-right:1px solid #c9d1dc;padding:8px 8px calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));gap:6px}
+html.iph .mm.mcdu.fs .mcgp .mcky{width:100%}
+html.iph .mm.mcdu.fs .mcgp .mcky>span{width:100%;height:40px;border-radius:12px;padding:0 8px;font-size:0.8125rem}
+html.iph .mm.mcdu.fs .mcgh{position:fixed;right:calc(10px + env(safe-area-inset-right));top:58px;width:auto;min-height:44px;border-radius:22px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.35);padding:0 14px;z-index:1012;color:var(--navy)}
+html.iph .mm.mcdu.fs .mcgh::before{display:none}
+html.iph .mm.mcdu.fs.mcsh .mcgl{position:fixed;right:0;top:50px;bottom:0;width:min(340px,52vw);z-index:1011;background:#fff;box-shadow:-3px 0 14px rgba(0,0,0,.28);padding:60px 12px 12px calc(12px);overflow:auto;align-content:start}
+html.iph .mm.mcdu.fs .mcs{max-height:2.7em;min-height:0;padding:4px 10px;margin-top:4px}
+html.iph .mm.mcdu.fs>.swgrab{display:none}
+html.iph .mm.mcdu.fs .mct{min-height:42px;padding-top:2px;padding-bottom:2px}
+html.iph .mm.mcdu.fs .mmbot{padding:2px 8px}html.iph .mm.mcdu.fs .mmbot .pill{min-height:34px;height:34px;padding:0 12px}
+html.iph .mm.mcdu.fs .mmmsg{padding:2px 10px}
+html.iph .mm.mcdu.fs .mmside{left:8px;right:auto;max-height:calc(100% - 20px)}
+}
 .mm.mcdu.mcn .mcky .lsk,.mm.mcdu.mcn .mcky.mcsp{display:none}
 .mm.mcdu .mcgl,.mm.mcdu .mcgp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
 .mm.mcdu .mcgp{margin-bottom:6px}
@@ -12963,7 +13018,7 @@ function g5FullWire(W, btn, after) {
     if (fsEl() === W) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
     if (W.classList.contains("fs")) { ovOff(); return; }
     const rq = W.requestFullscreen || W.webkitRequestFullscreen, en = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-    if (rq && en) { try { const r = rq.call(W); if (r && r.catch) r.catch(ovOn); return; } catch (e) {} }
+    if (rq && en && !IPH()) { try { const r = rq.call(W); if (r && r.catch) r.catch(ovOn); return; } catch (e) {} }
     ovOn(); });
 }
 // the map library: the site's leaflet/ folder, else a copy at the top of the site, else the official CDN copy (unpkg, pinned to 1.9.4)
@@ -13521,11 +13576,22 @@ const MC_SHORT = { wpts: "Waypoints", ticks: "Time ticks", night: "Day / night",
 let MC_LIVE = null;
 // open the one route map on a page (from a tile's "Show on route map" button)
 function mcGo(pg) { try { localStorage.setItem("mapPg-route", pg); } catch (e) {}
+  if (!(MC_LIVE && MC_LIVE.el.isConnected && openK === "rmap")) window.__mcAuto = 1;
   if (MC_LIVE && MC_LIVE.el.isConnected && openK === "rmap") { MC_LIVE.set(pg); try { MC_LIVE.el.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {} return; }
   const t = document.querySelector('#tp-tabs [data-v="rt"]'); if (t && !t.classList.contains("on")) { t.click(); setTimeout(() => { if (openK !== "rmap") toggleCheck("rmap"); }, 200); return; }
   if (openK !== "rmap") toggleCheck("rmap"); }
 window.mcGo = mcGo;
 document.addEventListener("click", e => { const b = e.target.closest("[data-mcgo]"); if (b) { e.preventDefault(); mcGo(b.dataset.mcgo); } });
+{ const mmOf = e => e.target.closest && e.target.closest(".mm.mcdu"), shut = mm => { if (mm && mm.classList.contains("mcsh")) { mm.classList.remove("mcsh"); mm.querySelectorAll("[data-mcsheet]").forEach(b => b.setAttribute("aria-pressed", "false")); if (mm.classList.contains("dgk") && typeof mState !== "undefined" && mState) mState.sh = 0; } };
+  document.addEventListener("click", e => { if (!document.documentElement.classList.contains("iph")) return; const mm = mmOf(e); if (!mm) { document.querySelectorAll(".mcmenu.on").forEach(x => x.classList.remove("on")); return; }
+    const mb = e.target.closest("[data-mcmenu]"), mn = mm.querySelector(".mcmenu");
+    if (mb) { const o = !mn.classList.contains("on"); if (o) { const h = mm.querySelector("[data-mchl]"), t = mn.querySelector("[data-mcpl]"); if (t && h) t.textContent = h.getAttribute("aria-pressed") === "true" ? "Show labels" : "Hide labels"; } mn.classList.toggle("on", o); mb.setAttribute("aria-pressed", o); return; }
+    const px = e.target.closest("[data-mcprox]"); if (px) { mn.classList.remove("on"); const t = mm.querySelector(px.dataset.mcprox); if (t) t.click(); return; }
+    if (mn && mn.classList.contains("on")) mn.classList.remove("on");
+    const sh = e.target.closest("[data-mcsheet]"), act = e.target.closest(".mcgp .mcky.mcsl"), pageKey = e.target.closest("[data-mcp],[data-dgpg]");
+    if (sh || act) { const o = !mm.classList.contains("mcsh"); mm.classList.toggle("mcsh", o); mm.querySelectorAll("[data-mcsheet]").forEach(b => b.setAttribute("aria-pressed", o)); if (mm.classList.contains("dgk") && typeof mState !== "undefined" && mState) mState.sh = o ? 1 : 0; return; }
+    if (e.target.closest("[data-mcall],[data-dgall]")) { shut(mm); return; }
+    if (e.target.closest(".mcw") && !pageKey) shut(mm); }, true); }
 const mcBtn = (pg, lbl) => `<button type="button" class="mcgo" data-mcgo="${pg}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="2"/></svg>Show on route map <b>› ${esc(lbl || (MC_PG.find(p => p.k === pg) || {}).n || "")}</b></button>`;
 
 // the map panel: side list of layers, map, bottom bar (radar loop and G-AIRMET time)
@@ -13582,9 +13648,9 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
   const mcKeys = () => { const P = pgDef(pg), O = P.o.filter(has).slice(0, 5), chk = k => !!side.querySelector(`[data-ly="${k}"]:checked`);
     const left = MC_PG.map(p => `<button type="button" class="mcky${p.k === pg ? " mcsl" : ""}" data-mcp="${p.k}" aria-pressed="${p.k === pg}"><i class="lsk" aria-hidden="true"></i><span>${esc(p.n)}</span></button>`).join("");
     const right = O.map(k => `<button type="button" class="mcky${chk(k) ? " on" : ""}" data-mct="${k}" aria-pressed="${chk(k)}"><i class="lsk" aria-hidden="true"></i><span>${esc(lbl(k))}<i class="mcdt" aria-hidden="true"></i></span></button>`).join("") + [...Array(5 - O.length)].map(() => `<span class="mcky mcsp" aria-hidden="true"></span>`).join("") + `<button type="button" class="mcky mcmo" data-mcall><i class="lsk" aria-hidden="true"></i><span>All layers ›</span></button>`;
-    return { left, right }; };
-  const mcDraw = () => { if (!mc) return; const { left, right } = mcKeys(), n = W.classList.contains("mcn"); W.querySelector(".mctp").textContent = pgDef(pg).n.toUpperCase();
-    W.querySelector(".mck.L").innerHTML = n ? "" : left; W.querySelector(".mck.R").innerHTML = n ? "" : right; W.querySelector(".mcg").innerHTML = n ? `<div class="mcgl">${right}</div><div class="mcgp">${left}</div>` : ""; };
+    return { left, right, cnt: O.filter(chk).length }; };
+  const mcDraw = () => { if (!mc) return; const { left, right, cnt } = mcKeys(), n = W.classList.contains("mcn"); W.querySelector(".mctp").textContent = pgDef(pg).n.toUpperCase();
+    W.querySelector(".mck.L").innerHTML = n ? "" : left; W.querySelector(".mck.R").innerHTML = n ? "" : right; W.querySelector(".mcg").innerHTML = n ? `${mcHandle(esc(pgDef(pg).n), cnt, W.classList.contains("mcsh"))}<div class="mcgl">${right}</div><div class="mcgp">${left}</div>` : ""; };
   const mcSet = k => { if (!MC_PG.some(p => p.k === k)) return; pg = k; skey = "mapL-route-" + k; try { localStorage.setItem("mapPg-route", k); } catch (e) {} const want = pgOn(k);
     side.querySelectorAll("[data-ly]").forEach(x => { const y = want.includes(x.dataset.ly); if (x.checked !== y) { x.checked = y; turn(x.dataset.ly, y); } }); lyCnt(); mcDraw(); say(mcSum(k)); };
   ctx.onWind = () => { const t = side.querySelector('[data-ly="wind"] ~ span'); if (t) t.textContent = `Winds at ${flLbl(ctx.windFl || ctx.R.fl)}`; mcDraw(); if (mc) say(`Altitude now ${esc(flLbl(ctx.windFl || ctx.R.fl))}`); };
@@ -13594,8 +13660,9 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
       if (e.target.closest("[data-mcall]")) { e.stopPropagation(); W.querySelector("[data-lyb]").click(); mcDraw(); return; }
       const z = e.target.closest("[data-mcz]"); if (z) { +z.dataset.mcz > 0 ? map.zoomIn() : map.zoomOut(); } });
     const fl = W.querySelector(".mmfl"); W.querySelector(".mctb").append(...fl.children); fl.remove();
-    const nar = () => { const v = W.clientWidth > 0 && W.clientWidth < 600; if (v !== W.classList.contains("mcn")) { W.classList.toggle("mcn", v); mcDraw(); setTimeout(() => map.invalidateSize(), 30); } };
-    if (window.ResizeObserver) new ResizeObserver(() => { if (W.isConnected) nar(); }).observe(W); W.classList.toggle("mcn", W.clientWidth > 0 && W.clientWidth < 600);
+    const nar = () => { const v = W.clientWidth > 0 && (W.clientWidth < 600 || IPH()); if (v !== W.classList.contains("mcn")) { W.classList.toggle("mcn", v); mcDraw(); setTimeout(() => map.invalidateSize(), 30); } };
+    if (window.ResizeObserver) new ResizeObserver(() => { if (W.isConnected) nar(); }).observe(W); W.classList.toggle("mcn", W.clientWidth > 0 && (W.clientWidth < 600 || IPH()));
+    if (window.__mcAuto && IPH() && !ctx.noMc && openK === "rmap") { window.__mcAuto = 0; setTimeout(() => { const f = W.querySelector("[data-fs]"); if (f && W.isConnected && !W.classList.contains("fs")) f.click(); }, 150); }
     { const hb = W.querySelector("[data-mchl]"), hs = v => { W.classList.toggle("mchid", v); hb.textContent = v ? "Show labels" : "Hide labels"; hb.setAttribute("aria-pressed", v); }; let hv = false; try { hv = localStorage.getItem("mcHide") === "1"; } catch (e) {} hs(hv);
       hb.addEventListener("click", () => { hv = !hv; try { localStorage.setItem("mcHide", hv ? "1" : "0"); } catch (e) {} hs(hv); say(hv ? "Labels hidden. The keys still work, and the selected page stays named. Tap Show labels to bring them back." : mcSum(pg)); }); }
     // the tile is often still opening when the map is made: fit the route again once it has its real size, unless you've already moved it
