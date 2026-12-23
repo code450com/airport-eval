@@ -9531,7 +9531,7 @@ async function fcatOf(q) { const r = await resolve(q); if (!r) return null; if (
 // Airport | Route switch (Steven picked L1, Dec 2026): with a trip, show either the airport tiles or the route tiles, never both
 let VIEW = (() => { try { return localStorage.getItem("tripView") === "rt" ? "rt" : "apt"; } catch (e) { return "apt"; } })();
 const viewApply = () => { document.body.classList.toggle("rtview", hasTrip() && VIEW === "rt"); document.body.classList.toggle("tlview", hasTrip() && VIEW === "tl"); };
-function viewSet(v, quiet) { if (v === VIEW) return; VIEW = v; try { localStorage.setItem("tripView", v); } catch (e) {} if (openK) closePanel(); tabsDraw(); const t = inp("tabs"); if (t && !quiet) t.scrollIntoView({ block: "nearest" }); }
+function viewSet(v, quiet) { if (v === VIEW) return; VIEW = v; if (!quiet) { const w = swEl() && swEl().parentElement; if (w) w.style.minHeight = ""; } try { localStorage.setItem("tripView", v); } catch (e) {} if (openK) closePanel(); tabsDraw(); const t = inp("tabs"); if (t && !quiet) t.scrollIntoView({ block: "nearest" }); }
 const rdotUpd = () => { if (typeof RC === "undefined") return; const d = document.querySelector("#tp-tabs .rdot"); if (d) d.hidden = !Object.values(RC).some(x => x && x.c === "r"); };
 function tabsDraw() { const T = inp("tabs"), on = hasTrip(), cb = document.getElementById("cfgBtn"); if (cb) cb.remove(); T.hidden = !on;
   try { tabsDrawIn(T, on); } finally { try { swDraw(); } catch (e) {} try { requestAnimationFrame(tpswCenter); } catch (e) {} { const c0 = document.getElementById("tp-clr0"); if (c0) c0.hidden = on || !TR.dep; } { const w = document.getElementById("tpw"); if (w) w.classList.toggle("tpsw-on", !!(TR.dep && TR.dest)); } const kb = kpBtn(); kpBtnUpd(); const tlb = tlBtn(), rsb = rsBtn(); if (cb) hbarPlace(cb, [kb, tlb, rsb, fbBtn()]); } }
@@ -9552,7 +9552,7 @@ var SWM = {}, SWE = "transform .28s cubic-bezier(.2,.8,.2,1)", swEmb = (() => { 
 var SWL = [], swCur = 0, swT = null;
 const SWSV = d => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d < 0 ? "M10 3 5 8l5 5" : "m6 3 5 5-5 5"}"/></svg>`;
 const swEl = () => document.getElementById("swh");
-const swTopOf = () => { const h = swEl(); if (!h || h.hidden) return null; const p = h.previousElementSibling; return p ? p.getBoundingClientRect().bottom + window.scrollY : null; };
+const swTopOf = () => { const h = swEl(); if (!h || h.hidden) return null; const p = h.previousElementSibling; return p ? p.getBoundingClientRect().bottom + window.scrollY + (parseFloat(getComputedStyle(h).marginTop) || 0) : null; }; // where the header sticks (its top margin included, so a swipe lands it flush with no 8 px nudge)
 function swSave(k) { if (!SWM) return; const t = swTopOf(); SWM[k] = { k: openK && !RKEYS.includes(openK) ? openK : null, y: t != null && !swEmb && window.scrollY > t ? window.scrollY - t : null }; }
 function swScroll(SM) { if (swEmb) return; const t = swTopOf(); if (t == null) return; const stuck = window.scrollY > t;
   const go = () => { const t2 = swTopOf(); if (t2 == null) return; if (SM && SM.y != null) window.scrollTo(0, t2 + SM.y); else if (stuck) window.scrollTo(0, t2); };
@@ -9574,8 +9574,13 @@ function swPeek(h) { const p = h.querySelector(".swpk"), hd = h.querySelector(".
   const put = () => { p.innerHTML = v; p.dataset.v = v; };
   if (p.dataset.v == null) { put(); return; } clearTimeout(p._t); p.classList.add("sw0"); p._t = setTimeout(() => { p._t = 0; put(); p.classList.remove("sw0"); }, 180); }
 function swSync() { const h = swEl(); if (!h || h.hidden || !SWL) return; const i = SWL.findIndex(r => r[0] === (VIEW === "rt" ? "rt" : TR.tab)); if (i < 0 || i === swCur) { swMark(); return; } swCur = i; swMark(); swPlace(0, true); }
+// Hold the page height while swiping (Steven 2026-12-22: "When I swipe from departure to enroute the screen jumps back to the top"): a short page (Route on iPad is one row of tiles)
+// made the page shorter than the scroll spot, so the browser snapped to the top. Keep the page at least tall enough to stay where it was (header stuck at the top stays there).
+function swHold() { const h = swEl(), w = h && h.parentElement; if (!w) return; if (swEmb) { w.style.minHeight = ""; return; } const t = swTopOf();
+  const y = t == null ? window.scrollY : Math.min(window.scrollY, t); if (y <= 0) { w.style.minHeight = ""; return; } // stuck: keep the header at the top; part way down: keep the page where it is
+  const top = w.getBoundingClientRect().top + window.scrollY; w.style.minHeight = Math.ceil(y + window.innerHeight - top + 2) + "px"; }
 function swGo(i) { if (i < 0 || i >= SWL.length) { swPlace(0, true); return; } const ch = i !== swCur; swCur = i; swMark(); swPlace(0, true);
-  if (!ch) return; clearTimeout(swT); const k = SWL[i][0];
+  if (!ch) return; clearTimeout(swT); try { swHold(); } catch (e) {} const k = SWL[i][0];
   // Routing page (Steven, 2026-12-12: "adding routing into the swipe between dept and dest"): the ROUTING slide shows the Route page (route ribbon + route tiles)
   swT = setTimeout(() => { if (k === "rt") { if (VIEW !== "rt") { viewSet("rt", true); try { swScroll(); } catch (e) {} } return; } if (VIEW !== "apt") { show(k); viewSet("apt", true); try { swScroll(); } catch (e) {} } else show(k); }, 290); }
 document.getElementById("tp-clr0").addEventListener("click", e => { e.preventDefault(); const c = document.getElementById("tp-clr"); if (c) c.click(); });
