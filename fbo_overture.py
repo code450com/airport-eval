@@ -21,6 +21,7 @@ import pyarrow.dataset as ds
 import pyarrow.fs as pafs
 
 BUCKET = "overturemaps-us-west-2"
+US = set()  # FAA airport ids (data.js): filled in main()
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 # Names that are an FBO chain or handler on their own (only counted when the category is not obviously unrelated:
@@ -48,7 +49,28 @@ HARD = re.compile(r"\b(cater|catering|school|academy|institute|university|colleg
                   r"club|simulator|insurance|broker|museum|exploration|kart|hotel|inn\b|suites|restaurant|cafe|grill|diner|"
                   r"shuttle|luggage|church|clinic|medical|medicine|dentist|law\b|cleaning|duct|hair|beauty|salon|plywood|hardware|"
                   r"hvac|cooling|real estate|realty|jet ?card|lease|leasing|capital|finance|loans?\b|water ?jet|jet ?ski|jetro|"
-                  r"patio|gate\s+[a-z]?\d|baggage|security checkpoint|parking)", re.I)
+                  r"patio|gate\s+[a-z]?\d|baggage|security checkpoint|parking|"
+                  # Steven 2026-12-22 (KLGA showed "Ozark Air Lines"): airline desks, cargo/warehouse firms and offices that the
+                  # aviation words let through
+                  r"check[\s-]?in|ticket|counter\b|boarding|crew room|crew reporting|first class|business class|super elite|salle d|ruang tunggu|"
+                  r"\bflight\s+(?:[a-z]{2}\s?)?\d{2,4}\b|operations control|\bocc\b|material handling|bulk handling|logistic|air\s*\+\s*ocean|"
+                  r"air-rail|rail station|traffic control|flight service station|civil air patrol|air (national )?guard|reserve station|"
+                  r"aviation security|security service|directorate|aviation administration|civil aviation|aviation department|^city of\b|"
+                  r"playground|gallery|no longer in business|forever living|cooperative|employees|worldwide flight|\bwfs\b|allied aero|allied aviation)", re.I)
+# Airlines (their desks and offices show up as "Air Canada", "Delta Air Lines"); dropped unless the name is an FBO chain
+# ("KLM Jet Center" and "Delta Jet Center" are real FBOs and don't match these).
+AIRLINE = re.compile(r"\b(air\s+lines?|airlines?|airways|air canada|air france|air india|air ?asia|air transat|air new zealand|air arabia|"
+                     r"air astana|air botswana|air china|air corsica|air serbia|air seychelles|air tanzania|air mauritius|air nostrum|air inuit|"
+                     r"air innuit|air tahiti|air europa|aer lingus|air lingus|air kbz|air korea|air choice one|allegiant|lufthansa|eva air|jeju air|"
+                     r"go air|batik air|nok air|vietjet|cebu pacific|malindo|tiger ?air|t'way|turkish air|swiss air|thai air|tap air|calm air|"
+                     r"endeavor air|colgan air(?!\s+services?)|kalitta|surf air|boutique air|sounds air|jet ?star|express ?jet|horizon air|oman air|gulf air|"
+                     r"kam air|bek air|azman air|onur air|first air|royal air maroc|vieques air link|delta air\b|united airlines|american airlines|"
+                     r"southwest airlines|alaska air\b|spirit air|frontier air(lines)?\b|sun country|westjet(?!\s+air\s+cent)|porter air|"
+                     r"ozark air|pelita air|trigana air|gatari air|bassaka air|cinnamon air|penobscot island air)\b", re.I)
+# Ground handlers that work for the airlines (ramp, cabin, wheelchairs), not for business jets, at U.S. airports.
+# Abroad the same companies are often the GA handling agent (Menzies, Swissport), so they stay there.
+US_AIRLINE_HANDLER = re.compile(r"\b(prime\s*flight|menzies|swissport(?!\s+executive)|dnata|unifi\b|g2 secure|prospect airport|eulen|huntleigh|"
+                                r"aircraft service international|\basig\b|gate gourmet|piedmont airlines|envoy\b)", re.I)
 # Not an FBO unless the name is a known FBO chain
 SOFT = re.compile(r"\b(tower|atct|customs|cbp|parts|supply|supplies|paint|interior|upholster|sales|engine|propeller|repair|maintenance|"
                   r"mro|training|storage|consult|engineering|manufactur|aerospace|freight|cargo|courier|fedex|ups\b|dhl|heliport|"
@@ -75,6 +97,8 @@ PRE = r"(?i)\b(fbo|f\.b\.o|fixed base|aviation|aero|air|jet|jets|flight|hangar|t
 
 def is_fbo(name, cat, tax):
     if not name or HARD.search(name):
+        return False
+    if AIRLINE.search(name) and not BRAND.search(name) and not re.search(r"\b(fbo|f\.b\.o\.?|fixed base|jet cent(er|re)|executive)\b", name, re.I):
         return False
     brand = BRAND.search(name) or re.search(r"\b(fbo|f\.b\.o\.?|fixed base)\b", name, re.I)
     bad = (cat and BAD_CAT.search(cat)) or (tax and BAD_CAT.search(tax))
@@ -136,6 +160,7 @@ def main():
     rel = os.environ.get("OVERTURE_RELEASE") or latest_release(s3)
     print("Overture release", rel)
     B = airports()
+    US.update(load_js(os.path.join(ROOT, "data.js"))["apts"])
     print(len(B), "airports")
     # 0.1 degree grid -> airport boxes that touch it
     G = {}
@@ -187,6 +212,8 @@ def main():
                     if best is None or d < best[0]:
                         best = (d, b[0])
             if not best:
+                continue
+            if best[1] in US and US_AIRLINE_HANDLER.search(r["n"]):
                 continue
             ph = next((p for p in (r["ph"] or []) if p), "")
             web = next((w for w in (r["w"] or []) if w), "")
