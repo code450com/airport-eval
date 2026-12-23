@@ -4630,7 +4630,7 @@ const ntfWhy = (L, A) => { const c = {}; L.forEach(n => n.rf ? (k => c[k] = (c[k
 let ntfLast = null; const ntfRedraw = () => { if (ntfLast && document.getElementById("ntv")) ntmView(...ntfLast); };
 
 // NOTAM table (Steven picked T2 + swipe categories, 2026-12-12): subject and condition split from the NOTAM text, the tool's own reading
-const NT_COND = /\b(CLSD|U\/S|OTS|UNSERVICEABLE|INOP|UNUSABLE|NA|NOT AUTHORIZED|NOT AVBL|UNAVBL|AVBL|CHANGED|CHG|WIP|UNLGTD|NOT MNT|NOT MNTD|NOT MONITORED|DECOMMISSIONED|RESTRICTED|LTD|ACT|IN USE|OPR|BA|FICON|SNOWBANKS?|PPR|DSPLCD|HGT|MAX|REDUCED|RELOCATED|OBSC|SFC|CONDITION|NONSTD|NOT LGTD|LGTD|FLAGGED|IS)\b/;
+const NT_COND = /\b(MISSING|NOT STD|NOT STANDARD|FADED|DAMAGED|OBSCURED|ERODED|ILLEGIBLE|CLSD|U\/S|OTS|UNSERVICEABLE|INOP|UNUSABLE|NA|NOT AUTHORIZED|NOT AVBL|UNAVBL|AVBL|CHANGED|CHG|WIP|UNLGTD|NOT MNT|NOT MNTD|NOT MONITORED|DECOMMISSIONED|RESTRICTED|LTD|ACT|IN USE|OPR|BA|FICON|SNOWBANKS?|PPR|DSPLCD|HGT|MAX|REDUCED|RELOCATED|OBSC|SFC|CONDITION|NONSTD|NOT LGTD|LGTD|FLAGGED|IS)\b/;
 function ntSubj(n) { if (n.sc) return n.sc; let t = String(n.body || n.head || "").replace(/\s+/g, " ").trim(); { const m = /^(?:!\S+ \S+ \S+ )?(APRON)\s+/.exec(String(n.raw || "").toUpperCase()); if (m && !t.startsWith(m[1])) t = m[1] + " " + t; }
   if (n.c === "ua") { const u = uaParse(n.raw), A0 = ntSubj.A, g = A0 ? crGeo(n.raw, A0) : null, d = g ? `${g.d < 0.95 ? g.d.toFixed(1) : Math.round(g.d * 10) / 10} NM ${crDir(g.o)}` : u.rel;
     return (n.sc = [`Drones${d ? " " + d : ""}`, [u.top != null ? `Up to ${u.top} ft AGL` : "", u.r != null ? `${u.r} NM radius` : "", u.tm].filter(Boolean).join(", ") || t]); }
