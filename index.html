@@ -8425,8 +8425,8 @@ html.iph .mm.mcdu.fs .mmside{left:8px;right:auto;max-height:calc(100% - 20px)}
 .mm.mcdu .mcgp .mcky>span{justify-content:center;text-align:center;height:42px;border-radius:7px;background:linear-gradient(#fff,#dfe5ee);box-shadow:inset 0 1px 0 #fff,0 1px 3px rgba(0,0,0,.25)}
 .mm.mcdu .mcgp .mcky.mcsl>span{background:var(--navy);color:#fff}
 .mfqi{background:none;border:0}
-.mfq{transform:translate(-50%,-50%);background:var(--c);color:#fff;border:1.5px solid #fff;border-radius:7px;padding:2px 7px 3px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.35);white-space:nowrap;cursor:pointer;width:max-content}
-.mfq b{display:block;font-size:12px;line-height:1.15}.mfq small{display:block;font-size:9px;line-height:1.1;opacity:.92}
+.mfq{transform:translate(-50%,-50%);background:rgba(255,255,255,.58);color:#10243a;border:1.5px solid var(--c);border-bottom-width:4px;border-radius:7px;padding:1px 5px;text-align:center;white-space:nowrap;cursor:pointer;width:max-content;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+.mfq b{display:block;font-size:12px;line-height:1.15}.mfq small{display:block;font-size:9px;font-weight:800;line-height:1.1}
 .leaflet-tooltip.lfl-lbl.mmea{background:#e7f1ff;border:1px solid #1e5fb3;color:#1e5fb3;border-radius:9px;font-weight:800;font-size:10px;padding:0 6px}
 .leaflet-tooltip.lfl-lbl.mmea.b{background:#fff4e6;border-color:#d9822b;color:#b25e00}
 .mcgo{display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:0.8125rem;font-weight:700;border:1.5px solid var(--navy);border-radius:10px;padding:6px 12px;min-height:36px;background:#fff;color:var(--navy);cursor:pointer;margin:6px 0}
@@ -13497,11 +13497,17 @@ async function stkLayer(R) { await needTS(); const G = L.layerGroup(); if (!wind
 async function freqLayer(R, ctx) { const M = await meaData(R), G = L.layerGroup(), MK = [], ref = llRef(R), cols = mmCol(M), k = (R.dist || 1) / (M.dist || 1);
   M.C.forEach((c, i) => { if (!c.P || !c.P.length) return; const P = c.P.map(p => llW(p, ref)), col = cols[i];
     L.polyline(P, { color: col, weight: 6, opacity: .55, interactive: false }).addTo(G);
-    const m = P[Math.floor(P.length / 2)], T = c.top || [], nm = c.nd ? (c.fir || "FIR") : (c.ctr || ""), sub = c.nd ? "use chart" : [nm, ...T.slice(1).map(t => t.f)].join(" · ");
+    const m = P[Math.floor(P.length / 2)], T = c.top || [], nm = c.nd ? (c.fir || "FIR") : (c.ctr || ""), sub = c.nd ? "use chart" : nm;
     const mk = L.marker(m, { icon: L.divIcon({ className: "mfqi", html: `<div class="mfq" style="--c:${col}"><b>${esc(c.f || "—")}</b><small>${esc(sub)}</small></div>`, iconSize: null, iconAnchor: [0, 0] }), zIndexOffset: 600, keyboard: true, title: `${nm} ${c.f || ""}` }).addTo(G);
     mk.on("click", e => { if (e.originalEvent) { L.DomEvent.stop(e.originalEvent); e.originalEvent._stopped = true; } const tx = c.nd ? `<b>${esc(c.nm || nm)}</b> · outside FAA data: use the chart frequency` : `<b>${esc(c.nm || nm)}</b> (${esc(c.ctr)}) · ` + T.map((t, j) => `${j ? "" : "<b>"}${esc(t.f)}${j ? "" : "</b>"} ${esc(mmSite(t.n))} ${fmt(Math.round(t.d))} NM`).join(" · ") + ` · ${fmt(Math.round(c.s0 * k))}–${fmt(Math.round(c.s1 * k))} NM along`; if (ctx && ctx.say) ctx.say(tx); }); MK.push({ mk, pr: !i || (M.C[i - 1] && M.C[i - 1].ctr !== c.ctr) ? 0 : 1, i }); });
   // tags that would sit on top of each other: keep the first of each Center (handoffs), then the rest as room allows
-  MK.sort((a, b) => a.pr - b.pr || a.i - b.i); let q = 0; const dc = () => { q = 0; const K = []; MK.forEach(({ mk }) => { const e = mk.getElement(), t = e && e.firstElementChild; if (!t) return; t.style.visibility = ""; const r = t.getBoundingClientRect(); if (!r.width) return; const hit = K.some(k => r.left < k.right + 3 && r.right > k.left - 3 && r.top < k.bottom + 2 && r.bottom > k.top - 2); if (hit) t.style.visibility = "hidden"; else K.push(r); }); if (gm) gm.getContainer().querySelectorAll(".leaflet-tooltip.mmea").forEach(x => { x.style.visibility = ""; const r = x.getBoundingClientRect(); if (r.width && K.some(k => r.left < k.right + 2 && r.right > k.left - 2 && r.top < k.bottom + 2 && r.bottom > k.top - 2)) x.style.visibility = "hidden"; }); };
+  MK.sort((a, b) => a.pr - b.pr || a.i - b.i); let q = 0; const dc = () => { q = 0; if (!gm) return; const box = gm.getContainer(), over = (r, k, x, y) => r.left < k.right + x && r.right > k.left - x && r.top < k.bottom + y && r.bottom > k.top - y;
+    const fixed = [...box.querySelectorAll(".leaflet-tooltip.lfl-lbl:not(.mmea)")].map(x => x.getBoundingClientRect()).filter(r => r.width), K = [];
+    MK.forEach(({ mk, pr }) => { const e = mk.getElement(), t = e && e.firstElementChild; if (!t) return; t.style.visibility = ""; let ok = null;
+      for (const [dx, dy] of pr ? [[0, -25], [0, 25]] : [[0, -25], [0, 25], [46, -25], [-46, -25], [46, 25], [-46, 25], [0, -55], [0, 55]]) { // a Center's first tag tries harder to stay on screen
+        t.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; const r = t.getBoundingClientRect(); if (!r.width) return; if (!K.some(k => over(r, k, 3, 2)) && !fixed.some(k => over(r, k, 2, 2))) { ok = r; break; } }
+      if (ok) K.push(ok); else t.style.visibility = "hidden"; });
+    box.querySelectorAll(".leaflet-tooltip.mmea").forEach(x => { x.style.visibility = ""; const r = x.getBoundingClientRect(); if (r.width && K.some(k => over(r, k, 2, 2))) x.style.visibility = "hidden"; }); };
   const qq = () => { if (!q) q = requestAnimationFrame(dc); }; let gm = null;
   G.on("add", () => { gm = G._map; if (!gm) return; gm.on("zoomend moveend resize layeradd", qq); setTimeout(dc, 60); setTimeout(dc, 400); }); G.on("remove", () => { if (gm) { gm.off("zoomend moveend resize layeradd", qq); gm.getContainer().querySelectorAll(".leaflet-tooltip.mmea").forEach(x => x.style.visibility = ""); } });
   return G; }
