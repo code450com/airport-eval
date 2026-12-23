@@ -14485,7 +14485,7 @@ async function pbData0(A, lid) { const out = { lid, gate: pbGateOf(lid) };
       const blocks = cert.map(c => ({ ref: c.t, c, polys: c.segs.map(sg => sg.map(q => V.P.inv(q))) })); let a0 = [out.st[1], out.st[2]];
       if (out.f && out.pk !== "spot") { let rp = null; try { rp = pbRamp(A, osm, a0); } catch (e) {} if (rp) { a0 = rp.ll; out.rampFt = rp.ft; out.rampOn = rp.on; } } out.sll = a0;
       let inb = null; if (mode === "in") { try { out.ri = await pbRInfo(A, lid, out.rw); } catch (e) {} const E = pbExits(A, osm, out.rw); out.exits = E.U || []; out.rlen = E.len; out.rgeo = E.P ? E : null; out.osmW = osm; try { out.geo = ixGeo(A, osm, out.rw); } catch (e) {} try { out.lay = await rwLay(A, lid, out.rw, out.geo); } catch (e) {}
-      const dt0 = (out.ri && out.ri.dthr) || 0, tg = Math.min(3400, ((out.rlen || 5600) - dt0) * .62) + dt0, nx = out.exits.filter(x => !x.end); out.rtgt = tg; out.rtoo = 2000 + dt0; out.exits.forEach(x => { delete x.dflt; }); const dfl = nx.find(x => x.s >= tg) || nx[nx.length - 1]; if (dfl) dfl.dflt = 1;
+      const dt0 = (out.ri && out.ri.dthr) || 0, tg = Math.min(3400, ((out.rlen || 5600) - dt0) * .62) + dt0, nx = out.exits.filter(x => !x.end); out.rtgt = tg; out.rtoo = 2000 + dt0; out.exits.forEach(x => { delete x.dflt; }); const op = nx.filter(x => !rwXShut(out.lay, x, out.ri)), dfl = op.find(x => x.s >= tg) || op[op.length - 1] || nx.find(x => x.s >= tg) || nx[nx.length - 1]; if (dfl) dfl.dflt = 1;
       let pick = null; try { pick = localStorage.getItem("pbExit:" + lid); } catch (e) {} out.exit = out.exits.find(x => x.key === pick) || out.exits.find(x => x.dflt) || null; if (out.exit) inb = { from: out.exit.ll, back: !!out.exit.end };
       // category = the zone the exit sits in, the same bands the exit picture paints on the runway (Steven 2026-12-20: colors must line up)
       out.exits.forEach(x => { x.cat = x.end ? "end" : x.s < out.rtoo ? "too" : x.s < tg ? "ok" : x.s <= tg + 1500 ? "likely" : "long"; });
@@ -14756,6 +14756,8 @@ async function rwLay(A, lid, rw, G) { if (!A || A.world || !rw) return null; con
   return lay; }
 // is a closed taxiway (NOTAM) at this spot (s, o feet)?
 function rwClosedAt(lay, s, o) { if (!lay || !lay.tw) return false; return lay.tw.some(t => (t.st === "closed" || t.st === "unk") && t.segs.some(c => { for (let i = 1; i < c.length; i++) { const a = c[i - 1], b = c[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((s - a[0]) * dx + (o - a[1]) * dy) / l2)); if (Math.hypot(a[0] + u * dx - s, a[1] + u * dy - o) < 160) return true; } return false; })); }
+// an exit whose taxiway a NOTAM closes next to the runway is never the default exit
+const rwXShut = (lay, x, ri) => { try { return !!rwClosedAt(lay, x.s, (x.side === "L" ? -1 : 1) * (((ri && ri.w) || 150) / 2 + 120)); } catch (e) { return false; } };
 function rwPill(p, t, c, fs) { fs = fs || 9; const w = fs * .64 * t.length + 14, f = n => n.toFixed(1); return `<g><rect x="${f(p[0] - w / 2)}" y="${f(p[1] - fs)}" width="${f(w)}" height="${f(fs * 2)}" rx="${f(fs)}" fill="${c}" stroke="#fff" stroke-width="1.3"/><text x="${f(p[0])}" y="${f(p[1] + fs * .38)}" font-size="${fs}" font-weight="900" fill="#fff" text-anchor="middle">${esc(t)}</text></g>`; }
 // the drawing for the layers; o = { ri, dt, fdt, land, night }
 function rwLayG(lay, V, o) { const { L, hwf, hw0, k, P, Q, f, pts, dens, clipL, S0, S1, OM, ls } = V; let under = "", over = "", foot = "", items = [];
@@ -14787,7 +14789,7 @@ function rwLayG(lay, V, o) { const { L, hwf, hw0, k, P, Q, f, pts, dens, clipL, 
       if (!best || len > best.n) best = Object.assign(D[Math.floor(len / 2)], { n: len }); }));
     if (best) { const p = Q(best[0], best[1]); over += rwPill([p[0], p[1] - 12], `${t.ap ? "RAMP" : "TWY " + t.ids.join(",")} ${t.st === "work" ? "WIP" : t.st === "limit" ? "LIMIT" : "CLSD"}`, C === "#e0a000" ? "#9a6a00" : C === "#ff8a00" ? "#c25e00" : "#c0271c"); } });
   { const out = lay.out || {}, sp = [["papi", dt + 1000, -(hwf + 200)], ["als", dt - 500, 0], ["reil", dt + 60, hwf + 160], ["edge", L * .55, hwf + 190], ["cl", dt + 1800, 0], ["tdz", dt + 2400, 0]];
-    sp.forEach(([key, s, oo]) => { if (!out[key] || s < S0 || s > S1) return; const p = Q(s, oo); over += rwPill(p, out[key], "#5f6b78"); }); }
+    sp.forEach(([key, s, oo]) => { if (!out[key] || s < S0 || s > S1) return; const sg = oo > 0 ? 1 : -1, e = Q(s, sg * (hwf + 30)), w = 9 * .64 * out[key].length + 14, p = Q(s, oo || -(hwf + 200)), x = sg < 0 ? Math.min(p[0], e[0] - w / 2) : Math.max(p[0], e[0] + w / 2); over += rwPill([x, p[1]], out[key], "#5f6b78"); }); }
   // 4 LAHSO hold-short point on landing (FAA available landing distance from the threshold)
   if (o.land && lay.ald && dt + lay.ald < L - 100) { const sh = dt + lay.ald, X = (o.xr || []).filter(x => !x.near && x.s > sh).sort((a, b) => a.s - b.s)[0], a = P(-hw0 - 10, sh), b = P(hw0 + 10, sh);
     over += `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="#c8102e" stroke-width="5"/><line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="#fff" stroke-width="2" stroke-dasharray="4 3"/>`;
@@ -14825,12 +14827,17 @@ function rwView(L, wft) { const ph = (window.innerWidth || 800) < 600, W = ph ? 
   return { ph, W, cx, Hs, top, yb, kmin, a, ls, hwf, hw0, z, OM, S0, S1, L, k, Y, P, Q, f, pts, fsz, quad, txt, clipP, clipL, dens }; }
 const rwSid = id => String(id || "").replace(/^0(\d)/, "$1").replace(/\/0(\d)/, "/$1");
 // what's beside the runway: aprons, other runways (FAA), every OpenStreetMap taxiway with its sign, estimated hold-short lines. Returns the svg and the runways that cross or end here.
-function rwSur(G, V) { const { L, ls, hwf, OM, S0, S1, k, Q, f, pts, clipP, clipL, dens } = V, xr = []; let bg = ""; if (!G) return { bg, xr };
+function rwSur(G, V) { const { L, ls, hwf, OM, S0, S1, k, Q, f, pts, clipP, clipL, dens } = V, xr = [], rwTags = []; let bg = ""; if (!G) return { bg, xr };
   { const win = [[S0, -OM], [S0, OM], [S1, OM], [S1, -OM]]; const NT = V.night; bg += `<polygon points="${pts(win.flatMap((q, i) => dens([q, win[(i + 1) % 4]], 200, false).slice(0, -1)))}" fill="${NT ? "#0d1622" : "#eef2ea"}"/>`;
     (G.ap || []).forEach(A => { const c = clipP(A, S0, S1, -OM, OM); if (c.length > 2) bg += `<polygon points="${pts(dens(c, 60, true))}" fill="${NT ? "#1c2430" : "#dde2e8"}" stroke="${NT ? "#2a3442" : "#c3cbd4"}" stroke-width=".8"/>`; });
     (G.rw || []).forEach(r => { const [a0, a1] = r.e, dx = a1[0] - a0[0], dy = a1[1] - a0[1], ln = Math.hypot(dx, dy) || 1, nx = -dy / ln * r.w / 2, ny = dx / ln * r.w / 2;
       const poly = [[a0[0] + nx, a0[1] + ny], [a1[0] + nx, a1[1] + ny], [a1[0] - nx, a1[1] - ny], [a0[0] - nx, a0[1] - ny]], c = clipP(poly, S0, S1, -OM, OM); if (c.length < 3) return;
       bg += `<polygon points="${pts(dens(c, 60, true))}" fill="#3a434e"/>`;
+      // narrow runways (KFNL 6/24 is 36 ft) still read as a runway: at least 5 px wide, with a name tag beside it when it doesn't cross ours
+      { const cl = clipL([a0, a1]); cl.forEach(l => { const ms = (l[0][0] + l[l.length - 1][0]) / 2; if (r.w * ls * k(ms) < 5) bg += `<polyline points="${pts(dens(l, 60))}" fill="none" stroke="#3a434e" stroke-width="5" stroke-linecap="butt"/>`; });
+        const nr0 = Math.min(Math.abs(a0[1]), Math.abs(a1[1])), lg = cl.sort((p, q) => Math.hypot(q[q.length - 1][0] - q[0][0], q[q.length - 1][1] - q[0][1]) - Math.hypot(p[p.length - 1][0] - p[0][0], p[p.length - 1][1] - p[0][1]))[0];
+        if (lg && !(a0[1] * a1[1] < 0 && nr0 > hwf + 150) && nr0 > hwf + 150) { const m = [(lg[0][0] + lg[lg.length - 1][0]) / 2, (lg[0][1] + lg[lg.length - 1][1]) / 2]; if (Math.abs(m[1]) > hwf + 120 && m[0] > S0 + 80 && m[0] < S1 - 80) { const p = Q(m[0], m[1]), t = "RWY " + String(r.id).split("/").map(rwSid).join("-"), w = 6 * t.length + 10;
+          rwTags.push(`<g aria-label="Runway ${esc(r.id)}"><rect x="${f(p[0] - w / 2)}" y="${f(p[1] - 17)}" width="${f(w)}" height="13" rx="3" fill="#3a434e" stroke="#fff" stroke-width=".8"/><text x="${f(p[0])}" y="${f(p[1] - 7.5)}" font-size="9" font-weight="800" fill="#fff" text-anchor="middle">${esc(t)}</text></g>`); } } }
       [1, -1].forEach(sg => { const e = [[a0[0] + sg * nx * .9, a0[1] + sg * ny * .9], [a1[0] + sg * nx * .9, a1[1] + sg * ny * .9]]; clipL(e).forEach(l => { bg += `<polyline points="${pts(dens(l, 60))}" fill="none" stroke="#fff" stroke-width=".9" opacity=".75"/>`; }); });
       r.e.forEach((q, i) => { if (q[0] > S0 + 40 && q[0] < S1 - 40 && Math.abs(q[1]) < OM - 50 && Math.abs(q[1]) > hwf + 60) { const p = Q(q[0], q[1] - Math.sign(q[1]) * 70), kk = k(q[0]); bg += `<text x="${f(p[0])}" y="${f(p[1] + 3)}" font-size="${f(8 * kk + 2)}" font-weight="800" fill="#fff" text-anchor="middle">${esc(rwSid(r.ids[i]))}</text>`; } });
       const near = Math.min(Math.abs(a0[1]), Math.abs(a1[1])), sn = Math.abs(dy) / ln || .01;
@@ -14848,7 +14855,7 @@ function rwSur(G, V) { const { L, ls, hwf, OM, S0, S1, k, Q, f, pts, clipP, clip
       let acc = 0, m = t.p[0]; for (let j = 1; j < t.p.length; j++) { const sg = Math.hypot(t.p[j][0] - t.p[j - 1][0], t.p[j][1] - t.p[j - 1][1]); if (acc + sg >= len / 2) { const u = (len / 2 - acc) / (sg || 1); m = [t.p[j - 1][0] + u * (t.p[j][0] - t.p[j - 1][0]), t.p[j - 1][1] + u * (t.p[j][1] - t.p[j - 1][1])]; break; } acc += sg; }
       if (m[0] < S0 + 100 || m[0] > S1 - 100 || Math.abs(m[1]) < hwf + 100 || Math.abs(m[1]) > OM - 40 || placed.some(q => q[2] === t.ref ? Math.hypot(q[0] - m[0], q[1] - m[1]) < 900 : Math.abs(q[0] - m[0]) < 120 && Math.abs(q[1] - m[1]) < 120)) return;
       placed.push([m[0], m[1], t.ref]); const p = Q(m[0], m[1]), sc = k(m[0]) * .55 + .45, w = (9 + 7 * t.ref.length) * sc, h = 14 * sc;
-      bg += `<g aria-label="Taxiway ${esc(t.ref)}"><rect x="${f(p[0] - w / 2)}" y="${f(p[1] - h / 2)}" width="${f(w)}" height="${f(h)}" rx="2" fill="#111" stroke="#ffd400" stroke-width="1.1"/><text x="${f(p[0])}" y="${f(p[1] + .5)}" font-size="${f(10 * sc)}" font-weight="900" fill="#ffd400" text-anchor="middle" dominant-baseline="central">${esc(t.ref)}</text></g>`; }); }
+      bg += `<g aria-label="Taxiway ${esc(t.ref)}"><rect x="${f(p[0] - w / 2)}" y="${f(p[1] - h / 2)}" width="${f(w)}" height="${f(h)}" rx="2" fill="#111" stroke="#ffd400" stroke-width="1.1"/><text x="${f(p[0])}" y="${f(p[1] + .5)}" font-size="${f(10 * sc)}" font-weight="900" fill="#ffd400" text-anchor="middle" dominant-baseline="central">${esc(t.ref)}</text></g>`; }); bg += rwTags.join(""); }
   return { bg, xr }; }
 // crossing runways on the drawn runway: darker shared pavement, and red runway signs on the edges just before them
 function rwXr(xr, V) { const { L, hwf, hw0, k, P, f, pts, clipP, dens } = V; let over = "", signs = "";
@@ -14985,9 +14992,36 @@ function ixSat(d, zm, mode) { if (!d.th || !d.far) return ""; const BL = mode ==
     + `<div class="pbkey"><span style="color:#6d7783"><i style="background:repeating-linear-gradient(90deg,#9aa7b4 0 5px,transparent 5px 8px)"></i>behind you</span><span style="color:#1b7a48"><i style="background:#35d07f"></i>runway remaining</span><span style="color:#b89b00"><i style="background:#ffd84a"></i>line-up point</span></div>`
     + (d.D.asda < d.D.tora ? `<div class="ixs">ASDA ends ${fmt(d.D.tora - d.D.asda)} ft before TORA at the far end.</div>` : ""); }
 const IX_ZM = {};
-async function ixOpen(A, lid, rw0) { const box = document.getElementById("ixbox"); if (!box) return; const d = await ixData(A, lid, rw0).catch(() => null); if (!d || !document.getElementById("ixbox")) return;
+// Landing / Takeoff (Steven 2026-12-23): destination and alternates open on the landing picture (braking zones, exits); departure on takeoff
+function ixMode(lid) { const v = ixGet("ixMode:" + lid); if (v === "land" || v === "to") return v; const R = window.rpCur ? window.rpCur() : null; return R && R.dl === lid ? "to" : pbIsArr(lid) || (R && R.al === lid) ? "land" : "to"; }
+const ixSw = m => `<div class="pbsw ixsw" role="tablist" aria-label="Takeoff or landing"><button type="button" role="tab" data-ixmode="to" aria-selected="${m !== "land"}">Takeoff</button><button type="button" role="tab" data-ixmode="land" aria-selected="${m === "land"}">Landing</button></div>`;
+async function ixLandData(A, lid) { const d = { lid, mode: "in", ends: ixEnds(A) }, E = d.ends.map(x => x.n), R = window.rpCur ? window.rpCur() : null, ov = ixGet("pbRw:" + lid + ":in");
+  if (ov && E.includes(ov)) { d.rw = ov; d.src = "your pick"; } else if (R && R.al === lid && R.arw && E.includes(R.arw)) { d.rw = R.arw; d.src = R.arwSrc === "atis" ? "D-ATIS" : R.arwSrc === "you" ? "your trip pick" : "best wind"; }
+  else { try { if (window.ncPicks) { const p = await window.ncPicks(A, lid, "arr"); if (p.rw0 && E.includes(p.rw0)) { d.rw = p.rw0; d.src = /ATIS/.test(p.src) ? "D-ATIS" : p.src ? "best wind" : ""; } } } catch (e) {} }
+  if (!d.rw) { d.rw = E[0] || ""; d.src = ""; } if (!d.rw) return d;
+  try { d.ri = await pbRInfo(A, lid, d.rw); } catch (e) {} let osm = null; try { osm = await loadOSM(A, lid); } catch (e) { d.osmErr = 1; }
+  if (osm) { d.noTw = !osm.some(w => /^(taxiway|taxilane)$/.test(w.tags && w.tags.aeroway)); try { const X0 = pbExits(A, osm, d.rw); d.exits = (X0.U || []).map(x => ({ ...x, dflt: 0 })); d.rlen = X0.len; } catch (e) { d.exits = []; } try { d.geo = ixGeo(A, osm, d.rw); } catch (e) {} }
+  d.exits = d.exits || []; if (!d.rlen) { const e0 = d.ends.find(x => x.n === d.rw); d.rlen = e0 ? +e0.r[1] || 0 : 0; } try { d.lay = await rwLay(A, lid, d.rw, d.geo); } catch (e) {}
+  const dt0 = (d.ri && d.ri.dthr) || 0, tg = Math.min(3400, ((d.rlen || 5600) - dt0) * .62) + dt0, nx = d.exits.filter(x => !x.end); d.rtgt = tg; d.rtoo = 2000 + dt0; const op = nx.filter(x => !rwXShut(d.lay, x, d.ri)); const dfl = op.find(x => x.s >= tg) || op[op.length - 1] || nx.find(x => x.s >= tg) || nx[nx.length - 1]; if (dfl) dfl.dflt = 1;
+  d.exits.forEach(x => { x.cat = x.end ? "end" : x.s < d.rtoo ? "too" : x.s < tg ? "ok" : x.s <= tg + 1500 ? "likely" : "long"; }); const pk = ixGet("pbExit:" + lid); d.exit = d.exits.find(x => x.key === pk) || d.exits.find(x => x.dflt) || null; return d; }
+async function ixOpenLand(A, lid) { const box = document.getElementById("ixbox"); if (!box) return; const d = await ixLandData(A, lid).catch(() => null); if (!d || !document.getElementById("ixbox")) return;
+  let h = ixSw("land") + `<div class="ixch" role="group" aria-label="Landing runway">${d.ends.map(x => `<button type="button" class="ixc${x.n === d.rw ? " on" : ""}" data-ixlrw="${esc(x.n)}" aria-pressed="${x.n === d.rw}">RWY ${esc(x.n)}</button>`).join("")}</div>`
+    + `<div class="meta" style="margin:-2px 0 8px">${d.src && d.src !== "your pick" ? `Landing RWY ${esc(d.rw)} from ${esc(d.src)}. ` : ""}Tap a runway to switch. Tap an exit to pick it.</div>`;
+  if (!d.rw) { box.innerHTML = h + `<p class="meta">No runway data for this airport.</p>`; ixWireLand(box, A, lid, d); return; }
+  h += d.exits.length ? `<div class="ixcard">${pbExitList(d).replace(/<div class="meta">Tap an exit to taxi from it\.<\/div>$/, "")}</div>` : `<p class="meta">${d.osmErr ? "The taxiway map didn't load (OpenStreetMap), so the exits can't be placed. Try again in a moment." : d.noTw ? "No taxiways are mapped for this airport in OpenStreetMap, so the exits can't be placed." : `No taxiway touching RWY ${esc(d.rw)} is mapped in OpenStreetMap, so the exits can't be placed.`}</p>`;
+  const ri = d.ri || {}, x = d.exit, lda = ri.lda || d.rlen;
+  if (x) h += `<div class="pbgrid ixlg" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><small>LDA</small><b>${fmt(lda)} ft</b>${ri.dthr ? `<i>threshold displaced ${fmt(ri.dthr)} ft</i>` : ""}</div><div><small>${x.dflt ? "LIKELY EXIT" : "YOUR EXIT"}</small><b>${esc(x.end ? "END" : x.ref)}</b><i>${fmt(x.s)} ft from the runway start</i></div><div><small>ROLL LEFT AT EXIT</small><b>${x.end ? "—" : fmt(Math.max(0, d.rlen - x.s)) + " ft"}</b><i>${x.end ? "rolls out to the end" : x.hse ? "high-speed exit " + x.ang + "°" : x.side === "L" ? "turn left" : "turn right"}</i></div></div>`;
+  if (x) h += `<button type="button" class="ixgo" data-ixtin>Taxi in from ${esc(x.end ? "the end" : x.ref)} · RWY ${esc(d.rw)} ▸</button>`;
+  h += `<div class="cap">Braking zones: max before ${fmt(d.rtoo)} ft, firm to the likely touchdown-and-slow point (${fmt(Math.round(d.rtgt / 50) * 50)} ft), normal for the next 1,500 ft, light after that. A planning picture from the runway length, not your landing performance. Exits: OpenStreetMap taxiways (© OpenStreetMap contributors), distances estimated, rounded to 50 ft. Runway data: FAA (NASR).</div>`;
+  box.innerHTML = h; ixWireLand(box, A, lid, d); }
+function ixWireLand(box, A, lid, d) { rwZoom(box.querySelector("svg.ixtrue"), "ixl:" + lid + ":" + d.rw); rwNightWire(box, () => ixOpen(A, lid));
+  box.querySelectorAll("[data-ixmode]").forEach(b => b.onclick = () => { ixSet("ixMode:" + lid, b.dataset.ixmode); ixOpen(A, lid); ixCover(A); });
+  box.querySelectorAll("[data-ixlrw]").forEach(b => b.onclick = () => { ixSet("pbRw:" + lid + ":in", b.dataset.ixlrw); ixSet("pbExit:" + lid, ""); ixOpen(A, lid); ixCover(A); try { pbCover(A, lid); } catch (e) {} });
+  box.querySelectorAll("[data-pbxr]").forEach(e => { const go = () => { ixSet("pbExit:" + lid, e.dataset.pbxr); ixOpen(A, lid); ixCover(A); try { pbCover(A, lid); } catch (x) {} }; e.addEventListener("click", go); e.setAttribute("tabindex", "0"); e.setAttribute("role", "button"); e.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } }); });
+  const g = box.querySelector("[data-ixtin]"); if (g) g.onclick = () => { ixSet("pbMode:" + lid, "in"); ixSet("pbRw:" + lid + ":in", d.rw); if (d.exit) ixSet("pbExit:" + lid, d.exit.key); try { pbOn(); } catch (e) {} try { pbCover(A, lid); } catch (e) {} const t = document.querySelector('.rgtabs [data-rgt="pbb"]'); if (t && !t.closest("[hidden]")) t.click(); else toggleCheck("pbb"); }; }
+async function ixOpen(A, lid, rw0) { const box = document.getElementById("ixbox"); if (!box) return; if (ixMode(lid) === "land") return ixOpenLand(A, lid); const d = await ixData(A, lid, rw0).catch(() => null); if (!d || !document.getElementById("ixbox") || ixMode(lid) === "land") return;
   const chips = d.ends.map(x => `<button type="button" class="ixc${x.n === d.rw ? " on" : ""}" data-ixrw="${esc(x.n)}" aria-pressed="${x.n === d.rw}">RWY ${esc(x.n)}</button>`).join("");
-  let h = `<div class="ixch" role="group" aria-label="Departure runway">${chips}</div>`
+  let h = ixSw("to") + `<div class="ixch" role="group" aria-label="Departure runway">${chips}</div>`
     + `<div class="meta" style="margin:-2px 0 8px">${d.src && d.src !== "your pick" ? `RWY ${esc(d.rw)} from ${esc(d.src)}. ` : ""}Tap a runway to switch. Tap a taxiway to see its numbers.</div>`;
   if (!d.L0) { box.innerHTML = h + `<p class="meta">No runway data for this airport.</p>`; ixWire(box, A, lid, d); return; }
   if (d.closed) h += `<div class="pbw r"><b>RWY ${esc(d.rw)} is closed at your time (NOTAM).</b></div>`;
@@ -15011,6 +15045,7 @@ async function ixOpen(A, lid, rw0) { const box = document.getElementById("ixbox"
   box.innerHTML = h; ixWire(box, A, lid, d); }
 function ixWire(box, A, lid, d) {
   rwZoom(box.querySelector("svg.ixtrue"), "ix:" + lid + ":" + d.rw); rwNightWire(box, () => ixOpen(A, lid, d.rw));
+  box.querySelectorAll("[data-ixmode]").forEach(b => b.onclick = () => { ixSet("ixMode:" + lid, b.dataset.ixmode); ixOpen(A, lid); ixCover(A); });
   box.querySelectorAll("[data-ixsat]").forEach(b => b.onclick = () => { satSet("ixSat", b.dataset.ixsat); ixOpen(A, lid, d.rw); });
   box.querySelectorAll("[data-ixzm]").forEach(b => b.onclick = () => { IX_ZM[lid] = b.dataset.ixzm; ixOpen(A, lid, d.rw); });
   box.querySelectorAll("[data-ixrw]").forEach(b => b.onclick = () => { ixSet(IX_LS.rw + lid, b.dataset.ixrw); ixSet(IX_LS.sel + lid, ""); ixOpen(A, lid); ixCover(A); });
@@ -15021,7 +15056,9 @@ function ixWire(box, A, lid, d) {
     try { pbCover(A, lid); } catch (e) {} const t = document.querySelector('.rgtabs [data-rgt="pbb"]'); if (t && !t.closest("[hidden]")) t.click(); else toggleCheck("pbb"); }; }
 // the intersection the Taxi route should end at (set by "Taxi to"), only while it matches the runway in use
 function pbIxOf(lid, rw) { try { const v = JSON.parse(localStorage.getItem("pbIx:" + lid) || "null"); return v && v.ll && txRwN(v.rw) === txRwN(rw || "") ? v : null; } catch (e) { return null; } }
-async function loadIxd(A, sum) { if (!sum) return; const lid = lidOfA(A); let d; try { d = await ixData(A, lid); } catch (e) { return { t: "Didn't load", c: "n" }; } if (!d.L0) return { t: "No runway data", c: "n" };
+async function loadIxd(A, sum) { if (!sum) return; const lid = lidOfA(A); let d;
+  if (ixMode(lid) === "land") { try { d = await ixLandData(A, lid); } catch (e) { return { t: "Didn't load", c: "n" }; } if (!d.rw) return { t: "No runway data", c: "n" }; const x = d.exit, xr = x ? (x.end ? "the end" : x.ref) : "";
+    return { t: `Landing RWY ${d.rw}${x ? " · exit " + xr : ""}`, c: "i", h: `<div class="sunb"><div class="pbcv"><b>Landing RWY ${esc(d.rw)}</b><span>${x ? `${x.dflt ? "Likely exit" : "Your exit"} ${esc(xr)} at ${fmt(x.s)} ft` : "Exits not mapped"}</span></div><div class="sbl">Braking zones and exits on the runway picture</div></div>` }; } try { d = await ixData(A, lid); } catch (e) { return { t: "Didn't load", c: "n" }; } if (!d.L0) return { t: "No runway data", c: "n" };
   const n = d.rows.length - 1, s = d.sel, t = `RWY ${d.rw} · ${n ? n + " intersection" + (n > 1 ? "s" : "") : "full length only"}`;
   const line = s ? `${s.full ? "Full length" : "From " + esc(s.ref)}: TORA <b>${fmt(s.tora)}</b> · ASDA <b>${fmt(s.asda)}</b> ft` : "";
   return { t, c: d.closed || d.ntm.length ? "a" : "i", h: `<div class="sunb"><div class="pbcv"><b>RWY ${esc(d.rw)}</b><span>${n ? n + " intersection" + (n > 1 ? "s" : "") : "full length only"}${d.decl ? "" : " · no declared distances"}</span></div><div class="sbl">${line}</div>${d.ntm.length ? `<div class="sbl"><span class="chip r">NOTAM shortens it</span></div>` : ""}</div>` }; }
