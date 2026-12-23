@@ -217,12 +217,12 @@ body.fr1 #swh { display: none !important; }
 }
 @media (max-width: 600px) and (prefers-reduced-motion: reduce) { .swsl.nw .swxp1, .swsl.nw .swxp2 { animation: none; } }
 /* Map airport card M2 (2026-12-12) */
-.leaflet-container .mcard{position:absolute;z-index:1001;left:8px;right:8px;bottom:8px;max-width:370px;margin-left:auto;background:#fff;border:1px solid #c3cbd3;border-radius:14px;box-shadow:0 8px 24px rgba(20,50,79,.22);padding:10px 12px 8px;font:13px/1.35 system-ui,-apple-system,sans-serif;color:#1d2a36;visibility:hidden;transform:translateY(calc(100% + 16px));opacity:0;transition:transform var(--md,.46s) var(--me,ease),opacity var(--md,.46s) var(--me,ease),height var(--md,.46s) var(--me,ease);overflow:hidden;cursor:default}
-.leaflet-container .mcard.on{transform:none;opacity:1}
+.leaflet-container .mcard{position:absolute;z-index:1002;left:8px;right:8px;bottom:8px;max-width:370px;margin-left:auto;background:#fff;border:1px solid #c3cbd3;border-radius:14px;box-shadow:0 8px 24px rgba(20,50,79,.22);padding:10px 12px 8px;font:13px/1.35 system-ui,-apple-system,sans-serif;color:#1d2a36;visibility:hidden;transform:translateY(calc(100% + 16px));opacity:0;transition:transform var(--md,.46s) var(--me,ease),opacity var(--md,.46s) var(--me,ease),height var(--md,.46s) var(--me,ease);overflow:hidden;cursor:default}
+.leaflet-container .mcard.on{transform:none;opacity:1}.mm.mcdu .mck .mcund{pointer-events:none}.mm.mcdu .mck .mcky.mcund>span,.mm.mcdu .mck .mchd.mcund{opacity:0;pointer-events:none}
 .leaflet-container .mcard>*{transition:opacity .16s ease}.leaflet-container .mcard.mcfo>*,.leaflet-container .mcard.mcfi>*{opacity:0}
 .mcard .mch{display:flex;align-items:center;gap:8px;min-height:38px}.mcard .mch b{font-size:17px;color:var(--navy,#14324f)}.mcard .mcn{flex:1;min-width:0;color:#55626e;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mcard .mcx{margin:-6px -6px -6px auto;flex:none}
-.mcard .mct{font-size:11px;font-weight:800;padding:1px 7px;border-radius:9px;color:#fff;background:#2e8b57}.mcard .mct.c1{background:#2563eb}.mcard .mct.c2{background:#d92d20}.mcard .mct.c3{background:#b42ad4}
-.mcard .mcw{margin:2px 0 6px;font-weight:600}.mcard .mcld{color:#8492a0;font-weight:500}
+.mcard .mcat{font-size:11px;font-weight:800;padding:1px 7px;border-radius:9px;color:#fff;background:#2e8b57}.mcard .mcat.c1{background:#2563eb}.mcard .mcat.c2{background:#d92d20}.mcard .mcat.c3{background:#b42ad4}
+.mcard .mcwx{margin:2px 0 6px;font-weight:600}.mcard .mcld{color:#8492a0;font-weight:500}
 .mcard .mcfl{display:flex;flex-wrap:wrap;gap:5px}.mcard .mcf{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:10px;background:#eef1f4;color:#3a4652}.mcard .mcf.g{background:#e3f3e8;color:#1e6b3a}.mcard .mcf.a{background:#fdf0d5;color:#8a5a00}.mcard .mcf.r{background:#fde4e2;color:#a3261b}
 .mcard .mcmw{height:0;overflow:hidden;transition:height var(--md,.46s) var(--me,ease)}.mcard .mcm{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:8px 0 2px}.mcard .mcm div{min-width:0}.mcard .mcm span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#7a8794}.mcard .mcm b{font-weight:600;font-size:12.5px}
 .mcard .mcft{display:flex;align-items:center;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid #edf0f3}.mcard .mcft .meta{flex:1;min-width:0;font-size:11.5px}
@@ -13166,8 +13166,8 @@ function mcHtml(lid, S) { const { A, E, ln, jet, cu } = mcBase(lid), g = S && S.
   (A.r || []).slice(0, 4).forEach(r => more.push([`RWY ${esc(r[0])}`, `${fmt(+r[1] || 0)}${+r[2] ? " × " + fmt(+r[2]) : ""} ft`]));
   if (S) S.svc.filter(i => /^[ar]$/.test(i.lv)).slice(0, 3).forEach(i => more.push([esc(i.tag || "Note"), esc(String(i.txt || "").replace(/<[^>]+>/g, ""))]));
   if (S) S.svc.filter(i => i.tag === "Tower").slice(0, 1).forEach(i => more.push(["Tower", esc(String(i.txt || "").replace(/<[^>]+>/g, ""))]));
-  return `<div class="mch"><b>${esc(icaoOfA(A))}</b>${ct ? `<span class="mct c${catOf(g)}">${ct}</span>` : ""}<span class="mcn">${esc(A.n || "")}${A.c ? ", " + esc(A.c) : ""}</span><button type="button" class="xcl mcx" aria-label="Close airport card">${XCL}</button></div>`
-    + `<div class="mcw">${wx}</div><div class="mcfl">${fl.join("")}</div>`
+  return `<div class="mch"><b>${esc(icaoOfA(A))}</b>${ct ? `<span class="mcat c${catOf(g)}">${ct}</span>` : ""}<span class="mcn">${esc(A.n || "")}${A.c ? ", " + esc(A.c) : ""}</span><button type="button" class="xcl mcx" aria-label="Close airport card">${XCL}</button></div>`
+    + `<div class="mcwx">${wx}</div><div class="mcfl">${fl.join("")}</div>`
     + `<div class="mcmw" data-noswipe><div class="mcm">${more.length ? more.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("") : `<p class="meta">Loading…</p>`}</div></div>`
     + `<div class="mcft"><span class="meta">${E && E.how !== "now" ? esc(E.how) : "Not on your route"}</span><button type="button" class="mcmo" aria-expanded="${MC.more ? "true" : "false"}">More</button>${snBtn(lid)}</div>`; }
 function mcClose(map, quick) { const c = map && map._mc; if (!c || !c._on) return; c._on = 0; c.classList.remove("on"); if (map._mcSel) { map._mcSel.classList.remove("mcsel"); map._mcSel = null; }
@@ -13772,6 +13772,8 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
     // the tile is often still opening when the map is made: fit the route again once it has its real size, unless you've already moved it
     { let touched = false; mapEl.addEventListener("pointerdown", () => { touched = true; }, { once: true }); const refit = () => { if (touched || !ctx.bounds || !mapEl.isConnected || !mapEl.clientWidth) return; map.invalidateSize({ pan: false }); map.fitBounds(ctx.bounds, { padding: [30, 30], animate: false }); }; [150, 600, 1400].forEach(t => setTimeout(refit, t)); }
     map.on("click", () => say(mcSum(pg))); mcDraw(); say(mcSum(pg));
+    { const under = () => { const p = [...mapEl.querySelectorAll(".leaflet-popup")].pop(), r = p && map._popup && map._popup.isOpen() && p.getBoundingClientRect(); W.querySelectorAll(".mck .mcky, .mck .mchd").forEach(k => { const q = r && (k.querySelector(":scope > span") || k).getBoundingClientRect(); k.classList.toggle("mcund", !!r && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top); }); };
+      const soon = () => [0, 60, 350].forEach(t => setTimeout(under, t)); map.on("popupopen popupclose moveend zoomend", soon); }
     if (pg === "radio") meaData(ctx.R).then(() => { if (pg === "radio") say(mcSum("radio")); }).catch(() => {}); }
   { const lb = W.querySelector("[data-lyb]"), tog = v => { side.hidden = !v; lb.setAttribute("aria-expanded", v); lb.classList.toggle("on", v); };
     lb.addEventListener("click", e => { e.stopPropagation(); tog(side.hidden); }); map.on("click movestart", () => tog(false));
