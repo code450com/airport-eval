@@ -4609,8 +4609,10 @@ function ntmLowFold(n, A) {
 // split into shown and folded; a NOTAM folds when every kind it's about is one you've switched off
 // "N/A EXC ACFT WITH SUITABLE RNAV WITH GPS" (KJFK Kennedy Five, COATE): filtered when the airplane has RNAV/GPS and nothing else in the NOTAM still restricts (Steven 2026-12-23)
 function ntmRnavMet(n) { const t = String(n.raw || "").toUpperCase().replace(/\s+/g, " "), eq = PREF.eq || {}; if (eq.rnav === 0 || eq.rnav === false) return null;
-  const re = /\b(?:NA|N\/A|NOT AUTHORIZED|NOT AVBL)\s+EXC(?:EPT)?\s+(?:ACFT|AIRCRAFT)\s+(?:WITH|EQUIPPED WITH|EQPD WITH)?\s*(?:A\s+)?SUITABLE RNAV(?:\s+(?:SYSTEM|SYS))?(?:\s+WITH GPS|\s+\(GPS\)|\s+GPS)?/; const m = re.exec(t); if (!m) return null;
-  const rest = (t.slice(0, m.index) + " " + t.slice(m.index + m[0].length)).replace(/^!\S+ \S+ \S+ /, ""); if (/\b(CLSD|OTS|U\/S|UNSERVICEABLE|INOP|UNUSABLE|NA|NOT AUTHORIZED|NOT AVBL|PROHIBITED|UNAVBL|MIN|MAX|REQUIRED|RQRD)\b/.test(rest)) return null;
+  const re = /\b(?:NA|N\/A|NOT AUTHORIZED|NOT AVBL)\s+EXC(?:EPT)?\s+(?:FOR\s+)?(?:ACFT|AIRCRAFT)\s+(?:WITH|EQUIPPED WITH|EQPD WITH)?\s*(?:A\s+)?SUITABLE RNAV(?:\s+(?:SYSTEM|SYS))?(?:\s+WITH GPS|\s+\(GPS\)|\s+GPS)?/; const m = re.exec(t); if (!m) return null;
+  // the clause right after (", SAX VORTAC OTS") is the reason for the N/A, not a separate restriction
+  const after = t.slice(m.index + m[0].length).replace(/^\s*[,;.]?\s*(?:[A-Z]{3,4}\s+)(?:VORTAC|VOR\/DME|VOR|NDB|TACAN|DME)\s+(?:OUT OF SERVICE|OTS|U\/S|UNSERVICEABLE|INOP)\b\.?/, " ");
+  const rest = (t.slice(0, m.index) + " " + after).replace(/^!\S+ \S+ \S+ /, ""); if (/\b(CLSD|OTS|U\/S|UNSERVICEABLE|INOP|UNUSABLE|OUT OF SERVICE|NA|NOT AUTHORIZED|NOT AVBL|PROHIBITED|UNAVBL|MIN|MAX|REQUIRED|RQRD)\b/.test(rest)) return null;
   return { s: "You meet the RNAV requirement", why: "You meet the RNAV requirement: this only bars aircraft without suitable RNAV with GPS." }; }
 function ntmFilt(NL, A, F) {
   F = F || ntfGet(); const show = [], fold = [];
