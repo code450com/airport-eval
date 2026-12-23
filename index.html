@@ -8477,6 +8477,45 @@ html.iph .mm.mcdu.fs .mmmsg{padding:2px 10px}
 html.iph .mm.mcdu.fs .mmside{left:8px;right:auto;max-height:calc(100% - 20px)}
 }
 .mm.mcdu.mcn .mcky .lsk,.mm.mcdu.mcn .mcky.mcsp{display:none}
+/* iPhone portrait (Steven 2026-12-23, mockup B): keys drawer peeks from the right edge. Strip = side keys (tap = layer on/off), swipe left or tap KEYS = drawer with layers and pages */
+@media (orientation:portrait){
+html.iph .mm.mcdu.fs{padding-bottom:0}
+html.iph .mm.mcdu.fs>.mmb,html.iph .mm.mcdu.fs>.dgkb,html.iph .mm.mcdu.fs>.mmbot,html.iph .mm.mcdu.fs>.mmmsg,html.iph .mm.mcdu.fs>.mcs{margin-right:56px}
+html.iph .mm.mcdu.fs>.mmbot,html.iph .mm.mcdu.fs>.mmmsg{padding-bottom:max(4px,env(safe-area-inset-bottom))}
+html body.iph .mm.mcdu.fs>.mmb,html.iph body .mm.mcdu.fs>.mmb{width:auto}
+html.iph .mm.mcdu.fs .mcg .mcky[data-mcalt]>span{flex-direction:row;justify-content:space-between;text-align:left;gap:6px;padding:0 10px;min-height:0;height:50px;white-space:nowrap}
+html.iph .mm.mcdu.fs .mcg{position:absolute;left:auto;right:var(--mcgR,0px);top:var(--mcgT,58px);bottom:var(--mcgB,0px);width:min(300px,86vw);border-radius:16px 0 0 0;background:linear-gradient(90deg,var(--navy,#14324f) 56px,#eef2f6 56px);box-shadow:-3px 0 12px rgba(0,0,0,.22);padding:0 0 env(safe-area-inset-bottom);display:flex;flex-direction:column;transform:translateX(calc(100% - 56px));transition:transform .3s cubic-bezier(.2,.8,.2,1);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;z-index:1010}
+html.iph .mm.mcdu.fs.mcsh .mcg{transform:none}
+html.iph .mm.mcdu.fs .mcg.mcdrag{transition:none}
+html.iph .mm.mcdu.fs .mcgr{order:0;display:flex;align-items:center;gap:6px;padding:8px 8px 6px 0;min-height:54px}
+html.iph .mm.mcdu.fs .mcgh{flex:1;min-width:0;display:flex;align-items:center;gap:0;padding:0;min-height:48px;position:static;border:0;background:none;color:var(--navy);text-align:left}
+html.iph .mm.mcdu.fs .mcgh::before{content:"\\2039\\A KEYS";white-space:pre;position:static;flex:none;display:flex;align-items:center;justify-content:center;text-align:center;width:40px;height:46px;margin:0 8px 0 8px;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font:800 0.66rem/1.25 system-ui,sans-serif;letter-spacing:.04em;left:auto;top:auto}
+html.iph .mm.mcdu.fs.mcsh .mcgh::before{content:"\\203A\\A KEYS"}
+html.iph .mm.mcdu.fs .mcgh .mcgt{flex:1;min-width:0;padding-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:0.78rem}
+html.iph .mm.mcdu.fs .mcgc{display:none}
+html.iph .mm.mcdu.fs .mcgd{margin-top:0;height:36px;padding:0 12px;font-size:0.75rem}
+html.iph .mm.mcdu.fs .mcgl,html.iph .mm.mcdu.fs.mcsh .mcgl{order:1;display:flex;flex-direction:column;gap:8px;padding:2px 10px 10px 0;margin:0}
+html.iph .mm.mcdu.fs .mcgl .mcky{display:flex;align-items:center;width:100%;gap:0;min-height:50px}
+html.iph .mm.mcdu.fs .mcgl .mcky .lsk{display:block;width:40px;height:30px;margin:0 8px;border-radius:6px}
+html.iph .mm.mcdu.fs .mcgl .mcky .lsk::after{left:50%;right:auto;top:auto;bottom:-10px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:rgba(255,255,255,.35)}
+html.iph .mm.mcdu.fs .mcgl .mcky.on .lsk::after{background:#51cf66}
+html.iph .mm.mcdu.fs .mcgl .mcky.mcna .lsk{opacity:.4}
+html.iph .mm.mcdu.fs .mcgl .mcky>span{flex:1;min-width:0}
+html.iph .mm.mcdu.fs:not(.mcsh) .mcg{overflow:visible}
+html.iph .mm.mcdu.fs .mcgl .mcky{position:relative}
+html.iph .mm.mcdu.fs:not(.mcsh) .mcgl .mcky>span{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);flex:none;width:auto;height:auto;min-height:0;max-width:150px;padding:4px 9px;border:0;border-radius:9px;background:rgba(20,50,79,.86);color:#fff;font-size:0.72rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 4px rgba(0,0,0,.25);pointer-events:none;transition:opacity .2s}
+html.iph .mm.mcdu.fs:not(.mcsh) .mcgl .mcky>span .dgksw,html.iph .mm.mcdu.fs:not(.mcsh) .mcgl .mcky>span .mcdt{display:none}
+html.iph .mm.mcdu.fs:not(.mcsh) .mcgl .mcky.on>span{background:rgba(20,50,79,.86);box-shadow:inset 3px 0 0 #51cf66,0 1px 4px rgba(0,0,0,.25)}
+html.iph .mm.mcdu.fs:not(.mcsh) .mcgl .mcky.mcna>span{opacity:.6}
+html.iph .mm.mcdu.fs.mchid:not(.mcsh) .mcgl .mcky>span,html.iph .mm.mcdu.fs .mcg.mcdrag .mcgl .mcky>span{opacity:0}
+html.iph .mm.mcdu.fs .mcgl .mcky.mcsp{display:block;height:50px}
+html.iph .mm.mcdu.fs .mcgp{order:2;position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 0 56px;padding:4px 10px 14px 10px;width:auto;overflow:visible;background:none;border:0;flex-direction:row}
+html.iph .mm.mcdu.fs .mcgp::before{content:"PAGES";grid-column:1/-1;font:800 0.66rem system-ui,sans-serif;letter-spacing:.08em;color:#5b6b7a;padding:4px 0 0}
+html.iph .mm.mcdu.fs .mcg .mcgp .mcky{width:auto}
+html.iph .mm.mcdu.fs .mcgp .mcky>span{width:100%;height:42px;padding:0 6px;border-radius:10px;white-space:normal;line-height:1.15;font-size:0.78rem}
+html.iph .mm.mcdu.dgk.fs.dgdet ~ .dgbelow{bottom:0}
+}
+@media (orientation:portrait) and (prefers-reduced-motion:reduce){html.iph .mm.mcdu.fs .mcg{transition:none}}
 .mm.mcdu .mcgl,.mm.mcdu .mcgp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
 .mm.mcdu .mcgp{margin-bottom:6px}
 .mm.mcdu .mcg .mcky{width:100%}
@@ -9728,7 +9767,7 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); if (b) b.ad
 
 // N1 swipe (Steven 2026-12-11): in an opened group tile, swipe left/right to move to the next/previous tab. The slider and the
 // content follow the finger, then ease into place (or back). Not on maps, diagrams, charts, plates, inputs or sideways scrollers.
-{ const NOSW = matchMedia("(pointer: coarse)").matches ? 'canvas:not(.leaflet-pane canvas),iframe,input,textarea,select,video,.rgtabs,[data-noswipe],[data-hhand],.mmbot,.mmside,.dgk .mzsvg,.dgk .mck,.leaflet-control-container,.leaflet-popup,.rfs' : '.leaflet-container,svg,canvas,iframe,input,textarea,select,video,.mzsvg,.mm,.dgm,.rgtabs,[data-noswipe]';
+{ const NOSW = matchMedia("(pointer: coarse)").matches ? 'canvas:not(.leaflet-pane canvas),iframe,input,textarea,select,video,.rgtabs,[data-noswipe],[data-hhand],.mmbot,.mmside,.dgk .mzsvg,.dgk .mck,.mm.mcdu.fs .mcg,.leaflet-control-container,.leaflet-popup,.rfs' : '.leaflet-container,svg,canvas,iframe,input,textarea,select,video,.mzsvg,.mm,.dgm,.rgtabs,[data-noswipe]';
   const scrollsX = el => { for (let e = el; e && e !== outEl; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2) { const ox = getComputedStyle(e).overflowX; if (ox === "auto" || ox === "scroll") return true; } } return false; };
   const RM = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   let S = null;
@@ -13602,10 +13641,28 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-mcgo
     const px = e.target.closest("[data-mcprox]"); if (px) { mn.classList.remove("on"); const t = mm.querySelector(px.dataset.mcprox); if (t) t.click(); return; }
     if (mn && mn.classList.contains("on")) mn.classList.remove("on");
     const dt = e.target.closest("[data-mcdet],[data-dgtxgo],[data-apn],.rwyhit"); if (dt && mm.classList.contains("dgk") && mm.classList.contains("fs")) { const o = dt.matches("[data-mcdet]") ? !mm.classList.contains("dgdet") : true; mm.classList.toggle("dgdet", o); shut(mm); mm.querySelectorAll("[data-mcdet]").forEach(b => b.setAttribute("aria-pressed", o)); if (typeof mState !== "undefined" && mState) mState.dt = o ? 1 : 0; if (dt.matches("[data-mcdet]")) return; }
-    const sh = e.target.closest("[data-mcsheet]"), act = e.target.closest(".mcgp .mcky.mcsl"), pageKey = e.target.closest("[data-mcp],[data-dgpg]");
+    const sh = e.target.closest("[data-mcsheet]"), act = !matchMedia("(orientation:portrait)").matches && e.target.closest(".mcgp .mcky.mcsl"), pageKey = e.target.closest("[data-mcp],[data-dgpg]");
     if (sh || act) { const o = !mm.classList.contains("mcsh"); mm.classList.toggle("mcsh", o); mm.querySelectorAll("[data-mcsheet]").forEach(b => b.setAttribute("aria-pressed", o)); if (mm.classList.contains("dgk") && typeof mState !== "undefined" && mState) mState.sh = o ? 1 : 0; return; }
     if (e.target.closest("[data-mcall],[data-dgall]")) { shut(mm); return; }
     if (e.target.closest(".mcw") && !pageKey) shut(mm); }, true); }
+{ /* iPhone portrait keys drawer (Steven 2026-12-23, mockup B): follows the finger, opens past halfway or on a quick flick */
+  const iphP = () => document.documentElement.classList.contains("iph") && matchMedia("(orientation:portrait)").matches;
+  const setSh = (mm, o) => { mm.classList.toggle("mcsh", o); mm.querySelectorAll("[data-mcsheet]").forEach(b => b.setAttribute("aria-pressed", o)); if (mm.classList.contains("dgk") && typeof mState !== "undefined" && mState) mState.sh = o ? 1 : 0; };
+  const top = () => document.querySelectorAll(".mm.mcdu.fs").forEach(mm => { const t = mm.querySelector(".mct"), g = mm.querySelector(".mcg"), op = g && g.offsetParent; if (!t || !op) return; const M = mm.getBoundingClientRect(), O = op.getBoundingClientRect(), px = v => Math.round(v) + "px";
+    g.style.setProperty("--mcgT", px(t.getBoundingClientRect().bottom - O.top)); g.style.setProperty("--mcgR", px(O.right - M.right)); g.style.setProperty("--mcgB", px(O.bottom - M.bottom)); }); /* the drawer sits under the title bar on the right edge of the whole screen, whatever box holds it */
+  window.mcgTop = top; addEventListener("resize", () => requestAnimationFrame(top));
+  new MutationObserver(() => { if (document.documentElement.classList.contains("iph") && document.querySelector(".mm.mcdu.fs")) top(); }).observe(document.body || document.documentElement, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
+  let D = null;
+  document.addEventListener("touchstart", e => { if (!iphP() || e.touches.length !== 1) return; const g = e.target.closest && e.target.closest(".mm.mcdu.fs .mcg"); if (!g) return; const mm = g.closest(".mm.mcdu"); D = { g, mm, x: e.touches[0].clientX, y: e.touches[0].clientY, o: mm.classList.contains("mcsh"), w: g.offsetWidth - 56, on: 0, dx: 0, t: Date.now() }; }, { passive: true });
+  document.addEventListener("touchmove", e => { if (!D) return; const dx = e.touches[0].clientX - D.x, dy = e.touches[0].clientY - D.y;
+    if (!D.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { D = null; return; } if (Math.abs(dx) < 10) return; D.on = 1; D.g.classList.add("mcdrag"); }
+    D.dx = dx; const x = Math.max(0, Math.min(D.w, (D.o ? 0 : D.w) + dx)); D.g.style.transform = `translateX(${x}px)`; if (e.cancelable) e.preventDefault(); }, { passive: false });
+  const end = () => { if (!D) return; const d = D; D = null; if (!d.on) return; const x = Math.max(0, Math.min(d.w, (d.o ? 0 : d.w) + d.dx)), fast = Math.abs(d.dx) > 40 && Date.now() - d.t < 300;
+    const o = fast ? d.dx < 0 : x < d.w / 2; d.g.classList.remove("mcdrag"); d.g.style.transform = ""; if (o !== d.o) setSh(d.mm, o);
+    const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener("click", stop, true); setTimeout(() => document.removeEventListener("click", stop, true), 400); };
+  document.addEventListener("touchend", end, { passive: true }); document.addEventListener("touchcancel", end, { passive: true });
+  /* a key that opens a list (label part) closes the drawer so the list shows over the map */
+  document.addEventListener("click", e => { if (!iphP()) return; const k = e.target.closest && e.target.closest(".mm.mcdu.fs .mcg [data-dgmenu],.mm.mcdu.fs .mcg [data-mcalt]"); if (!k || e.target.closest(".dgksw,.lsk")) return; const mm = k.closest(".mm.mcdu"); if (mm.classList.contains("mcsh")) setSh(mm, false); }, true); }
 const mcBtn = (pg, lbl) => `<button type="button" class="mcgo" data-mcgo="${pg}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="2"/></svg>Show on route map <b>› ${esc(lbl || (MC_PG.find(p => p.k === pg) || {}).n || "")}</b></button>`;
 
 // the map panel: side list of layers, map, bottom bar (radar loop and G-AIRMET time)
