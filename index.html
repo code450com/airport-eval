@@ -2104,7 +2104,8 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
   let bar = [500, 1000, 2000, 5000].find(v => v * k >= 60) || 5000;
   const bpx = bar * k;
   // north arrow and scale bar go in the first free corner
-  const nPos = [[W - 30, 34], [30, 34], [W - 30, H - 40], [W - 30, H / 2], [30, H / 2]].find(([x, y]) => !hit([x - 16, y - 22, x + 16, y + 26])) || [W - 30, 34];
+  const nC = [[W - 30, 34], [30, 34], [W - 30, H - 40], [W - 30, H / 2], [30, H / 2], [W - 70, 40], [W - 110, 40], [W - 70, 70], [70, 40], [W - 70, H - 44]], nB = ([x, y]) => [x - 16, y - 22, x + 16, y + 26], nOv = q => { const b = nB(q); return boxes.reduce((a, c) => a + Math.max(0, Math.min(b[2], c[2]) - Math.max(b[0], c[0])) * Math.max(0, Math.min(b[3], c[3]) - Math.max(b[1], c[1])), 0); };
+  const nPos = nC.find(q => !hit(nB(q))) || nC.reduce((a, q) => nOv(q) < nOv(a) ? q : a); // north arrow: first free corner, else the least covered spot (keys and the location button count)
   boxes.push([nPos[0] - 16, nPos[1] - 22, nPos[0] + 16, nPos[1] + 26]);
   const sPos = [[16, H - 18], [W - 16 - bpx, H - 18], [16, 30]].find(([x, y]) => !hit([x - 2, y - 18, x + bpx + 30, y + 8])) || [16, H - 18];
   boxes.push([sPos[0] - 2, sPos[1] - 18, sPos[0] + bpx + 30, sPos[1] + 8]);
@@ -6294,7 +6295,7 @@ function moonReport(A, lid) {
 const vgName = c => { c = String(c || ""); let m; if ((m = c.match(/^P(\d)([LR])?$/))) return `PAPI-${m[1]}${m[2] || ""}`; if ((m = c.match(/^V(\d+)([LR])?$/))) return `VASI-${m[1]}${m[2] || ""}`; if (/^S2/.test(c)) return "SAVASI"; if (/^PV/.test(c)) return "PLASI"; if (/^TRI/.test(c)) return "Tri-color VASI"; if (/^PNI|^NSTD/.test(c)) return "Nonstd VGSI"; return c; };
 function litLines(x, e, alsOnly) { const v = ((x && x.x) || {})[e] || ((x && x.x) || {})[String(e).replace(/^0/, "")]; if (!v) return [];
   const [, als, vg, ga, , , reil, cl, tdz] = v, l1 = [als, reil === "Y" ? "REIL" : "", tdz === "Y" ? "TDZ" : "", cl === "Y" ? "CL" : ""].filter(Boolean).join(" · "), l2 = vg ? `${vgName(vg)}${ga ? " " + (+ga).toFixed(2) + "°" : ""}` : "";
-  return (alsOnly ? [l1] : [l1, l2]).filter(Boolean); }
+  return (alsOnly === 2 ? [l2] : alsOnly ? [l1] : [l1, l2]).filter(Boolean); }
 // ---- NOTAMs that change approach minimums (Steven picked N1 + N4, 2026-12-09): matched to runway ends on the master diagram and the Approaches tile ----
 const APN = {};
 function apNtmGet(A, lid) { const c = APN[lid]; if (!c || Date.now() - c.t > 6e5) APN[lid] = { t: Date.now(), p: ntmGet(A).catch(() => null) }; return APN[lid].p; }
@@ -6477,14 +6478,14 @@ const mTaxiP = L => { const p = MPRE.find(q => q[0] === "taxi")[2]; return L.len
 // ---- MCDU keys on the Airport Diagram (Steven picked A, 2026-12-22): same frame as the Route map. Left keys = pages, right keys = that page's layers,
 // bottom line = D-ATIS (opens in place, never over the drawing). Each page remembers its own layers (dgL-<page>); the page is dgPg. Old "Show for" presets map onto pages.
 const MC_COL = ["#3d5a80", "#3f6b4f", "#5b6b7a", "#8a6a3b", "#5d4e6d", "#2f6b6f"]; // muted page colors: heading, stripes and selected key share one per page (Steven 2026-12-22)
-const DGPG = [{ k: "taxi", n: "Taxi", d: ["route", "hs", "clo", "rwsl", "fbo"], o: ["route", "hs", "clo", "rwsl", "fbo"], h: "Hot spots, closures, runway status lights and FBOs for taxiing." },
+const DGPG = [{ k: "taxi", n: "Taxi", d: ["route", "hs", "clo", "rwsl", "fbo"], o: ["route", "hs", "clo", "rwsl", "fbo"], h: "Your taxi route, hot spots, closures, runway status lights and FBOs." },
   { k: "rwy", n: "Runways", d: ["dim", "wb"], o: ["dim", "wb", "grv", "pat", "clo"], h: "Runway length and width, weight bearing for your airplane, grooving, traffic pattern. Tap a runway for its details." },
-  { k: "app", n: "Approach", d: ["app", "clo"], o: ["app", "circ", "lit", "clo"], h: "Lowest minimums at each runway end. Tap an end box for the approach." },
-  { k: "lit", n: "Lights", d: ["lit", "rwsl"], o: ["lit", "rwsl", "app"], h: "Approach lights, glide path lights and runway status lights at each end." },
-  { k: "ntm", n: "NOTAMs", d: ["clo", "hs"], o: ["clo", "hs", "rwsl"], h: "Closures at your time, other times dashed, and hot spots. Tap a mark for its NOTAM." },
-  { k: "park", n: "Parking", d: ["fbo", "gate"], o: ["fbo", "gate", "clo", "hs"], h: "FBOs, terminals and gate numbers. Tap an FBO for its full name and phone." }];
-const DG_SHORT = { gate: "Gates", pat: "Pattern", route: "Taxi route", hs: "Hot spots", clo: "Closures", rwsl: "RWSL", fbo: "FBOs", dim: "Length × width", wb: "Weight", grv: "Grooved", app: "Minimums", lit: "Lights" };
-const DG_FROM_PRE = { ov: "rwy", taxi: "taxi", hs: "ntm", app: "app", lit: "lit", wb: "rwy", grv: "rwy" };
+  { k: "app", n: "Approach", d: ["app", "als", "apn", "clo"], o: ["app", "circ", "als", "apn", "clo"], h: "Lowest minimums at each runway end. Tap an end box for the approach." },
+  { k: "lit", n: "Lights", d: ["edge", "als", "vgsi", "rwsl"], o: ["edge", "als", "vgsi", "rwsl"], h: "Runway edge lights, approach lights, glide path lights (PAPI or VASI) and runway status lights." },
+  { k: "ntm", n: "NOTAMs", d: ["clo", "fic", "apn"], o: ["clo", "fic", "apn"], h: "Closures at your time, other times dashed, runway condition reports and NOTAMs that change approaches. Tap a mark for its NOTAM." },
+  { k: "park", n: "Parking", d: ["fbo", "gate"], o: ["fbo", "gate", "clo"], h: "FBOs, terminals and gate numbers. Tap an FBO for its full name and phone." }];
+const DG_SHORT = { edge: "Edge lights", als: "Approach lights", vgsi: "PAPI / VASI", apn: "Approach NOTAMs", fic: "Runway condition", gate: "Gates", pat: "Pattern", route: "Taxi route", hs: "Hot spots", clo: "Closures", rwsl: "RWSL", fbo: "FBOs", dim: "Length × width", wb: "Weight", grv: "Grooved", app: "Minimums", lit: "Lights" };
+const DG_FROM_PRE = { ov: "rwy", taxi: "taxi", hs: "taxi", app: "app", lit: "lit", wb: "rwy", grv: "rwy" };
 // small diagrams folded into the Airport Diagram (2026-12-22): their tiles keep the tables and get this button, which opens the pop-up on the right page
 const dgBtn = (pre, lid, lbl) => `<button type="button" class="mcgo" data-dgpp="${pre}" data-lid="${esc(lid)}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="2"/></svg>Show on Airport Diagram <b>› ${esc(lbl)}</b></button>`;
 // one title bar for every map with MCDU keys (Route map, Airport Diagram; Steven 2026-12-22 "controls consistent"): page, place, Hide labels, then − + Layers full screen on the right
@@ -6499,13 +6500,15 @@ const dgLS = (k, v) => { try { if (v === undefined) return localStorage.getItem(
 const dgPgL = k => { try { const v = JSON.parse(dgLS("dgL-" + k) || "null"); if (Array.isArray(v)) return v; } catch (e) {} const P = DGPG.find(p => p.k === k); return P ? P.d.slice() : []; };
 let dgPg = (() => { const v = dgLS("dgPg"); if (DGPG.some(p => p.k === v)) return v; const m = DGPG.find(p => p.d.length === mLayers.length && p.d.every(x => mLayers.includes(x))); return m ? m.k : "taxi"; })(), dgTmpPg = null, dgHid = dgLS("dgHid") === "1";
 // Terminals and Pattern tabs folded in (2026-12-22): Gates layer on Parking, Pattern layer on Runways
+// 2026-12-23 sub-keys: Lights split into edge / approach / PAPI-VASI, Approach gets approach lights + approach NOTAMs, NOTAMs gets runway condition; those pages start on their new defaults
+if (!dgLS("dgSub1")) { dgLS("dgSub1", "1"); ["app", "lit", "ntm", "park"].forEach(k => { try { localStorage.removeItem("dgL-" + k); } catch (e) {} }); if (["app", "lit", "ntm", "park"].includes(dgPg)) { mLayers = (DGPG.find(p => p.k === dgPg) || {}).d.slice(); try { localStorage.setItem("mlayers", JSON.stringify(mLayers)); } catch (e) {} } }
 if (!dgLS("dgGt1")) { dgLS("dgGt1", "1"); const L = dgPgL("park"); if (!L.includes("gate")) dgLS("dgL-park", JSON.stringify([...L, "gate"])); if (dgPg === "park" && !mLayers.includes("gate")) mLayers = [...mLayers, "gate"]; }
 // Taxi routes, Terminals and Pattern tabs became Airport Diagram pages (Steven 2026-12-22): old links open the page with its layer on
 window.DG_OLD = { pbb: ["taxi", "route"], trm: ["park", "gate"], tpt: ["rwy", "pat"] };
 window.dgGoPg = (pg, lay) => { let L = dgPgL(pg); if (lay && !L.includes(lay)) { L = [...L, lay]; dgLS("dgL-" + pg, JSON.stringify(L)); } dgPg = pg; dgLS("dgPg", pg); mLayers = L.slice(); try { localStorage.setItem("mlayers", JSON.stringify(mLayers)); } catch (e) {} if (pg === "taxi" && mState) { mState.pbL = 0; mState.pbd = undefined; } };
 window.dgOldGo = k => { const o = window.DG_OLD[k]; if (!o) return k; window.dgGoPg(o[0], o[1]); if (openK === "dgm" && mState && !mBox) masterDraw(); return "dgm"; };
 if (!dgLS("dgRt1")) { dgLS("dgRt1", "1"); const L = dgPgL("taxi"); if (!L.includes("route")) dgLS("dgL-taxi", JSON.stringify(["route", ...L])); if (dgPg === "taxi" && !mLayers.includes("route")) mLayers = ["route", ...mLayers]; }
-function dgpPreset(lid, key) { const p = MPRE.find(x => x[0] === key); mTmp = p ? p[2].slice() : null; dgTmpPg = DG_FROM_PRE[key] || null; if (dgTmpPg && !mTmp) mTmp = dgPgL(dgTmpPg); dgmPop(lid, typeof tripDgList === "function" ? tripDgList() : []); }
+function dgpPreset(lid, key) { const p = MPRE.find(x => x[0] === key); mTmp = p ? p[2].slice() : null; dgTmpPg = DG_FROM_PRE[key] || null; if (dgTmpPg) { mTmp = dgPgL(dgTmpPg); if (key === "grv" && !mTmp.includes("grv")) mTmp.push("grv"); if (key === "lit") ["edge", "als", "vgsi"].forEach(k => { if (!mTmp.includes(k)) mTmp.push(k); }); } dgmPop(lid, typeof tripDgList === "function" ? tripDgList() : []); }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-dgpp]"); if (!b) return; let l = b.dataset.lid, n = b.parentElement;
   while (!l && n) { const sv = n.querySelector && n.querySelector("svg[data-lid]"); if (sv && sv.dataset.lid) l = sv.dataset.lid; n = n.parentElement; }
   if (l && D.apts[l]) { e.preventDefault(); dgpPreset(l, b.dataset.dgpp); } });
@@ -6593,24 +6596,25 @@ function patOvSvg(pj, P, show) { let g = ""; const clo = e => { try { return P.l
 function patPick(P, g) { const cw = P.calm && lightWind(g) && P.ends.some(e => e.n === P.calm.rw) ? P.calm.rw : null, best = cw ? null : rwyWindBest(P.A, g), key = cw || (best && best.nm), G = patGroups(P); return { G, cw, key, i: key ? G.findIndex(G0 => G0.some(e => e.n === key)) : -1 }; }
 function masterDraw() {
   const box = mBox || document.getElementById("master"); if (!mState) return;
-  const { A, lid, osm } = mState, LAY = (mBox && mTmp) || mLayers, on = k => LAY.includes(k) && !(k === "wb" && NOAC), x = (typeof G5X !== "undefined" && G5X) ? X(lid) : {}, tr = x.tr || {};
-  if (on("app") && G5M && x.iap && !window.G5MT && !window.G5P && !masterMT && window.needMT) { masterMT = 1; needMT().then(() => window.masterRedraw && window.masterRedraw()).catch(() => {}); }
-  const ap = on("app") && G5M && x.iap ? apEnds(lid, x.iap) : null, AN = ap && mState.ntm ? apNtm(mState.ntm, A, apnWhen(lid).t) : null;
-  const pgE = (mBox && dgTmpPg) || dgPg, grvPg = pgE === "rwy" && on("grv") && !on("wb"), appPg = pgE === "app", litPg = pgE === "lit" && on("lit"), GR = x.gr || [];
+  const pgE0 = (mBox && dgTmpPg) || dgPg, PGO = new Set((DGPG.find(p => p.k === pgE0) || DGPG[0]).o); // each page draws only its own keys (Steven 2026-12-23)
+  const { A, lid, osm } = mState, LAY = (mBox && mTmp) || mLayers, on = k => LAY.includes(k) && PGO.has(k) && !(k === "wb" && NOAC), x = (typeof G5X !== "undefined" && G5X) ? X(lid) : {}, tr = x.tr || {};
+  if ((on("app") || on("apn")) && G5M && x.iap && !window.G5MT && !window.G5P && !masterMT && window.needMT) { masterMT = 1; needMT().then(() => window.masterRedraw && window.masterRedraw()).catch(() => {}); }
+  const ap = (on("app") || on("apn")) && G5M && x.iap ? apEnds(lid, x.iap) : null, apOnlyN = !on("app"), AN = ap && on("apn") && mState.ntm ? apNtm(mState.ntm, A, apnWhen(lid).t) : null;
+  const pgE = (mBox && dgTmpPg) || dgPg, grvPg = pgE === "rwy" && on("grv") && !on("wb"), appPg = pgE === "app", litPg = pgE === "lit", GR = x.gr || [];
   const an = A.r.map((r, i) => { const w = analyze(r), parts = [], g = ["GRVD", "PFC"].includes(tr[r[0]]), grm = grvPg && GR.some(t => r[0].split("/").some(e => t.includes("RWY " + e) || t.includes(r[0])));
     const dimT = on("dim") ? fLW(r[1], r[2], 1).replace("×", "X") + (rcShort(lid, r) ? ` (${fmt(rcShort(lid, r))} avbl)` : "") : "";
     if (on("wb")) parts.push(short(w));
     if (grvPg) parts.push(g ? (tr[r[0]] === "PFC" ? "PFC" : "Grooved") + (grm ? " · remark" : "") : "Not grooved"); else if (on("grv") && g && A.r.length <= 3) parts.push(tr[r[0]] === "PFC" ? "PFC" : "Grooved");
-    if (on("lit")) { const l = (x.lt || []).find(z => z[0] === r[0]); if (l && l[1]) parts.push(l[1]); }
-    const lt0 = litPg ? (x.lt || []).find(z => z[0] === r[0]) : null, als = {}; if (litPg) (r[14] || []).forEach(e => { const v = (x.x || {})[e[0]], n = v ? DG_ALSL(v[1]) : 0; if (n) als[e[0]] = n; });
-    return { ...w, status: on("wb") ? w.status : grvPg ? (g ? (grm ? "lim" : "ok") : "nodata") : "nodata", classY: on("wb") && w.classY, grv: on("grv") && g && !grvPg, lab: parts.join(" · "), dimT, twy: on("wb"), ...(litPg ? { edge: !!(lt0 && lt0[1]), als } : {}), ends: apNtmMark(r, mergeLit(r, ap ? ap.an[i].ends : null, on("lit") || appPg ? x : null, !on("lit") && appPg ? 1 : undefined), AN) }; });
+    if (on("edge")) { const l = (x.lt || []).find(z => z[0] === r[0]); if (l && l[1]) parts.push(l[1]); }
+    const lt0 = litPg ? (x.lt || []).find(z => z[0] === r[0]) : null, als = {}; if (litPg && on("als")) (r[14] || []).forEach(e => { const v = (x.x || {})[e[0]], n = v ? DG_ALSL(v[1]) : 0; if (n) als[e[0]] = n; });
+    return { ...w, status: on("wb") ? w.status : grvPg ? (g ? (grm ? "lim" : "ok") : "nodata") : "nodata", classY: on("wb") && w.classY, grv: on("grv") && g && !grvPg, lab: parts.join(" · "), dimT, twy: on("wb"), ...(litPg ? { edge: on("edge") && !!(lt0 && lt0[1]), als } : {}), ends: (E => apOnlyN && E && ap ? Object.fromEntries(Object.entries(E).filter(([, v]) => v.nt)) : E)(apNtmMark(r, mergeLit(r, ap ? ap.an[i].ends : null, on("als") || on("vgsi") ? x : null, on("als") && on("vgsi") ? undefined : on("als") ? 1 : 2), AN)) }; }); // NOTAMs page: only the end boxes a NOTAM changes
   const leg = [];
   if (on("wb")) leg.push(`<span><i style="background:var(--gfill)"></i>Any ${esc(M.name)} weight</span><span><i style="background:var(--amb)"></i>Weight-limited</span><span><i style="background:var(--rfill)"></i>Above rating</span><span><i style="background:var(--gray)"></i>No data</span>`);
-  if (ap) leg.push(`<span><b class="lotag">★ LOWEST</b> Lowest Cat ${PCAT()} minimums</span>`);
+  if (ap && !apOnlyN) leg.push(`<span><b class="lotag">★ LOWEST</b> Lowest Cat ${PCAT()} minimums</span>`);
   if (grvPg) leg.push(`<span><i style="background:var(--gfill)"></i>Grooved or PFC</span><span><i style="background:var(--amb)"></i>Grooved, with a remark to read</span><span><i style="background:var(--gray)"></i>Not grooved or not recorded</span>`);
   else if (on("grv")) leg.push(`<span><i style="background:repeating-linear-gradient(90deg,#5b6b7a 0 2px,#fff 2px 4px)"></i>Grooved / PFC (striped)</span>`);
-  if (litPg) leg.push(`<span><i style="background:#f2c200;border-radius:50%;width:7px;height:7px"></i>Edge lights</span><span><i style="background:#f2c200;height:4px"></i>Approach lights, drawn to their standard length</span>`);
-  if (ap || on("lit")) leg.push(`<span><i style="background:#fff;border:2px solid var(--gfill)"></i>End boxes: ${[ap ? "approach and lowest Cat " + PCAT() + " ceiling-vis" : "", on("lit") ? "approach lights with REIL, TDZ or CL, then glide path indicator and angle" : ""].filter(Boolean).join("; ")}</span>`);
+  if (litPg && on("edge")) leg.push(`<span><i style="background:#f2c200;border-radius:50%;width:7px;height:7px"></i>Edge lights</span>`); if (litPg && on("als")) leg.push(`<span><i style="background:#f2c200;height:4px"></i>Approach lights, drawn to their standard length</span>`);
+  if (ap || on("als") || on("vgsi")) leg.push(`<span><i style="background:#fff;border:2px solid var(--gfill)"></i>End boxes: ${[ap && !apOnlyN ? "approach and lowest Cat " + PCAT() + " ceiling-vis" : ap ? "approaches a NOTAM changes (raised minimums or not authorized)" : "", on("als") ? "approach lights with REIL, TDZ or CL" : "", on("vgsi") ? "glide path lights (PAPI or VASI) and angle" : ""].filter(Boolean).join("; ")}</span>`);
   const hsL = x.hs || [], rs = rwslOf(lid, x), ck = `${osm ? osm.length : 0}|${hsL.length}|${rs.on}`;
   if (mState.ovk !== ck) { mState.ovk = ck; mState.hsP = hsPlace(A, osm, hsL); mState.rsM = rs.on ? rwslMarks(A, osm, rs.rws) : null; }
   const hsP = mState.hsP || [], rsM = mState.rsM, sel = mState.hsSel, hsOn = on("hs") && hsP.some(h => h.ll), rsOn = on("rwsl") && rsM;
@@ -6626,7 +6630,7 @@ function masterDraw() {
   const txF = txC.length ? (pj => txC.map(c => { const L = c.segs.map(sg => sg.map(q => pj(txv.P.inv(q)))); let g = L.map(pts => { const d = pts.map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" "); return c.st === "r" ? `<polyline points="${d}" fill="none" stroke="#c0392b" stroke-width="2.6" stroke-dasharray="6 3.5" stroke-linejoin="round" opacity=".6"/>` : `<polyline points="${d}" fill="none" stroke="#c0392b" stroke-width="2.6" stroke-dasharray="2 4.5" stroke-linejoin="round" opacity=".5"/>`; }).join("");
       if (c.st === "a") { const lg = L.reduce((a, b) => b.length > a.length ? b : a), m = lg[Math.floor(lg.length / 2)], tt = txTag(c, !(mState.zoom && mState.zoom.f >= 3)), w = tt.length * 4.9 + 8, i = txv.C.indexOf(c); g += `<g data-txn="${i}" role="button" aria-label="Taxiway ${esc(c.t)}: ${esc(tt)}, show the NOTAM" style="cursor:pointer"><rect x="${(m[0] - w / 2).toFixed(1)}" y="${(m[1] - 17).toFixed(1)}" width="${w.toFixed(1)}" height="12" rx="3" fill="rgba(255,255,255,.9)" stroke="#c0392b" stroke-width="1"/><text x="${m[0].toFixed(1)}" y="${(m[1] - 8.2).toFixed(1)}" text-anchor="middle" font-size="7.5" font-weight="900" fill="#c0392b">${esc(tt)}</text></g>`; }
       return g; }).join("")) : null;
-  const fcF = ficOv(A, lid, rcT), rcF = (cloOn && (rcF0 || txF)) || fcF ? ((pj, small) => (cloOn && rcF0 ? rcF0(pj, small) : "") + (cloOn && txF ? txF(pj) : "") + (fcF ? fcF(pj) : "")) : null;
+  const fcF = (on("fic") || pgE === "rwy" || pgE === "app") ? ficOv(A, lid, rcT) : null, rcF = (cloOn && (rcF0 || txF)) || fcF ? ((pj, small) => (cloOn && rcF0 ? rcF0(pj, small) : "") + (cloOn && txF ? txF(pj) : "") + (fcF ? fcF(pj) : "")) : null;
   if (txC.length) leg.push(`<span><i style="background:repeating-linear-gradient(90deg,rgba(192,57,43,.6) 0 6px,transparent 6px 9px);height:3px"></i>Taxiway closed</span><span><i style="background:repeating-linear-gradient(90deg,rgba(192,57,43,.5) 0 2px,transparent 2px 7px);height:3px"></i>PART CLOSED or RESTRICTED · see NOTAM: part of the taxiway is closed or limited, where isn't placed. Tap the tag for the NOTAM</span>`);
   if (cloOn && (rcF0 || txF)) leg.push(`<span><i style="background:#3b4a58;color:#ff5a4f;font-weight:900;font-style:normal;font-size:0.6875rem;line-height:10px;text-align:center;width:16px">✕</i>Closed at your time</span><span><i style="background:#fff;border:2px dashed #d9822b"></i>Closed at another time</span><span><i style="background:#1f7a4d;width:4px"></i>Threshold of a shortened runway</span>`);
   if (on("fbo") && !mState.fbL && !window.fboList) { const ms = mState; setTimeout(() => { if (mState === ms && window.fboList) masterDraw(); }, 400); } // FBO code is in a later script block
@@ -6648,7 +6652,8 @@ function masterDraw() {
   const bm0 = pg0 === "taxi" ? (pbk0 === "app" ? "map" : pbk0) : (dgLS("dgBase-" + pg0) || (pg0 === "park" ? "sat" : "map")), bm = bm0 === "faa" && !faaV ? (pg0 === "taxi" && !pbd ? "map" : "blend") : bm0, satO = bm === "map" || bm === "faa" ? "" : bm; // base map per page; Parking opens on satellite like Terminals did
   const svg = pbd ? diagram(A, PB.an(A), osm, 0, (pj, c) => PB.ov(on("hs") ? pbd : { ...pbd, hs: [], hsAll: [] })(pj, c) + (ovF ? ovF(false)(pj, c) : ""), box ? mState.zoom : null, { taxi: 1, full: 1, more: 1, hi: PB.hi(pbd), sat: pbk === "app" ? "" : pbk, padX, avoid, near: 1 })
     : diagram(A, an, osm, on("wb") ? MTOW : 0, ovF && ovF(false), box ? mState.zoom : null, { ...(litPg ? { lit: 1, gf: 1, nolab: 1 } : mTaxiP(LAY) ? { more: 1 } : {}), padX, avoid, near: 1, sat: satO }).replace(/G500/g, M.name);
-  const lays = (pg0 === "taxi" && PB ? [["route", "Taxi route"]] : []).concat(MLAY, A.world ? [] : [["pat", "Traffic pattern"]], [["clo", "Closures"]], hsL.length ? [["hs", "Hot spots"]] : [], rs.on ? [["rwsl", "Runway status lights"]] : [], [["fbo", "FBOs"]], A.world ? [] : [["gate", "Gates and terminals"]]);
+  const LYN = { route: "Taxi route", hs: "Hot spots", clo: "Closures", rwsl: "Runway status lights", fbo: "FBOs", dim: "Length × width", wb: "Weight bearing", grv: "Grooved", pat: "Traffic pattern", app: "Approach minimums", als: "Approach lights (ALS, REIL, TDZ, CL)", apn: "NOTAMs that change approaches", edge: "Runway edge lights", vgsi: "Glide path lights (PAPI or VASI)", fic: "Runway condition (FICON)", gate: "Gates and terminals" };
+  const lays = [...PGO].filter(k => LYN[k] && (k === "route" ? !!PB && !A.world : k === "hs" ? hsL.length > 0 : k === "rwsl" ? !!rs.on : k === "wb" ? !NOAC : k === "pat" || k === "gate" ? !A.world : true)).map(k => [k, LYN[k]]); // the Layers panel lists this page's own layers
   if (!mBox) { const bw = mState && mState.wind && mState.wind.g && !lightWind(mState.wind.g) ? rwyWindBest(A, mState.wind.g) : null; // cover = Overview-lite (B, 2026-12-19): plain runways, closed runways and FICONs, wind circle; pills, lengths and end boxes are unreadable at this size
     const cvF = (rcF0 || fcF) ? (pj => (rcF0 ? rcF0(pj, true) : "") + (fcF ? fcF(pj) : "")) : null, svgCv = diagram(A, A.r.map(() => ({ status: "plain", lab: "" })), osm, 0, cvF, null, { gf: 1, nolab: 1 });
     setAns("dgm", { t: "Diagram", c: (bw && bw.lv) || "i", h: dgmCover(A, svgCv, () => false, null) }); }
@@ -6754,6 +6759,7 @@ function masterDraw() {
 // where the side keys and the location button sit over the drawing, in drawing units (measured from the last frame)
 function dgMeas(box) { const sv = box.querySelector(".dgk .mzsvg svg"), R = sv && sv.getBoundingClientRect(); if (!R || R.width < 100) return null; const vb = sv.viewBox.baseVal, kx = vb.width / R.width, ky = vb.height / R.height, av = []; let o = 0;
   const put = r => { if (r.width && r.right > R.left && r.left < R.right && r.bottom > R.top && r.top < R.bottom) av.push([(r.left - R.left) * kx - 3, (r.top - R.top) * ky - 3, (r.right - R.left) * kx + 3, (r.bottom - R.top) * ky + 3].map(v => Math.round(v))); };
+  box.querySelectorAll(".dgk .mck .mchd").forEach(e => put(e.getBoundingClientRect()));
   box.querySelectorAll(".dgk .mck .mcky>span").forEach(e => { if (getComputedStyle(e).opacity === "0") return; const r = e.getBoundingClientRect(); put(r); o = Math.max(o, e.closest(".mck.L") ? r.right - R.left : R.right - r.left); });
   box.querySelectorAll(".dgk .mzsvg .geobtn").forEach(e => put(e.getBoundingClientRect()));
   return { padX: Math.max(0, Math.min(140, o * kx - 24)), avoid: av }; }
