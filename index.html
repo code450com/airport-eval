@@ -603,7 +603,7 @@ html body #tpw input.tsbchg,html body #tpw select.tsbchg,html body #tpw .tsbchg{
 @media (max-width:600px){html body #tpw .tsb.on{margin:0 0 10px}html body #tpw .tsb.on>.tsbi{padding:10px}html body #tpw .tsbi .bt{width:100%}html body #tpw .tsbi .bt button{flex:1 1 0;min-width:0;text-align:center;padding:9px 6px;white-space:normal}}
 @media (prefers-reduced-motion:reduce){html body #tpw .tsb,html body #tpw .tsb>.tsbi{transition:none}}
 </style>
-<style id="atiscss">.atA{border-collapse:collapse;width:100%;font-size:.875rem;line-height:1.4;text-transform:none;font-weight:500}.atA th{text-align:left;width:6.6em;white-space:nowrap;padding:4px 8px 4px 0;font-size:.6875rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.7;vertical-align:top}.atA td{padding:4px 0}.atA .wd{font-weight:800}.atA tr.sep th,.atA tr.sep td{border-top:1px solid rgba(120,135,155,.3);padding-top:7px}
+<style id="atiscss">.atA{border-collapse:collapse;width:100%;font-size:.875rem;line-height:1.4;text-transform:none;font-weight:500}.atA th{background:none;color:inherit;text-align:left;width:6.6em;white-space:nowrap;padding:4px 8px 4px 0;font-size:.6875rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.7;vertical-align:top}.atA td{padding:4px 0}.atA .wd{font-weight:800}.atA tr.sep th,.atA tr.sep td{border-top:1px solid rgba(120,135,155,.3);padding-top:7px}
 .atA i.rw{font-style:normal;font-weight:800;font-size:.8125rem;color:#fff;background:#1f5fa8;border-radius:5px;padding:1px 7px;display:inline-block}.atA .cl{color:#c0392b;font-weight:700}.atA .am{color:#9a6700;font-weight:600}.atis.dk .atA .cl,.atis.dk .atA .am{filter:brightness(1.5)}
 details.atAr{margin-top:6px;border-top:1px solid rgba(120,135,155,.3);padding-top:4px}details.atAr summary{cursor:pointer;color:#1864ab;font-weight:700;font-size:.8125rem;min-height:30px;line-height:30px}.atis.dk details.atAr summary{color:#9cc8ff}.atAt{font:600 .78rem/1.5 ui-monospace,Menlo,monospace;text-transform:uppercase;margin-top:4px}
 .mm.mcdu.dgk .dgatb .atA{font:500 .85rem/1.4 -apple-system,system-ui,sans-serif}.mm.mcdu.dgk .dgatb .atA .cl{color:#c92a2a}</style>
@@ -8326,7 +8326,7 @@ body.has-trip:not(.rtview) #rtsec{display:none}body.swon.rtview #wnew{display:no
 .s-d{background:#e3f2ea;color:#1f7a4d}.s-w{background:#e7f0fa;color:#24578f}.s-k{background:#fbe9e7;color:#b3261e}.s-l{background:#eef1f4;color:#5b6b7a}.s-x{background:#eef1f4;color:#8b98a5}
 .mm .mmap{height:620px;position:relative;background:#eef3f8}
 /* one route map with MCDU keys (Steven 2026-12-22, A) */
-.mm.mcdu{background:#e9edf3;border-color:#c9d1dc}
+.mm.mcdu{background:#e9edf3;border-color:#c9d1dc}.mm.mcdu{isolation:isolate} /* the map keys and layer chip (z-index 1001) stay inside the map card so they never draw over the sticky trip header or the tab dots */
 .mm.mcdu .mct{display:flex;align-items:center;gap:10px;background:var(--navy);color:#fff;padding:5px 8px 5px 12px;min-height:42px}
 .mm.mcdu .mctp,.mm.mcdu .mctr{white-space:nowrap}
 .mm.mcdu.fs .mcw,.mm.mcdu:fullscreen .mcw{flex:1;min-height:0;display:flex;flex-direction:column}
