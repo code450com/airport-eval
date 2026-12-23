@@ -4294,6 +4294,8 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
   setTimeout(() => { Promise.resolve(f()).catch(() => {}).then(() => { scrollTo(scrollX, y); requestAnimationFrame(() => box.classList.remove("fmqo")); const b2 = box.querySelector(`.fmq[data-fmq="${k}"] button[data-v="${b.dataset.v}"]`); if (b2) b2.focus({ preventScroll: true }); }); }, 120); });
 // NOTAM contractions: cnt.js (JO 7340.2, daily FAA job) plus the curated short list; ATC/NWS-only meanings left out. Unknown words stay as written.
 let NTC = null; const NT_KEEP = new Set("ILS LOC PAPI VASI MALSR MALSF MALS SSALR ALSF ALSF1 ALSF2 ODALS ALS REIL HIRL MIRL LIRL RCLL TDZ TDZL DME RNAV GPS LPV LNAV VNAV LP WAAS ATIS VOR NDB TACAN VORTAC AGL MSL NM FT SM UTC FDC IAP SID STAR ODP RNP AR GLS CAT ASN PPR ATCT ARFF FBO AWOS ASOS CTAF UNICOM LAHSO FICON".split(" "));
+let NT_CNTP = null; // loads cnt.js (FAA contractions) itself: rfCnt lives in another script block and isn't reachable from here, so plain-English text stayed on the short list (cl, hldg psn)
+const ntCntLoad = () => { if (window.CNT && window.CNT.L) return Promise.resolve(window.CNT); return NT_CNTP || (NT_CNTP = new Promise(res => { const s = document.createElement("script"); s.src = "cnt.js"; s.async = true; s.onload = () => res(window.CNT && window.CNT.L ? window.CNT : null); s.onerror = () => { NT_CNTP = null; res(null); }; document.head.appendChild(s); })); };
 const ntcMap = () => { if (NTC) return NTC; const m = new Map(), L = (window.CNT && window.CNT.L) || [];
   L.forEach(([c, d, g]) => { if (g === "ATC" || g === "NWS" || m.has(c)) return; m.set(c, d); });
   try { RF_MIN.forEach(([c, d]) => m.set(c, d)); } catch (e) {}
@@ -4645,7 +4647,7 @@ function ntJump(key) { const host = document.getElementById("ntv"); if (!host) r
 window.ntJump = ntJump;
 function ntmView(NL, tz, ic, A) {
   if (!window.G5P && window.needP && !ntmView._p && NL.some(n => { NT_PROC.lastIndex = 0; const t = String(n.raw || ""); return NT_PROC.test(t) || /\b(STAR|SID|DP|TRANSITION|RTE|ROUTE|FIX|WAYPOINT|WPT)\b/.test(t); })) { ntmView._p = 1; try { window.needP().then(() => { procKindM = null; NTC = null; ntSubjReset(NL); ntfRedraw(); }).catch(() => {}); } catch (e) {} }
-  FMQ.n = () => ntfRedraw(); if (!window.CNT && !ntmView._c) { ntmView._c = 1; try { rfCnt().then(c => { if (c) { NTC = null; ntfRedraw(); } }); } catch (e) {} }
+  FMQ.n = () => ntfRedraw(); if (!window.CNT && !ntmView._c) { ntmView._c = 1; try { ntCntLoad().then(c => { if (c) { NTC = null; ntfRedraw(); } }); } catch (e) {} }
   const host = document.getElementById("ntv"); if (!host) return; ntfLast = [NL, tz, ic, A]; const FL = ntmFilt(NL, A), fset = new Set(FL.fold.map(n => n.key));
   const ap = String(ic), seenK = "ntmSeen", seen = ntLS(seenK, {}), read = ntLS("ntmRead", {}), hid = ntLS("ntmHide", {}), now = Date.now();
   const first = !seen[ap]; seen[ap] = seen[ap] || {}; NL.forEach(n => { if (!seen[ap][n.key]) seen[ap][n.key] = first ? 1 : now; });
