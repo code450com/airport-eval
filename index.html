@@ -6364,7 +6364,7 @@ function apNtmList(AN, lid) { if (!AN || !AN.n) return ""; const W = apnWhen(lid
     + ends.map(e => AN.byEnd[e].map(i => it(i, e)).join("")).join("")
     + (AN.gen.length ? `<div class="apng">Not tied to a runway end on the diagram:</div>${AN.gen.map(i => it(i, "")).join("")}` : "")
     + `<div class="cap">Read from the NOTAM text, so wording the reader doesn't recognize can be missed. Equipment outages say what usually changes; the chart and the full NOTAM list are what count.</div></div>`; }
-const hhmmZ = t => { const d = new Date(t); return String(d.getUTCHours()).padStart(2, "0") + String(d.getUTCMinutes()).padStart(2, "0") + "Z"; };
+const hhmmZ = rcHm;
 function apNtmWire(box) { box.querySelectorAll("[data-apn]").forEach(g => g.addEventListener("click", () => { const d = box.querySelector(`[data-apni="${CSS.escape(String(g.dataset.apn).replace(/^0(\d)/, "$1"))}"]`); if (d) { d.open = true; d.scrollIntoView({ block: "nearest", behavior: "smooth" }); d.classList.add("hl"); setTimeout(() => d.classList.remove("hl"), 1600); } })); }
 function mergeLit(r, ends, x, alsOnly) { if (!x) return ends; const out = { ...(ends || {}) };
   (r[14] || []).forEach(e => { const L = litLines(x, e[0], alsOnly); if (!L.length) return; const cur = out[e[0]];
@@ -9848,7 +9848,7 @@ RKEYS.forEach(k => { CHECKS[k] = () => { setTimeout(() => routeOpen(k), 0); cons
 // ============================== Flight Planner (route tile rfp; Steven picked layout P1, Dec 2026) ==============================
 // Distances, course, altitude for direction of flight and routing options. No aircraft performance (Steven, Dec 2026).
 const fpLS = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
-const fpSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const fpSet = ntLSs;
 const fpIn = () => ({ rs: 0, cd: "", var: "", ...fpLS("fpIn", {}) });
 const fpLevels = east => { const L = []; for (let a = 10; a <= 410; a += 10) if (((a / 10) % 2 === 1) === east) L.push(a); return L.concat(east ? [450, 490] : [430, 470, 510]); };
 const fpAlt = v => v == null ? "—" : v >= 180 ? "FL" + v : fmt(v * 100) + " ft";
@@ -12133,8 +12133,8 @@ const FRT_Q = { c200: "Captain under 200 hours in type?", f200: "First officer u
 const FRT_MEM = ["c200", "f200", "sp", "c90", "f90"]; // carried over from the last FRAT (shown as answered, change any)
 const FRT_TD = ["night", "twi", "twr", "ts", "hra", "fz", "wet", "low", "w30", "xw", "wint"]; // change with the time (what-if ETD)
 const FRK = { F: null, cur: null, R: null, view: "", tok: 0, busy: false, msg: "" };
-const frtLs = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
-const frtPut = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const frtLs = fpLS;
+const frtPut = ntLSs;
 const frtDef = k => FRT_I.find(x => x[0] === k);
 function frtPreset(id) { const T = { n: id === "faa" ? "FAA sample (InFO 07015)" : id === "blank" ? "Blank" : "FAA sample + Airport Eval extras", pre: id, at: Date.now(), p: {}, off: {}, g: 20, a: 25, cus: [] };
   FRT_I.forEach(x => { if (id === "blank" || (x[5] && (id === "faa" || !x[6]))) T.off[x[0]] = 1; }); return T; }
@@ -13729,8 +13729,8 @@ const whenAt = lid => RT && RT.dest.lid === lid ? RT.eta : RT && RT.dep.lid === 
 // "Typical" (computed: precision approach, tower, Jet A, runway, distance, drive). Drive times: Worker /drive (OSRM, no traffic), from each
 // alternate to the destination airport and to where the passengers are going (TR.pax {n, c:[lat,lon]}, saved with the trip, never sent
 // anywhere but the routing call as coordinates). Addresses: Open-Meteo place search for town names, Worker /geo (OpenStreetMap) for streets.
-const uaLS = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
-const uaSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const uaLS = fpLS;
+const uaSet = ntLSs;
 const uaIc = id => { const l = id ? lidOf(id) : null; return l && D.apts[l] ? icaoOfA(D.apts[l]) : String(id || "").toUpperCase(); };
 const uaMine = d => uaLS("altUsual", {})[uaIc(d)] || "";
 function uaStar(d, a) { const M0 = uaLS("altUsual", {}), k = uaIc(d); if (M0[k] === a) delete M0[k]; else M0[k] = a; uaSet("altUsual", M0); }
@@ -16207,7 +16207,7 @@ const KP_LIST = [["Airport", [["wnd", "Wind · best runway · VREF"], ["atis", "
 const KP_NAME = Object.fromEntries(KP_LIST.flatMap(g => g[1]));
 const kpPh = role => role === "dep" ? "dep" : role === "alt" || role === "alt2" ? "alt" : "dest";
 const KP_PHN = { dep: "Departure", dest: "Arrival", alt: "Alternate" };
-const kpLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch (e) { return d; } }, kpLSset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const kpLS = ntLS, kpLSset = ntLSs;
 const kpSel = ph => { const S = kpLS("kpCards", {}), L = (S[ph] || KP_DEF).filter(k => KP_NAME[k]); return L.length ? L.slice(0, 6) : KP_DEF.slice(); };
 // notes templates: [letter, placeholder]
 const KP_NT = { n_craft: [["C", "Clearance limit"], ["R", "Route"], ["A", "Altitude"], ["F", "Departure frequency"], ["T", "Transponder"]],
@@ -18237,7 +18237,7 @@ profChipDraw(); profFirstDraw();
 window.profCur = profCur;
 // ---- Emergency (Steven picked E1, 2026-12-10) + Holding (H1 + H2): pop-ups from Tools and cockpit cards. Reference aids only. ----
 const XP = { emTab: "qk" };
-const LS = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch (e) { return d; } }, LSset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const LS = ntLS, LSset = ntLSs;
 // FAA plates open in an in-page window, not a new tab (Steven 2026-12-11). Plates are one-page PDFs; "Open full size" stays as the fallback.
 function plateOpen(u, title) { const ext = `<a class="plx" href="${esc(u)}" target="_blank" rel="noopener" data-plext>Open full size ›</a>`;
   xpShow(title || "Plate", `<div class="plbar"><span class="meta">FAA plate · verify before use</span>${ext}</div><div class="plfr"><iframe src="${esc(u)}" title="${esc(title || "Plate")}" loading="eager"></iframe></div><p class="meta plnote">Blank window? Use Open full size.</p>`);
@@ -21311,7 +21311,7 @@ const PX = { k: null, D: null, tok: 0 };
 const PX_ST = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "Washington, D.C.", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", PR: "Puerto Rico" };
 const pxTC = s => String(s || "").toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bIi\b/, "II").trim();
 const pxLS = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
-const pxSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const pxSet = ntLSs;
 const pxInc = () => ({ map: 1, ride: 1, wx: 1, num: 1, crew: 1, ...pxLS("pxInc", {}) });
 // place words: "Teterboro, NJ" / "Centennial Airport, Denver"
 function pxPlace(r) { const A = r.A || {}, st = r.us && A.s ? A.s : "", city = pxTC(A.c || "") || "", nm = (window.auApt && auApt(r.id)) || pxTC(A.n || r.id);
@@ -21557,8 +21557,8 @@ document.addEventListener("click", e => { if (e.target.closest && e.target.close
 // (new trip key), and with "Email every trip" turns it on for each new trip with a departure time. localStorage: emH (last sent per trip),
 // emAll ("1" = every trip), emNo (trips switched off by hand while emAll is on).
 const EM = { S: null, at: 0, busy: {}, msg: {}, add: {}, t: 0 };
-const emLS = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
-const emPut = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const emLS = fpLS;
+const emPut = ntLSs;
 const emOk = () => hasHelper() && typeof synOn === "function" && synOn();
 const emPost = (p, b) => synPost(p, { k: synK(), ...b });
 const emBase = "https://code450com.github.io/airport-eval/";
@@ -22692,7 +22692,7 @@ const SYN_KEYS = ["tbrTL", "tlSched", "savedRoutes", "acProfiles", "watch", "wlA
 const synK = () => { try { return localStorage.getItem("synK") || ""; } catch (e) { return ""; } };
 const synOn = () => !!synK() && hasHelper();
 const synH = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + "." + s.length; };
-const synJ = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
+const synJ = fpLS;
 const synDev = () => { const u = navigator.userAgent; return /iPad/.test(u) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Android/.test(u) ? (/Mobile/.test(u) ? "Android phone" : "Android tablet") : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows PC" : "Computer"; };
 async function synPost(path, b) { const r = await fetch(HELPER_URL + path, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(b) }); return r.json(); }
 function synCollect() { const o = {};
