@@ -4607,6 +4607,11 @@ function ntmLowFold(n, A) {
   return null;
 }
 // split into shown and folded; a NOTAM folds when every kind it's about is one you've switched off
+// "N/A EXC ACFT WITH SUITABLE RNAV WITH GPS" (KJFK Kennedy Five, COATE): filtered when the airplane has RNAV/GPS and nothing else in the NOTAM still restricts (Steven 2026-12-23)
+function ntmRnavMet(n) { const t = String(n.raw || "").toUpperCase().replace(/\s+/g, " "), eq = PREF.eq || {}; if (eq.rnav === 0 || eq.rnav === false) return null;
+  const re = /\b(?:NA|N\/A|NOT AUTHORIZED|NOT AVBL)\s+EXC(?:EPT)?\s+(?:ACFT|AIRCRAFT)\s+(?:WITH|EQUIPPED WITH|EQPD WITH)?\s*(?:A\s+)?SUITABLE RNAV(?:\s+(?:SYSTEM|SYS))?(?:\s+WITH GPS|\s+\(GPS\)|\s+GPS)?/; const m = re.exec(t); if (!m) return null;
+  const rest = (t.slice(0, m.index) + " " + t.slice(m.index + m[0].length)).replace(/^!\S+ \S+ \S+ /, ""); if (/\b(CLSD|OTS|U\/S|UNSERVICEABLE|INOP|UNUSABLE|NA|NOT AUTHORIZED|NOT AVBL|PROHIBITED|UNAVBL|MIN|MAX|REQUIRED|RQRD)\b/.test(rest)) return null;
+  return { s: "You meet the RNAV requirement", why: "You meet the RNAV requirement: this only bars aircraft without suitable RNAV with GPS." }; }
 function ntmFilt(NL, A, F) {
   F = F || ntfGet(); const show = [], fold = [];
   NL.forEach(n => { const t = n.raw.toUpperCase(), clo = (n.c === "rw" && /\bCLSD\b/.test(t)) || /\bAD AP CLSD\b|\bAERODROME CLSD\b|\bAP CLSD\b/.test(t), tg = ntmTags(n, A);
@@ -4614,8 +4619,8 @@ function ntmFilt(NL, A, F) {
     // size limits (wingspan / ADG / weight, 2026-12-15): filtered with the reason when they can't touch this airplane (even a runway "closed to" one), flagged when they do
     const sz = ntmSize(n) || ntmPcn(n), szf = sz && sz.hit === false && F.nev.sz && ntmSizeOnly(n.raw) ? sz : null, af = ntmArff(n); n.fx = sz && sz.hit === true ? sz.why : af ? "Applies to you: " + af : null; n.fxm = !n.fx && sz && sz.hit === null ? sz.why : null;
     // trip folds (time, procedures, runways not in use, daylight lighting, obstacles off every path); never FICONs, never something flagged as affecting you
-    const tf = !szf && !n.fx && window.ntmTripFold ? window.ntmTripFold(n, A, F) : null; n.rfs = szf ? szf.short : tf ? tf.s : null;
-    const off = !clo && !szf && !tf && ntmNotMine(tg, F), lp = !clo && !off && !szf && !tf ? ntmLowFold(n, A) : null, rf = szf ? szf.why : tf ? tf.why : !clo && !off ? ((window.ntmRoleFold ? window.ntmRoleFold(n, A) : null) || lp) : null; n.rf = rf; n.lp = !!(lp && rf === lp);
+    const tf = !szf && !n.fx && window.ntmTripFold ? window.ntmTripFold(n, A, F) : null; const rv = !szf && !n.fx && !tf ? ntmRnavMet(n) : null; n.rfs = szf ? szf.short : tf ? tf.s : rv ? rv.s : null;
+    const off = !clo && !szf && !tf && !rv && ntmNotMine(tg, F), lp = !clo && !off && !szf && !tf && !rv ? ntmLowFold(n, A) : null, rf = szf ? szf.why : tf ? tf.why : rv ? rv.why : !clo && !off ? ((window.ntmRoleFold ? window.ntmRoleFold(n, A) : null) || lp) : null; n.rf = rf; n.lp = !!(lp && rf === lp);
     (off || rf ? fold : show).push(n); });
   return { show, fold, F };
 }
