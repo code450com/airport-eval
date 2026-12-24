@@ -1240,6 +1240,19 @@ button.hspfaa{width:100%;font:inherit;text-align:left;cursor:pointer}
 .tf3f .cr3w { position: absolute; inset: 0; z-index: 5; border-radius: 10px; overflow: hidden; background: #cfdbe4; opacity: 0; transition: opacity .3s ease; touch-action: none; } .tf3f .cr3w.on { opacity: 1; } .tf3s { margin-top: 6px; }
 .ae3t { position: absolute; left: 0; top: 0; font-size: .6875rem; font-weight: 800; color: var(--navy); background: rgba(255,255,255,.9); border-radius: 5px; padding: 0 4px; pointer-events: none; }
 .cr3c { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 4px; } .cr3c[hidden] { display: none; } .cr3k { font-size: .75rem; font-weight: 700; color: var(--mute); } .cr3g { display: flex; flex-wrap: wrap; gap: 5px; } .cr3g button { border-radius: 999px; padding: 6px 11px; min-height: 34px; }
+/* Class B shelves and 200 kt (Steven 2026-12-24): Route Alerts 200 KT row, side view, 3D, Route Map labels */
+.cbd .cbph { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; background: rgba(255,255,255,.6); } .cbhd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+.cbstr { display: flex; height: 26px; border-radius: 8px; overflow: hidden; gap: 1px; } .cbstr i { display: block; line-height: 26px; text-align: center; text-overflow: ellipsis; align-items: center; justify-content: center; min-width: 0; overflow: hidden; white-space: nowrap; font-style: normal; font-size: .6875rem; font-weight: 800; color: #fff; padding: 0 4px; }
+.cbstr i.in, .cbleg i.in { background: #2f6fd6; } .cbstr i.under, .cbleg i.under { background: #d12f6a; } .cbstr i.cd, .cbleg i.cd { background: #b8548a; } .cbstr i.out, .cbleg i.out { background: #8a93a3; } .cbstr i.above { background: #b3bac6; }
+.cbsx { display: flex; justify-content: space-between; font-size: .6875rem; color: var(--mute); margin: 2px 0 6px; } .cbd p { margin: 4px 0; } .cbr { color: #b3264f; }
+.cbvw .cbsw { justify-content: flex-start; margin: 8px 0 6px; } .cbvh { position: relative; overflow: hidden; border-radius: 10px; } .cbvh.cb3 { height: min(62vh, 420px); } .cbvh.cb3 .cbside { visibility: hidden; }
+.cbvh .cr3w { position: absolute; inset: 0; z-index: 5; border-radius: 10px; overflow: hidden; background: #cfdbe4; opacity: 0; transition: opacity .3s ease; touch-action: none; user-select: none; -webkit-user-select: none; } .cbvh .cr3w.on { opacity: 1; }
+.cbside { min-height: 40px; } .cbsv { display: block; width: 100%; height: auto; background: #fff; border-radius: 10px; } .cbsv .gl { stroke: #eef1f5; } .cbsv .ax { font-size: 11px; fill: #5b6475; } .cbsv .cbb { fill: #c9d8f5; } .cbsv .cbu { fill: #f9d3e0; } .cbsv .gnd { fill: #e8e2d6; }
+.cbsv .cbfl { font-size: 11px; font-weight: 800; fill: #2a4f9e; } .cbsv .fxd { fill: #fff; stroke: #14324f; stroke-width: 2; } .cbsv .fxn { font-size: 11px; font-weight: 700; fill: #14324f; } .cbsv .cbm { stroke: #d12f6a; stroke-width: 1.5; stroke-dasharray: 4 4; } .cbsv .cbmt { fill: #d12f6a; } .cbsv .cbmx { font-size: 11.5px; font-weight: 800; fill: #fff; }
+.cbleg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .75rem; color: var(--mute); } .cbleg i { display: inline-block; width: 16px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 5px; } .cbbt { margin: 6px 0; }
+.ae3t.cb2 { background: #d12f6a; color: #fff; } .ae3t.cbf { color: #1d3f86; background: rgba(233,240,252,.9); }
+.cblb { display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; } .cblb b { display: block; font-size: .6875rem; font-weight: 800; line-height: 1.05; color: #1d3f86; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; padding: 0 2px; } .cblb b:first-child { border-bottom: 1.5px solid #1d3f86; }
+.mcs .mcsb { font: inherit; font-weight: 800; color: var(--navy); background: rgba(255,255,255,.8); border: 1px solid rgba(20,50,79,.2); border-radius: 999px; padding: 1px 9px; cursor: pointer; }
 .crlm { position: absolute; inset: 0; border-radius: 10px; overflow: hidden; opacity: 0; transition: opacity .35s ease; background: transparent; z-index: 0; }
 .crlm.on { opacity: 1; } .crlm:not(.on) { pointer-events: none; } .crlm .leaflet-control-attribution { font-size: 9px; }
 .crnum.ua { background: #5b4bb7; } .crnum.ua.on { background: #b3261e; } .crlab.uatop span { color: #4a3c99; }
@@ -5308,7 +5321,7 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
         dyn.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(pts.map(([x, z]) => new T.Vector3(x, y1, z))), new T.LineBasicMaterial({ color: col }))); }); });
       (S.polys || []).forEach(q => { const pts = q.p.map(v => P(v[0], v[1])), sh = new T.Shape(pts.map(([x, z]) => new T.Vector2(x, -z))), y = Y(q.ft), m = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({ color: q.col || 0x6a3fb5, transparent: true, opacity: q.op || .18, side: T.DoubleSide, depthWrite: false }));
         m.rotation.x = -Math.PI / 2; m.position.y = y; dyn.add(m); dyn.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(pts.map(([x, z]) => new T.Vector3(x, y, z))), new T.LineBasicMaterial({ color: q.edge || q.col || 0x6a3fb5 })));
-        if (q.wall) pts.forEach(([x, z], i) => { if (i % Math.max(1, Math.round(pts.length / 24))) return; dyn.add(new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(x, Y(gH(x, z)), z), new T.Vector3(x, y, z)]), new T.LineBasicMaterial({ color: q.edge || q.col || 0x6a3fb5, transparent: true, opacity: .35 }))); }); });
+        if (q.wall) pts.forEach(([x, z], i) => { if (i % Math.max(1, Math.round(pts.length / 24))) return; dyn.add(new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(x, q.w0 != null ? Y(q.w0) : Y(gH(x, z)), z), new T.Vector3(x, y, z)]), new T.LineBasicMaterial({ color: q.edge || q.col || 0x6a3fb5, transparent: true, opacity: .35 }))); }); });
       (S.lines || []).forEach(l => { if (l.tube) { const cv = new T.CatmullRomCurve3(l.p.map(v => V3(...v)), false, "centripetal"); dyn.add(new T.Mesh(new T.TubeGeometry(cv, Math.min(400, l.p.length * 4), h / 180, 6, false), new T.MeshLambertMaterial({ color: l.col || 0xc2410c }))); return; } const ln = new T.Line(new T.BufferGeometry().setFromPoints(l.p.map(v => V3(...v))), l.dash ? new T.LineDashedMaterial({ color: l.col || 0x334455, dashSize: h / 50, gapSize: h / 50, transparent: true, opacity: .8 }) : new T.LineBasicMaterial({ color: l.col || 0x334455 })); if (l.dash) ln.computeLineDistances(); dyn.add(ln); });
       (S.cyl || []).forEach(c => { const [x, z] = P(c.la, c.lo), b = gH(x, z); if (c.top == null) c = { ...c, top: b + (c.agl || 0) }; const m = new T.Mesh(new T.CylinderGeometry(c.r, c.r, Math.max(Y(c.top - b), 1e-4), 48, 1, true), new T.MeshBasicMaterial({ color: c.col || 0x5b4bb7, transparent: true, opacity: .22, side: T.DoubleSide, depthWrite: false })); m.position.set(x, (Y(b) + Y(c.top)) / 2, z); dyn.add(m);
         dyn.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(Array.from({ length: 64 }, (_, i) => new T.Vector3(x + Math.cos(i / 64 * Math.PI * 2) * c.r, Y(c.top), z + Math.sin(i / 64 * Math.PI * 2) * c.r))), new T.LineBasicMaterial({ color: c.col || 0x5b4bb7 }))); });
@@ -13121,9 +13134,169 @@ function raOcean(R, U) { const S = uaSum(R, U), off = r => raOff(R, r.p), cr = S
   if (jp && jp.mw.s >= 110) { const dh = R.fl * 100 - jp.mw.h, nearTp = jp.tp != null && Math.abs(R.fl * 100 - jp.tp) <= 2000, lv = Math.abs(dh) <= 4000 || nearTp ? "a" : "i";
     jet = { lv, t: `JET ${Math.round(jp.mw.s)} KT ${flOf(jp.mw.h)}`, d: `<p><b>Jet core ${Math.round(jp.mw.s)} kt at ${flOf(jp.mw.h)}</b> from ${String(Math.round(jp.mw.d / 10) * 10 % 360).padStart(3, "0")}°, near ${llS(jp.c)} (${fmt(Math.round(jp.along))} NM along, about ${hhmm(jp.t)}). You're ${Math.abs(dh) < 500 ? "right at the core level" : fmt(Math.round(Math.abs(dh) / 100) * 100) + " ft " + (dh > 0 ? "above" : "below") + " it"}${jp.tp != null ? `; tropopause ${flOf(jp.tp)} there` : ""}. <span class="rasrc e">estimated</span></p><p>Over 110 kt is the usual threshold for jet-stream CAT, worst near the sloping tropopause above the core and on its poleward (cold) side (AC 00-30C §6.7).${lv === "a" ? " Your level is close to the core or the tropopause: expect bumps and consider a different level." : ""}</p>` }; }
   return { ocean: true, cat, jet }; }
+// ---- Class B shelves and the 200 kt limit (Steven 2026-12-24 picked all three of mockups/class-b-200kt + a 3D switch): where the trip's arrival and
+// departure go under a Class B shelf, from the FAA CIFP shelves (classb.js, Class B data job, every 28 days) and the published procedure altitudes.
+// 14 CFR 91.117(c): 200 KIAS max under a Class B shelf or in a Class B VFR corridor, and ATC can't approve faster (FAA legal interpretation, Duncan 2015);
+// 91.117(a): 250 below 10,000 (also inside Class B); 91.117(b): 200 within 4 NM of a Class C or D primary airport at or below 2,500 AGL, ATC can approve faster.
+// Shows in: Route Alerts "200 KT" chip (C: speed strip + sentence per phase, B: side view, 3D switch), Route Map Airspace page "Class B" layer (A).
+// cbRoute(RT) -> { arr, dep } phases: { id, S [{d, a, la, lo, c, f, h}], runs, u (under runs), msg }, c = in | under | out | above | cd.
+const CBH = { hit: false, X: null, key: "", P: null };
+const needCB = () => window.G5CB ? Promise.resolve(window.G5CB) : needJs("classb.js").then(() => window.G5CB);
+const CB_COL = { in: "#2f6fd6", under: "#d12f6a", cd: "#b8548a", out: "#8a93a3", above: "#9aa3b2" };
+const CB_SLB = { in: "250 · Class B", under: "200 · under shelf", cd: "200", out: "250", above: "above" };
+const CB_LBL = { in: "250 · in Class B", under: "200 · under the shelf", cd: "200 · Class C/D area", out: "250 · below 10,000", above: "above Class B" };
+const cbFt = v => fmt(Math.round(v / 100) * 100), cbH = v => String(Math.round(v / 100));
+// sectors with their rings as [lat, lon] lists and a box, built once
+function cbSecs() { const G = window.G5CB; if (!G) return []; if (G._S) return G._S;
+  G._S = G.b.map(([c, n, lo, lou, hi, rings], i) => { const R = rings.map(r => { const o = []; for (let j = 0; j < r.length; j += 2) o.push([r[j] / 1e4, r[j + 1] / 1e4]); return o; });
+    let a0 = 90, a1 = -90, o0 = 180, o1 = -180; R.forEach(r => r.forEach(([a, o]) => { a0 = Math.min(a0, a); a1 = Math.max(a1, a); o0 = Math.min(o0, o); o1 = Math.max(o1, o); }));
+    return { i, c, n, lo, lou, hi, R, bb: [a0, a1, o0, o1] }; }); return G._S; }
+const cbPip = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [yi, xi] = r[i], [yj, xj] = r[j]; if ((yi > p[0]) !== (yj > p[0]) && p[1] < (xj - xi) * (p[0] - yi) / (yj - yi) + xi) c = !c; } return c; };
+const cbAt = (p, S) => S.filter(s => p[0] >= s.bb[0] && p[0] <= s.bb[1] && p[1] >= s.bb[2] && p[1] <= s.bb[3] && s.R.some(r => cbPip(p, r)));
+// the point inside a sector farthest from its edges (for its label), in a flat local frame
+function cbLab(s) { if (s.lab) return s.lab; const k = Math.cos((s.bb[0] + s.bb[1]) / 2 * D2R), R = s.R, edge = (a, o) => { let m = 1e9; R.forEach(r => { for (let i = 0; i < r.length; i++) { const A = r[i], B = r[(i + 1) % r.length], ax = (A[1] - o) * k, ay = A[0] - a, dx = (B[1] - A[1]) * k, dy = B[0] - A[0], t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(ax + t * dx, ay + t * dy)); } }); return m; };
+  let best = null; const st = Math.max((s.bb[1] - s.bb[0]) / 18, (s.bb[3] - s.bb[2]) * k / 18, .004);
+  for (let a = s.bb[0]; a <= s.bb[1]; a += st) for (let o = s.bb[2]; o <= s.bb[3]; o += st / k) { if (!R.some(r => cbPip([a, o], r))) continue; const e = edge(a, o); if (!best || e > best[2]) best = [a, o, e]; }
+  return (s.lab = best ? [best[0], best[1], best[2] * 60] : null); }
+// published altitude constraints for the picked procedures: { FIX: ["@"|"+"|"-", ft] }
+function cbCons(icao, keys) { const K = window.G5CB && G5CB.k && G5CB.k[icao]; const out = {}; if (!K) return out;
+  keys.forEach(k => String(K[k] || "").split(" ").forEach(t => { const m = t.match(/^(.+?)([@+-])(\d+)$/); if (m && !out[m[1]]) out[m[1]] = [m[2], +m[3]]; })); return out; }
+// one phase: named points in flight order (arrival ends at the threshold, departure starts at the runway end), sampled every 1/4 NM
+function cbPhase(kind, pts, A, cons, top) { if (pts.length < 2) return null; const elev = +A.e || 0, icao = icaoOfA(A), cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + rpNm(pts[i - 1].c, pts[i].c)); const tot = cum[cum.length - 1]; if (tot < 1) return null;
+  const dOf = i => kind === "arr" ? tot - cum[i] : cum[i];
+  const tg = pts.map((p, i) => p.n && cons[p.n] ? { d: dOf(i), t: cons[p.n][0], v: cons[p.n][1] } : null).filter(Boolean);
+  let alt, how;
+  if (kind === "arr") { const thr = (pts[pts.length - 1].e != null ? pts[pts.length - 1].e : elev) + 50, T = [{ d: 0, v: thr }, ...tg.filter(x => x.d > .3)].sort((a, b) => a.d - b.d);
+    how = T.length > 1 ? "published STAR and approach altitudes" : "3° descent to the runway";
+    alt = d => { const far = T[T.length - 1]; if (d >= far.d) return Math.min(far.v + 318 * (d - far.d), top); for (let i = 1; i < T.length; i++) if (d <= T[i].d) { const a = T[i - 1], b = T[i]; return b.d > a.d ? a.v + (b.v - a.v) * (d - a.d) / (b.d - a.d) : b.v; } return thr; }; }
+  else { how = tg.length ? "typical climb, 500 ft per NM, SID altitudes" : "typical climb, 500 ft per NM";
+    // climbs at 500 ft per NM from 35 ft over the runway end, never above an "at" or "at or below" altitude until past that fix
+    let pd = 0, pa = elev + 35; alt = d => { let hi = top; tg.forEach(x => { if ((x.t === "@" || x.t === "-") && x.d >= d) hi = Math.min(hi, x.v); }); pa = Math.min(pa + 500 * Math.max(0, d - pd), Math.max(hi, elev + 35)); pd = d; return pa; }; }
+  const A0 = aptLL(A), SEC = cbSecs().filter(s => A0 && s.bb[0] - 1.2 < A0[0] && s.bb[1] + 1.2 > A0[0]), cd = window.G5CB && G5CB.cd && G5CB.cd.includes(icao), ac = pts[kind === "arr" ? pts.length - 1 : 0].c, S = [];
+  const n = Math.min(1200, Math.ceil(tot * 4));
+  for (let k = 0; k <= n; k++) { const c = tot * k / n; let i = 1; while (i < cum.length - 1 && cum[i] < c) i++; const t = cum[i] > cum[i - 1] ? (c - cum[i - 1]) / (cum[i] - cum[i - 1]) : 0, P0 = pts[i - 1].c, P1 = pts[i].c, p = [P0[0] + (P1[0] - P0[0]) * t, P0[1] + (P1[1] - P0[1]) * t];
+    const d = kind === "arr" ? tot - c : c, a = Math.round(alt(d)), O = cbAt(p, SEC); let cl = "out", f = null, h = null;
+    if (O.length) { f = Math.min(...O.map(s => s.lou === "A" && s.lo ? elev + s.lo : s.lo)); h = Math.max(...O.map(s => s.hi)); const sfc = f <= elev + 100; cl = a > h ? "above" : sfc || a >= f ? "in" : "under"; }
+    if (cl === "out" && cd && a - elev <= 2500 && rpNm(p, ac) <= 4) cl = "cd";
+    S.push({ d: Math.round(d * 100) / 100, a, la: p[0], lo: p[1], c: cl, f, h }); }
+  // S[0] is the start of the flight phase: far out for the arrival (d counts down to the runway), the runway for the departure (d counts up)
+  const runs = []; S.forEach(s => { const r = runs[runs.length - 1]; if (r && r.c === s.c) { r.d1 = s.d; r.n++; if (s.f != null && (r.f == null || s.f > r.f)) r.f = s.f; } else runs.push({ c: s.c, d0: s.d, d1: s.d, f: s.f, n: 1 }); });
+  const named = pts.map((p, i) => ({ n: p.n, d: dOf(i) })).filter(x => x.n), near = d => { const b = named.reduce((b, x) => !b || Math.abs(x.d - d) < Math.abs(b.d - d) ? x : b, null); return b && Math.abs(b.d - d) <= 1.5 ? b : null; };
+  const u = runs.filter(r => (r.c === "under" || r.c === "cd") && Math.abs(r.d0 - r.d1) >= .4).map(r => ({ ...r, fx0: near(r.d0), fx1: near(r.d1), toEnd: kind === "arr" ? r.d1 < .6 : r.d0 < .6 }));
+  return { kind, id: icao, A, S, runs, u, tot, how, named, elev, cd }; }
+async function cbRoute(R) { if (!R || !R.dep || !R.dest) return null; await needCB(); if (!window.G5CB) return null;
+  let P = RP.cur; if (!P || P.dl !== R.dep.lid || P.al !== R.dest.lid) { try { P = await rpCompute(); } catch (e) { P = null; } } if (!P) return null;
+  const G = rmGeo(P), top = Math.max(10000, (+R.fl || 410) * 100), out = { R, P };
+  const nm = f => f.map(([n, c]) => ({ n, c })), un = L => L.map(c => ({ c })), thrA = rmRwy(P.AA, P.arw), thrD = rmRwy(P.DA0, P.drw);
+  // arrival: the last 80 NM of the enroute line, then STAR, approach and threshold
+  { const en = G.en.p, tail = []; let s = 0; for (let i = en.length - 1; i > 0 && s < 80; i--) { tail.unshift({ c: en[i - 1] }); s += rpNm(en[i - 1], en[i]); }
+    const L = [...tail, ...nm(G.star.f), ...nm(G.ap.f), { n: "RW" + (P.arw || ""), c: thrA ? thrA[0] : aptLL(P.AA) }].filter(x => x.c), Q = []; L.forEach(x => { const q = Q[Q.length - 1]; if (!q || rpNm(q.c, x.c) > .05) Q.push(x); else if (x.n && !q.n) q.n = x.n; });
+    out.arr = cbPhase("arr", Q, P.AA, cbCons(icaoOfA(P.AA), ["E " + (P.star || ""), "F " + (P.ap || "")]), top); }
+  // departure: runway end, SID, then 60 NM of the enroute line
+  { const L = [{ n: "RW" + (P.drw || ""), c: thrD ? thrD[1] : aptLL(P.DA0) }, ...nm(G.sid.f)]; let s = 0; const en = G.en.p; for (let i = 1; i < en.length && s < 60; i++) { L.push({ c: en[i] }); s += rpNm(en[i - 1], en[i]); }
+    const Q = []; L.filter(x => x.c).forEach(x => { const q = Q[Q.length - 1]; if (!q || rpNm(q.c, x.c) > .05) Q.push(x); });
+    out.dep = cbPhase("dep", Q, P.DA0, cbCons(icaoOfA(P.DA0), ["D " + (P.sid || "")]), top); }
+  return out; }
+// "TORBY → KTEB" style words for the chip, and the plain sentence for each run
+const cbFx = x => x && x.n && !/^RW/.test(x.n) ? x.n : "";
+function cbChipPart(Ph) { const U = Ph ? Ph.u.filter(x => x.c === "under") : []; if (!U.length) return ""; const r = U.find(x => x.toEnd) || U[0];
+  if (Ph.kind === "arr") return r.toEnd ? `${cbFx(r.fx0) || Math.round(r.d0) + " NM"} → ${Ph.id}` : `near ${cbFx(r.fx0) || Math.round(r.d0) + " NM out"}`;
+  return r.toEnd ? `${Ph.id} → ${cbFx(r.fx1) || Math.round(r.d1) + " NM out"}` : `near ${cbFx(r.fx0) || Math.round(r.d0) + " NM out"}`; }
+function cbSentence(Ph) { if (!Ph) return ""; if (!Ph.u.some(r => r.c === "under")) return `<p class="meta">${Ph.kind === "arr" ? "Arrival" : "Departure"} ${esc(Ph.id)}: no Class B shelf over this path ${esc(Ph.how)}.</p>`;
+  return Ph.u.map(r => { const at = x => cbFx(x) ? `${esc(cbFx(x))} (${Math.round(x.d)} NM)` : `${Math.round(r === x ? 0 : x.d)} NM`, d0 = Math.round(r.d0), d1 = Math.round(r.d1), b = r.c === "cd";
+    const where = Ph.kind === "arr" ? (r.toEnd ? `from ${cbFx(r.fx0) ? esc(cbFx(r.fx0)) + ", " : ""}${d0} NM out, to the runway` : `from ${d0} to ${d1} NM out${cbFx(r.fx0) ? " (near " + esc(cbFx(r.fx0)) + ")" : ""}`) : (r.toEnd ? `from takeoff to ${d1} NM${cbFx(r.fx1) ? " (near " + esc(cbFx(r.fx1)) + ")" : ""}` : `from ${d0} to ${d1} NM out${cbFx(r.fx0) ? " (near " + esc(cbFx(r.fx0)) + ")" : ""}`);
+    return b ? `<p><b class="cbr">200 KIAS ${where}</b>: within 4 NM of ${esc(Ph.id)}, at or below 2,500 ft above the field (Class C or D). ATC can approve faster here.</p>`
+      : `<p><b class="cbr">200 KIAS ${where}</b>: under the ${cbFt(r.f)} ft shelf.</p>`; }).join("") + (Ph.u.some(r => r.c !== "cd") ? `<p class="meta">ATC can't approve faster under a shelf.</p>` : ""); }
+const cbLim = Ph => Math.min(Ph.tot, Math.max(20, ...Ph.u.map(r => Math.max(r.d0, r.d1) + 6), ...Ph.S.filter(s => s.f != null).map(s => s.d + 3)) || 30, 70);
+function cbStrip(Ph) { const lim = cbLim(Ph), S = Ph.S.filter(s => s.d <= lim + .01); if (S.length < 2) return ""; const R = []; S.forEach(s => { const r = R[R.length - 1]; if (r && r.c === s.c) r.d1 = s.d; else R.push({ c: s.c, d0: s.d, d1: s.d }); }); R.forEach((r, i) => { if (R[i + 1]) r.d1 = R[i + 1].d0; });
+  return `<div class="cbstr" role="img" aria-label="${esc(R.map(r => CB_LBL[r.c]).join(", "))}">${R.map(r => { const w = Math.max(.3, Math.abs(r.d0 - r.d1)); return `<i class="${r.c}" style="flex:${w.toFixed(2)}" title="${esc(CB_LBL[r.c])}, ${Math.round(Math.min(r.d0, r.d1))}–${Math.round(Math.max(r.d0, r.d1))} NM">${w / lim > .22 ? esc(CB_SLB[r.c]) : ""}</i>`; }).join("")}</div>
+    <div class="cbsx"><span>${Ph.kind === "arr" ? Math.round(lim) + " NM out" : esc(Ph.id) + " takeoff"}</span><span>${Ph.kind === "arr" ? esc(Ph.id) + " runway" : Math.round(lim) + " NM out"}</span></div>`; }
+// B: side view along the phase. Class B as steps over the path; pink = under the shelves (200 kt there)
+function cbSide(Ph, W) { W = Math.max(300, Math.min(1000, W || 640)); const H = W < 480 ? 230 : 280, Lm = 46, Rm = 10, Tm = 22, Bm = 40, near = Ph.kind === "arr";
+  const lim = cbLim(Ph), S = Ph.S.filter(s => s.d <= lim + .01);
+  if (S.length < 2) return ""; const hiA = Math.max(...S.map(s => Math.max(s.h || 0, Math.min(s.a, (s.h || s.a) + 3000)))) + 1000, lo = Math.max(0, Math.floor((Ph.elev - 600) / 1000) * 1000), top = Math.ceil(hiA / 1000) * 1000;
+  const X = d => near ? Lm + (lim - d) / lim * (W - Lm - Rm) : Lm + d / lim * (W - Lm - Rm), Y = a => Tm + (top - Math.max(lo, Math.min(top, a))) / (top - lo) * (H - Tm - Bm);
+  let g = `<svg class="cbsv" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Side view of the ${near ? "arrival" : "departure"} under the Class B">`;
+  const st = top - lo > 9000 ? 2000 : 1000; for (let a = Math.ceil(lo / st) * st; a <= top; a += st) g += `<line x1="${Lm}" x2="${W - Rm}" y1="${Y(a)}" y2="${Y(a)}" class="gl"/><text x="${Lm - 5}" y="${Y(a) + 4}" class="ax" text-anchor="end">${fmt(a)}</text>`;
+  for (let i = 1; i < S.length; i++) { const s = S[i], p = S[i - 1]; if (s.f == null) continue; const x0 = Math.min(X(p.d), X(s.d)), w = Math.abs(X(s.d) - X(p.d)) + .7;
+    g += `<rect x="${x0.toFixed(1)}" y="${Y(s.h).toFixed(1)}" width="${w.toFixed(1)}" height="${(Y(Math.max(s.f, lo)) - Y(s.h)).toFixed(1)}" class="cbb"/>`;
+    if (s.f > Ph.elev + 100) g += `<rect x="${x0.toFixed(1)}" y="${Y(s.f).toFixed(1)}" width="${w.toFixed(1)}" height="${(Y(Ph.elev) - Y(s.f)).toFixed(1)}" class="cbu"/>`; }
+  // floor labels, one per stretch of the same floor
+  const fr = []; S.forEach(s => { const r = fr[fr.length - 1], k = s.f == null ? null : s.f; if (r && r.f === k) r.b = s.d; else fr.push({ f: k, a: s.d, b: s.d }); });
+  fr.forEach(r => { if (r.f == null || Math.abs(X(r.a) - X(r.b)) < 54) return; g += `<text x="${((X(r.a) + X(r.b)) / 2).toFixed(1)}" y="${(Y(Math.max(r.f, Ph.elev)) - 5).toFixed(1)}" class="cbfl" text-anchor="middle">${r.f <= Ph.elev + 100 ? "SFC" : "floor " + cbFt(r.f)}</text>`; });
+  g += `<rect x="${Lm}" y="${Y(Ph.elev).toFixed(1)}" width="${W - Lm - Rm}" height="${(H - Bm - Y(Ph.elev)).toFixed(1)}" class="gnd"/>`;
+  for (let i = 1; i < S.length; i++) g += `<line x1="${X(S[i - 1].d).toFixed(1)}" y1="${Y(S[i - 1].a).toFixed(1)}" x2="${X(S[i].d).toFixed(1)}" y2="${Y(S[i].a).toFixed(1)}" stroke="${CB_COL[S[i].c]}" stroke-width="3.5" stroke-linecap="round"/>`;
+  let lastX = -99; Ph.named.filter(x => x.d <= lim + .01).sort((a, b) => X(a.d) - X(b.d)).forEach(x => { const s = S.reduce((b, q) => Math.abs(q.d - x.d) < Math.abs(b.d - x.d) ? q : b), px = X(x.d); g += `<circle cx="${px.toFixed(1)}" cy="${Y(s.a).toFixed(1)}" r="3.5" class="fxd"/>`;
+    if (px - lastX < 46) return; lastX = px; const an = px > W - Rm - 24 ? "end" : px < Lm + 24 ? "start" : "middle", tx = an === "end" ? W - 2 : an === "start" ? Math.max(2, px - 6) : px;
+    g += `<text x="${tx.toFixed(1)}" y="${H - Bm + 15}" class="fxn" text-anchor="${an}">${esc(x.n.replace(/^RW/, "RWY "))}</text><text x="${tx.toFixed(1)}" y="${H - Bm + 28}" class="ax" text-anchor="${an}">${Math.round(x.d)} NM</text>`; });
+  const U = Ph.u.filter(x => x.c === "under").length ? Ph.u.filter(x => x.c === "under") : Ph.u, r = U.find(x => x.toEnd) || U[0]; if (r) { const px = X(near ? r.d0 : r.d1), lab = near ? "200 KIAS from here" : "200 KIAS to here", tw = 128, left = near ? px + tw + 8 > W - Rm : px - tw - 8 < Lm, bx = (near ? !left : left) ? px + 6 : px - tw - 6;
+    g += `<line x1="${px.toFixed(1)}" x2="${px.toFixed(1)}" y1="${Tm - 8}" y2="${H - Bm}" class="cbm"/><rect x="${bx.toFixed(1)}" y="${Tm - 18}" width="${tw}" height="20" rx="6" class="cbmt"/><text x="${(bx + tw / 2).toFixed(1)}" y="${Tm - 4}" text-anchor="middle" class="cbmx">${lab}</text>`; }
+  return g + `</svg>`; }
+function cbPhaseHtml(Ph) { if (!Ph) return ""; const k = Ph.kind;
+  return `<div class="cbph" data-cbph="${k}"><div class="cbhd"><b>${k === "arr" ? "Arrival" : "Departure"} ${esc(Ph.id)}</b><span class="meta">${esc(Ph.how)}</span></div>${cbStrip(Ph)}${cbSentence(Ph)}
+    <div class="cbvw">${window.WebGLRenderingContext ? `<div class="cr3s cbsw" role="group" aria-label="View"><button type="button" data-cbv="side" aria-pressed="true">Side view</button><button type="button" data-cbv="3d" aria-pressed="false">3D</button></div>` : ""}
+    <div class="cbvh" data-cbvh="${k}"><div class="cbside"></div></div></div></div>`; }
+function cbDetail(X) { const show = [X.arr, X.dep].filter(p => p && p.u.some(r => r.c === "under")), rest = [X.arr, X.dep].filter(p => p && !show.includes(p));
+  setTimeout(() => document.querySelectorAll("#raldet .cbph").forEach(el => cbPaintSide(el)), 0);
+  return `<div class="cbd">${show.map(cbPhaseHtml).join("")}${rest.map(cbSentence).join("")}
+    <p class="cbleg"><span><i class="in"></i>In Class B · 250</span><span><i class="under"></i>Under a shelf · 200</span>${show.some(p => p.u.some(r => r.c === "cd")) ? `<span><i class="cd"></i>Class C/D 4 NM · 200</span>` : ""}<span><i class="out"></i>Outside / above</span></p>
+    <div class="cbbt"><button type="button" class="dgpb" data-cbgo>Show Class B on the Route Map ›</button></div>
+    <p class="meta">91.117(c): 200 KIAS max under a Class B shelf or in a Class B VFR corridor; ATC can't approve faster (FAA legal interpretation, 2015). Inside Class B: 250 below 10,000 (91.117(a)). If your minimum safe speed is higher, fly that (91.117(d)). Shelves from the FAA CIFP${window.G5CB && G5CB.cyc ? " cycle " + esc(G5CB.cyc) : ""}${window.G5CB && G5CB.eff ? " (effective " + esc(G5CB.eff) + ")" : ""}; altitudes are the published ones, so ATC may assign others. VFR corridors aren't in the data. Not for navigation.</p></div>`; }
+function cbPaintSide(el) { const X = CBH.X, k = el.dataset.cbph, Ph = X && X[k], h = el.querySelector(".cbside"); if (!Ph || !h) return; h.innerHTML = cbSide(Ph, h.clientWidth || el.clientWidth); }
+// Route Alerts chip
+function cbRow(X) { if (!X) return null; const a = cbChipPart(X.dep), b = cbChipPart(X.arr); if (!a && !b) return null; return { lv: "a", t: `200 KT · ${[a, b].filter(Boolean).join(" · ")}` }; }
+async function cbRefresh() { const R = RT; if (!R) return; try { const X = await cbRoute(R); if (RT !== R) return; CBH.X = X; CBH.hit = !!cbRow(X);
+    const i = RA.L.findIndex(x => x.cls === "cbra"), row = cbRow(X); if (!RA.R || RA.R !== R) return;
+    if (row) { const it = { lv: row.lv, t: row.t, d: () => cbDetail(X), cls: "cbra" }; if (i >= 0) RA.L[i] = it; else RA.L.push(it); } else if (i >= 0) RA.L.splice(i, 1); else return; raDraw();
+    const d = document.getElementById("raldet"); if (d && !d.hidden && RA.L[RA.open] && RA.L[RA.open].cls === "cbra") d.innerHTML = RA.L[RA.open].d(); } catch (e) {} }
+window.cbRefresh = cbRefresh;
+// A: Route Map layer. All Class B sectors, shaded by floor (darker = lower) with ceiling/floor labels like the chart; the trip's path colored where it's under a shelf
+async function cbLayer(c) { await needCB(); const S = cbSecs(), G = L.layerGroup(), say = c && c.say, R = c && c.R, ref = R ? llRef(R) : null, w = p => ref ? llW(p, ref) : p;
+  // darker = lower floor: the surface area darkest, high shelves faint (relative to the area's own top)
+  const fo = s => s.lo === 0 || s.lou === "A" ? .36 : Math.max(.08, .3 - .22 * Math.min(1, s.lo / Math.max(1, s.hi)));
+  [...S].sort((a, b) => b.lo - a.lo).forEach(s => s.R.forEach(r => L.polygon(r.map(w), { color: "#2a4f9e", weight: 1, opacity: .7, fillColor: "#2f5fb8", fillOpacity: fo(s), smoothFactor: .5 })
+    .on("click", e => { if (e.originalEvent) { L.DomEvent.stop(e.originalEvent); e.originalEvent._stopped = true; } if (say) say(s.lo === 0 ? `<b>${esc(s.n)}</b> · surface to ${cbFt(s.hi)} ft MSL · 250 KIAS inside` : `<b>${esc(s.n)}</b> · floor ${cbFt(s.lo)} · ceiling ${cbFt(s.hi)} ft MSL · <b class="cbr">below ${cbFt(s.lo)} here: 200 KIAS</b>, ATC can't approve faster`); }).addTo(G)));
+  const LB = L.layerGroup().addTo(G); let lz = -1; const labs = m => { const z = m.getZoom(); if ((z >= 8) === (lz >= 8) && lz >= 0) return; lz = z; LB.clearLayers(); if (z < 8) return;
+    S.forEach(s => { const p = cbLab(s); if (!p || p[2] < 1.2) return; L.marker(w([p[0], p[1]]), { interactive: false, keyboard: false, icon: L.divIcon({ className: "cblb", html: `<b>${cbH(s.hi)}</b><b>${s.lo === 0 ? "SFC" : cbH(s.lo)}</b>`, iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(LB); }); };
+  G.on("add", e => { const m = e.target._map; if (!m) return; labs(m); G._z = () => labs(m); m.on("zoomend", G._z); }); G.on("remove", e => { const m = e.target._map; if (m && G._z) m.off("zoomend", G._z); lz = -1; });
+  // the trip's departure and arrival paths, colored by speed limit
+  const X = CBH.X && R && CBH.X.R === R ? CBH.X : R ? await cbRoute(R).catch(() => null) : null; if (X) { CBH.X = X; [X.dep, X.arr].filter(Boolean).forEach(Ph => { const S2 = Ph.S; let seg = [], cl = null;
+    const flush = () => { if (seg.length > 1) L.polyline(seg.map(w), { color: CB_COL[cl], weight: cl === "under" || cl === "cd" ? 6 : 4, opacity: .95, lineCap: "round" }).on("click", e => { if (e.originalEvent) { L.DomEvent.stop(e.originalEvent); e.originalEvent._stopped = true; } const U = Ph.u.filter(x => x.c === "under"), r = U.find(x => x.toEnd) || U[0];
+      if (say) say(r ? `<b>${Ph.kind === "arr" ? "Arrival" : "Departure"} ${esc(Ph.id)}</b> · <b class="cbr">200 KT ${esc(cbChipPart(Ph))}</b> · <button type="button" class="mcsb" data-cbside="${Ph.kind}">Side view ›</button>${window.WebGLRenderingContext ? ` <button type="button" class="mcsb" data-cbside="${Ph.kind}" data-cb3>3D ›</button>` : ""}` : `<b>${esc(Ph.id)}</b> · no Class B shelf over this path`); }).addTo(G); };
+    S2.forEach(s => { if (s.c !== cl) { if (seg.length) { const lst = seg[seg.length - 1]; flush(); seg = [lst]; } cl = s.c; } seg.push([s.la, s.lo]); }); flush(); }); }
+  return G; }
+// open the Route Alerts 200 KT row (from the map's Side view button) and the B / 3D switch inside it
+function cbOpenRow(k, d3) { const go = () => { const i = RA.L.findIndex(x => x.cls === "cbra"), el = document.getElementById("ralst"); if (i < 0 || !el) return; const b = el.querySelector(`[data-ral="${i}"]`); if (!b) return;
+    if (!(RA.open === i && !document.getElementById("raldet").hidden)) b.click(); setTimeout(() => { const ph = document.querySelector(`#raldet [data-cbph="${k}"]`) || document.getElementById("raldet"); if (d3) { const b3 = ph.querySelector('[data-cbv="3d"]'); if (b3) b3.click(); } const r = ph.getBoundingClientRect(); if (window.glideTo) glideTo(scrollY + r.top - 90); else ph.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); };
+  const t = document.querySelector('#tp-tabs [data-v="rt"]'); if (t && !t.classList.contains("on")) { t.click(); setTimeout(go, 200); } else go(); }
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-cbside],[data-cbgo],[data-cbv]"); if (!t) return;
+  if (t.dataset.cbside) { e.preventDefault(); e.stopPropagation(); cbOpenRow(t.dataset.cbside, t.hasAttribute("data-cb3")); return; }
+  if (t.hasAttribute("data-cbgo")) { e.preventDefault(); try { const k = "mapL-route-air", L0 = JSON.parse(localStorage.getItem(k) || "null"); if (Array.isArray(L0) && !L0.includes("cb")) localStorage.setItem(k, JSON.stringify([...L0, "cb"])); } catch (x) {}
+    mcGo("air"); setTimeout(() => { const x = document.querySelector('.mm.mcdu [data-ly="cb"]'); if (x && !x.checked) x.click(); }, 700); return; }
+  const ph = t.closest(".cbph"); if (!ph) return; const v = t.dataset.cbv; ph.querySelectorAll("[data-cbv]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cbv === v))); cb3Toggle(ph, v === "3d"); });
+// 3D: shelves as see-through slabs from floor to ceiling (walls on their edges), the path as a tube colored by speed limit, real terrain under a street/photo picture
+function cb3Spec(Ph) { const A = Ph.A, c = aptLL(A); if (!c) return null; const k = Math.cos(c[0] * D2R), lim = Math.min(Ph.tot, Math.max(18, ...Ph.u.map(r => Math.max(r.d0, r.d1) + 4)), 45), S = Ph.S.filter(s => s.d <= lim);
+  const hh = Math.min(40, Math.max(10, ...S.map(s => Math.max(Math.abs(s.la - c[0]) * 60, Math.abs(s.lo - c[1]) * 60 * k))) + 3), box = [c[0] - hh / 60, c[0] + hh / 60, c[1] - hh / 60 / k, c[1] + hh / 60 / k];
+  const clip = r => r.map(([a, o]) => [Math.max(box[0], Math.min(box[1], a)), Math.max(box[2], Math.min(box[3], o))]);
+  const polys = []; cbSecs().filter(s => s.bb[1] > box[0] && s.bb[0] < box[1] && s.bb[3] > box[2] && s.bb[2] < box[3]).forEach(s => s.R.forEach(r => { const p = clip(r), fl = s.lo === 0 ? Ph.elev + 250 : s.lou === "A" ? Ph.elev + s.lo : s.lo;
+    polys.push({ p, ft: fl, col: s.lo > 0 ? 0x2f6fd6 : 0x1d3f86, op: s.lo > 0 ? .13 : .2, edge: 0x2a4f9e }); }));
+  const lines = []; let seg = [], cl = null; const flush = () => { if (seg.length > 1) lines.push({ p: seg, tube: 1, col: { in: 0x2f6fd6, under: 0xd12f6a, cd: 0xb8548a, out: 0x6b7480, above: 0x9aa3b2 }[cl] }); };
+  S.forEach(s => { if (s.c !== cl) { if (seg.length) { const l = seg[seg.length - 1]; flush(); seg = [l]; } cl = s.c; } seg.push([s.la, s.lo, s.a]); }); flush();
+  const rw = (A.r || []).map(r => { const e = (r[14] || []).filter(x => x[1] != null && x[2] != null); return e.length === 2 ? { pa: [e[0][1], e[0][2]], pb: [e[1][1], e[1][2]], ea: e[0][3], eb: e[1][3], w: +r[2] || 150 } : null; }).filter(Boolean);
+  const pathPts = S.filter((q, i) => i % 8 === 0), fT = cbSecs().filter(s => s.lo > 0 && s.bb[1] > box[0] && s.bb[0] < box[1] && s.bb[3] > box[2] && s.bb[2] < box[3]).map(s => [s, cbLab(s)]).filter(([s, p]) => p && p[2] > 1.5 && pathPts.some(q => rpNm([q.la, q.lo], p) < 9));
+  const tags = fT.map(([s, p]) => ({ t: "floor " + cbFt(s.lo), p: [p[0], p[1], s.lo], cls: "cbf" })).concat(Ph.named.filter(x => x.d <= lim && !/^RW/.test(x.n)).map(x => { const s = S.reduce((b, q) => Math.abs(q.d - x.d) < Math.abs(b.d - x.d) ? q : b); return { t: x.n, p: [s.la, s.lo, s.a + 400] }; }));
+  const U = Ph.u.filter(x => x.c === "under").length ? Ph.u.filter(x => x.c === "under") : Ph.u, r = U.find(x => x.toEnd) || U[0]; if (r) { const d = Ph.kind === "arr" ? r.d0 : r.d1, s = S.reduce((b, q) => Math.abs(q.d - d) < Math.abs(b.d - d) ? q : b); tags.push({ t: Ph.kind === "arr" ? "200 KIAS from here" : "200 KIAS to here", p: [s.la, s.lo, s.a + 900], cls: "cb2" }); }
+  return { c, h: hh, base: "street", ex: 5, fe: Ph.elev, rw, polys, lines, tags }; }
+// 3D view: each Class B shelf is a see-through sheet at its floor (a wedding cake), your path a tube colored by the speed limit
+async function cb3Toggle(ph, on) { const h = ph.querySelector(".cbvh"), X = CBH.X, Ph = X && X[ph.dataset.cbph]; if (!h || !Ph) return;
+  if (!on) { const w = h.querySelector(".cr3w"); if (w) { w.classList.remove("on"); setTimeout(() => { if (w._v) w._v.close(); w.remove(); }, 300); } h.classList.remove("cb3"); return; }
+  if (h.querySelector(".cr3w")) return; h.classList.add("cb3"); const w = document.createElement("div"); w.className = "cr3w"; w.innerHTML = `<span class="cr3m">Loading 3D…</span>`; h.appendChild(w);
+  const S = cb3Spec(Ph); let v; try { if (!S) throw new Error("no airport"); v = await AE3D.open(w, S); } catch (e) { w.innerHTML = `<span class="cr3m">3D didn't load · <button type="button" data-cbv="side">Back to side view</button></span>`; w.classList.add("on"); return; }
+  if (!w.isConnected) { v.close(); return; } w._v = v; const m = w.querySelector(".cr3m"); if (m) m.remove(); requestAnimationFrame(() => w.classList.add("on")); }
 async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d, cls) => L.push({ lv, t, d, cls });
   /* FRAT re-scores as soon as its own facts are in, without waiting for the rest of Route Alerts (Steven 2026-12-16: "I did enter an alternate and the FRAT didn't adjust") */
-  frtPre(R).then(F => { if (!F || tok !== RA.tok || !live(R) || !FRK.F || FRK.F === F) return; const o = FRK.F.R; if (!o || o.dep.id !== R.dep.id || o.dest.id !== R.dest.id) return; F.Z = F.Z || FRK.F.Z; FRK.F = F; frtRe(); }).catch(() => null); const tmP = tmiRoute(R).catch(() => null), fuP = fuRoute(R).catch(() => null), czP = czRoute(R).catch(() => null), bdP = bdCompute(R).catch(() => null), mdP = mdCompute(R).catch(() => null);
+  frtPre(R).then(F => { if (!F || tok !== RA.tok || !live(R) || !FRK.F || FRK.F === F) return; const o = FRK.F.R; if (!o || o.dep.id !== R.dep.id || o.dest.id !== R.dest.id) return; F.Z = F.Z || FRK.F.Z; FRK.F = F; frtRe(); }).catch(() => null); const tmP = tmiRoute(R).catch(() => null), fuP = fuRoute(R).catch(() => null), czP = czRoute(R).catch(() => null), bdP = bdCompute(R).catch(() => null), mdP = mdCompute(R).catch(() => null), cbP = cbRoute(R).catch(() => null);
   const [O, Z, S, TPc, SVz, STX, GPS0, SWZ] = await Promise.all([owCalc(R).catch(() => null), routeHazards(R).catch(() => null), (async () => { try { const A = D.apts[R.dest.lid]; return A ? await sunCtx(A, R.dest.lid) : null; } catch (e) { return null; } })(), trTO(trGet(), 8000), trTO(trSeas(), 8000), stAll(8000), trTO(gpAll(8000).then(X => X ? gpAirports(R, X).then(AP => ({ X, AP })) : null), 15000), trTO(swCompute(R), 9000)]);
   const [ASX, SMZ] = await Promise.all([trTO(asGet(), 8000), trTO(smRoute(R).catch(() => null), 15000)]);
   if (tok !== RA.tok || !live(R)) return;
@@ -13139,6 +13312,7 @@ async function raCompute(R) { const tok = ++RA.tok, L = [], push = (lv, t, d, cl
   try { const I = await ioCompute(R, O); if (tok !== RA.tok || !live(R)) return; try { I.MD = await trTO(mdP, 9000); if (I.MD && I.MD.show) I.show = true; } catch (e) { I.MD = null; } RA.IO = I; RA.LRN = !!I.LR; const ir = ioRow(I); if (ir) push(ir.lv, ir.t, () => ioDetail(I, R)); } catch (e) { RA.IO = null; RA.LRN = false; }
   try { const B = await trTO(bdP, 9000); if (tok !== RA.tok || !live(R)) return; RA.BD = B; const br = bdRow(B, R); if (br) push(br.lv, br.t, () => bdDetail(B, R)); } catch (e) { RA.BD = null; }
   try { const FP = await trTO(fuP, 9000); if (tok !== RA.tok || !live(R)) return; RA.FU = FP; const fr = fuRow(FP); if (fr) push(fr.lv, fr.t, () => fuDetail(FP, R)); } catch (e) { RA.FU = null; }
+  try { const CX = await trTO(cbP, 12000); if (tok !== RA.tok || !live(R)) return; CBH.X = CX; const cr = cbRow(CX); CBH.hit = !!cr; if (cr) push(cr.lv, cr.t, () => cbDetail(CX), "cbra"); } catch (e) { CBH.hit = false; }
   let TMX = null; try { TMX = await trTO(tmP, 20000); if (tok !== RA.tok || !live(R)) return; TMI.X = TMX; const tr = tmiRow(TMX); if (tr) push(tr.lv, tr.t, () => tmiDetail(TMX), tr.cls); } catch (e) { TMI.X = null; }
   try { const DX = await trTO(dvCompute(R), 25000); if (tok !== RA.tok || !live(R)) return; RA.DV = DX; R.DVX = DX; R.DVO = O;
     if (DX) { const ck = M0 => M0 && M0.crit ? M0.crit.a.id + M0.crit.b.id : "", pc = ck(R.DVS); R.DVS = dvSmart(R, DX, O); if (ck(R.DVS) !== pc) { try { etpCover(R); } catch (e) {} } dvSmartWx(R); }
@@ -14098,6 +14272,7 @@ function layerDefs(ctx) { const R = ctx.R, D0 = [];
   add("cz", "Airspace", "Conflict zones", "d", "#a61b1b", () => window.czLayer(), "FAA prohibitions (red; orange = prohibited below a flight level) and FAA advisories or EASA conflict zone bulletins (dashed amber). Outlines approximate. Tap an area for the rule");
   add("gps", "Airspace", "GPS interference", "d", "#c62828", c => gpLayer({ when: c && c.when, R }), "Where airplanes lost GPS yesterday (amber 5-10%, red over 10%; ADS-B accuracy reports, adsb.lol, ODbL), EASA's FIRs with jamming or spoofing this week (hatched), and GPS test NOTAM circles (solid at your cruise level). Tap any area for the reason");
   add("tfr", "Airspace", "TFRs", "d", "#d9822b", () => tfrLayer(), "FAA TFR list (directly, else your helper)");
+  add("cb", "Airspace", "Class B shelves (200 kt under them)", "d", "#d12f6a", c => cbLayer(c), "Each Class B area shaded by its floor (darker = lower), labeled ceiling over floor in hundreds of feet like the chart, from zoom 8. Your departure and arrival turn pink where they're under a shelf: 200 KIAS max there (14 CFR 91.117(c)). Tap a shelf for its floor and ceiling. FAA CIFP, every 28 days. Not for navigation");
   add("artcc", "Airspace", "ARTCC / FIR boundaries", "d", "#5b2a9a", c => artccLayer(c), "U.S. Centers and oceanic FIRs: FAA NASR boundaries. Other FIRs: approximate VATSIM outlines (CC BY-SA 4.0). Not for navigation");
   if (R) { add("freq", "Airspace", "Likely Center frequencies", "d", "#2f6fb5", c => freqLayer(R, c), "The route colored by the likely Center frequency: the nearest FAA remote site for your altitude band in the Center you're in (FAA NASR). Tap a tag for the top three. Sector lines aren't public, so ATC may give you another"); add("mea", "Airspace", "MEAs along the route", "d", "#1e5fb3", () => meaLayer(R), "Blue: airway MEA (FAA NASR). Amber ≈: highest terrain on a direct leg plus 2,000 ft, unofficial"); }
   if (R) { add("route", "Trip", "Route and alternates", "d", "#14324f", () => routeLayer(R)); add("div", "Trip", "Diversion airports", "d", "#2f9e64", () => divLayer(R), "Airports you can reach from the route that suit your airplane, colored by the latest METAR: green VFR, blue MVFR, red IFR, purple LIFR, grey no report"); add("dvr", "Trip", "Diversion 25 NM rings", "d", "#5b6b7a", () => dvRingLayer(R)); add("trm", "Trip", "Trauma centers (Level I and II)", "d", "#c62828", () => trmLayer(R), "Within 40 NM of a diversion airport (HIFLD / ACS lists)"); add("stk", "Trip", "Stroke centers (certified)", "d", "#7b3fb0", () => stkLayer(R), "Within 40 NM of a diversion airport (CDC Atlas)"); }
@@ -14307,10 +14482,10 @@ async function meaLayer(R) { const M = await meaData(R), G = L.layerGroup(), ref
 // pages of the one route map: left keys pick the job, right keys switch that page's layers (MCDU style)
 const MC_PG = [{ k: "route", c: 0, n: "Route", d: ["wpts", "ticks"], o: ["wpts", "ticks", "night", "wind"] },
   { k: "wx", c: 1, n: "Weather", d: ["radar", "sig", "gair"], o: ["radar", "sig", "gair", "ice", "turb"], hit: ["trop", "spc", "ash"] },
-  { k: "air", c: 2, n: "Airspace", d: ["freq", "artcc", "tfr"], o: ["freq", "mea", "artcc", "tfr", "gps"], hit: ["gps", "cz"] }, // Radio & MEA folded in (Steven 2026-12-22); conflict zones and polar are under All layers
+  { k: "air", c: 2, n: "Airspace", d: ["freq", "artcc", "tfr"], o: ["freq", "mea", "cb", "tfr", "gps"], hit: ["gps", "cz", "cb"] }, // Class B in place of Center lines on the keys (2026-12-24); Center lines stay on, under All layers // Radio & MEA folded in (Steven 2026-12-22); conflict zones and polar are under All layers
   { k: "fuel", c: 4, n: "ETP & winds", d: ["etp", "fpe", "wind"], o: ["etp", "etpt", "fpe", "wind", "ticks"] },
   { k: "div", c: 5, n: "Diverts", d: ["div", "dvr", "trm"], o: ["div", "dvr", "trm", "stk", "dvl"] }];
-const MC_SHORT = { wpts: "Waypoints", ticks: "Time ticks", night: "Day / night", radar: "Radar", sig: "SIGMETs", gair: "G-AIRMETs", ice: "Icing", rsum: "Radar summary", turb: "Turbulence", tfr: "TFRs", artcc: "Center lines", gps: "GPS jamming", cz: "Conflict zones", polar: "Polar", freq: "Frequencies", mea: "MEAs", etp: "ETPs", etpt: "Turn-to colors", fpe: "Plan ETPs", dvl: "Divert reach", div: "Divert airports", dvc: "Divert circles", dvr: "25 NM rings", trm: "Trauma centers", stk: "Stroke centers" };
+const MC_SHORT = { wpts: "Waypoints", ticks: "Time ticks", night: "Day / night", radar: "Radar", sig: "SIGMETs", gair: "G-AIRMETs", ice: "Icing", rsum: "Radar summary", turb: "Turbulence", tfr: "TFRs", cb: "Class B", artcc: "Center lines", gps: "GPS jamming", cz: "Conflict zones", polar: "Polar", freq: "Frequencies", mea: "MEAs", etp: "ETPs", etpt: "Turn-to colors", fpe: "Plan ETPs", dvl: "Divert reach", div: "Divert airports", dvc: "Divert circles", dvr: "25 NM rings", trm: "Trauma centers", stk: "Stroke centers" };
 let MC_LIVE = null;
 // open the one route map on a page (from a tile's "Show on route map" button)
 function mcGo(pg) { if (pg === "radio") pg = "air"; try { localStorage.setItem("mapPg-route", pg); } catch (e) {}
@@ -14385,7 +14560,7 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
   g5FullWire(W, W.querySelector("[data-fs]"), () => { const z = map.getSize(); map.invalidateSize(); const n = map.getSize(); if (ctx.bounds && (z.x !== n.x || z.y !== n.y)) map.fitBounds(ctx.bounds, { padding: [20, 20], animate: false }); });
   const D0 = layerDefs(ctx); let skey = "mapL-" + ctx.mode, on; try { on = JSON.parse(localStorage.getItem(skey)); } catch (e) {} if (!Array.isArray(on)) on = ctx.on; if (ctx.mode === "route" && TRP.hit && !on.includes("trop")) on = [...on, "trop"]; if (ctx.mode === "route" && ctx.R && etpwFor(ctx.R) && !on.includes("fpe")) on = [...on, "fpe"]; if (ctx.mode === "route" && STM.hit && !on.includes("spc")) on = [...on, "spc"]; if (ctx.mode === "route" && GPH.hit && !on.includes("gps")) on = [...on, "gps"]; if (ctx.mode === "route" && ASH.hit && !on.includes("ash")) on = [...on, "ash"]; if (ctx.mode === "route" && CZ.hit && !on.includes("cz")) on = [...on, "cz"];
   // one route map: the page (left key) decides the layers; each page remembers its own picks
-  let pg = null; const pgDef = k => MC_PG.find(p => p.k === k) || MC_PG[1], hitOf = k => ({ trop: TRP.hit, spc: STM.hit, ash: ASH.hit, gps: GPH.hit, cz: CZ.hit, fpe: !!etpwFor(ctx.R) })[k];
+  let pg = null; const pgDef = k => MC_PG.find(p => p.k === k) || MC_PG[1], hitOf = k => ({ trop: TRP.hit, spc: STM.hit, ash: ASH.hit, gps: GPH.hit, cz: CZ.hit, cb: CBH.hit, fpe: !!etpwFor(ctx.R) })[k];
   const pgOn = k => { let L0 = null; try { L0 = JSON.parse(localStorage.getItem("mapL-route-" + k)); } catch (e) {} const P = pgDef(k); if (!Array.isArray(L0)) L0 = [...P.d, ...(P.hit || []).filter(hitOf)]; return [...new Set(["route", ...L0])]; };
   if (mc) { try { if (!localStorage.getItem("mcAirV2")) { localStorage.removeItem("mapL-route-air"); localStorage.setItem("mcAirV2", "1"); } pg = ctx.page || localStorage.getItem("mapPg-route"); } catch (e) {} if (pg === "radio") pg = "air"; if (!MC_PG.some(p => p.k === pg)) pg = "wx"; skey = "mapL-route-" + pg; on = pgOn(pg); }
   const LY = {}, errs = {}, wref = ctx.wrapRef != null ? ctx.wrapRef : llCross(ctx.R);
@@ -18067,7 +18242,7 @@ function rpQuick(P) { const R = RP.cur, e = document.getElementById("tplk"); if 
   e.classList.add("rqwait"); e.setAttribute("aria-busy", "true"); clearTimeout(RP.wt); RP.wt = setTimeout(() => rpWaitEnd(e), 15000); rqRender(e, R); }
 function rpWaitEnd(e) { clearTimeout(RP.wt); e.classList.remove("rqwait"); e.removeAttribute("aria-busy"); }
 async function rpDraw(fast) { const e = rpEl(); if (!e) return; if (!hasTrip() || isVfr()) { ++RP.tok; RP.cur = null; e.hidden = true; rlDraw(null); return; } const tok = ++RP.tok;
-  if (!fast || !RP.cur) { if (!e.innerHTML) e.innerHTML = `<span class="meta">Working out the likely runways and procedures…</span>`; e.hidden = false; const R = await rpCompute().catch(() => null); if (tok !== RP.tok) return; RP.cur = R; }
+  if (!fast || !RP.cur) { if (!e.innerHTML) e.innerHTML = `<span class="meta">Working out the likely runways and procedures…</span>`; e.hidden = false; const R = await rpCompute().catch(() => null); if (tok !== RP.tok) return; RP.cur = R; if (R && (!CBH.X || CBH.X.P !== R)) setTimeout(cbRefresh, 0); }
   const R = RP.cur; rpWaitEnd(e); if (!R) { e.hidden = true; rlDraw(null); return; } e.hidden = false; e.classList.add("rql1"); rqRender(e, R); lrRun(e, R).catch(() => {});
   const sk = JSON.stringify([rpSel(), R.dl, R.al, (window.tripWin(R.dl) || {}).t, (window.tripWin(R.al) || {}).t, RT && RT.dist]);
   if (RP.nbKey !== sk) { RP.nbKey = sk; RP.nb = null; const nb = await rqNotams(R).catch(() => null); if (tok !== RP.tok || RP.nbKey !== sk) return; RP.nb = nb || { err: 1 }; rqRender(e, R); }
