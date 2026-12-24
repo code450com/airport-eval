@@ -4459,7 +4459,7 @@ function ntmParse(j) {
     Object.values(o).forEach(v => { if (v && typeof v === "object") walk(v); }); };
   walk(j);
   return out.map(n => { const t = String(n.text || "").toUpperCase().replace(/\s+/g, " ").trim(), raw = (n.formattedText || n.text || "").trim();
-    const kw = (t.match(/^(?:!\S+ \S+ \S+ )?(RWY|TWY|APRON|AD|OBST|NAV|COM|SVC|IAP|SID|STAR|ODP|CHART|DATA|AIRSPACE|ROUTE|SPECIAL|SECURITY|VFP)\b/) || [])[1] || (t.match(/\b(RWY|TWY|APRON|OBST|NAV|IAP)\b/) || [])[1] || (/\b(?:TXL|TAXILANE)S?\s+[A-Z]{1,2}\d/.test(t) ? "TWY" : "");
+    const kw = (t.match(/^(?:!\S+ \S+ \S+ )?(RWY|TWY|APRON|AD|OBST|NAV|COM|SVC|IAP|SID|STAR|ODP|CHART|DATA|AIRSPACE|ROUTE|SPECIAL|SECURITY|VFP)\b/) || [])[1] || (t.match(/\b(RWY|TWY|APRON|OBST|NAV|IAP)\b/) || [])[1] || (/\b(?:TXL|TAXILANE)S?\s+[A-Z]{1,2}(?:\d|\b)/.test(t) ? "TWY" : "");
     const lit = /\b(ALS|ALSF[12]?|MALSR|MALSF|MALS|SSALR|SSALF|ODALS|REIL|PAPI|VASI|HIRL|MIRL|LIRL|RCLL|TDZL|CL LGT|EDGE LGT|LGT|LIGHTS?)\b/.test(t) && /\b(U\/S|OTS|UNSERVICEABLE|INOP)\b/.test(t);
     // obstacle light outages (OBST TOWER LGT U/S) are obstacles, not airport lights (Steven 2026-12-12: "I thought all these tower lit NOTAMs were getting grouped and mapped?")
     const obl = kw === "OBST" || (!/^(RWY|TWY|APRON|NAV|IAP)$/.test(kw) && /\b(TOWERS?|ANTENNAS?|STACKS?|WIND TURBINES?|CRANES?|POLES?|BLDG)\b(?:(?!\bRWY\b).)*\bLGT\b/.test(t));
@@ -4766,16 +4766,18 @@ function ntSubj(n) { if (n.sc) return n.sc; { const S = ntIapStruct(n); if (S &&
     const pr2 = pr || (t.match(/\b((?:VOR|NDB|RNAV \(GPS\)|GPS|LOC|LDA|VOR\/DME|COPTER [A-Z ]+?)-[A-Z])\b/) || [])[1];
     if (pr2) { const rest = t.slice(t.indexOf(pr2) + pr2.length).replace(/^[,.\s]*(?:AMDT \w+[,.\s]*)*(?:\.\.\.)?\s*/, ""); return (n.sc = [pr2, rest || t]); } }
   { const sp = t.match(/\b([A-Z]{3,6}\s?(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|\d) (?:\(?RNAV\)? )?(?:ARRIVAL|DEPARTURE)(?: \(RNAV\))?)/); if (sp && /\b(STAR|SID|DP)\b|ARRIVAL|DEPARTURE/.test(t)) { const rest = t.slice(t.indexOf(sp[1]) + sp[1].length).replace(/^[\s,.]*(?:\([^)]*\)[\s,.]*)?(?:\.\.\.)?\s*/, ""); return (n.sc = [ntProcStd(sp[1].replace(/^([A-Z]{3,6})(?=ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|\d)/, "$1 ")), rest || t]); } }
-  const m = NT_COND.exec(t); if (m && m.index > 0 && m.index <= 70) return (n.sc = [t.slice(0, m.index).trim(), t.slice(m.index).trim()]);
+  const m = NT_COND.exec(t); if (m && m.index > 0 && m.index <= 70) return (n.sc = [ntNiceSubj(t.slice(0, m.index).trim()), t.slice(m.index).trim()]);
   return (n.sc = [(NTK.find(z => z[0] === n.c) || ["", "NOTAM"])[1], t]); }
 const ntPl = s => ntPlain({ body: s });
+// ramp names read as names: "APRON BOEING HANGAR 3 RAMP" -> "Boeing Hangar 3 Ramp" (ntPlain keeps what is between the private-use marks as typed)
+function ntNiceSubj(sj) { const tl = /^(TXL|TAXILANE|TWY|TAXIWAY)S?\s+([A-Z]{1,2}\d{0,2}[A-Z]?(?:\s*(?:,|AND|&)\s*[A-Z]{1,2}\d{0,2}[A-Z]?)*)$/.exec(sj); if (tl) return `${/^T(?:XL|AXILANE)/.test(tl[1]) ? "TAXILANE" : "TWY"} \uE010${tl[2]}\uE011`; const m = /^APRON\s+(.+)$/.exec(sj); if (!m || /\b(?:TWY|TXL|TAXILANE|RWY)\b/.test(m[1])) return sj; const nm = m[1].toLowerCase().replace(/\b([a-z])([a-z]*)/g, (z, a, b) => (z.length <= 2 ? z.toUpperCase() : a.toUpperCase() + b)); return `${/\b(?:ramp|apron)$/i.test(nm) ? "" : "Apron "}\uE010${nm}\uE011`; }
 // Table subject/condition for taxiway and taxilane NOTAMs: "Taxiway C · C3 to C4" + "irregular surface steel plates" (the ids, where on it, then what is wrong)
 function ntTwSubj(t) { const ID = "[A-Z]{1,2}\\d{0,2}[A-Z]?", m = new RegExp(`^(?:APRON\\s+)?(TWYS?|TXLS?|TAXILANES?)\\s+(${ID}(?:\\s*(?:,|AND|&)\\s*(?:TWY\\s+)?${ID})*)(?![A-Z0-9])\\s*(.*)$`).exec(String(t).toUpperCase()); if (!m) return null;
   const ids = m[2].replace(/\bTWY\s+/g, ""); if (/\b(NA|IS|TO|OF|ON|IN|AT|BY|OR|AS|BE|ALL|NOT|THE|AND|FOR)\b/.test(ids.replace(/\s*(?:,|AND|&)\s*/g, " ").replace(/\bAND\b/, ""))) { if (!/^[A-Z]{1,2}\d{0,2}[A-Z]?(?:\s*(?:,|AND|&)\s*[A-Z]{1,2}\d{0,2}[A-Z]?)*$/.test(ids) || /^(NA|IS|TO|OF|ON|IN|AT|BY|OR|AS|BE|ALL|NOT|THE|FOR)$/.test(ids)) return null; }
   let rest = m[3], loc = ""; const b = /\b(?:BTN|BETWEEN)\s+(?:(TWY|RWY)\s+)?([A-Z0-9\/]+)\s+(?:AND|&)\s+(?:(TWY|RWY)\s+)?([A-Z0-9\/]+)\b/.exec(rest), g = /\b(NORTH|SOUTH|EAST|WEST|NE|NW|SE|SW|N|S|E|W)\s+(?:OF|FROM)\s+(GATES?)\s+([A-Z]?\d{1,3}[A-Z]?)\b/.exec(rest);
   if (b) { loc = `\uE010${b[1] === "RWY" ? "runway " : ""}${b[2]} to ${(b[3] || "") === "RWY" ? "runway " : ""}${b[4]}\uE011`; rest = rest.replace(b[0], " "); } else if (g) { loc = `${g[1]} OF GATE \uE010${g[3]}\uE011`; rest = rest.replace(g[0], " "); }
   rest = rest.replace(/\s+/g, " ").replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, ""); if (!rest) return null;
-  return [`${/^T(?:XL|AXILANE)/.test(m[1]) ? "TAXILANE" : "TWY"} ${ids}${loc ? " · " + loc : ""}`, rest]; }
+  return [`${/^T(?:XL|AXILANE)/.test(m[1]) ? "TAXILANE" : "TWY"} \uE010${ids}\uE011${loc ? " · " + loc : ""}`, rest]; }
 // Procedure NOTAMs (IAP / SID / STAR / ODP) with "..." between items: lead with what changes, group the affected approaches by type with their runways, tuck amendment numbers away.
 // Returns null unless every piece is understood, so no condition is ever dropped (the original text is shown instead).
 function ntIapStruct(n) { if (n._is !== undefined) return n._is; n._is = null;
