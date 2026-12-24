@@ -15258,12 +15258,12 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
   const mcDraw = () => { if (!mc) return; const { left, right, cnt } = mcKeys(), n = W.classList.contains("mcn"); W.querySelector(".mctp").textContent = pgDef(pg).n.toUpperCase();
     W.style.setProperty("--pc", MC_COL[pgDef(pg).c]); const cL = W.querySelector(".mck.L"), cR = W.querySelector(".mck.R"); [cL, cR].forEach(c => c.classList.toggle("mcin", !!ctx.pgIn)); ctx.pgIn = 0;
     cL.innerHTML = n ? "" : left + `<span class="mcky mcsp" aria-hidden="true"></span>`.repeat(6 - MC_PG.length); cR.innerHTML = n ? "" : `<span class="mchd" aria-hidden="true">${esc(pgDef(pg).n.toUpperCase())} LAYERS</span>` + right; W.querySelector(".mcg").innerHTML = n ? `${mcHandle(esc(pgDef(pg).n), cnt, W.classList.contains("mcsh"))}<div class="mcgl">${right}</div><div class="mcgp">${left}</div>` : ""; };
-  const mcSet = k => { if (!MC_PG.some(p => p.k === k)) return; altShut(); if (k !== pg) ctx.pgIn = 1; pg = k; skey = "mapL-route-" + k; try { localStorage.setItem("mapPg-route", k); } catch (e) {} mc3Sync(k); const want = pgOn(k);
+  const mcSet = k => { if (!MC_PG.some(p => p.k === k)) return; altShut(); if (k !== pg) ctx.pgIn = 1; pg = k; skey = "mapL-route-" + k; try { localStorage.setItem("mapPg-route", k); } catch (e) {} if (ctx.mc3) ctx.mc3(k); const want = pgOn(k);
     side.querySelectorAll("[data-ly]").forEach(x => { const y = want.includes(x.dataset.ly); if (x.checked !== y) { x.checked = y; turn(x.dataset.ly, y); } }); lyCnt(); mcDraw(); say(mcSum(k)); };
   ctx.onWind = () => { const t = side.querySelector('[data-ly="wind"] ~ span'); if (t) t.textContent = `Winds at ${flLbl(ctx.windFl || ctx.R.fl)}`; mcDraw(); bar(); if (mc) say(`Altitude now ${esc(flLbl(ctx.windFl || ctx.R.fl))}`); };
   if (mc) { MC_LIVE = { el: W, set: mcSet };
   // Airspace page in 3D (Steven 2026-12-24): the Class B shelves on your departure and arrival with your path (cb3Spec, same as the Route Alerts 3D), tilt under them too
-  mc3Sync(pg);
+  ctx.mc3 = mc3Sync; mc3Sync(pg); // block function: mcSet reaches it through ctx.mc3 (strict mode keeps it inside this block)
   function mc3Sync(k) { const mp = W.querySelector(".mmap"); if (mp && !mp.querySelector(".mc3f")) { mp.insertAdjacentHTML("beforeend", `<button type="button" class="mc3f" data-mc3d hidden aria-pressed="false">3D</button>`); const f = mp.querySelector(".mc3f"); ["pointerdown", "touchstart", "mousedown", "dblclick"].forEach(t => f.addEventListener(t, e => e.stopPropagation(), { passive: true })); }
     W.querySelectorAll("[data-mc3d]").forEach(b => b.hidden = k !== "air"); if (k !== "air") mc3Show(false); }
   async function mc3Show(on, which) { const host = W.querySelector(".mmap"); W.querySelectorAll("[data-mc3d]").forEach(b => { b.setAttribute("aria-pressed", String(!!on)); if (b.classList.contains("mc3f")) b.textContent = on ? "Map" : "3D"; }); let o = W.querySelector(".mc3o");
