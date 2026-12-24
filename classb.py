@@ -154,7 +154,7 @@ def crosscheck(B, eff):
             worst.append((far, nm, rec[F["LOWER_VAL"]], rec[F["UPPER_VAL"]]))
             lv = rec[F["LOWER_VAL"]]; lv = 0 if str(rec[F["LOWER_DESC"]]).upper() in ("SFC", "GND") or lv in ("", None) else float(lv)
             # floor at a point well inside the shapefile polygon = the lowest CIFP floor over that point
-            ring = sh.points[:sh.parts[1]] if len(sh.parts) > 1 else sh.points
+            pp = list(sh.parts) + [len(sh.points)]; rings = [sh.points[pp[i]:pp[i + 1]] for i in range(len(sh.parts))]; ring = rings[0]
             xs = [p[0] for p in ring]; ys = [p[1] for p in ring]; best = None
             def inside(x, y, r):
                 c = False
@@ -165,8 +165,8 @@ def crosscheck(B, eff):
             for gx in range(1, 16):
                 for gy in range(1, 16):
                     x = min(xs) + (max(xs) - min(xs)) * gx / 16; y = min(ys) + (max(ys) - min(ys)) * gy / 16
-                    if not inside(x, y, ring): continue
-                    e = min(dseg((y, x), (b[1], b[0]), (a[1], a[0])) for a, b in zip(ring, ring[1:] + ring[:1]))
+                    if sum(inside(x, y, r3) for r3 in rings) % 2 == 0: continue  # holes (inner areas) are other parts
+                    e = min(dseg((y, x), (b[1], b[0]), (a[1], a[0])) for r3 in rings for a, b in zip(r3, r3[1:] + r3[:1]))
                     if not best or e > best[2]: best = (x, y, e)
             if best and best[2] > .3:
                 over = [s2[2] for s2 in B if any(inside(best[0] * 1e4, best[1] * 1e4, list(zip(r2[1::2], r2[0::2]))) for r2 in s2[5])]
