@@ -153,11 +153,29 @@ def crosscheck(B, eff):
                 far = max(far, d); near_fl.add(f)
             worst.append((far, nm, rec[F["LOWER_VAL"]], rec[F["UPPER_VAL"]]))
             lv = rec[F["LOWER_VAL"]]; lv = 0 if str(rec[F["LOWER_DESC"]]).upper() in ("SFC", "GND") or lv in ("", None) else float(lv)
-            if not any(abs(f - lv) <= 1 for f in near_fl): fl.append((nm, lv, sorted(near_fl)))
+            # floor at a point well inside the shapefile polygon = the lowest CIFP floor over that point
+            ring = sh.points[:sh.parts[1]] if len(sh.parts) > 1 else sh.points
+            xs = [p[0] for p in ring]; ys = [p[1] for p in ring]; best = None
+            def inside(x, y, r):
+                c = False
+                for i in range(len(r)):
+                    (x1, y1), (x2, y2) = r[i], r[i - 1]
+                    if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1: c = not c
+                return c
+            for gx in range(1, 16):
+                for gy in range(1, 16):
+                    x = min(xs) + (max(xs) - min(xs)) * gx / 16; y = min(ys) + (max(ys) - min(ys)) * gy / 16
+                    if not inside(x, y, ring): continue
+                    e = min(dseg((y, x), (b[1], b[0]), (a[1], a[0])) for a, b in zip(ring, ring[1:] + ring[:1]))
+                    if not best or e > best[2]: best = (x, y, e)
+            if best and best[2] > .3:
+                over = [s2[2] for s2 in B if any(inside(best[0] * 1e4, best[1] * 1e4, list(zip(r2[1::2], r2[0::2]))) for r2 in s2[5])]
+                got = min(over) if over else None
+                if got is None or abs(got - lv) > 1: fl.append((nm, lv, got, round(best[1], 3), round(best[0], 3)))
         worst.sort(reverse=True)
         print(f"cross-check: shapefile {len(shapes)} Class B polygons, CIFP {len(B)} sectors; outline gap over 0.5 NM in {sum(1 for w in worst if w[0] > .5)} polygons")
         for w in worst[:12]: print("  outline gap %.2f NM  %s  floor %s ceiling %s" % w)
-        print(f"  floors that differ: {len(fl)}", fl[:12])
+        print(f"  floors that differ at a point inside the polygon: {len(fl)}", fl[:40])
         print("  shapefile names not in CIFP:", sorted(names - {x[1].upper() for x in B})[:20])
     except Exception as e:
         print("cross-check failed (output unchanged):", e)
