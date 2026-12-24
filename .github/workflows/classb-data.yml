@@ -1,0 +1,45 @@
+name: Update Class B shelves
+
+# classb.js: Class B shelves (floors, ceilings, outlines), Class C/D airports and published procedure altitudes near
+# Class B, from the FAA CIFP, for the 200 kt check (14 CFR 91.117). The CIFP changes every 28 days on a Thursday;
+# a weekly Thursday run picks a new cycle up the day it starts.
+on:
+  schedule:
+    - cron: "41 11 * * 4"   # Thursdays 11:41 UTC (4:41 AM Mountain)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: classb-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the shapefile reader (for the NASR cross-check in the log)
+        run: pip install pyshp || true
+
+      - name: Build classb.js from the FAA CIFP
+        run: python3 classb.py
+
+      - name: Commit if anything changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add classb.js
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Update Class B shelves ($(date -u +%Y-%m-%d))"
+            for i in 1 2 3 4; do git push && break; sleep $((i * 10)); git pull --rebase -X theirs origin main || { git rebase --abort; exit 1; }; done
+          fi
