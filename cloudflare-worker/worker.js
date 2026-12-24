@@ -384,7 +384,7 @@ async function pushCron(env) {
     for (const k of L.keys) { const S = await env.PUSH.get(k.name, "json"); if (!S || !S.sub) continue; let ch = false, gone = false;
       for (const t of S.trips || []) for (const s of t.slots) { const id = t.k + "|" + s.n; if (S.sent[id] || s.at > now || s.at < now - 30 * 6e4) continue;
         S.sent[id] = now; ch = true; if (gone) continue;
-        try { const st = await pushSend(env, S.sub, { title: `${t.label} · ${s.n} briefing`, body: `Ready to write with fresh data.${t.sum ? " Last briefing: " + t.sum : ""} Tap to open.`, tag: t.k, url: t.url }); if (st === 404 || st === 410) gone = true; } catch (e) {} }
+        try { const st = await pushSend(env, S.sub, { title: `${t.label} · ${s.n} briefing`, body: `Ready with fresh data.${t.sum ? " Last: " + t.sum : ""}`, tag: t.k, url: t.url }); if (st === 404 || st === 410) gone = true; } catch (e) {} }
       if (!gone && S.wl && S.wl.L && S.wl.L.length && now - (S.wlAt || 0) >= 55 * 6e4) { if (S.uid) await syncAckIn(env, S).catch(() => {}); try { const A = await wlxCheck(env, S, budget); if (A) { S.wlAt = now; ch = true; A.push(...await taCheck(S, now).catch(() => []));
           for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } } catch (e) { S.wlAt = now - 45 * 6e4; ch = true; } }
       if (!gone && (S.trips || []).some(t => t.g && t.g.t1 > now) && now - (S.swAt || 0) >= 14 * 6e4) { S.swAt = now; ch = true; try { const A = [...await swxCheck(S, now).catch(() => []), ...await czCheck(S, now).catch(() => []), ...await taCheck(S, now).catch(() => [])];
@@ -426,7 +426,7 @@ async function frCheck(S, now) { const L = (S.trips || []).filter(t => t.fr && t
     const now0 = td ? frTafAt(td.rawTAF, td.issueTime, f.t0, false) : null, now1 = ta ? frTafAt(ta.rawTAF, ta.issueTime, f.t1, true) : null; if (!now0 && !now1) continue;
     let v = f.s; const gone = [], nu = []; ["ts", "hra", "fz", "w30", "low"].forEach(k => { const p = f.p[k] || 0; if (!p) return; [["d", now0], ["a", now1]].forEach(([e, o]) => { if (!o || (k === "low" && e === "d")) return; const was = !!f.h[e][k], is = !!o[k]; if (was && !is) { v -= p; gone.push(`${FR_N[k]} at ${e === "d" ? f.d : f.i}`); } if (!was && is) { v += p; nu.push(`${FR_N[k]} at ${e === "d" ? f.d : f.i}`); } }); });
     v = Math.max(0, v); const b = band(v);
-    if (b !== st.b) { out.push({ title: `${t.label} · FRAT ${v} ${FR_BW[b]}`, body: `Signed at ${f.s}; the latest TAF makes it ${v}.${nu.length ? " New: " + nu.join(", ") + "." : ""}${gone.length ? " Gone: " + gone.join(", ") + "." : ""} Open the FRAT to look it over and sign again.`, tag: "fr-" + t.k.replace(/[^A-Za-z0-9]/g, "").slice(0, 20), url: t.url }); st.b = b; }
+    if (b !== st.b) { out.push({ title: `${t.label} · FRAT ${v} ${FR_BW[b]}`, body: `Signed at ${f.s}; the latest TAF makes it ${v}.${nu.length ? " New: " + nu.join(", ") + "." : ""}${gone.length ? " Gone: " + gone.join(", ") + "." : ""} Review and sign again.`, tag: "fr-" + t.k.replace(/[^A-Za-z0-9]/g, "").slice(0, 20), url: t.url }); st.b = b; }
     st.s = v; S.frw[t.k] = st; }
   Object.keys(S.frw).forEach(k => { if (!(S.trips || []).some(t => t.k === k && t.fr)) delete S.frw[k]; }); return out; }
 
@@ -445,7 +445,7 @@ async function czCheck(S, now) { const J = await czData(), out = [], cz = []; S.
         J.z.forEach(z => { if (!czwIn(z, p[0], p[1])) return; const lv = z.lv === "p" ? "p" : z.lv === "b" ? (ft < z.below * 100 ? "p" : "a") : "c", o = hit.get(z.k); if (!o || lv === "p") hit.set(z.k, { n: z.n, lv, ref: z.ref }); }); }
       const L = [...hit.values()], sig = L.map(x => x.n + ":" + x.lv + ":" + x.ref).sort().join("|");
       if (sig !== (st.sig || "")) { if (L.length || st.sig) cz.push({ t, L, sig }); st.sig = sig; } }
-    if (g.x && !st.e && g.t0 - now <= 2 * 36e5 + 15 * 6e4 && g.t0 - now > 60 * 6e4) { st.e = 1; out.push({ title: `${t.label} · eAPIS due ${swxZ(g.t0 - 36e5)}`, body: "International leg: file the eAPIS manifest at least 60 minutes before departure (19 CFR 122.22) and wait for CBP's OK.", tag: "eapis-" + tag, url: t.url }); }
+    if (g.x && !st.e && g.t0 - now <= 2 * 36e5 + 15 * 6e4 && g.t0 - now > 60 * 6e4) { st.e = 1; out.push({ title: `${t.label} · eAPIS due ${swxZ(g.t0 - 36e5)}`, body: "File eAPIS 60+ min before departure (19 CFR 122.22) and wait for CBP's OK.", tag: "eapis-" + tag, url: t.url }); }
     S.czw[t.k] = st; }
   // one push per city pair: an out-and-back (KFNL → MMSD and MMSD → KFNL) with the same areas is told once, as "KFNL ⇄ MMSD"; the tag is the pair,
   // so a later change replaces the earlier note instead of stacking under it
@@ -466,7 +466,7 @@ async function taCheck(S, now) { const W = S.wl || {}, on = W.s ? W.s.ta !== 0 &
   (S.trips || []).forEach(t => { if (!t.g || t.g.t1 < now) return; (t.g.cc || []).forEach(c => { if (c && c !== "US" && !(want.get(c) || {}).trip) want.set(c, { why: `your trip ${t.label}`, url: t.url, trip: 1 }); }); });
   if (!want.size) return []; const J = await taData(); if (!J || !J.c) return []; S.taw = S.taw || {}; const out = [];
   want.forEach((w, c) => { const o = J.c[c]; if (!o) return; const was = S.taw[c]; S.taw[c] = o.lv; if (!was || was === o.lv) return;
-    out.push({ title: `${o.n} · travel advisory now Level ${o.lv}`, body: `The U.S. State Department ${o.lv > was ? "raised" : "lowered"} ${o.n} from Level ${was} to Level ${o.lv}: ${TAW_W[o.lv]} (${w.why}). Read the advisory on travel.state.gov.`, tag: "ta-" + c, url: w.url }); });
+    out.push({ title: `${o.n} · travel advisory now Level ${o.lv}`, body: `State Department ${o.lv > was ? "raised" : "lowered"} ${o.n} from Level ${was} to ${o.lv}: ${TAW_W[o.lv]} (${w.why}).`, tag: "ta-" + c, url: w.url }); });
   Object.keys(S.taw).forEach(c => { if (!want.has(c)) delete S.taw[c]; }); return out; }
 
 // ===== Space weather alerts (W1, 2026-12-16) =====
@@ -513,7 +513,7 @@ async function swxCheck(S, now) { const { J, T } = await swxData(); if (!J) retu
   for (const t of S.trips || []) { if (!t.g || t.g.t1 < now) continue; const X = swxTrip(t.g, J, T, now), st = S.swx[t.k];
     if (X.parts.length && (!st || st.clr || st.sig !== X.sig)) { S.swx[t.k] = { at: now, sig: X.sig };
       out.push({ title: `${t.label} · SPACE WX`, body: `${X.head} now. ${t.label}: ${X.parts.join(", ")}, dose ≈ ${Math.round(X.dose)} µSv (estimate). Tap for the route alert.`, tag: "swx-" + t.k.replace(/[^A-Za-z0-9]/g, "").slice(0, 20), url: t.url }); }
-    else if (!X.parts.length && st && !st.clr) { S.swx[t.k] = { at: now, clr: 1 }; out.push({ title: `${t.label} · SPACE WX clear`, body: `Storm over for ${t.label}: HF and radiation back to normal on your route.`, tag: "swx-" + t.k.replace(/[^A-Za-z0-9]/g, "").slice(0, 20), url: t.url }); } }
+    else if (!X.parts.length && st && !st.clr) { S.swx[t.k] = { at: now, clr: 1 }; out.push({ title: `${t.label} · SPACE WX clear`, body: `Storm over: HF and radiation back to normal on your route.`, tag: "swx-" + t.k.replace(/[^A-Za-z0-9]/g, "").slice(0, 20), url: t.url }); } }
   Object.keys(S.swx).forEach(k => { if (!(S.trips || []).some(t => t.k === k)) delete S.swx[k]; }); return out; }
 
 // ===== Watch List alerts (2026-12-12) =====
@@ -921,7 +921,7 @@ async function dCron(env) { if (!env.DISPATCH) return; await dInit(env); const D
   // FRAT sign-offs nobody answered in 30 min also go to the admins (chief pilot)
   try { const FE = (await DB.prepare("SELECT * FROM frats WHERE st = 'pend' AND esc = 0 AND at < ? AND at > ?").bind(now - 30 * 6e4, now - 864e5).all()).results;
     for (const f of FE) { const A = (await DB.prepare("SELECT id FROM people WHERE op = ? AND roles LIKE '%admin%' AND id != ?").bind(f.op, f.by).all()).results;
-      for (const a of A) await dQueue(env, a.id, { title: `Still waiting: FRAT ${f.sc} · ${f.lbl}`, body: `${f.byname} sent it 30 minutes ago and no one has answered.`, tag: "fr-" + f.id, url: D_URL + "?dsp=fratsignoff" }).run();
+      for (const a of A) await dQueue(env, a.id, { title: `Still waiting: FRAT ${f.sc} · ${f.lbl}`, body: `${f.byname} sent it 30 min ago. No answer yet.`, tag: "fr-" + f.id, url: D_URL + "?dsp=fratsignoff" }).run();
       await DB.prepare("UPDATE frats SET esc = 1 WHERE id = ?").bind(f.id).run(); } } catch (e) {}
   const Q = (await DB.prepare("SELECT o.id, o.person, o.msg, o.at FROM outbox o ORDER BY o.id LIMIT 40").all()).results;
   for (const q of Q) { await DB.prepare("DELETE FROM outbox WHERE id = ?").bind(q.id).run(); if (q.at < now - 864e5 || !env.PUSH) continue;
