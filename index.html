@@ -5320,21 +5320,42 @@ function hzDist(c, rings) { // nm from the airport to the nearest edge, 0 if ins
 const hzDir = (c, rings) => { const P = rings.flat(); if (!P.length) return ""; const [x, y] = hzXY(c, P.reduce((s, p) => s + p[1], 0) / P.length, P.reduce((s, p) => s + p[0], 0) / P.length); return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((Math.atan2(x, y) * 180 / Math.PI) + 360) % 360 / 45) % 8]; };
 // map: shapes [{rings, col, dash, label}], points [{lat, lon, svg(x,y), label}], R nm half-height
 // light map under the TFR / SIGMET / alert / PIREP maps (map review, 2026-12-10): web map tiles placed as SVG images, zoom picked so tiles are never stretched
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+// base map choice under the TFR / SIGMET / alert / PIREP maps (Steven 2026-12-24, same idea as the Route Map's Map button)
+const HZ_BASES = { light: ["Light", CARTO_KEY ? [`https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png?key=${CARTO_KEY}`] : [ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", ESRI + "Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"]],
+  street: ["Streets", [ESRI + "World_Street_Map/MapServer/tile/{z}/{y}/{x}"]], topo: ["Terrain", [ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}"]],
+  sat: ["Satellite", [ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"]], none: ["Plain", []] };
+const hzBaseKey = () => HZ_BASES[PREF.hzBase] ? PREF.hzBase : "light";
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-hzb]"); if (!b) return; PREF.hzBase = b.dataset.hzb; prefSave(); document.querySelectorAll("svg").forEach(v => v._hzr && v._hzr()); });
 function hzBase(c, k, W, H) { try { const cl = Math.cos(c[0] * Math.PI / 180), dpr = Math.min(2, window.devicePixelRatio || 1), z = Math.max(3, Math.min(12, Math.ceil(Math.log2(k * dpr * 21600 * cl / 256)))), n = 2 ** z, ppn = 256 * n / (21600 * cl), sc = k / ppn;
     const gx = (c[1] + 180) / 360 * 256 * n, sn = Math.sin(c[0] * Math.PI / 180), gy = (.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * 256 * n, X = px => W / 2 + (px - gx) * sc, Y = py => H / 2 + (py - gy) * sc;
     const t0x = Math.floor((gx - W / 2 / sc) / 256), t1x = Math.floor((gx + W / 2 / sc) / 256), t0y = Math.max(0, Math.floor((gy - H / 2 / sc) / 256)), t1y = Math.min(n - 1, Math.floor((gy + H / 2 / sc) / 256)); if ((t1x - t0x + 1) * (t1y - t0y + 1) > 30) return "";
-    const U = CARTO_KEY ? [`https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png?key=${CARTO_KEY}`] : ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"];
-    let o = `<g opacity=".75" style="pointer-events:none">`; U.forEach(u => { for (let tx = t0x; tx <= t1x; tx++) for (let ty = t0y; ty <= t1y; ty++) { const w = ((tx % n) + n) % n;
+    const U = HZ_BASES[hzBaseKey()][1]; if (!U.length) return "";
+    let o = `<g opacity="${hzBaseKey() === "sat" ? 1 : .75}" style="pointer-events:none">`; U.forEach(u => { for (let tx = t0x; tx <= t1x; tx++) for (let ty = t0y; ty <= t1y; ty++) { const w = ((tx % n) + n) % n;
       o += `<image href="${u.replace("{z}", z).replace("{x}", w).replace("{y}", ty)}" x="${X(tx * 256).toFixed(1)}" y="${Y(ty * 256).toFixed(1)}" width="${(256 * sc + .6).toFixed(1)}" height="${(256 * sc + .6).toFixed(1)}" preserveAspectRatio="none"/>`; } }); return o + "</g>"; } catch (e) { return ""; } }
-function hzMap(c, shapes, points, R, ident) { return (svg, W, H) => {
+function hzMap(c, shapes, points, R, ident) { const fn = (svg, W, H) => {
+  svg._hzr = () => { if (svg.isConnected && svg.clientWidth) svg.parentNode && svg._hzf(svg, svg.clientWidth, svg.clientHeight); }; svg._hzf = fn;
+  const bk = hzBaseKey(), sat = bk === "sat", tx = sat ? "#fff" : "#14324f", halo = sat ? "#0b1c2c" : "#fff", hs = `stroke="${halo}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`;
+  const fig = svg.parentNode; if (fig && fig.classList.contains("xfig")) { let bar = fig.previousElementSibling; if (!bar || !bar.classList.contains("hzbb")) { bar = document.createElement("div"); bar.className = "tset hzbb"; bar.innerHTML = `<span><b>Map</b>${Object.keys(HZ_BASES).map(k => `<button type="button" data-hzb="${k}">${HZ_BASES[k][0]}</button>`).join("")}</span>`; fig.parentNode.insertBefore(bar, fig); } bar.querySelectorAll("[data-hzb]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.hzb === bk))); }
   const cx = W / 2, cy = H / 2, k = (Math.min(W, H) / 2 - 12) / R, P = (la, lo) => { const [x, y] = hzXY(c, la, lo); return [cx + x * k, cy - y * k]; }; let g = `<defs><clipPath id="hzc${ident}"><rect width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#hzc${ident})">`;
   g += hzBase(c, k, W, H);
   shapes.forEach(s => s.rings.forEach(r => g += `<polygon points="${r.map(([lo, la]) => P(la, lo).map(v => v.toFixed(1)).join(",")).join(" ")}" fill="${s.col}" fill-opacity=".13" stroke="${s.col}" stroke-width="1.5"${s.dash ? ' stroke-dasharray="5 4"' : ""}/>`));
-  hzRings2(R).filter(r => r === 25 || r === 50 || R > 60).forEach(r => g += `<circle cx="${cx}" cy="${cy}" r="${r * k}" fill="none" stroke="#9aa5b0" stroke-dasharray="3 4"/>${W > 300 ? `<text x="${cx + r * k * .72 + 4}" y="${cy + r * k * .72}" font-size="11" fill="#5b6b7a">${r} NM</text>` : ""}`);
-  if (W > 300) shapes.forEach(s => { if (!s.label || !s.rings[0]) return; const pts = s.rings[0].map(([lo, la]) => P(la, lo)), x = Math.min(Math.max(...pts.map(p => p[0])), W - 10), y = Math.max(Math.min(...pts.map(p => p[1])), 0); g += `<text x="${Math.max(6, Math.min(x, W - 6))}" y="${Math.max(14, y + 14)}" text-anchor="end" font-size="11.5" font-weight="800" fill="${s.col}">${esc(s.label)}</text>`; });
-  points.forEach(p => { const [x, y] = P(p.lat, p.lon); g += p.svg(x, y, W > 300 ? 7 : 4) + (W > 300 && p.label ? `<text x="${x + 10}" y="${y + 4}" font-size="11" font-weight="700" fill="#14324f">${esc(p.label)}</text>` : ""); });
-  g += `</g><path d="M${cx - 6} ${cy} h12 M${cx} ${cy - 6} v12" stroke="#14324f" stroke-width="2.5"/>${W > 300 ? `<text x="${cx + 9}" y="${cy + 16}" font-size="12" font-weight="800" fill="#14324f">${esc(ident)}</text><path d="M${W - 24} 30 l6 -16 l6 16 l-6 -5 z" fill="#14324f"/><text x="${W - 18}" y="44" text-anchor="middle" font-size="11" font-weight="800" fill="#14324f">N</text>` : ""}`;
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g; }; }
+  const boxes = [[cx - 8, cy - 8, cx + 8 + (W > 300 ? 12 + 7.2 * ident.length : 0), cy + (W > 300 ? 22 : 8)]];
+  hzRings2(R).filter(r => r === 25 || r === 50 || R > 60).forEach(r => { g += `<circle cx="${cx}" cy="${cy}" r="${r * k}" fill="none" stroke="${sat ? "#fff" : "#9aa5b0"}" stroke-dasharray="3 4"${sat ? ' stroke-opacity=".8"' : ""}/>`;
+    if (W > 300) { const lx = cx + r * k * .72 + 4, ly = cy + r * k * .72; g += `<text x="${lx}" y="${ly}" font-size="11" fill="${sat ? "#fff" : "#5b6b7a"}" ${hs}>${r} NM</text>`; boxes.push([lx - 2, ly - 11, lx + 36, ly + 3]); } });
+  if (W > 300) shapes.forEach(s => { if (!s.label || !s.rings[0]) return; const pts = s.rings[0].map(([lo, la]) => P(la, lo)), x = Math.min(Math.max(...pts.map(p => p[0])), W - 10), y = Math.max(Math.min(...pts.map(p => p[1])), 0); g += `<text x="${Math.max(6, Math.min(x, W - 6))}" y="${Math.max(14, y + 14)}" text-anchor="end" font-size="11.5" font-weight="800" fill="${s.col}" ${hs}>${esc(s.label)}</text>`; });
+  // report labels: each tries the spots around its mark, then farther out with a leader line, and skips any spot that would sit on another label or mark
+  const pts2 = points.map(p => { const [x, y] = P(p.lat, p.lon); return { p, x, y }; }); pts2.forEach(q => boxes.push([q.x - 8, q.y - 8, q.x + 8, q.y + 8]));
+  const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], drawn = [];
+  pts2.forEach(q => { const p = q.p; g += p.svg(q.x, q.y, W > 300 ? 7 : 4); if (W <= 300 || !p.label) return; const w = 6.1 * p.label.length + 2, h = 13; let best = null;
+    for (const d of [11, 24, 38, 54]) { for (const [ax, ay] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) { const x0 = ax > 0 ? q.x + d : ax < 0 ? q.x - d - w : q.x - w / 2, y0 = ay > 0 ? q.y + d + 4 : ay < 0 ? q.y - d - 4 - h : q.y - h / 2, bx = [x0, y0, x0 + w, y0 + h];
+        if (bx[0] < 2 || bx[2] > W - 2 || bx[1] < 2 || bx[3] > H - 2 || boxes.some(o => hit(bx, o))) continue; best = { bx, d, ax }; break; } if (best) break; }
+    if (!best) { drawn.push(0); return; } boxes.push(best.bx); const [x0, y0, x1, y1] = best.bx;
+    if (best.d > 11) g += `<path d="M${q.x.toFixed(1)} ${q.y.toFixed(1)} L${Math.max(x0, Math.min(q.x, x1)).toFixed(1)} ${Math.max(y0, Math.min(q.y, y1)).toFixed(1)}" stroke="${sat ? "#fff" : "#5b6b7a"}" stroke-width="1" fill="none"/>`;
+    g += `<text x="${x0}" y="${y1 - 3}" font-size="11" font-weight="700" fill="${tx}" ${hs}>${esc(p.label)}</text>`; drawn.push(1); });
+  const miss = drawn.filter(v => !v).length;
+  g += `</g><path d="M${cx - 6} ${cy} h12 M${cx} ${cy - 6} v12" stroke="${sat ? "#fff" : "#14324f"}" stroke-width="2.5"/>${W > 300 ? `<text x="${cx + 9}" y="${cy + 16}" font-size="12" font-weight="800" fill="${tx}" ${hs}>${esc(ident)}</text><path d="M${W - 24} 30 l6 -16 l6 16 l-6 -5 z" fill="${sat ? "#fff" : "#14324f"}"/><text x="${W - 18}" y="44" text-anchor="middle" font-size="11" font-weight="800" fill="${tx}" ${hs}>N</text>${miss ? `<text x="8" y="${H - 8}" font-size="10.5" fill="${sat ? "#fff" : "#5b6b7a"}" ${hs}>${miss} more in the table</text>` : ""}` : ""}`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g; }; return fn; }
 // ---- settings right on a tile's opened view (search radius, altitude band), saved in PREF ----
 const HZ_RAD = [25, 50, 100, 150];
 const hzR = k => { const v = +PREF[k + "R"]; return HZ_RAD.includes(v) ? v : 50; };
