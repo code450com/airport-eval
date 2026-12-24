@@ -97,6 +97,11 @@ const ROUTES = {
   },
   // /nat -> FAA's public North Atlantic track message page (plain text in HTML); the page parses it. Cached 15 minutes, shared.
   "/nat": () => ({ url: "https://notams.aim.faa.gov/nat.html", ttl: 900, accept: "text/html,text/plain", type: "text/plain; charset=utf-8" }),
+  // /terr?z=10&x=164&y=356 -> one elevation tile (Mapzen terrarium PNG on AWS), for the terrain picture under the MSA circles. S3 sends no CORS header, so the page can't read it directly. Cached a year, shared.
+  "/terr": (q) => {
+    const z = +q.get("z"), x = +q.get("x"), y = +q.get("y"); if (!Number.isInteger(z) || z < 6 || z > 11 || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) return null;
+    return { url: `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`, ttl: 31536000, accept: "image/png", type: "image/png" };
+  },
   "/spc": () => ({ url: "https://www.spc.noaa.gov/products/outlook/day1otlk_cat.nolyr.geojson", ttl: 900 }),
   // /tpp?c=2612&f=00375AD.PDF -> one FAA d-TPP chart PDF (airport diagram), so the page can draw it in place (hot spots, 2026-12-12).
   // Only aeronav d-TPP file names; a cycle's charts don't change, so the shared copy is kept a day.

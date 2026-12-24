@@ -1340,6 +1340,7 @@ tr.tnsep td { background: #f1ecf8; color: #6b4fa0; font-weight: 800; font-size: 
 .tikr { display: flex; align-items: center; gap: 6px; } .tid { width: 9px; height: 9px; border-radius: 50%; flex: none; background: #9aa7b4; } .tid.g { background: #2e9e5b; } .tid.a { background: #e0a440; } .tid.r { background: #c62828; } .tid.i { background: #3b7bd4; }
 @media print { .clinfo, #tinfo { display: none !important; } }
 
+.msatr { margin-top: 10px; } .msatb { font: inherit; font-size: 0.75rem; font-weight: 800; color: var(--navy); background: #fff; border: 1.5px solid #c3cbd3; border-radius: 16px; padding: 4px 12px; cursor: pointer; min-height: 0; height: auto; width: auto; } .msatb[aria-pressed="true"] { border-color: var(--navy); background: #eef3f8; } .msalg { display: inline-block; margin-right: 10px; } .msalg i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 4px; vertical-align: -2px; }
 .msag { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; } .msac { border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; } .msac table { width: 100%; } .msah { font-weight: 800; color: var(--navy); font-size: 0.875rem; letter-spacing: .5px; }
 
 .apc { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin-top: 8px; } .aph { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
@@ -6471,19 +6472,67 @@ function msaAnswer(lid) { const L = msaList(lid); if (!L.length) return { t: "No
   const al = L.flatMap(m => m.s.map(x => x[2])), lo = Math.min(...al), hi = Math.max(...al);
   return { t: `${lo === hi ? lo.toLocaleString() : lo.toLocaleString() + "–" + hi.toLocaleString()} ft · ${[...new Set(L.map(m => m.c))].slice(0, 3).join(", ")}`, c: hi - (A_ELEV[lid] || 0) > 9000 ? "a" : "i" }; }
 const A_ELEV = new Proxy({}, { get: (_, lid) => (D.apts[lid] && D.apts[lid].e) || 0 });
-function msaSvg(m) {
-  const R = 74, cx = 100, cy = 96, P = (a, r) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
-  let g = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="#fff" stroke="#14324f" stroke-width="2"/>`;
-  const one = m.s.length === 1 && m.s[0][0] === m.s[0][1];
+function msaSvg(m, T) {
+  const R = 74, cx = 100, cy = 96, P = (a, r) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)], N = "#14324f";
+  let g = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="#fff"/>`;
+  const one = m.s.length === 1 && m.s[0][0] === m.s[0][1], al0 = Math.min(...m.s.map(x => x[2])), al1 = Math.max(...m.s.map(x => x[2]));
+  if (T) { g += `<clipPath id="msc"><circle cx="${cx}" cy="${cy}" r="${R}"/></clipPath><image href="${T.u}" x="${cx - R}" y="${cy - R}" width="${2 * R}" height="${2 * R}" clip-path="url(#msc)"/>`;
+    if (!one) m.s.forEach(([b1, b2, al]) => { const s0 = (b1 + 180) % 360, sp = (b2 - b1 + 360) % 360 || 360, [x1, y1] = P(s0, R), [x2, y2] = P(s0 + sp, R);
+      g += `<path d="M${cx},${cy}L${x1.toFixed(1)},${y1.toFixed(1)}A${R},${R} 0 ${sp > 180 ? 1 : 0} 1 ${x2.toFixed(1)},${y2.toFixed(1)}Z" fill="${N}" fill-opacity="${(0.02 + 0.2 * (al - al0) / ((al1 - al0) || 1)).toFixed(2)}" clip-path="url(#msc)"/>`; });
+    g += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#fff" stroke-width="3.5" stroke-opacity=".85"/><circle cx="${cx}" cy="${cy}" r="${R / 2}" fill="none" stroke="#fff" stroke-width=".8" stroke-dasharray="2.5 3.5" stroke-opacity=".8"/>`; }
+  g += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${N}" stroke-width="2"/>`;
   m.s.forEach(([b1, b2, al]) => {
     if (!one) { const a = (b1 + 180) % 360, [x1, y1] = P(a, R), [x0, y0] = P(a, 9);
-      g += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#14324f" stroke-width="1.5" marker-end="url(#ma)"/>`;
-      const [lx, ly] = P(a, R + 13); g += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#14324f">${String(b1).padStart(3, "0")}°</text>`; }
-    const span = one ? 360 : ((b2 - b1 + 360) % 360 || 360), mid = (b1 + 180 + span / 2) % 360, [tx, ty] = one ? [cx, cy + 34] : P(mid, R * 0.58);
-    g += `<rect x="${(tx - 25).toFixed(1)}" y="${(ty - 11).toFixed(1)}" width="50" height="20" rx="3" fill="#fff" stroke="#14324f"/><text x="${tx.toFixed(1)}" y="${(ty + 4).toFixed(1)}" text-anchor="middle" font-size="12.5" font-weight="800" fill="#14324f">${al.toLocaleString()}</text>`; });
-  g += `<rect x="${cx - 6}" y="${cy - 6}" width="12" height="12" fill="#14324f" transform="rotate(45 ${cx} ${cy})"/>`;
-  return `<svg viewBox="0 0 200 196" width="200" height="196" role="img" aria-label="MSA ${esc(m.c)}"><defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#14324f"/></marker></defs>${g}</svg>`;
+      if (T) g += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#fff" stroke-width="3.6" stroke-opacity=".85"/>`;
+      g += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="${N}" stroke-width="1.5" marker-end="url(#ma)"/>`;
+      const [lx, ly] = P(a, R + 13); g += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="${N}">${String(b1).padStart(3, "0")}°</text>`; } });
+  if (T) T.pk.forEach(p => { const x = Math.max(19, Math.min(181, p.x)), y = Math.max(8, Math.min(176, p.y));
+    g += `<path d="M${x.toFixed(1)},${(y - 3.6).toFixed(1)}L${(x + 3).toFixed(1)},${(y + 2.4).toFixed(1)}L${(x - 3).toFixed(1)},${(y + 2.4).toFixed(1)}Z" fill="#c0392b" stroke="#fff" stroke-width=".8"/><rect x="${(x - 17).toFixed(1)}" y="${(y + 4.5).toFixed(1)}" width="34" height="11" rx="2.5" fill="#fff" fill-opacity=".94" stroke="#c0392b" stroke-width=".8"/><text x="${x.toFixed(1)}" y="${(y + 12.8).toFixed(1)}" text-anchor="middle" font-size="7.4" font-weight="800" fill="#b03a2e">${Math.round(p.ft).toLocaleString()} ft</text>`; });
+  m.s.forEach(([b1, b2, al]) => {
+    const span = one ? 360 : ((b2 - b1 + 360) % 360 || 360), mid = (b1 + 180 + span / 2) % 360, [tx, ty] = one ? [cx, cy + (T ? 22 : 34)] : P(mid, R * 0.58);
+    g += `<rect x="${(tx - 25).toFixed(1)}" y="${(ty - 11).toFixed(1)}" width="50" height="20" rx="3" fill="#fff" fill-opacity="${T ? .94 : 1}" stroke="${N}"/><text x="${tx.toFixed(1)}" y="${(ty + 4).toFixed(1)}" text-anchor="middle" font-size="12.5" font-weight="800" fill="${N}">${al.toLocaleString()}</text>`; });
+  g += `<rect x="${cx - 6}" y="${cy - 6}" width="12" height="12" fill="${N}"${T ? ' stroke="#fff" stroke-width="1.2"' : ""} transform="rotate(45 ${cx} ${cy})"/>`;
+  return `<svg viewBox="0 0 200 196" width="200" height="196" style="width:100%;max-width:300px;height:auto" role="img" aria-label="MSA ${esc(m.c)}${T ? " over terrain" : ""}"><defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${N}"/></marker></defs>${g}</svg>`;
 }
+// ---- Terrain under the MSA circle (Steven picked mockup C, 2026-12-24) ----
+// Elevation tiles (Mapzen/AWS terrarium) come through the Worker's /terr route (S3 sends no CORS header), are drawn into a magnetic-north-up
+// picture at true 25 NM scale, shaded and colored, and the highest ground in each sector is marked. Context only: not the FAA's MSA basis.
+const MSA_TT = new Map(), MSA_TR = new Map();
+const msaTile = (z, x, y) => { const k = z + "/" + x + "/" + y; if (!MSA_TT.has(k)) MSA_TT.set(k, new Promise((ok, no) => { const im = new Image(); im.crossOrigin = "anonymous";
+  im.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 256; const q = c.getContext("2d", { willReadFrequently: true }); q.drawImage(im, 0, 0); const d = q.getImageData(0, 0, 256, 256).data, e = new Float32Array(65536);
+    for (let i = 0; i < 65536; i++) e[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; ok(e); };
+  im.onerror = () => { MSA_TT.delete(k); no(new Error("tile")); }; im.src = `${HELPER_URL}/terr?z=${z}&x=${x}&y=${y}`; })); return MSA_TT.get(k); };
+function msaPos(m, lid) { const A = D.apts[lid]; if (!A) return null; if (m.c === lid || m.c === A.i) return aptLL(A);
+  const r = /^RW(\d\d[LRC]?)$/.exec(m.c); if (r) for (const w of A.r || []) for (const e of w[14] || []) if (e[0] === r[1] && e[1] != null) return [e[1], e[2]]; return null; }
+async function msaTerrain(m, lid) {
+  if (typeof HELPER_URL !== "string" || !HELPER_URL) return null; const A = D.apts[lid], c = msaPos(m, lid); if (!c) return null;
+  const V = (m.t === "T" ? 0 : odpVar(A)) * Math.PI / 180, key = [lid, m.c, m.r].join("|"); if (MSA_TR.has(key)) return MSA_TR.get(key);
+  const p = (async () => {
+    const z = Math.abs(c[0]) > 55 ? 9 : 10, n = 2 ** z, fx = (c[1] + 180) / 360 * n, fy = (1 - Math.asinh(Math.tan(c[0] * Math.PI / 180)) / Math.PI) / 2 * n, mpp = 40075016.686 / (256 * n) * Math.cos(c[0] * Math.PI / 180);
+    const Rm = m.r * 1852, span = Rm / mpp / 256 + .1, x0 = Math.floor(fx - span), x1 = Math.floor(fx + span), y0 = Math.floor(fy - span), y1 = Math.floor(fy + span), job = [];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) job.push([x, y, msaTile(z, ((x % n) + n) % n, y)]);
+    const T = await Promise.all(job.map(j => j[2])), nx = x1 - x0 + 1, mw = nx * 256, M = new Float32Array(mw * (y1 - y0 + 1) * 256);
+    job.forEach((j, i) => { const ox = (j[0] - x0) * 256, oy = (j[1] - y0) * 256; for (let r = 0; r < 256; r++) M.set(T[i].subarray(r * 256, r * 256 + 256), (oy + r) * mw + ox); });
+    const W = 720, H = W / 2, sc = Rm / H, cxp = (fx - x0) * 256, cyp = (fy - y0) * 256, cV = Math.cos(V), sV = Math.sin(V), mh = M.length / mw, E = new Float32Array(W * W), B = new Float32Array(W * W);
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const u = i - H + .5, v = H - j - .5, ea = (u * cV + v * sV) * sc, no = (v * cV - u * sV) * sc;
+      const X = Math.min(mw - 1.001, Math.max(0, cxp + ea / mpp)), Y = Math.min(mh - 1.001, Math.max(0, cyp - no / mpp)), xi = X | 0, yi = Y | 0, fxr = X - xi, fyr = Y - yi, q = yi * mw + xi;
+      E[j * W + i] = (M[q] * (1 - fxr) + M[q + 1] * fxr) * (1 - fyr) + (M[q + mw] * (1 - fxr) + M[q + mw + 1] * fxr) * fyr; B[j * W + i] = (Math.atan2(u, v) * 180 / Math.PI + 360) % 360; }
+    const cv = document.createElement("canvas"); cv.width = cv.height = W; const q = cv.getContext("2d"), im = q.createImageData(W, W), o = im.data, az = 315 * Math.PI / 180, al = 40 * Math.PI / 180;
+    const ST = [[0, 196, 222, 190], [600, 180, 214, 160], [1500, 214, 222, 152], [3000, 228, 204, 140], [4500, 206, 170, 128], [6000, 184, 146, 128], [7500, 245, 245, 245]];
+    const ramp = f => { let k = 1; while (k < ST.length - 1 && f > ST[k][0]) k++; const a = ST[k - 1], b = ST[k], t = Math.max(0, Math.min(1, (f - a[0]) / (b[0] - a[0]))); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t]; };
+    const sec = m.s.map(([b1, b2]) => b1 === b2 ? null : [(b1 + 180) % 360, (b2 - b1 + 360) % 360 || 360]), pk = m.s.map(() => ({ ft: -1e9, i: 0, j: 0 }));
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = j * W + i, u = i - H + .5, v = H - j - .5; if (u * u + v * v > H * H) continue;
+      const gx = (E[j * W + Math.min(W - 1, i + 1)] - E[j * W + Math.max(0, i - 1)]) / (2 * sc), gy = -(E[Math.min(W - 1, j + 1) * W + i] - E[Math.max(0, j - 1) * W + i]) / (2 * sc);
+      const sl = Math.atan(1.6 * Math.hypot(gx, gy)), as = Math.atan2(-gx, gy), hs = Math.max(0, Math.min(1, Math.sin(al) * Math.cos(sl) + Math.cos(al) * Math.sin(sl) * Math.cos(az - as))), f = E[k] * 3.28084;
+      let r, g, b; if (E[k] <= 1) { const w = .9 + .1 * hs; r = 160 * w; g = 196 * w; b = 222 * w; } else { const c = ramp(f), w = .55 + .6 * hs; r = c[0] * w; g = c[1] * w; b = c[2] * w; }
+      o[k * 4] = r; o[k * 4 + 1] = g; o[k * 4 + 2] = b; o[k * 4 + 3] = 255;
+      m.s.forEach((s, si) => { const sc2 = sec[si]; if (sc2 && ((B[k] - sc2[0] + 360) % 360) > sc2[1]) return; if (f > pk[si].ft) { pk[si].ft = f; pk[si].i = i; pk[si].j = j; } }); }
+    q.putImageData(im, 0, 0); const k = 74 / H;
+    return { u: cv.toDataURL("image/jpeg", .85), pk: pk.map(p => ({ ft: p.ft, x: 100 + (p.i - H) * k, y: 96 + (p.j - H) * k })) };
+  })().catch(() => { MSA_TR.delete(key); return null; }); MSA_TR.set(key, p); return p; }
+const msaTbl = (m, T) => `<table class="ckt" style="margin:4px 0 0"><thead><tr><th>Bearing to ${esc(m.c)}</th><th>Altitude</th>${T ? "<th>Highest ground</th>" : ""}</tr></thead><tbody>${m.s.map(([b1, b2, a], i) => `<tr><td>${b1 === b2 ? "All" : `${String(b1).padStart(3, "0")}° to ${String(b2).padStart(3, "0")}°`}</td><td><b>${a.toLocaleString()}</b></td>${T ? `<td style="color:#b03a2e;font-weight:700">${Math.round(T.pk[i].ft).toLocaleString()} ft</td>` : ""}</tr>`).join("")}</tbody></table>`;
+const msaCard = (m, i, T, nm) => `<div class="msac" data-mi="${i}"><div class="msah">MSA ${esc(m.c)} ${m.r} NM</div>${msaSvg(m, T)}${msaTbl(m, T)}<div class="cap">${m.p.length ? "On: " + m.p.map(p => esc(nm[p] || p)).join(", ") : "Not matched to a plate. Check the plates."}</div></div>`;
+const msaTerrOn = () => { try { return localStorage.getItem("msaTerr") !== "0"; } catch (e) { return true; } };
 function fillMsa(lid) {
   const box = () => document.getElementById("msabox");
   needS(lid).then(() => needX(lid)).then(() => {
@@ -6491,10 +6540,13 @@ function fillMsa(lid) {
     if (!L.length) { b.innerHTML = SB("n", "NO MSA IN THE FAA DATA", "The FAA's coded procedure data has no minimum safe altitude for this airport. Check the plates."); return; }
     const al = L.flatMap(m => m.s.map(x => x[2])), hi = Math.max(...al), el = Math.round(D.apts[lid].e || 0);
     b.innerHTML = `<div class="sbn i"><span class="kl">MINIMUM SAFE ALTITUDES · ${L.length} ON THIS AIRPORT'S APPROACHES</span><span class="big">${Math.min(...al).toLocaleString()}${hi !== Math.min(...al) ? "–" + hi.toLocaleString() : ""} FT MSL</span><span class="sub">Highest is ${(hi - el).toLocaleString()} ft above the field (elevation ${el.toLocaleString()} ft). Emergency use only: 1,000 ft obstacle clearance within the radius shown, not navigation-signal coverage.</span></div>`
-      + `<div class="msag">${L.map(m => `<div class="msac"><div class="msah">MSA ${esc(m.c)} ${m.r} NM</div>${msaSvg(m)}<table class="ckt" style="margin:4px 0 0"><thead><tr><th>Bearing to ${esc(m.c)}</th><th>Altitude</th></tr></thead><tbody>${m.s.map(([b1, b2, a]) => `<tr><td>${b1 === b2 ? "All" : `${String(b1).padStart(3, "0")}° to ${String(b2).padStart(3, "0")}°`}</td><td><b>${a.toLocaleString()}</b></td></tr>`).join("")}</tbody></table><div class="cap">${m.p.length ? "On: " + m.p.map(p => esc(nm[p] || p)).join(", ") : "Not matched to a plate. Check the plates."}</div></div>`).join("")}</div>`
+      + `<div class="msatr"><button type="button" class="msatb" id="msatb" aria-pressed="${msaTerrOn()}">Terrain under the circles: ${msaTerrOn() ? "On" : "Off"}</button></div><div class="msag">${L.map((m, i) => msaCard(m, i, null, nm)).join("")}</div><div class="cap" id="msaleg" hidden></div>`
       + (msaExtra(lid).length ? `<div class="cap">Also in the FAA data but not matched to a current plate: ${msaExtra(lid).map(m => `MSA ${esc(m.c)} ${m.s.map(x => x[0] === x[1] ? x[2].toLocaleString() + " all sectors" : `${String(x[0]).padStart(3, "0")}°–${String(x[1]).padStart(3, "0")}° ${x[2].toLocaleString()}`).join(", ")}`).join("; ")}.</div>` : "")
       + `<div class="cap">FAA CIFP ${esc(G5S.cifp)}. Bearings ${L.some(m => m.t === "T") ? "true for some entries" : "magnetic"}, toward the center fix. Verify on the plate.</div>`;
-  }).catch(() => { const b = box(); if (b) b.innerHTML = SB("n", "MSA DATA DIDN'T LOAD", "Open the plates from the Approaches & Alternate check."); });
+    const tb = b.querySelector("#msatb"); if (tb) tb.onclick = () => { try { localStorage.setItem("msaTerr", msaTerrOn() ? "0" : "1"); } catch (e) {} fillMsa(lid); };
+    if (msaTerrOn()) { const lg = b.querySelector("#msaleg"); let got = 0; Promise.all(L.map((m, i) => msaTerrain(m, lid).then(T => { if (!T || !box()) return; const c = b.querySelector(`.msac[data-mi="${i}"]`); if (c) { c.outerHTML = msaCard(m, i, T, nm); got++; } }))).then(() => { if (!lg || !box()) return;
+      lg.hidden = !got; lg.innerHTML = `<span class="msalg"><i style="background:#a0c4de"></i>Water</span><span class="msalg"><i style="background:#b4d6a0"></i>0–1,500 ft</span><span class="msalg"><i style="background:#e4cc8c"></i>3,000</span><span class="msalg"><i style="background:#ceaa80"></i>4,500</span><span class="msalg"><i style="background:#b8927f"></i>6,000+ ft</span><br>Ground height from satellite elevation data (about 100 m), drawn to scale with magnetic north up. The red triangle marks the highest ground in each sector. Context only: the FAA's MSA also counts obstacles and a margin beyond the circle, so it can be well above this.`; }); }
+  }).catch(() => { const b = box(); if (b) b.innerHTML = SB("n", "MSA DATA DIDN\'T LOAD", "Open the plates from the Approaches & Alternate check."); });
 }
 
 
