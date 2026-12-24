@@ -1018,6 +1018,21 @@ b.pgt { color: #a3271d; } .chip.r { background: var(--rbg); color: #6b3324; }
 .matgs { display: inline-flex; flex-wrap: wrap; gap: 5px; margin-left: 4px; vertical-align: middle; } .matg { font: inherit; font-size: 0.6875rem; font-weight: 800; letter-spacing: .02em; border: 0; border-radius: 9px; padding: 2px 8px; cursor: pointer; min-height: 0; line-height: 1.35; animation: matgIn .35s ease both; } .matg.a { background: #fdf3e1; color: #7a4a00; } .matg.r { background: #fdeceb; color: #8a1f17; } .matg.p { background: #efe7f8; color: #4b2a78; } @keyframes matgIn { from { opacity: 0; } to { opacity: 1; } } @media (prefers-reduced-motion: reduce) { .matg { animation: none; } } .matc { border-radius: 12px; padding: 8px 11px; font-size: 0.8438rem; margin: 6px 0 8px; border-left: 5px solid; } .matc.r { background: #fdeceb; border-color: #b3261e; color: #5e1510; } .matc.a { background: #fdf3e1; border-color: #c77a12; color: #5a3600; } .matc.p { background: #efe7f8; border-color: #6a3fa0; color: #3a2060; } .matc + .matc { margin-top: -2px; }
 .mab { font: inherit; font-size: 0.8125rem; font-weight: 700; border: 1.5px solid var(--navy); color: var(--navy); background: #fff; border-radius: 16px; padding: 4px 12px; margin-top: 8px; cursor: pointer; min-height: 0; } .mabox { margin-top: 8px; } .maol { margin: 4px 0 6px; padding-left: 20px; font-size: 0.8438rem; } .maol li { margin: 2px 0; } .masel { margin: 6px 0; font-size: 0.8125rem; } .masel select { font: inherit; margin-left: 4px; }
 .obtabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 4px; } .obtabs button { font: inherit; font-size: 0.8125rem; font-weight: 700; border: 1.5px solid var(--navy); color: var(--navy); background: #fff; border-radius: 16px; padding: 5px 12px; cursor: pointer; min-height: 0; } .obtabs button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+.tob { display: grid; gap: 8px; margin: 6px 0; }
+.tobc { border: 1px solid #dfe5ec; border-radius: 10px; padding: 8px 10px; background: #fff; }
+.tobc.na { border-color: #e8b4ae; background: #fdf5f4; }
+.tobal { background: #f5f7f9; }
+.tobh { font-weight: 800; font-size: .86rem; color: #14324f; letter-spacing: .02em; margin-bottom: 4px; display: flex; gap: 6px; align-items: center; }
+.tobr, .tobo > summary { display: grid; grid-template-columns: 5.6em 1fr; gap: 8px; font-size: .84rem; line-height: 1.4; padding: 3px 0; }
+.tobk { color: #5b6b7a; font-weight: 700; font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; padding-top: 2px; }
+.tobo > summary { cursor: pointer; list-style: none; grid-template-columns: 5.6em 1fr auto; align-items: start; }
+.tobo > summary > .xtab { margin-top: 1px !important; }
+.tobo > summary::-webkit-details-marker { display: none; }
+.tobt { width: 100%; border-collapse: collapse; font-size: .78rem; margin-top: 4px; }
+.tobt th { text-align: left; color: #5b6b7a; font-weight: 700; padding: 3px 6px; border-bottom: 1px solid #dfe5ec; }
+.tobt td { padding: 3px 6px; border-bottom: 1px solid #eef1f4; font-variant-numeric: tabular-nums; }
+.tobt td:nth-child(n+2), .tobt th:nth-child(n+2) { text-align: right; white-space: nowrap; }
+.tobt tr.tohi td { font-weight: 800; color: #8a4f0d; }
 .toraw { white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.7812rem; background: #f5f7f9; border-radius: 8px; padding: 8px 10px; line-height: 1.5; margin-top: 6px; }
 .mlay { display: flex; gap: 6px; flex-wrap: wrap; } .mlay button { font: inherit; font-size: 0.7812rem; font-weight: 700; border: 1.5px solid var(--navy); color: var(--navy); background: #fff; border-radius: 16px; padding: 4px 10px; cursor: pointer; min-height: 0; }
 .cfgrow { margin-top: 8px; } .cfgrow[hidden] { display: none; } .ttl .cfgtop { margin-left: auto; align-self: center; } .tptabs #cfgBtn { border-radius: 16px; padding: 4px 11px; } .cfgbtn { font: inherit; font-size: 0.8125rem; font-weight: 800; border: 1.5px solid var(--navy); color: var(--navy); background: #fff; border-radius: 18px; padding: 5px 12px; cursor: pointer; min-height: 0; } .cfgbtn .cfgn { background: var(--navy); color: #fff; border-radius: 10px; padding: 0 7px; margin-left: 4px; font-size: 0.7188rem; } .cfgr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #eef1f4; } .cfgr > span:first-child { font-weight: 700; color: var(--navy); font-size: 0.875rem; } .cfgr small { display: block; font-weight: 500; color: var(--mute); font-size: 0.7188rem; }
@@ -2614,6 +2629,58 @@ function toParse(t) {
   return { S, dp: !!S["DEPARTURE PROCEDURE"], notes: S["TAKEOFF OBSTACLE NOTES"] || "", ends: [...ids].sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b)).map(mk), mk, raw: t };
 }
 const toGrp = gr => { const m = new Map(); gr.forEach(e => m.set(e.grad, (m.get(e.grad) || []).concat(e.rw))); return [...m]; };
+// ---- condensed "By runway" reading of the FAA text (Steven, 2026-12-24: "more readable, condensed"). X.to has one
+// FAA line per item ("\n" between, since the 2026-12-24 parser fix); older builds were one long string, split at sentences.
+// Each item is filed under the runways it names; lines without a runway apply to all; "...climb direct SLI" after a
+// run of "thence..." lines belongs to every runway in that run. Obstacle lines become a small table (what, out, side, height).
+const TOSEC = /^(DIVERSE VECTOR AREA|TAKEOFF MINIMUMS|DEPARTURE PROCEDURE|TAKEOFF OBSTACLE NOTES|NOTE|VCOA)S?\b[^:]*?:?\s*(?:\(RADAR VECTORS\))?\s*$/;
+const toLines = t => { t = String(t || ""); return (t.includes("\n") ? t.split("\n") : t.split(/(?<=[.…:])\s+(?=[A-Z(]|\.\.\.)/)).map(s => s.trim()).filter(Boolean); };
+const toRws = s => { const m = /^Rwys?\s+((?:\d{1,2}(?:[LRC](?:\/[LRC])*)?(?![\d\-–])(?:\s*\(CON['’]T\))?\s*(?:,|and|&)?\s*)+)/i.exec(s); if (!m) return null;
+  const L = []; (m[1].match(/\d{1,2}(?:[LRC](?:\/[LRC])*)?/g) || []).forEach(r => { const n = r.match(/^\d+/)[0], s2 = r.slice(n.length).split("/").filter(Boolean); (s2.length ? s2 : [""]).forEach(x => L.push(rwN1(n + x))); });
+  return { rws: L, rest: s.slice(m[0].length).replace(/^[,\s]+/, "") }; };
+function toSecs(t) { const out = [], cap = s => s ? s[0].toUpperCase() + s.slice(1) : s, EL = /\s*(…|\.\.\.)$/, BL = /^(…|\.\.\.)\s*/; let sec = null, prev = null, run = [];
+  for (const ln of toLines(t)) { const h = TOSEC.exec(ln);
+    if (h) { sec = { k: h[1], items: [] }; out.push(sec); prev = null; run = []; continue; }
+    if (!sec) { sec = { k: "", items: [] }; out.push(sec); }
+    // "...climb direct SLI VORTAC, then climb on course." finishes every "thence..." line just above it
+    if (BL.test(ln) && run.length) { const tail = ln.replace(BL, ""); run.forEach(it => { it.t = it.t.replace(EL, "") + " " + tail; }); if (!EL.test(ln)) run = []; continue; }
+    const r = toRws(ln); let rws, text;
+    if (r) { rws = r.rws; text = cap(r.rest); }
+    else if (prev && (/^[a-z]/.test(ln) || sec.k === "TAKEOFF OBSTACLE NOTES")) { rws = prev.rws; text = cap(ln); }
+    else { rws = null; text = ln; }
+    const it = { rws, t: text }; sec.items.push(it); if (it.rws) prev = it;
+    run = EL.test(ln) ? run.concat(it) : []; }
+  return out; }
+const toN = s => +String(s).replace(/,/g, "");
+function toObs(s) { const q = s.replace(/[‘’′]/g, "'");
+  const m = /^(.*?)\s*(?:beginning\s+)?(\d[\d,.]*)(?:'| NM| nm)?(?:\s+to\s+(\d[\d,.]*)(?:'| NM| nm)?)?\s+(NM |nm )?from DER,?\s*(?:(\d[\d,]*)'(?:\s+to\s+\d[\d,]*')?\s+(left|right)(?: of)? centerline|(on|crossing) centerline),?\s*(?:(?:up to\s+)?(\d[\d,]*)'(?:\s+up to\s+\d[\d,]*')?\s*AGL\/)?\s*(?:up to\s+)?(\d[\d,]*)'(?:\s+up to\s+(\d[\d,]*)')?\s*MSL/i.exec(q);
+  if (!m) return null; const nm = /NM|nm/.test(q.slice(0, q.indexOf("from DER"))), d = toN(m[3] || m[2]) * (nm ? 6076 : 1);
+  return { what: (m[1] || "").replace(/\s+(beginning|up to)$/i, "").trim() || "Obstacle", d0: toN(m[2]) * (nm ? 6076 : 1), d, nm, out: (m[3] ? m[2] + "–" + m[3] : m[2]) + (nm ? " NM" : "′"), side: m[7] ? (m[7].toLowerCase() === "on" ? "On CL" : "Crossing CL") : fmt(toN(m[5])) + "′ " + (m[6][0].toUpperCase()), agl: m[8] ? toN(m[8]) : null, msl: toN(m[10] || m[9]) }; }
+function toByRwy(A, lid, T) { const S = toSecs(T.raw), all = T.ends.map(e => e.rw), lab = { "DIVERSE VECTOR AREA": "Radar", "TAKEOFF MINIMUMS": "Mins", "DEPARTURE PROCEDURE": "Departure", VCOA: "VCOA", NOTE: "Note", "": "Note" };
+  const order = ["Mins", "Departure", "VCOA", "Radar", "Note"], per = {}, allL = {}; all.forEach(r => per[r] = { obs: [], obsRaw: [], L: {} });
+  S.forEach(sec => sec.items.forEach(it => { const rs = it.rws ? it.rws.filter(r => per[r]) : null;
+    if (sec.k === "TAKEOFF OBSTACLE NOTES") { (rs || all).forEach(r => { const o = toObs(it.t); if (o) per[r].obs.push(o); else per[r].obsRaw.push(it.t); }); return; }
+    const k = lab[sec.k] || "Note"; if (!rs || (all.length > 1 && rs.length === all.length)) { (allL[k] = allL[k] || []).push(it.t); return; }
+    rs.forEach(r => (per[r].L[k] = per[r].L[k] || []).push(it.t)); }));
+  // a line every runway has goes to ALL RUNWAYS; runways left with the same lines share one card
+  if (all.length > 1) order.forEach(k => { const f = per[all[0]].L[k] || []; f.slice().forEach(l => { if (all.every(r => (per[r].L[k] || []).includes(l))) { (allL[k] = allL[k] || []).push(l); all.forEach(r => per[r].L[k] = per[r].L[k].filter(x => x !== l)); } }); });
+  const row = (k, L) => `<div class="tobr"><span class="tobk">${k}</span><span>${L.map(esc).join("<br>")}</span></div>`;
+  const fmD = (d, nm) => nm ? (d / 6076).toFixed(1) + " NM" : fmt(d) + "′";
+  const obsRow = (r, p, lbl) => { const n = p.obs.length + p.obsRaw.length; if (!n) return T.notes ? row(lbl, ["None listed"]) : "";
+    const top = p.obs.slice().sort((a, b) => b.msl - a.msl)[0], far = Math.max(0, ...p.obs.map(o => o.d));
+    const sum = top ? `${n} · highest ${top.agl != null ? fmt(top.agl) + "′ AGL, " : ""}${fmt(top.msl)}′ MSL (${esc(top.what.toLowerCase())}, ${fmD(top.d0, top.nm)} out)${far > top.d * 1.05 ? ` · last ${fmD(far, far >= 6076)} out` : ""}` : `${n} listed`;
+    const tr = p.obs.map(o => `<tr${o === top ? ' class="tohi"' : ""}><td>${esc(o.what)}</td><td>${esc(o.out.replace(/\d{4,}/g, x => fmt(+x)))}</td><td>${esc(o.side)}</td><td>${o.agl != null ? fmt(o.agl) + "′" : "—"}</td><td>${fmt(o.msl)}′</td></tr>`).join("");
+    return `<details class="tobo"><summary class="xt xti"><span class="tobk">${lbl}</span><span>${sum}</span></summary>${tr ? `<div class="tw"><table class="tobt"><thead><tr><th>Obstacle</th><th>From end</th><th>Side</th><th>AGL</th><th>MSL</th></tr></thead><tbody>${tr}</tbody></table></div>` : ""}${p.obsRaw.map(x => `<div class="meta">${esc(x)}</div>`).join("")}</details>`; };
+  const sig = r => { const e = T.ends.find(x => x.rw === r) || {}; return JSON.stringify([e.cls, odpMinsShort(e.mins || ""), order.map(k => per[r].L[k] || [])]); }, groups = [];
+  all.forEach(r => { const g = groups.find(g => g.s === sig(r)); if (g) g.rws.push(r); else groups.push({ s: sig(r), rws: [r] }); });
+  const allRows = order.filter(k => allL[k] && allL[k].length).map(k => row(k, allL[k])).join("");
+  const cards = groups.map(g => { const r0 = g.rws[0], p = per[r0], e = T.ends.find(x => x.rw === r0) || {}, std = !e.mins || e.cls === "g";
+    const na = e.cls === "r", ms = odpMinsShort(e.mins || "");
+    const rows = order.map(k => { const L = (p.L[k] || []).filter(l => !(k === "Mins" && l.replace(/\.$/, "") === ms)); return L.length ? row(k, L) : k === "Departure" && !na && !allL.Departure && T.dp ? row(k, ["None for this runway"]) : ""; }).join("");
+    const obs = g.rws.map(r => na && !per[r].obs.length && !per[r].obsRaw.length ? "" : obsRow(r, per[r], g.rws.length > 1 ? "Obst " + r : "Obstacles")).join("");
+    return `<div class="tobc${na ? " na" : ""}"><div class="tobh">RWY ${g.rws.map(esc).join(" · ")} ${chip(std ? "Std mins" : na ? "Takeoff NA" : esc(ms), na ? "r" : std ? "g" : "a")}</div>${rows}${obs}</div>`; }).join("");
+  return `<div class="tob">${allRows ? `<div class="tobc tobal"><div class="tobh">ALL RUNWAYS</div>${allRows}</div>` : ""}${cards}</div><div class="cap">Our reading of the FAA text below. Side is left (L) or right (R) of centerline, looking out.</div>`; }
+const toRawHtml = t => toLines(t).map(l => TOSEC.test(l) ? `<b>${esc(l)}</b>` : esc(l)).join("\n");
 let OBT = null;
 window.obTab = (b) => { OBT = b.dataset.obt; const c = b.closest(".card"); if (!c) return; c.querySelectorAll("[data-obt]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); c.querySelectorAll("[data-obp]").forEach(x => { x.hidden = x.dataset.obp !== OBT; }); };
 function toView(A, lid, x) {
@@ -2627,11 +2694,9 @@ function toView(A, lid, x) {
   T.ends.sort((a, b) => parseInt(a.rw) - parseInt(b.rw) || a.rw.localeCompare(b.rw));
   const gr = T.ends.filter(e => e.grad), na = T.ends.filter(e => e.cls === "r");
   const big = [T.dp ? "ODP PUBLISHED" : "", gr.length ? toGrp(gr).map(([g, L]) => `RWY${L.length > 1 ? "S" : ""} ${esc(L.join(", "))} NEED${L.length > 1 ? "" : "S"} ${fmt(g)} FT/NM`).join(" · ") : "", na.length ? `RWY${na.length > 1 ? "S" : ""} ${na.map(e => esc(e.rw)).join(", ")} TAKEOFF NA` : ""].filter(Boolean).join(" · ") || "STANDARD TAKEOFF MINIMUMS";
-  const st = SB(gr.length || na.length || T.ends.some(e => e.cls === "a") ? "a" : "g", big, "From the FAA's Takeoff Minimums and (Obstacle) Departure Procedures. The table is the tool's reading of the text below, so check the text.");
-  const rows = T.ends.map(e => `<tr><td><b>${esc(e.rw)}</b></td><td>${chip(esc(e.mins), e.cls)}${e.grad ? `<div class="meta">${fmt(e.grad)} ft/NM ≈ ${fmt(Math.round(e.grad * 120 / 60 / 10) * 10)} ft/min at 120 kt</div>` : ""}</td><td>${e.dp ? esc(e.dp) : "—"}</td></tr>`);
-  return st + odpBlock(A, lid, T) + `<details><summary class="meta" style="cursor:pointer">Table</summary><div class="tw">${tbl(["Runway", "Takeoff minimums", "Departure procedure"], rows)}</div></details>`
-    + (T.notes ? `<details><summary class="meta" style="cursor:pointer">Takeoff obstacle notes</summary><div class="toraw">${esc(T.notes)}</div></details>` : "")
-    + `<details open><summary class="meta" style="cursor:pointer">FAA text, word for word</summary><div class="toraw">${esc(T.raw)}</div></details>` + lk + rule;
+  const st = SB(gr.length || na.length || T.ends.some(e => e.cls === "a") ? "a" : "g", big, "From the FAA's Takeoff Minimums and (Obstacle) Departure Procedures.");
+  return st + odpBlock(A, lid, T) + (String(x.to).includes("\n") ? `<h3 class="sech">By runway</h3>` + toByRwy(A, lid, T) : "")
+    + `<details><summary class="meta" style="cursor:pointer">FAA text, word for word</summary><div class="toraw">${toRawHtml(T.raw)}</div></details>` + lk + rule;
 }
 // ---- ODP as graphics (Steven picked G1 cards + G2 profile + G3 track, 2026-12-10) ----
 // Cards per runway with a climb gauge (standard 200 ft/NM / required / your all-engine and one-engine gradients from
@@ -2655,7 +2720,7 @@ function odpLegs(dp) {
     else if (alt && L.length && L[L.length - 1].k === "h" && L[L.length - 1].alt == null) L[L.length - 1].alt = +alt[1].replace(/,/g, "");
     if (/on course|assigned route|as assigned|resume own navigation/i.test(c)) L.push({ k: "f", turn: turn && turn.toLowerCase() });
   }); return L; }
-const odpMinsShort = m => /^NA\b/i.test(m) ? "NA" : (/(\d{3,4}-\d[\d½¼¾\/ ]*)/.exec(m) || [])[1]?.trim() || (/^std|standard/i.test(m) ? "Std" : m ? "See text" : "Std");
+const odpMinsShort = m => /^NA\b/i.test(m) ? "NA" : (/(\d{3,4}-\d[\d½¼¾⅛⅜⅝⅞\/ ]*)/.exec(m) || [])[1]?.trim() || (/^std|standard/i.test(m) ? "Std" : m ? "See text" : "Std");
 function odpObs(notes, rw) { const t = (toChunks(notes).by[rw] || []).join(" ").replace(/[’‘]/g, "'"), out = [];
   for (const m of t.matchAll(/([A-Za-z][A-Za-z ]{0,40}?)\s*(?:beginning )?(\d[\d,]*)' from DER, \d[\d,]*' (?:right|left) of centerline, (?:up to )?\d[\d,]*' AGL\/(\d[\d,]*)' MSL/g))
     out.push({ d: +m[2].replace(/,/g, ""), a: +m[3].replace(/,/g, ""), t: m[1].replace(/^(?:Rwys? \S+ )/i, "").trim().toLowerCase() });

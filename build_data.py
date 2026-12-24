@@ -277,75 +277,54 @@ def _pdf_lines(pg, x0=None, x1=None, tol=1.8, words=None):
 FOOT = re.compile(r"^(\d{1,2} [A-Z]{3} \d{4} to \d{1,2} [A-Z]{3} \d{4}\s*)+$|^\(?\d{5}\)?(\s+\(?\d{5}\)?)*$|^[A-Z]{2}-\d+$|^TAKEOFF MINIMUMS AND \(OBSTACLE\)|^TAKEOFF MINS$|^[A-Z]\d{0,2}$")
 def _join(L): return re.sub(r"(\w)- (\w)", r"\1-\2", re.sub(r"(?<=[a-z])- (?=[a-z])", "", re.sub(r"\s+", " ", " ".join(L)))).strip()
 
-def _to_words(pg):
-    """Words of a takeoff minimums page without the vertical margin stamp (cycle number / volume, printed one
-    character per line, which pdfplumber returns as a stack of 1-2 character words at one x), plus the x where the
-    right column starts. (2026-12-10: splitting at the page middle sent the ends of long left-column lines,
-    e.g. 'on course.' or 'MSL.', into the right column, and the stamp digits landed inside sentences.)"""
-    ws = [w for w in pg.extract_words(extra_attrs=["size", "upright"], x_tolerance=1.5) if w["upright"] and w["size"] > 3.5]
-    from collections import defaultdict
-    short, long_ = defaultdict(list), defaultdict(int)
-    for w in ws:
-        k = round(w["x0"] / 2)
-        if len(w["text"].strip()) <= 2: short[k].append(w)
-        else: long_[k] += 1
-    drop = set()
-    for k, L in short.items():
-        n = len(L) + len(short.get(k - 1, [])) + len(short.get(k + 1, []))
-        if n >= 4 and not (long_.get(k, 0) + long_.get(k - 1, 0) + long_.get(k + 1, 0)):
-            drop.update(id(w) for w in L + short.get(k - 1, []) + short.get(k + 1, []))
-    ws = [w for w in ws if id(w) not in drop]
-    W = pg.width
-    rows = defaultdict(list)
-    for w in ws: rows[round(w["top"] / 2)].append(w)
-    starts = defaultdict(int)
-    for R in rows.values():
-        R.sort(key=lambda w: w["x0"])
-        for p, w in zip(R, R[1:]):
-            if w["x0"] - p["x1"] > 6 and 0.3 * W < w["x0"] < 0.75 * W: starts[round(w["x0"])] += 1
-    split = W / 2
-    if starts:
-        x, c = max(starts.items(), key=lambda kv: kv[1])
-        if c >= 3: split = x - 1.5
-    return ws, split
-
 REV = re.compile(r"^(ORIG|AMDT)(-?[A-Z0-9]{1,3})?\b")
-TOHEAD = re.compile(r"^(TAKEOFF MINIMUMS AND \(OBSTACLE\)|DIVERSE VECTOR AREA|TAKEOFF MINIMUMS:|DEPARTURE PROCEDURE:|TAKEOFF OBSTACLE NOTES:|NOTE:)")
 def parse_tomins(path):
-    """Takeoff minimums pages: two columns. Entry = 'CITY, ST', 'AIRPORT NAME (ID)', then optional section headers
-    (DIVERSE VECTOR AREA (RADAR VECTORS) / TAKEOFF MINIMUMS AND (OBSTACLE) DEPARTURE PROCEDURES), each with its own
-    ORIG/AMDT revision line, then TAKEOFF MINIMUMS: / DEPARTURE PROCEDURE: / TAKEOFF OBSTACLE NOTES:.
-    (2026-12-09: the first version wanted the ORIG/AMDT line right after the name, so the section header in between
-    made it miss nearly every airport.)"""
+    """Takeoff minimums pages (d-TPP {vol}TO.PDF). Checked on the real 2613 cycle PDFs (2026-12-24): every page is ONE
+    column, 387 pt wide: 8 pt airport lines ('CITY, ST' and 'AIRPORT NAME (ID)', in either order, '(CON'T)' on later
+    pages), 7 pt section headers + ORIG/AMDT revision lines, 6 pt subheads (DEPARTURE PROCEDURE: ...) and items, one
+    item per line, long items wrapping onto the next line. The cycle/volume stamps are single characters printed down
+    both margins (x < 14 and x > 368). Earlier versions split each page into two columns at a word gap, which cut
+    lines in half and scrambled the obstacle notes (obstacle heights apart from their obstacles, stray 'MSL.').
+    Output: one line per item, '\n' between lines."""
     import pdfplumber
     out, cur = {}, None
     with pdfplumber.open(path) as pdf:
         for pg in pdf.pages:
-            ws, mid = _to_words(pg)
-            for col in ((None, mid), (mid, None)):
-                L = _pdf_lines(pg, *col, words=ws)
-                body = [l for l in L if not FOOT.match(l["t"]) or l["t"].startswith("TAKEOFF MINIMUMS AND")]
-                for i, l in enumerate(body):
-                    t = l["t"]
-                    ahead = [z["t"] for z in body[i + 1:i + 4]]
-                    m = re.search(r"\(([A-Z0-9]{3,4})\)\s*$", t)
-                    t = re.sub(r"\s*\bCON['’]T\b\s*", " ", t).strip(); t = re.sub(r"^\(?\d{5}\)?\s+L\d{1,3}\b\s*", "", t).strip()
-                    if not t or re.fullmatch(r"PROCEDURES|L\d{1,3}|\d{5}", t): continue
-                    if re.fullmatch(r"(\d{1,2} )?[A-Z]{3} \d{4}( to( \d{1,2}( [A-Z]{3}( \d{4})?)?)?)?|to \d{1,2} [A-Z]{3} \d{4}|TAKEOFF MINS( [A-Z]{2}-\d+)?|L\d{1,3}|(TAKEOFF MINIMUMS )?AND \(OBSTACLE\)( DEPARTURE PROCEDURES)?|DEPARTURE PROCEDURES|TAKEOFF MINIMUMS", t): continue
-                    if m and not TOHEAD.match(t) and not REV.match(t) and any(REV.match(a) or TOHEAD.match(a) for a in ahead[:2]):
-                        cur = out[m.group(1)] = []; continue
-                    if re.fullmatch(r"[A-Z][A-Z .'/\-]+, ?[A-Z]{2}", t) and (l["size"] > 7.6 or any(re.search(r"\([A-Z0-9]{3,4}\)\s*$", a) for a in ahead[:2])): cur = None; continue
-                    if re.fullmatch(r"[A-Z0-9 .'/\-&]+", t) and ahead and re.fullmatch(r"[A-Z0-9 .'/\-&]*\([A-Z0-9]{3,4}\)", ahead[0]): continue
-                    if cur is None: continue
-                    if REV.match(t) and re.search(r"\d{2}[A-Z]{3}\d{2}", t): continue
-                    if t.startswith("TAKEOFF MINIMUMS AND"): continue
-                    cur.append(t)
+            H = pg.height
+            ws = [w for w in pg.extract_words(extra_attrs=["size", "upright"], x_tolerance=1.5)
+                  if w["upright"] and w["size"] > 3.5 and 14 <= w["x0"] < 368 and 30 < w["top"] < H - 40]
+            rows = []
+            for w in sorted(ws, key=lambda w: (w["top"], w["x0"])):
+                r = rows[-1] if rows and abs(rows[-1]["top"] - w["top"]) < 2.2 else None
+                if r is None: r = {"top": w["top"], "w": []}; rows.append(r)
+                r["w"].append(w)
+            prev_body = False
+            for r in rows:
+                R = sorted(r["w"], key=lambda w: w["x0"]); t = re.sub(r"\s+", " ", " ".join(w["text"] for w in R)).strip()
+                size = max(w["size"] for w in R)
+                if not t: continue
+                if size >= 7.6:   # airport lines (8 pt) and the volume title (9-10 pt)
+                    m = re.search(r"\(([A-Z0-9]{3,4})\)(?:\s*\(CON['’]T\))?\s*$", t)
+                    if size < 8.6 and m:
+                        lid = m.group(1)
+                        cur = out[lid] if "CON" in t[m.start():] and lid in out else out.setdefault(lid, [])
+                    elif size >= 8.6: cur = None
+                    prev_body = False; continue
+                if cur is None: continue
+                if re.fullmatch(r"CON['’]T|\(?\d{5}\)?|[A-Z]{2}-\d+|L\d{1,3}|TAKEOFF MINS", t): continue
+                if REV.match(t) and re.search(r"\d{1,2}[A-Z]{3}\d{2}", t): continue
+                if t.startswith("TAKEOFF MINIMUMS AND (OBSTACLE)"): prev_body = False; continue
+                head = size >= 6.6 or re.fullmatch(r"[A-Z][A-Z ()/]+:", t)
+                if head: cur.append(t); prev_body = False; continue
+                if prev_body and cur and (not re.search(r"[.:…]$", cur[-1]) or (t[:1].islower() and not re.search(r"(…|\.\.\.)$", cur[-1]))):
+                    cur[-1] = re.sub(r"(?<=[a-z])- (?=[a-z])", "", cur[-1] + " " + t)
+                else: cur.append(t)
+                prev_body = True
     res = {}
     for lid, L in out.items():
-        txt = _join(L)
-        txt = re.sub(r"\s*\((?:\d{2}[A-Z]{3}\d{2}|\d{5})\)\s*$", "", txt)
-        txt = re.sub(r"\s*\((?:FAA|USAF|USN|USA|ARMY|NAVY)\)\s*", " ", txt).strip()
-        if re.search(r"TAKEOFF MIN|DEPARTURE PROCEDURE|OBSTACLE NOTES|NOTE:|DIVERSE VECTOR", txt): res[lid] = txt[:6000]
+        txt = "\n".join(L).strip()
+        if len(txt) > 24000: txt = txt[:txt.rfind("\n", 0, 24000)] + "\n(More obstacle notes in the FAA PDF.)"
+        if re.search(r"TAKEOFF MIN|DEPARTURE PROCEDURE|OBSTACLE NOTES|NOTE:|DIVERSE VECTOR", txt): res[lid] = txt
     return res
 
 def add_tomins(apts, tppcyc, top):
@@ -359,7 +338,8 @@ def add_tomins(apts, tppcyc, top):
             with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
                 f.write(get(f"https://aeronav.faa.gov/d-tpp/{tppcyc}/{p}")); f.flush()
                 for lid, v in parse_tomins(f.name).items():
-                    if lid in apts: apts[lid]["to"] = v; n += 1
+                    k = lid if lid in apts else lid[1:] if len(lid) == 4 and lid[0] == "K" and lid[1:] in apts else None  # military entries print the ICAO id (KSLI)
+                    if k: apts[k]["to"] = v; n += 1
         except Exception as e:
             print("takeoff minimums", p, "skipped:", e)
     print("takeoff minimums entries:", n)
