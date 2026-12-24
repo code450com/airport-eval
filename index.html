@@ -13784,7 +13784,7 @@ async function dvLinesLayer(R) { let PCk = null; try { PCk = await needJsOnce("p
 // Winds (Steven 2026-12-22): arrows on the route and across the whole map, at any altitude picked in the bar under the map.
 // Route arrows use the time you pass each point; arrows off the route use the middle of the flight.
 const WIND_FLS = [50, 100, 180, 240, 300, 340, 390, 450], ALT_K = ["wind", "turb", "ice"],
-  MENU_K = ["gair", "freq", "div", "etp"], // keys whose name opens a menu (Steven 2026-12-23), same switch + menu as the altitude keys
+  MENU_K = ["radar", "gair", "freq", "div", "etp"], // keys whose name opens a menu (Steven 2026-12-23), same switch + menu as the altitude keys
   GA_TYPES = [["IFR", "IFR", "Sierra · ceilings under 1,000 ft or visibility under 3 mi"], ["MT_OBSC", "Mountain obscuration", "Sierra · mountains hidden by cloud or precipitation"], ["TURB-LO", "Turbulence low", "Tango · moderate, below FL180"], ["TURB-HI", "Turbulence high", "Tango · moderate, FL180 and up"], ["SFC_WND", "Strong surface wind", "Tango · 30 kt or more"], ["LLWS", "Low-level wind shear", "Tango"], ["ICE", "Icing", "Zulu · moderate icing"], ["FZLVL", "Freezing level", "Zulu · 0°C height lines"]],
   ARTCC_NM = { ZAB: "Albuquerque Center", ZAN: "Anchorage Center", ZAU: "Chicago Center", ZBW: "Boston Center", ZDC: "Washington Center", ZDV: "Denver Center", ZFW: "Fort Worth Center", ZHN: "Honolulu Center", ZHU: "Houston Center", ZID: "Indianapolis Center", ZJX: "Jacksonville Center", ZKC: "Kansas City Center", ZLA: "Los Angeles Center", ZLC: "Salt Lake Center", ZMA: "Miami Center", ZME: "Memphis Center", ZMP: "Minneapolis Center", ZNY: "New York Center", ZOA: "Oakland Center", ZOB: "Cleveland Center", ZSE: "Seattle Center", ZTL: "Atlanta Center", ZUA: "Guam Center" };
 let DVMK = {};
@@ -13875,7 +13875,7 @@ async function meaLayer(R) { const M = await meaData(R), G = L.layerGroup(), ref
   return G; }
 // pages of the one route map: left keys pick the job, right keys switch that page's layers (MCDU style)
 const MC_PG = [{ k: "route", c: 0, n: "Route", d: ["wpts", "ticks"], o: ["wpts", "ticks", "night", "wind"] },
-  { k: "wx", c: 1, n: "Weather", d: ["radar", "sig", "gair"], o: ["radar", "sig", "gair", "rsum", "ice"], hit: ["trop", "spc", "ash"] },
+  { k: "wx", c: 1, n: "Weather", d: ["radar", "sig", "gair"], o: ["radar", "sig", "gair", "ice", "turb"], hit: ["trop", "spc", "ash"] },
   { k: "air", c: 2, n: "Airspace", d: ["freq", "artcc", "tfr"], o: ["freq", "mea", "artcc", "tfr", "gps"], hit: ["gps", "cz"] }, // Radio & MEA folded in (Steven 2026-12-22); conflict zones and polar are under All layers
   { k: "fuel", c: 4, n: "ETP & winds", d: ["etp", "fpe", "wind"], o: ["etp", "etpt", "fpe", "wind", "ticks"] },
   { k: "div", c: 5, n: "Diverts", d: ["div", "dvr", "trm"], o: ["div", "dvr", "trm", "stk", "dvl"] }];
@@ -13959,7 +13959,8 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
   if (mc) { try { if (!localStorage.getItem("mcAirV2")) { localStorage.removeItem("mapL-route-air"); localStorage.setItem("mcAirV2", "1"); } pg = ctx.page || localStorage.getItem("mapPg-route"); } catch (e) {} if (pg === "radio") pg = "air"; if (!MC_PG.some(p => p.k === pg)) pg = "wx"; skey = "mapL-route-" + pg; on = pgOn(pg); }
   const LY = {}, errs = {}, wref = ctx.wrapRef != null ? ctx.wrapRef : llCross(ctx.R);
   const status = () => { const e = Object.entries(errs).map(([k, v]) => `${D0.find(d => d.key === k).label}: ${v}`); msg.innerHTML = (e.length ? `<b style="color:#8a4f0d">${esc(e.join(" · "))}.</b> ` : "") + "Awareness only, not for navigation. Times in Zulu. Map data: see the credits in the corner."; };
-  const turn = async (k, yes) => { const d = D0.find(x => x.key === k); if (!d || !d.make) return; delete errs[k];
+  const rsOn = () => { try { return localStorage.getItem("rsOn") !== "0"; } catch (e) { return true; } }, rsFollow = yes => { const x = ctx.R && side.querySelector('[data-ly="rsum"]'); if (x && x.checked !== (yes && rsOn())) { x.checked = yes && rsOn(); turn("rsum", x.checked); } }; // Radar key also runs the radar summary (storm tops + motion) unless switched off in its menu (Steven 2026-12-24)
+  const turn = async (k, yes) => { const d = D0.find(x => x.key === k); if (!d || !d.make) return; delete errs[k]; if (k === "radar") rsFollow(yes);
     if (!yes) { if (LY[k]) { map.removeLayer(LY[k]); if (k === "radar") loopStop(); } }
     else { if (!LY[k] || ctx.fresh && ctx.fresh.includes(k)) { if (d.st === "w" && !hasHelper()) { errs[k] = "needs your helper (Worker)"; status(); return; }
         try { const l = await d.make(ctx); if (wref != null) llWrapLyr(l, wref); if (LY[k]) map.removeLayer(LY[k]); LY[k] = l; } catch (e) { errs[k] = "didn't load"; status(); const i = side.querySelector(`[data-ly="${k}"]`); if (i) i.checked = false; return; } }
@@ -13990,6 +13991,7 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
     return LY[k].above ? `${n} data stops at ${flLbl(Math.floor(LY[k].above / 100))}, so the map shows ${band}${k === "ice" ? " (climb and descent)" : ""}.` : `${n} comes in altitude bands: showing ${band}.`; };
   const mnRow = (id, b, sub, on, col) => `<div class="dgmr${on ? " on" : ""}"><button type="button" data-mrow="${esc(id)}">${col ? `<i class="mnsw" style="background:${col}"></i>` : ""}<b>${b}</b></button>${sub ? `<span class="dgmi">${sub}</span>` : ""}</div>`;
   const mnHtml = k => { const R = ctx.R;
+    if (k === "radar") return `<div class="dgmlab">Shown with the radar</div><div class="dgmnl">${mnRow("s:tops", "Storm tops and movement", "Highest echo top on each strong storm (hundreds of ft, a minimum), an arrow for where it moves in 30 min with its speed in kt, and tops compared with your altitude. U.S. only.", rsOn())}</div><p class="mcan">${shown("radar") ? "The switch turns the radar on or off. Tap the row to add or remove the storm tops and movement." : "Radar is off. Turn it on with the switch."}</p>`;
     if (k === "gair") { const off = ctx.gaOff || (ctx.gaOff = new Set(JSON.parse(localStorage.getItem("gaOff") || "[]"))), hz = ctx.gaHz, L = LY.gair, tm = L && L.times || [];
       return `<div class="dgmlab">Type <span>(tap to show or hide)</span></div><div class="dgmnl">${GA_TYPES.map(([h, n, d]) => mnRow("t:" + h, esc(n), esc(d) + (hz && !hz.has(h) ? " · none in this forecast" : ""), !off.has(h), GAC[h])).join("")}</div>${tm.length ? `<div class="dgmlab">Valid time <span>(Zulu)</span></div><div class="dgmgg" style="--tc:#245b9e">${tm.map(t => `<button type="button" data-mrow="v:${esc(t)}" class="${t === L.pick ? "on" : ""}">${hhmm(new Date(t))}</button>`).join("")}</div>` : `<p class="mcan">${shown("gair") ? "No G-AIRMET times came back." : "G-AIRMETs are off. Turn them on with the switch."}</p>`}`; }
     if (k === "freq") { const Q = ctx.fqRows; if (!Q) return `<p class="mcan">${shown("freq") ? "Looking up the Centers…" : "Frequencies are off. Turn them on with the switch."}</p>`;
@@ -14010,6 +14012,7 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
     try { am.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {} };
   const mnEnsure = async k => { if (shown(k)) return; const x = side.querySelector(`[data-ly="${k}"]`); if (x) { x.checked = true; x.dispatchEvent(new Event("change")); } for (let i = 0; i < 25 && !shown(k); i++) await new Promise(r => setTimeout(r, 200)); };
   const mnPick = async (k, id) => { const [t, v] = [id.slice(0, 1), id.slice(2)];
+    if (k === "radar") { try { localStorage.setItem("rsOn", rsOn() ? "0" : "1"); } catch (e) {} rsFollow(shown("radar")); altFill(); return; }
     if (k === "gair") { if (t === "t") { const off = ctx.gaOff; off.has(v) ? off.delete(v) : off.add(v); try { localStorage.setItem("gaOff", JSON.stringify([...off])); } catch (e) {} } else ctx.gaT = new Date(v); await mnEnsure("gair"); if (LY.gair) { map.removeLayer(LY.gair); delete LY.gair; } await turn("gair", true); altSync(); return; }
     if (k === "freq") { const g = (ctx.fqG || [])[+v]; if (!g || !g.pts.length) return; await mnEnsure("freq"); map.fitBounds(L.latLngBounds(g.pts), { padding: [60, 60], maxZoom: 9 }); altShut(); return; }
     if (k === "div") { await mnEnsure("div"); const m = DVMK[v]; if (!m) return; map.setView(m.getLatLng(), Math.max(map.getZoom(), 8)); altShut(); setTimeout(() => m.openPopup(), 250); return; }
