@@ -844,7 +844,7 @@ body.fr1 #tp-dep { font-size: 1.125rem !important; padding: 14px !important; min
   <div id="out"></div>
 
   <div class="foot" style="margin-top:18px;font-size:0.75rem;color:var(--mute);border-top:1px solid var(--line);padding-top:10px">
-    Not a Gulfstream resource · not for navigation · <span class="ver">Version 2026-12-06z.</span>
+    Not a Gulfstream resource · not for navigation · <span class="ver">Updated 24 Dec 2026.</span>
     <details style="display:inline"><summary style="display:inline;cursor:pointer;font-weight:700;color:var(--navy)">About the data ▾</summary><div style="margin-top:6px"><span id="method">Weight limits use the GVII-G500 pilot guide's tables (from the AOM's ACN and ACR data), rounded down to 500 lb, tires at 223 psi unless Class Y. </span>Runway length and performance aren't checked. U.S. data: FAA NASR. Taxiways © OpenStreetMap contributors. Outside the U.S.: OurAirports and Open-Meteo.com (CC BY 4.0).</div></details>
   </div>
 </div>
@@ -2543,7 +2543,7 @@ function run(ev) {
   const yn = (ok, nd) => nd ? '<span class="ck nd">?</span>' : ok ? '<span class="ck y">✓</span>' : '<span class="ck n">No</span>';
   // ---- big picture ----
   let h = `<div class="card"><div class="kick">WEIGHT BEARING</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + lid : lid)}</span></div>`;
-  h += `<div class="meta">${esc(A.c)}, ${esc(A.s)} · FAA data effective ${D.cycle}</div><div class="meta"><b>${esc(M.full)}</b>: MTOW ${fmt(M.mtow)} · MLW ${fmt(M.mlw)} lb · tires ${M.psi} psi</div><div class="facts">${facts(A)}</div>`;
+  h += `<div class="meta">${esc(A.c)}, ${esc(A.s)} · FAA data effective ${dShort(D.cycle)}</div><div class="meta"><b>${esc(M.full)}</b>: MTOW ${fmt(M.mtow)} · MLW ${fmt(M.mlw)} lb · tires ${M.psi} psi</div><div class="facts">${facts(A)}</div>`;
   h += csExcerpt(A, lid);
   h += `<div class="verdict ${v[0]}">${v[1]}</div><div class="gist"><span>THE GIST</span>${fnd.gist}</div>`;
   h += `<div class="cards">${A.r.map((r, i) => rwCard(r, an[i], lid)).join("")}</div>`; setTimeout(() => { if (!A.world) ntmGet(A).then(() => ficFill()).catch(() => {}); }, 0);
@@ -2659,6 +2659,8 @@ function needX(lid) {
   return needJsOnce("checks.js", "G5X").then(v => (G5X = v));
 }
 const X = lid => (G5X && G5X.apts[lid]) || {};
+// P4 (Steven 2026-12-24): "2026-11-26" reads as "26 Nov" (year added when it isn't this year)
+const dShort = s => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(s || "")); if (!m) return s || ""; const t = `${+m[3]} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2] - 1]}`; return +m[1] === new Date().getFullYear() ? t : `${t} ${m[1]}`; };
 const chip = (t, c) => `<span class="chip ${c || "n"}">${t}</span>`;
 const nmOf = ft => { const v = ft / 6076.12; return (v < 0.1 ? v.toFixed(2) : v.toFixed(1)) + " NM"; };
 const OBTY = { PLINE: "Power line", PLINES: "Power lines", PWRLINE: "Power line", TREE: "Tree", TREES: "Trees", BLDG: "Building", BLDGS: "Buildings", TWR: "Tower", ANT: "Antenna", RR: "Railroad", RD: "Road", ROAD: "Road", HWY: "Highway", FNC: "Fence", FENCE: "Fence", POLE: "Pole", POLES: "Poles", STK: "Stack", HILL: "Hill", TERRAIN: "Terrain", SIGN: "Sign", VEH: "Vehicle", BRUSH: "Brush", GND: "Ground", LGT: "Light", LIGHT: "Light" };
@@ -6352,7 +6354,7 @@ function wbNone(A, lid) {
   const out = document.getElementById("out"); try { history.replaceState(null, "", "#" + (A.i || lid) + "-NONE"); } catch (x) {}
   const K = A.k || [], an = A.r.map(r => ({ status: "nodata", lab: strengthLine(r) === "none published" ? "No strength data" : strengthLine(r) }));
   let h = `<div class="card"><div class="kick">WEIGHT BEARING</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + lid : lid)}</span></div>`;
-  h += `<div class="meta">${esc(A.c)}, ${esc(A.s)} · FAA data effective ${D.cycle}</div><div class="facts">${facts(A)}</div>`;
+  h += `<div class="meta">${esc(A.c)}, ${esc(A.s)} · FAA data effective ${dShort(D.cycle)}</div><div class="facts">${facts(A)}</div>`;
   const WS = window.wbAc && window.wbAc(); let wsHtml = "";
   if (WS) { try { wsHtml = `<div class="meta" style="margin:6px 0"><b>${esc(WS.k ? WS.name : WS.name || "Your airplane")}</b> at ${lb(+WS.w)} · <span style="cursor:pointer;text-decoration:underline" data-wbchg>change airplane</span></div><div id="wbtR">${window.wbtResult(A, lid, WS, null)}</div>`; } catch (e) { wsHtml = ""; } }
   h += csExcerpt(A, lid) + (wsHtml || SB("n", "NO AIRCRAFT SELECTED", "Published pavement strength only. Pick an aircraft above to check it against a weight."));
@@ -6390,7 +6392,7 @@ function worldWB(q, icao) {
 
 // ---- shared frame for a check report ----
 function frame(k, A, lid, status, body, cs) {
-  return `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + lid : lid)}</span></div><div class="meta">${esc(A.c)}, ${esc(A.s)} · FAA data effective ${D.cycle}</div>${status}${body}${cs}</div>`;
+  return `<div class="card"><div class="kick">${esc(CHK[k][0].toUpperCase())}</div><div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(A.i ? A.i + " · " + lid : lid)}</span></div><div class="meta">${esc(A.c)}, ${esc(A.s)} · FAA data effective ${dShort(D.cycle)}</div>${status}${body}${cs}</div>`;
 }
 
 // ---- approach diagram: which runway ends have straight-in approaches, with the lowest Cat C minimums ----
@@ -8132,7 +8134,7 @@ function tileToast(k) { let t = document.getElementById("tltoast"); if (!t) { t 
   t._t = setTimeout(() => { t.hidden = true; }, 8000); } clBot.addEventListener("click", closeBack);
 const lidOf = q => { q = (q || "").trim().toUpperCase(); return idx[q] || (q.length === 4 && q[0] === "K" ? idx[q.slice(1)] : null) || (OLD_ID[q] ? idx[OLD_ID[q]] || null : null); };
 function setAns(k, a) { const el = document.getElementById("ans-" + k), ld = !!(a && a.t === "…" && !a.h);
-  if (el) el.innerHTML = ld ? ldLine(k) : a ? (a.h || `<span class="chip ${a.c || "n"}">${a.t}</span>`) : "";
+  if (el) el.innerHTML = ld ? ldLine(k) : a ? (a.h || ((a.c || "n") === "n" ? empLine(a.t) : `<span class="chip ${a.c}">${a.t}</span>`)) : "";
   const b = document.querySelector(`[data-check="${k}"]`), d = (b && b.querySelector(".dot"));
   if (d) d.className = "dot" + (ld ? " ld" : a && a.t !== "…" ? " " + (a.c || "n") : ""); dotWhy(k, a); ldTrack(k, ld && !!el); }
 // ---- Loading indicator (Steven picked L4, 2026-12-11): a thin orange bar at the top while any tile is still loading, and a spinner line
@@ -8140,6 +8142,8 @@ function setAns(k, a) { const el = document.getElementById("ans-" + k), ld = !!(
 // "Didn't load · Try again" (Try again reloads the airport's tiles); an answer that arrives later still replaces it. Nothing changes size.
 const LDW = { met: "METAR", taf: "TAF", ntm: "NOTAMs", pir: "PIREPs", tfr: "TFRs", wal: "alerts", nas: "FAA status", apa: "approaches", msa: "MSA", fal: "nearby airports", tal: "nearby airports", rad: "radar", trf: "traffic", fc: "forecast" };
 const ldWhat = k => { if (LDW[k]) return LDW[k]; const t = document.querySelector(`[data-check="${k}"] .ckt`); const n = t ? t.textContent.replace(/\s+/g, " ").trim() : ""; return n && n.length < 26 ? n : ""; };
+// P3 (Steven 2026-12-24): every empty or failed spot is one grey line; a "· tap for X" hint becomes a raised "X ›" pill at the right
+const empLine = t => { const m = /^(.*?)\s·\s[Tt]ap (?:for|to open) (?:the )?(.+)$/.exec(String(t || "")); const L = m && (/\./.test(m[2]) ? m[2] : m[2][0].toUpperCase() + m[2].slice(1)); return m ? `<span class="chip n emp">${m[1]}<span class="empb">${L} ›</span></span>` : `<span class="chip n emp">${t}</span>`; };
 const ldLine = k => { const w = ldWhat(k); return `<span class="ldl"><i class="ldsp" aria-hidden="true"><b></b></i>Loading${w ? " " + esc(w) : ""}…</span>`; };
 const LDS = { on: new Map(), peak: 0, t: 0, hide: 0 };
 function ldTrack(k, on) { const M = LDS.on; if (on) { if (!M.has(k)) M.set(k, Date.now()); } else if (!M.has(k)) return; else M.delete(k);
@@ -8414,8 +8418,8 @@ const PAIR = { alm: "dna", sr: "ss", fog: "spr", low: "frs", rtw: "rsn", rmap: "
 function pairHtml(a, A, lid) { const b = PAIR[a], fb = b && CHECKS[b]; if (!fb || tileOff(b) || ["rsn", "rhz", "rua", "rwd"].includes(b)) return ""; /* route pairs: the route card holds its own second box */ let hb = ""; try { hb = fb(A, lid); } catch (e) { return ""; } if (b === "ss") hb = hb.replace('id="sunbox"', 'id="sunbox2"');
   else setTimeout(() => { const f = (WXL.find(w => w[0] === b) || [])[1]; if (f) try { Promise.resolve(f(A)).catch(() => {}); } catch (e) {} }, 0);
   return `<div class="pair2">${hb}</div>`; }
-const AGRP = [{ id: "ag1", cov: "met", n: "METAR & ATIS", s: "METAR, ATIS, radar", k: [["met", "METAR & ATIS"], ["rad", "Radar"]] },
-  { id: "ag2", cov: "taf", n: "TAF", s: "TAF, 48 h pressure & density altitude", k: [["taf", "TAF"], ["alm", "Pressure & DA"]] },
+const AGRP = [{ id: "ag1", cov: "met", n: "METAR & ATIS", s: "METAR, ATIS, radar", k: [["met", "Report"], ["rad", "Radar"]] },
+  { id: "ag2", cov: "taf", n: "TAF", s: "TAF, 48 h pressure & density altitude", k: [["taf", "Forecast"], ["alm", "Pressure & DA"]] },
   { id: "ag3", cov: "ntm", n: "NOTAMs & Delays", s: "NOTAMs, TFRs, FAA ground stops and delays", k: [["ntm", "NOTAMs"], ["tfr", "TFRs"], ["nas", "FAA status"]] },
   { id: "ag5", n: "Runway", s: "Condition, weight bearing, grooving", k: [["rcc", "Condition"], ["wb", "Weight bearing"], ["grv", "Grooved"]] },
   { id: "ag4", cov: "dgm", n: "Diagram & Taxi", s: "Diagram with taxi route, gates and pattern, intersections, hot spots, taxiways, traffic", k: [["dgm", "Diagram"], ["ixd", "Intersections"], ["hsp", "Hot spots"], ["txc", "Taxiway closures"], ["trf", "Traffic"]] },
@@ -8554,7 +8558,7 @@ document.getElementById("apt").addEventListener("input", () => { clearTimeout(an
 document.getElementById("favrow").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.fav) { window.favToggle && window.favToggle(b.dataset.fav); return; } if (b.dataset.go) { const i = document.getElementById("apt"); i.value = b.dataset.go; i.dispatchEvent(new Event("input", { bubbles: true })); } });
 document.getElementById("f").addEventListener("submit", e => { e.preventDefault(); clearTimeout(ansT); updateAnswers(); document.getElementById("apt").blur(); });
 
-document.getElementById("cyc").textContent = `FAA data ${D.cycle}${D.next ? " · next " + D.next : ""} · ${fmt(Object.keys(D.apts).length)} U.S. airports`;
+document.getElementById("cyc").textContent = `FAA data ${dShort(D.cycle)}${D.next ? " · next " + dShort(D.next) : ""} · ${fmt(Object.keys(D.apts).length)} U.S. airports`;
 function applyModel(k, keepWeights) {
   NOAC = k === "none";
   if (NOAC) { setModel("G500"); document.getElementById("brand").textContent = "AIRPORT EVAL"; document.getElementById("method").textContent = "No aircraft selected, so weight limits aren't worked out. ";
@@ -17995,7 +17999,7 @@ function rlClose() { const el = document.getElementById("tp-rl"), p = el && el.q
   const BD_JET = "data:image/png;base64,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";
   // average wind component on the mini map (Steven 2026-12-15, picked M3): strip along the bottom, MAP › stays at its right
   const bdWind = m => { const w = m && m.querySelector(".tqwd"); if (!w) return; let R = null; try { R = window.rtNow ? window.rtNow() : null; } catch (x) {} const W = R && R.W, a = W ? Math.round(W.avg) : null;
-    const t = a == null ? (R && R.Wf ? "Avg wind didn't load ↻" : "Avg wind loading…") : a ? `Avg ${Math.abs(a)} kt ${a < 0 ? "head" : "tail"} wind` : "Avg wind calm", nm = a == null || (m.parentElement && m.parentElement.classList.contains("tqstub")) ? null : window.namOf && window.namOf(R), ipd = !!(m.parentElement && m.parentElement.classList.contains("tqstub")), tt = (ipd && a ? t.replace(/^Avg /, "") : t) + (nm ? ` · ${fmt(nm)} NAM` : ""); if (w._t !== tt) { w._t = tt; w.innerHTML = `<span class="tqwt">${esc(tt)}</span>${a != null ? `<button type="button" class="nami wnd" aria-label="Average wind details" aria-pressed="false">i</button>` : ""}`; } w.classList.toggle("hw", a != null && a < 0); w.classList.toggle("rf", !!(R && R.Wf && a == null)); w.setAttribute("role", R && R.Wf && a == null ? "button" : "presentation"); w.classList.toggle("tw", a != null && a > 0);
+    const ipd0 = !!(m.parentElement && m.parentElement.classList.contains("tqstub")), t = a == null ? (R && R.Wf ? (ipd0 ? "Retry wind ↻" : "Avg wind didn't load ↻") : (ipd0 ? "Wind loading…" : "Avg wind loading…")) : a ? `Avg ${Math.abs(a)} kt ${a < 0 ? "head" : "tail"} wind` : "Avg wind calm", nm = a == null || (m.parentElement && m.parentElement.classList.contains("tqstub")) ? null : window.namOf && window.namOf(R), ipd = !!(m.parentElement && m.parentElement.classList.contains("tqstub")), tt = (ipd && a ? t.replace(/^Avg /, "") : t) + (nm ? ` · ${fmt(nm)} NAM` : ""); if (w._t !== tt) { w._t = tt; w.innerHTML = `<span class="tqwt">${esc(tt)}</span>${a != null ? `<button type="button" class="nami wnd" aria-label="Average wind details" aria-pressed="false">i</button>` : ""}`; } w.classList.toggle("hw", a != null && a < 0); w.classList.toggle("rf", !!(R && R.Wf && a == null)); w.setAttribute("role", R && R.Wf && a == null ? "button" : "presentation"); w.classList.toggle("tw", a != null && a > 0);
     w.title = W ? `Average wind component at ${flLbl(R.fl)} along the route (forecast)` : R && R.Wf ? `Winds aloft didn't load${R.Wf !== 1 ? " (Open-Meteo " + R.Wf + ")" : ""}. Tap to try again.` : "Winds aloft not in yet"; };
   window.bdWind = () => document.querySelectorAll("#tp-stub .tqmap").forEach(bdWind);
   // tap "didn't load ↻" to try the winds again in place (Steven 2026-12-15 "refresh wind")
@@ -25323,5 +25327,33 @@ window.addEventListener("click", e => { if (!matchMedia("(max-width:600px)").mat
 <style id="mmcss">/* Centers & FIRs map in MEA & Center (2026-12-22) */
 .mmfl{font-size:12px;font-weight:800;fill:#3b4b5b;letter-spacing:.05em;paint-order:stroke;stroke:#f6f4ee;stroke-width:3}.mmfs{font-size:9.5px;fill:#6b7a88;paint-order:stroke;stroke:#f6f4ee;stroke-width:3}
 </style>
+<style id="pro1224">
+/* Professional polish (Steven picked P3, P4, P7 on 2026-12-24) */
+/* P3 one section heading style: navy, sentence case, a small square in the section color */
+html body #checks .ckcath{color:var(--navy,#14324f)!important;text-transform:none!important;letter-spacing:0!important;font-size:1.05rem!important;font-weight:800;display:flex;align-items:center;gap:8px}
+html body #checks .ckcath::before{content:"";flex:0 0 10px;width:10px;height:10px;border-radius:3px;background:var(--sc,#14324f)}
+/* P3 one empty-state look in tile covers: a plain grey line, not a bold pill */
+html body #checks .ckb :is(.cka,.rgfb) .chip.n{background:none!important;padding:0!important;border:0!important;font-weight:500!important;color:#5d6b7a!important;font-size:.9rem;line-height:1.35;white-space:normal}
+html body #checks .ckb :is(.cka,.rgfb) .chip.n.emp{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;width:100%}
+html body #checks .ckb .chip.n .empb{flex:0 0 auto;font-size:.78rem;font-weight:700;color:var(--navy,#14324f);border:1px solid #d9dde2;background:linear-gradient(#fff,#f3f4f6);box-shadow:0 1px 1px rgba(16,24,40,.06),0 2px 6px rgba(16,24,40,.08);border-radius:10px;padding:4px 10px;white-space:nowrap}
+/* P7 word tags only, no status dots */
+html body #checks .ckb.rgb>.ckt>.dot{display:none!important}
+html body #checks .ckb:not(.rgb)>.ckt>.dot:is(.i,.ld,:not([class*=" "])){display:none}
+html body #checks .ckb:not(.rgb)>.ckt:has(>.dot.g,>.dot.a,>.dot.r,>.dot.n)>.dot{display:none}
+html body #checks .ckb:not(.rgb):not(.pinned)>.ckt::after{font-size:.625rem;font-weight:800;letter-spacing:.02em;border-radius:6px;padding:1px 5px;white-space:nowrap}
+html body #checks .ckb:not(.rgb):not(.pinned)>.ckt:has(>.dot.g)::after{content:"OK";background:#e3f4ea;color:#1f7a45}
+html body #checks .ckb:not(.rgb):not(.pinned)>.ckt:has(>.dot.a)::after{content:"Check";background:#fdecd9;color:#a45a12}
+html body #checks .ckb:not(.rgb):not(.pinned)>.ckt:has(>.dot.r)::after{content:"Alert";background:#fde3e1;color:#a61b1b}
+html body #checks .ckb:not(.rgb):not(.pinned)>.ckt:has(>.dot.n)::after{content:"No data";background:#eceff3;color:#6b7785}
+:is(.rgch,.rgtabs) [data-rgt]>.dot:is(.i,.ld,:not([class*=" "])){display:none}
+.rgfill .rgfl>.dot{display:none}
+.rgfill .rgfl:has(>.dot.g,>.dot.a,>.dot.r,>.dot.n)::after{font-size:.6rem;font-weight:800;letter-spacing:.02em;text-transform:none;border-radius:6px;padding:1px 5px}
+.rgfill .rgfl:has(>.dot.g)::after{content:"OK";background:#e3f4ea;color:#1f7a45}
+.rgfill .rgfl:has(>.dot.a)::after{content:"Check";background:#fdecd9;color:#a45a12}
+.rgfill .rgfl:has(>.dot.r)::after{content:"Alert";background:#fde3e1;color:#a61b1b}
+.rgfill .rgfl:has(>.dot.n)::after{content:"No data";background:#eceff3;color:#6b7785}
+</style>
+<script>/* P4 footer shows when this copy was last updated */
+(function(){try{var d=new Date(document.lastModified),e=document.querySelector(".ver");if(e&&!isNaN(d)&&Math.abs(Date.now()-d)<3e10)e.textContent="Updated "+d.getDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]+" "+d.getFullYear()+".";}catch(x){}})();</script>
 </body>
 </html>
