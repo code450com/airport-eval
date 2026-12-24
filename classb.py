@@ -131,14 +131,33 @@ def crosscheck(B, eff):
         flds = [f[0] for f in r.fields[1:]]; print("shapefile fields:", flds)
         ci = next((i for i, f in enumerate(flds) if f.upper() == "CLASS"), None)
         if ci is None: print("cross-check: no CLASS field"); return
+        F = {f: i for i, f in enumerate(flds)}
         shapes = [(rec, sh) for rec, sh in zip(r.records(), r.shapes()) if str(rec[ci]).strip() == "B"]
-        pts = [p for s in B for ring in s[5] for p in zip(ring[0::2], ring[1::2])]
-        far = 0; n = 0
+        # CIFP edges as (lat, lon) segments, per area name
+        segs = {}
+        for s in B:
+            for ring in s[5]:
+                P = list(zip(ring[0::2], ring[1::2])); P = [(a / 1e4, o / 1e4) for a, o in P]
+                segs.setdefault(s[1].upper(), []).extend(zip(P, P[1:] + P[:1]))
+        allsegs = [g for v in segs.values() for g in v]
+        def dseg(p, a, b):
+            k = math.cos(math.radians(p[0])); ax, ay = (a[1] - p[1]) * 60 * k, (a[0] - p[0]) * 60; bx, by = (b[1] - p[1]) * 60 * k, (b[0] - p[0]) * 60
+            dx, dy = bx - ax, by - ay; t = max(0, min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy or 1))); return math.hypot(ax + t * dx, ay + t * dy)
+        worst = []; fl = []; names = set()
         for rec, sh in shapes:
-            for lo, la in sh.points[::25]:
-                n += 1; best = min(math.hypot((la - a / 1e4) * 60, (lo - o / 1e4) * 60 * math.cos(math.radians(la))) for a, o in pts[::3])
-                far = max(far, best)
-        print(f"cross-check: shapefile has {len(shapes)} Class B polygons, CIFP {len(B)} sectors; farthest sampled shapefile vertex from a CIFP vertex {far:.1f} NM ({n} samples)")
+            nm = str(rec[F["NAME"]]).strip().upper(); names.add(nm)
+            cand = segs.get(nm) or allsegs
+            far = 0
+            for lo, la in sh.points[::10]:
+                far = max(far, min(dseg((la, lo), a, b) for a, b in cand if abs(a[0] - la) < 1))
+            worst.append((far, nm, rec[F["LOWER_VAL"]], rec[F["UPPER_VAL"]]))
+            mine = [x for x in B if x[1].upper() == nm]
+            if mine and not any(abs((x[2] or 0) - float(rec[F["LOWER_VAL"]] or 0)) <= 1 for x in mine): fl.append((nm, rec[F["LOWER_VAL"]], sorted({x[2] for x in mine})))
+        worst.sort(reverse=True)
+        print(f"cross-check: shapefile {len(shapes)} Class B polygons, CIFP {len(B)} sectors; outline gap over 0.5 NM in {sum(1 for w in worst if w[0] > .5)} polygons")
+        for w in worst[:12]: print("  outline gap %.2f NM  %s  floor %s ceiling %s" % w)
+        print(f"  floors that differ: {len(fl)}", fl[:12])
+        print("  shapefile names not in CIFP:", sorted(names - {x[1].upper() for x in B})[:20])
     except Exception as e:
         print("cross-check failed (output unchanged):", e)
 
