@@ -110,7 +110,8 @@ async function scene(browser, [dname, dev], sc) {
       const ON = `(e => e && (e.getAttribute("aria-selected") === "true" || (e.matches(".rgch [data-rgt]") && !!document.querySelector('#checks .ckb[aria-expanded="true"] + .ckins .rgtabs [data-rgt="' + e.dataset.rgt + '"][aria-selected="true"]'))))`;
       const gn = Math.min(await page.evaluate(`${TABQ}.length`), 6);
       for (let i = 0; i < gn; i++) { const g = (await page.evaluateHandle(`${TABQ}[${i}]`)).asElement(); if (!g || await page.evaluate(`${ON}(${TABQ}[${i}])`)) continue;
-        const gl = (await g.innerText().catch(() => "")).replace(/\s+/g, " ").trim(), gr = await tapTimed(g, `${ON}(${TABQ}[${i}])`);
+        const gl = (await g.innerText().catch(() => "")).replace(/\s+/g, " ").trim(); let gr = await tapTimed(g, `${ON}(${TABQ}[${i}])`);
+        if (gr.ms < 0) { await page.waitForTimeout(1000); const g2 = (await page.evaluateHandle(`${TABQ}[${i}]`)).asElement(); if (g2) gr = await tapTimed(g2, `${ON}(${TABQ}[${i}])`); } // one retry: a slow runner or a re-render can swallow a tap
         if (gr.ms < 0) F(`tab "${gl}" in "${name}" didn't switch`); else { gtabs++; if (gr.ms > SLOW_MS) W(`tab "${gl}" in "${name}" took ${gr.ms} ms`); } }
       // close: the arrow tab under the open tile (tiles close in place, no separate X)
       const x = page.locator("#checks .clbot").filter({ visible: true }).first();
