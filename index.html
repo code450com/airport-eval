@@ -12453,23 +12453,23 @@ Object.assign(window, { tmiGet, tmiRoute, tmiRow, tmiDetail, tmiCard, tmiMarkWl,
 // Mountainous = highest MSA sector at least 5,000 ft above the field (an approximation of 14 CFR 95.11, stated in the panel).
 const FRT_I = [ // key, group, title, points, kind (a auto, q question, qa auto when known else question), extra?, default on in "FAA + extras"
   ["c200", "crew", "Captain under 200 h in type", 5, "q"], ["f200", "crew", "First officer under 200 h in type", 5, "q"], ["sp", "crew", "Single pilot", 5, "q"],
-  ["c90", "crew", "Captain under 100 h in the last 90 days", 3, "q"], ["f90", "crew", "First officer under 100 h in the last 90 days", 3, "q"],
+  ["c90", "crew", "Captain under 40 h in the last 90 days", 3, "q"], ["f90", "crew", "First officer under 40 h in the last 90 days", 3, "q"],
   ["duty", "crew", "Duty day over 12 h", 4, "qa"], ["ft", "crew", "Flight time over 8 h in the duty day", 4, "qa"], ["rest", "crew", "Crew rest under 10 h before the duty day", 5, "q"],
   ["nvg", "env", "No vertical guidance on the best approach", 3, "a"], ["circ", "env", "Circling approach", 4, "a"], ["noap", "env", "No published approaches", 4, "a"],
   ["mtn", "env", "Mountainous airport", 5, "a"], ["twr", "env", "Control tower closed at ETD or ETA", 3, "a"], ["unc", "env", "Uncontrolled airport", 5, "a"],
   ["noalt", "env", "No alternate selected", 4, "a"], ["elev", "env", "Airport elevation over 5,000 ft", 3, "a"], ["wet", "env", "Wet runway", 3, "a"],
   ["cont", "env", "Contaminated runway", 3, "a"], ["wint", "env", "Winter operation", 3, "a"], ["twi", "env", "Twilight operation", 2, "a"], ["night", "env", "Night operation", 5, "a"],
-  ["stop", "env", "Landing distance over 80% of the runway", 5, "q"], ["repo", "env", "Repositioning flight (no passengers or cargo)", 5, "qa"], ["pop", "env", "Pop-up trip (under 4 h notice)", 3, "q"],
+  ["stop", "env", "Stopping distance over 60% of the runway", 5, "q"], ["repo", "env", "Repositioning flight (no passengers or cargo)", 5, "qa"], ["pop", "env", "Pop-up trip (under 4 h notice)", 3, "q"],
   ["intl", "env", "International operation", 2, "a"], ["nowx", "env", "No weather reporting at the destination", 5, "a"], ["ts", "env", "Thunderstorms at departure or destination", 4, "a"],
   ["turb", "env", "Severe turbulence", 5, "a"], ["low", "env", "Ceiling under 500 ft or visibility under 2 SM at the destination", 3, "a"], ["hra", "env", "Heavy rain at departure or destination", 5, "a"],
   ["fz", "env", "Frozen precipitation at departure or destination", 3, "a"], ["ice", "env", "Icing, moderate to severe", 5, "a"], ["w30", "env", "Surface wind over 30 kt", 4, "a"],
   ["xw", "env", "Crosswind over 15 kt", 4, "a"], ["ba", "env", "Braking action less than good", 5, "a"],
   ["ferry", "eq", "Special flight permit (ferry)", 3, "q"], ["mel", "eq", "MEL or CDL items that affect this flight", 2, "q"], ["afm", "eq", "Special limits from AFM equipment", 2, "q"],
-  ["ims", "ext", "Anyone tired, ill, or on medication (IMSAFE)", 5, "q", 1, 1], ["first", "ext", "First time at the destination in 12 months for both pilots", 3, "q", 1, 1],
+  ["ims", "ext", "Anyone tired, ill, or on medication (IMSAFE)", 5, "q", 1, 0], ["first", "ext", "First time at the destination in 12 months for both pilots", 3, "q", 1, 0],
   ["gps", "ext", "GPS jamming or spoofing on the route", 3, "a", 1, 0], ["cz", "ext", "Conflict zone on the route", 5, "a", 1, 0]];
 const FRT_G = { crew: "Pilot qualifications and experience", env: "Operating environment", eq: "Equipment", ext: "Airport Eval extras (not in the FAA sample)", cus: "Your own items" };
-const FRT_Q = { c200: "Captain under 200 hours in type?", f200: "First officer under 200 hours in type?", sp: "Single pilot?", c90: "Captain under 100 hours in the last 90 days?", f90: "First officer under 100 hours in the last 90 days?",
-  duty: "Will the duty day go over 12 hours?", ft: "Flight time over 8 hours today, all legs?", rest: "Crew rest under 10 hours before this duty day?", stop: "Landing distance over 80% of the runway available?",
+const FRT_Q = { c200: "Captain under 200 hours in type?", f200: "First officer under 200 hours in type?", sp: "Single pilot?", c90: "Captain under 40 hours in the last 90 days?", f90: "First officer under 40 hours in the last 90 days?",
+  duty: "Will the duty day go over 12 hours?", ft: "Flight time over 8 hours today, all legs?", rest: "Crew rest under 10 hours before this duty day?", stop: "Stopping distance over 60% of the runway available?",
   repo: "Repositioning, with no passengers or cargo?", pop: "Pop-up trip, under 4 hours' notice?", ferry: "Flying on a special flight permit (ferry)?", mel: "MEL or CDL items that affect this flight?",
   afm: "Special AFM equipment limits on this flight?", ims: "Anyone tired, ill, or on medication? (IMSAFE)", first: "First time at the destination in 12 months for both pilots?" };
 const FRT_MEM = ["c200", "f200", "sp", "c90", "f90"]; // carried over from the last FRAT (shown as answered, change any)
@@ -12480,7 +12480,7 @@ const frtPut = ntLSs;
 const frtDef = k => FRT_I.find(x => x[0] === k);
 function frtPreset(id) { const T = { n: id === "faa" ? "FAA sample (InFO 07015)" : id === "blank" ? "Blank" : "FAA sample + Airport Eval extras", pre: id, at: Date.now(), p: {}, off: {}, g: 43, a: 53, cus: [] };
   FRT_I.forEach(x => { if (id === "blank" || (x[5] && (id === "faa" || !x[6]))) T.off[x[0]] = 1; }); return T; }
-const frtB0 = T => { if (T && T.g === 20 && T.a === 25) { T.g = 43; T.a = 53; } return T; };
+const frtB0 = T => { if (T && T.g === 20 && T.a === 25) { T.g = 43; T.a = 53; T.off = Object.assign({}, T.off, { ims: 1, first: 1 }); } return T; }; /* Steven 2026-12-24: match his company FRAT (40 h / 60%, no extras on) */
 function frtTpl() { const c = typeof DSP !== "undefined" && DSP.k && DSP.S && DSP.S.op && DSP.S.op.frt; if (c && c.g != null) return frtB0(Object.assign({ p: {}, off: {}, cus: [] }, c, { co: DSP.S.op.name }));
   const L = frtLs("fratT", null); return L && L.g != null ? frtB0(Object.assign({ p: {}, off: {}, cus: [] }, L)) : frtPreset("fx"); }
 const frtPts = (T, k) => { const c = (T.cus || []).find(x => x.k === k); if (c) return +c.p || 0; const v = T.p[k]; return v != null && isFinite(+v) ? +v : (frtDef(k) || [])[3] || 0; };
