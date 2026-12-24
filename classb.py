@@ -138,7 +138,7 @@ def crosscheck(B, eff):
         for s in B:
             for ring in s[5]:
                 P = list(zip(ring[0::2], ring[1::2])); P = [(a / 1e4, o / 1e4) for a, o in P]
-                segs.setdefault(s[1].upper(), []).extend(zip(P, P[1:] + P[:1]))
+                segs.setdefault(s[1].upper(), []).extend((a, b, s[2]) for a, b in zip(P, P[1:] + P[:1]))
         allsegs = [g for v in segs.values() for g in v]
         def dseg(p, a, b):
             k = math.cos(math.radians(p[0])); ax, ay = (a[1] - p[1]) * 60 * k, (a[0] - p[0]) * 60; bx, by = (b[1] - p[1]) * 60 * k, (b[0] - p[0]) * 60
@@ -147,12 +147,13 @@ def crosscheck(B, eff):
         for rec, sh in shapes:
             nm = str(rec[F["NAME"]]).strip().upper(); names.add(nm)
             cand = segs.get(nm) or allsegs
-            far = 0
+            far = 0; near_fl = set()
             for lo, la in sh.points[::10]:
-                far = max(far, min(dseg((la, lo), a, b) for a, b in cand if abs(a[0] - la) < 1))
+                d, f = min((dseg((la, lo), a, b), f) for a, b, f in cand if abs(a[0] - la) < 1)
+                far = max(far, d); near_fl.add(f)
             worst.append((far, nm, rec[F["LOWER_VAL"]], rec[F["UPPER_VAL"]]))
-            mine = [x for x in B if x[1].upper() == nm]
-            if mine and not any(abs((x[2] or 0) - float(rec[F["LOWER_VAL"]] or 0)) <= 1 for x in mine): fl.append((nm, rec[F["LOWER_VAL"]], sorted({x[2] for x in mine})))
+            lv = rec[F["LOWER_VAL"]]; lv = 0 if str(rec[F["LOWER_DESC"]]).upper() in ("SFC", "GND") or lv in ("", None) else float(lv)
+            if not any(abs(f - lv) <= 1 for f in near_fl): fl.append((nm, lv, sorted(near_fl)))
         worst.sort(reverse=True)
         print(f"cross-check: shapefile {len(shapes)} Class B polygons, CIFP {len(B)} sectors; outline gap over 0.5 NM in {sum(1 for w in worst if w[0] > .5)} polygons")
         for w in worst[:12]: print("  outline gap %.2f NM  %s  floor %s ceiling %s" % w)
