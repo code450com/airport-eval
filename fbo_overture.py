@@ -54,7 +54,7 @@ HARD = re.compile(r"\b(cater|catering|school|academy|institute|university|colleg
                   # aviation words let through
                   r"check[\s-]?in|ticket|counter\b|boarding|crew room|crew reporting|first class|business class|super elite|salle d|ruang tunggu|"
                   r"\bflight\s+(?:[a-z]{2}\s?)?\d{2,4}\b|operations control|\bocc\b|material handling|bulk handling|logistic|air\s*\+\s*ocean|"
-                  r"air-rail|rail station|traffic control|flight service station|civil air patrol|air (national )?guard|reserve station|"
+                  r"air-rail|rail station|traffic control|flight service station|civil air patrol|air (national )?guard|air mobility command|wyndham|marriott|hyatt|aloft|sheraton|westin|radisson|motel|reserve station|"
                   r"aviation security|security service|directorate|aviation administration|civil aviation|aviation department|^city of\b|"
                   r"playground|gallery|no longer in business|forever living|cooperative|employees|worldwide flight|\bwfs\b|allied aero|allied aviation)", re.I)
 # Airlines (their desks and offices show up as "Air Canada", "Delta Air Lines"); dropped unless the name is an FBO chain
