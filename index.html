@@ -1228,6 +1228,16 @@ button.hspfaa{width:100%;font:inherit;text-align:left;cursor:pointer}
 .ntax .eta { position: absolute; bottom: 14px; height: 600px; border-left: 2px dashed var(--navy); pointer-events: none; } .nttl { position: relative; overflow: hidden; }
 .glch { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; } .glc { font: inherit; font-size: 0.8125rem; font-weight: 600; border: 1.5px solid var(--line); background: #fff; color: var(--navy); border-radius: 999px; padding: 6px 11px; min-height: 36px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: background .2s, color .2s; } .glc i { width: 10px; height: 10px; border-radius: 50%; } .glc[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); } .glmap [data-gs] { transition: opacity .25s; } .glmap .gldim { opacity: .15; } .glfar { font: inherit; font-size: 0.8125rem; font-weight: 600; color: var(--navy); background: none; border: 0; padding: 4px 0; cursor: pointer; } .glg[hidden] { display: none; } .crmap { margin: 6px 0 8px; } .crmap > svg, .crmw > svg { display: block; width: 100%; max-width: 420px; aspect-ratio: 1; background: #f6f8fa; border-radius: 10px; }
 .crmw { position: relative; max-width: 640px; } .crmw > svg { max-width: none; }
+/* 3D view (AE3D) for cranes; Map | 3D glass switch (Steven 2026-12-24) */
+.crmap[data-cr3a] { position: relative; } .cr3s { display: flex; justify-content: flex-end; gap: 0; margin: 0 0 6px; } .cr3s button, .cr3g button { font: inherit; font-size: .8125rem; font-weight: 700; color: var(--navy); background: rgba(255,255,255,.72); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); border: 1px solid rgba(20,50,79,.16); min-height: 34px; padding: 6px 14px; cursor: pointer; box-shadow: 0 1px 3px rgba(20,50,79,.12), inset 0 1px 0 rgba(255,255,255,.8); transition: background .2s, color .2s; }
+.cr3s button:first-child { border-radius: 999px 0 0 999px; } .cr3s button:last-child { border-radius: 0 999px 999px 0; border-left: 0; } .cr3s button[aria-pressed="true"], .cr3g button[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.crmw .cr3w { position: absolute; inset: 0; z-index: 3; border-radius: 10px; overflow: hidden; background: #cfdbe4; opacity: 0; transition: opacity .3s ease; touch-action: none; user-select: none; -webkit-user-select: none; } .crmw .cr3w.on { opacity: 1; }
+.cr3w .ae3c { display: block; width: 100%; height: 100%; } .cr3m { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); font-weight: 600; font-size: .875rem; } .cr3m button { font: inherit; color: var(--navy); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.ae3l { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } .ae3p { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; font: inherit; pointer-events: auto; cursor: pointer; }
+.ae3p b { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; background: #b7791f; color: #fff; font-size: .75rem; font-weight: 800; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); } .ae3p.on b { background: #b3261e; }
+.ae3p small { font-size: .6875rem; font-weight: 800; color: #b3261e; background: rgba(255,255,255,.9); border-radius: 6px; padding: 0 4px; white-space: nowrap; } .ae3p small.ok { color: #2c6e3f; }
+.ae3t { position: absolute; left: 0; top: 0; font-size: .6875rem; font-weight: 800; color: var(--navy); background: rgba(255,255,255,.9); border-radius: 5px; padding: 0 4px; pointer-events: none; }
+.cr3c { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 4px; } .cr3c[hidden] { display: none; } .cr3k { font-size: .75rem; font-weight: 700; color: var(--mute); } .cr3g { display: flex; flex-wrap: wrap; gap: 5px; } .cr3g button { border-radius: 999px; padding: 6px 11px; min-height: 34px; }
 .crlm { position: absolute; inset: 0; border-radius: 10px; overflow: hidden; opacity: 0; transition: opacity .35s ease; background: transparent; z-index: 0; }
 .crlm.on { opacity: 1; } .crlm:not(.on) { pointer-events: none; } .crlm .leaflet-control-attribution { font-size: 9px; }
 .crnum.ua { background: #5b4bb7; } .crnum.ua.on { background: #b3261e; } .crlab.uatop span { color: #4a3c99; }
@@ -5064,7 +5074,7 @@ function ntTblWire(host, T, A) { ntSubj.A = A;
     setTimeout(() => { PC = nx; busy = false; lay(); }, DUR + 20); };
   const back = () => { pt.style.transition = DUR ? `transform ${Math.round(DUR * .6)}ms ${ME}` : "none"; pt.style.transform = "translateX(-100%)"; pill.classList.remove("drag"); pillTo(PC, 0); };
   let sx = 0, sy = 0, st = 0, dx = 0, lock = 0, pid = null, moved = false;
-  pv.addEventListener("pointerdown", e => { if (busy || K < 2 || e.button > 0 || e.target.closest("input,select,textarea,.nfm,.crlm")) return; sx = e.clientX; sy = e.clientY; st = performance.now(); dx = 0; lock = 0; pid = e.pointerId; moved = false; });
+  pv.addEventListener("pointerdown", e => { if (busy || K < 2 || e.button > 0 || e.target.closest("input,select,textarea,.nfm,.crlm,.cr3w")) return; sx = e.clientX; sy = e.clientY; st = performance.now(); dx = 0; lock = 0; pid = e.pointerId; moved = false; });
   pv.addEventListener("pointermove", e => { if (e.pointerId !== pid) return; const x = e.clientX - sx, y = e.clientY - sy;
     if (!lock) { if (Math.abs(x) < 10 && Math.abs(y) < 10) return; lock = Math.abs(x) > 1.4 * Math.abs(y) ? 1 : -1; if (lock === 1) { try { pv.setPointerCapture(pid); } catch (z) {} pt.style.transition = "none"; pill.classList.add("drag"); moved = true; } }
     if (lock !== 1) return; e.preventDefault(); dx = x; const w = pv.clientWidth; pt.style.transform = `translateX(calc(-100% + ${dx}px))`; pillTo(PC, -dx / w); });
@@ -5209,9 +5219,10 @@ function crMap(L, A, mo = {}) { L = L.filter(x => x.g && x.g.d <= (mo.ua ? 30 : 
   const Z = c ? { c, b: [LL([x0, y0 + sp]), LL([x0 + sp, y0])], rw: rw.map(r => [LL(r.e[0][1]), LL(r.e[1][1]), String(r.e[0][0]), String(r.e[1][0])]),
     z: rw.map(r => { const [a, b] = [r.e[0][1], r.e[1][1]], dx = b[0] - a[0], dy = b[1] - a[1], Lr = Math.hypot(dx, dy) || 1e-6, ux = dx / Lr, uy = dy / Lr, nx = -uy * CR_CLIMB.lat, ny = ux * CR_CLIMB.lat, o = CR_CLIMB.out;
       return [[a[0] - ux * o + nx, a[1] - uy * o + ny], [b[0] + ux * o + nx, b[1] + uy * o + ny], [b[0] + ux * o - nx, b[1] + uy * o - ny], [a[0] - ux * o - nx, a[1] - uy * o - ny]].map(LL); }),
-    r: (sp > 12 ? [5, 10, 20, 30] : [1, 2, 3]).filter(d => d < sp * 0.75), p: L.map(({ n, g, k }) => [+g.la.toFixed(5), +g.lo.toFixed(5), n, g.on ? 1 : 0, k, U ? g.r || 0 : 0, U && g.top != null ? g.top : null]), u: U ? 1 : 0 } : null;
-  const far = L.length; return `<div class="crmap"><div class="crlg"><i></i>Climb-out zone (0.5 NM either side, 2 NM past each end) · rings 1, 2, 3 NM · ${U ? "circle = drone area with its top in ft AGL · red = touches a climb-out. Tap a number for its NOTAM." : "red = on a climb-out. Tap a mark for its NOTAM."}</div>`
-    + `<div class="crmw"><svg viewBox="${F(x0)} ${F(y0)} ${F(sp)} ${F(sp)}" role="img" aria-label="Map of ${far} ${U ? "drone" : "crane"} NOTAM${far > 1 ? "s" : ""} around the runways">${s}</svg>${Z ? `<div class="crlm" data-cz="${esc(JSON.stringify(Z))}"></div>` : ""}</div></div>`; }
+    r: (sp > 12 ? [5, 10, 20, 30] : [1, 2, 3]).filter(d => d < sp * 0.75), p: L.map(({ n, g, k }) => [+g.la.toFixed(5), +g.lo.toFixed(5), n, g.on ? 1 : 0, k, U ? g.r || 0 : 0, U && g.top != null ? g.top : null, g.agl || null, g.msl || null]), u: U ? 1 : 0,
+    lid: lidOfA(A) || "", fe: A.e || 0, re: rw.map(r => { const w = (A.r || []).find(x => String(x[0]) === r.id), e = w ? (w[14] || []).filter(x => x[1] != null) : []; return [e[0] ? e[0][3] : null, e[1] ? e[1][3] : null]; }), rwd: rw.map(r => { const w = (A.r || []).find(x => String(x[0]) === r.id); return w ? +w[2] || 150 : 150; }) } : null;
+  const far = L.length, d3 = Z && !U && window.WebGLRenderingContext; return `<div class="crmap"${d3 ? " data-cr3a" : ""}>${d3 ? `<div class="cr3s" role="group" aria-label="Map view"><button type="button" data-cr3="map" aria-pressed="true">Map</button><button type="button" data-cr3="3d" aria-pressed="false">3D</button></div>` : ""}<div class="crlg"><i></i>Climb-out zone (0.5 NM either side, 2 NM past each end) · rings 1, 2, 3 NM · ${U ? "circle = drone area with its top in ft AGL · red = touches a climb-out. Tap a number for its NOTAM." : "red = on a climb-out. Tap a mark for its NOTAM."}</div>`
+    + `<div class="crmw"><svg viewBox="${F(x0)} ${F(y0)} ${F(sp)} ${F(sp)}" role="img" aria-label="Map of ${far} ${U ? "drone" : "crane"} NOTAM${far > 1 ? "s" : ""} around the runways">${s}</svg>${Z ? `<div class="crlm" data-cz="${esc(JSON.stringify(Z))}"></div>` : ""}</div>${d3 ? `<div class="cr3c" hidden></div>` : ""}</div>`; }
 // open the NOTAM for crane k from a mark: a .crit row (crane group) or a Table row
 function crOpenK(from, k) { let h = from.closest(".crmap"), el = null; const q = `.crit[data-k="${CSS.escape(k)}"],tr.ntr2[data-r="${CSS.escape(k)}"]`;
   while (h && !(el = h.querySelector(q))) h = h.parentElement; if (!el) return;
@@ -5239,6 +5250,128 @@ async function crLmInit(el) { if (el._m) return; let Z; try { Z = JSON.parse(el.
   Z.p.forEach(([la, lo, n, on, k]) => { const mk = L.marker([la, lo], { keyboard: true, title: `${Z.u ? "Drones" : "Crane"} ${n}`, icon: L.divIcon({ className: "crlpin", html: `<span class="crnum${on ? " on" : ""}${Z.u ? " ua" : ""}">${n}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(m);
     mk.on("click", () => crOpenK(el, k)); }); }
 new MutationObserver(() => { document.querySelectorAll(".crlm:not([data-io])").forEach(el => { el.dataset.io = 1; if (crLmIO) crLmIO.observe(el); }); }).observe(document.documentElement, { childList: true, subtree: true });
+// ---- 3D view for the airport maps (Steven 2026-12-24 picked mockup B, mockups/crane-tilt): real terrain under a photo/street picture, runways, see-through surfaces,
+// poles at true relative height (stretched by the Height choice), drag to turn and tilt, pinch to zoom. three.js (three/three.min.js, r128) loads only when a 3D view opens.
+// AE3D.open(host, spec) -> view { set(spec), close() }. spec: c [lat,lon] centre, h half-width NM, base "blend"/"sat"/"street", ex height stretch,
+//  rw [{a,b,pa:[la,lo],pb,ea,eb,w}], poles [{la,lo,g?,top (ft MSL),n,on,k,cut?}], quads [{p:[[la,lo,ft]x4],col}], lines [{p:[[la,lo,ft]...],col,dash}], cyl [{la,lo,r NM,top,col}], pick(k)
+// Ground height comes from the Worker's /terr tiles (msaTile); flat at the field elevation when they don't load.
+const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
+  let ld = null; const need = () => window.THREE ? Promise.resolve() : ld || (ld = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "three/three.min.js"; sc.onload = ok; sc.onerror = () => { ld = null; no(new Error("three")); }; document.head.appendChild(sc); }));
+  const tx = (L, n) => (L + 180) / 360 * n, ty = (L, n) => (1 - Math.log(Math.tan(L * Math.PI / 180) + 1 / Math.cos(L * Math.PI / 180)) / Math.PI) / 2 * n;
+  const img = u => new Promise(ok => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; });
+  // ground picture for the square: Esri tiles drawn into a canvas (street, satellite, or street with the photo at half strength)
+  function ground(c, h, base) { const key = [c[0].toFixed(4), c[1].toFixed(4), h, base].join("|"); if (IMC.has(key)) return IMC.get(key);
+    const k = Math.cos(c[0] * Math.PI / 180), n0 = c[0] + h / 60, s0 = c[0] - h / 60, w0 = c[1] - h / 60 / k, e0 = c[1] + h / 60 / k;
+    let z = 17; for (; z > 9; z--) { const n = 2 ** z, nx = Math.floor(tx(e0, n)) - Math.floor(tx(w0, n)) + 1, ny = Math.floor(ty(s0, n)) - Math.floor(ty(n0, n)) + 1; if (nx * ny <= 36) break; }
+    const n = 2 ** z, X0 = Math.floor(tx(w0, n)), Y0 = Math.floor(ty(n0, n)), X1 = Math.floor(tx(e0, n)), Y1 = Math.floor(ty(s0, n)), S = Math.min(2048, 256 * Math.max(X1 - X0 + 1, Y1 - Y0 + 1));
+    const ESR = "https://server.arcgisonline.com/ArcGIS/rest/services/", lay = base === "sat" ? [["World_Imagery", 1]] : base === "street" ? [["World_Street_Map", 1]] : [["World_Street_Map", 1], ["World_Imagery", .5]];
+    const p = (async () => { const cv = document.createElement("canvas"); cv.width = cv.height = S; const g = cv.getContext("2d"); g.fillStyle = "#dfe6eb"; g.fillRect(0, 0, S, S);
+      const la = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI, px = (x, y) => [(x / n * 360 - 180 - w0) / (e0 - w0) * S, (n0 - la(y)) / (n0 - s0) * S];
+      for (const [L, a] of lay) { const jobs = []; for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) jobs.push(img(`${ESR}${L}/MapServer/tile/${z}/${y}/${x}`).then(i => [i, x, y]));
+        g.globalAlpha = a; (await Promise.all(jobs)).forEach(([i, x, y]) => { if (!i) return; const [ax, ay] = px(x, y), [bx, by] = px(x + 1, y + 1); g.drawImage(i, ax, ay, bx - ax + .5, by - ay + .5); }); }
+      g.globalAlpha = 1; return cv; })(); IMC.set(key, p); return p; }
+  // ground height grid, ft MSL, N x N, row 0 = north
+  function heights(c, h, fe) { const key = [c[0].toFixed(4), c[1].toFixed(4), h].join("|"); if (GRC.has(key)) return GRC.get(key);
+    const p = (async () => { const k = Math.cos(c[0] * Math.PI / 180), z = h > 6 ? 11 : 12, n = 2 ** z, out = new Float32Array(N * N).fill(fe || 0);
+      if (typeof HELPER_URL !== "string" || !HELPER_URL) return { g: out, ok: 0 };
+      const pts = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const la = c[0] + h / 60 - j / (N - 1) * 2 * h / 60, lo = c[1] - h / 60 / k + i / (N - 1) * 2 * h / 60 / k; pts.push([tx(lo, n), ty(la, n)]); }
+      const T = new Map(); pts.forEach(([x, y]) => { const q = Math.floor(x) + "/" + Math.floor(y); if (!T.has(q)) T.set(q, msaTile(z, Math.floor(x), Math.floor(y)).catch(() => null)); });
+      const got = new Map(); for (const [q, pr] of T) got.set(q, await pr); let ok = 1;
+      pts.forEach(([x, y], i) => { const e = got.get(Math.floor(x) + "/" + Math.floor(y)); if (!e) { ok = 0; return; } const u = Math.min(255, Math.floor((x % 1) * 256)), v = Math.min(255, Math.floor((y % 1) * 256)); out[i] = Math.max(0, e[v * 256 + u] * 3.28084); });
+      return { g: out, ok }; })(); GRC.set(key, p); return p; }
+  async function open(host, spec) { await need(); const T = window.THREE; let S = { ex: 5, base: "blend", ...spec };
+    const k = Math.cos(S.c[0] * Math.PI / 180), P = (la, lo) => [(lo - S.c[1]) * 60 * k, -(la - S.c[0]) * 60], h = S.h;
+    const ren = new T.WebGLRenderer({ antialias: true, alpha: false }); ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.domElement.className = "ae3c"; host.prepend(ren.domElement);
+    const lab = document.createElement("div"); lab.className = "ae3l"; host.appendChild(lab);
+    const sc = new T.Scene(); sc.background = new T.Color(0xcfdbe4); sc.fog = new T.Fog(0xcfdbe4, h * 2.2, h * 5);
+    sc.add(new T.HemisphereLight(0xffffff, 0x8899aa, .9)); const dl = new T.DirectionalLight(0xffffff, .6); dl.position.set(-3, 6, 4); sc.add(dl);
+    const cam = new T.PerspectiveCamera(40, 1, h / 300, h * 12), V = { th: -.35, ph: .95, r: h * 1.45, t: new T.Vector3(0, 0, 0) };
+    let G = new Float32Array(N * N).fill(S.fe || 0);
+    const gH = (x, z) => { const u = Math.max(0, Math.min(N - 1.001, (x + h) / (2 * h) * (N - 1))), v = Math.max(0, Math.min(N - 1.001, (z + h) / (2 * h) * (N - 1))), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, a = (I, J) => G[J * N + I];
+      return (a(i, j) * (1 - fu) + a(i + 1, j) * fu) * (1 - fv) + (a(i, j + 1) * (1 - fu) + a(i + 1, j + 1) * fu) * fv; };
+    const Y = ft => ft / FT * S.ex, geo = new T.PlaneGeometry(2 * h, 2 * h, N - 1, N - 1), gm = new T.MeshLambertMaterial({ color: 0xffffff }), gr = new T.Mesh(geo, gm); gr.rotation.x = -Math.PI / 2; sc.add(gr);
+    const dyn = new T.Group(); sc.add(dyn); let pins = [], tags = [], live = true, raf = 0;
+    const quad = (p, m) => { const g = new T.BufferGeometry(), a = []; [0, 1, 2, 0, 2, 3].forEach(i => a.push(...p[i])); g.setAttribute("position", new T.Float32BufferAttribute(a, 3)); g.computeVertexNormals(); return new T.Mesh(g, m); };
+    const V3 = (la, lo, ft) => { const [x, z] = P(la, lo); return new T.Vector3(x, Y(ft == null ? gH(x, z) + 6 : ft), z); };
+    function build() { dyn.children.slice().forEach(o => { dyn.remove(o); o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); });
+      const pa = geo.attributes.position; for (let i = 0; i < pa.count; i++) pa.setZ(i, Y(G[i])); pa.needsUpdate = true; geo.computeVertexNormals();
+      (S.rw || []).forEach(r => { const a = P(...r.pa), b = P(...r.pb), dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1e-6, w = Math.max(r.w || 150, 150) / FT, nx = -dz / L * w, nz = dx / L * w,
+        ya = Y(Math.max(r.ea || 0, gH(...a)) + 3), yb = Y(Math.max(r.eb || 0, gH(...b)) + 3);
+        dyn.add(quad([[a[0] + nx, ya, a[1] + nz], [b[0] + nx, yb, b[1] + nz], [b[0] - nx, yb, b[1] - nz], [a[0] - nx, ya, a[1] - nz]], new T.MeshBasicMaterial({ color: 0x14324f, polygonOffset: true, polygonOffsetFactor: -4 }))); });
+      (S.quads || []).forEach(q => { const p = q.p.map(v => V3(...v).toArray()); dyn.add(quad(p, new T.MeshBasicMaterial({ color: q.col || 0xf5a623, transparent: true, opacity: q.op || .3, side: T.DoubleSide, depthWrite: false })));
+        dyn.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(p.map(v => new T.Vector3(...v))), new T.LineBasicMaterial({ color: q.edge || 0xb36b00 }))); });
+      (S.lines || []).forEach(l => { const ln = new T.Line(new T.BufferGeometry().setFromPoints(l.p.map(v => V3(...v))), l.dash ? new T.LineDashedMaterial({ color: l.col || 0x334455, dashSize: h / 50, gapSize: h / 50, transparent: true, opacity: .8 }) : new T.LineBasicMaterial({ color: l.col || 0x334455 })); if (l.dash) ln.computeLineDistances(); dyn.add(ln); });
+      (S.cyl || []).forEach(c => { const [x, z] = P(c.la, c.lo), b = gH(x, z), m = new T.Mesh(new T.CylinderGeometry(c.r, c.r, Math.max(Y(c.top - b), 1e-4), 48, 1, true), new T.MeshBasicMaterial({ color: c.col || 0x5b4bb7, transparent: true, opacity: .22, side: T.DoubleSide, depthWrite: false })); m.position.set(x, (Y(b) + Y(c.top)) / 2, z); dyn.add(m); });
+      const rad = h / 260; pins = (S.poles || []).map(o => { const [x, z] = P(o.la, o.lo), b = gH(x, z), top = o.top != null ? Math.max(o.top, b + 10) : b + (o.agl || 20), col = o.on ? 0xb3261e : 0xb7791f; o.topC = top; if (S.note) { const r = S.note(o, top, b); o.s = r ? r[0] : ""; o.sc = r ? r[1] : ""; }
+        const add = (y0, y1, cl, op) => { if (y1 <= y0) return; const m = new T.Mesh(new T.CylinderGeometry(rad, rad, y1 - y0, 8), new T.MeshLambertMaterial({ color: cl, transparent: op < 1, opacity: op })); m.position.set(x, (y0 + y1) / 2, z); dyn.add(m); };
+        if (o.cut != null && o.cut < top && o.cut > b) { add(Y(b), Y(o.cut), col, .55); add(Y(o.cut), Y(top), 0xff2a1a, 1); } else add(Y(b), Y(top), o.cut != null && o.cut <= b ? 0xff2a1a : col, 1);
+        const sh = new T.Mesh(new T.CircleGeometry(rad * 2.4, 16), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: .3, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.set(x, Y(b + 4), z); dyn.add(sh);
+        return { o, v: new T.Vector3(x, Y(top), z) }; });
+      lab.innerHTML = pins.map((q, i) => `<button type="button" class="ae3p${q.o.on ? " on" : ""}${q.o.ua ? " ua" : ""}" data-i="${i}" aria-label="${esc(q.o.t || "Mark " + q.o.n)}"><b>${esc(q.o.n)}</b>${q.o.s ? `<small class="${q.o.sc || ""}">${esc(q.o.s)}</small>` : ""}</button>`).join("")
+        + (S.tags || []).map(t => `<span class="ae3t${t.cls ? " " + t.cls : ""}">${esc(t.t)}</span>`).join("");
+      const bs = lab.querySelectorAll(".ae3p"); pins.forEach((q, i) => q.el = bs[i]); tags = [...lab.querySelectorAll(".ae3t")].map((el, i) => ({ el, v: V3(...S.tags[i].p) }));
+      draw(); }
+    function draw() { if (!live) return; const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return; ren.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix();
+      const s = Math.sin(V.ph); cam.position.set(V.t.x + V.r * s * Math.sin(V.th), V.t.y + V.r * Math.cos(V.ph), V.t.z + V.r * s * Math.cos(V.th)); cam.lookAt(V.t); ren.render(sc, cam);
+      const pr = (v, el, o) => { const q = v.clone().project(cam), vis = q.z < 1 && Math.abs(q.x) < 1.05 && Math.abs(q.y) < 1.05; el.style.display = vis ? "" : "none"; if (vis) el.style.transform = `translate(${((q.x + 1) / 2 * W).toFixed(1)}px,${((1 - q.y) / 2 * H).toFixed(1)}px) translate(-50%,${o || "-100%"})`; return q.z; };
+      pins.forEach(q => { const z = pr(q.v, q.el); q.el.style.zIndex = String(2000 - Math.round(z * 1000)); }); tags.forEach(t => pr(t.v, t.el, "-50%")); }
+    const req = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+    lab.addEventListener("click", e => { const b = e.target.closest(".ae3p"); if (b && S.pick) S.pick(pins[+b.dataset.i].o); });
+    // drag = turn (sideways) and tilt (up/down); two fingers = zoom; trackpad pinch / ctrl+wheel = zoom
+    const pt = new Map(); let d0 = 0, r0 = 0; const cv = ren.domElement;
+    cv.addEventListener("pointerdown", e => { try { cv.setPointerCapture(e.pointerId); } catch (x) {} pt.set(e.pointerId, [e.clientX, e.clientY]); if (pt.size === 2) { const [a, b] = [...pt.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; r0 = V.r; } });
+    cv.addEventListener("pointermove", e => { if (!pt.has(e.pointerId)) return; const p = pt.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1]; pt.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pt.size === 1) { V.th -= dx * .006; V.ph = Math.max(.08, Math.min(1.42, V.ph - dy * .005)); } else { const [a, b] = [...pt.values()]; V.r = Math.max(h * .12, Math.min(h * 4, r0 * d0 / (Math.hypot(a[0] - b[0], a[1] - b[1]) || 1))); } req(); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(t => cv.addEventListener(t, e => pt.delete(e.pointerId)));
+    cv.addEventListener("wheel", e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); V.r = Math.max(h * .12, Math.min(h * 4, V.r * (1 + e.deltaY * .01))); req(); }, { passive: false });
+    const ro = window.ResizeObserver ? new ResizeObserver(req) : null; if (ro) ro.observe(host);
+    const setBase = b => ground(S.c, h, b).then(cv2 => { if (!live || S.base !== b) return; const t = new T.CanvasTexture(cv2); t.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy()); if (gm.map) gm.map.dispose(); gm.map = t; gm.needsUpdate = true; host.classList.add("on"); req(); });
+    setBase(S.base); build();
+    heights(S.c, h, S.fe).then(r => { if (!live) return; G = r.g; build(); });
+    return { set(n) { const b = n.base && n.base !== S.base; S = { ...S, ...n }; if (b) setBase(S.base); build(); }, gH: (la, lo) => gH(...P(la, lo)), P, view: V, redraw: req,
+      close() { live = false; if (ro) ro.disconnect(); dyn.children.forEach(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }); geo.dispose(); gm.map && gm.map.dispose(); gm.dispose(); ren.dispose(); try { ren.forceContextLoss(); } catch (e) {} cv.remove(); lab.remove(); } }; }
+  return { open, heights }; })();
+// Cranes & obstacles in 3D (Steven 2026-12-24, mockup B): "Map | 3D" switch above the cranes map. Amber ramps = 40:1 departure climb surface
+// (35 ft at the departure end, 152 ft/NM, 0.5 NM either side, out to 2 NM) for the runways picked under the map; ATIS departing runways first.
+// A pole's part above a ramp is bright red and its pin says how far above or below the surface its top is. Height stretch saved in circMe.x3, last view in circMe.v3.
+const CR3_X = [1, 3, 5, 10];
+function cr3Ends(Z) { const k = Math.cos(Z.c[0] * Math.PI / 180), P = q => [(q[1] - Z.c[1]) * 60 * k, -(q[0] - Z.c[0]) * 60], E = [];
+  Z.rw.forEach(([a, b, ia, ib], i) => { const el = (Z.re || [])[i] || [], pa = P(a), pb = P(b); [[ia, pa, pb, el[1], b], [ib, pb, pa, el[0], a]].forEach(([id, p1, p2, e, ll]) => { const dx = p2[0] - p1[0], dz = p2[1] - p1[1], L = Math.hypot(dx, dz) || 1e-6; E.push({ id, p1, p2, ll, e: e != null ? e : Z.fe || 0, u: [dx / L, dz / L], n: [-dz / L, dx / L], L }); }); });
+  return { E, P, k }; }
+// crane vs one departure end: past the end, inside 0.5 NM, out to 2 NM; s = surface ft MSL there
+function cr3Vs(q, E) { const ox = q[0] - E.p2[0], oz = q[1] - E.p2[1], al = ox * E.u[0] + oz * E.u[1], lat = Math.abs(ox * E.n[0] + oz * E.n[1]); return lat > .5 || al < 0 || al > 2 ? null : { al, s: E.e + 35 + al * 6076 / 40 }; }
+async function cr3Toggle(wrap, on) { const mw = wrap.querySelector(".crmw"), lm = mw && mw.querySelector(".crlm"), cb = wrap.querySelector(".cr3c"); if (!lm) return; let Z; try { Z = JSON.parse(lm.dataset.cz); } catch (e) { return; }
+  const ME = window.crBase && window.crBase.ME || {}, sv = () => { try { window.crBase && window.crBase.save(); } catch (e) {} };
+  wrap.querySelectorAll("[data-cr3]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.cr3 === "3d") === on)));
+  ME.v3 = on ? 1 : 0; sv();
+  const lg = wrap.querySelector(".crlg"), lgT = () => { if (!lg) return; if (lg.dataset.t0 == null) lg.dataset.t0 = lg.innerHTML; const x = ME.x3 || 5; lg.innerHTML = on ? `<i></i>Ramp = 40:1 climb surface. Heights ${x === 1 ? "true to scale" : "×" + x}. Drag to turn, pinch to zoom, tap a number for its NOTAM.` : lg.dataset.t0; }; lgT(); wrap._lgT = lgT;
+  if (!on) { const w = mw.querySelector(".cr3w"); if (w) { w.classList.remove("on"); setTimeout(() => { if (w._v) w._v.close(); w.remove(); }, 300); } if (cb) cb.hidden = true; return; }
+  if (mw.querySelector(".cr3w")) return; const w = document.createElement("div"); w.className = "cr3w"; w.innerHTML = `<span class="cr3m">Loading 3D…</span>`; mw.appendChild(w);
+  const { E, P } = cr3Ends(Z), A = D.apts[Z.lid], pts = Z.p.map(p => P([p[0], p[1]]));
+  // default climb surfaces: ATIS departing runways, else the runway ends with a crane in their climb-out
+  let act = new Set(); if (A && typeof datisGet === "function") { try { const DA = await Promise.race([datisGet(A), new Promise(r => setTimeout(r, 2500))]); const L = DA && !DA.err && DA.L ? (DA.L.find(x => x.type === "dep") || DA.L.find(x => x.type === "combined")) : null;
+    const t = L ? String(L.dp || L.ap || "").toUpperCase() : ""; (t.match(/\b\d{1,2}[LRC]?\b/g) || []).forEach(r => { const id = r.padStart(/[LRC]$/.test(r) ? 3 : 2, "0"); if (E.some(e => e.id === id)) act.add(id); }); } catch (e) {} }
+  if (!act.size) E.forEach(e => { if (pts.some(q => cr3Vs(q, e))) act.add(e.id); });
+  if (!w.isConnected) return;
+  const x0 = Z.b[0], x1 = Z.b[1], hh = Math.max((x1[0] - x0[0]) * 30, (x1[1] - x0[1]) * 30 * Math.cos(Z.c[0] * Math.PI / 180)) + 1.6, base = ME.bm === "sat" ? "sat" : ME.bm === "blend" || !ME.bm ? "blend" : "street";
+  const ctl = () => { if (!cb) return; cb.hidden = false; cb.innerHTML = `<span class="cr3k">Climb surface</span><span class="cr3g">${E.slice().sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true })).map(e => `<button type="button" data-cr3e="${esc(e.id)}" aria-pressed="${act.has(e.id)}">${esc(e.id)}</button>`).join("")}</span>`
+    + `<span class="cr3k">Height</span><span class="cr3g">${CR3_X.map(x => `<button type="button" data-cr3x="${x}" aria-pressed="${x === (ME.x3 || 5)}">${x === 1 ? "True" : x + "×"}</button>`).join("")}</span>`; };
+  const spec = () => { const on = E.filter(e => act.has(e.id)), F = ft => ft;
+    return { c: Z.c, h: hh, base, ex: ME.x3 || 5, fe: Z.fe || 0, rw: Z.rw.map(([a, b, ia, ib], i) => ({ pa: a, pb: b, ea: ((Z.re || [])[i] || [])[0], eb: ((Z.re || [])[i] || [])[1], w: (Z.rwd || [])[i] || 150 })),
+      quads: on.map(e => { const f = (al, l, ft) => { const x = e.p2[0] + e.u[0] * al + e.n[0] * l, z = e.p2[1] + e.u[1] * al + e.n[1] * l; return [Z.c[0] - z / 60, Z.c[1] + x / 60 / Math.cos(Z.c[0] * Math.PI / 180), ft]; };
+        return { p: [f(0, .5, e.e + 35), f(2, .5, e.e + 35 + 304), f(2, -.5, e.e + 35 + 304), f(0, -.5, e.e + 35)] }; }),
+      lines: Z.r.map(d => ({ dash: 1, p: Array.from({ length: 97 }, (_, i) => { const t = i / 96 * Math.PI * 2; return [Z.c[0] + Math.sin(t) * d / 60, Z.c[1] + Math.cos(t) * d / 60 / Math.cos(Z.c[0] * Math.PI / 180), null]; }) })),
+      poles: Z.p.map((p, i) => { let best = null; on.forEach(e => { const v = cr3Vs(pts[i], e); if (v && (!best || v.s < best.s)) best = { ...v, id: e.id }; });
+        return { la: p[0], lo: p[1], n: p[2], on: !!p[3], k: p[4], top: p[8] != null ? F(p[8]) : null, agl: p[7] || null, cut: best ? best.s : null, b: best, t: `Crane ${p[2]}` }; }),
+      tags: E.map(e => [e.id, e.ll]).map(([id, ll]) => ({ t: id, p: [ll[0], ll[1], null] })).map((t, i) => { const e = E[i], q = [e.p1[0] - e.u[0] * .12, e.p1[1] - e.u[1] * .12]; return { t: t.t, p: [Z.c[0] - q[1] / 60, Z.c[1] + q[0] / 60 / Math.cos(Z.c[0] * Math.PI / 180), e.e + 20], cls: "rw" }; }),
+      note: (o, top) => o.b ? (top > o.b.s ? [`${Math.round(top - o.b.s)} ft above`, ""] : [`${Math.round(o.b.s - top)} ft below`, "ok"]) : null,
+      pick: o => crOpenK(w, o.k) }; };
+  ctl(); let v; try { v = await AE3D.open(w, spec()); } catch (e) { console.warn("3D", e); w.innerHTML = `<span class="cr3m">3D didn't load · <button type="button" data-cr3="map">Back to map</button></span>`; w.classList.add("on"); return; }
+  if (!w.isConnected) { v.close(); return; } w._v = v; const m = w.querySelector(".cr3m"); if (m) m.remove(); requestAnimationFrame(() => w.classList.add("on"));
+  if (cb) cb.onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.cr3e) { const id = b.dataset.cr3e; act.has(id) ? act.delete(id) : act.add(id); } else if (b.dataset.cr3x) { ME.x3 = +b.dataset.cr3x; sv(); if (wrap._lgT) wrap._lgT(); } else return; ctl(); v.set(spec()); }; }
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-cr3]"); if (!b) return; const wr = b.closest(".crmap"); if (wr) cr3Toggle(wr, b.dataset.cr3 === "3d"); });
+// reopen in 3D when that was the last view, once the flat map is on screen
+new MutationObserver(() => { const ME = window.crBase && window.crBase.ME; if (!ME || !ME.v3) return; document.querySelectorAll(".crmap[data-cr3a]:not([data-cr3o])").forEach(el => { if (!el.isConnected || !el.offsetWidth) return; el.dataset.cr3o = 1; cr3Toggle(el, true); }); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
 // side profile: crane height against the 40:1 departure climb surface and a 3° path from the nearest runway end
 function crProf(g) { if (!g || !g.b || g.b.al > 8) return ""; const al = g.b.al, mx = Math.max(4, Math.ceil(al + 0.6)), W = 340, H = 132, X = d => 34 + d / mx * (W - 44);
   const d40 = d => 35 + d * 6076 / 40, gp = d => 50 + d * 318, top = Math.max(1200, (g.agl || 0) * 1.3, Math.min(d40(mx), 2600)), Y = h => H - 22 - Math.min(h, top) / top * (H - 34);
