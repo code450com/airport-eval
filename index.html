@@ -651,11 +651,11 @@ html body .pff .pfpb[aria-expanded=true]{color:var(--navy)!important}
 html body :is(.pxch button,.pfc){border:1px solid #d9dde2;background:linear-gradient(#fff,#f3f4f6);border-radius:10px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
 html body :is(.pxch button.on,.pfc.on){color:#fff;border-color:#0e2539;background:linear-gradient(180deg,#2a5582,#14324f)}
 /* switches: one grey track, picked one is navy raised (NOTAM View / Sort by / Show = S1, plus the other switches) */
-html body :is(.ntvp>div,.ntseg,.pbsw,.tlseg,.trmsw,.frseg,.ntpch){display:inline-flex;flex-wrap:nowrap;gap:2px;padding:3px;border:0!important;border-radius:12px;background:#e6eaee;box-shadow:inset 0 1px 2px rgba(16,24,40,.12);overflow:hidden;max-width:100%}
-html body .frseg{display:flex}html body .frseg button{min-height:40px}
+html body :is(.ntvp>div,.ntseg,.pbsw,.tlseg,.trmsw,.frseg,.ntpch,.glch){display:inline-flex;flex-wrap:nowrap;gap:2px;padding:3px;border:0!important;border-radius:12px;background:#e6eaee;box-shadow:inset 0 1px 2px rgba(16,24,40,.12);overflow:hidden;max-width:100%}
+html body .frseg{display:flex}html body .glch{overflow-x:auto;width:max-content;margin:0;scrollbar-width:none}html body .glch::-webkit-scrollbar{display:none}html body .glch button{flex:none;white-space:nowrap;gap:4px}html body .glch button em{font-style:normal;font-weight:600;opacity:.75}.glshw{margin:8px 0 6px}html body .frseg button{min-height:40px}
 html body .ntpch{overflow-x:auto;margin:0;width:max-content}
-html body :is(.ntvp>div,.ntseg,.pbsw,.tlseg,.trmsw,.frseg) button,html body .ntpch button{border:0!important;background:none!important;box-shadow:none!important;color:#4a5866!important;font-weight:700;border-radius:9px!important;min-height:32px;padding:0 13px!important;font-size:.8125rem;cursor:pointer;transition:background .2s,color .2s,box-shadow .2s}
-html body :is(.ntvp>div,.ntseg,.pbsw,.tlseg,.trmsw,.frseg) button:is([aria-pressed=true],[aria-selected=true],[aria-checked=true]){color:#fff!important;background:linear-gradient(180deg,#2a5582,#14324f)!important;box-shadow:0 1px 3px rgba(16,24,40,.25)!important}
+html body :is(.ntvp>div,.ntseg,.pbsw,.tlseg,.trmsw,.frseg,.glch) button,html body .ntpch button{border:0!important;background:none!important;box-shadow:none!important;color:#4a5866!important;font-weight:700;border-radius:9px!important;min-height:32px;padding:0 13px!important;font-size:.8125rem;cursor:pointer;transition:background .2s,color .2s,box-shadow .2s}
+html body :is(.ntvp>div,.ntseg,.pbsw,.tlseg,.trmsw,.frseg,.glch) button:is([aria-pressed=true],[aria-selected=true],[aria-checked=true]){color:#fff!important;background:linear-gradient(180deg,#2a5582,#14324f)!important;box-shadow:0 1px 3px rgba(16,24,40,.25)!important}
 html body .ntpch button.on{color:#fff!important}
 html body .ntpill{top:3px;height:32px;border-radius:9px;background:linear-gradient(180deg,#2a5582,#14324f);box-shadow:0 1px 3px rgba(16,24,40,.25)}
 html body .ntvp{background:none;padding:0;margin:10px 0 8px}
@@ -4529,7 +4529,7 @@ document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === 
 function ntStRow(r) { const x = r.nextElementSibling && r.nextElementSibling.querySelector(".ntfo"); if (!x) return; const o = !x.classList.contains("open"); x.classList.toggle("open", o); r.classList.toggle("op", o); r.setAttribute("aria-expanded", String(o)); }
 const GL_G = [["rw", "Runways"], ["nv", "ILS, NAV & approaches"], ["lt", "Lights"], ["cr", "Cranes & obstacles"], ["ua", "Drones"], ["tw", "Taxiways"], ["ot", "Other"]];
 let glSel = null;
-function glApply(host) { host.querySelectorAll("[data-glc]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.glc === glSel)));
+function glApply(host) { host.querySelectorAll("[data-glc]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.glc === (glSel || "all"))));
   host.querySelectorAll(".glg").forEach(g => { g.hidden = !!glSel && g.dataset.g !== glSel; });
   host.querySelectorAll(".glmap [data-gs]").forEach(m => m.classList.toggle("gldim", !!glSel && !m.dataset.gs.split(" ").includes(glSel)));
   if (glSel === "cr" || glSel === "ua") { const d = host.querySelector(`.glg[data-g="${glSel}"] .crg`); if (d) d.open = true; } }
@@ -4878,12 +4878,12 @@ function ntmView(NL, tz, ic, A) {
       + (thru.length ? `<details class="ntx ntthru"><summary>Active the whole time · ${thru.length}</summary><div class="ntchs">${cl}</div><div class="meta">Nothing about these changes in this window. Tap to see them.</div>${srt(thru).map(n => item(n)).join("")}</details>` : "") + tail; }
   else if (v === "tbl") { const TC = ntLS("ntmTblC", "all"); body = `<div class="nttb" data-noswipe>${W ? `<label class="cfgsw nteo"><span>Only active at your ${wL}</span><input type="checkbox" data-nteo${ntLS("ntmTblE", 0) ? " checked" : ""}><i></i></label>` : ""}<div class="ntsrt" role="group" aria-label="Sort the table"><span>Sort by</span><span class="ntseg">${[["i", "Impact"], ["s", "Subject"], ["e", "Ends"]].map(([k, l]) => `<button type="button" data-srt="${k}">${l}</button>`).join("")}</span></div><div class="ntshw"><span>Show</span><div class="ntpch" role="tablist"><b class="ntpill"></b></div></div><div class="ntpv"><div class="ntpt"></div></div><div class="ntpn"><button type="button" data-pn="-1" aria-label="Previous category">‹</button><span></span><button type="button" data-pn="1" aria-label="Next category">›</button></div></div>` + (mine.length ? `<details class="ntx"><summary>Hidden by you · ${mine.length}</summary>${mine.map(n => item(n)).join("")}</details>` : "");
     host._tb = { TC, main, fold: jets, FM, chip, atW, act, f, W, wL, now, srt, item }; }
-  else if (v === "gl") { const wc = L => L.some(n => n.imp === "stop") ? "#b3261e" : L.some(n => n.imp === "lim") ? "#b7791f" : "#8d99a5", G = GL_G.map(([k, l]) => [k, l, srt(main.filter(n => n.c === k))]).filter(g => g[2].length);
+  else if (v === "gl") { const wc = L => L.some(n => n.imp === "stop") ? "#b3261e" : L.some(n => n.imp === "lim") ? "#b7791f" : "#8d99a5", G = NT_TCAT.filter(([k]) => k !== "all").map(([k, sl]) => [k, (GL_G.find(g => g[0] === k) || [k, sl])[1], srt(main.filter(n => n.c === k)), sl]).filter(g => g[2].length); // same order + short names as the Table "Show" switch (Steven 2026-12-24)
     if (glSel && !G.some(g => g[0] === glSel)) glSel = null;
     const farCr = main.filter(n => n.c === "cr").filter(n => { const g = crGeo(n.raw, A); return !g || !(g.on || g.d <= 1.5); }).length;
     body = (main.length ? ntmDiagram(main, A, { gl: 1 }) + (farCr ? `<button type="button" class="glfar" data-glc="cr">${farCr} crane${farCr > 1 ? "s" : ""} farther out: see Cranes ›</button>` : "")
-      + `<div class="meta">Tap a group to show only its NOTAMs and marks; tap it again for all.</div>`
-      + `<div class="glch">${G.map(([k, l, L]) => `<button type="button" class="glc" data-glc="${k}" aria-pressed="${glSel === k}"><i style="background:${wc(L)}"></i>${esc(l)} <b>${L.length}</b></button>`).join("")}</div>`
+      + `<div class="meta">Tap a group to show only its NOTAMs and marks.</div>`
+      + `<div class="ntshw glshw"><span>Show</span><div class="glch" role="group" aria-label="Show NOTAM group"><button type="button" class="glc" data-glc="all" aria-pressed="${!glSel}">All <em>${main.length}</em></button>${G.map(([k, l, L, sl]) => `<button type="button" class="glc" data-glc="${k}" aria-pressed="${glSel === k}">${esc(sl)} <em>${L.length}</em></button>`).join("")}</div></div>`
       + G.map(([k, l, L]) => k === "cr" ? `<div class="glg" data-g="cr">${crGroup(L, A, n => item(n, { bare: 1, dg: 1 }), chip)}</div>` : k === "ua" ? `<div class="glg" data-g="ua">${uaGroup(L, A, n => item(n, { bare: 1, dg: 1 }), chip)}</div>` : `<div class="glg ntgi" data-g="${k}"><span class="gh"><i style="background:${wc(L)}"></i>${esc(l.toUpperCase())}<em>${L.length}</em></span>${L.map(n => item(n, { dg: 1 })).join("")}</div>`).join("")
       : `<p class="meta">No NOTAMs that matter for a large jet here.</p>`) + tail; }
   const pf = NTF_PRO.find(p => p[0] === ntfGet().p);
@@ -4896,7 +4896,7 @@ function ntmView(NL, tz, ic, A) {
     ntfFormWire(d, F => { ntfSet(F); ntfPanel = true; const y = window.scrollY; ntmView(NL, tz, ic, A); window.scrollTo(0, y); try { setAns("ntm", ntmSum(NL, A)); } catch (x) {} }); }
   if (v === "gl") { glApply(host); ntThumbs(host); }
   host.onclick = e => { if (e.target.closest(".ntdgw") && ntdgTap(e, host)) return; { const th = e.target.closest(".ntth"); const gi = th && th.closest(".ntgi .ntn2"); if (gi) { gi.classList.toggle("gopen"); th.setAttribute("aria-expanded", gi.classList.contains("gopen") ? "true" : "false"); return; } } const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.glc) { glSel = glSel === b.dataset.glc ? null : b.dataset.glc; glApply(host); if (b.classList.contains("glfar")) { const g = host.querySelector('.glg[data-g="cr"]'); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
+    if (b.dataset.glc) { glSel = b.dataset.glc === "all" || (glSel === b.dataset.glc && !b.classList.contains("glfar")) ? null : b.dataset.glc; glApply(host); if (b.classList.contains("glfar")) { const g = host.querySelector('.glg[data-g="cr"]'); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
     if (b.dataset.mk) { const nn = NL.find(z => z.key === b.dataset.mk); if (nn) ntMapWin(nn, A); return; }
     if (b.dataset.nv) { ntLSs("ntmView", b.dataset.nv); ntmView(NL, tz, ic, A); return; }
     if (b.dataset.na === "cfg") { const d = host.querySelector(".ntfs"); if (d) { d.open = true; ntfPanel = true; d.scrollIntoView({ block: "start", behavior: "smooth" }); return; } cfgOpen(); setTimeout(() => { const s = document.querySelector('#cfgP [data-cfg="ntf"]'); if (s) s.scrollIntoView({ block: "start" }); }, 50); return; }
