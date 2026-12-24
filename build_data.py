@@ -73,6 +73,16 @@ def faa_links(nasr_date):
             if iap: info.setdefault("iap", {})[blk.group(1)] = [[html.unescape(n), p] for n, p in iap]
             alt = re.search(r"<chart_name>ALTERNATE MINIMUMS</chart_name>.*?<pdf_name>([^<]+)</pdf_name>", blk.group(2), re.S)
             if alt: info.setdefault("altp", {})[blk.group(1)] = alt.group(1)
+            # SID charts (chart code DP) per airport, first page + CONT pages, for the SID climb gradients (add_sidclimb)
+            dps = {}
+            for rec in re.finditer(r"<record>(.*?)</record>", blk.group(2), re.S):
+                rr = rec.group(1)
+                if "<chart_code>DP</chart_code>" not in rr: continue
+                g = lambda t: html.unescape((re.search(f"<{t}>([^<]*)</{t}>", rr) or [None, ""])[1]).strip()
+                if g("pdf_name").upper().startswith("DELETED") or not g("pdf_name"): continue
+                d = dps.setdefault(g("procuid") or re.sub(r",\s*CONT\.\d+$", "", g("chart_name")), {"n": re.sub(r",\s*CONT\.\d+$", "", g("chart_name")), "p": [], "ua": ""})
+                d["p"].append(g("pdf_name")); d["ua"] = d["ua"] or g("useraction")
+            if dps: info.setdefault("dp", {})[blk.group(1)] = list(dps.values())
             tom = re.search(r"<chart_name>TAKEOFF MINIMUMS</chart_name>.*?<pdf_name>([^<]+)</pdf_name>", blk.group(2), re.S)
             if tom: info.setdefault("top", {})[blk.group(1)] = tom.group(1)
         info["tpp"] = cyc
@@ -106,7 +116,7 @@ RMK_SETS = {
     "rsl": re.compile(r"\bRWSL\b|RUNWAY STATUS LIGHT|RWY STATUS LGT|RUNWAY ENTRANCE LIGHT|RWY ENTRANCE LGT|TAKEOFF HOLD LIGHT|TKOF HOLD LGT"),
     "ob": re.compile(r"(?=.*\bRWY)(?=.*\b(OBSTN|OBSTNS|OBST|OBSTRUCTIONS?|TREES?|TOWERS?|POLES?|HILLS?|TERRAIN|ANTENNAS?|BLDGS?|BUILDINGS?|STACKS?|CRANES?|POWERLINES?|PWR LINES?)\b)"),
 }
-CHECK_KEYS = ("cm", "x", "b", "nz", "cn", "cr", "af", "hgr", "ob", "tp", "lt", "led", "tr", "gr", "twr", "tz", "gc", "iap", "altp", "alt", "rsl", "to", "hs", "hsv", "aph")
+CHECK_KEYS = ("cm", "x", "b", "nz", "cn", "cr", "af", "hgr", "ob", "tp", "lt", "led", "tr", "gr", "twr", "tz", "gc", "iap", "altp", "alt", "rsl", "to", "hs", "hsv", "aph", "sg")
 # ---- time zone from state and position (no extra packages; split states use approximate boundaries) ----
 TZ_STATE = {"AL": "America/Chicago", "AR": "America/Chicago", "AZ": "America/Phoenix", "CA": "America/Los_Angeles", "CO": "America/Denver",
     "CT": "America/New_York", "DC": "America/New_York", "DE": "America/New_York", "GA": "America/New_York", "HI": "Pacific/Honolulu",
@@ -652,6 +662,60 @@ def add_mins(apts, tppcyc, keys, elevs, pdfdir=None):
     with open(os.path.join(HERE, "mins.js"), "w") as f:
         f.write("window.G5M=" + json.dumps(G, separators=(",", ":"), ensure_ascii=False) + ";\n")
     print(f"approach minimums: {sum(len(v) for v in out.values())} plates in mins.js")
+
+# ---- SID climb gradients from the TAKEOFF MINIMUMS box on each SID chart (see sid_climb.py; Steven 2026-12-24) ----
+# X.sg = [[SID name, first pdf, status, rules]]; status ok / none (no box on the chart) / img (chart text can't be read) / x (download failed).
+# rules = [[runways, kind, segments, text]] as sid_climb.parse. Cached in sid_cache.json by pdf, read again when the chart changes (useraction A/C in a new cycle).
+SID_PV = "1"
+def add_sidclimb(apts, tppcyc, dp):
+    import concurrent.futures
+    from sid_climb import read_pdf, parse
+    cpath = os.path.join(HERE, "sid_cache.json")
+    try: cache = json.load(open(cpath))
+    except Exception: cache = {}
+    new, todo = {}, []
+    for lid, L in dp.items():
+        if lid not in apts: continue
+        for d in L:
+            k = "|".join(d["p"]); c = cache.get(k)
+            if c and c.get("v") == SID_PV and c.get("st") != "x" and not (d["ua"] in ("A", "C") and c.get("cy") != tppcyc): new[k] = c
+            else: todo.append(d)
+    print(f"SID climb gradients: {len(todo)} charts to read, {len(new)} from cache")
+    tmp = tempfile.mkdtemp()
+    def work(d):
+        k = "|".join(d["p"]); st, lines = "x", []
+        for pdf in d["p"]:
+            p = os.path.join(tmp, pdf.replace("/", "_"))
+            for i in range(3):
+                try:
+                    with open(p, "wb") as f: f.write(get(f"https://aeronav.faa.gov/d-tpp/{tppcyc}/{pdf}"))
+                    break
+                except Exception: time.sleep(2 * (i + 1))
+            else: continue
+            try: s1, l1 = read_pdf(p)
+            except Exception: s1, l1 = "img", []
+            try: os.remove(p)
+            except Exception: pass
+            if s1 == "ok": st, lines = "ok", l1; break
+            if s1 == "none" or st == "x": st = s1
+        return k, {"v": SID_PV, "cy": tppcyc, "st": st, "r": parse(lines) if lines else []}
+    with concurrent.futures.ThreadPoolExecutor(8) as ex:
+        for i, (k, res) in enumerate(ex.map(work, todo)):
+            new[k] = res
+            if i % 500 == 0: print("  ", i, "of", len(todo))
+    json.dump(new, open(cpath, "w"), separators=(",", ":"), ensure_ascii=False)
+    from collections import Counter
+    C = Counter()
+    for lid, L in dp.items():
+        if lid not in apts: continue
+        out = []
+        for d in L:
+            c = new.get("|".join(d["p"]))
+            if not c: continue
+            C[c["st"]] += 1
+            out.append([d["n"], d["p"][0], c["st"], c["r"]])
+        if out: apts[lid]["sg"] = sorted(out, key=lambda x: x[0])
+    print(f"SID climb gradients: {dict(C)} at {sum(1 for a in apts.values() if a.get('sg'))} airports")
 
 # ---- minimum safe altitudes from the FAA CIFP (ARINC 424 airport MSA records), matched to the plates that show them ----
 _CIFP = {}
@@ -1251,6 +1315,9 @@ def build(zbytes, cyc, nxt):
         except Exception as e: print("takeoff minimums not rebuilt:", e)
         try: add_hotspots(apts, info["tpp"])
         except Exception as e: print("hot spots not rebuilt:", e)
+    if info.get("tpp"):
+        try: add_sidclimb(apts, info["tpp"], info.get("dp", {}))
+        except Exception as e: print("SID climb gradients not rebuilt:", e)
     if info.get("tpp"):
         try: add_mins(apts, info["tpp"], info.get("iapk", {}), elev_map(z))
         except Exception as e: print("approach minimums not rebuilt:", e)
