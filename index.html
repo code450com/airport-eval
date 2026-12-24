@@ -10696,7 +10696,7 @@ window.swInfo = swInfo; setInterval(() => { if (!document.hidden) swInfo(); }, 5
       P.style.transition = "transform .2s ease-out, opacity .2s ease-out"; P.style.transform = ""; P.style.opacity = "";
       setTimeout(() => { P.style.transition = ""; }, 220); }, 140); return true; };
   let S = null;
-  const start = e => { if (!can() || e.touches.length !== 1) return; const t = e.target; if (t.closest(NOSW) || scrollsX(t)) return;
+  const start = e => { if (!can() || e.touches.length !== 1) return; const t = e.target; if (t.closest(NOSW) || scrollsX(t) || window.ownDrag(t)) return;
     S = { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, on: false }; };
   const move = e => { if (!S) return; const dx = e.touches[0].clientX - S.x, dy = e.touches[0].clientY - S.y;
     if (!S.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { S = null; return; } if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) S.on = true; else return; }
@@ -10752,7 +10752,7 @@ Object.keys(NEWT).forEach(k => { const b = $(`[data-check="${k}"]`); if (b) b.ad
   const btn = k => rgTabs.querySelector(`[data-rgt="${k}"]`);
   const ease = (tr, op, ms) => { outEl.style.transition = `transform ${ms}ms ${ME}, opacity ${ms}ms ${ME}`; outEl.style.transform = tr; outEl.style.opacity = op; };
   const clear = () => { outEl.style.transition = outEl.style.transform = outEl.style.opacity = outEl.style.willChange = ""; };
-  outEl.addEventListener("touchstart", e => { if (S && S.lock === 1) { ease("", "", 200); setTimeout(clear, 220); } /* a second finger (pinch) used to drop the swipe mid-way and leave the panel shifted sideways (Steven 2026-12-22) */ S = null; if (e.touches.length !== 1 || !openK) return; const t = e.target; if (t.closest && t.closest(NOSW)) return; if (scrollsX(t)) return;
+  outEl.addEventListener("touchstart", e => { if (S && S.lock === 1) { ease("", "", 200); setTimeout(clear, 220); } /* a second finger (pinch) used to drop the swipe mid-way and leave the panel shifted sideways (Steven 2026-12-22) */ S = null; if (e.touches.length !== 1 || !openK) return; const t = e.target; if (t.closest && t.closest(NOSW)) return; if (scrollsX(t) || window.ownDrag(t)) return;
     const T = tabsOf(); if (!T || T.V.length < 2) return; S = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), lock: 0, dx: 0, T, w: outEl.clientWidth || 300 }; }, { passive: true });
   outEl.addEventListener("touchmove", e => { if (!S) return; const p = e.touches[0], dx = p.clientX - S.x, dy = p.clientY - S.y;
     if (!S.lock) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; S.lock = Math.abs(dx) > Math.abs(dy) * 1.4 ? 1 : -1; if (S.lock === 1) { outEl.style.transition = "none"; outEl.style.willChange = "transform"; rgThumb.style.transition = "none"; } }
@@ -14581,15 +14581,14 @@ const LCDN = "https://unpkg.com/leaflet@1.9.4/dist/";
 const needL = () => (window.L ? Promise.resolve() : needJs("leaflet/leaflet.js", "leaflet/leaflet.css")
   .catch(() => needJs("leaflet.js", "leaflet.css"))
   .catch(() => needJs(LCDN + "leaflet.js", LCDN + "leaflet.css"))).then(() => { snapHookL(); tfHookL(); if (window.geoHookL) geoHookL(); });
-// Two fingers move the map (Steven 2026-12-11): on touch screens one finger on a map scrolls the page and swipes tabs like anywhere
-// else; two fingers pan and pinch (Leaflet's pinch also moves the map). A short hint shows when one finger drags on a map. Mouse unchanged.
-function tfHookL() { const L = window.L; if (!L || L._tfHook) return; L._tfHook = 1; if (!matchMedia("(pointer: coarse)").matches) return;
-  L.Map.addInitHook(function () { const m = this, c = m.getContainer(); if (!m.dragging || !m.options.touchZoom) return; m.dragging.disable(); c.classList.add("tf1");
-    const h = document.createElement("div"); h.className = "tfhint"; h.setAttribute("aria-hidden", "true"); h.textContent = "Use two fingers to move the map"; c.append(h);
-    let x0 = 0, y0 = 0, one = false, tm = null; const hide = () => { clearTimeout(tm); tm = setTimeout(() => h.classList.remove("on"), 1100); };
-    c.addEventListener("touchstart", e => { one = e.touches.length === 1; if (!one) { clearTimeout(tm); h.classList.remove("on"); return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
-    c.addEventListener("touchmove", e => { if (!one || e.touches.length !== 1) { one = false; h.classList.remove("on"); return; } if (!h.classList.contains("on") && Math.hypot(e.touches[0].clientX - x0, e.touches[0].clientY - y0) > 14) { h.classList.add("on"); clearTimeout(tm); } }, { passive: true });
-    c.addEventListener("touchend", e => { if (!e.touches.length) hide(); }, { passive: true }); c.addEventListener("touchcancel", hide, { passive: true }); }); }
+// One finger moves the map (Steven 2026-12-24, replaces the 2026-12-11 two-finger rule): on touch screens maps keep Leaflet's own
+// one-finger drag, and page / tab / pop-up swipes don't start on them. Two fingers still pinch. Mouse unchanged.
+function tfHookL() { const L = window.L; if (!L || L._tfHook) return; L._tfHook = 1; }
+// Areas that take a one-finger drag themselves: draggable Leaflet maps, and anything whose touch-action is none (zoomed airport diagrams,
+// zoomed runway pictures and FAA chart, 3D views, the holding drawing, pen notes). Swipes to the next screen never start inside them.
+// The swipe-down grabbers (touch-action none too) and map buttons / popups are not drag areas.
+window.ownDrag = t => { if (!t || !t.closest || t.closest(".swgrab,.nswgrab,.leaflet-control-container,.leaflet-popup")) return false; if (t.closest(".leaflet-touch-drag")) return true;
+  for (let e = t; e && e.nodeType === 1 && e !== document.body; e = e.parentElement) if (getComputedStyle(e).touchAction === "none") return true; return false; };
 // Tap an airport on any map -> its Snapshot (Steven 2026-12-11). Every airport dot whose label or popup names a U.S. airport we have
 // opens the Snapshot instead of a popup; its label is tappable too, and each map gets a small "Tap an airport for its Snapshot" hint.
 function snapHookL() { const L = window.L; if (!L || L._snapHook) return; L._snapHook = 1; const orig = L.circleMarker;
@@ -24602,6 +24601,7 @@ let APX_SWD = 0;
     s.o.end(s, s.dx, s.dy, still * (b[0] - a[0]) / dt, still * (b[1] - a[1]) / dt, cancel || sel()); };
   document.addEventListener("touchstart", e => { if (S && S.lock === 1) fin(true); S = null; if (e.touches.length !== 1) return; const t = e.target, p = e.touches[0]; if (!t || !t.closest) return;
     const edge = p.clientX < 20 || p.clientX > innerWidth - 20, K = [];
+    if (window.ownDrag(t)) return; /* maps, zoomed diagrams and charts, 3D views: the finger moves them (Steven 2026-12-24) */
     for (const o of G) { if (o.axis === "x" && K.some(k => k.o.axis === "x")) continue; if (o.axis === "y" && K.some(k => k.o.axis === "y")) continue; const c = o.find(t, p); if (!c || (o.axis === "x" && !o.edge && edge)) continue; K.push({ o, c }); if (o.pd) pdOn(c.el); }
     if (K.length) { S = { K, o: null, c: null, el: null, x: p.clientX, y: p.clientY, lock: 0, dx: 0, dy: 0, h: [[p.clientX, p.clientY, e.timeStamp]] };
       // if a redraw takes the touched element out of the page, its touch events stop reaching the document: hear them on the element itself then
@@ -24959,9 +24959,6 @@ body.cfg-open #navb,body.kpon #navb{opacity:0;pointer-events:none}
 @media print{.anx:not([hidden]),.anx:not([hidden])>.anxin{animation:none}.anx .anxh::before{display:none}}
 .rgch .rgpill{display:none;position:absolute;z-index:0;left:0;top:0;background:#e3ebf5;border-radius:999px;pointer-events:none;opacity:0}@media (pointer: coarse){html body #checks .ckb.rgb .rgch{position:relative}html body #checks .ckb.rgb .rgch span{position:relative;z-index:1}html body #checks .ckb.rgb .rgch span.cur{color:var(--navy)}.rgch .rgpill{display:block}}.rgb .rgch span{transition:color .2s}
 .tplk.rqwait .rqb:not(.on),.tplk.rqwait .rqdet .ncok{opacity:.5;transition:opacity .2s}.tplk .rqb{transition:opacity .25s}
-.tfhint{position:absolute;left:50%;top:50%;z-index:900;transform:translate(-50%,-50%);background:rgba(20,32,46,.78);color:#fff;font-size:0.875rem;font-weight:700;border-radius:999px;padding:8px 14px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .35s ease}
-.tfhint.on{opacity:1}
-@media (prefers-reduced-motion:reduce){.tfhint{transition:none}}
 /* Swipes (Steven 2026-12-11: A2, R1, C1, T2, N2, D1) */
 .tnb,.wxas,.rfs,.ntn[data-k],.ntn2[data-k]{touch-action:pan-y}
 .apxpop,.anxin{touch-action:pan-y pinch-zoom}
