@@ -622,11 +622,11 @@ details.atAr{margin-top:6px;border-top:1px solid rgba(120,135,155,.3);padding-to
 /* Standard buttons, C Raised (Steven picked 2026-12-24). One skin for every button kind:
    main = navy raised, everyday = white raised (same lift and rim as the close X), small = the same at 30px,
    remove/delete = white raised with red text. Sizes and spacing stay as each button had them. */
-html body :is(.tmb,.cfgbtn,.wlb,.fab,.pfb,.dsgh,.dsno,.clrb,.tlgo2,.dgpb,.emb.ghost,.tpg .tpga button,.pxbt button,#tp-tbr button.tlsb){
+html body :is(.tmb,.cfgbtn,.wlb,.fab,.pfb,.dsgh,.dsno,.clrb,.tlgo2,.dgpb,.emb.ghost,.tpg .tpga button,.pxbt button,#tp-tbr button.tlsb,.dslink,.pff .pfpb){
  color:var(--navy,#14324f)!important;border:1px solid #d9dde2!important;background:linear-gradient(#fff,#f3f4f6)!important;
  box-shadow:0 1px 1px rgba(16,24,40,.06),0 2px 6px rgba(16,24,40,.08)!important;border-radius:12px!important;text-decoration:none!important;
  font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .14s cubic-bezier(.3,.7,.4,1),box-shadow .2s,background .2s,opacity .2s}
-html body :is(.tmb,.cfgbtn,.wlb,.fab,.pfb,.dsgh,.dsno,.clrb,.tlgo2,.dgpb,.emb.ghost,.tpg .tpga button,.pxbt button,#tp-tbr button.tlsb):hover{background:linear-gradient(#fff,#eceef1)!important}
+html body :is(.tmb,.cfgbtn,.wlb,.fab,.pfb,.dsgh,.dsno,.clrb,.tlgo2,.dgpb,.emb.ghost,.tpg .tpga button,.pxbt button,#tp-tbr button.tlsb,.dslink,.pff .pfpb):hover{background:linear-gradient(#fff,#eceef1)!important}
 html body :is(.dsbtn,.ixgo,.emb:not(.ghost),.pxbt button.p,.tmb.p,.pfb.p,.dsok){
  color:#fff!important;border:1px solid #0e2539!important;background:linear-gradient(180deg,#2a5582,#14324f)!important;
  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 2px rgba(20,50,79,.25),0 4px 10px rgba(20,50,79,.18)!important;border-radius:12px!important;
@@ -636,22 +636,26 @@ html body :is(.dsbtn,.ixgo,.emb:not(.ghost),.pxbt button.p,.tmb.p,.pfb.p,.dsok):
 html body .dsok:hover{background:linear-gradient(180deg,#26894f,#166537)!important}
 html body :is(.tmb,.cfgbtn,.wlb,.fab,.pfb,.dsgh,.dsno,.clrb,.tlgo2,.dgpb,.emb,.tpg .tpga button,.pxbt button,#tp-tbr button.tlsb,.dsbtn,.ixgo,.dsok):active:not(:disabled){transform:scale(.96);box-shadow:inset 0 2px 4px rgba(16,24,40,.16)!important}
 html body :is(.dsred,.dsno,.clrb){color:#b3261e!important}
-html body :is(.tmb,.cfgbtn,.wlb,.dgpb,.tlsb).on,html body #tp-tbr button.tlsb.on{background:linear-gradient(#e9eef4,#dfe6ee)!important;border-color:#c4cfdb!important}
+html body :is(.tmb,.cfgbtn,.wlb,.dgpb,.tlsb,.acm,.dslink).on,html body .pff .pfpb[aria-expanded=true],html body #tp-tbr button.tlsb.on{background:linear-gradient(#e9eef4,#dfe6ee)!important;border-color:#c4cfdb!important}
 html body :is(.dgpb,.tlgo2,.dsbtn,.dsok,.dsno,.clrb,.fab,.pfb,.emb):disabled{opacity:.45;cursor:default}
 /* small buttons that were bare blue text (Save, Add, Use gate ...) */
-html body .dgpb{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:5px 12px!important;min-height:30px;border-radius:10px!important;font-size:.8125rem;line-height:1.2;vertical-align:middle}
+html body :is(.dgpb,.dslink,.acm){display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:5px 12px!important;min-height:30px;border-radius:10px!important;font-size:.8125rem;line-height:1.2;vertical-align:middle}
 html body .dgpb.ixsvd{opacity:1!important;color:#1f6b3a!important}
 html body .tlgo2{padding:7px 13px!important;min-height:36px}
 .ixlu .dgpb{margin-top:0}
 .ixgo{min-height:48px}
+html body .acm,html body #tp-ac button.acm{border:1px solid #d9dde2!important;background:linear-gradient(#fff,#f3f4f6)!important;box-shadow:0 1px 1px rgba(16,24,40,.06),0 2px 6px rgba(16,24,40,.08)!important;border-radius:10px!important;text-decoration:none!important;padding:5px 12px!important;min-height:30px!important;cursor:pointer;transition:transform .14s cubic-bezier(.3,.7,.4,1),background .2s}
+html body .acm:active,html body .dslink:active,html body .pff .pfpb:active{transform:scale(.96)}
+html body .pff .pfpb[aria-expanded=true]{color:var(--navy)!important}
 /* chips */
-html body .pxch button{border:1px solid #d9dde2;background:linear-gradient(#fff,#f3f4f6);border-radius:10px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
-html body .pxch button.on{color:#fff;border-color:#0e2539;background:linear-gradient(180deg,#2a5582,#14324f)}
+html body :is(.pxch button,.pfc){border:1px solid #d9dde2;background:linear-gradient(#fff,#f3f4f6);border-radius:10px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
+html body :is(.pxch button.on,.pfc.on){color:#fff;border-color:#0e2539;background:linear-gradient(180deg,#2a5582,#14324f)}
 /* switches: one grey track, picked one is navy raised (NOTAM View / Sort by / Show = S1, plus the other switches) */
-html body :is(.ntvp>div,.ntseg,.pbsw,.tlseg,.trmsw,.ntpch){display:inline-flex;flex-wrap:nowrap;gap:2px;padding:3px;border:0!important;border-radius:12px;background:#e6eaee;box-shadow:inset 0 1px 2px rgba(16,24,40,.12);overflow:hidden;max-width:100%}
+html body :is(.ntvp>div,.ntseg,.pbsw,.tlseg,.trmsw,.frseg,.ntpch){display:inline-flex;flex-wrap:nowrap;gap:2px;padding:3px;border:0!important;border-radius:12px;background:#e6eaee;box-shadow:inset 0 1px 2px rgba(16,24,40,.12);overflow:hidden;max-width:100%}
+html body .frseg{display:flex}html body .frseg button{min-height:40px}
 html body .ntpch{overflow-x:auto;margin:0;width:max-content}
-html body :is(.ntvp>div,.ntseg,.pbsw,.tlseg,.trmsw) button,html body .ntpch button{border:0!important;background:none!important;box-shadow:none!important;color:#4a5866!important;font-weight:700;border-radius:9px!important;min-height:32px;padding:0 13px!important;font-size:.8125rem;cursor:pointer;transition:background .2s,color .2s,box-shadow .2s}
-html body :is(.ntvp>div,.ntseg,.pbsw,.tlseg,.trmsw) button:is([aria-pressed=true],[aria-selected=true]){color:#fff!important;background:linear-gradient(180deg,#2a5582,#14324f)!important;box-shadow:0 1px 3px rgba(16,24,40,.25)!important}
+html body :is(.ntvp>div,.ntseg,.pbsw,.tlseg,.trmsw,.frseg) button,html body .ntpch button{border:0!important;background:none!important;box-shadow:none!important;color:#4a5866!important;font-weight:700;border-radius:9px!important;min-height:32px;padding:0 13px!important;font-size:.8125rem;cursor:pointer;transition:background .2s,color .2s,box-shadow .2s}
+html body :is(.ntvp>div,.ntseg,.pbsw,.tlseg,.trmsw,.frseg) button:is([aria-pressed=true],[aria-selected=true],[aria-checked=true]){color:#fff!important;background:linear-gradient(180deg,#2a5582,#14324f)!important;box-shadow:0 1px 3px rgba(16,24,40,.25)!important}
 html body .ntpch button.on{color:#fff!important}
 html body .ntpill{top:3px;height:32px;border-radius:9px;background:linear-gradient(180deg,#2a5582,#14324f);box-shadow:0 1px 3px rgba(16,24,40,.25)}
 html body .ntvp{background:none;padding:0;margin:10px 0 8px}
