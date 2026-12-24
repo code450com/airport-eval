@@ -8622,6 +8622,7 @@ html:not(.iph) .mm.mcdu:not(.mcn) .mck .mcky.mcsl>span{background:color-mix(in s
 html:not(.iph) .mm.mcdu:not(.mcn) .mck .mcky:has(.mclb)>span{height:auto;min-height:34px;padding:4px 13px}
 html:not(.iph) .mm.mcdu:not(.mcn).mchid .mck .mcky:not(.mcsl) .lsk{display:block;width:18px;height:34px;border-radius:9px;background:rgba(255,255,255,.58);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.72);box-shadow:0 3px 10px rgba(0,0,0,.2)}
 html:not(.iph) .mm.mcdu:not(.mcn).mchid .mck .mcky:not(.mcsl) .lsk::after{left:5px;right:5px;top:15px}html:not(.iph) .mm.mcdu:not(.mcn).mchid .mck .mcky.on .lsk::after{background:#2b8a3e}
+.mm.mcdu.mcsnap .mcs:not(.dgs)::after{content:" Tap an airport for a quick look.";font-weight:700;color:var(--navy)}
 .mm.mcdu .mct .dgbm{float:none;margin:0 0 0 10px;flex:none}.mm.mcdu .mct .dgbm button{border-color:rgba(255,255,255,.55);color:#fff;background:transparent;font-size:0.75rem;padding:4px 10px;min-height:30px;border-radius:14px}.mm.mcdu .mct .dgbm button.on{background:#fff;color:var(--navy);border-color:#fff}
 @media (max-width:900px){.mm.mcdu:not(.mcn) .mct .dgbm button{padding:4px 7px}.mm.mcdu:not(.mcn) .mct{gap:6px}}
 .dgk .dgbm{float:right;display:inline-flex;gap:3px;margin:0 0 4px 10px}.dgk .dgbm button{font:inherit;font-size:0.72rem;font-weight:800;border:1.5px solid var(--navy);color:var(--navy);background:#fff;border-radius:12px;padding:2px 9px;cursor:pointer;min-height:0}.dgk .dgbm button.on{background:var(--navy);color:#fff}
@@ -13356,7 +13357,7 @@ function snapHookL() { const L = window.L; if (!L || L._snapHook) return; L._sna
       if (!m._snapW) { m._snapW = 1; m.on("click", e => { if (e.originalEvent) { L.DomEvent.stop(e.originalEvent); e.originalEvent._stopped = true; } mcShow(m); }); /* _stopped: on canvas maps the same click goes on to the map, whose click closes the card (Steven 2026-12-16, KLNK) */ }
       const el = m.getElement && m.getElement(); if (el) el.classList.add("snapmk");
       const tt = m.getTooltip && m.getTooltip(), te = tt && tt.getElement && tt.getElement(); if (te && !te._snapW) { te._snapW = 1; te.classList.add("lfl-tap"); te.addEventListener("click", ev => { ev.stopPropagation(); mcShow(m); }); }
-      const map = m._map; if (map && !map._snapHint) { map._snapHint = 1; const C = L.control({ position: "bottomleft" }); C.onAdd = () => { const d = L.DomUtil.create("div", "snaphint"); d.innerHTML = (window.SNI || "") + "Tap an airport for a quick look"; return d; }; C.addTo(map); } }, 0));
+      const map = m._map; const mcW = map && map.getContainer && map.getContainer().closest(".mm.mcdu"); if (mcW && mcW.querySelector(".mcs")) { mcW.classList.add("mcsnap"); map._snapHint = 1; } /* MCDU maps: hint lives in the line under the map, not over it (Steven picked C 2026-12-24) */ if (map && !map._snapHint) { map._snapHint = 1; const C = L.control({ position: "bottomleft" }); C.onAdd = () => { const d = L.DomUtil.create("div", "snaphint"); d.innerHTML = (window.SNI || "") + "Tap an airport for a quick look"; return d; }; C.addTo(map); } }, 0));
     return m; }; }
 // ---- Map airport card (Steven picked M2, 2026-12-12): tap a dot -> slide-up card; P4 button opens the full Snapshot ----
 const MC = { tok: 0 };
