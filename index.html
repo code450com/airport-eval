@@ -1231,7 +1231,7 @@ button.hspfaa{width:100%;font:inherit;text-align:left;cursor:pointer}
 /* 3D view (AE3D) for cranes; Map | 3D glass switch (Steven 2026-12-24) */
 .crmap[data-cr3a] { position: relative; } .cr3s { display: flex; justify-content: flex-end; gap: 0; margin: 0 0 6px; } .cr3s button, .cr3g button { font: inherit; font-size: .8125rem; font-weight: 700; color: var(--navy); background: rgba(255,255,255,.72); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); border: 1px solid rgba(20,50,79,.16); min-height: 34px; padding: 6px 14px; cursor: pointer; box-shadow: 0 1px 3px rgba(20,50,79,.12), inset 0 1px 0 rgba(255,255,255,.8); transition: background .2s, color .2s; }
 .cr3s button:first-child { border-radius: 999px 0 0 999px; } .cr3s button:last-child { border-radius: 0 999px 999px 0; border-left: 0; } .cr3s button[aria-pressed="true"], .cr3g button[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
-.crmw .cr3w { position: absolute; inset: 0; z-index: 3; border-radius: 10px; overflow: hidden; background: #cfdbe4; opacity: 0; transition: opacity .3s ease; touch-action: none; user-select: none; -webkit-user-select: none; } .crmw .cr3w.on { opacity: 1; }
+.crmw .cr3w, .cirm .cr3w { position: absolute; inset: 0; z-index: 1001; border-radius: 10px; overflow: hidden; background: #cfdbe4; opacity: 0; transition: opacity .3s ease; touch-action: none; user-select: none; -webkit-user-select: none; } .crmw .cr3w.on, .cirm .cr3w.on { opacity: 1; } .cirmap .cr3s { margin-top: 8px; }
 .cr3w .ae3c { display: block; width: 100%; height: 100%; } .cr3m { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); font-weight: 600; font-size: .875rem; } .cr3m button { font: inherit; color: var(--navy); background: none; border: 0; text-decoration: underline; cursor: pointer; }
 .ae3l { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } .ae3p { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; font: inherit; pointer-events: auto; cursor: pointer; }
 .ae3p b { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; background: #b7791f; color: #fff; font-size: .75rem; font-weight: 800; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); } .ae3p.on b { background: #b3261e; } .ae3p.ua b { background: #5b4bb7; } .ae3p.ua.on b { background: #b3261e; }
@@ -5289,7 +5289,7 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
     let G = new Float32Array(N * N).fill(S.fe || 0);
     const gH = (x, z) => { const u = Math.max(0, Math.min(N - 1.001, (x + h) / (2 * h) * (N - 1))), v = Math.max(0, Math.min(N - 1.001, (z + h) / (2 * h) * (N - 1))), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, a = (I, J) => G[J * N + I];
       return (a(i, j) * (1 - fu) + a(i + 1, j) * fu) * (1 - fv) + (a(i, j + 1) * (1 - fu) + a(i + 1, j + 1) * fu) * fv; };
-    const Y = ft => ft / FT * S.ex, geo = new T.PlaneGeometry(2 * h, 2 * h, N - 1, N - 1), gm = new T.MeshLambertMaterial({ color: 0xffffff }), gr = new T.Mesh(geo, gm); gr.rotation.x = -Math.PI / 2; sc.add(gr);
+    const Y = ft => (ft - (S.fe || 0)) / FT * S.ex, geo = new T.PlaneGeometry(2 * h, 2 * h, N - 1, N - 1), gm = new T.MeshLambertMaterial({ color: 0xffffff }), gr = new T.Mesh(geo, gm); gr.rotation.x = -Math.PI / 2; sc.add(gr);
     const dyn = new T.Group(); sc.add(dyn); let pins = [], tags = [], live = true, raf = 0;
     const quad = (p, m) => { const g = new T.BufferGeometry(), a = []; [0, 1, 2, 0, 2, 3].forEach(i => a.push(...p[i])); g.setAttribute("position", new T.Float32BufferAttribute(a, 3)); g.computeVertexNormals(); return new T.Mesh(g, m); };
     const V3 = (la, lo, ft) => { const [x, z] = P(la, lo); return new T.Vector3(x, Y(ft == null ? gH(x, z) + 6 : ft), z); };
@@ -5300,7 +5300,10 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
         dyn.add(quad([[a[0] + nx, ya, a[1] + nz], [b[0] + nx, yb, b[1] + nz], [b[0] - nx, yb, b[1] - nz], [a[0] - nx, ya, a[1] - nz]], new T.MeshBasicMaterial({ color: 0x14324f, polygonOffset: true, polygonOffsetFactor: -4 }))); });
       (S.quads || []).forEach(q => { const p = q.p.map(v => V3(...v).toArray()); dyn.add(quad(p, new T.MeshBasicMaterial({ color: q.col || 0xf5a623, transparent: true, opacity: q.op || .3, side: T.DoubleSide, depthWrite: false })));
         dyn.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(p.map(v => new T.Vector3(...v))), new T.LineBasicMaterial({ color: q.edge || 0xb36b00 }))); });
-      (S.lines || []).forEach(l => { const ln = new T.Line(new T.BufferGeometry().setFromPoints(l.p.map(v => V3(...v))), l.dash ? new T.LineDashedMaterial({ color: l.col || 0x334455, dashSize: h / 50, gapSize: h / 50, transparent: true, opacity: .8 }) : new T.LineBasicMaterial({ color: l.col || 0x334455 })); if (l.dash) ln.computeLineDistances(); dyn.add(ln); });
+      (S.polys || []).forEach(q => { const pts = q.p.map(v => P(v[0], v[1])), sh = new T.Shape(pts.map(([x, z]) => new T.Vector2(x, -z))), y = Y(q.ft), m = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({ color: q.col || 0x6a3fb5, transparent: true, opacity: q.op || .18, side: T.DoubleSide, depthWrite: false }));
+        m.rotation.x = -Math.PI / 2; m.position.y = y; dyn.add(m); dyn.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(pts.map(([x, z]) => new T.Vector3(x, y, z))), new T.LineBasicMaterial({ color: q.edge || q.col || 0x6a3fb5 })));
+        if (q.wall) pts.forEach(([x, z], i) => { if (i % Math.max(1, Math.round(pts.length / 24))) return; dyn.add(new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(x, Y(gH(x, z)), z), new T.Vector3(x, y, z)]), new T.LineBasicMaterial({ color: q.edge || q.col || 0x6a3fb5, transparent: true, opacity: .35 }))); }); });
+      (S.lines || []).forEach(l => { if (l.tube) { const cv = new T.CatmullRomCurve3(l.p.map(v => V3(...v)), false, "centripetal"); dyn.add(new T.Mesh(new T.TubeGeometry(cv, Math.min(400, l.p.length * 4), h / 180, 6, false), new T.MeshLambertMaterial({ color: l.col || 0xc2410c }))); return; } const ln = new T.Line(new T.BufferGeometry().setFromPoints(l.p.map(v => V3(...v))), l.dash ? new T.LineDashedMaterial({ color: l.col || 0x334455, dashSize: h / 50, gapSize: h / 50, transparent: true, opacity: .8 }) : new T.LineBasicMaterial({ color: l.col || 0x334455 })); if (l.dash) ln.computeLineDistances(); dyn.add(ln); });
       (S.cyl || []).forEach(c => { const [x, z] = P(c.la, c.lo), b = gH(x, z); if (c.top == null) c = { ...c, top: b + (c.agl || 0) }; const m = new T.Mesh(new T.CylinderGeometry(c.r, c.r, Math.max(Y(c.top - b), 1e-4), 48, 1, true), new T.MeshBasicMaterial({ color: c.col || 0x5b4bb7, transparent: true, opacity: .22, side: T.DoubleSide, depthWrite: false })); m.position.set(x, (Y(b) + Y(c.top)) / 2, z); dyn.add(m);
         dyn.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(Array.from({ length: 64 }, (_, i) => new T.Vector3(x + Math.cos(i / 64 * Math.PI * 2) * c.r, Y(c.top), z + Math.sin(i / 64 * Math.PI * 2) * c.r))), new T.LineBasicMaterial({ color: c.col || 0x5b4bb7 }))); });
       const rad = h / 260; pins = (S.poles || []).map(o => { const [x, z] = P(o.la, o.lo), b = gH(x, z), top = o.top != null ? Math.max(o.top, b + 10) : b + (o.agl || 20), col = o.on ? 0xb3261e : 0xb7791f; o.topC = top; if (S.note) { const r = S.note(o, top, b); o.s = r ? r[0] : ""; o.sc = r ? r[1] : ""; }
@@ -5373,6 +5376,41 @@ async function cr3Toggle(wrap, on) { const mw = wrap.querySelector(".crmw"), lm 
   if (!w.isConnected) { v.close(); return; } w._v = v; const m = w.querySelector(".cr3m"); if (m) m.remove(); requestAnimationFrame(() => w.classList.add("on"));
   if (cb) cb.onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.cr3e) { const id = b.dataset.cr3e; act.has(id) ? act.delete(id) : act.add(id); } else if (b.dataset.cr3x) { ME.x3 = +b.dataset.cr3x; sv(); if (wrap._lgT) wrap._lgT(); } else return; ctl(); v.set(spec()); }; }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-cr3]"); if (!b) return; const wr = b.closest(".crmap"); if (wr) cr3Toggle(wr, b.dataset.cr3 === "3d"); });
+// Circling in 3D (Steven 2026-12-24): same Map | 3D switch on the circling map. Purple sheet = the circling area at the MDA (walls down to the ground),
+// red sheets = circling NA sides, orange tube = your circling path (level at the MDA, then down from the descent point to the runway), NOTAMed obstacles as poles
+// with how far below the MDA their tops are. Real ground from the terrain tiles, so hills around the circle show.
+function c3Host(el) { let h = el; while (h && !h._cirLid) h = h.parentElement; return h; }
+function c3Spec(host) { const d = host._c3d; if (!d || !d.A) return null; const A = d.A, c = aptLL(A); if (!c) return null; const ME = window.crBase && window.crBase.ME || {}, mda = d.p ? d.p.o.mda : d.mda, el0 = A.e || 0, k = Math.cos(c[0] * Math.PI / 180);
+  const all = [].concat(d.H || [], d.p ? d.p.ll.concat([d.p.start, d.p.far]) : []), hh = Math.max(2.5, ...all.map(q => Math.max(Math.abs(q[0] - c[0]) * 60, Math.abs(q[1] - c[1]) * 60 * k))) + .8;
+  const rw = (A.r || []).map(r => { const e = (r[14] || []).filter(x => x[1] != null && x[2] != null); return e.length === 2 ? { pa: [e[0][1], e[0][2]], pb: [e[1][1], e[1][2]], ea: e[0][3], eb: e[1][3], w: +r[2] || 150 } : null; }).filter(Boolean);
+  const lines = [], tags = [];
+  if (d.p && mda) { const P = d.p, L = P.ll, te = d.le && d.le.t && d.le.t[3] != null ? d.le.t[3] : el0, near = q => { let b = 0, bd = 1e9; L.forEach((x, i) => { const v = Math.hypot(x[0] - q[0], (x[1] - q[1]) * k); if (v < bd) { bd = v; b = i; } }); return b; };
+    const i0 = d.ld && d.ld.ll ? near(d.ld.ll) : P.roll ? near(P.roll) : L.length - 1, dist = [0]; for (let i = 1; i < L.length; i++) dist[i] = dist[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], (L[i][1] - L[i - 1][1]) * k);
+    const tot = dist[L.length - 1] - dist[i0] || 1, alt = i => i <= i0 ? mda : mda - (mda - te - 50) * (dist[i] - dist[i0]) / tot;
+    lines.push({ p: [[P.far[0], P.far[1], mda], [P.start[0], P.start[1], mda]], tube: 1, col: 0x14324f });
+    lines.push({ p: L.map((q, i) => [q[0], q[1], alt(i)]), tube: 1, col: P.noView ? 0xb3261e : 0xc2410c });
+    tags.push({ t: "Start circling", p: [P.start[0], P.start[1], mda + 60] }); if (d.ld && d.ld.ll) tags.push({ t: d.ld.late ? "Must already be descending" : "Leave MDA", p: [d.ld.ll[0], d.ld.ll[1], mda + 60] }); }
+  if (d.le) tags.push({ t: d.le.n, p: [d.le.t[1], d.le.t[2], (d.le.t[3] || el0) + 30], cls: "rw" });
+  const polys = []; if (d.H && mda) polys.push({ p: d.H.map(q => [q[0], q[1]]), ft: mda, col: 0x6a3fb5, op: .14, wall: 1 }); (d.na || []).forEach(q => { if (mda) polys.push({ p: q.ll, ft: mda + 2, col: 0xd93025, op: .25, edge: 0xb3261e }); });
+  const poles = (d.obs || []).map((r, i) => ({ la: r.g.la, lo: r.g.lo, n: i + 1, on: !!r.unlit || !!r.hi, top: r.g.msl || null, agl: r.g.agl || null, t: r.what, r }));
+  return { c, h: hh, base: ME.bm === "sat" ? "sat" : ME.bm === "blend" || !ME.bm ? "blend" : "street", ex: ME.x3 || host._c3ex || 5, fe: el0, rw, lines, polys, poles, tags,
+    note: (o, top) => mda ? (top > mda - 300 ? [`${Math.round(mda - top)} ft below MDA`, ""] : [`${fmt(Math.round(mda - top))} ft below MDA`, "ok"]) : null,
+    pick: o => { const el = host.querySelector(".cirm"); if (el && el._m && window.L) el._m.setView([o.la, o.lo], Math.max(el._m.getZoom(), 14)); } }; }
+function c3Ctl(host) { const cb = host.querySelector(".cirmap .cr3c"); if (!cb) return; const ME = window.crBase && window.crBase.ME || {}; cb.hidden = !host._c3v;
+  cb.innerHTML = `<span class="cr3k">Height</span><span class="cr3g">${CR3_X.map(x => `<button type="button" data-c3x="${x}" aria-pressed="${x === (ME.x3 || host._c3ex || 5)}">${x === 1 ? "True" : x + "×"}</button>`).join("")}</span><span class="cr3k">Purple = circling area at the MDA · orange = your path · drag to turn, pinch to zoom</span>`; }
+function c3Sync(host) { const S = c3Spec(host); if (S && host._c3v && host._c3v.set) host._c3v.set(S); }
+async function c3Toggle(host, on) { const ME = window.crBase && window.crBase.ME || {}, sv = () => { try { window.crBase && window.crBase.save(); } catch (e) {} };
+  host.querySelectorAll("[data-c3]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.c3 === "3d") === on))); ME.c3 = on ? 1 : 0; sv();
+  const el = host.querySelector(".cirm") || host._crFsEl; if (!el) return;
+  if (!on) { const w = el.querySelector(".cr3w"), v = host._c3v; host._c3v = null; c3Ctl(host); if (w) { w.classList.remove("on"); setTimeout(() => { if (v && v.close) v.close(); w.remove(); }, 300); } return; }
+  if (host._c3v) return; const S = c3Spec(host); if (!S) return; host._c3v = 1; c3Ctl(host);
+  const w = document.createElement("div"); w.className = "cr3w"; w.innerHTML = `<span class="cr3m">Loading 3D…</span>`; el.appendChild(w); ["pointerdown", "touchstart", "wheel", "dblclick", "click"].forEach(t => w.addEventListener(t, e => e.stopPropagation(), { passive: true }));
+  let v; try { v = await AE3D.open(w, S); } catch (e) { w.innerHTML = `<span class="cr3m">3D didn't load · <button type="button" data-c3="map">Back to map</button></span>`; w.classList.add("on"); host._c3v = null; return; }
+  if (!w.isConnected || host._c3v !== 1) { v.close(); return; } host._c3v = v; const m = w.querySelector(".cr3m"); if (m) m.remove(); requestAnimationFrame(() => w.classList.add("on"));
+  // mountain airports: true scale unless you picked a height (5x Aspen walls hide the circle)
+  if (!ME.x3) AE3D.heights(S.c, S.h, S.fe).then(r => { if (host._c3v !== v || !r.ok) return; let lo = 1e9, hi = -1e9; r.g.forEach(z => { lo = Math.min(lo, z); hi = Math.max(hi, z); }); const ex = hi - lo > 1500 ? 1 : 5; if (ex !== (host._c3ex || 5)) { host._c3ex = ex; c3Ctl(host); c3Sync(host); } }); }
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-c3],[data-c3x]"); if (!b) return; const host = c3Host(b); if (!host) return;
+  if (b.dataset.c3x) { const ME = window.crBase && window.crBase.ME; if (ME) { ME.x3 = +b.dataset.c3x; try { window.crBase.save(); } catch (x) {} } c3Ctl(host); c3Sync(host); return; } c3Toggle(host, b.dataset.c3 === "3d"); });
 // reopen in 3D when that was the last view, once the flat map is on screen
 new MutationObserver(() => { const ME = window.crBase && window.crBase.ME; if (!ME || !ME.v3) return; document.querySelectorAll(".crmap[data-cr3a]:not([data-cr3o])").forEach(el => { if (!el.isConnected || !el.offsetWidth) return; el.dataset.cr3o = 1; cr3Toggle(el, true); }); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
 // side profile: crane height against the 40:1 departure climb surface and a 3° path from the nearest runway end
@@ -20811,7 +20849,7 @@ function circHtml(lid, L, st, host) { const A = D.apts[lid], tp = D.tpp, c = L.f
   const qr = crQuickRef(c, host).replace(/<\/details>$/, `<div class="meta cirt"></div></details>`);
   return `<div class="cirsel"><div class="cirp cirpk">${fly}${land}${cat}</div>`
     + `<select data-cirap hidden aria-hidden="true" tabindex="-1">${L.map(q => `<option value="${esc(q.n)}"${q.n === c.n ? " selected" : ""}>${esc(sh(q.n))} · ${esc(circMin(q))}</option>`).join("")}</select>${qr}</div>`
-    + `<div class="cirm"></div>`; }
+    + `${window.WebGLRenderingContext ? `<div class="cr3s" role="group" aria-label="Map view"><button type="button" data-c3="map" aria-pressed="true">Map</button><button type="button" data-c3="3d" aria-pressed="false">3D</button></div>` : ""}<div class="cirm"></div><div class="cr3c" hidden></div>`; }
 // the dots: the same check for every landing runway, one at a time after the panel draws (cached per settings)
 function crDots(host) { const w = host.querySelector(".cirmap"); if (!w || !host._cirSt) return; const st = host._cirSt, key0 = JSON.stringify([st.n, host._cirWx, host._cirWxU, crIas(), crBank(), crMg(), CRC(), CR_ARO, crNight(host).n]);
   host._cdc = host._cdc || {}; const tok = host._cdTok = (host._cdTok || 0) + 1, B = [...w.querySelectorAll("[data-cdot]")];
@@ -20939,9 +20977,11 @@ async function circMap(host) { const w = host.querySelector(".cirmap"), lid = ho
     if (ov && ov.mid && !p.legs.some(q => q.mid === ov.mid && (!q.s || q.t >= 12))) lab(ov.mid, `⚠ Overshooting tailwind · ${ov.tw} kt`, "crov");
     if (le) head(out(le, .08), out(le, .5), "#1f7a4d");
     crMissed(host, g, p, c, A, lid, ends, le);
-  } else {
+    host._c3d = { A, H, mda, cat, Rn, p, le, ld: l3 && !l3.late ? l3 : ld, obs: crObsEval(host, p), na: crNaPolys(A, H, crRuleO(host).nas) };
+  } else { host._c3d = { A, H, mda, cat, Rn, p: null, le, ae, obs: [], na: crNaPolys(A, H, crRuleO(host).nas) };
     if (ae) { const a = out(ae, Math.max(2.5, (Rn || 2) + .8)), b = out(ae, .25); L.polyline([a, b], { color: "#14324f", weight: 3, interactive: false }).addTo(g); head(b, a, "#14324f"); }
     if (le) { const a = out(le, 1.2), b = out(le, .08); L.polyline([a, b], { color: "#1f7a4d", weight: 3, dashArray: "6 5", interactive: false }).addTo(g); head(b, a, "#1f7a4d"); } }
+  if (host._c3v) c3Sync(host);
   // fit to the circle (start circling to the runway) when the approach, runway or path changes; keep the user's zoom otherwise
   const fk = [st.n, st.land, crMode(), !!p].join("|"), pb = p ? L.latLngBounds(p.ll.concat([p.start])) : null;
   if (host._cirFit !== fk || !el._fit || (pb && el._fitted && !m.getBounds().contains(pb))) { host._cirFit = fk; el._fit = 1;
