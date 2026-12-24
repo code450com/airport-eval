@@ -170,8 +170,8 @@ def crosscheck(B, eff):
                     if not best or e > best[2]: best = (x, y, e)
             if best and best[2] > .3:
                 over = [s2[2] for s2 in B if any(inside(best[0] * 1e4, best[1] * 1e4, list(zip(r2[1::2], r2[0::2]))) for r2 in s2[5])]
-                got = min(over) if over else None
-                if got is None or abs(got - lv) > 1: fl.append((nm, lv, got, round(best[1], 3), round(best[0], 3)))
+                # both files draw shelves as overlapping layers, so the NASR floor must be one of the CIFP floors over that point
+                if not any(abs(g - lv) <= 1 for g in over): fl.append((nm, lv, sorted(set(over)), round(best[1], 3), round(best[0], 3)))
         worst.sort(reverse=True)
         print(f"cross-check: shapefile {len(shapes)} Class B polygons, CIFP {len(B)} sectors; outline gap over 0.5 NM in {sum(1 for w in worst if w[0] > .5)} polygons")
         for w in worst[:12]: print("  outline gap %.2f NM  %s  floor %s ceiling %s" % w)
