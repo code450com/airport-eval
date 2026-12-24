@@ -7601,7 +7601,7 @@ function fdgZoom(x, n) { const V = x.querySelector(".fdgv"), p = n && x._hs && x
   if (!p) return fdgSet(x, 1, 0, 0, true); const w = V.clientWidth, h = V.clientHeight, s = 3.2; fdgSet(x, s, w / 2 - p[0] * w * s, h / 2 - p[1] * h * s, true); }
 function fdgView(x) { const V = x.querySelector(".fdgv"); x._z = { s: 1, tx: 0, ty: 0 }; fdgSet(x, 1, 0, 0);
   const P = new Map(); let g = null, lastTap = 0;
-  const rel = e => { const r = V.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const rel = e => { const r = V.getBoundingClientRect(), a = (x._rot || 0) * Math.PI / 180; if (!a) return [e.clientX - r.left, e.clientY - r.top]; const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), c = Math.cos(a), sn = Math.sin(a); return [c * dx + sn * dy + V.offsetWidth / 2, -sn * dx + c * dy + V.offsetHeight / 2]; }; // rotated chart: pointer back into the chart's own frame
   const start = () => { const z = x._z, pts = [...P.values()];
     if (pts.length === 1) g = { k: 1, p: pts[0], z: { ...z } };
     else if (pts.length >= 2) { const [a, b] = pts; g = { k: 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z: { ...z } }; } };
@@ -7617,6 +7617,18 @@ function fdgView(x) { const V = x.querySelector(".fdgv"); x._z = { s: 1, tx: 0, 
     g = null; if (P.size) start(); };
   ["pointerup", "pointercancel", "pointerleave"].forEach(k => V.addEventListener(k, end));
   V.addEventListener("wheel", e => { if (!e.ctrlKey && x._z.s <= 1.01) return; e.preventDefault(); const [mx, my] = rel(e), z = x._z, s = Math.max(1, Math.min(6, z.s * Math.exp(-e.deltaY / 300))), f = s / z.s; fdgSet(x, s, mx - (mx - z.tx) * f, my - (my - z.ty) * f); }, { passive: false }); }
+// rotate the FAA chart in quarter turns (Steven 2026-12-24, KLAX is printed sideways): the whole chart box (canvas + overlay + location dot) turns together,
+// so everything stays locked to the chart; overlay tags are turned back so they read upright
+function fdgRot(x, deg) { const W = x.querySelector(".fgw"), V = x.querySelector(".fdgv"); if (!W || !V) return; deg = ((+deg || 0) % 360 + 360) % 360; const ch = (x._rot || 0) !== deg; x._rot = deg;
+  const m = /([\d.]+)\s*\/\s*([\d.]+)/.exec(V.style.aspectRatio || ""), ar = m ? m[1] / m[2] : 396 / 612;
+  W.style.height = ""; W.style.maxWidth = ""; V.style.position = ""; V.style.width = ""; V.style.left = ""; V.style.top = ""; V.style.transform = deg ? `rotate(${deg}deg)` : "";
+  if (deg % 180) { W.style.maxWidth = "none"; const cw = W.clientWidth || 360, vw = cw * ar ; W.style.height = vw + "px"; V.style.position = "absolute"; V.style.width = vw + "px"; V.style.left = (cw - vw) / 2 + "px"; V.style.top = (vw - cw) / 2 + "px"; }
+  if (ch) fdgSet(x, 1, 0, 0); fdgUp(x); }
+function fdgUp(x) { const deg = x._rot || 0; x.querySelectorAll(".pbfsv text").forEach(t => { const els = [t]; let r = t.previousElementSibling; while (r && r.tagName !== "rect") r = r.previousElementSibling;
+    let b; try { b = t.getBBox(); } catch (e) { return; } const cx0 = b.x + b.width / 2, cy0 = b.y + b.height / 2; let c = [cx0, cy0];
+    if (r) { try { const q = r.getBBox(); if (cx0 >= q.x && cx0 <= q.x + q.width && cy0 >= q.y && cy0 <= q.y + q.height) { els.push(r); c = [q.x + q.width / 2, q.y + q.height / 2]; } } catch (e) {} }
+    els.forEach(e => { if (e.dataset.tf0 === undefined) e.dataset.tf0 = e.getAttribute("transform") || ""; const t0 = e.dataset.tf0; const tr = (deg ? `rotate(${-deg} ${c[0].toFixed(1)} ${c[1].toFixed(1)}) ` : "") + t0; if (tr.trim()) e.setAttribute("transform", tr.trim()); else e.removeAttribute("transform"); }); }); }
+window.addEventListener("resize", () => document.querySelectorAll(".fdgx").forEach(x => { if (x._rot % 180) fdgRot(x, x._rot); }));
 // ---- You are here on FAA charts (Steven picked T2 + A2, 2026-12-15): the daily job fits each d-TPP airport diagram and approach plan view to
 // latitude/longitude (georef.py -> geo/<LID>.json, loaded only when a chart opens). No fit, no dot. The location script (end of page) draws it.
 const GEOF = {};
@@ -8839,6 +8851,7 @@ html body .dgmenu .dgmr .dggp .gpback{display:inline-flex;align-items:center;wid
 .dgmenu .dgmgg{display:flex;flex-wrap:wrap;gap:4px}.dgmenu .dgmgg button{border:1.5px solid var(--tc);color:var(--tc);background:#fff;border-radius:12px;font:inherit;font-size:0.75rem;font-weight:800;padding:2px 9px;min-height:30px;min-width:38px;cursor:pointer}.dgmenu .dgmgg button.on{background:var(--tc);color:#fff}
 .dgtxs{margin:14px 0 4px;padding:12px 14px;border:1px solid #d6dee7;border-radius:14px;background:#fff}
 .dgtxh{font-size:0.72rem;font-weight:900;letter-spacing:.08em;color:var(--navy);margin-bottom:8px}.dgtxh span{font-weight:600;letter-spacing:0;color:#5b6b7a;margin-left:6px;text-transform:none}
+.fgw>.fgrot{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;white-space:nowrap;z-index:5;min-height:34px;padding:0 12px;border-radius:17px;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:0 3px 10px rgba(0,0,0,.2);font:inherit;font-size:0.8125rem;font-weight:800;color:var(--navy);cursor:pointer}
 .dgk .dgfaa .pbsw{display:none}.dgk .dgfaa{min-height:320px}.dgk .dgfaa .fdgx{margin:0}
 .mm.mcdu .mcs{margin-top:6px;min-height:36px;background:#fff;border:1px solid #c9d1dc;border-radius:6px;padding:7px 10px;font-size:0.8125rem;line-height:1.35;color:#1d2733}
 .mm.mcdu .mmst{left:50%;transform:translateX(-50%)}
@@ -14838,6 +14851,7 @@ async function pbMapDraw0(mx, A, lid, d, kind) { try { localStorage.setItem("pbK
   if (x) { mx.innerHTML = sw; wire(); mx.appendChild(x); x.querySelectorAll(".pbfsv,.pbfk").forEach(n => n.remove()); }
   else { mx.innerHTML = sw + `<div class="fdgx on" data-f="${esc(A.ad)}" data-lid="${esc(lid)}" data-tpp="${esc(D.tpp)}"><div><div class="fdgin"></div></div></div>`; wire(); x = mx.querySelector(".fdgx"); await fdgLoad(x); if (mx._t !== tok) { return; } if (x.querySelector(".fdgv canvas")) { Object.keys(PC).forEach(k => { if (k !== lid) delete PC[k]; }); PC[lid] = x; } }
   const V = x.querySelector(".fdgv"); if (!V || !V.querySelector("canvas")) return;
+  { let r0 = 0; try { r0 = +localStorage.getItem("faaRot:" + lid) || 0; } catch (e) {} fdgRot(x, r0); }
   const T = fit.t, w = V.clientWidth || 360, h = V.clientHeight || 560, U = ll => [T[4] + T[2] * (ll[1] - T[1]) + T[3] * (ll[0] - T[0]), T[7] + T[5] * (ll[1] - T[1]) + T[6] * (ll[0] - T[0])];
   const d2 = { ...d, hsAll: d.hs || [] }; let o = V.querySelector(".fgo"); if (!o) { o = document.createElement("div"); o.className = "fgo"; o.setAttribute("aria-hidden", "true"); V.append(o); }
   o.style.mixBlendMode = "multiply"; // Steven 2026-12-21: the highlight tints the chart instead of covering it, so printed taxiway letters stay black and readable
@@ -14845,6 +14859,9 @@ async function pbMapDraw0(mx, A, lid, d, kind) { try { localStorage.setItem("pbK
   const k = Math.min(w, 640) / 560, vw = w / k, vh = h / k;
   o.insertAdjacentHTML("afterbegin", `<svg class="pbfsv" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" preserveAspectRatio="none" style="position:absolute;left:0;top:0;width:100%;height:100%">${pbRouteOv(d2)(ll => { const q = U(ll); return [q[0] * vw, q[1] * vh]; }, { W: vw, H: vh, boxes: [], hit: () => false })}</svg>`);
   o.querySelectorAll("[data-pbx]").forEach(g => g.addEventListener("click", ev => { ev.stopPropagation(); try { localStorage.setItem("pbExit:" + lid, g.dataset.pbx); } catch (e) {} pbBoxRefresh(A, lid); }));
+  fdgUp(x);
+  { const W = x.querySelector(".fgw"); let rb = W && W.querySelector(":scope > .fgrot"); if (W && !rb) { W.insertAdjacentHTML("beforeend", `<button type="button" class="fgrot" aria-label="Rotate the chart a quarter turn">↻ Rotate</button>`); rb = W.querySelector(":scope > .fgrot"); }
+    if (rb) rb.onclick = ev => { ev.stopPropagation(); const n = ((x._rot || 0) + 90) % 360; try { if (n) localStorage.setItem("faaRot:" + lid, n); else localStorage.removeItem("faaRot:" + lid); } catch (e) {} const V = x.querySelector(".fdgv"); if (V && !matchMedia("(prefers-reduced-motion: reduce)").matches) { V.style.transition = "opacity .18s"; V.style.opacity = "0"; setTimeout(() => { fdgRot(x, n); V.style.opacity = ""; }, 180); } else fdgRot(x, n); }; }
   x.querySelector(".fdgcap").insertAdjacentHTML("beforebegin", `<div class="pbfk">` + pbKey(d2) + `<div class="meta">Route, closures and hot spot rings are laid over the FAA chart by map position, so they can be a little off; the chart's own printed hot spots and taxiway names are the reference.</div></div>`); 
   // same zoom as the other Taxi maps (Steven 2026-12-21): tap to zoom in, drag to move, pinch; "Zoomed n x" line with − and Whole airport (fixed height so nothing jumps)
   x._tapz = 1; const old = mx.querySelector(":scope > .mzm"); if (old) old.remove();
