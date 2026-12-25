@@ -25470,6 +25470,10 @@ html body #checks .ckb:hover .ckx{background:#e2e8f0}html body #checks .ckb[aria
 /* iPhone: opened-tile header and tab chips stay on one line (Steven 2026-12-11) */
 @media (max-width:600px){html body .clbar{gap:6px;padding:5px 5px 5px 10px}html body .clbar .clt{flex:1 1 auto;min-width:0;font-size:.75rem;letter-spacing:.3px;line-height:1.2}html body .clbar .clinfo{margin-right:0;flex:none}html body .clbar .clhd,html body .clbar .clb{flex:none;white-space:nowrap}html body .clbar .clhd{font-size:0;padding:6px 10px}html body .clbar .clhd::after{content:"Hide";font-size:.75rem}html body .clbar .clb{padding:6px 10px}
 html body .rgtabs{gap:5px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}html body .rgtabs::-webkit-scrollbar{display:none}html body .rgtabs button{font-size:.75rem;padding:4px 10px;min-height:40px;white-space:nowrap;flex:none}}
+/* Map full screen must never be trapped (Steven 2026-12-25, iPhone Route Map pop-over): a position:fixed map is sized to its nearest ancestor that has a transform, filter, backdrop-filter, contain or will-change, and clipped by its overflow. While a map is full screen, switch those off on every ancestor. */
+html.g5fs :has(.mm.fs),html.g5fs :has(.cirm.fs){transform:none!important;filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;contain:none!important;will-change:auto!important;perspective:none!important;container-type:normal!important;content-visibility:visible!important;overflow:visible!important;clip-path:none!important;opacity:1!important;transition:none!important;animation:none!important}
+/* iPhone: the Route Map pop-over opens in the flow of the trip card (it was an overlay the card's edge cut off), map as tall as the width allows */
+@media (max-width:600px){html body #tpw .tprl .rlmw{position:static;width:100%;max-width:none;margin-top:8px;box-shadow:0 2px 10px rgba(20,50,79,.14);transform:none}html body #tpw .tprl .rlmap .mmap{height:min(360px,52vh)!important}}
 </style>
 <style id="extcss">
 /* map full screen on iPhone: the old ".fs" row style centered the map at 0 width (Steven 2026-12-11) */
