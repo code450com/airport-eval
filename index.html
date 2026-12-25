@@ -2081,8 +2081,8 @@ function rwPaint(a, b, k, wft, seed) { const L = Math.hypot(b[0] - a[0], b[1] - 
     if (lf > 4000) [[1000, 150, 30, 36], [500, 75, 8, 22], [1500, 75, 8, 22], [2000, 75, 8, 22]].forEach(([d, bl, wd, of]) => [-1, 1].forEach(sg => { o += ln(D(d), sg * of, D(d + bl), sg * of, wd); })); });
   return o; }
 // painted runway numbers on the flat Map, read on approach (Steven 2026-12-25): digits with L/C/R under them, true size when zoomed in, sized to the drawn runway width when zoomed out, plus a simple centerline and threshold bars at the wide view
-function rwNums(a, b, k, wft, sw, ids, zm) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1 || sw < 8) return ""; const f = v => v.toFixed(1); let o = "";
-  const fs = zm ? Math.max(55 * k, 9) : Math.max(7.5, sw * .78), dist = zm ? Math.max(210 * k, fs * 1.6) : sw * 1.5 + 4;
+function rwNums(a, b, k, wft, sw, ids, zm) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1 || sw < 5) return ""; const f = v => v.toFixed(1); let o = "";
+  const fs = zm ? Math.max(55 * k, 9) : Math.max(8.5, sw * 1.05), dist = zm ? Math.max(210 * k, fs * 1.6) : sw * 1.6 + 5;
   if (L < dist * 2 + fs * 3) return "";
   if (!zm) { const ux0 = (b[0] - a[0]) / L, uy0 = (b[1] - a[1]) / L, nx0 = -uy0, ny0 = ux0, hw = sw / 2 - 1.1, tz = Math.min(L * .3, 3000 * k);
     [-1, 1].forEach(sg => { o += `<line x1="${f(a[0] + nx0 * hw * sg)}" y1="${f(a[1] + ny0 * hw * sg)}" x2="${f(b[0] + nx0 * hw * sg)}" y2="${f(b[1] + ny0 * hw * sg)}" stroke="#fff" stroke-width=".8" opacity=".75"/>`; });
