@@ -5335,7 +5335,7 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
   // terrain contours as the ground picture (Steven 2026-12-25): elevation tiles (Worker /terr) -> light map-style paper with water, soft elevation tint, thin contour lines, thicker labeled index contours
   function contour(c, h, inner) { const key = ["ct", c[0].toFixed(4), c[1].toFixed(4), h].join("|"); if (IMC.has(key)) return IMC.get(key);
     const p = (async () => { const k = Math.cos(c[0] * Math.PI / 180), n0 = c[0] + h / 60, s0 = c[0] - h / 60, w0 = c[1] - h / 60 / k, e0 = c[1] + h / 60 / k;
-      let z = 12; for (; z > 3; z--) { const n = 2 ** z, nx = Math.floor(tx(e0, n)) - Math.floor(tx(w0, n)) + 1, ny = Math.floor(ty(s0, n)) - Math.floor(ty(n0, n)) + 1; if (nx * ny <= 25) break; }
+      let z = 11; for (; z > 6; z--) { const n = 2 ** z, nx = Math.floor(tx(e0, n)) - Math.floor(tx(w0, n)) + 1, ny = Math.floor(ty(s0, n)) - Math.floor(ty(n0, n)) + 1; if (nx * ny <= 25) break; } /* the Worker serves terrain tiles z 6 to 11 only */
       const n = 2 ** z, X0 = Math.floor(tx(w0, n)), Y0 = Math.floor(ty(n0, n)), X1 = Math.floor(tx(e0, n)), Y1 = Math.floor(ty(s0, n)), M = inner ? 1536 : 1024;
       const jobs = []; for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) jobs.push(typeof msaTile === "function" ? msaTile(z, x, y).then(e => [e, x, y]).catch(() => null) : Promise.resolve(null));
       const T = (await Promise.all(jobs)).filter(Boolean), E = new Float32Array(M * M).fill(NaN);
@@ -5354,7 +5354,7 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
       return cv; })(); IMC.set(key, p); return p; }
   // ground height grid, ft MSL, N x N, row 0 = north
   function heights(c, h, fe) { const key = [c[0].toFixed(4), c[1].toFixed(4), h].join("|"); if (GRC.has(key)) return GRC.get(key);
-    const p = (async () => { const k = Math.cos(c[0] * Math.PI / 180), z = h > 6 ? 11 : 12, n = 2 ** z, out = new Float32Array(N * N).fill(fe || 0);
+    const p = (async () => { const k = Math.cos(c[0] * Math.PI / 180), z = 11, n = 2 ** z, out = new Float32Array(N * N).fill(fe || 0);
       if (typeof HELPER_URL !== "string" || !HELPER_URL) return { g: out, ok: 0 };
       const pts = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const la = c[0] + h / 60 - j / (N - 1) * 2 * h / 60, lo = c[1] - h / 60 / k + i / (N - 1) * 2 * h / 60 / k; pts.push([tx(lo, n), ty(la, n)]); }
       const T = new Map(); pts.forEach(([x, y]) => { const q = Math.floor(x) + "/" + Math.floor(y); if (!T.has(q)) T.set(q, msaTile(z, Math.floor(x), Math.floor(y)).catch(() => null)); });
@@ -5446,8 +5446,9 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
       readout(); draw(); }
     function draw() { if (!live) return; const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return; ren.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix();
       sc.fog.near = Math.max(h * 1.8, V.r + h * 1.2); sc.fog.far = sc.fog.near + h * 2.2; const s = Math.sin(V.ph); cam.position.set(V.t.x + V.r * s * Math.sin(V.th), V.t.y + V.r * Math.cos(V.ph), V.t.z + V.r * s * Math.cos(V.th)); cam.lookAt(V.t); ren.render(sc, cam);
-      const pr = (v, el, o) => { const q = v.clone().project(cam), vis = q.z < 1 && Math.abs(q.x) < 1.05 && Math.abs(q.y) < 1.05; el.style.display = vis ? "" : "none"; if (vis) el.style.transform = `translate(${((q.x + 1) / 2 * W).toFixed(1)}px,${((1 - q.y) / 2 * H).toFixed(1)}px) translate(-50%,${o || "-100%"})`; return q.z; };
-      pins.forEach(q => { const z = pr(q.v, q.el); q.el.style.zIndex = String(2000 - Math.round(z * 1000)); }); tags.forEach(t => pr(t.v, t.el, "-50%"));
+      const pr = (v, el, o) => { const q = v.clone().project(cam), vis = q.z < 1 && Math.abs(q.x) < 1.05 && Math.abs(q.y) < 1.05; el.style.display = vis ? "" : "none"; if (vis) { el._p = [(q.x + 1) / 2 * W, (1 - q.y) / 2 * H]; el.style.transform = `translate(${el._p[0].toFixed(1)}px,${el._p[1].toFixed(1)}px) translate(-50%,${o || "-100%"})`; } return q.z; };
+      pins.forEach(q => { const z = pr(q.v, q.el); q.el.style.zIndex = String(2000 - Math.round(z * 1000)); }); { const kept = [], far = V.r > (S.vh || h) * 3.4; /* taxiway letters thin out with distance and never pile up: hidden when far, else one per ~46 x 22 px (Steven 2026-12-25) */
+        tags.forEach((t, i) => { pr(t.v, t.el, "-50%"); if (!/\btw\b/.test((S.tags[i] || {}).cls || "") || t.el.style.display === "none") return; const q = t.el._p; if (far || kept.some(k => Math.abs(k[0] - q[0]) < 46 && Math.abs(k[1] - q[1]) < 22)) { t.el.style.display = "none"; return; } kept.push(q); }); }
       const hb = [], hr = host.getBoundingClientRect(); pins.slice().sort((a, b) => (b.o.on ? 1 : 0) - (a.o.on ? 1 : 0) || (b.o.topC || 0) - (a.o.topC || 0)).forEach(q => { const sm = q.el.querySelector("small"); if (!sm || q.el.style.display === "none") return; sm.classList.remove("hid"); const r = sm.getBoundingClientRect(), b = [r.left - 2, r.top - 1, r.right + 2, r.bottom + 1];
         if (hb.some(c => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1])) sm.classList.add("hid"); else hb.push(b); }); }
     const req = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
