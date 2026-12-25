@@ -8190,9 +8190,10 @@ async function fdgLoad(x) {
     const doc = await lib.getDocument({ url: `${HELPER_URL}/tpp?c=${encodeURIComponent(D.tpp)}&f=${encodeURIComponent(f)}`, isEvalSupported: false, disableRange: true, disableAutoFetch: true }).promise;
     const pg = await doc.getPage(1), v1 = pg.getViewport({ scale: 1 }), V = x.querySelector(".fdgv");
     V.style.aspectRatio = `${v1.width} / ${v1.height}`;
-    // sharp enough for 4x zoom on a phone, capped at ~6 M pixels (iPhone canvas memory)
+    // sharp enough for 4x zoom on a phone
     const cw = V.clientWidth || 360, dpr = Math.min(window.devicePixelRatio || 1, 3);
-    let sc = cw * dpr * 2 / v1.width; sc = Math.min(sc, Math.sqrt(6e6 / (v1.width * v1.height)));
+    const big = Math.min(screen.width, screen.height) >= 700; /* iPad/desktop: ~14 M pixels (under the 16.7 M canvas limit) so the 6x zoom stays crisp (Steven 2026-12-25); phones 8 M */
+    let sc = cw * dpr * 3.5 / v1.width; sc = Math.min(sc, Math.sqrt((big ? 14e6 : 8e6) / (v1.width * v1.height)));
     const vp = pg.getViewport({ scale: sc }), cv = document.createElement("canvas"); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
     await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
     // "HS 1" or "HS" + "1" labels -> spot centers in 0..1 page units
