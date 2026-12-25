@@ -18313,14 +18313,22 @@ function ncApsFor(P, rw) { const F = (P && P.F) || {}; return Object.keys(F).map
 // which NOTAMs touch an item
 // fixes come from procs.js with a "*" on navaids (*MEM): strip it before the own-airport check, or every NOTAM saying "(6.9NM W MEM)" matched the approach.
 // A navaid named like the airport (MEM VOR) still matches, but only when the NOTAM is about that navaid.
+// an instrument approach procedure NOTAM (FDC "IAP ..." or an FDC naming an approach to a runway)
+const ncIapT = (raw, t) => /\bIAP\b/.test(t) || /^!FDC\b/.test(String(raw || "").trim().toUpperCase()) && /\b(ILS|LOC|LDA|SDF|RNAV|GPS|VOR|NDB|TACAN|GLS|RNP)\b[^.]{0,40}\bRWY \d/.test(t);
 function ncMatch(NL, A, it, own) { const F0 = [...new Set((it.fx || []).map(f => String(f || "").replace(/[^A-Z0-9]/gi, "").toUpperCase()))].filter(f => f.length >= 2 && !/^RW/.test(f));
-  const fx = F0.filter(f => !own.includes(f)), oN = F0.filter(f => own.includes(f));
+  const fx = F0.filter(f => !own.includes(f) && !(it.p === "~~" && it.pp && f === it.pp.replace(/\d$/, ""))), /* a transition leaves the STAR/SID's own name to its main box */ oN = F0.filter(f => own.includes(f));
   const fxRe = fx.length ? new RegExp(`\\b(${fx.join("|")})\\b`) : null, oRe = oN.length ? new RegExp(`\\b(${oN.join("|")}) (VOR|VORTAC|VOR/DME|DME|TACAN|NDB)\\b`) : null;
   return NL.filter(n => { const t = n.raw.toUpperCase().replace(/\s+/g, " ").replace(/^!?\S+ \S+ \S+ /, " ");
     if (it.k === "rw") return it.re.test(t) && !/\bIAP\b|\bILS\b|\bLOC\b|\b(GP|GS|GLIDE ?SLOPE|DME|OM|MM)\b/.test(t) && (it.dep ? true : !/\bTAKEOFF MINIMUMS|\bODP\b|\bDEP PROC/.test(t));
-    if (it.k === "proc") { const b = it.p.replace(/\d$/, ""), d = (it.p.match(/\d$/) || [""])[0]; return (d && new RegExp(`\\b${b}\\s*(${d}|${NCW[+d]})\\b`).test(t)) || (!d && new RegExp(`\\b${b}\\b`).test(t)) || (fxRe && fxRe.test(t)); }
+    if (it.k === "proc") { const pp = it.pp || it.p, b = pp.replace(/\d$/, ""), d = (pp.match(/\d$/) || [""])[0], named = pp !== "~~" && ((d && new RegExp(`\\b${b}\\s*(${d}|${NCW[+d]})\\b`).test(t)) || (!d && new RegExp(`\\b${b}\\b`).test(t)));
+      if (named && it.p !== "~~") return true; if (!fxRe || !fxRe.test(t)) return false;
+      // a shared fix or navaid isn't enough when the NOTAM is about another procedure (Steven 2026-12-25: KMIA ILS 27/9/12 approach NOTAMs naming DHP VORTAC sat under the PALMZ 2 STAR):
+      // approach (IAP) NOTAMs go to the approach box or "didn't match", takeoff minimums / ODPs to the departure runway, another SID/STAR by name to nobody here
+      if (named) return true; if (ncIapT(n.raw, t)) return false; if (it.kind === "E" && /\bTAKEOFF MINIMUMS|\bODP\b|\bDEP PROC|\(OBSTACLE\) DEPARTURE/.test(t)) return false;
+      const x = it.kind ? ntProcNm(t, it.kind === "D" ? "E" : "D") || ntProcNm(t, it.kind) : null; return !(x && !ntSameProc(x, pp)); }
     if (it.k === "ap") { const rw = it.rw, rr = rw ? ncRwRe(rw) : null; if (/\bIAP\b/.test(t)) return rr ? rr.test(t) && (!it.word || it.word.some(w => t.includes(w))) : t.includes(it.n.split(" ")[0]);
       if (rr && rr.test(t) && /\b(ILS|LOC|LOCALIZER|GP|GS|GLIDE ?SLOPE|GLIDEPATH|DME|OM|MM|ALS|ALSF\d?|MALSR?|MALSF|SSALR|ODALS|REIL|PAPI|VASI|TDZ|RCLL|CL LGT|RVR|LPV|LNAV|WAAS)\b/.test(t)) return true;
+      if (ntProcNm(t, "D") || ntProcNm(t, "E")) return false; /* a SID/STAR NOTAM sharing a fix isn't about your approach */
       return !!(fxRe && fxRe.test(t)) || !!(oRe && oRe.test(t)); }
     return false; }); }
 // obstacles that matter for one runway pick: "ap" = under the final approach (to 10 NM out, 0.5 NM either side widening to 1.5 NM) or beside the runway;
@@ -18400,8 +18408,12 @@ function ncCaret(f, j) { const d = document.getElementById("ncdet"), s = d && d.
   d.style.setProperty("--ncx", Math.max(18, Math.min(R.width - 18, x - R.left)).toFixed(1) + "px"); d.classList.toggle("ncco", x < Sr.left + 6 || x > Sr.right - 6);
   if (!s._ncs) { s._ncs = 1; s.addEventListener("scroll", () => { if (!s._raf) s._raf = requestAnimationFrame(() => { s._raf = 0; d.classList.add("ncnt"); ncCaret(); requestAnimationFrame(() => d.classList.remove("ncnt")); }); }, { passive: true }); }
   if (!d._ro && window.ResizeObserver) { d._ro = new ResizeObserver(() => ncCaret()); d._ro.observe(d); } }
-function ncShow(k) { const s = document.querySelector("#ncres .ncs"); if (!s) return; const b = s.querySelector(`[data-ncb="${k}"]`); if (!b) return; const Sr = s.getBoundingClientRect(), r = b.getBoundingClientRect(), m = 28;
-  let L = s.scrollLeft; if (r.left < Sr.left + m) L += r.left - Sr.left - m; else if (r.right > Sr.right - m) L += r.right - Sr.right + m; else return; s.scrollTo({ left: Math.max(0, L), behavior: NC_RM() ? "auto" : "smooth" }); }
+function ncShow(k, now) { const s = document.querySelector("#ncres .ncs"); if (!s) return; const b = s.querySelector(`[data-ncb="${k}"]`); if (!b) return; const Sr = s.getBoundingClientRect(), r = b.getBoundingClientRect(), m = 28;
+  let L = s.scrollLeft; if (r.left < Sr.left + m) L += r.left - Sr.left - m; else if (r.right > Sr.right - m) L += r.right - Sr.right + m; else return; s.scrollTo({ left: Math.max(0, L), behavior: now || NC_RM() ? "auto" : "smooth" }); }
+// on open/redraw, put the selected box in view at once (Steven 2026-12-25: the STAR box was picked but the strip sat at the departure end, so its panel read as departure).
+// The window is still sliding up and fonts may still be settling, so check again for a moment, unless the person has started scrolling the strip themselves.
+function ncShowNow(k) { const s = document.querySelector("#ncres .ncs"); if (!s) return; s._usr = 0; ["pointerdown", "wheel", "touchstart"].forEach(ev => s.addEventListener(ev, () => { s._usr = 1; }, { passive: true, once: true }));
+  const go = () => { if (!s.isConnected || s._usr || NC.pick !== k) return; ncShow(k, 1); ncCaret(); }; go(); requestAnimationFrame(go); [120, 320, 650].forEach(ms => setTimeout(go, ms)); }
 function ncGo(k, cont) { const d = document.getElementById("ncdet"), B = NC.B || []; if (!d || k < 0 || k >= B.length) return; const v = d.querySelector(".ncdv"), i = v && v.dataset.k !== "" ? +v.dataset.k : NC.pick;
   if (d._sw) { d._q = k; NC.pick = k; ncMark(k); return; } /* mid-slide: the last pick runs right after */
   NC.pick = k; if (k === i) { ncMark(k); return; } ncMark(k); ncShow(k);
@@ -18453,8 +18465,8 @@ async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) ret
   const gD = `DEPARTURE · ${icaoOfA(DA0)} · ${tmZ(new Date(td))}`;
   if (NLd) { const N = ncAct(NLd, td);
     box(gD, "RWY " + S.drw, "runway, lights, takeoff minimums, obstacles on the climb-out", take(ncMatch(N, DA0, { k: "rw", re: ncRwRe(S.drw), dep: 1 }, own(DA0)).concat(N.filter(n => crPath(n, DA0, S.drw, "dep")))), DA0);
-    if (S.sid) { box(gD, ncPN(S.sid), "SID", take(ncMatch(N, DA0, { k: "proc", p: S.sid, fx: fxOf(pd.P.D[S.sid], "", S.drw) }, own(DA0))), DA0);
-      if (S.sidt) box(gD, S.sidt, "SID transition", take(ncMatch(N, DA0, { k: "proc", p: "~~", fx: (pd.P.D[S.sid][S.sidt] || "").split(" ") }, own(DA0))), DA0); }
+    if (S.sid) { box(gD, ncPN(S.sid), "SID", take(ncMatch(N, DA0, { k: "proc", kind: "D", p: S.sid, fx: fxOf(pd.P.D[S.sid], "", S.drw) }, own(DA0))), DA0);
+      if (S.sidt) box(gD, S.sidt, "SID transition", take(ncMatch(N, DA0, { k: "proc", kind: "D", pp: S.sid, p: "~~", fx: (pd.P.D[S.sid][S.sidt] || "").split(" ") }, own(DA0))), DA0); }
     { const G = take(gpsNtm(NLd, td)); if (G.length) box(gD, "GPS / WAAS", "RNAV departures and routes", G, DA0); } }
   else B.push({ g: gD, nm: "NOTAMs", sub: "didn't load", n: 0, lv: "n", h: `<p class="meta">NOTAMs didn't load. Use the NOTAMs tile.</p>` });
   const restD = NLd ? ncAct(NLd, td).filter(n => !used.has(n.key)) : []; used = new Set();
@@ -18464,8 +18476,8 @@ async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) ret
   let restA = [];
   const gA = AA ? `ARRIVAL · ${icaoOfA(AA)} · ${tmZ(new Date(ta))}` : "";
   if (AA && NLa) { const N = ncAct(NLa, ta), ap = S.ap ? ncApName(S.ap) : null;
-    if (S.star) { if (S.start) box(gA, S.start, "STAR transition", take(ncMatch(N, AA, { k: "proc", p: "~~", fx: (pa.P.E[S.star][S.start] || "").split(" ") }, own(AA))), AA);
-      box(gA, ncPN(S.star), "STAR", take(ncMatch(N, AA, { k: "proc", p: S.star, fx: fxOf(pa.P.E[S.star], "") }, own(AA))), AA); }
+    if (S.star) { if (S.start) box(gA, S.start, "STAR transition", take(ncMatch(N, AA, { k: "proc", kind: "E", pp: S.star, p: "~~", fx: (pa.P.E[S.star][S.start] || "").split(" ") }, own(AA))), AA);
+      box(gA, ncPN(S.star), "STAR", take(ncMatch(N, AA, { k: "proc", kind: "E", p: S.star, fx: fxOf(pa.P.E[S.star], "") }, own(AA))), AA); }
     const onF = N.filter(n => crPath(n, AA, (ap && ap.rw) || S.arw, "ap"));
     if (ap) box(gA, ap.n.replace(/ RWY /, " "), "approach, obstacles under the final", take(ncMatch(N, AA, { k: "ap", rw: ap.rw || S.arw, n: ap.n, word: ({ I: ["ILS"], L: ["LOC"], R: ["RNAV", "GPS"], H: ["RNP"], V: ["VOR"], D: ["VOR"], N: ["NDB"], Q: ["NDB"], X: ["LDA"], J: ["GLS"] })[ap.t], fx: pa.P && pa.P.F[S.ap] ? fxOf(pa.P.F[S.ap]) : [] }, own(AA)).concat(onF)), AA);
     else box(gA, `RWY ${S.arw} approaches`, "any approach, obstacles under the final", take(ncMatch(N, AA, { k: "ap", rw: S.arw, n: "" }, own(AA)).concat(onF)), AA);
@@ -18481,7 +18493,7 @@ async function ncDraw() { const b = document.getElementById("ncxb"); if (!b) ret
   out += `<div id="ncdet" class="ncdet ${(B[NC.pick] || {}).lv || "n"}" role="tabpanel" aria-roledescription="carousel"><div class="ncdv" data-k="${NC.pick}">${ncDet(NC.pick)}</div></div>`;
   out += `<div class="gpsr" style="margin-top:12px"><a class="gpsb" href="https://sapt.faa.gov/" target="_blank" rel="noopener">Check RAIM (FAA SAPT) ›</a><span class="meta">for ${esc(icaoOfA(DA0))} at ${esc(gpsDay(td))}${AA ? ` and ${esc(icaoOfA(AA))} at ${esc(gpsDay(ta))}` : ""}, ±1 hour (receivers without WAAS)</span></div>`;
   [[restD, DA0], [restA, AA]].forEach(([rest, A]) => { if (A && rest.length) out += `<details class="ncrest"><summary>${rest.length} other ${esc(icaoOfA(A))} NOTAMs didn't match anything you picked</summary>${ncList(rest, A, n => `<div class="ncn"><b>${esc(n.head)}</b><code>${esc(n.raw)}</code></div>`)}</details>`; });
-  const r = document.getElementById("ncres"); if (r) { r.innerHTML = out + `<div class="cap">Experimental. Matched by procedure, fixes, navaids${G5P ? ` (FAA CIFP ${esc(G5P.cifp)})` : ""}, runway, ILS and lights, within an hour of your ETD or ETA. NOTAMs filed under a navaid or Center ID aren't included yet. Read the full NOTAMs.</div>`; ncCaret(); ncShow(NC.pick); } }
+  const r = document.getElementById("ncres"); if (r) { r.innerHTML = out + `<div class="cap">Experimental. Matched by procedure, fixes, navaids${G5P ? ` (FAA CIFP ${esc(G5P.cifp)})` : ""}, runway, ILS and lights, within an hour of your ETD or ETA. NOTAMs filed under a navaid or Center ID aren't included yet. Read the full NOTAMs.</div>`; ncCaret(); ncShowNow(NC.pick); } }
 
 // ---- Fun facts (Steven picked F4 trip pair, 2026-12-10: "only a small icon that opens to show more; not obtrusive"). Free: Wikidata finds the articles, Wikipedia text (CC BY-SA), sentences picked by simple rules, rotated by day. ----
 const FF = { off: 0 }, FF_ST = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", DC: "District of Columbia", PR: "Puerto Rico" };
@@ -19113,8 +19125,8 @@ async function rqNotams(R) { try { await needX(); } catch (e) {}
   let rest = 0;
   if (NLd) { const N = ncAct(NLd, td);
     put("drw", take(ncMatch(N, DA0, { k: "rw", re: ncRwRe(S.drw), dep: 1 }, own(DA0)).concat(N.filter(n => crPath(n, DA0, S.drw, "dep")))), DA0);
-    if (S.sid && pd.P && pd.P.D && pd.P.D[S.sid]) { const L = take(ncMatch(N, DA0, { k: "proc", p: S.sid, fx: fxOf(pd.P.D[S.sid], "", S.drw) }, own(DA0)));
-      const T = S.sidt ? take(ncMatch(N, DA0, { k: "proc", p: "~~", fx: (pd.P.D[S.sid][S.sidt] || "").split(" ") }, own(DA0))) : []; put("sid", L.concat(T), DA0); }
+    if (S.sid && pd.P && pd.P.D && pd.P.D[S.sid]) { const L = take(ncMatch(N, DA0, { k: "proc", kind: "D", p: S.sid, fx: fxOf(pd.P.D[S.sid], "", S.drw) }, own(DA0)));
+      const T = S.sidt ? take(ncMatch(N, DA0, { k: "proc", kind: "D", pp: S.sid, p: "~~", fx: (pd.P.D[S.sid][S.sidt] || "").split(" ") }, own(DA0))) : []; put("sid", L.concat(T), DA0); }
     else put("sid", [], DA0, S.sid ? "" : "No SID picked");
     rest += N.filter(n => !used.has(n.key)).length; }
   else { B.drw = B.sid = { lv: "n", n: 0, L: [], err: 1 }; }
@@ -19122,8 +19134,8 @@ async function rqNotams(R) { try { await needX(); } catch (e) {}
   if (RT) { let Z = null; try { Z = await routeHazards(RT); } catch (e) {} const T = Z ? Z.H.filter(h => h.k === "tfr") : null; B.en = { lv: T == null ? "n" : T.length ? "a" : "g", n: T ? T.length : 0, T, err: T == null }; }
   else B.en = { lv: "n", n: 0, T: null, err: 1 };
   if (NLa) { const N = ncAct(NLa, ta), ap = S.ap ? ncApName(S.ap) : null;
-    if (S.star && pa.P && pa.P.E && pa.P.E[S.star]) { const T = S.start ? take(ncMatch(N, AA, { k: "proc", p: "~~", fx: (pa.P.E[S.star][S.start] || "").split(" ") }, own(AA))) : [];
-      put("star", T.concat(take(ncMatch(N, AA, { k: "proc", p: S.star, fx: fxOf(pa.P.E[S.star], "") }, own(AA)))), AA); }
+    if (S.star && pa.P && pa.P.E && pa.P.E[S.star]) { const T = S.start ? take(ncMatch(N, AA, { k: "proc", kind: "E", pp: S.star, p: "~~", fx: (pa.P.E[S.star][S.start] || "").split(" ") }, own(AA))) : [];
+      put("star", T.concat(take(ncMatch(N, AA, { k: "proc", kind: "E", p: S.star, fx: fxOf(pa.P.E[S.star], "") }, own(AA)))), AA); }
     else put("star", [], AA, S.star ? "" : "No STAR picked");
     let L = ap ? take(ncMatch(N, AA, { k: "ap", rw: ap.rw || S.arw, n: ap.n, word: ({ I: ["ILS"], L: ["LOC"], R: ["RNAV", "GPS"], H: ["RNP"], V: ["VOR"], D: ["VOR"], N: ["NDB"], Q: ["NDB"], X: ["LDA"], J: ["GLS"] })[ap.t], fx: pa.P && pa.P.F && pa.P.F[S.ap] ? fxOf(pa.P.F[S.ap]) : [] }, own(AA)))
       : take(ncMatch(N, AA, { k: "ap", rw: S.arw, n: "" }, own(AA)));
