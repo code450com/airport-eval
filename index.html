@@ -13946,7 +13946,8 @@ async function ci3Data(R) { if (R.CI3) return R.CI3; const F = await routeProfil
   const n = 160, PP = []; for (let i = 0; i <= n; i++) { const a = i / n * R.dist; PP.push({ a, c: rAt(R, Math.min(.9999, Math.max(.0001, i / n))), ft: F.alt(a) }); }
   const la = PP.map(p => p.c[0]), lo = PP.map(p => p.c[1]), c = [(Math.min(...la) + Math.max(...la)) / 2, (Math.min(...lo) + Math.max(...lo)) / 2], k = Math.cos(c[0] * D2R);
   const xy = q => [(q[1] - c[1]) * 60 * k, -(q[0] - c[0]) * 60], h = Math.max(80, ...PP.map(p => xy(p.c)).map(q => Math.max(Math.abs(q[0]), Math.abs(q[1])))) + 70;
-  return (R.CI3 = { F, P, Q, crs, PP, n, c, h, k, xy, off }); }
+  const HZ = await trTO(routeHazards(R), 8000).catch(() => null);
+  return (R.CI3 = { F, P, Q, crs, PP, n, c, h, k, xy, off, HZ }); }
 function ci3Spec(R, D, o) { const F = D.F, P = D.P, boxes = [], tags = [], seg = R.dist / Math.max(1, P.length - 1), cols = [];
   // clouds: one block per model level per column (route + both sides), darker where the cover is higher
   if (o.cl) { P.forEach((p, i) => { cols.push({ c: p.c, L: p.L, i }); }); D.Q.forEach(q => q.L && cols.push({ c: q.c, L: q.L, i: q.i }));
@@ -13970,14 +13971,17 @@ function ci3Spec(R, D, o) { const F = D.F, P = D.P, boxes = [], tags = [], seg =
   if (edrLv(mt.turbAt) >= 2) tags.push({ t: `${TURN[edrLv(mt.turbAt)]} turbulence · ${fmt(mt.along)} NM`, p: [mt.c[0], mt.c[1], mt.alt + 8000], cls: "odg red" });
   if (o.fz) { const z = P[Math.round(P.length * .3)]; if (z && z.fz != null) tags.push({ t: `0°C · ${fmt(Math.round(z.fz / 500) * 500)} ft`, p: [z.c[0], z.c[1], z.fz], cls: "ci3z" }); }
   tags.push({ t: R.dep.id, p: [D.PP[0].c[0], D.PP[0].c[1], 3000], cls: "odn" }, { t: R.dest.id, p: [D.PP[D.n].c[0], D.PP[D.n].c[1], 3000], cls: "odn" });
-  return { mi, mt, S: { c: D.c, h: D.h, flat: 1, below: 1, base: "street", ex: o.ex, fe: 0, rw: [], lines, boxes, mesh, tags } }; }
+  // PIREPs near the route (Steven 2026-12-25 "Can PIREPs show on the 3d turbulence map?"): a pin up to the reported level, red for moderate or worse, tap for the report
+  const poles = []; ((D.HZ && D.HZ.H) || []).forEach(z => { if (z.k !== "pir" || !z.pt || near(z.pt) > 80) return; const ft = +((z.sub || "").match(/FL(\d+)/) || [])[1] * 100 || null; if (!ft) return;
+    poles.push({ la: z.pt[0], lo: z.pt[1], n: "P", on: z.lv === "r", top: ft, t: z.t, s0: z.t.replace(/^PIREP · /, "") + " · " + flTxt(ft) }); });
+  return { mi, mt, nP: poles.length, S: { c: D.c, h: D.h, flat: 1, below: 1, base: "street", ex: o.ex, fe: 0, rw: [], lines, boxes, mesh, tags, poles, note: q => [q.s0 || "", q.on ? "" : "ok"] } }; }
 function ci3Opt() { const ME = window.crBase && window.crBase.ME || {}, s = ME.cs || {}; return { ex: ME.xc || 40, cl: s.cl !== 0, ic: s.ic !== 0, tu: s.tu !== 0, fz: s.fz !== 0 }; }
 function ci3Ctl(w) { const cb = w.querySelector(".ci3c"), o = w._o, op = ci3Opt(), F = w._D && w._D.F; if (!cb) return; cb.hidden = !w._v; if (!o || !F) return;
   const ch = [["cl", "Cloud"], ["ic", "Icing"], ["tu", "Turbulence"], ["fz", "Freezing level"]];
   cb.innerHTML = `<div class="od3k ci3s"><b>${(o.mi.iceAt || 0) >= 1 ? `${ICEN[Math.min(4, o.mi.iceAt)]} icing on your path near ${fmt(o.mi.along)} NM` : F.GI ? "No icing on your path" : "Icing forecast didn't load"} · ${edrLv(o.mt.turbAt) >= 2 ? `${TURN[edrLv(o.mt.turbAt)].toLowerCase()} turbulence near ${fmt(o.mt.along)} NM` : F.GT ? "no moderate turbulence on your path" : "turbulence forecast didn't load"}</b></div>`
     + `<span class="cr3k">Show</span><span class="cr3g">${ch.map(([k, t]) => `<button type="button" data-ci3s="${k}" aria-pressed="${op[k]}">${t}</button>`).join("")}</span>`
     + `<span class="cr3k">Height</span><span class="cr3g">${CI3_X.map(x => `<button type="button" data-ci3x="${x}" aria-pressed="${x === op.ex}">${x}×</button>`).join("")}</span>`
-    + `<div class="od3k"><span><i style="border-color:#8a96a3"></i>Cloud (model, darker = more)</span><span><i style="border-color:#a9d4f5"></i>Trace/light · <i style="border-color:#3d8fd6"></i>moderate · <i style="border-color:#173f8f"></i>heavy icing</span><span><i style="border-color:#e08a2b"></i>Moderate · <i style="border-color:#b3261e"></i>severe turbulence</span><span><i style="border-color:#2e7bbf"></i>0°C level</span><span>Your path turns blue in moderate icing, red in moderate turbulence · drag to turn and tilt, under it too · two fingers to move or zoom</span></div>`; }
+    + `<div class="od3k"><span><i style="border-color:#8a96a3"></i>Cloud (model, darker = more)</span><span><i style="border-color:#a9d4f5"></i>Trace/light · <i style="border-color:#3d8fd6"></i>moderate · <i style="border-color:#173f8f"></i>heavy icing</span><span><i style="border-color:#e08a2b"></i>Moderate · <i style="border-color:#b3261e"></i>severe turbulence</span><span><i style="border-color:#2e7bbf"></i>0°C level</span><span>${o.nP ? "P = PIREP, pin up to its reported level · " : ""}Your path turns blue in moderate icing, red in moderate turbulence · drag to turn and tilt, under it too · two fingers to move or zoom</span></div>`; }
 async function ci3Toggle(w, on) { const ME = window.crBase && window.crBase.ME || {}, sv = () => { try { window.crBase && window.crBase.save(); } catch (e) {} }, f = w.querySelector(".ci3f"), R = w._R, box = w.parentNode; if (!f || !R) return;
   w.querySelectorAll("[data-ci3]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.ci3 === "3d") === on))); ME.c3 = on ? 1 : 0; sv(); if (box) box.classList.toggle("ci3on", on);
   if (!on) { const c = f.querySelector(".cr3w"), v = w._v; w._v = null; ci3Ctl(w); f.classList.remove("on3"); if (c) c.classList.remove("on"); setTimeout(() => { if (v && v.close) v.close(); if (c) c.remove(); }, 320); return; }
