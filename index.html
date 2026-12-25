@@ -7762,6 +7762,9 @@ function masterDraw() {
     if (ph) { if (d3Keep && d3Keep._v && d3Keep.dataset.lid === lid) { ph.replaceWith(d3Keep); d3Keep._pbd = pbd; if (d3Keep.dataset.k !== d3K) { d3Keep.dataset.k = d3K; const S = dg3Spec(A, lid, pbd, d3Keep._I); if (S) { delete S.base; S.reground = 1; d3Keep._v.set(S); } } } else { ph.dataset.lid = lid; ph.dataset.k = d3K; dg3Mount(ph, A, lid, pbd); } }
     else if (d3Keep && d3Keep._v) { const v = d3Keep._v; d3Keep._v = null; setTimeout(() => v.close(), 0); } }
   if (faaV) { const ph = box.querySelector(".dgfaa"); if (ph) { if (faKeep && faKeep.dataset.k === faK) ph.replaceWith(faKeep); else { ph.dataset.k = faK; (PB || window.pbM).faa(ph, A, lid, pbd || { plain: 1, hs: [] }); } } }
+  { const w = box.querySelector(".dgk .mcw"), fa = box.querySelector(".dgfaa"); if (w) { w.classList.toggle("faah", !!(faaV && fa)); if (faaV && fa) { /* FAA chart view is chart + warning + legend + notes: keep the glass keys over the chart only (Steven 2026-12-25) */
+      const fit = () => { const v = fa.querySelector(".fdgv"), wr = w.getBoundingClientRect(); if (!v) { w.style.setProperty("--kt", "46px"); w.style.setProperty("--kh", "320px"); return; } const vr = v.getBoundingClientRect(); w.style.setProperty("--kt", Math.max(0, vr.top - wr.top).toFixed(0) + "px"); w.style.setProperty("--kh", Math.max(120, vr.bottom - wr.top).toFixed(0) + "px"); };
+      fit(); try { if (fa._ro) fa._ro.disconnect(); const ro = fa._ro = new ResizeObserver(fit); ro.observe(fa); ro.observe(w); } catch (e) {} setTimeout(fit, 400); setTimeout(fit, 1500); } } }
   const pbRe = () => { if (window.pbM && window.pbM.open && document.getElementById("pbbbox")) window.pbM.open(A, lid); else { mState.pbL = 0; masterDraw(); } };
   box.querySelectorAll("[data-dgrwp]").forEach(b => b.addEventListener("click", () => { layOn("route"); window.pbRwPut(lid, b.dataset.dgrwp === "1", b.dataset.v); /* the Runways card stays open until its X (Steven 2026-12-24) */ masterDraw(); pbRe(); }));
   box.querySelectorAll("[data-dgtxm]").forEach(b => b.addEventListener("click", () => { try { localStorage.setItem("pbMode:" + lid, b.dataset.dgtxm); } catch (e) {} if (mState.pbd) mState.pbd = { ...mState.pbd, mode: b.dataset.dgtxm }; masterDraw(); pbRe(); }));
@@ -9463,6 +9466,8 @@ html body .dgmenu .dgmr .dggp .gpback{display:inline-flex;align-items:center;wid
 .dgtxs{margin:14px 0 4px;padding:12px 14px;border:1px solid #d6dee7;border-radius:14px;background:#fff}
 .dgtxh{font-size:0.72rem;font-weight:900;letter-spacing:.08em;color:var(--navy);margin-bottom:8px}.dgtxh span{font-weight:600;letter-spacing:0;color:#5b6b7a;margin-left:6px;text-transform:none}
 .fgw>.fgrot{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;white-space:nowrap;z-index:5;min-height:34px;padding:0 12px;border-radius:17px;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:0 3px 10px rgba(0,0,0,.2);font:inherit;font-size:0.8125rem;font-weight:800;color:var(--navy);cursor:pointer}
+.mm.mcdu.dgk:not(.mcn) .mcw.faah .mck{top:var(--kt,46px);bottom:auto;height:calc(var(--kh,320px) - var(--kt,46px));padding:10px 0}.mm.mcdu.dgk:not(.mcn) .mcw.faah .mck.R .mchd{top:calc(3px - var(--kt,46px))}
+.dgk .fdgv{touch-action:none!important}/* a pinch must not turn into a page scroll: scrolling mid-pinch cancelled it (Steven 2026-12-25) */
 .dgk .dgfaa .pbsw{display:none}.dgk .dgfaa{min-height:320px}.dgk .dgfaa .fdgx{margin:0}
 .mm.mcdu .mcs{margin-top:6px;min-height:36px;background:#fff;border:1px solid #c9d1dc;border-radius:6px;padding:7px 10px;font-size:0.8125rem;line-height:1.35;color:#1d2733}
 .mm.mcdu .mmst{left:50%;transform:translateX(-50%)}
