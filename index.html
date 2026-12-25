@@ -2051,9 +2051,10 @@ function dgPan(zs, z, apply, setZ) { if (!zs) return; const zoomed = !!(z && z.f
     if (!st) return; const s0 = st; st = null; if (!s0.on) return; zs._pm = Date.now(); const tf = tfOf(); if (tf) apply(-s0.dx / tf[3], -s0.dy / tf[3]); };
   zs.addEventListener("pointerup", end); zs.addEventListener("pointercancel", end); }
 // runway paint on the flat Map, like the 3D Map (Steven 2026-12-25): edge lines, threshold bars, touchdown and aiming marks; only when zoomed in enough to read them
-function rwPaint(a, b, k, wft) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1 || wft * k < 14) return ""; const lf = L / k, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = -uy, ny = ux, P = (d, o) => [a[0] + ux * d * k + nx * o * k, a[1] + uy * d * k + ny * o * k], f = v => v.toFixed(1);
+function rwPaint(a, b, k, wft, seed) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1 || wft * k < 14) return ""; const lf = L / k, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = -uy, ny = ux, P = (d, o) => [a[0] + ux * d * k + nx * o * k, a[1] + uy * d * k + ny * o * k], f = v => v.toFixed(1);
   const ln = (d0, o0, d1, o1, w) => { const p = P(d0, o0), q = P(d1, o1); return `<line x1="${f(p[0])}" y1="${f(p[1])}" x2="${f(q[0])}" y2="${f(q[1])}" stroke="#fff" stroke-width="${f(Math.max(.8, w * k))}" opacity=".92"/>`; };
   const half = wft / 2, nb = Math.max(4, Math.min(16, Math.round(wft / 12.5 / 2) * 2)), span = wft - 16; let o = "";
+  [0, 1].forEach(end => dgRubber(lf, wft, end, seed || "").forEach(([d0, d1, off, wd, al]) => { const q0 = P(end ? lf - d0 : d0, off), q1 = P(end ? lf - d1 : d1, off); o += `<line x1="${f(q0[0])}" y1="${f(q0[1])}" x2="${f(q1[0])}" y2="${f(q1[1])}" stroke="#0e1115" stroke-opacity="${al.toFixed(3)}" stroke-width="${f(Math.max(.6, wd * k))}"/>`; }));
   [-1, 1].forEach(sg => o += ln(0, sg * (half - 3), lf, sg * (half - 3), 4));
   [0, 1].forEach(end => { const D = d => end ? lf - d : d;
     for (let i = 0; i < nb; i++) { const off = ((i + .5) / nb - .5) * span; if (Math.abs(off) < 3) continue; o += ln(D(20), off, D(150), off, span / nb * .55); }
@@ -2173,7 +2174,7 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
     if (x.a.grv) g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#fff" stroke-width="${Math.max(3, sw - 5)}" stroke-dasharray="1.5 3" opacity=".85"/>`;
     if (x.a.classY) g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#fff" stroke-width="2" stroke-dasharray="6 6"/>`;
     else if (zm && sw > 14) g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#fff" stroke-width="1.4" stroke-dasharray="${Math.max(4, 120 * k).toFixed(1)} ${Math.max(3, 80 * k).toFixed(1)}" opacity=".9"/>`;
-    if (zm && sw > 14 && !x.a.classY) g += rwPaint(a, b, k, +x.r[2] || 150);
+    if (zm && sw > 14 && !x.a.classY) g += rwPaint(a, b, k, +x.r[2] || 150, x.e[0][0]);
     if (!x.a.classY) g += rwNums(a, b, k, +x.r[2] || 150, sw, [x.e[0][0], x.e[1][0]], zm);
     if (BL) g += `</g>`; }
     if (LIT) { // Lights preset: edge lights as dots along both edges, approach light bars past the threshold
@@ -7604,9 +7605,15 @@ function dg3Spec(A, lid, pbd, I) { const c = aptLL(A); if (!c) return null; cons
 const dg3Gr = () => { const ME = window.crBase && window.crBase.ME || {}; return ME.dg === "chart" ? "chart" : ME.dg === "sat" ? "sat" : "map"; };
 const dg3Osm = lid => { const o = mState && mState.lid === lid && mState.osm || (typeof osmCache !== "undefined" && osmCache[lid]); return Array.isArray(o) && o.length ? o : null; };
 // realistic runway paint for the 3D Map (Steven 2026-12-25 "like Intersections"): edge lines, dashed centerline, threshold bars, numbers, touchdown and aiming marks, drawn only where they are big enough to read
+// tire rubber in the touchdown zones (Steven 2026-12-25): subtle dark streaks near where main gear touches down, same pattern in the flat Map and 3D; deterministic per runway end
+function dgRubber(lenFt, wft, end, seed) { let h = 2166136261; String(seed + "|" + end + "|" + Math.round(lenFt)).split("").forEach(c => { h = Math.imul(h ^ c.charCodeAt(0), 16777619); }); const rnd = () => { h = Math.imul(h ^ (h >>> 15), h | 1); h ^= h + Math.imul(h ^ (h >>> 7), h | 61); return ((h ^ (h >>> 14)) >>> 0) / 4294967296; }, tdz = Math.min(3200, lenFt * .32), out = [], half = wft / 2 - 6, n = lenFt > 4000 ? 90 : 40;
+  for (let i = 0; i < 4; i++) { const sg = i % 2 ? 1 : -1, o = sg * Math.min(half, 11 + rnd() * 6); out.push([Math.min(tdz, 700), Math.min(tdz, 700) + tdz * .8, o, 11 + rnd() * 4, .035]); } // broad smudge where gear tracks overlap
+  for (let i = 0; i < n; i++) { const d = 350 + Math.pow(rnd(), 1.5) * tdz, len = 18 + rnd() * 80, sg = rnd() < .5 ? -1 : 1, o = sg * Math.min(half, 6 + Math.abs((rnd() + rnd() + rnd() - 1.5) * 26) + 5), wd = 2.5 + rnd() * 3; out.push([d, d + len, o + (rnd() - .5) * 3, wd, .07 + rnd() * .1]); }
+  return out; }
 function dg3Mark(g, a, b, E, wft, ftp) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1 || wft * ftp < 7) return; const lenFt = L / ftp, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = -uy, ny = ux, P = (d, o) => [a[0] + ux * d * ftp + nx * o * ftp, a[1] + uy * d * ftp + ny * o * ftp], ln = (d0, o0, d1, o1, lw, dash) => { const p = P(d0, o0), q = P(d1, o1); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.lineWidth = lw; g.setLineDash(dash || []); g.stroke(); };
   g.save(); g.lineCap = "butt"; g.strokeStyle = "rgba(255,255,255,.92)";
+  { const rid = E[0] && E[0][0] || ""; [0, 1].forEach(end => dgRubber(lenFt, wft, end, rid).forEach(([d0, d1, o, wd, al]) => { const q0 = end ? [b[0] - ux * d0 * ftp + nx * o * ftp, b[1] - uy * d0 * ftp + ny * o * ftp] : P(d0, o), q1 = end ? [b[0] - ux * d1 * ftp + nx * o * ftp, b[1] - uy * d1 * ftp + ny * o * ftp] : P(d1, o); g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q1[0], q1[1]); g.strokeStyle = `rgba(14,17,21,${al})`; g.lineWidth = Math.max(.6, wd * ftp); g.stroke(); })); g.strokeStyle = "rgba(255,255,255,.92)"; }
   const half = wft / 2;
   [-1, 1].forEach(sg => ln(0, sg * (half - 3), lenFt, sg * (half - 3), Math.max(.9, 4 * ftp)));
   ln(220, 0, lenFt - 220, 0, Math.max(1, 3.5 * ftp), [120 * ftp, 80 * ftp]);
