@@ -2059,6 +2059,15 @@ function rwPaint(a, b, k, wft) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     for (let i = 0; i < nb; i++) { const off = ((i + .5) / nb - .5) * span; if (Math.abs(off) < 3) continue; o += ln(D(20), off, D(150), off, span / nb * .55); }
     if (lf > 4000) [[1000, 150, 30, 36], [500, 75, 8, 22], [1500, 75, 8, 22], [2000, 75, 8, 22]].forEach(([d, bl, wd, of]) => [-1, 1].forEach(sg => { o += ln(D(d), sg * of, D(d + bl), sg * of, wd); })); });
   return o; }
+// painted runway numbers on the flat Map, read on approach (Steven 2026-12-25): digits with L/C/R under them, true size when zoomed in, sized to the drawn runway width when zoomed out, plus a simple centerline and threshold bars at the wide view
+function rwNums(a, b, k, wft, sw, ids, zm) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1 || sw < 8) return ""; const f = v => v.toFixed(1); let o = "";
+  const fs = zm ? Math.max(55 * k, 9) : Math.max(7.5, sw * .78), dist = zm ? Math.max(210 * k, fs * 1.6) : sw * 1.5 + 4;
+  if (L < dist * 2 + fs * 3) return "";
+  if (!zm) { const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = -uy, ny = ux; o += `<line x1="${f(a[0] + ux * (dist + fs * 1.5))}" y1="${f(a[1] + uy * (dist + fs * 1.5))}" x2="${f(b[0] - ux * (dist + fs * 1.5))}" y2="${f(b[1] - uy * (dist + fs * 1.5))}" stroke="#fff" stroke-width="1" stroke-dasharray="7 5" opacity=".8"/>`;
+    [[a, 1], [b, -1]].forEach(([q, sg]) => { for (let i = -2; i <= 2; i++) { if (!i) continue; const off = i * sw * .17, p0 = [q[0] + ux * sg * 3 + nx * off, q[1] + uy * sg * 3 + ny * off], p1 = [q[0] + ux * sg * (3 + sw * .55) + nx * off, q[1] + uy * sg * (3 + sw * .55) + ny * off]; o += `<line x1="${f(p0[0])}" y1="${f(p0[1])}" x2="${f(p1[0])}" y2="${f(p1[1])}" stroke="#fff" stroke-width="1.2" opacity=".9"/>`; } }); }
+  [[a, b, ids[0]], [b, a, ids[1]]].forEach(([q, r, id]) => { id = String(id || ""); const dg = id.replace(/[LRC]$/, "").replace(/^0(?=\d)/, ""), lt = id.replace(/^\d+/, ""); if (!dg) return; const dx = (r[0] - q[0]) / L, dy = (r[1] - q[1]) / L, cx = q[0] + dx * dist, cy = q[1] + dy * dist, th = Math.atan2(dx, -dy) * 180 / Math.PI;
+    o += `<g transform="translate(${f(cx)},${f(cy)}) rotate(${f(th)})" font-family="Arial Narrow,Arial,sans-serif" font-weight="800" text-anchor="middle" fill="#fff" stroke="rgba(29,39,51,.55)" stroke-width="${zm ? .8 : .7}" paint-order="stroke"><text y="0" font-size="${f(fs)}" dominant-baseline="central">${esc(dg)}</text>${lt ? `<text y="${f(fs * 1.05)}" font-size="${f(fs)}" dominant-baseline="central">${esc(lt)}</text>` : ""}</g>`; });
+  return o; }
 function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), FULL = !!(opt && opt.full), MORE = !(opt && opt.more === 0); // every diagram labels taxiways the same small see-through way (Steven 2026-12-20) // more: label as many taxiways as fit (A5, B2...), more of them as you zoom (Steven 2026-12-20)
   // purpose presets (Steven picked B, 2026-12-19): hi = taxiways that matter here (bold + named, the rest faint and unnamed); gf = ramps and taxiways faint; nolab = no taxiway names
   const PH = opt && opt.sat ? (opt.sat === "blend" ? "blend" : "sat") : "", SAT = PH === "sat", BL = PH === "blend"; // SAT: photo under the marks only (no ramp, taxiway or runway fills, labels get dark edges). BL: photo faded under the whole drawing (ramps and buildings left to the photo, pavement see-through)
@@ -2165,6 +2174,7 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
     if (x.a.classY) g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#fff" stroke-width="2" stroke-dasharray="6 6"/>`;
     else if (zm && sw > 14) g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#fff" stroke-width="1.4" stroke-dasharray="${Math.max(4, 120 * k).toFixed(1)} ${Math.max(3, 80 * k).toFixed(1)}" opacity=".9"/>`;
     if (zm && sw > 14 && !x.a.classY) g += rwPaint(a, b, k, +x.r[2] || 150);
+    if (!x.a.classY) g += rwNums(a, b, k, +x.r[2] || 150, sw, [x.e[0][0], x.e[1][0]], zm);
     if (BL) g += `</g>`; }
     if (LIT) { // Lights preset: edge lights as dots along both edges, approach light bars past the threshold
       if (x.a.edge) { const n = Math.max(6, Math.round(L / 9)), o2 = sw / 2 + 2.6; for (let j = 0; j <= n; j++) [-1, 1].forEach(sd => { g += `<circle cx="${(a[0] + dx * j / n - uy * o2 * sd).toFixed(1)}" cy="${(a[1] + dy * j / n + ux * o2 * sd).toFixed(1)}" r="1.4" fill="#f2b705"/>`; }); }
