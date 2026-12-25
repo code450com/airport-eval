@@ -7579,6 +7579,22 @@ function dg3Spec(A, lid, pbd, I) { const c = aptLL(A); if (!c) return null; cons
 // ground choice in the 3D diagram (Steven 2026-12-24 "an option for the basic map"): Map = plain drawn airport like the flat Map view (default), FAA chart = chart lines over satellite
 const dg3Gr = () => { const ME = window.crBase && window.crBase.ME || {}; return ME.dg === "chart" ? "chart" : ME.dg === "sat" ? "sat" : "map"; };
 const dg3Osm = lid => { const o = mState && mState.lid === lid && mState.osm || (typeof osmCache !== "undefined" && osmCache[lid]); return Array.isArray(o) && o.length ? o : null; };
+// realistic runway paint for the 3D Map (Steven 2026-12-25 "like Intersections"): edge lines, dashed centerline, threshold bars, numbers, touchdown and aiming marks, drawn only where they are big enough to read
+function dg3Mark(g, a, b, E, wft, ftp) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1 || wft * ftp < 7) return; const lenFt = L / ftp, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = -uy, ny = ux, P = (d, o) => [a[0] + ux * d * ftp + nx * o * ftp, a[1] + uy * d * ftp + ny * o * ftp], ln = (d0, o0, d1, o1, lw, dash) => { const p = P(d0, o0), q = P(d1, o1); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.lineWidth = lw; g.setLineDash(dash || []); g.stroke(); };
+  g.save(); g.lineCap = "butt"; g.strokeStyle = "rgba(255,255,255,.92)";
+  const half = wft / 2;
+  [-1, 1].forEach(sg => ln(0, sg * (half - 3), lenFt, sg * (half - 3), Math.max(.9, 4 * ftp)));
+  ln(220, 0, lenFt - 220, 0, Math.max(1, 3.5 * ftp), [120 * ftp, 80 * ftp]);
+  const nb = Math.max(4, Math.min(16, Math.round(wft / 12.5 / 2) * 2)), span = wft - 16, bw = span / nb;
+  [0, 1].forEach(end => { const dir = end ? -1 : 1, d0 = end ? lenFt : 0;
+    for (let i = 0; i < nb; i++) { const o = ((i + .5) / nb - .5) * span; if (Math.abs(o) < 3) continue; const p = [d0 + dir * 20, o], q = [d0 + dir * 150, o]; const A1 = end ? [b[0] - ux * 20 * ftp + nx * o * ftp, b[1] - uy * 20 * ftp + ny * o * ftp] : P(20, o), B1 = end ? [b[0] - ux * 150 * ftp + nx * o * ftp, b[1] - uy * 150 * ftp + ny * o * ftp] : P(150, o); g.beginPath(); g.moveTo(A1[0], A1[1]); g.lineTo(B1[0], B1[1]); g.lineWidth = Math.max(.9, bw * .55 * ftp); g.setLineDash([]); g.stroke(); }
+    const sd = end ? -1 : 1, base = end ? lenFt : 0, at = (d, o) => end ? [b[0] - ux * d * ftp + nx * o * ftp, b[1] - uy * d * ftp + ny * o * ftp] : P(d, o);
+    if (lenFt > 4000) [[1000, 150, 30, 36], [500, 75, 8, 22], [1500, 75, 8, 22], [2000, 75, 8, 22]].forEach(([d, bl, wd, of]) => [-1, 1].forEach(sg => { const p0 = at(d, sg * of), p1 = at(d + bl, sg * of); g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.lineWidth = Math.max(1, wd * ftp); g.setLineDash([]); g.stroke(); }));
+    const id = String(E[end][0] || ""), dg = id.replace(/[LRC]$/, ""), lt = id.slice(dg.length), fs = 55 * ftp;
+    if (fs >= 7 && dg) { const c = at(210, 0), dx = end ? -ux : ux, dy = end ? -uy : uy; g.save(); g.translate(c[0], c[1]); g.rotate(Math.atan2(dx, -dy)); g.fillStyle = "rgba(255,255,255,.95)"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `800 ${fs.toFixed(1)}px "Arial Narrow",Arial,sans-serif`; g.fillText(dg, 0, 0); if (lt) g.fillText(lt, 0, fs * 1.05); g.restore(); }
+  });
+  g.restore(); }
 function dg3Map(A, lid, c, h, pbd) { return (g, S) => { const k = Math.cos(c[0] * ODR), n0 = c[0] + h / 60, w0 = c[1] - h / 60 / k, X = lo => (lo - w0) / (2 * h / 60 / k) * S, Y = la => (n0 - la) / (2 * h / 60) * S, ftp = S / (2 * h * 6076), osm = dg3Osm(lid) || [];
   // same look as the flat diagram Map view: ramps #e3e7ec, terminals/hangars, taxiways #c6ced6 at 60 ft (lanes 35), grey runways with a dark edge, closures dashed red on the ground
   g.fillStyle = "#f4f6f8";
@@ -7588,9 +7604,10 @@ function dg3Map(A, lid, c, h, pbd) { return (g, S) => { const k = Math.cos(c[0] 
   osm.filter(e => ty(e) === "apron").forEach(e => { path(e.geometry); g.closePath(); g.fillStyle = "#e3e7ec"; g.fill(); g.strokeStyle = "#cdd4db"; g.lineWidth = 1; g.stroke(); });
   osm.filter(e => /^(terminal|hangar)$/.test(ty(e))).forEach(e => { path(e.geometry); g.closePath(); g.fillStyle = ty(e) === "terminal" ? "#a3adb8" : "#bcc4cc"; g.fill(); g.strokeStyle = "#97a1ab"; g.lineWidth = .8; g.stroke(); });
   g.lineCap = "round"; g.lineJoin = "round"; osm.filter(e => /^(taxiway|taxilane)$/.test(ty(e))).forEach(e => { const tl = ty(e) === "taxilane"; path(e.geometry); g.strokeStyle = "#c6ced6"; g.lineWidth = Math.max(tl ? 1.5 : 2.5, (tl ? 35 : 60) * ftp); g.stroke(); });
+  osm.filter(e => /^(taxiway|taxilane)$/.test(ty(e))).forEach(e => { const tl = ty(e) === "taxilane"; if ((tl ? 35 : 60) * ftp < 6) return; path(e.geometry); g.strokeStyle = "rgba(214,176,28,.9)"; g.lineWidth = Math.max(.9, 4 * ftp); g.stroke(); }); /* yellow taxiway centerlines */
   let t0 = Date.now(); try { t0 = apnWhen(lid).t; } catch (e) {} const inb = pbd && pbd.mode === "in", seg = (p, q) => { g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); };
   (A.r || []).forEach(r => { const E = (r[14] || []).filter(x => x[1] != null && x[2] != null); if (E.length !== 2) return; const w = Math.max(3, (+r[2] || 150) * ftp), a = [X(E[0][2]), Y(E[0][1])], b = [X(E[1][2]), Y(E[1][1])]; let St = null; try { St = rcRw(lid, r[0], t0); } catch (e) {}
-    const tx = St && St.st === "c" && St.taxi, mine = pbd && pbd.rw && E.some(x => x[0] === pbd.rw); g.lineCap = "butt"; seg(a, b); g.strokeStyle = "#5c6673"; g.lineWidth = w + 2.5; g.stroke(); g.strokeStyle = tx ? "#d9822b" : "#9aa3ad"; g.lineWidth = w; g.stroke();
+    const tx = St && St.st === "c" && St.taxi, mine = pbd && pbd.rw && E.some(x => x[0] === pbd.rw); g.lineCap = "butt"; seg(a, b); g.strokeStyle = "#5c6673"; g.lineWidth = w + 2.5; g.stroke(); g.strokeStyle = tx ? "#d9822b" : "#868e97"; g.lineWidth = w; g.stroke(); if (!(St && St.st === "c")) dg3Mark(g, a, b, E, +r[2] || 150, ftp);
     if (tx) { seg(a, b); g.strokeStyle = "#fff"; g.lineWidth = Math.max(1, w * .12); g.setLineDash([w * .9, w * .7]); g.stroke(); g.setLineDash([]); }
     if (mine && !tx) { seg(a, b); g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = w * .75; g.stroke(); g.strokeStyle = inb ? "rgba(22,160,90,.55)" : "rgba(10,122,255,.55)"; g.lineWidth = w * .5; g.stroke(); }
     // hold-short bars where taxiways meet the runway, 90 ft off its edge each side
