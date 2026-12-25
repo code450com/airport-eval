@@ -16452,6 +16452,7 @@ function pbExitList(d) { const L = d.rlen || 5600, ri = d.ri || {}, V = rwView(L
   g += quad(0, L, -hw0 + ei, -hw0 + ei + el, "#fff", 'opacity=".85"') + quad(0, L, hw0 - ei - el, hw0 - ei, "#fff", 'opacity=".85"');
   for (let s = dt + 620; s < FT - 620; s += 240) if (!xr.some(x => !x.near && Math.abs(s + 65 - x.s) < x.span + 80)) g += quad(s, s + 130, -cw, cw, "#fff", 'opacity=".9"');
   // threshold stripes (count by width) at each threshold; bar + arrows where it is displaced
+  { const rl = FT - dt, wf = ri.w || 150; if (rl > 1500) [0, 1].forEach(end => dgRubber(rl, wf, end, ri.id || d.rw || "").forEach(([d0, d1, o, wd, al]) => { const s0 = end ? FT - d0 : dt + d0, s1 = end ? FT - d1 : dt + d1, oo = o * ls, ww = Math.max(.5, wd * ls) / 2; g += quad(Math.min(s0, s1), Math.max(s0, s1), oo - ww, oo + ww, "#0e1115", `opacity="${al.toFixed(3)}"`); })); }
   const ns = ri.w >= 200 ? 16 : ri.w >= 150 ? 12 : ri.w >= 100 ? 8 : ri.w >= 75 ? 6 : 4, half = ns / 2, sp = (hw0 - 9 * z) / half;
   const stripes = (s0, s1) => { for (let i = 0; i < half; i++) { const o0 = 6 * z + i * sp; g += quad(s0, s1, o0, o0 + sp * .63, "#fff") + quad(s0, s1, -o0 - sp * .63, -o0, "#fff"); } };
   const arrows = (from, to, dir) => { for (let s = from; dir > 0 ? s < to - 60 : s > to + 60; s += dir * 210) { const p0 = P(0, s + dir * 70), p1 = P(-9 * z, s - dir * 40), p2 = P(9 * z, s - dir * 40); g += `<polyline points="${f(p1[0])},${f(p1[1])} ${f(p0[0])},${f(p0[1])} ${f(p2[0])},${f(p2[1])}" fill="none" stroke="#fff" stroke-width="${f(Math.max(.8, 2.2 * z) * k(s))}"/>`; } };
@@ -16807,6 +16808,7 @@ function ixBar(d) { const L = Math.max(d.L0 || 1, 1), ri = d.ri || {}, sel = d.s
   const el = Math.max(.7, 1.6 * z), ei = Math.max(1, 3 * z);
   g += quad(0, L, -hw0 + ei, -hw0 + ei + el, "#fff", 'opacity=".85"') + quad(0, L, hw0 - ei - el, hw0 - ei, "#fff", 'opacity=".85"');
   const cw = Math.max(.5, 1.3 * z); for (let s = dt + 620; s < FT - 620; s += 240) if (!xr.some(x => !x.near && Math.abs(s + 65 - x.s) < x.span + 80)) g += quad(s, s + 130, -cw, cw, "#fff", 'opacity=".9"');
+  { const rl = FT - dt, wf = ri.w || 150; if (rl > 1500) [0, 1].forEach(end => dgRubber(rl, wf, end, ri.id || d.rw || "").forEach(([d0, d1, o, wd, al]) => { const s0 = end ? FT - d0 : dt + d0, s1 = end ? FT - d1 : dt + d1, oo = o * ls, ww = Math.max(.5, wd * ls) / 2; g += quad(Math.min(s0, s1), Math.max(s0, s1), oo - ww, oo + ww, "#0e1115", `opacity="${al.toFixed(3)}"`); })); }
   const ns = ri.w >= 200 ? 16 : ri.w >= 150 ? 12 : ri.w >= 100 ? 8 : ri.w >= 75 ? 6 : 4, half = ns / 2, sp = (hw0 - 9 * z) / half;
   const stripes = (s0, s1) => { for (let i = 0; i < half; i++) { const o0 = 6 * z + i * sp; g += quad(s0, s1, o0, o0 + sp * .63, "#fff") + quad(s0, s1, -o0 - sp * .63, -o0, "#fff"); } };
   const arrows = (from, to, dir) => { for (let s = from; dir > 0 ? s < to - 60 : s > to + 60; s += dir * 210) { const p0 = P(0, s + dir * 70), p1 = P(-9 * z, s - dir * 40), p2 = P(9 * z, s - dir * 40); g += `<polyline points="${f(p1[0])},${f(p1[1])} ${f(p0[0])},${f(p0[1])} ${f(p2[0])},${f(p2[1])}" fill="none" stroke="#fff" stroke-width="${f(Math.max(.8, 2.2 * z) * k(s))}"/>`; } };
