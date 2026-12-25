@@ -2050,6 +2050,26 @@ function dgPan(zs, z, apply, setZ) { if (!zs) return; const zoomed = !!(z && z.f
       setZ(f1 > .87 && f1 < 1.15 ? null : { f: +f1.toFixed(2), x: fx - (sx1 - c.w / 2) / t3, y: fy - (sy1 - c.h / 2) / t3 }); return; }
     if (!st) return; const s0 = st; st = null; if (!s0.on) return; zs._pm = Date.now(); const tf = tfOf(); if (tf) apply(-s0.dx / tf[3], -s0.dy / tf[3]); };
   zs.addEventListener("pointerup", end); zs.addEventListener("pointercancel", end); }
+// runway slope (Steven 2026-12-25, option 1 beside the runway): average from the two end elevations only, shown only at 0.3% or steeper; up = 1 when the second end is higher
+function rwSlope(e0, e1, lenFt) { const a = +e0, b = +e1; if (e0 == null || e1 == null || isNaN(a) || isNaN(b) || !(lenFt > 0)) return null; const p = (b - a) / lenFt * 100; return Math.abs(p) < .3 ? null : { pct: Math.abs(p), up: p > 0 ? 1 : -1, t: "UPHILL " + Math.abs(p).toFixed(1) + "%" }; }
+// flat Map: amber chevrons + label beside the runway, pointing uphill
+function rwSlopeSvg(a, b, k, wft, sl) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!sl || L < 90) return ""; const f = v => v.toFixed(1), ux = (b[0] - a[0]) / L * sl.up, uy = (b[1] - a[1]) / L * sl.up; let nx = -uy, ny = ux; if (ny > 0) { nx = -nx; ny = -ny; }
+  const off = wft * k / 2 + 9, cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, n = Math.max(2, Math.min(7, Math.floor(L / 70))); let o = "", pl = "";
+  for (let i = 0; i < n; i++) { const t = (i + .5) / n - .5, px = cx + (b[0] - a[0]) * t + nx * off, py = cy + (b[1] - a[1]) * t + ny * off; pl += `M${f(px - ux * 4 - nx * 4)} ${f(py - uy * 4 - ny * 4)}L${f(px + ux * 4)} ${f(py + uy * 4)}L${f(px - ux * 4 + nx * 4)} ${f(py - uy * 4 + ny * 4)}`; }
+  o += `<path d="${pl}" fill="none" stroke="#1d2733" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="${pl}" fill="none" stroke="#f5a623" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180; const tx = cx + nx * (off + 16), ty = cy + ny * (off + 16);
+  return `<g aria-label="${sl.t}">` + o + `<text transform="translate(${f(tx)} ${f(ty)}) rotate(${f(ang)})" font-size="9.5" font-weight="800" fill="#f5a623" stroke="#1d2733" stroke-width="2.6" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" dominant-baseline="central">${sl.t}</text></g>`; }
+// 3D Map canvas version (u = canvas pixels per 600 px of texture)
+function dg3Slope(g, a, b, E, wft, ftp, lenFt, u) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), sl = rwSlope(E[0] && E[0][3], E[1] && E[1][3], lenFt); if (!sl || L < 90 * u) return; const ux = (b[0] - a[0]) / L * sl.up, uy = (b[1] - a[1]) / L * sl.up; let nx = -uy, ny = ux; if (ny > 0) { nx = -nx; ny = -ny; }
+  const off = wft * ftp / 2 + 9 * u, cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, n = Math.max(2, Math.min(7, Math.floor(L / (70 * u)))), c = 4 * u;
+  g.save(); g.lineCap = "round"; g.lineJoin = "round"; [["rgba(29,39,51,.55)", 4.4 * u], ["#f5a623", 2.4 * u]].forEach(([col, w]) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath();
+    for (let i = 0; i < n; i++) { const t = (i + .5) / n - .5, px = cx + (b[0] - a[0]) * t + nx * off, py = cy + (b[1] - a[1]) * t + ny * off; g.moveTo(px - ux * c - nx * c, py - uy * c - ny * c); g.lineTo(px + ux * c, py + uy * c); g.lineTo(px - ux * c + nx * c, py - uy * c + ny * c); } g.stroke(); });
+  let ang = Math.atan2(b[1] - a[1], b[0] - a[0]); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI; g.translate(cx + nx * (off + 16 * u), cy + ny * (off + 16 * u)); g.rotate(ang); g.font = `800 ${9.5 * u}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 2.6 * u; g.strokeStyle = "#1d2733"; g.strokeText(sl.t, 0, 0); g.fillStyle = "#f5a623"; g.fillText(sl.t, 0, 0); g.restore(); }
+// tilted pictures (Intersections, Taxi in): chevrons and a pill on the left outside the distance signs, pointing uphill
+function rwSlopeV(V, ri, L) { const sl = rwSlope(ri && ri.e0, ri && ri.e1, ri && ri.len || L); if (!sl) return ""; const { hw0, k, P, f } = V, o0 = -(hw0 + 34), dir = sl.up; let pl = "";
+  for (let s = L * .12; s < L * .88; s += Math.max(420, L / 9)) { const p0 = P(o0, s + dir * 60), p1 = P(o0 - 7, s - dir * 40), p2 = P(o0 + 7, s - dir * 40); pl += `M${f(p1[0])} ${f(p1[1])}L${f(p0[0])} ${f(p0[1])}L${f(p2[0])} ${f(p2[1])}`; }
+  const sm = L * .5, q = P(o0, sm), sc = k(sm) * .5 + .5, w = (5.4 * sl.t.length + 10) * sc, h = 14 * sc, x1 = q[0] - 14 * sc;
+  return `<g aria-label="${sl.t}"><path d="${pl}" fill="none" stroke="#1d2733" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="${pl}" fill="none" stroke="#f5a623" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="${f(x1 - w)}" y="${f(q[1] - h / 2)}" width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}" fill="#f5a623"/><text x="${f(x1 - w / 2)}" y="${f(q[1] + .5)}" font-size="${f(9 * sc)}" font-weight="800" fill="#111" text-anchor="middle" dominant-baseline="central">${sl.t}</text></g>`; }
 // runway paint on the flat Map, like the 3D Map (Steven 2026-12-25): edge lines, threshold bars, touchdown and aiming marks; only when zoomed in enough to read them
 function rwPaint(a, b, k, wft, seed) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1 || wft * k < 14) return ""; const lf = L / k, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = -uy, ny = ux, P = (d, o) => [a[0] + ux * d * k + nx * o * k, a[1] + uy * d * k + ny * o * k], f = v => v.toFixed(1);
   const ln = (d0, o0, d1, o1, w) => { const p = P(d0, o0), q = P(d1, o1); return `<line x1="${f(p[0])}" y1="${f(p[1])}" x2="${f(q[0])}" y2="${f(q[1])}" stroke="#fff" stroke-width="${f(Math.max(.8, w * k))}" opacity=".92"/>`; };
@@ -2176,6 +2196,7 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
     else if (zm && sw > 14) g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#fff" stroke-width="1.4" stroke-dasharray="${Math.max(4, 120 * k).toFixed(1)} ${Math.max(3, 80 * k).toFixed(1)}" opacity=".9"/>`;
     if (zm && sw > 14 && !x.a.classY) g += rwPaint(a, b, k, +x.r[2] || 150, x.e[0][0]);
     if (!x.a.classY) g += rwNums(a, b, k, +x.r[2] || 150, sw, [x.e[0][0], x.e[1][0]], zm);
+    g += rwSlopeSvg(a, b, k, +x.r[2] || 150, rwSlope(x.e[0][3], x.e[1][3], +x.r[1] || 0));
     if (BL) g += `</g>`; }
     if (LIT) { // Lights preset: edge lights as dots along both edges, approach light bars past the threshold
       if (x.a.edge) { const n = Math.max(6, Math.round(L / 9)), o2 = sw / 2 + 2.6; for (let j = 0; j <= n; j++) [-1, 1].forEach(sd => { g += `<circle cx="${(a[0] + dx * j / n - uy * o2 * sd).toFixed(1)}" cy="${(a[1] + dy * j / n + ux * o2 * sd).toFixed(1)}" r="1.4" fill="#f2b705"/>`; }); }
@@ -7638,7 +7659,7 @@ function dg3Map(A, lid, c, h, pbd) { return (g, S) => { const k = Math.cos(c[0] 
   osm.filter(e => /^(taxiway|taxilane)$/.test(ty(e))).forEach(e => { const tl = ty(e) === "taxilane"; if ((tl ? 35 : 60) * ftp < 6) return; path(e.geometry); g.strokeStyle = "rgba(214,176,28,.9)"; g.lineWidth = Math.max(.9, 4 * ftp); g.stroke(); }); /* yellow taxiway centerlines */
   let t0 = Date.now(); try { t0 = apnWhen(lid).t; } catch (e) {} const inb = pbd && pbd.mode === "in", seg = (p, q) => { g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); };
   (A.r || []).forEach(r => { const E = (r[14] || []).filter(x => x[1] != null && x[2] != null); if (E.length !== 2) return; const w = Math.max(3, (+r[2] || 150) * ftp), a = [X(E[0][2]), Y(E[0][1])], b = [X(E[1][2]), Y(E[1][1])]; let St = null; try { St = rcRw(lid, r[0], t0); } catch (e) {}
-    const tx = St && St.st === "c" && St.taxi, mine = pbd && pbd.rw && E.some(x => x[0] === pbd.rw); g.lineCap = "butt"; seg(a, b); g.strokeStyle = "#5c6673"; g.lineWidth = w + 2.5; g.stroke(); g.strokeStyle = tx ? "#d9822b" : "#868e97"; g.lineWidth = w; g.stroke(); if (!(St && St.st === "c")) dg3Mark(g, a, b, E, +r[2] || 150, ftp);
+    const tx = St && St.st === "c" && St.taxi, mine = pbd && pbd.rw && E.some(x => x[0] === pbd.rw); g.lineCap = "butt"; seg(a, b); g.strokeStyle = "#5c6673"; g.lineWidth = w + 2.5; g.stroke(); g.strokeStyle = tx ? "#d9822b" : "#868e97"; g.lineWidth = w; g.stroke(); if (!(St && St.st === "c")) dg3Mark(g, a, b, E, +r[2] || 150, ftp); try { dg3Slope(g, a, b, E, +r[2] || 150, ftp, +r[1] || Math.hypot(b[0] - a[0], b[1] - a[1]) / ftp, S / 600); } catch (e) {}
     if (tx) { seg(a, b); g.strokeStyle = "#fff"; g.lineWidth = Math.max(1, w * .12); g.setLineDash([w * .9, w * .7]); g.stroke(); g.setLineDash([]); }
     if (mine && !tx) { seg(a, b); g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = w * .75; g.stroke(); g.strokeStyle = inb ? "rgba(22,160,90,.55)" : "rgba(10,122,255,.55)"; g.lineWidth = w * .5; g.stroke(); }
     // hold-short bars where taxiways meet the runway, 90 ft off its edge each side
@@ -16429,7 +16450,7 @@ async function loadPbb(A, sum) { if (!sum) return; const lid = lidOfA(A), d = aw
 async function pbRInfo(A, lid, rw) { const r = (A.r || []).find(q => (q[14] || []).some(e => txRwN(e[0]) === txRwN(rw))); if (!r) return null;
   const ends = r[14] || [], i = ends.findIndex(e => txRwN(e[0]) === txRwN(rw)), e = ends[i] || [], f = ends[1 - i] || [];
   try { await needX(lid); } catch (x) {} const xs = (X(lid).x) || {}, xe = xs[e[0]] || [], xf = xs[f[0]] || [];
-  return { len: r[1], w: r[2], surf: r[3], id: e[0], far: f[0] || "", dthr: +e[6] || 0, lda: +e[5] || 0, fdthr: +f[6] || 0, fAls: xf[1] || "", fVg: xf[2] || "", fCl: xf[7] === "Y", fTdzl: xf[8] === "Y", ils: xe[0] || "", als: xe[1] || "", vg: xe[2] || "", cl: xe[7] === "Y", tdzl: xe[8] === "Y", farIls: xf[0] || "" }; }
+  return { e0: e[3], e1: f[3], len: r[1], w: r[2], surf: r[3], id: e[0], far: f[0] || "", dthr: +e[6] || 0, lda: +e[5] || 0, fdthr: +f[6] || 0, fAls: xf[1] || "", fVg: xf[2] || "", fCl: xf[7] === "Y", fTdzl: xf[8] === "Y", ils: xe[0] || "", als: xe[1] || "", vg: xe[2] || "", cl: xe[7] === "Y", tdzl: xe[8] === "Y", farIls: xf[0] || "" }; }
 // touchdown-zone groupings (AC 150/5340-1M tables 2-3 / 2-4): aiming point + groups of 3, 2, 2, 1, 1 bars each side of the centerline at 500 ft steps
 function pbMarks(ri, rlen) { const len = rlen - (ri.dthr || 0), prec = x => /ILS|MLS/i.test(x || ""), both = prec(ri.ils) && prec(ri.farIls); let n = 1;
   if (prec(ri.ils)) n = both ? (len >= 7990 ? 6 : len >= 6990 ? 5 : len >= 5990 ? 4 : len >= 4990 ? 3 : 1) : (len >= 6065 ? 6 : len >= 5565 ? 5 : len >= 5065 ? 4 : len >= 4565 ? 3 : 1);
@@ -16467,6 +16488,7 @@ function pbExitList(d) { const L = d.rlen || 5600, ri = d.ri || {}, V = rwView(L
   { const st = [[0, ZC.too], [too - 500, ZC.too], [too + 500, ZC.ok], [tg - 500, ZC.ok], [tg + 500, ZC.likely], [tg + 1000, ZC.likely], [tg + 2000, ZC.long], [L, ZC.long]].filter((q, i, A) => i === 0 || q[0] >= A[i - 1][0]), hx = c => [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16));
     const colAt = s0 => { for (let i = 1; i < st.length; i++) if (s0 <= st[i][0]) { const a = st[i - 1], b = st[i], t = b[0] === a[0] ? 1 : (s0 - a[0]) / (b[0] - a[0]), A = hx(a[1]), B = hx(b[1]); return "rgb(" + A.map((v, j) => Math.round(v + (B[j] - v) * t)).join(",") + ")"; } return st[st.length - 1][1]; };
     g += rwUsed(V, dt, L, colAt, "ft used"); }
+  g += rwSlopeV(V, ri, L);
   // distance-remaining signs (Steven 2026-12-21): black sign, white numeral = thousands of feet left, just off the runway edge; left side like most fields, moved to the right or nudged a little where an exit taxiway leaves there
   const xn = d.exits.filter(x => !x.end), busy = (sd, s0) => xn.some(x => (x.side === "L" ? "L" : "R") === sd && s0 > x.s - 260 && s0 < x.s + (x.hse ? 420 : 260)) || xr.some(x => Math.abs(x.s - s0) < x.span + 200);
   for (let s = 1000; s < L - 300; s += 1000) { let sd = "L", s1 = s; const tries = [0, 150, -150, 250, -250]; let ok = false; for (const side of ["L", "R"]) { for (const dd of tries) if (!busy(side, s + dd)) { sd = side; s1 = s + dd; ok = true; break; } if (ok) break; }
@@ -16818,7 +16840,7 @@ function ixBar(d) { const L = Math.max(d.L0 || 1, 1), ri = d.ri || {}, sel = d.s
     GG.forEach(([dd, n]) => { const s0 = b0 + dir * dd; if (s0 < 0 || s0 > L) return; if (!n) g += quad(s0 - 75, s0 + 75, 9 * z, 21 * z, "#fff") + quad(s0 - 75, s0 + 75, -21 * z, -9 * z, "#fff"); else for (let j = 0; j < n; j++) { const o0 = (9 + j * 4.2) * z; g += quad(s0 - 38, s0 + 38, o0, o0 + 2.5 * z, "#fff") + quad(s0 - 38, s0 + 38, -o0 - 2.5 * z, -o0, "#fff"); } }); });
   const nm = id => [String(id || "").replace(/[LRC]$/, ""), (String(id || "").match(/[LRC]$/) || [""])[0]], [n0, l0] = nm(d.rw), [n1, l1] = nm(ri.far);
   g += (l0 ? txt(dt + 265, l0, fsz * .9) : "") + txt(dt + (l0 ? 410 : 300), n0, fsz); if (n1) g += (l1 ? txt(FT - 265, l1, fsz * .9, 1) : "") + txt(FT - (l1 ? 410 : 300), n1, fsz, 1);
-  g += XR.signs; g += rwUsed(V, Math.max(ss, d.st0 || 0), L, () => "#2f7a52", "ft used");
+  g += XR.signs; g += rwUsed(V, Math.max(ss, d.st0 || 0), L, () => "#2f7a52", "ft used"); g += rwSlopeV(V, ri, L);
   // label column items: taxiway rows + runways
   d.rows.filter(x => !x.full).forEach(x => items.push({ s: x.s, sd: x.side === "L" ? -1 : 1, x }));
   xr.forEach(x => items.push({ s: x.s, sd: x.near ? x.side : -1, r: x }));
