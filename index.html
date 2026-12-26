@@ -15550,7 +15550,7 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
     else { if (!LY[k] || ctx.fresh && ctx.fresh.includes(k)) { if (d.st === "w" && !hasHelper()) { errs[k] = "needs your helper (Worker)"; status(); return; }
         try { const l = await d.make(ctx); if (wref != null) llWrapLyr(l, wref); if (LY[k]) map.removeLayer(LY[k]); LY[k] = l; } catch (e) { errs[k] = "didn't load"; status(); const i = side.querySelector(`[data-ly="${k}"]`); if (i) i.checked = false; return; } }
       if (side.querySelector(`[data-ly="${k}"]`)?.checked) LY[k].addTo(map); if (k === "radar" && ctx.autoplay && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) loopPlay(); }
-    status(); bar(); };
+    status(); bar(); if (/^(sig|gair|ice)$/.test(k) && pg === "wx") { const o3 = W.querySelector(".mc3o"); if (o3 && o3._v) mc3Show(true, "wxs"); } };
   let grp = ""; const GO = [...new Set(D0.filter(d => d.make).map(d => d.grp))], DV = D0.filter(d => d.make).sort((a, b) => GO.indexOf(a.grp) - GO.indexOf(b.grp)), lyCnt = () => { const n = side.querySelectorAll("[data-ly]:checked").length; W.querySelector(".mmn").textContent = n ? "· " + n : ""; };
   side.querySelector(".mmlys").innerHTML = DV.map(d => { const h = d.grp !== grp ? `<h5>${esc(d.grp.toUpperCase())}</h5>` : ""; grp = d.grp;
     return h + `<label class="ly" title="${esc(d.note || "")}"><input type="checkbox" data-ly="${d.key}"${on.includes(d.key) ? " checked" : ""}><i class="sw" style="background:${d.sw}"></i><span>${esc(d.label.replace(/ \((U\.S\. NEXRAD|GOES East|last 3 hours|flight category|SPC Day 1)\)$/, ""))}</span></label>`; }).join("")
@@ -15637,7 +15637,7 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
     const wxSeg = v3 => wxp ? `<span class="cr3g mc3p">${[["wxs", "Storms & icing"], ["wind", "Winds"]].map(([k, t]) => `<button type="button" data-mc3k="${k}" aria-pressed="${k === v3}">${t}</button>`).join("")}</span>` : "";
     if (pg === "fuel" || (wxp && which === "wind")) { const ME = window.crBase && window.crBase.ME || {}, a3 = ME.a3; o.innerHTML = wxSeg("wind") + `<div class="wa3w mc3w"><div class="wa3f wx3f"></div><div class="cr3c wa3c" hidden></div></div>`; const ww = o.querySelector(".mc3w"); ww._R = ctx.R;
       o._v = { close: () => { if (ww._v && ww._v.close) ww._v.close(); ww._v = null; } }; await wa3Toggle(ww, true); ME.a3 = a3; try { window.crBase && window.crBase.save(); } catch (e) {} return; }
-    if (wxp) { const ME = window.crBase && window.crBase.ME || {}; let ox = null; try { ox = await wx3Spec(ctx.R, ME.xw || 20, 1, shown); } catch (e) { console.warn("mc3 wx", e); } if (!o.isConnected) return;
+    if (wxp) { const ME = window.crBase && window.crBase.ME || {}; let ox = null; try { ox = await wx3Spec(ctx.R, ME.xw || 20, shown("ice") ? 1 : 0, shown); } catch (e) { console.warn("mc3 wx", e); } if (!o.isConnected) return;
       if (!ox) { w.innerHTML = `<span class="cr3m">Couldn't build the 3D view · <button type="button" data-mc3x>Back to the map</button></span>`; return; }
       let v; try { v = await AE3D.open(w, { ...ox.S, hint: 1 }); } catch (e) { w.innerHTML = `<span class="cr3m">3D didn't load · <button type="button" data-mc3x>Back to the map</button></span>`; return; }
       if (!o.isConnected) { v.close(); return; } o._v = v; const m = w.querySelector(".cr3m"); if (m) m.remove(); wx3Cam(v, ox, w); o.insertAdjacentHTML("afterbegin", wxSeg("wxs")); return; }
