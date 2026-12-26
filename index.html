@@ -1260,6 +1260,8 @@ button.hspfaa{width:100%;font:inherit;text-align:left;cursor:pointer}
 .ae3re { position: absolute; right: 8px; bottom: 8px; z-index: 3; font: inherit; font-size: .8125rem; font-weight: 700; color: var(--navy); background: rgba(255,255,255,.72); -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6); border: 1px solid rgba(20,50,79,.16); border-radius: 999px; min-height: 34px; padding: 5px 13px; cursor: pointer; box-shadow: 0 1px 3px rgba(20,50,79,.15); opacity: 0; pointer-events: none; transition: opacity .25s ease; } .ae3re.on { opacity: 1; pointer-events: auto; }
 .ae3bm { position: absolute; top: 8px; right: 8px; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .ae3bm .ae3re { position: static; }
+.tf3on .hzbb { display: none; }
+.mc3on .mcbm[data-mcbase] { display: none; }
 .ae3mb { display: inline-flex; align-items: center; gap: 6px; }
 .ae3mb small { font-size: .625rem; font-weight: 800; opacity: .6; text-transform: uppercase; letter-spacing: .05em; }
 .ae3mb i { font-style: normal; font-size: 0.6875rem; opacity: .7; }
@@ -6024,7 +6026,7 @@ function tf3Ctl(box) { const cb = box.querySelector(".tf3c"); if (!cb) return; c
   cb.innerHTML = `<span class="cr3k">Height</span><span class="cr3g">${TF3_X.map(x => `<button type="button" data-tf3x="${x}" aria-pressed="${x === (ME.xt || 2)}">${x === 1 ? "True" : x + "×"}</button>`).join("")}</span>`
     + `<span class="cr3k">${o && o.leg ? (o.hits.length ? `<b class="tf3r">Your ${o.leg === "dep" ? "climb" : "descent"} goes through ${o.hits.map(z => esc(box._tf3.tyN(z.q.t)) + " " + esc(z.q.t.id)).join(", ")}</b> · read the NOTAM for who may enter` : `Your ${o.leg === "dep" ? "climb" : "descent"} stays clear of them`) : "Add this airport to a trip to see your climb or descent"} · drag to turn, two fingers to move, twist or zoom</span>`; }
 async function tf3Toggle(box, on) { const ME = window.crBase && window.crBase.ME || {}, sv = () => { try { window.crBase && window.crBase.save(); } catch (e) {} };
-  box.querySelectorAll("[data-tf3]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.tf3 === "3d") === on))); ME.t3 = on ? 1 : 0; sv();
+  box.querySelectorAll("[data-tf3]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.tf3 === "3d") === on))); ME.t3 = on ? 1 : 0; sv(); box.classList.toggle("tf3on", !!on);
   const fig = box.querySelector(".tf3f"); if (!fig) return;
   if (!on) { const w = fig.querySelector(".cr3w"), v = box._tf3v; box._tf3v = null; tf3Ctl(box); if (w) { w.classList.remove("on"); setTimeout(() => { if (v && v.close) v.close(); w.remove(); }, 300); } return; }
   if (box._tf3v) return; const o = tf3Spec(box); if (!o) return; box._tf3o = o; box._tf3v = 1; tf3Ctl(box);
@@ -6316,22 +6318,23 @@ async function loadTfr(A, sum) {
   const by = {}, prp = {}; D0.G.forEach(f => { const id = tfrId(f.properties) || f.id || ""; (by[id] = by[id] || []).push(...hzRings(f.geometry)); prp[id] = prp[id] || f.properties; });
   const T = Object.entries(by).map(([id, rings]) => { const x = info[id] || {}, ty = x.type || x.TYPE || (f => f)("") || ""; return { id, rings, al: tfrAlt(info[id], prp[id]), d: hzDist(c, rings), dir: hzDir(c, rings), ty: String(ty || "TFR"), desc: x.description || x.DESCRIPTION || "", st: x.state || "", fac: x.facility || "", mod: x.mod_date || x.modDate || "" }; })
     .filter(t => t.rings.length && t.d <= RR).sort((a, b) => a.d - b.d);
-  const tyN = t => { const s = t.ty.toUpperCase(); return /VIP/.test(s) ? "VIP" : /SECUR/.test(s) ? "Security" : /HAZ|FIRE/.test(s) ? "Hazard" : /SPACE/.test(s) ? "Space ops" : /SPECIAL/.test(s) ? "Special" : t.ty.charAt(0) + t.ty.slice(1).toLowerCase(); };
+  // full name with "TFR" once (Steven 2026-12-26: was "TFR TFR" and "Tfr")
+  const tyN = t => { const s = String(t.ty || "").toUpperCase().replace(/\bTFRS?\b/g, "").trim(); return (/VIP/.test(s) ? "VIP " : /SECUR/.test(s) ? "Security " : /HAZ|FIRE/.test(s) ? "Hazard " : /SPACE/.test(s) ? "Space ops " : /SPECIAL/.test(s) ? "Special " : s && s !== "OTHER" ? s.charAt(0) + s.slice(1).toLowerCase() + " " : "") + "TFR"; };
   const where = t => t.d === 0 ? "over the field" : `${Math.round(t.d)} NM ${t.dir}`;
   const shapes = T.map(t => ({ rings: t.rings, col: TFRCOL(t.ty), label: `${tyN(t)} ${t.id}` }));
-  if (sum) { const t0 = T[0], ch = t0 ? `<span class="chip ${t0.d === 0 ? "r" : t0.d <= 30 ? "a" : "i"}">${esc(tyN(t0))} TFR ${esc(where(t0))}</span>` : `<span class="chip g">None within ${RR} NM</span>`;
+  if (sum) { const t0 = T[0], ch = t0 ? `<span class="chip ${t0.d === 0 ? "r" : t0.d <= 30 ? "a" : "i"}">${esc(tyN(t0))} ${esc(where(t0))}</span>` : `<span class="chip g">None within ${RR} NM</span>`;
     const id = "tfm" + Math.random().toString(36).slice(2, 7);
     setTimeout(() => { const s = document.getElementById(id); if (s) pxDraw(s, hzMap(c, shapes, [], RR + 5, "")); }, 0);
-    return { t: t0 ? `${tyN(t0)} TFR ${where(t0)}` : `None within ${RR} NM`, c: t0 ? (t0.d <= 30 ? "a" : "i") : "g", h: `<div class="sunb">${ch}<svg class="xmm" id="${id}" aria-hidden="true"></svg>${T.length > 1 ? `<div class="sbl">${T.length} within ${RR} NM</div>` : ""}</div>` }; }
+    return { t: t0 ? `${tyN(t0)} ${where(t0)}` : `None within ${RR} NM`, c: t0 ? (t0.d <= 30 ? "a" : "i") : "g", h: `<div class="sunb">${ch}<svg class="xmm" id="${id}" aria-hidden="true"></svg>${T.length > 1 ? `<div class="sbl">${T.length} within ${RR} NM</div>` : ""}</div>` }; }
   const b = box(); if (!b) return;
   const t0 = T[0];
-  b.innerHTML = tsetBar([radRow("tfr")]) + (t0 ? `<div class="sbn ${t0.d <= 30 ? "a" : "i"}"><span class="kl">ACTIVE AND UPCOMING · WITHIN ${RR} NM</span><span class="big">${esc(`${tyN(t0)} TFR ${where(t0)}`.toUpperCase())}</span><span class="sub">${esc(t0.desc || "Read the NOTAM for times, altitudes and what's allowed.")}${T.length > 1 ? ` ${T.length - 1} more within ${RR} NM.` : ""}</span></div>` : SB("g", `NO TFRS WITHIN ${RR} NM`, "Checked against the FAA TFR list."))
+  b.innerHTML = tsetBar([radRow("tfr")]) + (t0 ? `<div class="sbn ${t0.d <= 30 ? "a" : "i"}"><span class="kl">ACTIVE AND UPCOMING · WITHIN ${RR} NM</span><span class="big">${esc(`${tyN(t0)} ${where(t0)}`.toUpperCase())}</span><span class="sub">${esc(t0.desc || "Read the NOTAM for times, altitudes and what's allowed.")}${T.length > 1 ? ` ${T.length - 1} more within ${RR} NM.` : ""}</span></div>` : SB("g", `NO TFRS WITHIN ${RR} NM`, "Checked against the FAA TFR list."))
     + `<div class="obaw"><b>Awareness only · the NOTAM is the legal source.</b></div>`
     + `<div class="wxsec">MAP · DISTANCE RINGS</div>${T.some(t => t.d <= 60) && window.WebGLRenderingContext ? `<div class="cr3s tf3s" role="group" aria-label="Map view"><button type="button" data-tf3="map" aria-pressed="true">Map</button><button type="button" data-tf3="3d" aria-pressed="false">3D</button></div>` : ""}<div class="xfig tf3f" style="height:360px"><svg id="tfrmap" role="img" aria-label="Map of TFRs near the airport"></svg></div><div class="cr3c tf3c" hidden></div>`
     + (T.length ? `<div class="wxsec">TFRS, NEAREST FIRST</div>` + T.map(t => `<div class="hzc" style="border-left-color:${TFRCOL(t.ty)}"><div class="h1"><b>${esc(tyN(t))} · NOTAM ${esc(t.id)}</b><span class="chip ${t.d === 0 ? "r" : "b"}">${esc(where(t))}</span></div>${t.desc ? `<div class="m">${esc(t.desc)}</div>` : ""}<div class="k">${[t.fac, t.st].filter(Boolean).map(esc).join(" · ")}</div><div style="margin-top:4px"><a class="hza" href="https://tfr.faa.gov/tfr3/?page=detail_${encodeURIComponent(t.id.replace("/", "_"))}" target="_blank" rel="noopener">NOTAM ${esc(t.id)} details ›</a></div></div>`).join("") : "")
     + `<details class="obcv"><summary>How this is worked out</summary><ul><li>From the FAA's TFR list and TFR shapes (tfr.faa.gov), kept when the shape comes within your chosen distance (${RR} NM) of the airport. Distance is to the nearest edge.</li><li>Times and altitudes are in the NOTAM; read it for the details.</li><li>Stadium TFRs and permanent areas (like the DC SFRA) are standing NOTAMs or charted airspace and may not show here.</li></ul></details>`;
   pxDraw(document.getElementById("tfrmap"), hzMap(c, shapes, [], RR + 10, ic)); tsetWire(b, "tfr", A, loadTfr);
-  if (b._tf3v && b._tf3v.close) b._tf3v.close(); b._tf3v = null; b._tf3 = { c, A, T, lid: lidOfA(A), tyN }; if (window.crBase && window.crBase.ME && window.crBase.ME.t3 && T.some(t => t.d <= 60)) tf3Toggle(b, true);
+  if (b._tf3v && b._tf3v.close) b._tf3v.close(); b._tf3v = null; b._tf3 = { c, A, T, lid: lidOfA(A), tyN }; b.classList.remove("tf3on"); if (window.crBase && window.crBase.ME && window.crBase.ME.t3 && T.some(t => t.d <= 60)) tf3Toggle(b, true);
 }
 
 // ---------------- PIREPs within 50 NM, last 3 hours ----------------
@@ -15924,7 +15927,7 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
   ctx.mc3 = mc3Sync; mc3Sync(pg); // block function: mcSet reaches it through ctx.mc3 (strict mode keeps it inside this block)
   function mc3Sync(k) { const mp = W.querySelector(".mmap"); if (mp && !mp.querySelector(".mc3f")) { mp.insertAdjacentHTML("beforeend", `<button type="button" class="mc3f" data-mc3d hidden aria-pressed="false">3D</button>`); const f = mp.querySelector(".mc3f"); ["pointerdown", "touchstart", "mousedown", "dblclick"].forEach(t => f.addEventListener(t, e => e.stopPropagation(), { passive: true })); }
     W.querySelectorAll("[data-mc3d]").forEach(b => b.hidden = !["air", "wx", "fuel"].includes(k)); if (k !== mc3Sync.k) mc3Show(false); mc3Sync.k = k; }
-  async function mc3Show(on, which) { const host = W.querySelector(".mmap"); W.querySelectorAll("[data-mc3d]").forEach(b => { b.setAttribute("aria-pressed", String(!!on)); if (b.classList.contains("mc3f")) b.textContent = on ? "Map" : "3D"; }); let o = W.querySelector(".mc3o");
+  async function mc3Show(on, which) { const host = W.querySelector(".mmap"); W.classList.toggle("mc3on", !!on); W.querySelectorAll("[data-mc3d]").forEach(b => { b.setAttribute("aria-pressed", String(!!on)); if (b.classList.contains("mc3f")) b.textContent = on ? "Map" : "3D"; }); let o = W.querySelector(".mc3o");
     if (!on) { if (o) { o.classList.remove("on"); setTimeout(() => { if (o._v) o._v.close(); o.remove(); }, 300); } return; } if (!host) return;
     if (!o) { o = document.createElement("div"); o.className = "mc3o"; ["pointerdown", "touchstart", "wheel", "click", "dblclick", "mousedown"].forEach(t => o.addEventListener(t, e => e.stopPropagation(), { passive: true })); host.appendChild(o); requestAnimationFrame(() => o.classList.add("on")); }
     if (o._v) { o._v.close(); o._v = null; } const wxp = pg === "wx"; o.innerHTML = `<div class="cr3w on"><span class="cr3m">${wxp ? "Loading storms, turbulence and icing…" : "Loading Class B in 3D…"}</span></div>`; const w = o.firstChild;
