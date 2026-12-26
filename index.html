@@ -5391,9 +5391,9 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
   // ground picture for the square: Esri tiles drawn into a canvas (street, satellite, or street with the photo at half strength)
   function ground(c, h, base, pal) { if (base === "contour") return contour(c, h, h < 20 ? "in" : h < 45 ? "mid" : "out", pal); const key = [c[0].toFixed(4), c[1].toFixed(4), h, base].join("|"); if (IMC.has(key)) return IMC.get(key);
     const k = Math.cos(c[0] * Math.PI / 180), n0 = c[0] + h / 60, s0 = c[0] - h / 60, w0 = c[1] - h / 60 / k, e0 = c[1] + h / 60 / k;
-    let z = 17; for (; z > 3; z--) { const n = 2 ** z, nx = Math.floor(tx(e0, n)) - Math.floor(tx(w0, n)) + 1, ny = Math.floor(ty(s0, n)) - Math.floor(ty(n0, n)) + 1; if (nx * ny <= (h > 45 ? 36 : h > 20 ? 90 : 144)) break; } /* close-in ring: up to 12x12 tiles / 3072 px for a sharper 3D ground (Steven 2026-12-25) */
+    let z = base === "board" ? 16 : 17; for (; z > 3; z--) { const n = 2 ** z, nx = Math.floor(tx(e0, n)) - Math.floor(tx(w0, n)) + 1, ny = Math.floor(ty(s0, n)) - Math.floor(ty(n0, n)) + 1; if (nx * ny <= (h > 45 ? 36 : h > 20 ? 90 : 144)) break; } /* close-in ring: up to 12x12 tiles / 3072 px for a sharper 3D ground (Steven 2026-12-25) */
     const n = 2 ** z, X0 = Math.floor(tx(w0, n)), Y0 = Math.floor(ty(n0, n)), X1 = Math.floor(tx(e0, n)), Y1 = Math.floor(ty(s0, n)), S = Math.min(h > 20 ? 2048 : 3072, 256 * Math.max(X1 - X0 + 1, Y1 - Y0 + 1));
-    const ESR = "https://server.arcgisonline.com/ArcGIS/rest/services/", lay = base === "sat" ? [["World_Imagery", 1]] : base === "street" ? [["World_Street_Map", 1]] : [["World_Street_Map", 1], ["World_Imagery", .5]];
+    const ESR = "https://server.arcgisonline.com/ArcGIS/rest/services/", lay = base === "board" ? [["Canvas/World_Light_Gray_Base", 1], ["Canvas/World_Light_Gray_Reference", 1]] : base === "sat" ? [["World_Imagery", 1]] : base === "street" ? [["World_Street_Map", 1]] : [["World_Street_Map", 1], ["World_Imagery", .5]];
     const p = (async () => { const cv = document.createElement("canvas"); cv.width = cv.height = S; const g = cv.getContext("2d"); g.fillStyle = "#dfe6eb"; g.fillRect(0, 0, S, S);
       const la = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI, px = (x, y) => [(x / n * 360 - 180 - w0) / (e0 - w0) * S, (n0 - la(y)) / (n0 - s0) * S];
       for (const [L, a] of lay) { const jobs = []; for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) jobs.push(img(`${ESR}${L}/MapServer/tile/${z}/${y}/${x}`).then(i => [i, x, y]));
@@ -5445,7 +5445,7 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
   async function open(host, spec) { await need(); const T = window.THREE; let S = { ex: 5, base: "blend", ...spec };
     if (S.board) { const B = await brd(), k0 = Math.cos(S.c[0] * Math.PI / 180), g0 = S.h * 2.4;
       const over = (g, W) => bdr(g, W, S.c, g0, B);
-      S = { ...S, base: "contour", nofade: 1, gm: 2.4, over, pal: 1 }; }
+      const bst = (() => { try { return localStorage.getItem("ae3bm") === "street"; } catch (e) { return false; } })(); S = { ...S, base: bst ? "board" : "contour", nofade: 1, gm: 2.4, over, pal: bst ? 0 : 1 }; }
     const k = Math.cos(S.c[0] * Math.PI / 180), P = (la, lo) => [(lo - S.c[1]) * 60 * k, -(la - S.c[0]) * 60], h = S.h, gh = h * (S.gm || 1);
     const ren = new T.WebGLRenderer({ antialias: true, alpha: false }); ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.domElement.className = "ae3c"; host.prepend(ren.domElement);
     const lab = document.createElement("div"); lab.className = "ae3l"; host.appendChild(lab);
@@ -5554,6 +5554,8 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
     // drag = turn (sideways) and tilt (up/down); two fingers = twist (rotate), move and zoom; trackpad pinch / ctrl+wheel = zoom
     const pt = new Map(); let d0 = 0, r0 = 0, an0 = 0; const cv = ren.domElement;
     // pan (Steven 2026-12-24 "Can we pan?"): two fingers move the view as well as zoom; on a computer shift-drag or right-drag; Recenter puts it back
+    if (spec.board) { const bm = document.createElement("button"); bm.type = "button"; bm.className = "ae3re on"; bm.style.cssText = "right:8px;bottom:auto;top:8px"; const lbl = () => { bm.textContent = S.base === "board" ? "Terrain contours" : "Street map"; bm.setAttribute("aria-label", S.base === "board" ? "Switch to terrain contours" : "Switch to the Board street map"); }; lbl();
+      bm.addEventListener("click", () => { const st = S.base !== "board"; try { localStorage.setItem("ae3bm", st ? "street" : "contour"); } catch (e) {} S = { ...S, base: st ? "board" : "contour", pal: st ? 0 : 1 }; lbl(); setBase(S.base); }); host.appendChild(bm); }
     let V0 = null, c0 = null, panB = false; const rec = document.createElement("button"); rec.type = "button"; rec.className = "ae3re"; rec.textContent = "Recenter"; host.appendChild(rec);
     if (S.hint) { const hn = document.createElement("span"); hn.className = "ae3h"; hn.textContent = "Drag to turn · two fingers to move, twist or zoom"; host.appendChild(hn); const gone = () => { hn.classList.add("off"); setTimeout(() => hn.remove(), 600); }; cv.addEventListener("pointermove", gone, { once: true }); setTimeout(gone, 9000); }
     const snap = () => { if (!V0) V0 = { th: V.th, ph: V.ph, r: V.r, t: V.t.clone() }; }, moved = () => rec.classList.add("on");
@@ -5588,7 +5590,7 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
       if (m0) { m0.material.map && m0.material.map.dispose(); m0.material.dispose(); m0.material = mat; } else { const om = new T.Mesh(new T.PlaneGeometry(2 * rg.R * (rg.fade ? 1 : rg.w), 2 * rg.R * (rg.fade ? 1 : rg.w)), mat); om.rotation.x = -Math.PI / 2; om.position.y = Y(S.fe || 0) - h * rg.dy; om.renderOrder = rg.fade ? -1 : -2; sc.add(om); RM[rg.k] = om; cam.far = Math.max(h * 40, 220); cam.updateProjectionMatrix(); } req(); }).catch(e => { omB = ""; console.warn("ring", rg.k, e); })); }; setOuter();
     if (!S.flat) heights(S.c, h, S.fe).then(r => { if (!live) return; G = r.g; build(); });
     return { set(n) { const b = (n.base && n.base !== S.base) || n.reground; S = { ...S, ...n }; delete S.reground; if (b) { setBase(S.base); setOuter(); } build(); }, gH: (la, lo) => gH(...P(la, lo)), P, view: V, redraw: req,
-      close() { live = false; rec.remove(); chip.remove(); if (ro) ro.disconnect(); dyn.children.forEach(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }); geo.dispose(); if (dtm) { dtm.geometry.dispose(); dtm.material.map && dtm.material.map.dispose(); dtm.material.dispose(); } gm.map && gm.map.dispose(); gm.dispose(); ren.dispose(); try { ren.forceContextLoss(); } catch (e) {} cv.remove(); lab.remove(); } }; }
+      close() { live = false; host.querySelectorAll(".ae3re").forEach(e => e.remove()); rec.remove(); chip.remove(); if (ro) ro.disconnect(); dyn.children.forEach(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }); geo.dispose(); if (dtm) { dtm.geometry.dispose(); dtm.material.map && dtm.material.map.dispose(); dtm.material.dispose(); } gm.map && gm.map.dispose(); gm.dispose(); ren.dispose(); try { ren.forceContextLoss(); } catch (e) {} cv.remove(); lab.remove(); } }; }
   return { open, heights, contour: (c, h, l) => contour(c, h, l) }; })();
 // Cranes & obstacles in 3D (Steven 2026-12-24, mockup B): "Map | 3D" switch above the cranes map. Amber ramps = 40:1 departure climb surface
 // (35 ft at the departure end, 152 ft/NM, 0.5 NM either side, out to 2 NM) for the runways picked under the map; ATIS departing runways first.
