@@ -6241,9 +6241,13 @@ const HZ_BASES = { light: ["Light", CARTO_KEY ? [`https://a.basemaps.cartocdn.co
   sat: ["Satellite", [ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"]], none: ["Plain", []] };
 const hzBaseKey = () => HZ_BASES[PREF.hzBase] ? PREF.hzBase : "light";
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-hzb]"); if (!b) return; PREF.hzBase = b.dataset.hzb; prefSave(); document.querySelectorAll("svg").forEach(v => v._hzr && v._hzr()); });
-function hzBase(c, k, W, H) { try { const cl = Math.cos(c[0] * Math.PI / 180), dpr = Math.min(2, window.devicePixelRatio || 1), z = Math.max(3, Math.min(12, Math.ceil(Math.log2(k * dpr * 21600 * cl / 256)))), n = 2 ** z, ppn = 256 * n / (21600 * cl), sc = k / ppn;
-    const gx = (c[1] + 180) / 360 * 256 * n, sn = Math.sin(c[0] * Math.PI / 180), gy = (.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * 256 * n, X = px => W / 2 + (px - gx) * sc, Y = py => H / 2 + (py - gy) * sc;
-    const t0x = Math.floor((gx - W / 2 / sc) / 256), t1x = Math.floor((gx + W / 2 / sc) / 256), t0y = Math.max(0, Math.floor((gy - H / 2 / sc) / 256)), t1y = Math.min(n - 1, Math.floor((gy + H / 2 / sc) / 256)); if ((t1x - t0x + 1) * (t1y - t0y + 1) > 30) return "";
+// (2026-12-26: on wide maps such as the iPad TFR map the sharpest zoom needed more than 30 tiles and the base came back blank for every choice; now it steps the zoom down until the tiles fit)
+function hzBase(c, k, W, H) { try { const cl = Math.cos(c[0] * Math.PI / 180), dpr = Math.min(2, window.devicePixelRatio || 1), sn = Math.sin(c[0] * Math.PI / 180);
+    let z = Math.max(3, Math.min(12, Math.ceil(Math.log2(k * dpr * 21600 * cl / 256)))), n, sc, gx, gy, t0x, t1x, t0y, t1y;
+    for (;; z--) { n = 2 ** z; sc = k / (256 * n / (21600 * cl)); gx = (c[1] + 180) / 360 * 256 * n; gy = (.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * 256 * n;
+      t0x = Math.floor((gx - W / 2 / sc) / 256); t1x = Math.floor((gx + W / 2 / sc) / 256); t0y = Math.max(0, Math.floor((gy - H / 2 / sc) / 256)); t1y = Math.min(n - 1, Math.floor((gy + H / 2 / sc) / 256));
+      if ((t1x - t0x + 1) * (t1y - t0y + 1) <= 40 || z <= 3) break; }
+    const X = px => W / 2 + (px - gx) * sc, Y = py => H / 2 + (py - gy) * sc;
     const U = HZ_BASES[hzBaseKey()][1]; if (!U.length) return "";
     let o = `<g opacity="${hzBaseKey() === "sat" ? 1 : .75}" style="pointer-events:none">`; U.forEach(u => { for (let tx = t0x; tx <= t1x; tx++) for (let ty = t0y; ty <= t1y; ty++) { const w = ((tx % n) + n) % n;
       o += `<image href="${u.replace("{z}", z).replace("{x}", w).replace("{y}", ty)}" x="${X(tx * 256).toFixed(1)}" y="${Y(ty * 256).toFixed(1)}" width="${(256 * sc + .6).toFixed(1)}" height="${(256 * sc + .6).toFixed(1)}" preserveAspectRatio="none"/>`; } }); return o + "</g>"; } catch (e) { return ""; } }
