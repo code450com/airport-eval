@@ -13922,7 +13922,7 @@ window.etpGet = () => ETPV;
 // cloud shapes), colored against your cruise level; storm motion from rsum.json; forecast moderate/severe turbulence (NOAA GTG grid) within
 // 4,000 ft of your level as see-through blocks; SIGMETs/G-AIRMETs as boxes floor to top; PIREPs as pins. Height in circMe.xw, last view circMe.w3.
 const WX3_X = [10, 20, 40];
-async function wx3Spec(R, ex, ice) { const n = 160, P = [], alt = uaPath(R); for (let i = 0; i <= n; i++) { const f = i / n, c = rAt(R, Math.min(.9999, Math.max(.0001, f))), a = f * R.dist; P.push({ c, a, ft: alt(a) }); }
+async function wx3Spec(R, ex, ice, lay) { const n = 160, P = [], alt = uaPath(R); for (let i = 0; i <= n; i++) { const f = i / n, c = rAt(R, Math.min(.9999, Math.max(.0001, f))), a = f * R.dist; P.push({ c, a, ft: alt(a) }); }
   const la = P.map(p => p.c[0]), lo = P.map(p => p.c[1]), c = [(Math.min(...la) + Math.max(...la)) / 2, (Math.min(...lo) + Math.max(...lo)) / 2], k = Math.cos(c[0] * D2R);
   const xy = q => [(q[1] - c[1]) * 60 * k, -(q[0] - c[0]) * 60], PX = P.map(p => xy(p.c)), h = Math.max(120, ...PX.map(q => Math.max(Math.abs(q[0]), Math.abs(q[1])))) + 90;
   const near = q => { const a = xy(q); let b = 1e9, j = 0; PX.forEach((p, i) => { const d = Math.hypot(p[0] - a[0], p[1] - a[1]); if (d < b) { b = d; j = i; } }); return { d: b, p: P[j] }; };
@@ -13941,7 +13941,7 @@ async function wx3Spec(R, ex, ice) { const n = 160, P = [], alt = uaPath(R); for
   // icing (Route Map Weather page 3D): moderate+ forecast icing within 4,000 ft of cruise, blue blocks
   if (GI && GI.u) { const nl = GI.lv.length; for (let l = 0; l < nl; l++) { if (Math.abs(GI.lv[l] - fl * 100) > 4000) continue; for (let j = 0; j < GI.ny; j++) { const a = GI.lat0 + j * GI.d; if (a < bb[0] || a > bb[1]) continue; for (let i = 0; i < GI.nx; i++) { const o = GI.lon0 + i * GI.d; if (o < bb[2] || o > bb[3]) continue;
     const v = GI.u[l * GI.ny * GI.nx + j * GI.nx + i]; if (v === 255 || v < 2) continue; if (near([a, o]).d > 80) continue; boxes.push({ la: a, lo: o, w: GI.d * 60 * Math.cos(a * D2R) * .96, d: GI.d * 60 * .96, ft: GI.lv[l], hft: 2700, col: v >= 3 ? 0x1f5fbf : 0x5aa0e6, op: v >= 3 ? .28 : .14 }); } } } }
-  if (Z && Z.H) Z.H.forEach(z => { if ((z.k === "sig" || z.k === "isig" || z.k === "gair") && z.rings && /conv|thunder|turb|llws|mtw|mountain/i.test(z.t + " " + (z.sub || ""))) { const conv = /conv|thunder/i.test(z.t);
+  if (Z && Z.H) Z.H.forEach(z => { if ((z.k === "sig" || z.k === "isig" || z.k === "gair") && z.rings && (!lay || lay(z.k === "gair" ? "gair" : "sig")) && /conv|thunder|turb|llws|mtw|mountain/i.test(z.t + " " + (z.sub || ""))) { const conv = /conv|thunder/i.test(z.t);
       prisms.push({ p: z.rings.map(r => r.map(q => [q[1], q[0]])), fl: z.lo || 0, cl: z.hi || 45000, col: conv ? 0xb3261e : 0xc77a12 }); const r0 = z.rings[0], cx = r0.reduce((s, q) => [s[0] + q[1] / r0.length, s[1] + q[0] / r0.length], [0, 0]);
       tags.push({ t: `${z.t} · ${z.lo ? flTxt(z.lo) : "SFC"}–${z.hi ? flTxt(z.hi) : "?"}`, p: [cx[0], cx[1], z.hi || 45000], cls: conv ? "odg red" : "odr" }); }
     if (z.k === "pir" && z.pt) { const ft = +((z.sub || "").match(/FL(\d+)/) || [])[1] * 100 || null; poles.push({ la: z.pt[0], lo: z.pt[1], n: "P", on: z.lv === "r", top: ft || 0, t: z.t, s0: z.t.replace(/^PIREP · /, "") + (ft ? " · " + flTxt(ft) : "") }); } });
@@ -15637,7 +15637,7 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
     const wxSeg = v3 => wxp ? `<span class="cr3g mc3p">${[["wxs", "Storms & icing"], ["wind", "Winds"]].map(([k, t]) => `<button type="button" data-mc3k="${k}" aria-pressed="${k === v3}">${t}</button>`).join("")}</span>` : "";
     if (pg === "fuel" || (wxp && which === "wind")) { const ME = window.crBase && window.crBase.ME || {}, a3 = ME.a3; o.innerHTML = wxSeg("wind") + `<div class="wa3w mc3w"><div class="wa3f wx3f"></div><div class="cr3c wa3c" hidden></div></div>`; const ww = o.querySelector(".mc3w"); ww._R = ctx.R;
       o._v = { close: () => { if (ww._v && ww._v.close) ww._v.close(); ww._v = null; } }; await wa3Toggle(ww, true); ME.a3 = a3; try { window.crBase && window.crBase.save(); } catch (e) {} return; }
-    if (wxp) { const ME = window.crBase && window.crBase.ME || {}; let ox = null; try { ox = await wx3Spec(ctx.R, ME.xw || 20, 1); } catch (e) { console.warn("mc3 wx", e); } if (!o.isConnected) return;
+    if (wxp) { const ME = window.crBase && window.crBase.ME || {}; let ox = null; try { ox = await wx3Spec(ctx.R, ME.xw || 20, 1, shown); } catch (e) { console.warn("mc3 wx", e); } if (!o.isConnected) return;
       if (!ox) { w.innerHTML = `<span class="cr3m">Couldn't build the 3D view · <button type="button" data-mc3x>Back to the map</button></span>`; return; }
       let v; try { v = await AE3D.open(w, { ...ox.S, hint: 1 }); } catch (e) { w.innerHTML = `<span class="cr3m">3D didn't load · <button type="button" data-mc3x>Back to the map</button></span>`; return; }
       if (!o.isConnected) { v.close(); return; } o._v = v; const m = w.querySelector(".cr3m"); if (m) m.remove(); wx3Cam(v, ox, w); o.insertAdjacentHTML("afterbegin", wxSeg("wxs")); return; }
