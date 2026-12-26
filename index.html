@@ -4718,7 +4718,7 @@ const NTI = { stop: ["STOP: CAN STOP OR CHANGE THE FLIGHT", "#b3261e", 0], lim: 
 // ---- NOTAM filters (Steven picked F1 + F3 + F4, 2026-12-09): a "what I can fly" checklist in Customize, "Not for me" on each NOTAM, and profiles.
 // Filtered NOTAMs are folded (counted, one tap away), never deleted. Runway and airport closures are never folded. Saved in this browser (localStorage "ntmFilt").
 const NTF_CAN = [["ils", "ILS / LOC (CAT I)"], ["cat2", "CAT II"], ["cat3", "CAT III"], ["rnav", "RNAV (GPS) LPV / LNAV"], ["rnpar", "RNP AR"], ["vor", "VOR, NDB and TACAN approaches"], ["gls", "GLS"], ["rss", "RNAV SIDs and STARs"], ["css", "Conventional (non-RNAV) SIDs and STARs"]];
-const NTF_NEV = [["cop", "Helicopter (COPTER) procedures and helipads"], ["avg", "100LL / avgas"], ["shr", "Runways shorter than your minimum (5,000 ft or your Customize limit)"], ["gld", "Glider, parachute and ultralight activity"], ["far", "Obstacles more than 3 NM from the runways"], ["sz", "Wingspan, ADG, weight and runway strength limits your airplane is under"], ["tim", "NOTAMs not in effect at your trip time"], ["pro", "SIDs, STARs and approaches you didn't pick (yours, pasted route or D-ATIS)"], ["rwy", "Closures and items on runways you're not using (FICONs always shown)"], ["lgt", "Lighting outages when you're there in daylight"], ["obs", "Obstacles away from every approach and climb-out path"], ["tfa", "Enroute TFRs well below your cruise altitude"]];
+const NTF_NEV = [["cop", "Helicopter, tiltrotor (V-22) and VTOL-only NOTAMs, COPTER procedures and helipads"], ["avg", "100LL / avgas"], ["shr", "Runways shorter than your minimum (5,000 ft or your Customize limit)"], ["gld", "Glider, parachute and ultralight activity"], ["far", "Obstacles more than 3 NM from the runways"], ["sz", "Wingspan, ADG, weight and runway strength limits your airplane is under"], ["tim", "NOTAMs not in effect at your trip time"], ["pro", "SIDs, STARs and approaches you didn't pick (yours, pasted route or D-ATIS)"], ["rwy", "Closures and items on runways you're not using (FICONs always shown)"], ["lgt", "Lighting outages when you're there in daylight"], ["obs", "Obstacles away from every approach and climb-out path"], ["tfa", "Enroute TFRs well below your cruise altitude"]];
 const NTF_LAB = { ils: "ILS CAT I", cat2: "CAT II", cat3: "CAT III", rnav: "RNAV", rnpar: "RNP AR", vor: "VOR/NDB", gls: "GLS", rss: "RNAV SID/STAR", css: "conventional SID/STAR", cop: "Copter", avg: "100LL", shr: "short runway", gld: "glider/parachute", far: "distant obstacle", sz: "size limit", tim: "not at your time", pro: "not your procedure", rwy: "runway not in use", lgt: "daylight lighting", obs: "obstacle off your paths", tfa: "TFR below you", efvs: "EFVS", rf: "RF legs", catx: "other approach category" };
 // [id, label, approaches you can fly (missing = yes), optional "never about my flight" settings]
 const NTF_PRO = [["all", "Every approach and procedure", {}], ["b1", "Bizjet: RNAV and ILS CAT I", { cat2: 0, cat3: 0, rnpar: 0, vor: 0, gls: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }], ["b2", "Bizjet with CAT II/III", { rnpar: 0, vor: 0, gls: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }], ["b3", "Bizjet: RNAV, RNP AR and CAT II/III", { vor: 0, gls: 0, css: 0 }, { avg: 1, shr: 1, gld: 1 }],
@@ -4804,6 +4804,16 @@ function ntmSize(n) {
   if (ev.some(e => e.hit === null)) return { hit: null, k, why: `${kn} limit: add your airplane in Customize to check it`, short: kn };
   const e = ev[0]; return { hit: false, k, why: `${kn}: only for ${e.lim}; ${e.yours}`, short: kn + " limit" };
 }
+// helicopter / tiltrotor / VTOL only (Steven 2026-12-26: "closed TO V-22 VTOL" at HNL shouldn't show for a jet). "CLSD EXC HEL" is closed to you: never filtered.
+const NTM_COP_RX = /\b(?:COPTERS?|HEL|HELI\w*|HELO\w*|ROTORCRAFT|[MC]?V-?22\w*|OSPREYS?|TILT ?ROTORS?|E?VTOL|POWERED[- ]LIFT)\b/;
+const ntmCopOnly = raw => { const t = String(raw || "").toUpperCase().replace(/\s+/g, " ");
+  if (/\b(?:EXC|EXCEPT|OTHER THAN)\b/.test(t)) return null;
+  const C = /\b(?:CLSD|CLOSED|NOT AUTHORIZED|NA|PROHIBITED|NOT AVBL|UNAVBL|RSTD|RESTRICTED)(?: (?:TO|FOR))?(?: ALL)? ((?:[A-Z0-9\/-]+ ){0,2}?)/;
+  const m = new RegExp(C.source + NTM_COP_RX.source + "[^.]*", "g"); if (!m.test(t)) return null;
+  if (/\b(CLSD|CLOSED|U\/S|OTS|UNSERVICEABLE|INOP|UNUSABLE|OUT OF SERVICE|WIP|FICON)\b/.test(t.replace(new RegExp(C.source + NTM_COP_RX.source + "[^.]*", "g"), " "))) return null;
+  const w = /V-?22|OSPREY|TILT ?ROTOR/.test(t) ? "tiltrotors (V-22)" : /VTOL|POWERED[- ]LIFT/.test(t) ? "VTOL / powered-lift aircraft" : "helicopters";
+  return { why: `Only for ${w}, not your airplane`, short: "Copter/VTOL only" }; };
+window.ntmCopOnly = ntmCopOnly;
 // the NOTAM says something else closed or out besides the size limit: don't filter it
 const ntmSizeOnly = raw => { let t = String(raw || "").toUpperCase().replace(/\s+/g, " ");
   t = t.replace(/\b(?:CLSD|CLOSED|NOT AUTHORIZED|NA|PROHIBITED|NOT AVBL|UNAVBL)\b(?: (?:TO|FOR))?[^.]*?(?:WINGSPAN|WING SPAN|ADG|DESIGN GROUP|GROUP (?:VI|V|IV|III|II|I)\b|LBS?\b|POUNDS)[^.]*/g, " ");
@@ -4846,7 +4856,7 @@ function ntmTags(n, A) {
   if (iap && !T.size) { const m = /\b(RNAV \(RNP\)|RNP|GLS|VOR\/DME|VOR|NDB|TACAN|RNAV \(GPS\)|RNAV|GPS|ILS|LOC|LDA|SDF)\b/.exec(t.replace(/^.*?\bIAP\b/, "")) || /\b(RNAV \(RNP\)|RNP|GLS|VOR\/DME|VOR|NDB|TACAN|RNAV \(GPS\)|RNAV|GPS|ILS|LOC|LDA|SDF)\b/.exec(t);
     if (m) T.add(/RNP/.test(m[1]) ? "rnpar" : m[1] === "GLS" ? "gls" : /VOR|NDB|TACAN/.test(m[1]) ? "vor" : /RNAV|GPS/.test(m[1]) ? "rnav" : "ils"); }
   if (/\b(SID|STAR)\b|\b[A-Z]{3,6} ?(ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|\d) (DEPARTURE|ARRIVAL)\b/.test(t) && !/\bODP\b|OBSTACLE DEPARTURE/.test(t)) T.add(/\bRNAV\b/.test(t) ? "rss" : "css");
-  if (/\bCOPTER\b|\bHELI\w*|\bHELIPAD\b|\bH\d{1,2}\b/.test(t)) { ["ils", "rnav", "rnpar", "vor", "gls", "cat2", "cat3"].forEach(k => T.delete(k)); T.add("cop"); }
+  if (NTM_COP_RX.test(t.replace(/\b(?:EXC|EXCEPT)\b[^.]*/g, " ")) || /\bH\d{1,2}\b/.test(t)) { ["ils", "rnav", "rnpar", "vor", "gls", "cat2", "cat3"].forEach(k => T.delete(k)); T.add("cop"); }
   if (/\b(100LL|AVGAS|MOGAS)\b/.test(t)) T.add("avg");
   if (/\bEFVS\b|\bEVS\b/.test(t)) T.add("efvs");
   if (/\bRF LEG|\bRADIUS[- ]TO[- ]FIX\b/.test(t)) T.add("rf");
@@ -4902,7 +4912,7 @@ function ntmFilt(NL, A, F) {
   NL.forEach(n => { const t = n.raw.toUpperCase(), clo = (n.c === "rw" && /\bCLSD\b/.test(t)) || /\bAD AP CLSD\b|\bAERODROME CLSD\b|\bAP CLSD\b/.test(t), tg = ntmTags(n, A);
     // trip role (Steven 2026-12-10): STAR NOTAMs at the departure, SID/ODP at arrival airports, departure approach NOTAMs in good weather
     // size limits (wingspan / ADG / weight, 2026-12-15): filtered with the reason when they can't touch this airplane (even a runway "closed to" one), flagged when they do
-    const sz = ntmSize(n) || ntmPcn(n), szf = sz && sz.hit === false && F.nev.sz && ntmSizeOnly(n.raw) ? sz : null, af = ntmArff(n); n.fx = sz && sz.hit === true ? sz.why : af ? "Applies to you: " + af : null; n.fxm = !n.fx && sz && sz.hit === null ? sz.why : null;
+    const sz = ntmSize(n) || ntmPcn(n), szf = sz && sz.hit === false && F.nev.sz && ntmSizeOnly(n.raw) ? sz : (!(sz && sz.hit === true) && F.nev.cop ? ntmCopOnly(n.raw) : null), af = ntmArff(n); n.fx = sz && sz.hit === true ? sz.why : af ? "Applies to you: " + af : null; n.fxm = !n.fx && sz && sz.hit === null ? sz.why : null;
     // trip folds (time, procedures, runways not in use, daylight lighting, obstacles off every path); never FICONs, never something flagged as affecting you
     const tf = !szf && !n.fx && window.ntmTripFold ? window.ntmTripFold(n, A, F) : null; const rv = !szf && !n.fx && !tf ? ntmRnavMet(n) : null; n.rfs = szf ? szf.short : tf ? tf.s : rv ? rv.s : null;
     const off = !clo && !szf && !tf && !rv && ntmNotMine(tg, F), lp = !clo && !off && !szf && !tf && !rv ? ntmLowFold(n, A) : null, rf = szf ? szf.why : tf ? tf.why : rv ? rv.why : !clo && !off ? ((window.ntmRoleFold ? window.ntmRoleFold(n, A) : null) || lp) : null; n.rf = rf; n.lp = !!(lp && rf === lp);
