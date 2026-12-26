@@ -2009,15 +2009,15 @@ const SAT_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imag
 // Three looks (Steven 2026-12-21): Map = the drawing, Blend = the photo faded to 40% under the drawing (the default), Satellite = the photo with marks only.
 const satMode = k => { try { const v = localStorage.getItem(k); return v === "map" || v === "sat" ? v : "blend"; } catch (e) { return "blend"; } }, satSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const satSw = (attr, m) => `<span class="trmsw" role="group" aria-label="Map style">${[["map", "Map"], ["blend", "Blend"], ["sat", "Satellite"]].map(([k, t]) => `<button type="button" ${attr}="${k}" class="${m === k ? "on" : ""}" aria-pressed="${m === k}">${t}</button>`).join("")}</span>`;
-function satTiles(S, C, mpp, maxT, V) { const R = Math.PI / 180, la = C.map(c => c[0]), lo = C.map(c => c[1]), la0 = Math.min(...la), la1 = Math.max(...la), lo0 = Math.min(...lo), lo1 = Math.max(...lo);
+function satTiles(S, C, mpp, maxT, V, url, zmax) { const R = Math.PI / 180, la = C.map(c => c[0]), lo = C.map(c => c[1]), la0 = Math.min(...la), la1 = Math.max(...la), lo0 = Math.min(...lo), lo1 = Math.max(...lo);
   if (!(mpp > 0) || la1 > 84 || la0 < -84 || lo1 - lo0 > 5) return "";
   const tx = (L, n) => (L + 180) / 360 * n, ty = (L, n) => (1 - Math.log(Math.tan(L * R) + 1 / Math.cos(L * R)) / Math.PI) / 2 * n;
-  let z = Math.max(3, Math.min(18, Math.round(Math.log2(156543.03 * Math.cos((la0 + la1) / 2 * R) / mpp * 2)))), n, X0, X1, Y0, Y1;
+  let z = Math.max(3, Math.min(zmax || 18, Math.round(Math.log2(156543.03 * Math.cos((la0 + la1) / 2 * R) / mpp * 2)))), n, X0, X1, Y0, Y1;
   for (;;) { n = 2 ** z; X0 = Math.floor(tx(lo0, n)); X1 = Math.floor(tx(lo1, n)); Y0 = Math.floor(ty(la1, n)); Y1 = Math.floor(ty(la0, n)); if ((X1 - X0 + 1) * (Y1 - Y0 + 1) <= (maxT || 42) || z <= 3) break; z--; }
   const ll = (x, y) => [Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) / R, x / n * 360 - 180], f = v => v.toFixed(5); let o = "";
   for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const a = S(ll(x, y)), b = S(ll(x + 1, y)), c = S(ll(x, y + 1)), d = [b[0] + c[0] - a[0], b[1] + c[1] - a[1]];
     if (V && (Math.max(a[0], b[0], c[0], d[0]) < 0 || Math.min(a[0], b[0], c[0], d[0]) > V[0] || Math.max(a[1], b[1], c[1], d[1]) < 0 || Math.min(a[1], b[1], c[1], d[1]) > V[1])) continue;
-    o += `<image href="${SAT_URL}${z}/${y}/${x}" width="256.5" height="256.5" preserveAspectRatio="none" transform="matrix(${f((b[0] - a[0]) / 256)} ${f((b[1] - a[1]) / 256)} ${f((c[0] - a[0]) / 256)} ${f((c[1] - a[1]) / 256)} ${a[0].toFixed(2)} ${a[1].toFixed(2)})"/>`; }
+    o += `<image href="${url || SAT_URL}${z}/${y}/${x}" width="256.5" height="256.5" preserveAspectRatio="none" transform="matrix(${f((b[0] - a[0]) / 256)} ${f((b[1] - a[1]) / 256)} ${f((c[0] - a[0]) / 256)} ${f((c[1] - a[1]) / 256)} ${a[0].toFixed(2)} ${a[1].toFixed(2)})"/>`; }
   return o; }
 
 // terrain under the flat Map (Steven 2026-12-25: always on): contours + soft hillshade + water, drawn by AE3D.contour from the Worker's elevation tiles, placed by the same lat/lon projection as the photo tiles
@@ -2187,7 +2187,8 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
     });
   }
   if (PH) { const iv = (x, y) => [lat0 - (y - oy) / k / F, lon0 + (x - ox) / k / (cx * F)], ph = satTiles(ll => T(P([0, ll[0], ll[1]])), [iv(0, 0), iv(W, 0), iv(0, H), iv(W, H)], .3048 / k / 1.2, 42, [W, H]); gnd = SAT ? ph : `<g opacity=".4">${ph}</g>` + gnd; }
-  if (!PH && opt && opt.terr) { const iv = (x, y) => [lat0 - (y - oy) / k / F, lon0 + (x - ox) / k / (cx * F)], ctr = aptLL(A); if (ctr) gnd = terrLayer(ll => T(P([0, ll[0], ll[1]])), [iv(0, 0), iv(W, 0), iv(0, H), iv(W, H)], ctr, lidOfA(A) || "") + gnd; }
+  if (!PH && opt && opt.terr) { const iv = (x, y) => [lat0 - (y - oy) / k / F, lon0 + (x - ox) / k / (cx * F)], ctr = aptLL(A); if (ctr) { /* Board street map (Steven 2026-12-26): light gray streets under, soft terrain contours multiplied over, place names on top */ const sp = ll => T(P([0, ll[0], ll[1]])), cc = [iv(0, 0), iv(W, 0), iv(0, H), iv(W, H)], mp = .3048 / k / 1.2, CV = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/", st0 = satTiles(sp, cc, mp, 42, [W, H], CV + "World_Light_Gray_Base/MapServer/tile/", 16), nm = satTiles(sp, cc, mp, 42, [W, H], CV + "World_Light_Gray_Reference/MapServer/tile/", 16);
+      gnd = st0 + `<g style="mix-blend-mode:multiply" opacity=".55">${terrLayer(sp, cc, ctr, lidOfA(A) || "")}</g>` + nm + gnd; } }
   const fr = [0.5, 0.3, 0.7, 0.4, 0.6];
   const dimPut = ({ rid, dt, a, dx, dy, ux, uy, sw, L, b0, b1 }) => { const hit2 = b => boxes.some((c, ix) => (ix < b0 || ix >= b1) && b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]); // L1: length X width written along the runway, FAA diagram style
     const tw = dt.length * 6.3 + 6, o2 = sw / 2 + 9; let ang = Math.atan2(uy, ux) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
