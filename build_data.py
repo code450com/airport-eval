@@ -1257,7 +1257,7 @@ def build(zbytes, cyc, nxt):
         if rid.startswith("H") and "/" not in rid: continue           # helipads
         surf = r["SURFACE_TYPE_CODE"]
         if not any(h in surf for h in HARD):                          # paved only for every check; soft runways kept aside for the diagrams
-            soft.setdefault(r["ARPT_ID"], []).append([rid, int(num(r["RWY_LEN"]) or 0), int(num(r["RWY_WIDTH"]) or 0), surf.strip()[:12]])
+            if "WATER" not in surf: soft.setdefault(r["ARPT_ID"], []).append([rid, int(num(r["RWY_LEN"]) or 0), int(num(r["RWY_WIDTH"]) or 0), surf.strip()[:12]])
             continue
         ln = int(num(r["RWY_LEN"]) or 0)
         a = apts.setdefault(r["ARPT_ID"], {"i": b["ICAO_ID"], "n": b["ARPT_NAME"], "c": b["CITY"], "s": b["STATE_CODE"],
@@ -1289,7 +1289,7 @@ def build(zbytes, cyc, nxt):
         for x in a["r"]: x.append(ends.get((lid, x[0]), []))
         gr = [x + [[e[:4] for e in ends.get((lid, x[0]), [])]] for x in soft.get(lid, [])]
         gr = [x for x in gr if len([e for e in x[4] if len(e) > 2 and e[1] is not None and e[2] is not None]) == 2]   # ends trim empty tails, so a short end has no position
-        if gr: a["gr"] = gr                                           # [id, len, width, surface, [[end id, lat, lon, elev], ...]]
+        if gr: a["sft"] = gr                                          # NOT "gr" (that is grooving, a checks.js key) [id, len, width, surface, [[end id, lat, lon, elev], ...]]
     phones = {}
     for r in rows(z, "APT_CON.csv"):
         if r["TITLE"].strip().upper() in ("MANAGER", "ARPT MGR", "AIRPORT MANAGER") and r["PHONE_NO"].strip():
