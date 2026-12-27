@@ -7567,7 +7567,7 @@ function apDiagram(lid, I, NL) {
   const co = (AE.cAll || []).filter(c => !/RWY\s+\d/i.test(c.n)), coH = co.length ? `<div class="tw apcco" data-lid="${esc(lid)}" style="margin-top:8px">${tbl(["Circling only", "Lowest Cat " + PCAT() + " · HAA (ceiling-vis)", ""], [co.map(c => `<tr><td><b>${esc(c.n)}</b>${c.why ? `<div class="meta">${esc(c.why)}</div>` : ""}</td><td>${c.mn && !c.mn.na ? `<b>${c.mn.hat}</b> (${esc(circMin(c))})<div class="meta">MDA ${esc(String(c.mn.mda).split("-")[0])} ft</div>` : esc(circMin(c))}</td><td>${c.why ? "" : `<button type="button" class="circbx" data-circ data-cirn="${esc(c.n)}">CIRCLE ›</button>`}</td></tr>`).join("")])}</div>` : "";
   el.innerHTML = (cb ? `<div class="apcirc" data-lid="${esc(lid)}">${cb}</div><div class="apxbox"></div>` : "") + dgBtn("app", lid, "Approach") + (rowsE ? `<div class="tw" style="margin-top:8px">${tbl(["Runway", "Straight-in approaches", "Lowest Cat " + PCAT() + " · HAT (ceiling-vis) and source"].concat(AN ? ["NOTAM"] : []), [rowsE])}</div>` : "") + coH + apNtmList(AN, lid) + gpsLine(NL, A, lid).h;
   apNtmWire(el);
-  const capT = osm => `On the Airport Diagram's Approach page, each runway end shows which approach line gives the lowest verified Category ${PCAT()} minimums (for example ILS or LPV) and its ceiling and visibility, then the approach lights (with REIL, TDZ or CL); the table lists every straight-in approach, the HAT and the plate it comes from. ${circ.length ? `Circling only: ${esc(circ.join(", "))}. ` : ""}Drawn from FAA runway-end coordinates, true north up${osm ? '; taxiways and ramps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' : ""}. Verify on the plates. Not for navigation.`;
+  const capT = osm => `Tap a runway end for its approaches. ${circ.length ? `Circling only: ${esc(circ.join(", "))}. ` : ""}Runway ends from FAA data, true north up${osm ? '; taxiways and ramps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' : ""}. Not for navigation.`;
   if (cap) cap.innerHTML = capT(false) + (Object.values(byEnd).some(E => (E.src || []).some(q => q.ar) || E.types.some(t => /RNP AR/.test(t))) ? " <b>RNP AR</b> marks an RNAV (RNP) approach: it needs RNP AR authorization (OpSpec/MSpec/LOA C384), so those minimums may not apply to you." : "");
 }
 // ---- MSA (msa.js, from the FAA CIFP) ----
@@ -9026,16 +9026,47 @@ function minsLowest(lid, I) {
       const sc = h.hat * 10 + h.v; if (!best || sc < best.sc) best = { sc, n, l: r.l, cat, h, m: v[1] }; }); }));
   return best;
 }
+// Approaches tile matrix: one row per runway end, one column per approach type; each cell = lowest Cat (PCAT) minimums, tap = FAA plate
+const APX_COLS = [["ILS", "ILS"], ["LPV", "LPV"], ["LNAV/ VNAV", "LNAV/VNAV"], ["Other", "Other"]];
+function apxKind(n, l) { n = String(n || "").toUpperCase(); l = String(l || "").toUpperCase();
+  if (/^(S-)?ILS\b/.test(l) || (/^ILS\b/.test(n) && !/^S-LOC/.test(l) && !/^LOC/.test(l))) return ["ILS", "ILS"];
+  if (/^RNP/.test(l)) return ["Other", "RNP"];
+  if (/^LPV/.test(l)) return ["LPV", "LPV"]; if (/^LNAV\/VNAV/.test(l)) return ["LNAV/ VNAV", "LNAV/VNAV"];
+  if (/^S-LOC|^LOC/.test(l) || /^LOC\b/.test(n)) return ["Other", "LOC"]; if (/^LP\b/.test(l)) return ["Other", "LP"]; if (/^LNAV/.test(l)) return ["Other", "LNAV"];
+  if (/^GLS/.test(l) || /^GLS/.test(n)) return ["GLS", "GLS"];
+  const t = /^(VOR\/DME|VOR|NDB|TACAN|LDA|SDF|RNAV|GPS)/.exec(n); return ["Other", t ? t[1] : "Other"]; }
+function apxRwKey(rw) { const m = /^(\d+)([LCR]?)/.exec(rw) || [0, 99, ""]; return +m[1] * 4 + "CLR".indexOf(m[2]) * 0 + ({ L: 0, C: 1, R: 2, "": 3 }[m[2]] || 0); }
+function apxBuild(lid, I) {
+  const M = (G5M && G5M.apts[lid]) || {}, eq = PREF.eq || {}, plate = p => D.tpp ? `https://aeronav.faa.gov/d-tpp/${D.tpp}/${encodeURIComponent(p)}` : "#", cat = PCAT();
+  const rows = {}, hid = [];
+  I.forEach(([n, p]) => {
+    const sa = /\bSA CAT\b/i.test(n) ? (eq.cat2 || eq.cat3 ? "" : "SA CAT I/II") : "", why = sa || apEqWhy(n, ""), m = /\bRWY (\d+[LCR]?)/i.exec(n), rw = m ? m[1] : "Circling";
+    if (why) { hid.push([n, p, why]); return; }
+    const R = M[p] || []; if (/CIRCLING|^\s*$/.test(n) && !R.length) return;
+    const row = rows[rw] || (rows[rw] = {});
+    const lines = R.filter(r => !/CIRCLING/i.test(r.l));
+    if (!lines.length) { const [c, t] = apxKind(n, ""); const k = row[c] || (row[c] = []); k.push({ t, p, sc: 1e9, txt: "see plate", nv: 1 }); return; }
+    lines.forEach(r => { if (apEqWhy(n, r.l)) { hid.push([n + " · " + r.l, p, apEqWhy(n, r.l)]); return; }
+      const [c, t] = apxKind(n, r.l), v = r.v.find(v => catIn(v[0], cat)), k = row[c] || (row[c] = []);
+      if (!v) { k.push({ t, p, sc: 2e9, txt: "NA", na: 1 }); return; }
+      const h = v[3] && v[2] !== "NA" ? hatOf(v[2]) : null;
+      k.push(!v[3] ? { t, p, sc: 1e9, txt: "see plate", nv: 1 } : v[2] === "NA" ? { t, p, sc: 2e9, txt: "NA", na: 1 } : h ? { t, p, sc: h.hat * 10 + h.v, txt: `${h.ceil}-${h.vis}` } : { t, p, sc: 1e9, txt: "see plate", nv: 1 }); }); });
+  const cols = APX_COLS.map(c => c[0]); cols.forEach(() => {});
+  const names = Object.keys(rows).sort((a, b) => (a === "Circling") - (b === "Circling") || apxRwKey(a) - apxRwKey(b));
+  const pick = (a) => a.slice().sort((x, y) => x.sc - y.sc)[0];
+  const body = names.map(rw => { const row = rows[rw], best = Math.min(...cols.map(c => row[c] ? pick(row[c]).sc : 3e9));
+    return `<tr><td class="r">${esc(rw)}</td>${cols.map(c => { const a = row[c] && pick(row[c]); if (!a) return `<td class="na">–</td>`;
+      return `<td class="${a.sc === best && best < 1e9 ? "b" : ""}${a.nv || a.na ? " nv" : ""}"><a href="${plate(a.p)}" target="_blank" rel="noopener">${esc(a.txt)}${c === "Other" && !a.na ? `<small>${esc(a.t)}</small>` : ""}</a></td>`; }).join("")}</tr>`; }).join("");
+  const hn = [...new Set(hid.map(h => h[2]))];
+  return `<table class="apmt"><thead><tr><th>Runway</th>${APX_COLS.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`
+    + (hid.length ? `<div class="aphid"><span>Hidden for your airplane: <b>${esc(hn.join(" · "))}</b></span> <button type="button" class="aphb" aria-expanded="false">Show</button><div class="aphl" hidden>${hid.map(h => `<div><span>${esc(h[0])} <i>${esc(h[2])}</i></span><a href="${plate(h[1])}" target="_blank" rel="noopener">Plate ›</a></div>`).join("")}</div></div>` : "");
+}
+document.addEventListener("click", e => { const b = e.target.closest(".aphb"); if (!b) return; const l = b.parentNode.querySelector(".aphl"); l.hidden = !l.hidden; b.setAttribute("aria-expanded", String(!l.hidden)); b.textContent = l.hidden ? "Show" : "Hide"; });
 function fillMins(lid, I) {
   needM(lid).then(() => {
-    const M = (G5M && G5M.apts[lid]) || {};
-    document.querySelectorAll(".mins[data-pdf]").forEach(el => { const R = M[el.dataset.pdf];
-      if (!R || !R.length) { el.innerHTML = `<span class="chip n">See plate</span> <span class="meta">The reader couldn't follow this plate's minimums table.</span>`; return; }
-      el.innerHTML = `<table class="mt"><tbody>${R.map(r => `<tr><th>${esc(r.l)}</th><td>${r.v.map(v => `<span class="mc${v[3] ? "" : " nv"}${catIn(v[0], PCAT()) ? " cc" : ""}"><i>Cat ${esc(v[0].replace("-", "–"))}</i>${v[3] ? (v[2] === "NA" ? "<b>NA</b>" : `<b>${esc(v[1])}</b> <span>${esc(v[2])}</span>`) : "See plate"}</span>`).join("")}</td></tr>`).join("")}</tbody></table>`; });
+    const el = document.getElementById("apmx"); if (el) el.innerHTML = apxBuild(lid, I);
     apDiagram(lid, I);
-    const b = minsLowest(lid, I), sm = document.getElementById("minsum");
-    if (sm) sm.innerHTML = b ? `<div class="sbn i" style="margin-top:6px"><span class="kl">LOWEST STRAIGHT-IN, CATEGORY ${PCAT()} · VERIFY ON THE PLATE</span><span class="big">${esc(b.h.hat + " ft")} · ${esc(b.h.vis)} SM</span><span class="sub">${esc(b.n)} · ${esc(b.l)} ${esc(b.m)} · ${esc(b.h.hat)} (${esc(b.h.ceil)}-${esc(b.h.vis)}), Cat ${b.cat}. Category ${PCAT()} is used here, from Customize (Cat ${PCAT()} cells are outlined below); use your AFM approach category if it differs.</span></div>` : "";
-  }).catch(() => { document.querySelectorAll(".mins[data-pdf]").forEach(el => el.innerHTML = `<span class="meta">Minimums didn't load. Open the plate.</span>`); });
+  }).catch(() => { const el = document.getElementById("apmx"); if (el) el.innerHTML = `<span class="meta">Minimums didn't load. Open the plates from the airport diagram.</span>`; });
 }
 const SB = (c, big, sub) => `<div class="sbn ${c}"><span class="big">${big}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</div>`;
 // compact on phones (Steven 2026-12-11): 2-column grid; long values take the full width
@@ -9142,13 +9173,13 @@ const CHECKS = {
       return `<tr><td><b>${esc(n)}</b></td><td>${chip(k[0], k[1])}${wgc(n)}${inAlt ? " " + chip("Listed for alternate", "a") : ""}</td><td><a class="plate" href="${plate(p)}" target="_blank" rel="noopener">Plate ›</a></td></tr>`; });
     const cards = I.map(([n, p]) => { const k = kind(n), inAlt = [...altNames].some(a => nz(n) === a);
       return `<div class="apc"><div class="aph"><div><b>${esc(n)}</b> ${chip(k[0], k[1])}${wgc(n)}${inAlt ? " " + chip("Listed for alternate", "a") : ""}</div><a class="plate" href="${plate(p)}" target="_blank" rel="noopener">Plate ›</a></div><div class="mins" data-pdf="${esc(p)}"><span class="meta">Loading minimums…</span></div><span class="matgs" data-matg="${esc(p)}" data-malid="${esc(lid)}" data-man="${esc(n)}"></span><button type="button" class="mab" data-ma="${esc(p)}" data-malid="${esc(lid)}" data-man="${esc(n)}" aria-expanded="false">Approach details ▾</button><div class="mabox" hidden></div></div>`; }).join("");
-    const apps = I.length ? `<div class="aplad" data-aplad="${esc(lid)}"></div><h3 class="sech">Approaches and minimums <span class="meta">${I.length} this cycle · read from the FAA plates</span></h3><div id="minsum"></div><div class="diag" style="margin-top:10px;max-width:640px"><div id="apdgm"><span class="meta">Drawing the runways…</span></div><div class="coldkey" style="margin-top:6px"><span><b class="lotag">★ LOWEST</b> Lowest Cat ${PCAT()} straight-in minimums</span><span>Tap a runway end for the approach details</span></div><div class="cap" id="apcap"></div></div>${cards}<div class="cap"><b>Verify every value on the plate before use.</b> Read automatically from this cycle's FAA plates and cross-checked; anything that fails says "See plate." As charted, before NOTAM, inoperative-component or operator adjustments.</div>` : "";
+    const apps = I.length ? `<div class="aplad" data-aplad="${esc(lid)}"></div><h3 class="sech">Approaches <span class="meta">${I.length} this cycle · Cat ${PCAT()} straight-in</span></h3><div id="minsum"></div><div class="diag" style="margin-top:10px;max-width:640px"><div id="apdgm"><span class="meta">Drawing the runways…</span></div><div class="coldkey" style="margin-top:6px"><span><b class="lotag">★ LOWEST</b> Lowest Cat ${PCAT()} straight-in minimums</span><span>Tap a runway end for the approach details</span></div><div class="cap" id="apcap"></div></div><div id="apmx" class="apmx"><span class="meta">Loading minimums…</span></div><div class="cap"><b>Verify on the plate.</b> As charted, before NOTAM or operator adjustments. Tap a cell to open its FAA plate.</div>` : "";
     setTimeout(() => fillMins(lid, I), 0);
     const ar = I.filter(([n]) => /^RNAV \(RNP\)/i.test(n));
     const wgb = wg ? `<div class="sbn a"><span class="kl">NON-WGS-84</span><span class="big">ICAO LISTS ${esc(wg.n.replace(/^the /, "").toUpperCase())} AS WGS-84 NOT IMPLEMENTED</span><span class="sub">${wg.note ? esc(wg.note) + ". " : ""}Charted positions may not line up with GPS. GPS approaches outside the U.S. need the state's authorization (AIM 1-1-17), and your flight manual may say to deselect GNSS where charts aren't WGS-84. ${I.some(([n]) => /^(RNAV|GPS)/i.test(n)) ? "The FAA publishes the RNAV (GPS) approaches below; " : ""}confirm with the state's AIP or your operator before flying them. ${window.IO_WGS_SRC || ""}.</span></div>` : "";
     const ast = wgb + (!I.length ? SB("n", "NO INSTRUMENT APPROACH", "No instrument approach procedure is published for this airport this cycle.")
       : ar.length ? `<div class="sbn a"><span class="kl">RNP AR</span><span class="big">${ar.length} OF ${I.length} APPROACH${I.length > 1 ? "ES" : ""} NEED${ar.length > 1 ? "" : "S"} RNP AR AUTHORIZATION</span><span class="sub">${esc(ar.map(a => a[0]).join(", "))}. RNAV (RNP) approaches are RNP Authorization Required (AR): the operator needs FAA authorization (OpSpec, MSpec or LOA C384), and the aircraft and crew must be qualified. Check the plate notes for the RNP values and limits.</span></div>` : "");
-    return frame("apa", A, lid, tsetBar([["Approach category", "cat", ["A", "B", "C", "D"].map(c => [c, c]), PCAT()]]) + ast, apps + `<div class="cap" style="margin-top:10px">Alternate filing minimums are in the Alternate Minimums check.</div>`, "");
+    return frame("apa", A, lid, tsetBar([["Approach category", "cat", ["A", "B", "C", "D"].map(c => [c, c]), PCAT()]]) + ast, apps, "");
   },
   alt(A, lid) {
     const x = X(lid), I = x.iap || [], L = x.alt || [], tp = D.tpp, AL = altParse(x);
@@ -27423,5 +27454,6 @@ function appNote(t) { let n = document.getElementById("sdnote"); if (!n) { n = d
 function appCopyBox(t, txt) { const d = sdOpen("<b></b><p>Press and hold to copy.</p><textarea readonly></textarea><div class=sdb><button type=button>Done</button></div>"), a = d.o.querySelector("textarea");
   d.o.querySelector("b").textContent = t; a.value = txt; d.o.querySelector("button").onclick = d.x; a.focus(); a.select(); }
 </script>
+<style id="apmxcss">.apmx{margin-top:10px}.apmt{width:100%;border-collapse:collapse}.apmx .apmt th{background:none;width:auto;border:0;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#5b6b7d;text-align:center;padding:6px 2px;font-weight:700;vertical-align:bottom}.apmt td{white-space:nowrap}.apmt th:first-child,.apmt td.r{text-align:left}.apmt td{padding:0;border-top:1px solid #eef1f4;text-align:center;height:50px}.apmt td.r{font-weight:800;color:var(--navy);font-size:1.05rem;padding-left:4px;white-space:nowrap}.apmt td a{display:flex;flex-direction:column;align-items:center;justify-content:center;height:50px;text-decoration:none;font-weight:700;font-size:1rem;color:inherit}.apmt td a small{font-size:.62rem;font-weight:700;color:#5b6b7d;line-height:1}.apmt td.b{background:#e7f3ec}.apmt td.na{color:#b7c0cb}.apmt td.nv a{font-weight:600;font-size:.72rem;color:#7a8a9c}.aphid{margin-top:10px;padding:9px 12px;border-radius:10px;background:#f2f4f7;font-size:.86rem;color:#3e5068}.aphb{border:0;background:none;font-weight:800;color:var(--navy);text-decoration:underline;font-size:inherit;padding:4px 6px;cursor:pointer}.aphl>div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #e3e8ee}.aphl i{color:#6b7a8c;font-style:normal;font-size:.8rem}.aphl a{font-weight:800;color:var(--navy)}</style>
 </body>
 </html>
