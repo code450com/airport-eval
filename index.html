@@ -1262,6 +1262,7 @@ button.hspfaa{width:100%;font:inherit;text-align:left;cursor:pointer}
 .ae3bm { position: absolute; top: 8px; right: 8px; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .ae3bm .ae3re { position: static; }
 .tf3on .hzbb { display: none; }
+.hzzb { position: absolute; left: 8px; bottom: 8px; z-index: 3; display: flex; flex-direction: column; gap: 6px; } .hzzb button { min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid #b9c4cf; background: rgba(255,255,255,.95); color: #14324f; font: 800 22px/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.25); cursor: pointer; } .hzzb button[data-hzz=reset] { font-size: 13px; } .hzzb button:disabled { opacity: .4; } .xfig { overflow: hidden; }
 .mc3on .mcbm[data-mcbase] { display: none; }
 .ae3mb { display: inline-flex; align-items: center; gap: 6px; }
 .ae3mb small { font-size: .625rem; font-weight: 800; opacity: .6; text-transform: uppercase; letter-spacing: .05em; }
@@ -6422,15 +6423,46 @@ function hzBase(c, k, W, H) { try { const cl = Math.cos(c[0] * Math.PI / 180), d
     const U = HZ_BASES[hzBaseKey()][1]; if (!U.length) return "";
     let o = `<g opacity="${hzBaseKey() === "sat" ? 1 : .75}" style="pointer-events:none">`; U.forEach(u => { for (let tx = t0x; tx <= t1x; tx++) for (let ty = t0y; ty <= t1y; ty++) { const w = ((tx % n) + n) % n;
       o += `<image href="${u.replace("{z}", z).replace("{x}", w).replace("{y}", ty)}" x="${X(tx * 256).toFixed(1)}" y="${Y(ty * 256).toFixed(1)}" width="${(256 * sc + .6).toFixed(1)}" height="${(256 * sc + .6).toFixed(1)}" preserveAspectRatio="none"/>`; } }); return o + "</g>"; } catch (e) { return ""; } }
+// zoom for the TFR / SIGMET / alert / PIREP maps (Steven 2026-12-27): pinch, wheel, double-tap, + / - / reset buttons, drag to move once zoomed in.
+// The picture follows the fingers live (CSS transform) and redraws sharp on release.
+function hzZoomWire(svg, fn, R) { const fig = svg.parentNode; if (!fig || !fig.classList || !fig.classList.contains("xfig") || svg._hzw) return; svg._hzw = 1;
+  const v = svg._hzv, Z = 14, redraw = () => { svg.style.transform = ""; svg._hzf(svg, svg.clientWidth, svg.clientHeight); sync(); };
+  const bar = document.createElement("div"); bar.className = "hzzb"; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Zoom the map");
+  bar.innerHTML = '<button type="button" data-hzz="in" aria-label="Zoom in">+</button><button type="button" data-hzz="out" aria-label="Zoom out">\u2212</button><button type="button" data-hzz="reset" aria-label="Show the whole map" hidden>Reset</button>'; fig.appendChild(bar);
+  const sync = () => { bar.querySelector('[data-hzz="reset"]').hidden = v.z <= 1.01; bar.querySelector('[data-hzz="out"]').disabled = v.z <= 1.01; bar.querySelector('[data-hzz="in"]').disabled = v.z >= Z - .01; svg.style.touchAction = v.z > 1.01 ? "none" : "pan-y"; svg.style.cursor = v.z > 1.01 ? "grab" : ""; };
+  const clampO = () => { const m = R * (1 - 1 / v.z) + 5; v.ox = Math.max(-m, Math.min(m, v.ox)); v.oy = Math.max(-m, Math.min(m, v.oy)); if (v.z <= 1.01) { v.z = 1; v.ox = v.oy = 0; } };
+  // apply a gesture: screen = p * s + (tx, ty) relative to the current picture; commit it to the view
+  const commit = (s, tx, ty) => { const W = svg.clientWidth, H = svg.clientHeight, k = (Math.min(W, H) / 2 - 12) / R * v.z, nz = Math.max(1, Math.min(Z, v.z * s)), r = nz / v.z; s = r;
+    const qx = (W / 2 - tx) / s, qy = (H / 2 - ty) / s; v.ox += (qx - W / 2) / k; v.oy -= (qy - H / 2) / k; v.z = nz; clampO(); redraw(); };
+  const live = (s, tx, ty) => { svg.style.transformOrigin = "0 0"; svg.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; };
+  const step = f => { const W = svg.clientWidth, H = svg.clientHeight, nz = Math.max(1, Math.min(Z, v.z * f)), s = nz / v.z; commit(s, W / 2 * (1 - s), H / 2 * (1 - s)); };
+  bar.addEventListener("click", e => { const b = e.target.closest("[data-hzz]"); if (!b) return; e.stopPropagation(); if (b.dataset.hzz === "reset") { v.z = 1; v.ox = v.oy = 0; redraw(); } else step(b.dataset.hzz === "in" ? 1.7 : 1 / 1.7); });
+  const ptr = new Map(); let g = null;
+  const rel = e => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const gs = () => { const a = [...ptr.values()]; if (a.length >= 2) return { n: 2, x: (a[0][0] + a[1][0]) / 2, y: (a[0][1] + a[1][1]) / 2, d: Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) || 1 }; return a.length ? { n: 1, x: a[0][0], y: a[0][1], d: 1 } : null; };
+  const fin = () => { if (g && g.moved) { const t = g; g = null; commit(t.s, t.tx, t.ty); svg._hzm = Date.now(); } };
+  svg.addEventListener("pointerdown", e => { if (e.target.closest && e.target.closest("a,button")) return; if (e.pointerType === "mouse" && (e.button !== 0 || v.z <= 1.01)) return; fin(); ptr.set(e.pointerId, rel(e)); try { svg.setPointerCapture(e.pointerId); } catch (x) {} const n = gs(); g = { base: n, s: 1, tx: 0, ty: 0, moved: false }; });
+  svg.addEventListener("pointermove", e => { if (!ptr.has(e.pointerId) || !g) return; ptr.set(e.pointerId, rel(e)); const n = gs();
+    if (n.n !== g.base.n) { fin(); g = { base: n, s: 1, tx: 0, ty: 0, moved: false }; return; }
+    if (n.n === 1 && v.z <= 1.01) return;
+    const s = Math.max(1 / v.z, Math.min(Z / v.z, n.n === 2 ? n.d / g.base.d : 1));
+    if (!g.moved && (Math.abs(n.x - g.base.x) > 4 || Math.abs(n.y - g.base.y) > 4 || Math.abs(s - 1) > .03)) g.moved = true;
+    if (g.moved) { g.s = s; g.tx = n.x - s * g.base.x; g.ty = n.y - s * g.base.y; e.preventDefault(); live(s, g.tx, g.ty); } });
+  const up = e => { if (!ptr.has(e.pointerId)) return; ptr.delete(e.pointerId); if (!g) return; if (ptr.size) { fin(); g = { base: gs(), s: 1, tx: 0, ty: 0, moved: false }; return; } fin(); g = null; };
+  svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+  svg.addEventListener("wheel", e => { if (e.deltaY === 0) return; if (!e.ctrlKey && !e.metaKey && v.z <= 1.01 && e.deltaY > 0) return; if (!e.ctrlKey && !e.metaKey && e.deltaMode === 0 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); const f = Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0025)), [mx, my] = rel(e), nz = Math.max(1, Math.min(Z, v.z * f)), s = nz / v.z; commit(s, mx * (1 - s), my * (1 - s)); }, { passive: false });
+  svg.addEventListener("dblclick", e => { e.preventDefault(); if (v.z > 1.01) { v.z = 1; v.ox = v.oy = 0; redraw(); } else { const [mx, my] = rel(e); commit(2.5, mx * (1 - 2.5), my * (1 - 2.5)); } });
+  sync(); }
 function hzMap(c, shapes, points, R, ident) { const fn = (svg, W, H) => {
   svg._hzr = () => { if (svg.isConnected && svg.clientWidth) svg.parentNode && svg._hzf(svg, svg.clientWidth, svg.clientHeight); }; svg._hzf = fn;
   const bk = hzBaseKey(), sat = bk === "sat", tx = sat ? "#fff" : "#14324f", halo = sat ? "#0b1c2c" : "#fff", hs = `stroke="${halo}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`;
   const fig = svg.parentNode; if (fig && fig.classList.contains("xfig")) { let bar = fig.previousElementSibling; if (!bar || !bar.classList.contains("hzbb")) { bar = document.createElement("div"); bar.className = "tset hzbb"; bar.innerHTML = `<span><b>Map</b>${Object.keys(HZ_BASES).map(k => `<button type="button" data-hzb="${k}">${HZ_BASES[k][0]}</button>`).join("")}</span>`; fig.parentNode.insertBefore(bar, fig); } bar.querySelectorAll("[data-hzb]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.hzb === bk))); }
-  const cx = W / 2, cy = H / 2, k = (Math.min(W, H) / 2 - 12) / R, P = (la, lo) => { const [x, y] = hzXY(c, la, lo); return [cx + x * k, cy - y * k]; }; let g = `<defs><clipPath id="hzc${ident}"><rect width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#hzc${ident})">`;
-  g += hzBase(c, k, W, H);
+  const hv = svg._hzv || (svg._hzv = { z: 1, ox: 0, oy: 0 }), k0 = (Math.min(W, H) / 2 - 12) / R, k = k0 * hv.z, cx = W / 2 - hv.ox * k, cy = H / 2 + hv.oy * k, cB = [c[0] + hv.oy / 60, c[1] + hv.ox / 60 / Math.cos(c[0] * Math.PI / 180)];
+  const P = (la, lo) => { const [x, y] = hzXY(c, la, lo); return [cx + x * k, cy - y * k]; }; hzZoomWire(svg, fn, R); let g = `<defs><clipPath id="hzc${ident}"><rect width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#hzc${ident})">`;
+  g += hzBase(cB, k, W, H);
   shapes.forEach(s => s.rings.forEach(r => g += `<polygon points="${r.map(([lo, la]) => P(la, lo).map(v => v.toFixed(1)).join(",")).join(" ")}" fill="${s.col}" fill-opacity=".13" stroke="${s.col}" stroke-width="1.5"${s.dash ? ' stroke-dasharray="5 4"' : ""}/>`));
   const boxes = [[cx - 8, cy - 8, cx + 8 + (W > 300 ? 12 + 7.2 * ident.length : 0), cy + (W > 300 ? 22 : 8)]];
-  hzRings2(R).filter(r => r === 25 || r === 50 || R > 60).forEach(r => { g += `<circle cx="${cx}" cy="${cy}" r="${r * k}" fill="none" stroke="${sat ? "#fff" : "#9aa5b0"}" stroke-dasharray="3 4"${sat ? ' stroke-opacity=".8"' : ""}/>`;
+  hzRings2(R).filter(r => r === 25 || r === 50 || R > 60).filter(r => r * k > 8).forEach(r => { g += `<circle cx="${cx}" cy="${cy}" r="${r * k}" fill="none" stroke="${sat ? "#fff" : "#9aa5b0"}" stroke-dasharray="3 4"${sat ? ' stroke-opacity=".8"' : ""}/>`;
     if (W > 300) { const lx = cx + r * k * .72 + 4, ly = cy + r * k * .72; g += `<text x="${lx}" y="${ly}" font-size="11" fill="${sat ? "#fff" : "#5b6b7a"}" ${hs}>${r} NM</text>`; boxes.push([lx - 2, ly - 11, lx + 36, ly + 3]); } });
   if (W > 300) shapes.forEach(s => { if (!s.label || !s.rings[0]) return; const pts = s.rings[0].map(([lo, la]) => P(la, lo)), x = Math.min(Math.max(...pts.map(p => p[0])), W - 10), y = Math.max(Math.min(...pts.map(p => p[1])), 0); g += `<text x="${Math.max(6, Math.min(x, W - 6))}" y="${Math.max(14, y + 14)}" text-anchor="end" font-size="11.5" font-weight="800" fill="${s.col}" ${hs}>${esc(s.label)}</text>`; });
   // report labels: each tries the spots around its mark, then farther out with a leader line, and skips any spot that would sit on another label or mark
