@@ -6919,7 +6919,20 @@ function twqLim(q) { q = String(q || "").trim().replace(/^[,;]\s*|\s*[,;]$/g, ""
   if ((m = new RegExp(`^(${TWQ_DIR})(?:\\s+END)?\\s+(\\d{2,5})\\s?FT$`).exec(q)) || (m = new RegExp(`^(?:THE\\s+)?(?:FIRST\\s+)?(\\d{2,5})\\s?FT\\s+(${TWQ_DIR})(?:\\s+END)?$`).exec(q))) { const a = /^\d/.test(m[1]) ? [m[2], m[1]] : [m[1], m[2]]; return { k: "endft", dir: twqD(a[0]), ft: +a[1] }; }
   return { k: "part", txt: q.toLowerCase() }; }
 // raw NOTAM text -> { parts: [{ id, lim }], closed, work, lim (closed TO / EXC / FOR), w } or null when it isn't about a taxiway or taxilane
-function twqParse(raw) { const t = String(raw || "").toUpperCase().replace(/\s+/g, " ").trim();
+// D-ATIS wording into NOTAM wording: "BTN TWY, U AND TWY G9" (stray commas), BTWN, "TWY ALPHA TWO" / "TAXIWAY GOLF 2" / "C 9" (spoken names)
+const TWQ_NUM = { ONE: "1", TWO: "2", THREE: "3", FOUR: "4", FIVE: "5", SIX: "6", SEVEN: "7", EIGHT: "8", NINE: "9", ZERO: "0" };
+function twqNorm(raw) { let t = String(raw || "").toUpperCase().replace(/\s+/g, " ").replace(/\bBTWN\b/g, "BTN").replace(/\b(TWYS?|TXLS?|TAXIWAYS?|RWY|RY|OF|BTN|BETWEEN|AND|FROM|FM)\s*,\s*(?=[A-Z0-9])/g, "$1 ");
+  const PH = Object.keys(TWQ_PH).join("|"), NU = Object.keys(TWQ_NUM).join("|");
+  t = t.replace(new RegExp(`\\b(TWYS?|TXLS?|TAXIWAYS?|TAXILANES?|BTN|BETWEEN|AND|OF|FROM|FM|TO)\\s+((?:(?:${PH})\\s+){1,2})((?:${NU}|\\d)(?:\\s+(?:${NU}|\\d))?\\b)?`, "g"), (m, w, L, N) => `${w} ${L.trim().split(/\s+/).map(x => TWQ_PH[x]).join("")}${N ? N.split(/\s+/).map(x => TWQ_NUM[x] || x).join("") : ""} `);
+  return t.replace(/\b(TWYS?|TXLS?|BTN|AND|OF)\s+([A-Z]{1,2}) (\d{1,2})(?=\s|[,.;]|$)(?!\s?FT)/g, "$1 $2$3").replace(/\s+/g, " ").trim(); }
+// several clauses each with its own CLSD ("TWY N CLSD, TWY F CLSD BTN TWY M AND TWY A"; "TWY V CLOSED, B CLOSED BETWEEN ..."): each read on its own
+function twqParse(raw) { const t = twqNorm(raw), V = /\b(CLSD|CLOSED|WIP|CONST|CONSTRUCTION)\b/, tok = t.split(/\s*[,;]\s*/), chunks = []; let cur = "";
+  tok.forEach((x, i) => { cur = cur ? cur + ", " + x : x; const nx = tok[i + 1]; if (nx != null && V.test(cur) && V.test(nx) && new RegExp(`^(?:(?:APRON\\s+)?(?:TWYS?|TXLS?|TAXIWAYS?|TAXILANES?)\\s+)?${TWQ_ID}\\b`).test(nx)) { chunks.push(cur); cur = ""; } });
+  if (cur) chunks.push(cur); if (chunks.length < 2) return twqParse1(t);
+  let out = null; chunks.forEach((c, i) => { const q = twqParse1(i && !/^(?:APRON\s+)?(?:TWYS?|TXLS?|TAXIWAYS?|TAXILANES?)\b/.test(c) ? (/TXL|TAXILANE/.test(chunks[0]) ? "TXL " : "TWY ") + c : c); if (!q) return;
+    q.parts.forEach(pt => { pt.rs = q.lim; pt.cl = q.closed; }); if (!out) out = q; else { out.parts = out.parts.concat(q.parts); out.closed = out.closed || q.closed; out.lim = out.lim && q.lim; } });
+  return out; }
+function twqParse1(t) {
   if (/\b(?:TWYS?|TXLS?)\s+(?:ADJ|ADJACENT|PARL|PARALLEL)\b/.test(t)) return null; // "TXL ADJ TWY NG", "TWY PARL TWY": a lane the NOTAM doesn't name
   const hm = new RegExp(`(?:^|[^A-Z])((?:APRON\\s+(?:[A-Z0-9 ]{0,40}?\\s)?)?(?:TWYS?|TXLS?|TAXIWAYS?|TAXILANES?))\\s+(?=${TWQ_ID}\\b|PARL\\b)`).exec(t); if (!hm) return null;
   const body = t.slice(hm.index + hm[0].length), vm = /\b(CLSD|CLOSED|WIP|CONST|CONSTRUCTION)\b/.exec(body);
@@ -6935,8 +6948,11 @@ function twqParse(raw) { const t = String(raw || "").toUpperCase().replace(/\s+/
     ids.forEach(i => grp.ids.push(i)); if (m[2]) grp.q = m[2]; });
   // "TWY B2, B3, TWY B BTN B1 AND B5": B2 and B3 are a group with no limit = whole taxiways. "TWY D, E SOUTH OF RWY 08": one group, limit covers both.
   // a direction or length written after CLSD ("TXL Y5 CLSD EAST OF TXL Y") belongs to the last group
-  const tq = new RegExp(`^(?:(${TWQ_DIR})\\s+(?:OF\\s+)?(?:(?:RWY|TWY|TXL)\\s+\\S+)|\\d{2,5}\\s?FT\\s+(?:${TWQ_DIR})\\b.*?)(?=\\s+(?:TO|EXC|FOR|DLY|DAILY|LGTD|LIGHTED|BARRICADED)\\b|$)`).exec(tail);
+  // D-ATIS often puts the limits after CLSD ("TWY G CLSD BTN TWY U AND TWY G9", KSLC 2026-12-27): they belong to the last group too
+  const RF = "(?:(?:APCH END |APPROACH END )?(?:RWY|RY|TWY|TXL)\\s+)?[A-Z0-9\\/]+";
+  const tq = new RegExp(`^(?:(${TWQ_DIR})\\s+(?:OF\\s+)?(?:(?:RWY|TWY|TXL)\\s+\\S+)|\\d{2,5}\\s?FT\\s+(?:${TWQ_DIR})\\b.*?|(?:BTN|BETWEEN|FM|FROM)\\s+${RF}\\s+(?:AND|TO|&)\\s+${RF})(?=\\s+(?:TO|EXC|FOR|DLY|DAILY|LGTD|LIGHTED|BARRICADED)\\b|[\\s.,;]*$|[\\s,;.])`).exec(tail);
   if (tq && groups.length && !groups[groups.length - 1].q) groups[groups.length - 1].q = tq[0];
+  else if (groups.length && !groups[groups.length - 1].q && new RegExp(`^(?:BTN|BETWEEN|FM|FROM|${TWQ_DIR})\\b`).test(tail)) groups[groups.length - 1].q = tail.split(/\s+(?:DLY|DAILY|EXC|EXCEPT|LGTD|LIGHTED|BARRICADED)\b|\.\s/)[0]; // limits we can't read are still limits: never all of the taxiway
   groups.forEach(g => { let q = g.q.replace(/\s+(?:LGTD|LGTED|LIGHTED|BARRICADED|AND BARRICADED)\b.*$/, "").trim(); const L = q ? q.split(/\s+AND\s+(?=(?:BTN|BETWEEN)\b)/).map(twqLim) : [null];
     g.ids.forEach(id => L.forEach(lim => parts.push({ id, lim }))); });
   if (!parts.length) return null;
@@ -7051,8 +7067,8 @@ function txParse(text, src) {
   // taxiways: each sentence read by twqParse (one reader for the list, the diagram and the close-ups)
   t.split(/\.(?:\s+|$)/).forEach(snt => { if (!/\b(?:TWYS?|TXLS?|TAXIWAYS?|TAXILANES?)\b/.test(snt) || !/\b(?:CLSD|CLOSED)\b/.test(snt)) return; const q = twqParse(snt); if (!q || !q.closed) return;
     const raw = snt.trim().replace(/[,;]\s*$/, ""), rx = r => [r.ty === "RWY" || r.ty === "END" ? "RWY" : "TWY", r.ty === "TWY" || r.ty === "RWY" ? r.id : r.ty === "END" ? r.id + " end" : r.txt.toLowerCase()];
-    q.parts.forEach(pt => { const L = pt.lim, c = { k: "tw", t: pt.id, lim: L, raw, src };
-      if (q.lim) Object.assign(c, { mode: L && L.k === "btn" ? "b" : "a", rs: 1, why: "restricted, not fully closed" }); else if (!L) c.mode = "w"; else if (L.k === "btn") c.mode = "b"; else Object.assign(c, { mode: "a", why: L.k === "part" ? L.txt : twqLimTxt(L).toLowerCase() });
+    q.parts.forEach(pt => { if (pt.cl === false) return; const L = pt.lim, c = { k: "tw", t: pt.id, lim: L, raw, src };
+      if (pt.rs != null ? pt.rs : q.lim) Object.assign(c, { mode: L && L.k === "btn" ? "b" : "a", rs: 1, why: "restricted, not fully closed" }); else if (!L) c.mode = "w"; else if (L.k === "btn") c.mode = "b"; else Object.assign(c, { mode: "a", why: L.k === "part" ? L.txt : twqLimTxt(L).toLowerCase() });
       if (L && L.k === "btn") { c.x = rx(L.x); c.y = rx(L.y); } out.push(c); }); });
   const rr = /\b(?:RWY|RY)\s+(\d{1,2}[LRC]?\s*[\/-]\s*\d{1,2}[LRC]?)\s+(?:CLSD|CLOSED)\b(\s+(?:TO|EXC)\b)?/g;
   while ((m = rr.exec(t))) if (!m[2]) out.push({ k: "rw", t: txRwN(m[1]), raw: m[0].trim(), src });
