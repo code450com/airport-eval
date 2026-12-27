@@ -1288,7 +1288,7 @@ def build(zbytes, cyc, nxt):
     for lid, a in apts.items():
         for x in a["r"]: x.append(ends.get((lid, x[0]), []))
         gr = [x + [[e[:4] for e in ends.get((lid, x[0]), [])]] for x in soft.get(lid, [])]
-        gr = [x for x in gr if len([e for e in x[4] if e[1] is not None and e[2] is not None]) == 2]
+        gr = [x for x in gr if len([e for e in x[4] if len(e) > 2 and e[1] is not None and e[2] is not None]) == 2]   # ends trim empty tails, so a short end has no position
         if gr: a["gr"] = gr                                           # [id, len, width, surface, [[end id, lat, lon, elev], ...]]
     phones = {}
     for r in rows(z, "APT_CON.csv"):
