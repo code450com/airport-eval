@@ -10141,6 +10141,8 @@ document.getElementById("acSel").addEventListener("change", e => { applyModel(e.
 const tellHeight = () => { try { window.parent.postMessage({ g5h: document.documentElement.scrollHeight }, "*"); } catch (x) {} };
 window.addEventListener("beforeprint", () => document.querySelectorAll("details").forEach(d => d.open = true));
 const ro = new ResizeObserver(tellHeight); ro.observe(document.body); window.addEventListener("load", tellHeight);
+// Home Screen app (Steven 2026-12-27): the icon was saved with a trip in its URL hash, which beat the last saved trip on every cold launch. In the installed app, drop that hash once per launch so the last trip shows; shared links in a browser are untouched.
+try { if ((navigator.standalone || matchMedia("(display-mode: standalone)").matches) && !sessionStorage.getItem("aeLaunched")) { sessionStorage.setItem("aeLaunched", "1"); if (location.hash && !/^#join=/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search); } } catch (e) {}
 let hsh = (location.hash || "").replace("#", "").toUpperCase(), start = "none", saved = null;
 try { saved = localStorage.getItem("g5model"); if (saved && (MODELS[saved] || saved === "none")) start = saved; else saved = null; } catch (x) {}
 if (PREF.ac && (MODELS[PREF.ac] || PREF.ac === "none")) start = PREF.ac; // default aircraft from Customize
