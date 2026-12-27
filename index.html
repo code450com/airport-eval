@@ -2099,7 +2099,7 @@ function dg3Slope(g, a, b, E, wft, ftp, lenFt, u) { const L = Math.hypot(b[0] - 
 // tilted pictures (Intersections, Taxi in): chevrons and a pill on the left outside the distance signs, pointing uphill
 function rwSlopeV(V, ri, L) { const sl = rwSlope(ri && ri.e0, ri && ri.e1, ri && ri.len || L); if (!sl) return ""; const { hw0, k, P, f } = V, o0 = -(hw0 + 28), dir = 1, tx = (sl.up > 0 ? "UPHILL " : "DOWNHILL ") + sl.pct.toFixed(1) + "%"; /* these pictures run from the start end, so the word follows your travel direction and the chevrons always point ahead */ let pl = "";
   for (let s = L * .12; s < L * .88; s += Math.max(420, L / 9)) { const p0 = P(o0, s + dir * 40), p1 = P(o0 - 4.5, s - dir * 28), p2 = P(o0 + 4.5, s - dir * 28); pl += `M${f(p1[0])} ${f(p1[1])}L${f(p0[0])} ${f(p0[1])}L${f(p2[0])} ${f(p2[1])}`; }
-  const sm = -150, q = P(o0, sm), sc = k(sm) * .5 + .5, w = (4.2 * tx.length + 8) * sc, h = 11 * sc, x1 = q[0] - 14 * sc;
+  const sm = L * .12 + Math.max(420, L / 9) * .5, q = P(o0, sm), sc = k(sm) * .5 + .5, w = (4.2 * tx.length + 8) * sc, h = 11 * sc, x1 = q[0] - 9 * sc; /* pill just outside the chevron line, between the first two chevrons (Steven 2026-12-27 KCOD: it floated off past the threshold) */
   return `<g aria-label="${tx}"><path d="${pl}" fill="none" stroke="#1d2733" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="${pl}" fill="none" stroke="#f5a623" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="${f(x1 - w)}" y="${f(q[1] - h / 2)}" width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}" fill="#f5a623" opacity=".8"/><text x="${f(x1 - w / 2)}" y="${f(q[1] + .5)}" font-size="${f(7 * sc)}" font-weight="800" fill="#111" text-anchor="middle" dominant-baseline="central">${tx}</text></g>`; }
 // runway paint on the flat Map, like the 3D Map (Steven 2026-12-25): edge lines, threshold bars, touchdown and aiming marks; only when zoomed in enough to read them
 /* crossing runways (Steven 2026-12-26, KLGB): tire rubber and the dark touchdown streaks are not markings, so they stop where another runway's pavement crosses (they read as edge lines running through the intersection).
@@ -16930,7 +16930,7 @@ async function pbData0(A, lid) { const out = { lid, gate: pbGateOf(lid) };
       const CL = V && V.P && V.P.inv ? V.C.filter(c => c.k === "tw" && c.segs && c.segs.length) : [], cert = CL.filter(c => c.st === "r"), unc = CL.filter(c => c.st === "a");
       const blocks = cert.map(c => ({ ref: c.t, c, polys: c.segs.map(sg => sg.map(q => V.P.inv(q))) })); let a0 = [out.st[1], out.st[2]];
       if (out.f && out.pk !== "spot") { let rp = null; try { rp = pbRamp(A, osm, a0); } catch (e) {} if (rp) { a0 = rp.ll; out.rampFt = rp.ft; out.rampOn = rp.on; } } out.sll = a0;
-      let inb = null; if (mode === "in") { try { out.ri = await pbRInfo(A, lid, out.rw); } catch (e) {} const E = pbExits(A, osm, out.rw); out.exits = E.U || []; out.rlen = E.len; out.rgeo = E.P ? E : null; out.osmW = osm; try { out.geo = ixGeo(A, osm, out.rw); } catch (e) {} try { out.lay = await rwLay(A, lid, out.rw, out.geo); } catch (e) {}
+      let inb = null; if (mode === "in") { try { out.ri = await pbRInfo(A, lid, out.rw); } catch (e) {} const E = pbExits(A, osm, out.rw); out.exits = E.U || []; out.rlen = E.len; out.rgeo = E.P ? E : null; out.osmW = osm; try { out.geo = ixGeo(A, osm, out.rw); } catch (e) {} out.fbo = (out.fb || []).map(x => ({ n: x.n, ll: x.ll, t: typeof fbShort === "function" ? fbShort(x.n, A) : x.n })); try { out.lay = await rwLay(A, lid, out.rw, out.geo); } catch (e) {}
       const dt0 = (out.ri && out.ri.dthr) || 0, tg = Math.min(3400, ((out.rlen || 5600) - dt0) * .62) + dt0, nx = out.exits.filter(x => !x.end); out.rtgt = tg; out.rtoo = 2000 + dt0; out.exits.forEach(x => { delete x.dflt; }); const op = nx.filter(x => !rwXShut(out.lay, x, out.ri)), dfl = op.find(x => x.s >= tg) || op[op.length - 1] || nx.find(x => x.s >= tg) || nx[nx.length - 1]; if (dfl) dfl.dflt = 1;
       let pick = null; try { pick = localStorage.getItem("pbExit:" + lid); } catch (e) {} out.exit = out.exits.find(x => x.key === pick) || out.exits.find(x => x.dflt) || null; if (out.exit) inb = { from: out.exit.ll, back: !!out.exit.end };
       // category = the zone the exit sits in, the same bands the exit picture paints on the runway (Steven 2026-12-20: colors must line up)
@@ -17002,7 +17002,7 @@ function pbExitList(d) { const L = d.rlen || 5600, ri = d.ri || {}, V = rwView(L
   { const st = [[0, ZC.too], [too - 500, ZC.too], [too + 500, ZC.ok], [tg - 500, ZC.ok], [tg + 500, ZC.likely], [tg + 1000, ZC.likely], [tg + 2000, ZC.long], [L, ZC.long]].filter((q, i, A) => i === 0 || q[0] >= A[i - 1][0]), hx = c => [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16));
     const colAt = s0 => { for (let i = 1; i < st.length; i++) if (s0 <= st[i][0]) { const a = st[i - 1], b = st[i], t = b[0] === a[0] ? 1 : (s0 - a[0]) / (b[0] - a[0]), A = hx(a[1]), B = hx(b[1]); return "rgb(" + A.map((v, j) => Math.round(v + (B[j] - v) * t)).join(",") + ")"; } return st[st.length - 1][1]; };
     g += rwUsed(V, dt, L, colAt, "ft used"); }
-  g += rwSlopeV(V, ri, L);
+  g += rwSlopeV(V, ri, L); g += rwFboSvg(d.fbo, G, V);
   // distance-remaining signs (Steven 2026-12-21): black sign, white numeral = thousands of feet left, just off the runway edge; left side like most fields, moved to the right or nudged a little where an exit taxiway leaves there
   const xn = d.exits.filter(x => !x.end), busy = (sd, s0) => xn.some(x => (x.side === "L" ? "L" : "R") === sd && s0 > x.s - 260 && s0 < x.s + (x.hse ? 420 : 260)) || xr.some(x => Math.abs(x.s - s0) < x.span + 200);
   for (let s = 1000; s < L - 300; s += 1000) { let sd = "L", s1 = s; const tries = [0, 150, -150, 250, -250]; let ok = false; for (const side of ["L", "R"]) { for (const dd of tries) if (!busy(side, s + dd)) { sd = side; s1 = s + dd; ok = true; break; } if (ok) break; }
@@ -17169,7 +17169,7 @@ async function ixData(A, lid, rw0) { const out = { lid };
   out.D = D; out.st0 = st0; out.cap = cap;
   const lu = Math.max(0, Math.min(1000, +ixGet(IX_LS.lu) || 0)); out.lu = lu;
   const val = (v, s, est) => { let x = Math.min(v - s, cap - s) - lu; if (est) x = ixD50(x); return Math.max(0, Math.round(x)); };
-  let osm = null; try { osm = await loadOSM(A, lid); } catch (e) { out.osmErr = 1; } out.noTw = osm && !osm.some(w => /^(taxiway|taxilane)$/.test(w.tags && w.tags.aeroway)); try { out.geo = osm ? ixGeo(A, osm, out.rw) : null; } catch (e) {}
+  let osm = null; try { osm = await loadOSM(A, lid); } catch (e) { out.osmErr = 1; } out.noTw = osm && !osm.some(w => /^(taxiway|taxilane)$/.test(w.tags && w.tags.aeroway)); try { out.geo = osm ? ixGeo(A, osm, out.rw) : null; } catch (e) {} if (out.geo) out.fbo = await rwFboGet(A, lid);
   const XL = osm ? ixList(A, osm, out.rw) : null; out.len = XL ? XL.len : L0;
   const startRef = XL ? (XL.U.filter(x => x.s < 300).sort((a, b) => a.pe - b.pe)[0] || null) : null;
   const rows = [{ key: "full", ref: startRef ? startRef.ref : "", full: 1, s: st0, ll: startRef ? startRef.ll : null, tora: val(D.tora, st0, !!st0), toda: val(D.toda, st0, !!st0), asda: val(D.asda, st0, !!st0), atc: ixD50(L0 - st0) || L0 }];
@@ -17357,7 +17357,7 @@ function ixBar(d) { const L = Math.max(d.L0 || 1, 1), ri = d.ri || {}, sel = d.s
     GG.forEach(([dd, n]) => { const s0 = b0 + dir * dd; if (s0 < 0 || s0 > L) return; if (!n) g += quad(s0 - 75, s0 + 75, 9 * z, 21 * z, "#fff") + quad(s0 - 75, s0 + 75, -21 * z, -9 * z, "#fff"); else for (let j = 0; j < n; j++) { const o0 = (9 + j * 4.2) * z; g += quad(s0 - 38, s0 + 38, o0, o0 + 2.5 * z, "#fff") + quad(s0 - 38, s0 + 38, -o0 - 2.5 * z, -o0, "#fff"); } }); });
   const nm = id => [String(id || "").replace(/[LRC]$/, ""), (String(id || "").match(/[LRC]$/) || [""])[0]], [n0, l0] = nm(d.rw), [n1, l1] = nm(ri.far);
   g += (l0 ? txt(dt + 265, l0, fsz * .9) : "") + txt(dt + (l0 ? 410 : 300), n0, fsz); if (n1) g += (l1 ? txt(FT - 265, l1, fsz * .9, 1) : "") + txt(FT - (l1 ? 410 : 300), n1, fsz, 1);
-  g += XR.signs; g += rwUsed(V, Math.max(ss, d.st0 || 0), L, () => "#2f7a52", "ft used"); g += rwSlopeV(V, ri, L);
+  g += XR.signs; g += rwUsed(V, Math.max(ss, d.st0 || 0), L, () => "#2f7a52", "ft used"); g += rwSlopeV(V, ri, L); g += rwFboSvg(d.fbo, G, V);
   // label column items: taxiway rows + runways
   d.rows.filter(x => !x.full).forEach(x => items.push({ s: x.s, sd: x.side === "L" ? -1 : 1, x }));
   xr.forEach(x => items.push({ s: x.s, sd: x.near ? x.side : -1, r: x }));
@@ -17385,12 +17385,19 @@ function ixBar(d) { const L = Math.max(d.L0 || 1, 1), ri = d.ri || {}, sel = d.s
     + `<div class="pbkey"><span style="color:#6d7783"><i style="background:#6d7783"></i>behind you</span><span style="color:#2f7a52"><i style="background:#2f7a52"></i>runway remaining</span><span style="color:#b89b00"><i style="background:#ffd84a"></i>line-up point</span>${G ? `${RW_KEY2}` : ""}</div>`
     + (d.D.asda < d.D.tora ? `<div class="ixs">ASDA ends ${fmt(d.D.tora - d.D.asda)} ft before TORA at the far end.</div>` : ""); }
 // everything beside the runway, in feet along it (s, from the takeoff end) and right of it (o): taxiways, aprons, other runways
+/* FBOs on the tilted Intersections pictures, takeoff and landing (Steven 2026-12-27 KCOD): same blue dot + frosted name as At a glance; the list is waited for at most 2.5 s, then cached for the next draw */
+async function rwFboGet(A, lid) { try { const v = await Promise.race([fboList(lid), new Promise(r => setTimeout(() => r(null), 2500))]); if (!v) return []; const FA = (typeof fboA === "function" && fboA(lid)) || A; return (v.L || []).filter(f => f.ll && f.src !== "mgr").map(f => ({ n: f.n, ll: f.ll, t: typeof fbShort === "function" ? fbShort(f.n, FA) : f.n })); } catch (e) { return []; } }
+function rwFboSvg(F, G, V) { if (!F || !F.length || !G || !G.P || !G.SO) return ""; const { S0, S1, OM, Q, k, f } = V, NT = V.night, seen = []; let o = "";
+  F.forEach(b => { let q; try { q = G.SO(G.P(b.ll[0], b.ll[1])); } catch (e) { return; } if (!q || q[0] < S0 + 40 || q[0] > S1 - 40 || Math.abs(q[1]) > OM - 30) return; const p = Q(q[0], q[1]); if (seen.some(z => Math.abs(z[0] - p[0]) < 40 && Math.abs(z[1] - p[1]) < 14)) return; seen.push(p);
+    const sc = k(q[0]) * .35 + .65, t = String(b.t || b.n || "FBO"), tw = (t.length * 5.6 + 10) * sc, h = 15 * sc, r = 4.6 * sc;
+    o += `<g aria-label="FBO ${esc(b.n)}"><title>${esc(b.n)}</title><rect x="${f(p[0] + r + 3)}" y="${f(p[1] - h / 2)}" width="${f(tw)}" height="${f(h)}" rx="${f(4 * sc)}" fill="${NT ? "#1c2a3a" : "#fff"}" fill-opacity="${NT ? ".7" : ".66"}" stroke="#1f6fd1" stroke-opacity=".5" stroke-width="1"/><text x="${f(p[0] + r + 3 + tw / 2)}" y="${f(p[1] + 3.5 * sc)}" text-anchor="middle" font-size="${f(10 * sc)}" font-weight="800" fill="${NT ? "#dbe8f7" : "#14304f"}">${esc(t)}</text><circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(r)}" fill="#1f6fd1" stroke="#fff" stroke-width="1.8"/></g>`; });
+  return o; }
 function ixGeo(A, osm, rw) { const P = hsProj(A); if (!P) return null; const R = txRunways(A, P), rr = R.find(r => r.ends.some(e => txRwN(e) === txRwN(rw))); if (!rr) return null;
   const ei = rr.ends.findIndex(e => txRwN(e) === txRwN(rw)), th = rr.p[ei], fr = rr.p[1 - ei], len = Math.hypot(fr[0] - th[0], fr[1] - th[1]) || 1, u = [(fr[0] - th[0]) / len, (fr[1] - th[1]) / len];
   const SO = q => { const dx = q[0] - th[0], dy = q[1] - th[1]; return [dx * u[0] + dy * u[1], dy * u[0] - dx * u[1]]; }, gs = w => w.geometry.map(g => SO(P(g.lat, g.lon)));
   const ways = (osm || []).filter(w => w.tags && w.geometry && w.geometry.length > 1);
   return { tw: ways.filter(w => /^(taxiway|taxilane)$/.test(w.tags.aeroway)).map(w => ({ ref: (w.tags.ref || "").toUpperCase().trim(), ln: w.tags.aeroway === "taxilane", p: gs(w) })),
-    SO, ap: ways.filter(w => w.tags.aeroway === "apron").map(gs), rw: R.filter(r => r !== rr).map(r => ({ id: r.id, ids: r.ends, w: r.w, e: r.p.map(SO) })) }; }
+    SO, P, ap: ways.filter(w => w.tags.aeroway === "apron").map(gs), rw: R.filter(r => r !== rr).map(r => ({ id: r.id, ids: r.ends, w: r.w, e: r.p.map(SO) })) }; }
 // Pinch and zoom on the tilted runway pictures (Steven 2026-12-22): two fingers zoom around the fingers, one finger drags once zoomed in
 // (so the page still scrolls when not zoomed), Ctrl/trackpad pinch on desktop, + / − / Reset buttons, double-tap resets. Zoom is kept per
 // picture key so tapping a taxiway (which redraws the picture) doesn't lose it. A tap that ends a drag doesn't count as a tap.
@@ -17469,7 +17476,7 @@ async function ixLandData(A, lid) { const d = { lid, mode: "in", ends: ixEnds(A)
   else { try { if (window.ncPicks) { const p = await window.ncPicks(A, lid, "arr"); if (p.rw0 && E.includes(p.rw0)) { d.rw = p.rw0; d.src = /ATIS/.test(p.src) ? "D-ATIS" : p.src ? "best wind" : ""; } } } catch (e) {} }
   if (!d.rw) { d.rw = E[0] || ""; d.src = ""; } if (!d.rw) return d;
   try { d.ri = await pbRInfo(A, lid, d.rw); } catch (e) {} let osm = null; try { osm = await loadOSM(A, lid); } catch (e) { d.osmErr = 1; }
-  if (osm) { d.noTw = !osm.some(w => /^(taxiway|taxilane)$/.test(w.tags && w.tags.aeroway)); try { const X0 = pbExits(A, osm, d.rw); d.exits = (X0.U || []).map(x => ({ ...x, dflt: 0 })); d.rlen = X0.len; } catch (e) { d.exits = []; } try { d.geo = ixGeo(A, osm, d.rw); } catch (e) {} }
+  if (osm) { d.noTw = !osm.some(w => /^(taxiway|taxilane)$/.test(w.tags && w.tags.aeroway)); try { const X0 = pbExits(A, osm, d.rw); d.exits = (X0.U || []).map(x => ({ ...x, dflt: 0 })); d.rlen = X0.len; } catch (e) { d.exits = []; } try { d.geo = ixGeo(A, osm, d.rw); } catch (e) {} if (d.geo) d.fbo = await rwFboGet(A, lid); }
   d.exits = d.exits || []; if (!d.rlen) { const e0 = d.ends.find(x => x.n === d.rw); d.rlen = e0 ? +e0.r[1] || 0 : 0; } try { d.lay = await rwLay(A, lid, d.rw, d.geo); } catch (e) {}
   const dt0 = (d.ri && d.ri.dthr) || 0, tg = Math.min(3400, ((d.rlen || 5600) - dt0) * .62) + dt0, nx = d.exits.filter(x => !x.end); d.rtgt = tg; d.rtoo = 2000 + dt0; const op = nx.filter(x => !rwXShut(d.lay, x, d.ri)); const dfl = op.find(x => x.s >= tg) || op[op.length - 1] || nx.find(x => x.s >= tg) || nx[nx.length - 1]; if (dfl) dfl.dflt = 1;
   d.exits.forEach(x => { x.cat = x.end ? "end" : x.s < d.rtoo ? "too" : x.s < tg ? "ok" : x.s <= tg + 1500 ? "likely" : "long"; }); const pk = ixGet("pbExit:" + lid); d.exit = d.exits.find(x => x.key === pk) || d.exits.find(x => x.dflt) || null; return d; }
