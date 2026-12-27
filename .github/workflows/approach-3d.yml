@@ -1,0 +1,34 @@
+name: Approach paths for 3D
+
+on:
+  schedule:
+    - cron: "47 11 * * 1"   # Mondays 11:47 UTC; the CIFP changes every 28 days, obstacles daily
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: approach-3d
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build ap3/ (approach legs, runway thresholds, nearby obstacles)
+        run: python3 ap3d.py
+      - name: Commit if anything changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A ap3
+          if git diff --cached --quiet; then echo "No changes"; else
+            git commit -m "Update approach paths for 3D ($(date -u +%Y-%m-%d))"
+            for i in 1 2 3 4; do git push && break; sleep $((i * 10)); git pull --rebase -X theirs origin main || { git rebase --abort; exit 1; }; done
+          fi
