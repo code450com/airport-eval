@@ -6883,16 +6883,173 @@ function txCross(c, S, tol) { const cs = txCum(c), out = [];
 }
 function txSub(c, s1, s2) { const cs = txCum(c), at = s => { for (let i = 1; i < c.length; i++) if (cs[i] >= s) { const f = (s - cs[i - 1]) / ((cs[i] - cs[i - 1]) || 1); return [c[i - 1][0] + f * (c[i][0] - c[i - 1][0]), c[i - 1][1] + f * (c[i][1] - c[i - 1][1])]; } return c[c.length - 1]; };
   const o = [at(s1)]; for (let i = 0; i < c.length; i++) if (cs[i] > s1 && cs[i] < s2) o.push(c[i]); o.push(at(s2)); return o; }
+// ---- Where a taxiway NOTAM's closed part is: one reader and one placer for the taxiway list, the NOTAM diagram and the close-ups ----
+// Steven 2026-12-27 (KSLC "TWY G BTN TWY G9 AND TWY V CLSD" marked all of G although G9 is drawn): "as strong and good as possible".
+// twqParse(raw) splits the NOTAM into clauses ("TWY B2, B3, TWY B BTN TWY B1 AND TWY B5" = B2 whole, B3 whole, B between B1 and B5), each with its limits:
+// between two places, one side of a place ("WEST OF TWY A7", "SOUTH OF RWY 08"), a length from a place ("550FT EAST OF TXL V") or from one end ("NORTH 360FT").
+// A place is a taxiway, a runway, a runway end ("APCH END RWY 13"), a gate or a named ramp / pad. twqPlace() finds each place on the map:
+// a taxiway OpenStreetMap has no name for is found from its name printed on the FAA airport diagram (GEOW), a ramp from the map's ramp names,
+// or failing that from where the taxiway meets the ramp edge.
+const TWQ_ID = "(?![NSEW]{1,2}\\s+\\d{2,5}\\s?FT)(?!(?:ADJ|BTN|AND|FM|FROM|TO|OF|FOR|EXC|ALL|NEW|OLD|THE|PARL|SFC|CL|BTWN)\\b)(?:[A-Z]{1,2}\\d{0,2}[A-Z]?|\\d{1,2}[A-Z]?)", TWQ_DIR = "NORTHEAST|NORTHWEST|SOUTHEAST|SOUTHWEST|NORTH|SOUTH|EAST|WEST|NE|NW|SE|SW|N|S|E|W";
+const TWQ_DV = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0], NE: [.71, -.71], NW: [-.71, -.71], SE: [.71, .71], SW: [-.71, .71] };
+const twqD = d => ({ NORTH: "N", SOUTH: "S", EAST: "E", WEST: "W", NORTHEAST: "NE", NORTHWEST: "NW", SOUTHEAST: "SE", SOUTHWEST: "SW" })[d] || d;
+const TWQ_PH = { ALPHA: "A", BRAVO: "B", CHARLIE: "C", DELTA: "D", ECHO: "E", FOXTROT: "F", GOLF: "G", HOTEL: "H", INDIA: "I", JULIET: "J", JULIETT: "J", KILO: "K", LIMA: "L", MIKE: "M", NOVEMBER: "N", OSCAR: "O", PAPA: "P", QUEBEC: "Q", ROMEO: "R", SIERRA: "S", TANGO: "T", UNIFORM: "U", VICTOR: "V", WHISKEY: "W", XRAY: "X", YANKEE: "Y", ZULU: "Z" };
+// one place named in a limit -> { ty: TWY | RWY | END | GATE | AREA | OFF, ... }
+function twqRef(s) { s = String(s || "").trim().replace(/^(?:THE|OF)\s+/, "").replace(/\s+(?:INTERSECTION|INT|INTXN)$/, ""); let m;
+  if ((m = /^(\d{2,5})\s?FT\s+(?:(\S+)\s+)?(?:OF\s+|FROM\s+)?(.+)$/.exec(s)) && (!m[2] || new RegExp(`^(?:${TWQ_DIR})$`).test(m[2]))) { const r = twqRef(m[3]); if (r.ty !== "AREA") return { ty: "OFF", ft: +m[1], dir: m[2] ? twqD(m[2]) : "", ref: r, txt: s }; }
+  if ((m = /^(?:(?:APCH|APPROACH|DEP|DEPARTURE)\s+END|THR|THRESHOLD|END)\s+(?:OF\s+)?(?:RWY|RY|RUNWAY)\s*(\d{1,2}[LRC]?)$/.exec(s))) return { ty: "END", id: txRwN(m[1]), txt: "RWY " + m[1] + " end" };
+  if ((m = /^(?:RWY|RY|RUNWAY)\s*(\d{1,2}[LRC]?(?:\s*[\/-]\s*\d{1,2}[LRC]?)?)(?:\s+(?:CL|CENTERLINE|CENTRELINE|EDGE))?$/.exec(s))) return { ty: "RWY", id: txRwN(m[1]), txt: "RWY " + m[1] };
+  if ((m = new RegExp(`^(?:TWY|TXL|TAXIWAY|TAXILANE|APRON\\s+TXL)\\s+(${TWQ_ID})(?:\\s+(${TWQ_DIR})\\s+END)?$`).exec(s))) return { ty: "TWY", id: m[1], end: m[2] ? twqD(m[2]) : "", txt: m[1] };
+  if ((m = new RegExp(`^(${TWQ_ID})$`).exec(s)) && !/^(?:AND|TO|OF|FT|RWY|TWY|TXL)$/.test(s)) return { ty: "TWY", id: m[1], txt: m[1] };
+  if (TWQ_PH[s]) return { ty: "TWY", id: TWQ_PH[s], txt: s };
+  if ((m = /^(?:GATES?|STANDS?|SPOT)\s+([A-Z]?\d{1,3}[A-Z]?)$/.exec(s))) return { ty: "GATE", id: m[1], txt: "gate " + m[1] };
+  return { ty: "AREA", txt: s }; }
+// the limits of one part: btn (between x and y), dir (one side of a place), off (a length from a place), endft (a length from one end), part (some part, not placeable), or none (all of it)
+function twqLim(q) { q = String(q || "").trim().replace(/^[,;]\s*|\s*[,;]$/g, ""); if (!q) return null; let m;
+  if ((m = /^(?:BTN|BETWEEN|FM|FROM)\s+(.+?)\s+(?:AND|TO|&)\s+(.+)$/.exec(q))) { let y = m[2], sub = null, sm;
+    if ((sm = new RegExp(`^(.+?)\\s+(${TWQ_DIR})\\s+(\\d{2,5})\\s?FT$`).exec(y))) { y = sm[1]; sub = { dir: twqD(sm[2]), ft: +sm[3] }; }
+    else if ((sm = new RegExp(`^(.+?)\\s+(${TWQ_DIR})(?:\\s+SIDE)?$`).exec(y)) && twqRef(sm[1]).ty !== "AREA") y = sm[1];
+    return { k: "btn", x: twqRef(m[1]), y: twqRef(y), sub }; }
+  if ((m = new RegExp(`^(\\d{2,5})\\s?FT\\s+(${TWQ_DIR})\\s+(?:OF\\s+|FROM\\s+)?(.+)$`).exec(q))) return { k: "off", ft: +m[1], dir: twqD(m[2]), ref: twqRef(m[3]) };
+  if ((m = new RegExp(`^(${TWQ_DIR})\\s+(?:OF\\s+|FROM\\s+)?(.*(?:RWY|RY|TWY|TXL|GATE|STAND|SPOT|APCH|THR)(?:\\b|(?=\\d)).*|${TWQ_ID})$`).exec(q))) return { k: "dir", dir: twqD(m[1]), ref: twqRef(m[2].replace(/^(RWY|RY)(\d)/, "$1 $2")) };
+  if ((m = new RegExp(`^(${TWQ_DIR})(?:\\s+END)?\\s+(\\d{2,5})\\s?FT$`).exec(q)) || (m = new RegExp(`^(?:THE\\s+)?(?:FIRST\\s+)?(\\d{2,5})\\s?FT\\s+(${TWQ_DIR})(?:\\s+END)?$`).exec(q))) { const a = /^\d/.test(m[1]) ? [m[2], m[1]] : [m[1], m[2]]; return { k: "endft", dir: twqD(a[0]), ft: +a[1] }; }
+  return { k: "part", txt: q.toLowerCase() }; }
+// raw NOTAM text -> { parts: [{ id, lim }], closed, work, lim (closed TO / EXC / FOR), w } or null when it isn't about a taxiway or taxilane
+function twqParse(raw) { const t = String(raw || "").toUpperCase().replace(/\s+/g, " ").trim();
+  if (/\b(?:TWYS?|TXLS?)\s+(?:ADJ|ADJACENT|PARL|PARALLEL)\b/.test(t)) return null; // "TXL ADJ TWY NG", "TWY PARL TWY": a lane the NOTAM doesn't name
+  const hm = new RegExp(`(?:^|[^A-Z])((?:APRON\\s+(?:[A-Z0-9 ]{0,40}?\\s)?)?(?:TWYS?|TXLS?|TAXIWAYS?|TAXILANES?))\\s+(?=${TWQ_ID}\\b|PARL\\b)`).exec(t); if (!hm) return null;
+  const body = t.slice(hm.index + hm[0].length), vm = /\b(CLSD|CLOSED|WIP|CONST|CONSTRUCTION)\b/.exec(body);
+  const subj = (vm ? body.slice(0, vm.index) : body).trim(), tail = vm ? body.slice(vm.index + vm[0].length).trim() : "", closed = !!vm && /^CL/.test(vm[1]);
+  const W = /TXL|TAXILANE/.test(hm[1]) ? "Taxilane" : "Taxiway", parts = [];
+  // pieces split at commas; a piece that starts with TWY / TXL starts a new group, and a group's limit (the words after its last id) covers every id in the group
+  let grp = null; const groups = [];
+  subj.split(/\s*,\s*/).forEach(pc => { const re = new RegExp(`^(?:APRON\\s+)?(?:(?:TWYS?|TXLS?|TAXIWAYS?|TAXILANES?)\\s+)?(${TWQ_ID}(?:\\s+(?:AND|&)\\s+(?:(?:TWY|TXL)\\s+)?${TWQ_ID}(?=\\s|$))*)(?:\\s+(.*))?$`), m = re.exec(pc.trim());
+    const fresh = !grp || /^(?:APRON\s+)?(?:TWYS?|TXLS?|TAXIWAYS?|TAXILANES?)\b/.test(pc.trim());
+    if (!m) { if (grp && !grp.q) grp.q = pc.trim(); return; }
+    const ids = m[1].split(/\s+(?:AND|&)\s+(?:(?:TWY|TXL)\s+)?/);
+    if (fresh || grp.q) { grp = { ids: [], q: "", whole: [] }; groups.push(grp); }
+    ids.forEach(i => grp.ids.push(i)); if (m[2]) grp.q = m[2]; });
+  // "TWY B2, B3, TWY B BTN B1 AND B5": B2 and B3 are a group with no limit = whole taxiways. "TWY D, E SOUTH OF RWY 08": one group, limit covers both.
+  // a direction or length written after CLSD ("TXL Y5 CLSD EAST OF TXL Y") belongs to the last group
+  const tq = new RegExp(`^(?:(${TWQ_DIR})\\s+(?:OF\\s+)?(?:(?:RWY|TWY|TXL)\\s+\\S+)|\\d{2,5}\\s?FT\\s+(?:${TWQ_DIR})\\b.*?)(?=\\s+(?:TO|EXC|FOR|DLY|DAILY|LGTD|LIGHTED|BARRICADED)\\b|$)`).exec(tail);
+  if (tq && groups.length && !groups[groups.length - 1].q) groups[groups.length - 1].q = tq[0];
+  groups.forEach(g => { let q = g.q.replace(/\s+(?:LGTD|LGTED|LIGHTED|BARRICADED|AND BARRICADED)\b.*$/, "").trim(); const L = q ? q.split(/\s+AND\s+(?=(?:BTN|BETWEEN)\b)/).map(twqLim) : [null];
+    g.ids.forEach(id => L.forEach(lim => parts.push({ id, lim }))); });
+  if (!parts.length) return null;
+  return { parts, closed, work: !closed && !!vm, lim: closed && (/^(?:TO|EXC|EXCEPT)\b/.test(tail) || (/^FOR\b/.test(tail) && !/^FOR (?:ACFT |AIRCRAFT )?(?:PRKG|PARKING|STORAGE|CONST|CONSTRUCTION|MAINT|MAINTENANCE)\b/.test(tail))), tail, w: W }; }
+// ---- placing ----
+// ctx: { CH (taxiway chains by name), R (runways), P (projection), osm, lid, gates ([[name, lat, lon]]) }
+function twqCtx(A, osm, lid, P) { P = P || txProj(A); if (!P) return null; const gw = (GEOW[lid] || []).map(([n, la, lo]) => [String(n).toUpperCase(), P(la, lo)]);
+  return { P, CH: twqChains(osm ? txChains(osm, P) : {}, gw, GEOWN[lid]), R: txRunways(A, P), osm: osm || [], lid, gw, gates: TWC_GATES[lid] || [],
+    ap: (osm || []).filter(e => e.tags && e.tags.aeroway === "apron" && e.geometry && e.geometry.length > 2).map(e => ({ nm: String(e.tags.name || e.tags.ref || ""), pts: e.geometry.map(g => P(g.lat, g.lon)) })) }; }
+// taxiways as the NOTAMs name them: OpenStreetMap often leaves a stretch unnamed (KCLT K between E and F, KDFW WQ's last 600 ft) or splits one taxiway
+// into pieces with a gap at a junction. Unnamed map taxiways under a name printed on the FAA diagram take that name (so do map taxiways whose
+// map name isn't on the FAA diagram at all: KCLT's old "V5" is Y today), and pieces of one taxiway
+// that line up across a gap of up to 450 ft are joined.
+function twqChains(CH, gw, wn) { const out = {}, U = CH[""] || [], dir = (c, atEnd) => { const n = c.length, a = atEnd ? c[n - 1] : c[0]; let k = atEnd ? n - 2 : 1; while (k > 0 && k < n - 1 && Math.hypot(c[k][0] - a[0], c[k][1] - a[1]) < 60) k += atEnd ? -1 : 1; const b = c[Math.max(0, Math.min(n - 1, k))], L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [(a[0] - b[0]) / L, (a[1] - b[1]) / L]; };
+  const named = Object.keys(CH).filter(Boolean), owner = p => { let best = null; Object.entries(CH).forEach(([r, L]) => L.forEach(c => { for (let j = 1; j < c.length; j++) { const d = txPtSeg(p, c[j - 1], c[j]); if (!best || d < best.d) best = { d, r, c }; } })); return best; };
+  const add = {}; gw.forEach(([n, p]) => { const o = owner(p); if (o && o.r !== n && (o.r === "" || (wn && wn.size && !wn.has(o.r))) && o.d < 140) (add[n] = add[n] || new Set()).add(o.c); });
+  new Set(named.concat(Object.keys(add))).forEach(r => { const L = (CH[r] || []).concat([...(add[r] || [])]).map(c => c.slice()); let merged = true;
+    while (merged) { merged = false;
+      outer: for (let i = 0; i < L.length; i++) for (let j = 0; j < L.length; j++) { if (i === j) continue; const a = L[i], b = L[j];
+        for (const [ea, eb] of [[1, 0], [1, 1], [0, 0], [0, 1]]) { const pa = ea ? a[a.length - 1] : a[0], pb = eb ? b[b.length - 1] : b[0], g = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]); if (g > 450) continue;
+          if (g > 25) { const da = dir(a, ea), db = dir(b, eb), gx = (pb[0] - pa[0]) / g, gy = (pb[1] - pa[1]) / g; if (da[0] * gx + da[1] * gy < .77 || -(db[0] * gx + db[1] * gy) < .77) continue; }
+          const A2 = ea ? a : a.slice().reverse(), B2 = eb ? b.slice().reverse() : b; L[i] = A2.concat(B2); L.splice(j, 1); merged = true; break outer; } } }
+    out[r] = L; });
+  out[""] = U; return out; }
+const twqTok = s => String(s || "").toUpperCase().replace(/\bFIXED BASE OPR\b|\bFBO\b/g, " ").replace(/\bAPN\b/g, "APRON").replace(/\bGA\b/g, "GENERAL AVIATION").replace(/\bMAINT\b/g, "MAINTENANCE").replace(/\bFLT\b/g, "FLIGHT")
+  .replace(/\bDE-?IC(?:E|ING)\b/g, "DEICE").replace(/\bRUN-?UP\b/g, "RUNUP").replace(/\b(APRON|APRONS|RAMP|PARKING|AREA|THE|PAD|PADS|OF|AND|FOR|RWY|RY|RUNWAY|TWY|TXL|SPOT|POSITION)\b/g, " ").replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+// a place -> { L: polylines, pts: points (with how far from the taxiway they may sit), poly: ramp outlines, why }
+function twqGeo(ref, ctx) { const out = { L: [], pts: [], poly: [] }; if (!ref) return out;
+  if (ref.ty === "TWY") { const c = ctx.CH[ref.id]; if (c && c.length) out.L = c;
+    else { // no taxiway of that name in OpenStreetMap: use the name printed on the FAA diagram, and the unnamed map taxiway under it when there is one
+      const lab = ctx.gw.filter(w => w[0] === ref.id).map(w => w[1]);
+      lab.forEach(p => { let best = null; (ctx.CH[""] || []).forEach(c => { for (let j = 1; j < c.length; j++) { const d = txPtSeg(p, c[j - 1], c[j]); if (d < 140 && (!best || d < best.d)) best = { d, c }; } });
+        if (best) out.L.push(best.c); out.pts.push({ p, tol: 450, lab: 1 }); });
+      if (!lab.length) out.why = `${ref.id} isn't on the map`; } }
+  else if (ref.ty === "RWY") { const n = ref.id, R = ctx.R.filter(r => r.n === n || (!n.includes("/") && r.n.split("/").includes(n))); out.L = R.map(r => r.p); out.rw = R[0]; if (!R.length) out.why = `RWY ${n} isn't on the map`; }
+  else if (ref.ty === "END") { ctx.R.forEach(r => r.n.split("/").forEach((e, i) => { if (e === ref.id) { const p = r.p[r.ends.map(txRwN).indexOf(e) < 0 ? i : r.ends.map(txRwN).indexOf(e)]; out.pts.push({ p, tol: 1100 }); out.rw = r; } })); if (!out.pts.length) out.why = `RWY ${ref.id} isn't on the map`; }
+  else if (ref.ty === "GATE") { const gn = s => String(s || "").toUpperCase().replace(/[\s\-_.]/g, "").replace(/^GATE/, "").replace(/^0+(?=\d)/, "");
+    ctx.gates.filter(g => gn(g[0]) === gn(ref.id)).forEach(g => out.pts.push({ p: ctx.P(g[1], g[2]), tol: 300 })); if (!out.pts.length) out.why = `gate ${ref.id} isn't on the map`; }
+  else if (ref.ty === "AREA") { const want = twqTok(ref.txt);
+    if (want.length) ctx.ap.forEach(a => { const T = twqTok(a.nm); if (T.length && (want.every(w => T.includes(w)) || T.every(w => want.includes(w)))) out.poly.push(a.pts); });
+    out.area = 1; if (!out.poly.length) { out.why = `"${ref.txt.toLowerCase()}" isn't named on the map`;
+      const rm = /\b(?:RWY|RY)\s*(\d{1,2}[LRC]?)\b(?!\s*\/)/.exec(ref.txt); if (rm) { const e = twqGeo({ ty: "END", id: txRwN(rm[1]) }, ctx); if (e.pts.length) out.hint = e.pts[0].p; } } } // "RWY 16L DEICE PAD": the pad is by that runway end
+  return out; }
+// distances along chain ch where it meets a place
+function twqAt(ch, g, ty) { const cs = txCum(ch), tol = ty === "RWY" ? 120 : 30; let s = g.L.length ? txCross(ch, g.L, tol) : [];
+  if (!s.length && g.L.length) { let m = null; // a short connector often stops short of the line it joins (OpenStreetMap ends it at the edge, or a stretch is missing): its end, or the other line's end, within 450 ft
+    for (let i = 0; i < ch.length; i++) { const tl = i === 0 || i === ch.length - 1 ? 450 : 250; g.L.forEach(o => { for (let j = 1; j < o.length; j++) { const d = txPtSeg(ch[i], o[j - 1], o[j]); if (d < tl && (!m || d < m[1])) m = [cs[i], d]; } }); }
+    g.L.forEach(o => [o[0], o[o.length - 1]].forEach(p => { const q = twqProj(ch, p); if (q && q.d < 300 && (!m || q.d < m[1])) m = [q.s, q.d]; })); if (m) s = [m[0]]; }
+  if (g.poly.length) { const P = g.poly.map(p => p.concat([p[0]])); s = s.concat(txCross(ch, P, 40)); if (!s.length) { let m = null; for (let i = 0; i < ch.length; i++) P.forEach(o => { for (let j = 1; j < o.length; j++) { const d = txPtSeg(ch[i], o[j - 1], o[j]); if (d < 300 && (!m || d < m[1])) m = [cs[i], d]; } }); if (m) s = [m[0]]; } }
+  if (!s.length) g.pts.forEach(o => { const q = twqProj(ch, o.p); if (q && q.d < o.tol) s.push(q.s); });
+  return s.sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 25); }
+// nearest point of chain ch to p: { s (distance along), d (how far off) }
+function twqProj(ch, p) { const cs = txCum(ch); let best = null; for (let i = 1; i < ch.length; i++) { const a = ch[i - 1], b = ch[i], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)), d = Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
+  if (!best || d < best.d) best = { d, s: cs[i - 1] + t * Math.sqrt(L2) }; } return best; }
+// nearest point on any of the lines L to p: { q, d }
+function twqNear(L, p) { let best = null; L.forEach(c => { for (let i = 1; i < c.length; i++) { const a = c[i - 1], b = c[i], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)), q = [a[0] + t * dx, a[1] + t * dy], d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (!best || d < best.d) best = { q, d }; } }); return best; }
+const twqPt = (ch, s) => txSub(ch, s, s)[0];
+// where along the chain the taxiway first touches a ramp, walking from s in direction sg (+1 / -1); null if it never does
+function twqRampEdge(ch, s, sg, ctx) { if (!ctx.ap.length) return null; const cs = txCum(ch), Lc = cs[cs.length - 1], inside = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / ((b[1] - a[1]) || 1e-9) + a[0]) c = !c; } return c; };
+  for (let d = 40; d <= Lc; d += 20) { const t = s + sg * d; if (t < 0 || t > Lc) break; const p = twqPt(ch, t);
+    if (ctx.ap.some(a => inside(p, a.pts) || a.pts.some((q, i) => i && txPtSeg(p, a.pts[i - 1], q) < 45))) return t; }
+  return null; }
+// half the width of a runway named in a limit: a closure stops at the runway edge, not its centreline
+const twqHw = g => g.rw && !g.pts.length ? (g.rw.w || 150) / 2 : 0;
+// one part on the map -> { segs, ends, exact, why, est }
+function twqPlace(pt, ctx) { const T = ctx.CH[pt.id], lim = pt.lim, len = c => txCum(c).slice(-1)[0];
+  if (!T || !T.length) return { segs: [], none: 1, why: `${pt.id} isn't on the map` };
+  const whole = why => ({ segs: T, exact: false, why });
+  if (!lim) return { segs: T, exact: true, ends: null, whole: 1 };
+  if (lim.k === "part") return whole("");
+  if (lim.k === "btn") { const gx = twqGeo(lim.x, ctx), gy = twqGeo(lim.y, ctx); let best = null, half = null;
+    const AT = T.map(ch => ({ ch, a: twqAt(ch, gx, lim.x.ty), b: twqAt(ch, gy, lim.y.ty) }));
+    // the two limits on two pieces of the taxiway that meet (a fork, or pieces OpenStreetMap didn't join): through the point where they meet
+    AT.forEach(I => AT.forEach(J => { if (I === J || !I.a.length || !J.b.length) return; let jn = null; [0, 1].forEach(e => { const p = e ? I.ch[I.ch.length - 1] : I.ch[0], q = twqProj(J.ch, p); if (q && q.d < 150 && (!jn || q.d < jn.d)) jn = { d: q.d, si: e ? txCum(I.ch).slice(-1)[0] : 0, sj: q.s }; });
+      if (!jn) [0, 1].forEach(e => { const p = e ? J.ch[J.ch.length - 1] : J.ch[0], q = twqProj(I.ch, p); if (q && q.d < 150 && (!jn || q.d < jn.d)) jn = { d: q.d, si: q.s, sj: e ? txCum(J.ch).slice(-1)[0] : 0 }; });
+      if (jn) I.a.forEach(s1 => J.b.forEach(s2 => { const d = Math.abs(jn.si - s1) + Math.abs(s2 - jn.sj); if (d > 30 && (!best || d < best.d)) best = { d, two: [txSub(I.ch, Math.min(s1, jn.si), Math.max(s1, jn.si)), txSub(J.ch, Math.min(s2, jn.sj), Math.max(s2, jn.sj))], s1o: s1 < jn.si, s2o: s2 > jn.sj }; })); }));
+    AT.forEach(({ ch, a, b }) => { a.forEach(s1 => b.forEach(s2 => { const d = Math.abs(s2 - s1); if (d > 30 && (!best || d < best.d)) best = { d, ch, s1, s2 }; }));
+      if (!best) { // one end placed, the other is a ramp the map doesn't name: run to where the taxiway meets a ramp
+        if (best) return; [[a, gy], [b, gx]].forEach(([S, g2]) => { if (!S.length || !g2.area || g2.poly.length) return;
+          if (g2.hint) { const q = twqProj(ch, g2.hint); if (q && q.d < 1500) S.forEach(s => { const d = Math.abs(q.s - s); if (d > 30 && (!half || d < half.d)) half = { d, ch, s1: s, s2: q.s, hint: 1 }; }); return; }
+          S.forEach(s => [-1, 1].forEach(sg => { const e = twqRampEdge(ch, s, sg, ctx); if (e != null && Math.abs(e - s) > 100 && (!half || Math.abs(e - s) < half.d)) half = { d: Math.abs(e - s), ch, s1: s, s2: e }; })); }); } });
+    const fin = (b, est) => { if (b.two) { const A2 = b.s1o ? b.two[0] : b.two[0].slice().reverse(), B2 = b.s2o ? b.two[1] : b.two[1].slice().reverse(), seg = A2.concat(B2); return { segs: [seg], ends: [seg[0], seg[seg.length - 1]], exact: true, est }; }
+      let { s1, s2 } = b; const h1 = twqHw(gx), h2 = twqHw(gy); if (h1) s1 += Math.sign(s2 - s1) * Math.min(h1, b.d * .4); if (h2) s2 += Math.sign(s1 - s2) * Math.min(h2, b.d * .4);
+      let lo = Math.min(s1, s2), hi = Math.max(s1, s2);
+      if (lim.sub) { const dv = TWQ_DV[lim.sub.dir], pa = twqPt(b.ch, lo), pb = twqPt(b.ch, hi), hiFirst = dv && (dv[0] * (pb[0] - pa[0]) + dv[1] * (pb[1] - pa[1])) > 0; if (dv && lim.sub.ft < hi - lo) { if (hiFirst) lo = hi - lim.sub.ft; else hi = lo + lim.sub.ft; } }
+      const seg = txSub(b.ch, lo, hi); return { segs: [seg], ends: [seg[0], seg[seg.length - 1]], exact: true, est }; };
+    if (best) return fin(best);
+    if (half) return fin(half, half.hint ? `the far end is drawn toward the runway end the NOTAM names` : `ends where ${pt.id} meets the ramp on the map`);
+    // the map has no pavement of that name between the two (KCLT K between E and F): a short connector printed on the FAA diagram between them is drawn straight across, through its label
+    if (gx.L.length && gy.L.length) { let bl = null; ctx.gw.forEach(([n, p]) => { if (n !== pt.id) return; const px = twqNear(gx.L, p), py = twqNear(gy.L, p); if (!px || !py || px.d > 600 || py.d > 600) return; const L = Math.hypot(px.q[0] - py.q[0], px.q[1] - py.q[1]);
+      if (L > 30 && L < 1500 && (!bl || px.d + py.d < bl.k)) bl = { k: px.d + py.d, seg: [px.q, py.q] }; });
+      if (bl) return { segs: [bl.seg], ends: bl.seg, exact: true, est: `drawn straight across from the name on the FAA diagram; the map has no ${pt.id} pavement there` }; }
+    const miss = [gx, gy].filter(g => g.why).map(g => g.why); return whole(miss.length ? miss.join(" and ") : "the map can't tell where it starts and ends"); }
+  if (lim.k === "dir" || lim.k === "off") { const g = twqGeo(lim.ref.ty === "OFF" ? lim.ref.ref : lim.ref, ctx), dv = TWQ_DV[lim.dir]; let best = null;
+    if (dv) T.forEach(ch => twqAt(ch, g, lim.ref.ty).forEach(s => { const Lc = len(ch), p = twqPt(ch, s), sc = q => dv[0] * (q[0] - p[0]) + dv[1] * (q[1] - p[1]), up = sc(ch[ch.length - 1]) > sc(ch[0]), e = up ? Lc : 0;
+      if (Math.max(sc(ch[0]), sc(ch[ch.length - 1])) < 40) return; let s1 = s + (up ? 1 : -1) * twqHw(g), s2 = lim.k === "off" ? s + (up ? 1 : -1) * lim.ft : e; s2 = Math.max(0, Math.min(Lc, s2));
+      const d = Math.abs(s2 - s1); if (d > 30 && (!best || g.pts.length === 0)) best = { ch, s1: Math.min(s1, s2), s2: Math.max(s1, s2) }; }));
+    if (best) { const seg = txSub(best.ch, best.s1, best.s2); return { segs: [seg], ends: [seg[0], seg[seg.length - 1]], exact: true }; }
+    return whole(g.why || "the map can't tell where it starts"); }
+  if (lim.k === "endft") { const dv = TWQ_DV[lim.dir]; if (!dv) return whole(""); let best = null;
+    T.forEach(ch => { const sc = q => dv[0] * q[0] + dv[1] * q[1], v0 = sc(ch[0]), v1 = sc(ch[ch.length - 1]); if (!best || Math.max(v0, v1) > best.v) best = { ch, v: Math.max(v0, v1), atEnd: v1 > v0 }; });
+    const Lc = len(best.ch), seg = best.atEnd ? txSub(best.ch, Math.max(0, Lc - lim.ft), Lc) : txSub(best.ch, 0, Math.min(Lc, lim.ft)); return { segs: [seg], ends: [seg[0], seg[seg.length - 1]], exact: true }; }
+  return whole(""); }
+// words for a part's limits ("G9 TO V", "WEST OF A7")
+const twqLimTxt = lim => { if (!lim) return ""; const r = x => x.ty === "RWY" ? "RWY " + String(x.id).replace("/", "-") : x.ty === "END" ? "RWY " + x.id + " END" : x.ty === "GATE" ? "GATE " + x.id : x.ty === "OFF" ? x.txt : x.ty === "AREA" ? x.txt : x.id;
+  return lim.k === "btn" ? `${r(lim.x)} TO ${r(lim.y)}` : lim.k === "dir" ? `${({ N: "NORTH", S: "SOUTH", E: "EAST", W: "WEST" })[lim.dir] || lim.dir} OF ${r(lim.ref)}` : lim.k === "off" ? `${lim.ft} FT ${lim.dir} OF ${r(lim.ref)}` : lim.k === "endft" ? `${lim.dir} ${lim.ft} FT` : ""; };
 // closures from free text (D-ATIS or NOTAM)
 // tag on a taxiway whose closed or limited stretch can't be placed (Steven 2026-12-22, was "LIMITS?"): RESTRICTED when the NOTAM limits (wingspan, weight, TO/EXC/FOR) rather than closes
 const txTag = (c, short) => { const r = !!(c.fx || /restricted/.test(c.why || "")); return (r ? "RESTRICTED" : "PART CLOSED") + (short ? "" : " · see NOTAM"); };
 function txParse(text, src) {
-  const t = String(text || "").toUpperCase().replace(/\s+/g, " "), out = [], ID = "[A-Z]{1,2}\\d{0,2}[A-Z]?";
-  const re = new RegExp(`\\bTWYS?\\s+(${ID}(?:\\s*(?:,|AND|&)\\s*(?:TWY\\s+)?${ID})*)\\s+((?:(?!\\bCLSD\\b|\\bCLOSED\\b)[^.]){0,90}?)\\b(?:CLSD|CLOSED)\\b([^.]{0,40})`, "g");
-  let m; while ((m = re.exec(t))) { const ids = m[1].replace(/\bTWY\s+/g, "").split(/\s*(?:,|AND|&)\s*/).filter(Boolean), q = m[2].trim(), after = m[3] || "", raw = m[0].trim();
-    if (/\b(DLY|DAILY|WEF)\b/.test(after) === false && /^\s*(TO\b|EXC\b|FOR\b)/.test(after)) { ids.forEach(id => out.push({ k: "tw", t: id, mode: "a", why: "restricted, not fully closed", raw: raw.replace(/[,;]\s*$/, ""), src })); continue; }
-    const b = /^(?:BTN|BETWEEN)\s+(?:(TWY|RWY)\s+)?([\w\/-]+)\s+(?:AND|&)\s+(?:(TWY|RWY)\s+)?([\w\/-]+)$/.exec(q);
-    ids.forEach(id => out.push(!q ? { k: "tw", t: id, mode: "w", raw, src } : b ? { k: "tw", t: id, mode: "b", x: [b[1] || "TWY", b[2]], y: [b[3] || b[1] || "TWY", b[4]], raw, src } : { k: "tw", t: id, mode: "a", why: q.toLowerCase(), raw, src })); }
+  const t = String(text || "").toUpperCase().replace(/\s+/g, " "), out = []; let m;
+  // taxiways: each sentence read by twqParse (one reader for the list, the diagram and the close-ups)
+  t.split(/\.(?:\s+|$)/).forEach(snt => { if (!/\b(?:TWYS?|TXLS?|TAXIWAYS?|TAXILANES?)\b/.test(snt) || !/\b(?:CLSD|CLOSED)\b/.test(snt)) return; const q = twqParse(snt); if (!q || !q.closed) return;
+    const raw = snt.trim().replace(/[,;]\s*$/, ""), rx = r => [r.ty === "RWY" || r.ty === "END" ? "RWY" : "TWY", r.ty === "TWY" || r.ty === "RWY" ? r.id : r.ty === "END" ? r.id + " end" : r.txt.toLowerCase()];
+    q.parts.forEach(pt => { const L = pt.lim, c = { k: "tw", t: pt.id, lim: L, raw, src };
+      if (q.lim) Object.assign(c, { mode: L && L.k === "btn" ? "b" : "a", rs: 1, why: "restricted, not fully closed" }); else if (!L) c.mode = "w"; else if (L.k === "btn") c.mode = "b"; else Object.assign(c, { mode: "a", why: L.k === "part" ? L.txt : twqLimTxt(L).toLowerCase() });
+      if (L && L.k === "btn") { c.x = rx(L.x); c.y = rx(L.y); } out.push(c); }); });
   const rr = /\b(?:RWY|RY)\s+(\d{1,2}[LRC]?\s*[\/-]\s*\d{1,2}[LRC]?)\s+(?:CLSD|CLOSED)\b(\s+(?:TO|EXC)\b)?/g;
   while ((m = rr.exec(t))) if (!m[2]) out.push({ k: "rw", t: txRwN(m[1]), raw: m[0].trim(), src });
   return out;
@@ -6909,17 +7066,14 @@ async function txData(A) {
   try { rcAtis(lid, L); } catch (e) {}
   const C = txMerge(L), v = { C, srcs, has: !!(DA && DA.L) || !!NL, osm: null, P: txProj(A) };
   try { v.osm = await loadOSM(A, lid); } catch (e) { v.osm = null; }
-  if (v.P) { const R = txRunways(A, v.P), CH = v.osm ? txChains(v.osm, v.P) : {}; v.R = R; v.CH = CH;
-    const geo = ([ty, id]) => ty === "RWY" ? (R.filter(r => r.n === txRwN(id)).map(r => r.p)) : (CH[String(id).toUpperCase()] || []);
+  if (v.P) { const R = txRunways(A, v.P); v.R = R;
+    if (C.some(c => c.lim && [c.lim.x, c.lim.y, c.lim.ref].some(r => r && r.ty === "GATE")) && !TWC_GATES[lid]) try { TWC_GATES[lid] = await window.pbGatesOSM(A, lid); } catch (e) {}
+    const X = twqCtx(A, v.osm, lid, v.P); v.CH = X.CH;
     C.forEach(c => { if (c.k === "rw") { c.on = R.some(r => r.n === c.t); const S = rcRw(lid, c.t); c.rcs = S; c.off = S.st === "x"; return; }
-      const T = CH[c.t]; if (!v.osm) { c.st = "nomap"; return; } if (!T || !T.length) { c.st = "n"; return; }
-      if (c.mode === "w") { c.st = "r"; c.segs = T; return; }
-      if (c.mode === "b") { const X = geo(c.x), Y = geo(c.y); let best = null;
-        if (X.length && Y.length) T.forEach(ch => { const tx = c.x[0] === "RWY" ? 120 : 30, ty = c.y[0] === "RWY" ? 120 : 30, a = txCross(ch, X, tx), b = txCross(ch, Y, ty);
-          a.forEach(s1 => b.forEach(s2 => { const d = Math.abs(s2 - s1); if (d > 30 && (!best || d < best.d)) best = { d, ch, s1: Math.min(s1, s2), s2: Math.max(s1, s2) }; })); });
-        if (best) { c.st = "r"; c.segs = [txSub(best.ch, best.s1, best.s2)]; c.ends = [c.segs[0][0], c.segs[0][c.segs[0].length - 1]]; return; }
-        c.st = "a"; c.segs = T; c.why = `${!X.length ? c.x[1] : !Y.length ? c.y[1] : "the crossing"} isn't on the map, so the exact stretch isn't drawn`; return; }
-      c.st = "a"; c.segs = T; }); }
+      if (!v.osm) { c.st = "nomap"; return; } const p = twqPlace({ id: c.t, lim: c.lim }, X); if (p.none) { c.st = "n"; return; }
+      c.segs = p.segs; if (p.est) c.est = p.est;
+      if (p.exact) { c.ex = 1; c.ends = p.whole ? null : p.ends; c.st = c.rs ? "a" : "r"; return; } // restricted (wingspan, weight...): its stretch, drawn and tagged RESTRICTED
+      c.st = "a"; if (p.why) c.why = `${p.why}, so the exact stretch isn't drawn`; }); }
   TXC[key] = { at: Date.now(), v }; return v;
 }
 function txSvg(A, v, small, sel) {
@@ -6952,8 +7106,8 @@ function txSvg(A, v, small, sel) {
 function txItem(c, i) {
   const cls = c.k === "rw" ? "" : c.st === "r" ? "" : c.st === "a" ? " a" : " n";
   const hd = c.k === "rw" ? c.rcs && c.rcs.st === "x" ? `Runway ${esc(c.t.replace("/", "-"))} ${esc(rcLater(c.rcs))}` : `Runway ${esc(c.t.replace("/", "-"))} closed${c.rcs && c.rcs.taxi ? " except taxi" : ""}${c.rcs && c.rcs.st === "c" && !c.rcs.full[0].atis ? ` ${esc(rcWin(c.rcs.full[0]))}` : ""}` : c.st === "n" ? `TWY ${esc(c.t)}: not on the map` : c.st === "nomap" ? `TWY ${esc(c.t)} closed${c.mode === "b" ? `, ${esc(c.x[1])} to ${esc(c.y[1])}` : c.mode === "a" ? ", part" : ""}`
-    : c.st === "a" ? `TWY ${esc(c.t)}: whole taxiway marked, exact limits not placed` : `TWY ${esc(c.t)} closed${c.mode === "b" ? `, ${esc(c.x[1])} to ${esc(c.y[1])}` : ""}`;
-  const sub = c.st === "n" ? `OpenStreetMap has no taxiway ${esc(c.t)} here.` : c.st === "a" && c.why ? esc(c.why.charAt(0).toUpperCase() + c.why.slice(1)) + "." : "";
+    : c.st === "a" && !c.ex ? `TWY ${esc(c.t)}: whole taxiway marked, exact limits not placed` : `TWY ${esc(c.t)} ${c.rs ? "restricted" : "closed"}${c.mode === "b" ? `, ${esc(c.x[1])} to ${esc(c.y[1])}` : c.lim && c.lim.k !== "part" ? ", " + esc(twqLimTxt(c.lim).toLowerCase()) : ""}`;
+  const sub = c.st === "n" ? `Not on the map here: OpenStreetMap and the FAA diagram don't show taxiway ${esc(c.t)}.` : [c.st === "a" && c.why ? c.why : "", c.est || ""].filter(Boolean).map(w => esc(w.charAt(0).toUpperCase() + w.slice(1)) + ".").join(" ");
   const cb = txMappable(c) ? `<label class="txcb" title="Show on the diagram"><input type="checkbox" data-txcb="${i}" checked aria-label="Show on the diagram"></label>` : "";
   return `<div class="txi${cls}${cb ? " cb" : ""}" data-i="${i}" role="button" tabindex="0">${cb}<span class="txs">${esc(c.src.toUpperCase())}</span><span class="txhid">NOT SHOWN ON DIAGRAM</span><b>${hd}</b>${sub ? `<div class="meta">${sub}</div>` : ""}<div class="txr">${esc(c.raw)}</div></div>`;
 }
@@ -7026,8 +7180,8 @@ const TWG = {};
 function twcBuild(n, A, osm, sty, z) { if (sty === "geo") { const ck = lidOfA(A) + "|" + n.key + "|" + n.raw.length + "|" + (osm ? osm.length : 0); if (!(ck in TWG)) TWG[ck] = twcBuild0(n, A, osm, sty, z); return TWG[ck]; } return twcBuild0(n, A, osm, sty, z); }
 function twcBuild0(n, A, osm, sty, z) { const MP = sty === "map" || sty === "plain"; /* Plain = the drawing on white, no photo (2026-12-27) */
   const q = twcParse(n.raw, 1), P = txProj(A); if (!q || !P) return null;
-  const CH = txChains(osm, P), R = txRunways(A, P), lid = lidOfA(A), W = 600, H = 400, f = v => v.toFixed(1), len = c => txCum(c).slice(-1)[0];
-  let segs = [], poly = null, ctx = null, exact = true, gatePt = null, gateMsg = "";
+  const lid = lidOfA(A), X = twqCtx(A, osm, lid, P), CH = X.CH, R = X.R, W = 600, H = 400, f = v => v.toFixed(1), len = c => txCum(c).slice(-1)[0];
+  let segs = [], poly = null, ctx = null, exact = true, gatePt = null, gateMsg = "", tq = null, lb = 0; const whyL = [], estL = [];
   const miss = t => sty === "geo" ? null : { miss: t };
   if (q.k === "ap") {
     const tok = s => String(s || "").toUpperCase().replace(/\bGA\b/g, "GENERAL AVIATION").replace(/\b(APRON|RAMP|PARKING|AREA|THE)\b/g, " ").replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean), want = tok(q.name); if (!want.length) return null;
@@ -7040,8 +7194,12 @@ function twcBuild0(n, A, osm, sty, z) { const MP = sty === "map" || sty === "pla
       if (out.length > 2) poly = out; else exact = false; }
     else if (q.side || /\b(PORTION|PART|SECTION|ADJ|BTN|BETWEEN)\b/.test(q.name)) exact = false;
   } else {
-    const geo = ([ty, id]) => ty === "RWY" ? R.filter(r => r.n === txRwN(id)).map(r => r.p) : (CH[String(id).toUpperCase()] || []);
-    const gone = []; q.ids.forEach(id => { const T = CH[id]; if (!T || !T.length) { gone.push(id); return; }
+    const gone = [];
+    // the shared reader and placer (twqParse / twqPlace): every part of the NOTAM, its limits found on the map, FAA diagram names where OpenStreetMap has none
+    if (!q.gate) { tq = q.closed || q.work ? twqParse(n.raw) : null; const rf = a => twqRef((a[0] === "RWY" ? "RWY " : "TWY ") + a[1]);
+      (tq ? tq.parts : q.ids.map(id => ({ id, lim: q.btn ? { k: "btn", x: rf(q.btn.x), y: rf(q.btn.y) } : null }))).forEach(pt => { const r = twqPlace(pt, X); if (r.none) { gone.push(pt.id); return; }
+        if (pt.lim && r.exact && !r.whole) lb = 1; if (!r.exact) { exact = false; if (r.why) whyL.push(r.why); } if (r.est) estL.push(r.est); r.segs.forEach(c => segs.push(c)); }); }
+    else q.ids.forEach(id => { const T = CH[id]; if (!T || !T.length) { gone.push(id); return; }
       if (q.gate) { const GL = (TWC_GATES[lid] || []).filter(g => twcGN(g[0]) === twcGN(q.gate.ref)).map(g => ({ g, p: P(g[1], g[2]) })), gtxt = `gate ${q.gate.ref}`;
         let best = null; GL.forEach(o => T.forEach(ch => { const cs = txCum(ch); for (let i = 1; i < ch.length; i++) { const a = ch[i - 1], b = ch[i], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((o.p[0] - a[0]) * dx + (o.p[1] - a[1]) * dy) / L2)), d = Math.hypot(a[0] + t * dx - o.p[0], a[1] + t * dy - o.p[1]);
           if (!best || d < best.d) best = { d, ch, s: cs[i - 1] + t * Math.sqrt(L2), o }; } }));
@@ -7050,14 +7208,7 @@ function twcBuild0(n, A, osm, sty, z) { const MP = sty === "map" || sty === "pla
         const DV = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0], NE: [.7, -.7], NW: [-.7, -.7], SE: [.7, .7], SW: [-.7, .7] }[({ NORTH: "N", SOUTH: "S", EAST: "E", WEST: "W", NORTHEAST: "NE", NORTHWEST: "NW", SOUTHEAST: "SE", SOUTHWEST: "SW" })[q.gate.dir] || q.gate.dir], ch = best.ch, Lc = len(ch), sc0 = e => DV[0] * (e[0] - best.o.p[0]) + DV[1] * (e[1] - best.o.p[1]), e0 = sc0(ch[0]), e1 = sc0(ch[ch.length - 1]);
         if (Math.max(e0, e1) < 40) { gateMsg = `The map can't tell which way "${q.gate.dir.toLowerCase()} of ${gtxt}" runs along ${id}, so all of ${id} is striped. Ask Ground.`; exact = false; T.forEach(c => segs.push(c)); return; }
         const sEnd = e1 > e0 ? Lc : 0; gatePt = best.o.p; segs.push(txSub(ch, Math.min(best.s, sEnd), Math.max(best.s, sEnd))); return; }
-      if (q.btn) { const X = geo(q.btn.x), Y = geo(q.btn.y); let best = null;
-        if (X.length && Y.length) T.forEach(ch => { const rx = q.btn.x[0] === "RWY", ry = q.btn.y[0] === "RWY", cs = txCum(ch), near = G => { let m = null; for (let i = 0; i < ch.length; i++) G.forEach(g => { for (let j = 1; j < g.length; j++) { const d = txPtSeg(ch[i], g[j - 1], g[j]); if (d < 250 && (!m || d < m[1])) m = [cs[i], d]; } }); return m ? [m[0]] : []; };
-          let a = txCross(ch, X, rx ? 120 : 30), b = txCross(ch, Y, ry ? 120 : 30); if (!a.length) a = near(X); if (!b.length) b = near(Y); // a short connector often stops just short of the line it joins
-          a.forEach(s1 => b.forEach(s2 => { const d = Math.abs(s2 - s1); if (d > 30 && (!best || d < best.d)) best = { d, ch, s1, s2, rx, ry }; })); });
-        if (best) { let { s1, s2 } = best; const hw = t => ((R.find(r => r.n === txRwN(t[1])) || {}).w || 150) / 2; // stop at the runway edge, not its centreline
-          if (best.rx) s1 += Math.sign(s2 - s1) * Math.min(hw(q.btn.x), best.d * .4); if (best.ry) s2 += Math.sign(s1 - s2) * Math.min(hw(q.btn.y), best.d * .4);
-          segs.push(txSub(best.ch, Math.min(s1, s2), Math.max(s1, s2))); } else { exact = false; T.forEach(c => segs.push(c)); } }
-      else { if (q.part) exact = false; T.forEach(c => segs.push(c)); } });
+    });
     if (!segs.length) return miss(`No picture: ${gone.length > 1 ? q.w.toLowerCase() + "s" : q.w.toLowerCase()} ${gone.join(", ")} ${gone.length > 1 ? "aren't" : "isn't"} in the map data for this airport.`);
   }
   // a holding-position sign NOTAM names a runway: the sign stands where the taxiway meets that runway's hold line (250 ft from its centerline), on whichever side(s) it has one; the NOTAM doesn't say which (Steven 2026-12-27)
@@ -7071,9 +7222,9 @@ function twcBuild0(n, A, osm, sty, z) { const MP = sty === "map" || sty === "pla
   if (q.dly && !later) { const d = new Date(T), hm = d.getUTCHours() * 100 + d.getUTCMinutes(), [a, b] = q.dly; if (!(a <= b ? hm >= a && hm < b : hm >= a || hm < b)) later = daily = true; }
   const sz = q.lim ? ntmSize(n) : null, st = q.info ? "info" : q.work ? "work" : later ? "later" : !exact ? "unk" : q.lim ? "limit" : "closed";
   const COL = q.lgt ? "#f5a300" : { closed: "#ff2d1f", limit: "#ffab00", work: "#ff8a00", later: "#8c9cf5", unk: "#ff2d1f", info: "#2f7bff" }[st], CC = q.lgt ? "#8a5a00" : { closed: "#c0271c", limit: "#9a5a00", work: "#a85400", later: "#2c3f9e", unk: "#c0271c", info: "#1f4fa8" }[st];
-  const nm = q.k === "ap" ? "RAMP" : "", idl = q.k === "tw" ? q.ids.join(", ") : "", rwn = s => String(s).replace("/", "-"), lim = q.btn ? ` ${q.btn.x[0] === "RWY" ? "RWY " : ""}${rwn(q.btn.x[1])} TO ${q.btn.y[0] === "RWY" ? "RWY " : ""}${rwn(q.btn.y[1])}` : "";
+  const nm = q.k === "ap" ? "RAMP" : "", idl = q.k === "tw" ? q.ids.join(", ") : "", rwn = s => String(s).replace("/", "-"), lim = tq && lb ? (tq.parts.length === 1 && tq.parts[0].lim ? " " + twqLimTxt(tq.parts[0].lim) : "") : q.btn ? ` ${q.btn.x[0] === "RWY" ? "RWY " : ""}${rwn(q.btn.x[1])} TO ${q.btn.y[0] === "RWY" ? "RWY " : ""}${rwn(q.btn.y[1])}` : "";
   const szr = q.lim ? ntmSizeRules(n.raw)[0] : null, szc = szr && /^>/.test(szr.op) && szr.k === "wt" ? `MAX ${fmt(szr.v)} LB` : szr && /^>/.test(szr.op) && szr.k === "span" ? `MAX WINGSPAN ${szr.v} FT` : sz && sz.short ? sz.short.toUpperCase().replace(/^(WEIGHT|WINGSPAN|ADG)$/, "$1 LIMIT") : "RESTRICTED";
-  let chip = q.lgt ? `${idl} ${({ cl: "CENTRE LINE LIGHTS", edge: "EDGE LIGHTS", sign: "SIGN", bar: "CLEARANCE BAR", lgt: "LIGHTS" })[q.lgt]} ${q.ls === "ns" ? "NOT STANDARD" : q.ls === "oth" ? "· NOTAM" : "OUT"}${q.btn && exact ? lim : ""}` : q.info ? `${q.w.toUpperCase()} ${idl}${q.gate && exact ? ` · ${q.gate.dir.length > 2 ? q.gate.dir : ({ N: "NORTH", S: "SOUTH", E: "EAST", W: "WEST" })[q.gate.dir] || q.gate.dir} OF GATE ${q.gate.ref}` : q.btn && exact ? ` · ${lim.trim()}` : ""} · NOTAM` : q.work ? (q.k === "ap" ? "RAMP WORK AREA" : "WORK AREA · TAXIWAY OPEN") : q.k === "ap" ? (poly !== ctx ? "RAMP PART CLOSED" : exact ? "RAMP CLOSED" : "PART OF RAMP CLOSED") : !exact ? `CLOSED SOMEWHERE ON ${idl}`
+  let chip = q.lgt ? `${idl} ${({ cl: "CENTRE LINE LIGHTS", edge: "EDGE LIGHTS", sign: "SIGN", bar: "CLEARANCE BAR", lgt: "LIGHTS" })[q.lgt]} ${q.ls === "ns" ? "NOT STANDARD" : q.ls === "oth" ? "· NOTAM" : "OUT"}${(q.btn || lb) && exact ? lim : ""}` : q.info ? `${q.w.toUpperCase()} ${idl}${q.gate && exact ? ` · ${q.gate.dir.length > 2 ? q.gate.dir : ({ N: "NORTH", S: "SOUTH", E: "EAST", W: "WEST" })[q.gate.dir] || q.gate.dir} OF GATE ${q.gate.ref}` : (q.btn || lb) && exact ? ` · ${lim.trim()}` : ""} · NOTAM` : q.work ? (q.k === "ap" ? "RAMP WORK AREA" : "WORK AREA · TAXIWAY OPEN") : q.k === "ap" ? (poly !== ctx ? "RAMP PART CLOSED" : exact ? "RAMP CLOSED" : "PART OF RAMP CLOSED") : !exact ? `CLOSED SOMEWHERE ON ${idl}`
     : q.lim ? (szc + (sz && sz.hit === true ? " · CLOSED TO YOU" : sz && sz.hit === false ? " · OPEN TO YOU" : "")) : "CLOSED" + (exact ? (q.gate ? ` ${q.gate.dir.length > 2 ? q.gate.dir : ({ N: "NORTH", S: "SOUTH", E: "EAST", W: "WEST" })[q.gate.dir] || q.gate.dir} OF GATE ${q.gate.ref}` : lim) : "");
   if (later && !q.work && !q.info) chip = daily ? `CLOSED DAILY ${q.dly[2]}-${q.dly[3]}Z · OPEN AT YOUR TIME`.replace("AT YOUR TIME", trip ? "AT YOUR TIME" : "NOW") : chip + (trip ? " · NOT AT YOUR TIME" : " · NOT IN EFFECT NOW");
   if (sty === "geo") return { segs, poly, st, q, exact, later, P, hold };
@@ -7106,20 +7257,20 @@ function twcBuild0(n, A, osm, sty, z) { const MP = sty === "map" || sty === "pla
       if (q.lgt === "sign") { const p = at(L / 2, tw * .75); o += `<rect x="${f(p[0] - 17)}" y="${f(p[1] - 10)}" width="34" height="20" rx="3" fill="#ffd400" stroke="${q.ls === "ns" ? "#c46a00" : "#111"}" stroke-width="2"${q.ls === "ns" ? ' stroke-dasharray="5 3"' : ""}/>${q.ls === "out" ? `<path d="M${f(p[0] - 14)} ${f(p[1] + 8)}L${f(p[0] + 14)} ${f(p[1] - 8)}" stroke="#c0271c" stroke-width="4" stroke-linecap="round"/>` : ""}`; }
       else if (q.lgt === "bar") { const m = L / 2; [-1, 0, 1].forEach(i => { o += dot(at(m, i * tw * .32), r * 1.7); }); }
       else if (c === segs.reduce((m, z) => len(z) > len(m) ? z : m, segs[0])) o += dot(at(L / 2), Math.max(7, r * 1.4)); /* one lamp on the stretch, not one per light */
-      if (q.btn && exact) [[0, 1], [L, L - 1]].forEach(([a, b]) => { const p = at(a, tw * .6), p2 = at(a, -tw * .6); o += `<line x1="${f(p[0])}" y1="${f(p[1])}" x2="${f(p2[0])}" y2="${f(p2[1])}" stroke="#fff" stroke-width="6" stroke-linecap="round"/><line x1="${f(p[0])}" y1="${f(p[1])}" x2="${f(p2[0])}" y2="${f(p2[1])}" stroke="${COL}" stroke-width="3" stroke-linecap="round"/>`; }); return; }
+      if ((q.btn || lb) && exact) [[0, 1], [L, L - 1]].forEach(([a, b]) => { const p = at(a, tw * .6), p2 = at(a, -tw * .6); o += `<line x1="${f(p[0])}" y1="${f(p[1])}" x2="${f(p2[0])}" y2="${f(p2[1])}" stroke="#fff" stroke-width="6" stroke-linecap="round"/><line x1="${f(p[0])}" y1="${f(p[1])}" x2="${f(p2[0])}" y2="${f(p2[1])}" stroke="${COL}" stroke-width="3" stroke-linecap="round"/>`; }); return; }
     if (!q.info && (st === "closed" || st === "later" || st === "limit")) { // closed look (Steven picked E3 + the D2 badge): two dashed red rails along the edges, pavement visible between, no-entry badge mid-way
       const cs = txCum(sp), L = cs[cs.length - 1], off = d => sp.map((p, i) => { const a = sp[Math.max(0, i - 1)], b = sp[Math.min(sp.length - 1, i + 1)], h = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2; return [p[0] + Math.cos(h) * d, p[1] + Math.sin(h) * d]; }),
         at = (s2, d = 0) => { for (let i = 1; i < sp.length; i++) if (cs[i] >= s2 || i === sp.length - 1) { const k = Math.min(1, (s2 - cs[i - 1]) / ((cs[i] - cs[i - 1]) || 1)), x = sp[i - 1][0] + k * (sp[i][0] - sp[i - 1][0]), y = sp[i - 1][1] + k * (sp[i][1] - sp[i - 1][1]), h = Math.atan2(sp[i][1] - sp[i - 1][1], sp[i][0] - sp[i - 1][0]) + Math.PI / 2; return [x + Math.cos(h) * d, y + Math.sin(h) * d]; } return sp[sp.length - 1]; }, op = st === "later" ? .55 : 1, da = st === "later" ? "10 12" : "24 14";
       o += twClo(sp, tw, COL, st === "later"); // shared closure look (twClo / twBadge), same as the At a glance diagram
       if (st !== "limit" && c === segs.reduce((m, z) => txCum(z.map(S)).slice(-1)[0] > txCum(m.map(S)).slice(-1)[0] ? z : m, segs[0])) { const p = at(L / 2); FS.push([[p[0] - 22, p[1]], [p[0] + 22, p[1]]]); o += twBadge(p[0], p[1], TWS.badge, op); } // one badge per taxiway, on its longest stretch
-      if (q.btn && exact) [[0], [L]].forEach(([a]) => { const p = at(a, tw * .62), p2 = at(a, -tw * .62); o += `<line x1="${f(p[0])}" y1="${f(p[1])}" x2="${f(p2[0])}" y2="${f(p2[1])}" stroke="#fff" stroke-width="9" stroke-linecap="round"/><line x1="${f(p[0])}" y1="${f(p[1])}" x2="${f(p2[0])}" y2="${f(p2[1])}" stroke="${COL}" stroke-width="5" stroke-linecap="round"/>`; });
+      if ((q.btn || lb) && exact) [[0], [L]].forEach(([a]) => { const p = at(a, tw * .62), p2 = at(a, -tw * .62); o += `<line x1="${f(p[0])}" y1="${f(p[1])}" x2="${f(p2[0])}" y2="${f(p2[1])}" stroke="#fff" stroke-width="9" stroke-linecap="round"/><line x1="${f(p[0])}" y1="${f(p[1])}" x2="${f(p2[0])}" y2="${f(p2[1])}" stroke="${COL}" stroke-width="5" stroke-linecap="round"/>`; });
       return; }
     const dash = st === "later" ? ' stroke-dasharray="13 8"' : "";
     o += `<polyline points="${pl(c)}" fill="none" stroke="#fff" stroke-width="${f(tw + 5)}" stroke-opacity=".9" stroke-linejoin="round"${dash}/><polyline points="${pl(c)}" fill="none" stroke="${COL}" stroke-width="${f(tw)}" stroke-opacity="${st === "later" ? ".4" : ".62"}" stroke-linejoin="round"/>`;
     const cs = txCum(sp), L = cs[cs.length - 1], at = s => { for (let i = 1; i < sp.length; i++) if (cs[i] >= s) { const k = (s - cs[i - 1]) / ((cs[i] - cs[i - 1]) || 1); return [sp[i - 1][0] + k * (sp[i][0] - sp[i - 1][0]), sp[i - 1][1] + k * (sp[i][1] - sp[i - 1][1])]; } return sp[sp.length - 1]; };
     if (st !== "limit" && st !== "info") { const nx = Math.max(1, Math.floor(L / 75)), xs2 = Math.min(tw * .32, 11); // X marks along the closed stretch
       for (let i = 0; i < nx; i++) { const [x, y] = at((i + .5) / nx * L); o += `<path d="M${f(x - xs2)} ${f(y - xs2)}L${f(x + xs2)} ${f(y + xs2)}M${f(x + xs2)} ${f(y - xs2)}L${f(x - xs2)} ${f(y + xs2)}" stroke="#fff" stroke-width="${f(Math.max(2.5, xs2 * .42))}" stroke-linecap="round"/>`; } }
-    if (q.btn && exact) [[0, 1], [L, L - 1]].forEach(([a, b]) => { const p = at(a), p2 = at(b), d = Math.hypot(p2[0] - p[0], p2[1] - p[1]) || 1, nx = -(p2[1] - p[1]) / d * tw * .85, ny = (p2[0] - p[0]) / d * tw * .85; // bars at the limits
+    if ((q.btn || lb) && exact) [[0, 1], [L, L - 1]].forEach(([a, b]) => { const p = at(a), p2 = at(b), d = Math.hypot(p2[0] - p[0], p2[1] - p[1]) || 1, nx = -(p2[1] - p[1]) / d * tw * .85, ny = (p2[0] - p[0]) / d * tw * .85; // bars at the limits
       o += `<line x1="${f(p[0] - nx)}" y1="${f(p[1] - ny)}" x2="${f(p[0] + nx)}" y2="${f(p[1] + ny)}" stroke="#fff" stroke-width="6" stroke-linecap="round"/><line x1="${f(p[0] - nx)}" y1="${f(p[1] - ny)}" x2="${f(p[0] + nx)}" y2="${f(p[1] + ny)}" stroke="${COL}" stroke-width="3" stroke-linecap="round"/>`; }); });
   // names: runways, the taxiway itself, its limits, then the neighbours
   const fs = 12, chipW = fs * .62 * chip.length + 34, used = [], fc = S([fcx, fcy]), dF = p => Math.min(...FS.map(c => { let m = 1e9; for (let i = 1; i < c.length; i++) m = Math.min(m, txPtSeg(p, c[i - 1], c[i])); return m; }));
@@ -7146,11 +7297,11 @@ function twcBuild0(n, A, osm, sty, z) { const MP = sty === "map" || sty === "pla
   const dk = sty === "sat"; o += `<text x="${W - 6}" y="${H - 6}" text-anchor="end" font-size="8.5" fill="${dk ? "#fff" : "#3b4a58"}" stroke="${dk ? "#000" : "#fff"}" stroke-width="2" paint-order="stroke" stroke-opacity=".6">${MP ? "" : "© Esri, Maxar · "}© OpenStreetMap</text>`;
   const ft = Math.round(segs.reduce((s, c) => s + len(c), 0) / 50) * 50, tn = q.k === "tw" ? `${q.w} ${q.ids.join(", ")}` : "";
   const sg1 = q.lgt === "sign", br1 = q.lgt === "bar", nn1 = sg1 ? "sign" : br1 ? "clearance bars" : "lights", pl1 = !sg1; // a sign NOTAM is about a sign, not lights (Steven 2026-12-26)
-  const cap = hold ? `${tn}: the holding position sign for runway ${hold.rwy} is ${q.ls === "ns" ? "not standard (not built to the usual standard, per the NOTAM; it does not say it is out)" : q.ls === "out" ? "out of service" : "named in this NOTAM"}. Marked where ${tn.split(" ")[0] === "Taxilane" ? "the taxilane" : "the taxiway"} meets that runway's hold line (about ${fmt(hold.off)} ft from its centerline)${hold.n > 1 ? "; it has a hold line on each side of the runway and the NOTAM doesn't say which, so every one is marked" : ""}. The taxiway itself is not affected. Not for navigation.` : q.lgt ? `${tn}: the ${nn1} marked here ${pl1 ? "are" : "is"} ${q.ls === "ns" ? `not standard (not built to the usual standard, per the NOTAM; it does not say ${pl1 ? "they are" : "it is"} out)` : q.ls === "oth" ? "named in this NOTAM" : "out of service"}, the taxiway itself is not closed. The amber stretch shows where${q.ls === "ns" ? " (dashed edges: not standard)" : ""}; it does not mark each real ${sg1 ? "sign" : br1 ? "bar" : "light"}.${q.lgt === "sign" || q.lgt === "bar" ? " The NOTAM doesn't say where on the taxiway, so the marker sits part-way along it." : ""} Not for navigation.` : q.info ? `${tn} is the ${q.w.toLowerCase()} this NOTAM names${q.gate && exact ? `, from gate ${q.gate.ref} ${q.gate.dir.length > 2 ? q.gate.dir.toLowerCase() : "on"}ward` : q.btn && exact ? `, marked between its limits` : ""}. It isn't a closure. Not for navigation.` : q.k === "ap" ? (exact ? "Closed part of the ramp, drawn from the NOTAM's words." : "The NOTAM doesn't say which part in a way the map knows, so the whole ramp is marked.") + " Not for navigation."
+  const cap = hold ? `${tn}: the holding position sign for runway ${hold.rwy} is ${q.ls === "ns" ? "not standard (not built to the usual standard, per the NOTAM; it does not say it is out)" : q.ls === "out" ? "out of service" : "named in this NOTAM"}. Marked where ${tn.split(" ")[0] === "Taxilane" ? "the taxilane" : "the taxiway"} meets that runway's hold line (about ${fmt(hold.off)} ft from its centerline)${hold.n > 1 ? "; it has a hold line on each side of the runway and the NOTAM doesn't say which, so every one is marked" : ""}. The taxiway itself is not affected. Not for navigation.` : q.lgt ? `${tn}: the ${nn1} marked here ${pl1 ? "are" : "is"} ${q.ls === "ns" ? `not standard (not built to the usual standard, per the NOTAM; it does not say ${pl1 ? "they are" : "it is"} out)` : q.ls === "oth" ? "named in this NOTAM" : "out of service"}, the taxiway itself is not closed. The amber stretch shows where${q.ls === "ns" ? " (dashed edges: not standard)" : ""}; it does not mark each real ${sg1 ? "sign" : br1 ? "bar" : "light"}.${q.lgt === "sign" || q.lgt === "bar" ? " The NOTAM doesn't say where on the taxiway, so the marker sits part-way along it." : ""} Not for navigation.` : q.info ? `${tn} is the ${q.w.toLowerCase()} this NOTAM names${q.gate && exact ? `, from gate ${q.gate.ref} ${q.gate.dir.length > 2 ? q.gate.dir.toLowerCase() : "on"}ward` : (q.btn || lb) && exact ? `, marked between its limits` : ""}. It isn't a closure. Not for navigation.` : q.k === "ap" ? (exact ? "Closed part of the ramp, drawn from the NOTAM's words." : "The NOTAM doesn't say which part in a way the map knows, so the whole ramp is marked.") + " Not for navigation."
     : q.work ? `Work area ${q.side ? "on the " + q.side.toLowerCase() + " side of" : "along"} ${tn}, about ${fmt(ft)} ft. Its exact edges aren't in the NOTAM. Not for navigation.`
     : !exact && gateMsg ? gateMsg + " Not for navigation."
     : q.gate && exact ? `${tn} closed ${q.gate.dir.length > 2 ? q.gate.dir.toLowerCase() : q.gate.dir} of gate ${q.gate.ref}: marked stretch is about ${fmt(ft)} ft, from the gate to the end of the ${q.w.toLowerCase()}. Not for navigation.`
-    : !exact ? `The map can't place this NOTAM's limits, so all of ${tn} is striped. Ask Ground. Not for navigation.` : `${tn}: marked stretch is about ${fmt(ft)} ft. Not for navigation.`;
+    : !exact ? `The map can't place this NOTAM's limits${whyL.length ? ` (${whyL.filter((w, i) => whyL.indexOf(w) === i).join("; ")})` : ""}, so all of ${tn} is striped. Ask Ground. Not for navigation.` : `${tn}: marked stretch is about ${fmt(ft)} ft${estL.length ? `; ${estL[0]}` : ""}. Not for navigation.`;
   return { svg: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Close-up: ${esc(chip.toLowerCase())}" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">${o}</svg>`, cap, st, chip, v: { cx, cy, sc, W, H } };
 }
 // closures the person hid, per airport, kept while the page is open (by NOTAM text, so a refresh keeps them)
@@ -8485,7 +8636,7 @@ function masterDraw() {
         + (rmo.length ? `<div class="sbl" style="margin-bottom:8px"><b style="color:var(--navy)">Published pattern remarks:</b><br>${rmo.map(esc).join("<br>")}</div>` : `<div class="sbl" style="margin-bottom:8px">No pattern altitude is published in the FAA remarks for this airport, so these are the AC 90-66C recommendations: 1,000 ft above the field, and 1,500 ft for turbine and large aircraft.</div>`)
         + `<div class="tw"><table><thead><tr><th>End</th><th>Traffic</th><th></th></tr></thead><tbody>${P.ends.map(e => `<tr><td><b>${esc(e.n)}</b></td><td style="font-weight:800;color:${e.rt ? "#7b4fc2" : "#245b9e"}">${e.rt ? "Right" : "Left"}</td><td class="meta">${why(e)}</td></tr>`).join("")}</tbody></table></div>`
         + `<div class="cap">With the tower open, ATC may assign otherwise. Entry (AC 90-66C): 45° to midfield downwind at pattern altitude. Side only, not to scale; check the Chart Supplement and ATIS.</div></div>`; })() : "")
-    + (txv && mState.txSel != null && txv.C[mState.txSel] ? (c => `<div class="rwn txnb"><b>TWY ${esc(c.t)} · ${c.st === "r" ? "closed" : esc(txTag(c, true).toLowerCase())}</b> <span class="meta">${esc(c.src || "")}</span><div class="meta">${c.why ? esc(c.why.charAt(0).toUpperCase() + c.why.slice(1)) + ". " : ""}${c.st === "r" ? "" : `The app couldn't place where the ${txTag(c, true) === "RESTRICTED" ? "limit applies" : "closed part starts and ends"}, so the whole taxiway is marked.`}</div><div class="ntraw" style="font:600 0.78rem/1.5 ui-monospace,Menlo,monospace;margin-top:6px;white-space:pre-wrap">${esc(c.raw || "")}</div>${c.fx ? `<div class="meta">${esc(c.fx)}</div>` : ""}<button type="button" class="tmb" data-txnx style="margin-top:6px">Close</button></div>`)(txv.C[mState.txSel]) : "")
+    + (txv && mState.txSel != null && txv.C[mState.txSel] ? (c => `<div class="rwn txnb"><b>TWY ${esc(c.t)} · ${c.st === "r" ? "closed" : esc(txTag(c, true).toLowerCase())}</b> <span class="meta">${esc(c.src || "")}</span><div class="meta">${c.why ? esc(c.why.charAt(0).toUpperCase() + c.why.slice(1)) + ". " : ""}${c.st === "r" || c.ex ? (c.est ? esc(c.est.charAt(0).toUpperCase() + c.est.slice(1)) + "." : "") : `The app couldn't place where the ${txTag(c, true) === "RESTRICTED" ? "limit applies" : "closed part starts and ends"}, so the whole taxiway is marked.`}</div><div class="ntraw" style="font:600 0.78rem/1.5 ui-monospace,Menlo,monospace;margin-top:6px;white-space:pre-wrap">${esc(c.raw || "")}</div>${c.fx ? `<div class="meta">${esc(c.fx)}</div>` : ""}<button type="button" class="tmb" data-txnx style="margin-top:6px">Close</button></div>`)(txv.C[mState.txSel]) : "")
     + rcBars(lid, rcT) + (mState.ntOnly ? (L => L ? `<details class="ntgx"><summary>Approach changes at each runway end</summary>${L}</details>` : "")(apNtmList(AN, lid)) : apNtmList(AN, lid)) + `</div>`; /* At a glance: folded, its own tables list these NOTAMs too; an end box tap opens it */
   circPlace(box);
   // Taxi setup (the old Taxi routes tile, Steven 2026-12-22): its card lives under the diagram; kept across redraws so typing and open pickers survive
