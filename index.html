@@ -3903,7 +3903,7 @@ function datisCover(DA, metAt, fT, AT, A) {
   const P = DA.L.find(x => x.type === "combined") || DA.L.find(x => x.type === "arr") || DA.L[0], dep = DA.L.find(x => x.type === "dep" && x !== P);
   const stale = P.at && (Date.now() - P.at > 75 * 6e4 || (metAt && metAt - P.at > 5 * 6e4));
   const dpR = ((dep || P).dp || "").replace(/^(RWYS?|RUNWAYS?)\s*/, "RWY ");
-  const out = P.t.split(/(?<=\.)\s+/).filter(z => /\b(CLSD|U\/S|OTS|UNUSABLE|OUT OF SERVICE|INOP)\b/.test(z)).map(z => z.replace(/^NOTAMS?\.*\s*/, "").replace(/\s+BTN\b.*?(?=\s+(CLSD|U\/S|OTS)\b)/, " part").replace(/\bCLSD\b/, "closed").replace(/\b(U\/S|OTS|UNUSABLE|OUT OF SERVICE|INOP)\b/, "out").replace(/\.$/, "").replace(/\s+BTN\b.*$/, " (part)").trim());
+  const out = P.t.replace(/\b(BTN|BETWEEN|AND)\s+(TWY|TWYS|TAXIWAYS?),\s+/g, "$1 $2 ").split(/(?<=\.)\s+/).filter(z => /\b(CLSD|U\/S|OTS|UNUSABLE|OUT OF SERVICE|INOP)\b/.test(z)).map(z => z.replace(/^NOTAMS?\.*\s*/, "").replace(/\s+BTN\b.*?(?=\s+(CLSD|U\/S|OTS)\b)/, " part").replace(/\bCLSD\b/, "closed").replace(/\b(U\/S|OTS|UNUSABLE|OUT OF SERVICE|INOP)\b/, "out").replace(/\.$/, "").replace(/\s+BTN\b.*$/, " (part)").trim());
   const rows = [P.ap ? ["Approach", P.ap] : null, dpR ? ["Departing", dpR] : null, out.length ? ["NOTAMs", out.slice(0, 2).join(" · ") + (out.length > 2 ? ` · +${out.length - 2}` : "")] : null].filter(Boolean);
   return `<div class="dak${stale ? " st" : ""}"><div class="dakh">D-ATIS ${esc(P.code || "?")}${dep && dep.code ? ` · dep ${esc(dep.code)}` : ""}${P.at ? ` · ${esc(fT(P.at))} <span>(${esc(ago(P.at))})</span>` : ""}</div>${rows.length ? `<div class="dakv">${rows.map(([l, v]) => { const R = datisRole(A), on = (l === "Departing" && R.dep) || (l === "Approach" && R.arr), tt = on ? ` title="${l === "Departing" ? "Your departure" : "Your arrival"}"` : "";
     return `<b${on ? ' class="my"' : ""}${tt}>${l}</b><span${on ? ' class="my"' : ""}${tt}>${esc(v)}</span>`; }).join("")}</div>` : `<div class="sbl">Tap to read the ATIS.</div>`}</div>${stale ? `<div class="dawarn">${metAt && P.at && metAt - P.at > 5 * 6e4 ? "Newer METAR than the ATIS; expect a new letter" : "ATIS over an hour old"}</div>` : ""}`;
@@ -3955,16 +3955,16 @@ function wxHi(raw) { let rmk = false; return String(raw || "").replace(/\b(\d) (
 const metDecL = g => [`<b>Wind</b> ${esc(dWind(g))}${g.wv ? ` (varying ${esc(g.wv.replace("V", "° to "))}°)` : ""}`, esc(dVis(g)), dWx(g) ? esc(dWx(g)) : "", esc(dSky(g)) + (ceilOf(g) != null ? ` (ceiling ${fmt(ceilOf(g))} ft)` : ""), g.t != null ? `${g.t}°C, dew ${g.td != null ? g.td + "°C" : "—"}` : "", g.alt ? `altimeter ${esc(altP(g.alt))}` : ""].filter(Boolean).join(" · ");
 // D-ATIS per format: raw = text as published; Raw + decode = text, then Approach / Departing / NOTAMs line; Plain English = those rows first, text folded
 const datisRowsOf = x => { const dpR = (x.dp || "").replace(/^(RWYS?|RUNWAYS?)\s*/, "RWY ");
-  const out = x.t.split(/(?<=\.)\s+/).filter(z => /\b(CLSD|U\/S|OTS|UNUSABLE|OUT OF SERVICE|INOP)\b/.test(z)).map(z => z.replace(/^NOTAMS?\.*\s*/, "").replace(/\bCLSD\b/, "closed").replace(/\b(U\/S|OTS|UNUSABLE|OUT OF SERVICE|INOP)\b/, "out of service").replace(/\.$/, "").trim());
+  const out = x.t.replace(/\b(BTN|BETWEEN|AND)\s+(TWY|TWYS|TAXIWAYS?),\s+/g, "$1 $2 ").split(/(?<=\.)\s+/).filter(z => /\b(CLSD|U\/S|OTS|UNUSABLE|OUT OF SERVICE|INOP)\b/.test(z)).map(z => z.replace(/^NOTAMS?\.*\s*/, "").replace(/\bCLSD\b/, "closed").replace(/\b(U\/S|OTS|UNUSABLE|OUT OF SERVICE|INOP)\b/, "out of service").replace(/\.$/, "").trim());
   return [x.ap ? ["Approach", x.ap] : null, dpR ? ["Departing", dpR] : null, out.length ? ["NOTAMs", out.map(z => ntPl(z)).join(" · ")] : null].filter(Boolean); };
 // ATIS "labeled rows" (Steven picked A, 2026-12-23): weather, runways and NOTAM/caution/other lines pulled out of the ATIS text, raw text one tap away. Shared by the METAR tile (Plain English), the diagram's opened ATIS and the Taxi map pill.
-const atisA = (x, o) => { o = o || {}; const T = String((x && x.t) || "").replace(/\b(\d) (\d) (\d) (\d)\b/g, "$1$2$3$4"), rwn = s => s.replace(/\b(?:RUNWAYS?|RWYS?|RY)\s*/g, "RWY ").replace(/\s+/g, " ").trim();
+const atisA = (x, o) => { o = o || {}; const T = String((x && x.t) || "").replace(/\b(\d) (\d) (\d) (\d)\b/g, "$1$2$3$4").replace(/\b(BTN|BETWEEN|AND)\s+(TWY|TWYS|TAXIWAYS?),\s+/g, "$1 $2 "), rwn = s => s.replace(/\b(?:RUNWAYS?|RWYS?|RY)\s*/g, "RWY ").replace(/\s+/g, " ").trim();
   const sn = T.split(/(?<=\.)\s+/).map(s => s.replace(/^[.\s]+|[.\s]+$/g, "").trim()).filter(Boolean), S = [];
   sn.forEach(s => { if (S.length && /^(AT OR (BELOW|ABOVE)|BETWEEN)\b/.test(s)) S[S.length - 1] += ", " + s; else S.push(s); });
   const R = { wx: [], ap: "", ld: "", dp: "", nt: [], cu: [], al: [], red: [] }, cs = s => s.charAt(0) + s.slice(1).toLowerCase();
   let afterN = false; const tm = s => s.replace(/\b(\d{2})(\d{2}) AND (\d{2})(\d{2}) LOCAL\b/, "$1$2\u2013$3$4 local");
   const OUT = /\b(CLSD|CLOSED|U\/S|OTS|UNUSABLE|OUT OF SERVICE|INOP)\b/, pl = s => { try { return ntPl(tm(s)); } catch (e) { return cs(tm(s)); } };
-  const CW = new Set("A AN AND AT OF ON IN TO THE FOR ALL OR BELOW ABOVE BETWEEN EAST WEST NORTH SOUTH FIELD AIRPORT AIRCRAFT ROUTE UNAVAILABLE USE VICINITY BIRDS BIRD TAXI LOCAL CLASS CRANE CRANES RAISED MILES MILE AVAILABLE CONTACT FREQUENCY SERVICE CAUTION NOT IS ARE WITH WITHIN FROM UNTIL AFTER BEFORE ONLY AND DEPARTURE ARRIVAL RUNWAY TAXIWAY CLOSED OBSTRUCTION TOWER LIGHTS LIGHT OUT SERVICE".split(" "));
+  const CW = new Set("ACTIVITY A AN AND AT OF ON IN TO THE FOR ALL OR BELOW ABOVE BETWEEN EAST WEST NORTH SOUTH FIELD AIRPORT AIRCRAFT ROUTE UNAVAILABLE USE VICINITY BIRDS BIRD TAXI LOCAL CLASS CRANE CRANES RAISED MILES MILE AVAILABLE CONTACT FREQUENCY SERVICE CAUTION NOT IS ARE WITH WITHIN FROM UNTIL AFTER BEFORE ONLY AND DEPARTURE ARRIVAL RUNWAY TAXIWAY CLOSED OBSTRUCTION TOWER LIGHTS LIGHT OUT SERVICE".split(" "));
   const fm = s => { s = tm(s).replace(/^(?:NOTAM )?\d+\/\d+,?\s*/, "").replace(/\bFEET\b/g, "ft").replace(/\bMILES?\b/g, "mi").replace(/\bSOUTH EAST\b/g, "SE").replace(/\bNORTH EAST\b/g, "NE").replace(/\bSOUTH WEST\b/g, "SW").replace(/\bNORTH WEST\b/g, "NW").replace(/\bCTC\b/g, "contact").replace(/\bGC\b/g, "Ground").replace(/\bSERV\b/g, "service").replace(/\bAVLB\b/g, "available").replace(/\bFREQ\b/g, "frequency").replace(/\bUAS\b/g, "Drones (UAS)").replace(/\bRY\b/g, "RWY");
     s = s.split(/(\s+)/).map(w => { const k = w.replace(/[^A-Z]/g, ""); return CW.has(k) ? w.toLowerCase() : w; }).join(""); return s.charAt(0).toUpperCase() + s.slice(1); };
   S.forEach(s => { let m;
@@ -3974,12 +3974,14 @@ const atisA = (x, o) => { o = o || {}; const T = String((x && x.t) || "").replac
       if ((m = /\b(M?)(\d+(?: \d\/\d)?|\d\/\d)SM\b/.exec(s))) R.wx.push(["Visibility", (m[1] ? "less than " : "") + m[2] + " SM"]);
       const wxw = s.replace(/^.*?KT\s+/, "").split(/\s+/).filter(w => /^[-+]?(VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)+$/.test(w)); if (wxw.length) R.wx.push(["Weather", esc(wxw.join(" "))]);
       const sky = [...s.matchAll(/\b(FEW|SCT|BKN|OVC|VV)(\d{3})\b/g)].map(k => ({ FEW: "few", SCT: "scattered", BKN: "broken", OVC: "overcast", VV: "vertical visibility" }[k[1]] + " " + fmt(+k[2] * 100)));
-      R.wx.push(["Sky", sky.length ? esc(sky.join(", ").replace(/^./, c => c.toUpperCase()) + " ft") : /\b(CLR|SKC)\b/.test(s) ? "Clear" : "\u2014"]);
+      R.wx.push(["Sky", sky.length ? esc(sky.map(z => z + " ft").join(", ").replace(/^./, c => c.toUpperCase())) : /\b(CLR|SKC)\b/.test(s) ? "Clear" : "\u2014"]);
       if ((m = /\b(M?\d{2})\/(M?\d{2})\b/.exec(s))) { const c = z => z[0] === "M" ? -z.slice(1) : +z; R.wx.push(["Temp / dew", `${c(m[1])}\u00b0 / ${c(m[2])}\u00b0 C`.replace(/-/g, "\u2212")]); }
       if ((m = /\bA(\d{2})(\d{2})\b/.exec(s))) R.wx.push(["Altimeter", `${m[1]}.${m[2]}`]); return; }
     if (/^ADVS?\b|^ADVISE\b|^YOU HAVE INFO/.test(s)) return;
+    if (/^NOTICES TO AIRMEN$/.test(s)) { afterN = true; return; }
     if (/^(NOTAMS?)\b/.test(s) && s.replace(/^NOTAMS?\.*\s*/, "") === "") { afterN = true; return; }
-    if (/\b(?:APCH|APCHS|APPROACH|APPROACHES)\b/.test(s) && /\bIN USE\b|\bLND\b|\bLDG\b|LANDING/.test(s)) { const a = /^(.*?)\s+(?:APCHS?|APPROACH(?:ES)?)\b/.exec(s), l = /\b(?:LND|LDG|LNDG|LANDING)\s+(.+)$/.exec(s); if (a) R.ap = rwn(a[1]).replace(/^SIMULTANEOUS\s+/, ""); if (l) R.ld = rwn(l[1]); return; }
+    if (/\b(?:APCH|APCHS|APPROACH|APPROACHES)\b/.test(s) && /\bIN USE\b|\bLND\b|\bLDG\b|LANDING/.test(s)) { const a = /^(.*)\s+(?:APCHS?|APPROACH(?:ES)?)\b/.exec(s), l = /\b(?:LND|LDG|LNDG|LANDING)\s+(.+)$/.exec(s); if (a) R.ap = rwn(a[1].replace(/^(?:SIMULTANEOUS\s+)?(?:APCHS?|APPROACH(?:ES)?)\s+IN USE,?\s*/, "").replace(/^SIMULTANEOUS\s+/, "")); if (l) R.ld = rwn(l[1]); return; }
+    if ((m = /^ARRIVING AND (?:DEPG|DEPARTING|DEPS)\s+(.+)$/.exec(s))) { R.ld = rwn(m[1]); R.dp = R.ld; return; }
     if ((m = /^(?:DEPART|DEPG|DEPARTING|DEPS|DEP)\s+(.+)$/.exec(s))) { R.dp = rwn(m[1]); return; }
     let n = s.replace(/^NOTAMS?\.*\s*/, ""); if (n !== s) afterN = true;
     if (/\bCAUTION\b|\bBIRDS?\b|\bWILDLIFE\b|\bWINDSHEAR\b|\bBRAKING\b/.test(n)) { R.cu.push(fm(n.replace(/^USE CAUTION (FOR|OF)\s+/, ""))); return; }
@@ -3995,7 +3997,7 @@ window.atisA = atisA;
 function datisFmt(DA, fT, FM) { if (FM === "raw" || !DA || DA.err) return datisFull(DA, fT);
   const full = datisFull(DA, fT), parts = full.split(/(?=<div class="wxsec">D-ATIS)/), cap = (full.match(/<div class="cap">[\s\S]*$/) || [""])[0];
   return DA.L.map((x, i) => { const R = datisRowsOf(x), sec = (parts[i + (parts[0].startsWith('<div class="wxsec">D-ATIS') ? 0 : 1)] || "").replace(/<div class="cap">[\s\S]*$/, ""), hd = (sec.match(/^<div class="wxsec">[\s\S]*?<\/div>/) || [""])[0], tx = sec.slice(hd.length);
-    if (FM === "dec") return sec + (R.length ? `<div class="mdl">${R.map(([l, v]) => `<b>${l}</b> ${esc(v)}`).join(" · ")}</div>` : "");
+    if (FM === "dec") return sec + atisA(x, { noRaw: 1 });
     return hd + atisA(x, { noRaw: 1 }) + `<details class="fmd"><summary>Raw ATIS text</summary>${tx}</details>`; }).join("") + cap; }
 async function loadMet(A, sum) {
   if (A.world && !(typeof HELPER_URL === "string" && HELPER_URL)) return worldOnly("met", sum, A);
