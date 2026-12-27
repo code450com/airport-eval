@@ -1202,7 +1202,7 @@ button.hspfaa{width:100%;font:inherit;text-align:left;cursor:pointer}
 .fdgx.on .fdgin{opacity:1}
 .fdgbar:empty{display:none}.fdgbar{margin:0 0 6px}
 .fdgv{position:relative;overflow:hidden;aspect-ratio:396/612;max-width:520px;margin:0 auto;border:1px solid #d6dbe1;border-radius:10px;background:#fff;touch-action:pan-y;user-select:none;-webkit-user-select:none}
-.fdgv canvas{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;will-change:transform} .fdgv canvas.fdgsh{pointer-events:none}
+.fdgv canvas{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;will-change:transform} .fdgv canvas.fdgsh{pointer-events:none;will-change:auto}
 .fgw{position:relative;max-width:520px;margin:0 auto}.fgw .fdgv{max-width:none}
 .fgo{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;pointer-events:none;will-change:transform}
 .fgdot{position:absolute;width:0;height:0;transition:left .9s linear,top .9s linear}.fgdot>svg{position:absolute;left:-60px;top:-60px;transform:scale(var(--gzi,1))}
@@ -9074,7 +9074,7 @@ async function fdgLoad(x) {
     // sharp enough for 4x zoom on a phone
     const cw = V.clientWidth || 360, dpr = Math.min(window.devicePixelRatio || 1, 3);
     const big = Math.min(screen.width, screen.height) >= 700; /* iPad/desktop: ~14 M pixels (under the 16.7 M canvas limit) so the 6x zoom stays crisp (Steven 2026-12-25); phones 8 M */
-    let sc = cw * dpr * 3.5 / v1.width; sc = Math.min(sc, Math.sqrt((big ? 14e6 : 8e6) / (v1.width * v1.height)));
+    let sc = cw * dpr * 2 / v1.width; sc = Math.min(sc, Math.sqrt((big ? 6e6 : 4e6) / (v1.width * v1.height))); /* 2026-12-27: smaller base picture (zoomed views are redrawn sharp by fdgSharp); the old 14 M pixel canvas used up iPad Safari's canvas memory, so the sharp redraw got no canvas */
     const vp = pg.getViewport({ scale: sc }), cv = document.createElement("canvas"); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
     await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
     // "HS 1" or "HS" + "1" labels -> spot centers in 0..1 page units
@@ -9094,19 +9094,21 @@ function fdgSet(x, s, tx, ty, anim) { const V = x.querySelector(".fdgv"), c = V 
   x._z = { s, tx, ty }; c.style.transition = anim ? "transform .35s cubic-bezier(.2,.7,.2,1)" : "none"; c.style.transform = `translate(${tx}px,${ty}px) scale(${s})`;
   const o = V.querySelector(".fgo"); if (o) { o.style.transition = c.style.transition; o.style.transform = c.style.transform; } V._s = s; V.style.setProperty("--gzi", (1 / s).toFixed(4));
   V.style.touchAction = s > 1.01 ? "none" : "pan-y"; if (x._zh) x._zh(s);
-  const pc = V.querySelector(".fdgsh"); if (pc) { if (s <= 1.3) pc.remove(); else { pc.style.transition = c.style.transition; pc.style.transform = `translate(${tx}px,${ty}px) scale(${s}) translate(${pc._u0}px,${pc._v0}px)`; } }
+  const pc = V.querySelector(".fdgsh"); if (pc) { if (s <= 1.3) { pc.remove(); pc.width = pc.height = 0; } else { pc.style.transition = c.style.transition; pc.style.transform = `translate(${tx + pc._u0 * s - pc._x0}px,${ty + pc._v0 * s - pc._y0}px) scale(${s / pc._s0})`; } }
   clearTimeout(x._shT); if (x._pg && s > 1.3) x._shT = setTimeout(() => fdgSharp(x), anim ? 420 : 260); }
 /* sharp FAA chart at any zoom (Steven 2026-12-27 "I thought these got higher resolution"): the base picture is one canvas of ~14 M pixels, which goes soft past ~3x,
    so once zooming stops the part on screen is drawn again from the PDF at full screen sharpness and laid exactly over it (swapped in only when ready: no flash) */
 async function fdgSharp(x) { const V = x.querySelector(".fdgv"), c = V && V.querySelector("canvas.fdgc"), pg = x._pg, v1 = x._v1, z = x._z; if (!c || !pg || !v1 || !z || z.s <= 1.3 || !V.isConnected) return;
   const w = V.clientWidth, h = V.clientHeight; if (!w || !h) return; const dpr = Math.min(window.devicePixelRatio || 1, 3), tok = x._shK = (x._shK || 0) + 1;
   const m = .15, u0 = Math.max(0, -z.tx / z.s - w / z.s * m), v0 = Math.max(0, -z.ty / z.s - h / z.s * m), u1 = Math.min(w, (w - z.tx) / z.s + w / z.s * m), v1b = Math.min(h, (h - z.ty) / z.s + h / z.s * m); // view plus a little margin, so a small drag stays sharp
-  const S = w * z.s * dpr / v1.width, Sy = h * z.s * dpr / v1.height, pw = Math.ceil((u1 - u0) * z.s * dpr), ph = Math.ceil((v1b - v0) * z.s * dpr); if (pw * ph > 12e6 || pw < 2 || ph < 2) return;
-  const cv = document.createElement("canvas"); cv.width = pw; cv.height = ph; cv.className = "fdgsh";
-  try { const vp = pg.getViewport({ scale: S, offsetX: -u0 * z.s * dpr, offsetY: -v0 * z.s * dpr }); if (Math.abs(S - Sy) / S > .02) return; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, pw, ph); await pg.render({ canvasContext: g, viewport: vp }).promise; } catch (e) { return; }
+  /* one PDF scale (sharp across the width); the box can be a little taller or shorter than the page, so the height in pixels follows the same scale and CSS stretches it like the base picture */
+  const S = Math.max(w * z.s, h * z.s * v1.width / v1.height) * dpr / v1.width, pw = Math.ceil((u1 - u0) / w * v1.width * S), ph = Math.ceil((v1b - v0) / h * v1.height * S); if (pw * ph > 12e6 || pw < 2 || ph < 2) return;
+  let cv = document.createElement("canvas"); cv.width = pw; cv.height = ph; cv.className = "fdgsh"; if (!cv.getContext("2d")) { cv.width = cv.height = 0; return; }
+  try { const vp = pg.getViewport({ scale: S, offsetX: -u0 / w * v1.width * S, offsetY: -v0 / h * v1.height * S }); const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, pw, ph); await pg.render({ canvasContext: g, viewport: vp }).promise; } catch (e) { return; }
   if (tok !== x._shK || !V.isConnected || !x._z || x._z.s <= 1.3) return;
-  cv._u0 = u0; cv._v0 = v0; cv.style.cssText = `width:${(u1 - u0).toFixed(2)}px;height:${(v1b - v0).toFixed(2)}px`; const z2 = x._z; cv.style.transform = `translate(${z2.tx}px,${z2.ty}px) scale(${z2.s}) translate(${u0}px,${v0}px)`;
-  const old = V.querySelector(".fdgsh"); c.after(cv); if (old) old.remove(); }
+  /* laid out at its on-screen size with no CSS scale: Safari draws a CSS-scaled canvas from a 1x copy, which made the zoomed chart blurry on iPad (Steven 2026-12-27) */
+  const z2 = x._z; cv._u0 = u0; cv._v0 = v0; cv._s0 = z2.s; cv._x0 = z2.tx + u0 * z2.s; cv._y0 = z2.ty + v0 * z2.s; cv.style.cssText = `left:${cv._x0.toFixed(2)}px;top:${cv._y0.toFixed(2)}px;width:${((u1 - u0) * z2.s).toFixed(2)}px;height:${((v1b - v0) * z2.s).toFixed(2)}px;transform:none`;
+  const old = V.querySelector(".fdgsh"); c.after(cv); if (old) { old.remove(); old.width = old.height = 0; /* Safari frees canvas memory only when the size is zeroed */ } }
 function fdgZoom(x, n) { const V = x.querySelector(".fdgv"), p = n && x._hs && x._hs[n]; if (!V) return;
   x.querySelectorAll("[data-fz]").forEach(b => b.setAttribute("aria-pressed", String((+b.dataset.fz || null) === (p ? n : null))));
   if (!p) return fdgSet(x, 1, 0, 0, true); const w = V.clientWidth, h = V.clientHeight, s = 3.2; fdgSet(x, s, w / 2 - p[0] * w * s, h / 2 - p[1] * h * s, true); }
@@ -17091,7 +17093,7 @@ async function pbMapDraw0(mx, A, lid, d, kind) { if (!d.plain) try { localStorag
   // the FAA chart (a multi-megapixel canvas) is rendered once per airport and reused: re-rendering it on every option change exhausted iPad Safari's canvas memory and crashed the page
   const PC = (window._pbFaa = window._pbFaa || {}); let x = PC[lid] && PC[lid].dataset.tpp === D.tpp ? PC[lid] : null;
   if (x) { mx.innerHTML = sw; wire(); mx.appendChild(x); x.querySelectorAll(".pbfsv,.pbfk").forEach(n => n.remove()); }
-  else { mx.innerHTML = sw + `<div class="fdgx on" data-f="${esc(A.ad)}" data-lid="${esc(lid)}" data-tpp="${esc(D.tpp)}"><div><div class="fdgin"></div></div></div>`; wire(); x = mx.querySelector(".fdgx"); await fdgLoad(x); if (mx._t !== tok) { return; } if (x.querySelector(".fdgv canvas")) { Object.keys(PC).forEach(k => { if (k !== lid) delete PC[k]; }); PC[lid] = x; } }
+  else { mx.innerHTML = sw + `<div class="fdgx on" data-f="${esc(A.ad)}" data-lid="${esc(lid)}" data-tpp="${esc(D.tpp)}"><div><div class="fdgin"></div></div></div>`; wire(); x = mx.querySelector(".fdgx"); await fdgLoad(x); if (mx._t !== tok) { return; } if (x.querySelector(".fdgv canvas")) { Object.keys(PC).forEach(k => { if (k !== lid) { const o = PC[k]; if (o && !o.isConnected) { o.querySelectorAll("canvas").forEach(c => { c.width = c.height = 0; }); try { o._doc && o._doc.destroy(); } catch (e) {} o._pg = null; } delete PC[k]; } }); PC[lid] = x; } }
   const V = x.querySelector(".fdgv"); if (!V || !V.querySelector("canvas")) return;
   { let r0 = 0; try { r0 = +localStorage.getItem("faaRot:" + lid) || 0; } catch (e) {} fdgRot(x, r0); }
   const T = fit.t, w = V.clientWidth || 360, h = V.clientHeight || 560, U = ll => [T[4] + T[2] * (ll[1] - T[1]) + T[3] * (ll[0] - T[0]), T[7] + T[5] * (ll[1] - T[1]) + T[6] * (ll[0] - T[0])];
