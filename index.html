@@ -9129,17 +9129,18 @@ function fdgZoom(x, n) { const V = x.querySelector(".fdgv"), p = n && x._hs && x
   x.querySelectorAll("[data-fz]").forEach(b => b.setAttribute("aria-pressed", String((+b.dataset.fz || null) === (p ? n : null))));
   if (!p) return fdgSet(x, 1, 0, 0, true); const w = V.clientWidth, h = V.clientHeight, s = 3.2; fdgSet(x, s, w / 2 - p[0] * w * s, h / 2 - p[1] * h * s, true); }
 function fdgView(x) { const V = x.querySelector(".fdgv"); x._z = { s: 1, tx: 0, ty: 0 }; fdgSet(x, 1, 0, 0);
-  const P = new Map(); let g = null, lastTap = 0;
+  const P = new Map(); let g = null, lastTap = 0, multi = false;
   const rel = e => { const r = V.getBoundingClientRect(), a = (x._rot || 0) * Math.PI / 180; if (!a) return [e.clientX - r.left, e.clientY - r.top]; const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), c = Math.cos(a), sn = Math.sin(a); return [c * dx + sn * dy + V.offsetWidth / 2, -sn * dx + c * dy + V.offsetHeight / 2]; }; // rotated chart: pointer back into the chart's own frame
   const start = () => { const z = x._z, pts = [...P.values()];
     if (pts.length === 1) g = { k: 1, p: pts[0], z: { ...z } };
     else if (pts.length >= 2) { const [a, b] = pts; g = { k: 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z: { ...z } }; } };
-  V.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button) return; P.set(e.pointerId, rel(e)); if (P.size === 2 || x._z.s > 1.01) { try { V.setPointerCapture(e.pointerId); } catch (er) {} } start(); });
+  V.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button) return; P.set(e.pointerId, rel(e)); if (P.size >= 2) multi = true; if (P.size === 2 || x._z.s > 1.01) { try { V.setPointerCapture(e.pointerId); } catch (er) {} } start(); });
   V.addEventListener("pointermove", e => { if (!P.has(e.pointerId)) return; P.set(e.pointerId, rel(e)); if (!g) return; const pts = [...P.values()];
     if (g.k === 2 && pts.length >= 2) { const [a, b] = pts, d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], s = Math.max(1, Math.min(6, g.z.s * d / g.d)), f = s / g.z.s;
       fdgSet(x, s, m[0] - (g.m[0] - g.z.tx) * f, m[1] - (g.m[1] - g.z.ty) * f); e.preventDefault(); }
     else if (g.k === 1 && g.z.s > 1.01) { fdgSet(x, g.z.s, g.z.tx + pts[0][0] - g.p[0], g.z.ty + pts[0][1] - g.p[1]); e.preventDefault(); } });
   const end = e => { if (!P.has(e.pointerId)) return; const p = P.get(e.pointerId), moved = g && g.k === 1 && Math.hypot(p[0] - g.p[0], p[1] - g.p[1]) > 8; P.delete(e.pointerId);
+    if (multi) { if (!P.size) { multi = false; g = null; lastTap = 0; } else start(); return; } /* end of a pinch: the last finger lifting is not a tap (it zoomed straight back in: Steven 2026-12-27) */
     if (e.type === "pointerup" && !moved && P.size === 0 && g && g.k === 1 && x._tapz) { const z = x._z, s2 = Math.min(6, z.s * 3), f = s2 / z.s; if (f > 1.01) fdgSet(x, s2, p[0] - (p[0] - z.tx) * f, p[1] - (p[1] - z.ty) * f, true); }
     else if (e.type === "pointerup" && !moved && P.size === 0 && g && g.k === 1) { const t = Date.now(); if (t - lastTap < 320) { lastTap = 0; const z = x._z;
       if (z.s > 1.01) fdgZoom(x, null); else { const s = 3; fdgSet(x, s, p[0] - p[0] * s, p[1] - p[1] * s, true); x.querySelectorAll("[data-fz]").forEach(b => b.setAttribute("aria-pressed", "false")); } } else lastTap = t; }
