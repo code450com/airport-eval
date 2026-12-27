@@ -2143,6 +2143,16 @@ function rwLook(a, b, k, wft, ids, o = {}) { const f = v => v.toFixed(1), tw = w
 /* intersecting runways painted like real pavement (Steven 2026-12-26, KENW): one continuous pavement (all dark outlines first, so no edge line cuts across), and per FAA AC 150/5340-1M 2.2 the
    higher-precedence runway's markings run through the intersection while the other's stop (Cat III > II > I precision > non-precision > visual; tie: lowest minimums or most used, here the longer runway).
    Precedence from checks.js: ILS or precision markings (PIR) = 3, non-precision (NPI) = 2, else 1. L: [{a, b, k, wft, ids, o}] */
+/* grass / dirt / gravel runways (Steven 2026-12-27, KBZN 11G/29G "can grass runways be shown closed"): data.js A.gr = [id, len, width, surface, [[end, lat, lon, elev] x2]] (drawn only, never used for checks).
+   Same look on every diagram: soft green strip with a darker edge, no paint; closed = red dashed centerline + red X at each end, like a closed paved runway */
+function grRws(A) { return ((A && A.gr) || []).map(r => { const e = (r[4] || []).filter(x => x && x[1] != null && x[2] != null); return e.length === 2 ? { id: String(r[0]), len: +r[1] || 0, w: +r[2] || 60, surf: r[3] || "TURF", e } : null; }).filter(Boolean); }
+function grClosedN(N, id) { const [a, b] = String(id).toUpperCase().split("/"), q = v => String(v || "").replace(/^0+(?=\d)/, "0?"), rx = new RegExp(`\\bRWY\\s+${q(a)}(?:\\/${q(b)})?\\s+(?:CLSD|CLOSED)\\b(?!\\s+(?:EXC|EXCEPT|TO)\\b)`); return (N || []).filter(n => rx.test(String(n.raw || "").toUpperCase().replace(/\s+/g, " "))); }
+function grLook(a, b, kpx, wft, cl) { const f = v => v.toFixed(1), sw = Math.max(4, wft * kpx), ln = (c, w, x) => `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${c}" stroke-width="${f(w)}" stroke-linecap="butt"${x || ""}/>`;
+  let g = ln("#6f9655", sw + 2, ' opacity=".85"') + ln("#a8c88a", sw);
+  if (cl) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, r = Math.max(3, sw * .45); g += ln("#d6322a", Math.max(1.6, sw * .22), ` stroke-dasharray="${f(Math.max(6, sw * 1.6))} ${f(Math.max(4, sw))}" opacity=".75"`);
+    [.1, .9].forEach(t => { const cx = a[0] + (b[0] - a[0]) * t, cy = a[1] + (b[1] - a[1]) * t, p = [ux * r + uy * r, uy * r - ux * r], q = [ux * r - uy * r, uy * r + ux * r]; g += `<path d="M${f(cx - p[0])},${f(cy - p[1])}L${f(cx + p[0])},${f(cy + p[1])}M${f(cx - q[0])},${f(cy - q[1])}L${f(cx + q[0])},${f(cy + q[1])}" stroke="#d6322a" stroke-width="${f(Math.max(1.6, sw * .2))}" stroke-linecap="round" opacity=".85"/>`; }); }
+  return g; }
+function grName(p, d, t) { const f = v => v.toFixed(1); return `<text x="${f(p[0] + d[0])}" y="${f(p[1] + d[1] + 3)}" font-size="9" font-weight="800" fill="#4e7a36" text-anchor="middle" stroke="#fff" stroke-width="2" paint-order="stroke">${esc(t)}</text>`; }
 function rwRank(lid, ids, len) { let r = 1; try { const GX = (typeof G5X !== "undefined" && G5X) || window.G5X, X = (GX && GX.apts && GX.apts[lid] && GX.apts[lid].x) || {}; (ids || []).forEach(id => { const x = X[String(id || "")] || []; const v = /ILS|GLS/.test(String(x[0] || "")) || x[15] === "PIR" ? 3 : x[15] === "NPI" || /RNAV|GPS|LOC|VOR|NDB/.test(String(x[0] || "")) ? 2 : 1; if (v > r) r = v; }); } catch (e) {} return r * 1e6 + (+len || 0); }
 function rwLookAll(L, lid) { const f = v => v.toFixed(1); if (!L.length) return ""; const R = L.map(r => ({ ...r, rk: r.rk != null ? r.rk : rwRank(lid, r.ids, Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) / (r.k || 1)) }));
   const out = R.map(r => { const tw = r.wft * r.k, sw = tw >= 14 ? tw : Math.max((r.o && r.o.min) || 7, Math.min(16, tw * 1.4)), op = r.o && r.o.op != null && r.o.op < 1 ? r.o.op : 1; return `<line x1="${f(r.a[0])}" y1="${f(r.a[1])}" x2="${f(r.b[0])}" y2="${f(r.b[1])}" stroke="#1d2733" stroke-width="${f(sw + 3)}" stroke-linecap="butt" opacity="${(.9 * op).toFixed(2)}"/>`; }).join("");
@@ -2208,8 +2218,8 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
   const F = 364567, cx = Math.cos(lat0 * Math.PI / 180);
   const P = e => [(e[2] - lon0) * cx * F, -(e[1] - lat0) * F];
   const G = g => [(g.lon - lon0) * cx * F, -(g.lat - lat0) * F];
-  rw.forEach(x => { x.p = x.e.map(P); });
-  let xs = rw.flatMap(x => x.p.map(q => q[0])), ys = rw.flatMap(x => x.p.map(q => q[1]));
+  rw.forEach(x => { x.p = x.e.map(P); }); const GR = grRws(A); GR.forEach(x => { x.p = x.e.map(P); });
+  let xs = rw.concat(GR).flatMap(x => x.p.map(q => q[0])), ys = rw.concat(GR).flatMap(x => x.p.map(q => q[1]));
   // ground layer: keep features near the runways, then grow the frame to fit them
   let ground = [];
   if (osm && osm.length) {
@@ -2297,6 +2307,8 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
   });
   /* intersecting runways like real pavement, same as rwLookAll everywhere else (Steven 2026-12-26, KLGB): every dark outline first so no edge cuts across a crossing,
      then runways from lowest to highest precedence (rwRank, FAA AC 150/5340-1M 2.2) so the higher one's markings run through and the other's stop */
+  /* grass runways (shared grLook), closed from the runway closure NOTAMs (rcRw) */ { const LD = lidOfA(A); let t0 = Date.now(); try { t0 = apnWhen(LD).t; } catch (e) {} GR.forEach(x => { const [a, b] = x.p.map(T), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / L * 12, (b[1] - a[1]) / L * 12]; let St = null; try { St = rcRw(LD, x.id, t0); } catch (e) {}
+    g += `<g${BL ? ' opacity=".6"' : ""}>${grLook(a, b, k, x.w, St && St.st === "c")}${grName(a, [-d[0], -d[1]], x.e[0][0])}${grName(b, d, x.e[1][0])}</g>`; }); }
   if (!SAT) { if (BL) g += `<g opacity=".6">`; rw.forEach(x => { const [a, b] = x.p.map(T); g += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#1d2733" stroke-width="${rwSw(x) + 3}" stroke-linecap="butt" opacity=".9"/>`; }); if (BL) g += `</g>`; }
   { const LD = lidOfA(A); rw.forEach(x => { x.rk = rwRank(LD, [x.e[0][0], x.e[1][0]], +x.r[1] || 0); }); }
   const RWX = rw.map(x => { const [a, b] = x.p.map(T); return { a, b, hw: rwSw(x) / 2 + 1 }; });
@@ -5444,7 +5456,7 @@ function ntdgInfo(sv) { if (sv.querySelector(".ntdi")) return; const by = new Ma
 function ntmDiagram(N, A, o = {}) {
   const E = (A.r || []).map(r => ({ id: String(r[0]), p: (r[14] || []).filter(e => e[1] != null && e[2] != null) })).filter(r => r.p.length === 2);
   if (!E.length) return `<p class="meta">No runway positions for a diagram here.</p>`;
-  const P = E.flatMap(r => r.p.map(e => [e[1], e[2]])), la0 = P.reduce((s, x) => s + x[0], 0) / P.length, k = Math.cos(la0 * Math.PI / 180);
+  const GRW = grRws(A), P = E.flatMap(r => r.p.map(e => [e[1], e[2]])).concat(GRW.flatMap(r => r.e.map(e => [e[1], e[2]]))), la0 = P.reduce((s, x) => s + x[0], 0) / P.length, k = Math.cos(la0 * Math.PI / 180);
   const cr = N.map(n => { const m = n.raw.match(/(\d{2})(\d{2})(\d{2}(?:\.\d+)?)([NS])\s?(\d{3})(\d{2})(\d{2}(?:\.\d+)?)([EW])/); if (!m) return null;
     const la = (+m[1] + m[2] / 60 + m[3] / 3600) * (m[4] === "S" ? -1 : 1), lo = (+m[5] + m[6] / 60 + m[7] / 3600) * (m[8] === "W" ? -1 : 1); if (o.gl) { if (n.c !== "cr") return null; const g = crGeo(n.raw, A); if (!g || !(g.on || g.d <= 1.5)) return null; return { n, la, lo, on: g.on }; } return Math.abs(la - la0) < 0.08 ? { n, la, lo } : null; }).filter(Boolean);
   ntdgLast[lidOfA(A)] = { N, A, o }; /* FBO positions seen before (ntdgFbo) widen the frame so FBOs off the runway area still show */ let fbLL = []; try { if (localStorage.getItem("ntFbo") !== "0") fbLL = (JSON.parse(localStorage.getItem("ntFboLL:" + lidOfA(A)) || "[]") || []).filter(q => Math.abs(q[0] - la0) < 0.06); } catch (e) {}
@@ -5577,7 +5589,10 @@ function ntmDiagram(N, A, o = {}) {
         if (!pt && RL) { const L = Math.hypot(RL.b[0] - RL.a[0], RL.b[1] - RL.a[1]) || 1, t = .3 + .4 * (ks.length > 1 ? i / (ks.length - 1) : .5), sd = i % 2 ? 1 : -1; pt = [RL.a[0] + (RL.b[0] - RL.a[0]) * t - (RL.b[1] - RL.a[1]) / L * 34 * sd, RL.a[1] + (RL.b[1] - RL.a[1]) * t + (RL.b[0] - RL.a[0]) / L * 34 * sd]; }
         if (!pt) return; let co = `${key} · ${A2.c.join(", ")}`; if (co.length > 42) co = co.slice(0, 41).replace(/[ ,]+\S*$/, "") + "…";
         twLab += twCallG(pt, co, A2.ice ? "out" : "ns", 2.6, `data-gs="tw" data-dk="${esc(A2.k.join(" "))}"`, "", 2); }); } } catch (er) {}
-  if (rwAll.length) { const mt = Math.min(...rwAll.map(r => r.wft * r.k)); svg = svg.replace("\u0001RWALL\u0001", `<g class="rwW">${rwLookAll(rwAll, lidOfA(A))}</g><g class="rwT" data-tw="${mt.toFixed(3)}" style="display:none">${rwTrueAll(rwAll, lidOfA(A))}</g>`); } // shared runway paint; true size with full paint once zoomed in, like the opened NOTAM map
+  let grS = ""; GRW.forEach(r => { const a = [X(r.e[0][2]), Y(r.e[0][1])], b = [X(r.e[1][2]), Y(r.e[1][1])], cn = grClosedN(N, r.id), ks = cn.map(n => n.key), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / L * 11, (b[1] - a[1]) / L * 11];
+    grS += `<g${ks.length ? ` data-dk="${esc(ks.join(" "))}" data-gs="rw" style="cursor:pointer"` : ""}>${grLook(a, b, sc / 364567, r.w, ks.length)}</g>` + grName(a, [-d[0], -d[1]], r.e[0][0]) + grName(b, d, r.e[1][0]);
+    if (ks.length) twLab += twCallG([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], `RWY ${r.id.replace("/", "-")} · CLOSED`, "stop", 3, `data-gs="rw" data-dk="${esc(ks.join(" "))}"`, "", 2); }); /* grass runways under the paved ones */
+  if (rwAll.length) { const mt = Math.min(...rwAll.map(r => r.wft * r.k)); svg = svg.replace("\u0001RWALL\u0001", grS + `<g class="rwW">${rwLookAll(rwAll, lidOfA(A))}</g><g class="rwT" data-tw="${mt.toFixed(3)}" style="display:none">${rwTrueAll(rwAll, lidOfA(A))}</g>`); } // shared runway paint; true size with full paint once zoomed in, like the opened NOTAM map
   return `<div class="ntdg${o.gl ? " glmap" : ""}"><div class="ntdgw" data-noswipe><svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" data-pj="${[k, x0, y0, sc].join(",")}" data-zmax="${Math.max(6, W / (2000 * sc / 364567)).toFixed(1)}" style="width:100%;max-width:${Math.round(W * (o.gl ? 1.2 : 1.4))}px;${o.gl ? "max-height:min(46vh,420px);" : ""}background:#f6f8fa;border-radius:8px">${svg}${twLab}</svg>`
     + (o.gl ? `<div class="ntdgbs" role="group" aria-label="Base map">${NTDG_B.map(([k, t]) => `<button type="button" data-ntdgb="${k}" aria-pressed="${k === "plain"}">${t}</button>`).join("")}</div><span class="ntdgat" hidden>Imagery © Esri, Maxar · Not for navigation</span>` : "")
     + `<div class="ntdgp" role="dialog" aria-live="polite"><button type="button" class="ntdgx xcl" aria-label="Close">${XCL}</button><div class="ntdgb"></div></div></div>`
@@ -6581,7 +6596,7 @@ function rcParse(n, src) {
     if (sm[1]) { const i = RC_DY.indexOf(sm[1]), j = sm[2] ? RC_DY.indexOf(sm[2]) : i; days = []; for (let k = i; ; k = (k + 1) % 7) { days.push(k); if (k === j) break; } }
     sch = { s: mi(sm[3]), e: mi(sm[4]), days, txt: `${sm[3]}–${sm[4]}Z ${sm[1] ? sm[1] + (sm[2] ? "–" + sm[2] : "") : "daily"}` }; }
   base.sch = sch;
-  let m; const full = /\bRWY (\d{1,2}[LRC]?\/\d{1,2}[LRC]?) (?:CLSD|CLOSED)\b(?! (?:TO|EXC|EXCEPT)\b)/g;
+  let m; const full = /\bRWY (\d{1,2}[LRC]?G?\/\d{1,2}[LRC]?G?) (?:CLSD|CLOSED)\b(?! (?:TO|EXC|EXCEPT)\b)/g;
   while ((m = full.exec(t))) out.push({ ...base, k: "full", rw: txRwN(m[1]) });
   // closed except taxi (Steven picked V1, 2026-12-12): closed for takeoff and landing, drawn amber TAXI ONLY
   const tax = /\bRWY (\d{1,2}[LRC]?\/\d{1,2}[LRC]?) (?:CLSD|CLOSED) (?:EXC|EXCEPT) (?:TO )?TAX/g;
@@ -8107,6 +8122,9 @@ function dg3Map(A, lid, c, h, pbd) { return (g, S) => { const k = Math.cos(c[0] 
   let t0 = Date.now(); try { t0 = apnWhen(lid).t; } catch (e) {} const inb = pbd && pbd.mode === "in", seg = (p, q) => { g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); };
   /* intersecting runways (Steven 2026-12-26, KENW): all edges first so the pavement is continuous, then runways from lowest to highest precedence (rwRank, FAA AC 150/5340-1M 2.2) so the higher one's markings run through */
   const RWS = (A.r || []).filter(r => (r[14] || []).filter(x => x[1] != null && x[2] != null).length === 2), rE = r => (r[14] || []).filter(x => x[1] != null && x[2] != null);
+  grRws(A).forEach(r => { const a = [X(r.e[0][2]), Y(r.e[0][1])], b = [X(r.e[1][2]), Y(r.e[1][1])], w = Math.max(3, r.w * ftp); let St = null; try { St = rcRw(lid, r.id, t0); } catch (e) {} g.lineCap = "butt"; /* grass runways (grLook colors), closed = red dashes + X's */
+    seg(a, b); g.strokeStyle = "#6f9655"; g.lineWidth = w + 2; g.stroke(); seg(a, b); g.strokeStyle = "#a8c88a"; g.lineWidth = w; g.stroke();
+    if (St && St.st === "c") { seg(a, b); g.strokeStyle = "rgba(214,50,42,.75)"; g.lineWidth = Math.max(1.5, w * .22); g.setLineDash([w * 1.6, w]); g.stroke(); g.setLineDash([]); const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, rr = w * .45; [.1, .9].forEach(t => { const cx = a[0] + (b[0] - a[0]) * t, cy = a[1] + (b[1] - a[1]) * t; [[ux * rr + uy * rr, uy * rr - ux * rr], [ux * rr - uy * rr, uy * rr + ux * rr]].forEach(([px, py]) => { seg([cx - px, cy - py], [cx + px, cy + py]); g.lineWidth = Math.max(1.5, w * .2); g.stroke(); }); }); } });
   RWS.forEach(r => { const E = rE(r), w = Math.max(3, (+r[2] || 150) * ftp); g.lineCap = "butt"; seg([X(E[0][2]), Y(E[0][1])], [X(E[1][2]), Y(E[1][1])]); g.strokeStyle = "#5c6673"; g.lineWidth = w + 2.5; g.stroke(); });
   RWS.map(r => ({ r, k: rwRank(lid, rE(r).map(x => x[0]), +r[1]) })).sort((p, q) => p.k - q.k).map(o => o.r).forEach(r => { const E = rE(r); if (E.length !== 2) return; const w = Math.max(3, (+r[2] || 150) * ftp), a = [X(E[0][2]), Y(E[0][1])], b = [X(E[1][2]), Y(E[1][1])]; let St = null; try { St = rcRw(lid, r[0], t0); } catch (e) {}
     const tx = St && St.st === "c" && St.taxi, mine = pbd && pbd.rw && E.some(x => x[0] === pbd.rw); g.lineCap = "butt"; seg(a, b); g.strokeStyle = tx ? "#d9822b" : "#868e97"; g.lineWidth = w; g.stroke(); if (!(St && St.st === "c")) rwWithX(RWS.map(q => { const F = rE(q); return { a: [X(F[0][2]), Y(F[0][1])], b: [X(F[1][2]), Y(F[1][1])], hw: Math.max(3, (+q[2] || 150) * ftp) / 2 + 1.25 }; }), () => dg3Mark(g, a, b, E, +r[2] || 150, ftp)); try { dg3Slope(g, a, b, E, +r[2] || 150, ftp, +r[1] || Math.hypot(b[0] - a[0], b[1] - a[1]) / ftp, Math.max(.5, 10 * ftp)); } catch (e) {}

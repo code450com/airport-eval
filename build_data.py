@@ -1249,13 +1249,16 @@ def build(zbytes, cyc, nxt):
         if r["SITE_TYPE_CODE"] != "A" or r.get("ARPT_STATUS", "O") not in ("O", ""): continue
         base[r["SITE_NO"]] = r
     apts = {}
+    soft = {}                                                         # grass/dirt/gravel runways, drawn on diagrams only (Steven 2026-12-27 KBZN 11G/29G)
     for r in rows(z, "APT_RWY.csv"):
         b = base.get(r["SITE_NO"])
         if not b: continue
         rid = r["RWY_ID"]
         if rid.startswith("H") and "/" not in rid: continue           # helipads
         surf = r["SURFACE_TYPE_CODE"]
-        if not any(h in surf for h in HARD): continue                 # paved only
+        if not any(h in surf for h in HARD):                          # paved only for every check; soft runways kept aside for the diagrams
+            soft.setdefault(r["ARPT_ID"], []).append([rid, int(num(r["RWY_LEN"]) or 0), int(num(r["RWY_WIDTH"]) or 0), surf.strip()[:12]])
+            continue
         ln = int(num(r["RWY_LEN"]) or 0)
         a = apts.setdefault(r["ARPT_ID"], {"i": b["ICAO_ID"], "n": b["ARPT_NAME"], "c": b["CITY"], "s": b["STATE_CODE"],
                                             "u": b["FACILITY_USE_CODE"], "e": num(b["ELEV"]), "f": b["FUEL_TYPES"].strip(),
@@ -1284,6 +1287,9 @@ def build(zbytes, cyc, nxt):
         ends.setdefault((r["ARPT_ID"], r["RWY_ID"]), []).append(e)
     for lid, a in apts.items():
         for x in a["r"]: x.append(ends.get((lid, x[0]), []))
+        gr = [x + [[e[:4] for e in ends.get((lid, x[0]), [])]] for x in soft.get(lid, [])]
+        gr = [x for x in gr if len([e for e in x[4] if e[1] is not None and e[2] is not None]) == 2]
+        if gr: a["gr"] = gr                                           # [id, len, width, surface, [[end id, lat, lon, elev], ...]]
     phones = {}
     for r in rows(z, "APT_CON.csv"):
         if r["TITLE"].strip().upper() in ("MANAGER", "ARPT MGR", "AIRPORT MANAGER") and r["PHONE_NO"].strip():
