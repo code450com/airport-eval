@@ -376,7 +376,7 @@ async function pushRoute(path, request, env) {
     const r = String(j.r || ""); if (r && !WLX_RP[r]) return { err: "Bad reply" };
     const key = "s:" + await subId(j.endpoint), S = await env.PUSH.get(key, "json"); if (!S) return { err: "Not found" };
     const l = j.l.slice(0, 24), now = Date.now(); S.ack = S.ack || {}; const M = S.ack[l] = S.ack[l] || {};
-    j.ks.slice(0, 8).forEach(k => { k = String(k).slice(0, 60); M[k] = r ? { r, at: now } : { r: "", at: now }; });
+    (r === "hgd" ? [...new Set([...j.ks, "hg", "pu", "fr", "de", "sn"])] : j.ks).slice(0, 8).forEach(k => { k = String(k).slice(0, 60); M[k] = r ? { r, at: now } : { r: "", at: now }; });
     await env.PUSH.put(key, JSON.stringify(S), { expirationTtl: 60 * 864e2 }); return { ok: true }; }
   if (path === "/push/off") { if (typeof j.endpoint !== "string") return { err: "Bad request" }; await env.PUSH.delete("s:" + await subId(j.endpoint)); return { off: true }; }
   return { err: "Not found" }; }
@@ -531,7 +531,7 @@ const WLX_DEF = { gust: 35, snow: 0, purge: 0, frost: 1, dei: 1, alerts: 1, sna:
 // A reply keeps that trigger at that airport quiet until it clears (gone two checks in a row), until the time cap (then one "still on" alert),
 // or, for the "if worse" ones, until it gets worse (gusts +10 kt, snow total doubles and +1 in., storms/hail/freezing rain appear, low 5°C colder).
 // S.ack = { airport: { trigger: { r, at, u, b } } }; r "" = undone or ended (kept 3 days so an older copy from the page can't bring it back).
-const WLX_RP = { hgd: ["Hangared", 0, 72], tie: ["Tied down", 1, 72], cov: ["Covers installed", 1, 72], pur: ["Water purged", 0, 72], heat: ["Heat on", 1, 72], dei: ["Deice ordered", 0, 72], fue: ["Fuel arranged", 0, 72], mon: ["Continue monitoring", 1, 12] };
+const WLX_RP = { hgd: ["Hangared", 0, 72], tie: ["Tied down", 1, 72], cov: ["Covers installed", 1, 72], pur: ["Water purged", 0, 72], heat: ["Heat on", 1, 72], dei: ["Deice planned", 0, 72], fue: ["Fuel arranged", 0, 72], mon: ["Continue monitoring", 1, 12] };
 const WLX_BTN = { hg: ["hgd", "mon"], pu: ["pur", "mon"], fr: ["cov", "mon"], de: ["dei", "mon"], sn: ["cov", "mon"], gp: ["mon"], as: ["mon"], sm: ["mon"], bd: ["mon"], fu: ["fue", "mon"], fl: ["mon"] };
 const cleanAck = A => { const out = {}; if (!A || typeof A !== "object") return out;
   Object.keys(A).slice(0, 30).forEach(l => { const M = A[l]; if (!M || typeof M !== "object") return; const o = {};

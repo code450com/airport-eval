@@ -21688,7 +21688,7 @@ const wlWhyLine = (d, A, none) => { const first = A.find(a => !a.q); if (first) 
 // (k = hg|pu|fr|de|"al:"+event; b = the trigger's numbers when answered; g = when it first went missing); r "" = undone/ended, kept 3 days.
 // Sent to the helper with the alert sync; sw.js answers from the alert's own buttons (Chrome/Android/desktop) and leaves those in
 // Cache Storage "ae-ack" for this page. Same table in worker.js (WLX_RP).
-const WL_RP = { hgd: ["Hangared", 0, 72], tie: ["Tied down", 1, 72], cov: ["Covers installed", 1, 72], pur: ["Water purged", 0, 72], heat: ["Heat on", 1, 72], dei: ["Deice ordered", 0, 72], fue: ["Fuel arranged", 0, 72], mon: ["Continue monitoring", 1, 12] };
+const WL_RP = { hgd: ["Hangared", 0, 72], tie: ["Tied down", 1, 72], cov: ["Covers installed", 1, 72], pur: ["Water purged", 0, 72], heat: ["Heat on", 1, 72], dei: ["Deice planned", 0, 72], fue: ["Fuel arranged", 0, 72], mon: ["Continue monitoring", 1, 12] };
 const wlAckK = a => a.k === "al" ? "al:" + a.al.ev : a.k;
 const wlAckAll = () => { try { return JSON.parse(localStorage.getItem("wlAck") || "{}") || {}; } catch (e) { return {}; } };
 const wlAckPut = o => { try { localStorage.setItem("wlAck", JSON.stringify(o)); } catch (e) {} };
@@ -21727,7 +21727,10 @@ function wlRpHtml(d, A, S, lid, compact) { if (!A.length) return ""; const L = c
   return `<div class="wlrp${compact ? " c" : ""}">${compact ? "" : `<div class="wlrph">REPLY</div>`}${L.map(a => wlRpRow(d, a, S, lid, !compact || A.length > 1)).join("")}</div>`; }
 async function wlReply(lid, k, r) { const all = wlAckAll(), M = all[lid] = all[lid] || {}, now = Date.now(), R = WL_RP[r];
   let b = null; try { const W = wlGet(), d = wlJudge(await wlData(lid), W.s); b = wlStat(d, k, W.s); if (!b.on) b = null; } catch (e) {}
-  M[k] = R ? { r, at: now, u: now + R[2] * 36e5, b } : { r: "", at: now }; wlAckPut(all); if (typeof puSyncSoon === "function") puSyncSoon(); await wlRpRefresh(); }
+  M[k] = R ? { r, at: now, u: now + R[2] * 36e5, b } : { r: "", at: now };
+  // "Hangared" answers every ground-protection alert at once: HANGAR, PURGE, FROST, DEICE and SNOW (each keeps its own clear / worse check)
+  if (r === "hgd") { try { const W = wlGet(), d = wlJudge(await wlData(lid), W.s); ["hg", "pu", "fr", "de", "sn"].forEach(o => { if (o === k) return; const c = wlStat(d, o, W.s); if (c.on) M[o] = { r, at: now, u: now + R[2] * 36e5, b: c }; }); } catch (e) {} }
+  wlAckPut(all); if (typeof puSyncSoon === "function") puSyncSoon(); await wlRpRefresh(); }
 // redraw only what a reply changes (no blank-and-reload of the window)
 async function wlRpRefresh() { const W = wlGet(), S = W.s;
   if (WL.lid && !WL.tile) { const l = WL.lid, el = document.getElementById("wldet"); if (el) { try { const d = wlJudge(await wlData(l), S), A = wlActs(d, S, WL.span), t = el.querySelector(".wtgs"), r = el.querySelector(".wlrp");
