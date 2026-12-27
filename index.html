@@ -19722,11 +19722,11 @@ function rpDiagram(A, lid, F, sat) {
   // Runway preset (B, 2026-12-19): length × width only; no grooved or lighting pills, no approach end boxes
   let svg = ""; try { const FB = F && F.L && F.L.length ? F.L : null, fsel = FB ? FB.findIndex(f => f.n + "|" + f.ph === F.pk) + 1 : 0; // Steven 2026-12-20: FBO dots + approach minimums boxes on the pop-over picture
     const TT = F && F.T && F.T.length ? F.T : null;
-    svg = diagram(A, an.map((a, i) => ({ ...a, lab: "", grv: false, ends: ap && !(F && F.noAp) ? ap.an[i].ends : null })), osm, 0, FB || TT ? (pj, cx) => (TT ? rpTerm(pj, TT, cx) : "") + (FB ? fbSvg(pj, FB, fsel || null, true, cx, A) : "") : null, null, { gf: 1, nolab: 1, sat: sat || "", terr: !sat || sat === "map" }); } catch (e) { svg = ""; }
+    svg = diagram(A, an.map((a, i) => ({ ...a, lab: "", grv: false, ends: ap && !(F && F.noAp) ? ap.an[i].ends : null })), osm, 0, FB || TT ? (pj, cx) => (TT ? rpTerm(pj, TT, cx) : "") + (FB ? fbSvg(pj, FB, fsel || null, true, cx, A) : "") : null, null, { gf: 1, nolab: 1, sat: sat === "plain" ? "" : sat || "", terr: !sat || sat === "map" } /* "plain" = No map: drawing only */); } catch (e) { svg = ""; }
   return { x, svg: /<svg/.test(svg) ? svg.replace(/<svg /, '<svg aria-hidden="true" ').replace(/id="dclip"/g, 'id="dclipr"').replace(/url\(#dclip\)/g, "url(#dclipr)") : "", an, ap };
 }
 function rpHtml(A, lid, g, st, Z) { Z = Z || {};
-  const nm = n => /^\d([LRC])?$/.test(n) ? "0" + n : n, fsat = Z.F && Z.F.L && Z.F.L.length ? satMode("fbSat") : "map", D0 = rpDiagram(A, lid, Z.F, fsat === "map" || fsat === "plain" ? "" : fsat), rad = Math.PI / 180, ends = [];
+  const nm = n => /^\d([LRC])?$/.test(n) ? "0" + n : n, fsat = Z.F && Z.F.L && Z.F.L.length ? satMode("fbSat") : "map", D0 = rpDiagram(A, lid, Z.F, fsat === "map" ? "" : fsat), rad = Math.PI / 180, ends = [];
   (A.r || []).forEach((r, i) => { const e = (r[14] || []).filter(z => z[1] != null && z[2] != null); if (e.length !== 2) return;
     e.forEach((a, j) => { const b = e[1 - j], dl = (b[2] - a[2]) * rad, y = Math.sin(dl) * Math.cos(b[1] * rad), xx = Math.cos(a[1] * rad) * Math.sin(b[1] * rad) - Math.sin(a[1] * rad) * Math.cos(b[1] * rad) * Math.cos(dl);
       ends.push({ n: nm(a[0]), id: a[0], h: (Math.atan2(y, xx) / rad + 360) % 360, r, info: (D0.an[i] && D0.an[i].ends || {})[a[0]] }); }); });
@@ -19753,7 +19753,7 @@ function rpHtml(A, lid, g, st, Z) { Z = Z || {};
     return `<div class="rwpc${e.n === bn ? " best" : ""}"><div class="rwph"><b>RWY ${esc(e.n)}</b>${e.n === bn ? `<span class="rwpbt">${calm ? "CALM-WIND RWY" : "BEST FOR WIND"}</span>` : ""}<span class="rwpl">${fLW(e.r[1], e.r[2])}</span></div>${w}<div class="rwpap">${apx}</div></div>`; });
   const src = g && st && st !== icaoOfA(A) ? ` · ${esc(st)}` : "";
   return `<div class="rwpk">Runway Picture <span>${hasW || (g && g.ws != null) ? "METAR wind now" + src : g === undefined ? "Wind loading…" : "No wind report nearby"}</span></div>
-    <div class="rwpdg" role="button" tabindex="0" data-apm="dg" aria-label="Open the full airport diagram">${svg}</div>${Z.F && Z.F.L && Z.F.L.length ? `<div class="satrow">${satSw("data-fbsat", fsat)}<span class="meta">${fsat !== "map" ? "Photo © Esri, Maxar, Earthstar Geographics" : "Blend or Satellite shows the FBO buildings"}</span></div>` : ""}
+    <div class="rwpdg" role="button" tabindex="0" data-apm="dg" aria-label="Open the full airport diagram">${svg}</div>${Z.F && Z.F.L && Z.F.L.length ? `<div class="satrow">${satSw("data-fbsat", fsat)}<span class="meta">${fsat === "blend" || fsat === "sat" ? "Photo © Esri, Maxar, Earthstar Geographics" : "Blend or Satellite shows the FBO buildings"}</span></div>` : ""}
     <div class="rwpsum"><div>${n1}</div><div>${n2}</div><div>${n3}</div></div>
     <div class="rwpcs">${bn && hasW && cards.length > 1 ? cards.slice(0, 1).join("") + rwpOth(ends.slice(1), Z.open) + `<div class="rwpof"${Z.open ? ' style="height:auto"' : ""}><div class="rwpofi">${cards.slice(1).join("")}</div></div>` : cards.join("")}</div>${rwpEtd(A, g, Z)}${rwpNtm(A, Z)}`;
 }
@@ -22286,8 +22286,8 @@ function gpBody(S) { const lid = S.lid, k = gpKind(lid);
   if (S.tab === "spot") { const has = k === "spot" && gpSpotLL(lid); return `<div class="gpspot"><div>${has ? "Your spot is set on the Taxi route map." : "Tap where you park on the Taxi route map."}</div><button type="button" class="gpgo" data-gpspot>${has ? "Change it on the map" : "Open the map"} ›</button></div>`; }
   const c = k === "fbo" ? fboPickOf(lid) : "", none = `<button type="button" class="apfo${k ? "" : " on"}" role="menuitemradio" aria-checked="${!k}" data-gpclr><span class="rd"></span><span class="n">None</span><small>Clear my pick</small></button>`; return S.L.length ? none + S.L.map(x => { const v = x.n + "|" + x.ph, on = v === c; return `<button type="button" class="apfo${on ? " on" : ""}" role="menuitemradio" aria-checked="${on}" data-gpf="${esc(v)}"><span class="rd"></span><span class="n">${esc(x.n)}</span>${x.ph ? `<small>${esc(x.ph)}</small>` : ""}</button>`; }).join("") : `<div class="apfn">No FBOs listed here. Try Gate or Spot on map.</div>`; }
 // Diagram tab (Steven 2026-12-20): the Runway picture with FBO dots and approach boxes, plus a legend that says what each mark is. Tap an FBO dot to pick it.
-function gpDgBody(S) { let h = ""; const sat = satMode("fbSat"); try { S.LL = S.L.filter(x => x.ll); const pk = fboPickOf(S.lid), D0 = rpDiagram(S.A, S.lid, { L: S.LL, pk, T: S.TD && S.TD.t, noAp: 1 }, sat === "map" || sat === "plain" ? "" : sat);
-    if (D0 && D0.svg) h = `<div class="gpdg">${D0.svg.replace(/dclipr/g, "dclipg")}</div><div class="satrow">${satSw("data-fbsat", sat)}${sat !== "map" ? `<span class="meta">Photo © Esri, Maxar, Earthstar Geographics</span>` : ""}</div>`; } catch (e) {}
+function gpDgBody(S) { let h = ""; const sat = satMode("fbSat"); try { S.LL = S.L.filter(x => x.ll); const pk = fboPickOf(S.lid), D0 = rpDiagram(S.A, S.lid, { L: S.LL, pk, T: S.TD && S.TD.t, noAp: 1 }, sat === "map" ? "" : sat);
+    if (D0 && D0.svg) h = `<div class="gpdg">${D0.svg.replace(/dclipr/g, "dclipg")}</div><div class="satrow">${satSw("data-fbsat", sat)}${sat === "blend" || sat === "sat" ? `<span class="meta">Photo © Esri, Maxar, Earthstar Geographics</span>` : ""}</div>`; } catch (e) {}
   if (!h) return `<div class="apfn">No airport diagram for this airport.</div>`;
   const lg = (sw, t, d) => `<div class="gplg"><span class="gpsw">${sw}</span><span><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span></div>`;
   return h + `<div class="gplgs">${lg('<i class="gpr"></i>', "Runway", (sat === "sat" ? "" : "Gray bar. ") + "The label on it is length × width in feet. 09L / 27R are the two ends.")
@@ -26919,7 +26919,7 @@ html body .gpuse{all:unset;box-sizing:border-box;cursor:pointer;font-size:0.8125
 .apsun .ii{background:#fff4e0;color:#c77a0a}
 .aprp{margin:2px 2px 0}.aprp[hidden]{display:none}
 .rwpk{display:flex;align-items:baseline;gap:6px;font-size:0.625rem;font-weight:800;letter-spacing:.06em;color:var(--mute);text-transform:uppercase;padding:4px 4px 5px}.rwpk span{font-weight:600;letter-spacing:0;text-transform:none;margin-left:auto}
-.rwpdg{border:1px solid #e3e9ef;border-radius:12px;overflow:hidden;background:#f7f9fb;cursor:zoom-in}.rwpdg svg{display:block;width:100%;height:auto}
+.rwpdg{border:1px solid #e3e9ef;border-radius:12px;overflow:hidden;background:#f7f9fb;cursor:zoom-in}.rwpdg svg{display:block;width:100%;height:auto} .rwpdg>.geobtn.geod{bottom:36px!important}.rwpdg>.geod~.geomsg{bottom:76px}/* locate button sits above the scale bar (Steven 2026-12-27 KWYS) */
 .rwpdg:focus-visible{outline:2px solid #2f6fb0;outline-offset:2px}
 .rwpsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
 .rwpsum>div{border:1px solid #e3e9ef;border-radius:12px;padding:6px 4px;text-align:center;min-height:52px}.rwpsum b{display:block;font-size:1rem;font-weight:800;color:var(--navy);white-space:nowrap}.rwpsum b.g{color:#1f7a4d}.rwpsum span{display:block;font-size:0.625rem;color:var(--mute);line-height:1.25}
