@@ -2342,7 +2342,7 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
       boxes.push([tx - w / 2, ty - 9, tx + w / 2, ty + 9]);
       if (zr) { const fs2 = Math.max(55 * k, 9), d2 = Math.max(210 * k, fs2 * 1.6), cx2 = q[0] - sgn * ux * d2, cy2 = q[1] - sgn * uy * d2; boxes.push([cx2 - fs2 * 1.3, cy2 - fs2 * 1.5, cx2 + fs2 * 1.3, cy2 + fs2 * 1.5]); } // painted runway numbers (true size when zoomed in) are in the way too
       lab += `<text x="${tx.toFixed(1)}" y="${(ty + 4).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="500" letter-spacing="1" fill="${SAT ? "#fff" : "#56677a"}" stroke="${SAT ? "#0b1a2a" : "#fff"}" stroke-width="4" paint-order="stroke">${esc(id)}</text>`;
-      const el = !zm && x.a.ends && x.a.ends[id]; if (el) ereq.push({ tx, ty, sgn, ux, uy, el: { ...el, id: el.id || id } });
+      const el = (!zm || (tx > 4 && tx < W - 4 && ty > 4 && ty < H - 4)) && x.a.ends && x.a.ends[id]; /* zoomed in: end boxes still show for the ends in view (Steven 2026-12-27: approach NOTAMs vanished until he zoomed out) */ if (el) ereq.push({ tx, ty, sgn, ux, uy, el: { ...el, id: el.id || id } });
     });
     if (x.a.dimT) dimPut({ rid: x.r[0], dt: x.a.dimT, a, dx, dy, ux, uy, sw, L, b0, b1: b0 + Math.floor(L / 14) + 1 });
     const t = x.a.lab != null ? x.a.lab : short(x.a), w = t.length * 7 + 14, nx = -uy, ny = ux, off = sw / 2 + 14;
