@@ -2,6 +2,8 @@
 <html lang="en">
 <head><script>/* text size before first paint, so the page never jumps (PREF.ts, Customize > View) */(function(){try{var t=(JSON.parse(localStorage.getItem("prefs")||"{}")||{}).ts;if(t==="l"||t==="x")document.documentElement.style.fontSize=t==="l"?"112.5%":"125%"}catch(e){}})()</script>
 <meta charset="utf-8">
+<script>/* a flight plan sent by the iPad / iPhone share sheet shortcut arrives as #fpl=<the file, base64>: keep it and clear the address before anything else reads it (the part after # never leaves the device) */
+(function(){function take(){if(!/^#fpl=/i.test(location.hash))return false;window.G5FPL=location.hash.slice(5);history.replaceState(null,"",location.pathname+location.search);return true}take();addEventListener("hashchange",function(e){if(take()){e.stopImmediatePropagation();if(window.fpiShared)fpiShared()}})})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code450 Airport Eval</title>
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -21509,9 +21511,15 @@ async function fpiText(xml) { let P; try { P = await fpiPlan(xml); } catch (e) {
     el.innerHTML = `<b>${esc(P.dep.id)} → ${esc(P.dest.id)}</b><p class="fpin">${esc([nm(P.dep), nm(P.dest)].filter(Boolean).join(" → "))}</p><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}<dt>Route</dt><dd class="fpir">${esc(P.rs || "Direct")}</dd></dl>`
       + `<p class="fpin">${P.mid.length ? `${P.mid.length} waypoint${P.mid.length === 1 ? "" : "s"}, drawn from the positions in the file. ` : ""}${esc(old)}</p><div class="sdb"><button type="button" data-x>Cancel</button><button type="button" class="d" data-use>Use this flight plan</button></div>`; }
   el.addEventListener("click", ev => { if (ev.target.closest("[data-x]")) D0.x(); else if (ev.target.closest("[data-again]")) { D0.x(); fpiPick(); } else if (ev.target.closest("[data-use]")) { D0.x(); fpiApply(P); } }); }
+function fpiBytes(b) { const enc = b[0] === 255 && b[1] === 254 || b[0] === 60 && b[1] === 0 ? "utf-16le" : b[0] === 254 && b[1] === 255 || b[0] === 0 && b[1] === 60 ? "utf-16be" : "utf-8"; return new TextDecoder(enc).decode(b); }
+// from the share sheet shortcut: the same preview as a picked file
+function fpiShared() { let v = window.G5FPL; if (v == null) return; window.G5FPL = null; let t = ""; try { try { v = decodeURIComponent(v); } catch (e) {}
+    if (/^\s*</.test(v)) t = v; else { const bin = atob(v.replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/")); t = fpiBytes(Uint8Array.from(bin, c => c.charCodeAt(0))); } } catch (e) {}
+  document.querySelectorAll(".sdlg").forEach(d => { if (d.querySelector(".fpid")) d.remove(); }); fpiText(t); }
+window.fpiShared = fpiShared; if (document.readyState === "complete") setTimeout(fpiShared, 0); else addEventListener("load", () => setTimeout(fpiShared, 0));
 // no "accept" list on the file box: iPhone and iPad grey out .fpl files when there is one
 function fpiPick() { let f = document.getElementById("fpifile"); if (!f) { f = document.createElement("input"); f.type = "file"; f.id = "fpifile"; f.hidden = true; document.body.appendChild(f);
-    f.addEventListener("change", async () => { const x = f.files && f.files[0]; f.value = ""; if (!x) return; let t = ""; if (x.size <= 2e6) try { const b = new Uint8Array(await x.arrayBuffer()), enc = b[0] === 255 && b[1] === 254 || b[0] === 60 && b[1] === 0 ? "utf-16le" : b[0] === 254 && b[1] === 255 || b[0] === 0 && b[1] === 60 ? "utf-16be" : "utf-8"; t = new TextDecoder(enc).decode(b); } catch (e) {} fpiText(t); }); }
+    f.addEventListener("change", async () => { const x = f.files && f.files[0]; f.value = ""; if (!x) return; let t = ""; if (x.size <= 2e6) try { t = fpiBytes(new Uint8Array(await x.arrayBuffer())); } catch (e) {} fpiText(t); }); }
   f.click(); }
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-fpimp]")) { e.preventDefault(); e.stopPropagation(); fpiPick(); } }, true);
 { const css = document.createElement("style"); css.textContent = `#tqclkrow>.fpib{order:2;margin-left:auto;flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:4px 12px;margin-bottom:6px;border:1px solid #cfd8e1;border-radius:18px;background:#fff;color:var(--navy);font:inherit;font-size:.75rem;font-weight:800;line-height:1.15;cursor:pointer;box-shadow:0 1px 2px rgba(16,32,48,.08);-webkit-tap-highlight-color:transparent}#tqclkrow>.fpib:active{transform:scale(.97)}#tqclkrow>.fpib svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#tqclkrow>.fpib~#tpclk{margin-left:0;order:3}
