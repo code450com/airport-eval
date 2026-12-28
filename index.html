@@ -21499,9 +21499,10 @@ function fpiApply(P) { const { F, dep, dest } = P, d = dep.id, a = dest.id, same
   TR.tab = "dep"; tabsDraw(); if (apt.value.trim().toUpperCase() !== TR.dep) { apt.value = TR.dep; updateAnswers(); } hashSet(); routeRefresh(); try { tbrDraw(); } catch (e) {}
   try { const t = document.getElementById("tqclkrow") || inp("dep"); glideTo(Math.max(0, t.getBoundingClientRect().top + scrollY - 20)); } catch (e) {}
   appNote(`Flight plan loaded: ${d} → ${a}`); }
-async function fpiText(xml) { let P; try { P = await fpiPlan(xml); } catch (e) { P = { err: "Couldn't read that file." }; }
+async function fpiText(xml, got) { let P; try { P = await fpiPlan(xml); } catch (e) { P = { err: "Couldn't read that file." }; }
+  if (P.err && got) P.got = got + (/<flight-plan[\s>]/.test(xml) && !/<\/flight-plan/.test(xml) ? " The end of the file is missing." : "");
   const D0 = sdOpen(`<div class="fpid"></div>`), el = D0.o.querySelector(".fpid");
-  if (P.err) { el.innerHTML = `<b>Couldn't import</b><p>${esc(P.err)}</p><div class="sdb"><button type="button" data-x>Close</button><button type="button" class="d" data-again>Pick another file</button></div>`; }
+  if (P.err) { el.innerHTML = `<b>Couldn't import</b><p>${esc(P.err)}</p>${P.got ? `<p class="fpin">${esc(P.got)}</p>` : ""}<div class="sdb"><button type="button" data-x>Close</button><button type="button" class="d" data-again>Pick another file</button></div>`; }
   else { const F = P.F, rows = [], nm = r => r.A && (r.A.n || r.A.name) || "";
     if (F.fl) { let wrong = false; try { const east = fpCourse({ dep: P.dep, dest: P.dest }).east, sv = flEast; flEast = east; wrong = !flList().includes(F.fl) || (flAny() && !flDirList().includes(F.fl)); flEast = sv; } catch (e) {}
       rows.push(["Cruise", flLbl(F.fl) + (wrong ? " · wrong-direction level for this course, kept as filed" : "")]); }
@@ -21512,11 +21513,21 @@ async function fpiText(xml) { let P; try { P = await fpiPlan(xml); } catch (e) {
     el.innerHTML = `<b>${esc(P.dep.id)} → ${esc(P.dest.id)}</b><p class="fpin">${esc([nm(P.dep), nm(P.dest)].filter(Boolean).join(" → "))}</p><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}<dt>Route</dt><dd class="fpir">${esc(P.rs || "Direct")}</dd></dl>`
       + `<p class="fpin">${P.mid.length ? `${P.mid.length} waypoint${P.mid.length === 1 ? "" : "s"}, drawn from the positions in the file. ` : ""}${esc(old)}</p><div class="sdb"><button type="button" data-x>Cancel</button><button type="button" class="d" data-use>Use this flight plan</button></div>`; }
   el.addEventListener("click", ev => { if (ev.target.closest("[data-x]")) D0.x(); else if (ev.target.closest("[data-again]")) { D0.x(); fpiPick(); } else if (ev.target.closest("[data-use]")) { D0.x(); fpiApply(P); } }); }
-function fpiBytes(b) { const enc = b[0] === 255 && b[1] === 254 || b[0] === 60 && b[1] === 0 ? "utf-16le" : b[0] === 254 && b[1] === 255 || b[0] === 0 && b[1] === 60 ? "utf-16be" : "utf-8"; return new TextDecoder(enc).decode(b); }
+// the flight plan inside whatever arrived: UTF-8 or UTF-16 (ForeFlight writes UTF-16), with or without other items around it
+function fpiBytes(b) { const enc = b[0] === 255 && b[1] === 254 || b[0] === 60 && b[1] === 0 ? "utf-16le" : b[0] === 254 && b[1] === 255 || b[0] === 0 && b[1] === 60 ? "utf-16be" : "utf-8";
+  const cut = t => (/<flight-plan[\s>][\s\S]*?<\/flight-plan\s*>/.exec(t) || [])[0], t = new TextDecoder(enc).decode(b); if (cut(t)) return cut(t);
+  const t2 = new TextDecoder().decode(b.filter(x => x !== 0 && x !== 254 && x !== 255)); return cut(t2) || (/<flight-plan[\s>]/.test(t2) ? t2 : t); }
+// what arrived, in words, so a screenshot of a failure says why
+const fpiShow = t => String(t).replace(/[\u0000-\u001f\ufffd\ufeff]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 90);
 // from the share sheet shortcut: the same preview as a picked file
-function fpiShared() { let v = window.G5FPL; if (v == null) return; window.G5FPL = null; let t = ""; try { try { v = decodeURIComponent(v); } catch (e) {}
-    if (/^\s*</.test(v)) t = v; else { const bin = atob(v.replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/")); t = fpiBytes(Uint8Array.from(bin, c => c.charCodeAt(0))); } } catch (e) {}
-  document.querySelectorAll(".sdlg").forEach(d => { if (d.querySelector(".fpid")) d.remove(); }); fpiText(t); }
+function fpiShared() { let v = window.G5FPL; if (v == null) return; window.G5FPL = null; try { v = decodeURIComponent(v); } catch (e) {} let t = "", n = 0;
+  if (/^\s*</.test(v)) t = fpiBytes(new TextEncoder().encode(v));
+  else try { // several shared items arrive as several base64 runs back to back
+      const parts = (v.replace(/ /g, "+").replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/").match(/[A-Za-z0-9+\/]+=*/g) || []).map(x => { x = x.replace(/=+$/, ""); if (x.length % 4 === 1) x = x.slice(0, -1); return atob(x); });
+      const bin = parts.join(""); n = bin.length; t = fpiBytes(Uint8Array.from(bin, c => c.charCodeAt(0))); } catch (e) {}
+  const got = !v.trim() ? "The shortcut sent nothing after fpl=. In its Text step, the Base64 Encoded variable has to sit right after the = sign."
+    : `The shortcut sent ${v.length} characters (${n} bytes). ` + (fpiShow(t) ? `Inside: “${fpiShow(t)}”` : `It starts: “${fpiShow(v)}”`);
+  document.querySelectorAll(".sdlg").forEach(d => { if (d.querySelector(".fpid")) d.remove(); }); fpiText(t, got); }
 window.fpiShared = fpiShared; if (document.readyState === "complete") setTimeout(fpiShared, 0); else addEventListener("load", () => setTimeout(fpiShared, 0));
 // no "accept" list on the file box: iPhone and iPad grey out .fpl files when there is one
 function fpiPick() { let f = document.getElementById("fpifile"); if (!f) { f = document.createElement("input"); f.type = "file"; f.id = "fpifile"; f.hidden = true; document.body.appendChild(f);
@@ -21524,7 +21535,7 @@ function fpiPick() { let f = document.getElementById("fpifile"); if (!f) { f = d
   f.click(); }
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-fpimp]")) { e.preventDefault(); e.stopPropagation(); fpiPick(); } }, true);
 { const css = document.createElement("style"); css.textContent = `#tqclkrow>.fpib{order:2;margin-left:auto;flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:4px 12px;margin-bottom:6px;border:1px solid #cfd8e1;border-radius:18px;background:#fff;color:var(--navy);font:inherit;font-size:.75rem;font-weight:800;line-height:1.15;cursor:pointer;box-shadow:0 1px 2px rgba(16,32,48,.08);-webkit-tap-highlight-color:transparent}#tqclkrow>.fpib:active{transform:scale(.97)}#tqclkrow>.fpib svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#tqclkrow>.fpib~#tpclk{margin-left:0;order:3}
-@media (max-width:600px){#tqclkrow>.fpib{padding:4px 9px;gap:5px;font-size:.6875rem}#tqclkrow>.fpib .fpiw{display:none}}.fpid>b{display:block}.fpid .sdb [data-x]{background:#fff!important;color:var(--navy)!important;border:1px solid #cfd8e1!important}.fpid .sdb .d{background:var(--navy)!important;color:#fff!important}.fpid .fpin{font-size:.75rem;color:var(--mute);margin:2px 0 8px}.fpid dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0;text-align:left;font-size:.875rem}.fpid dt{font-weight:800;color:var(--mute);font-size:.6875rem;text-transform:uppercase;letter-spacing:.05em;padding-top:3px}.fpid dd{margin:0;min-width:0;overflow-wrap:anywhere}.fpid .fpir{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;max-height:30vh;overflow:auto}`; document.head.appendChild(css); }
+@media (max-width:600px){#tqclkrow>.fpib{padding:4px 9px;gap:5px;font-size:.6875rem}#tqclkrow>.fpib .fpiw{display:none}}.fpid>b{display:block}.fpid .sdb [data-x]{background:#fff!important;color:var(--navy)!important;border:1px solid #cfd8e1!important}.fpid .sdb .d{background:var(--navy)!important;color:#fff!important}.fpid .fpin{font-size:.75rem;color:var(--mute);margin:2px 0 8px}.fpid .fpin{overflow-wrap:anywhere}.fpid dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0;text-align:left;font-size:.875rem}.fpid dt{font-weight:800;color:var(--mute);font-size:.6875rem;text-transform:uppercase;letter-spacing:.05em;padding-top:3px}.fpid dd{margin:0;min-width:0;overflow-wrap:anywhere}.fpid .fpir{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;max-height:30vh;overflow:auto}`; document.head.appendChild(css); }
 const CFG_ORDER = ["prof", "lim", "trip", "tbs", "ntf", "units", "view", "fmt", "tiles", "conn", "dsp", "bdg", "use", "clr"];
 window.cfgSorted = () => [...CFG_SECTIONS].sort((a, b) => (CFG_ORDER.indexOf(a.id) + 99) % 99 - (CFG_ORDER.indexOf(b.id) + 99) % 99);
 window.cfgSumAir = id => { try {
