@@ -1461,6 +1461,16 @@ function flowRr(html) { const t = String(html || "").replace(/<script[\s\S]*?<\/
   const out = []; const re = /ATCSCC ADVZY (\d+) (\S+) (\d{2}\/\d{2}\/\d{4}) (.*?) NAME: ?(\S+) CONSTRAINED AREA: ?(.*?) VALID: ?(.*?)(?= Show Advisory| ATCSCC ADVZY|$)/g; let m;
   while ((m = re.exec(t)) && out.length < 80) { const v = m[7].match(/(\d{6})\s+TO\s+(\d{6})/); out.push({ n: +m[1], fac: m[2], d: m[3], k: m[4].trim(), nm: m[5].trim(), ar: m[6].trim(), v: m[7].trim().slice(0, 120), t0: v ? v[1] : "", t1: v ? v[2] : "" }); }
   return out; }
+// Who each reroute / FCA advisory covers (Steven 2026-12-28, "only what applies to my flight"): its INCLUDE TRAFFIC line, "KLAS/ZAB/... DEPARTURES TO KASE/KEGE".
+// Lines wrap in the middle of ids, so spaces are dropped before splitting. Advisories never change once issued; read ones are kept for a day.
+function flowInc(html) { const t = String(html || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " "), m = t.match(/INCLUDE TRAFFIC: ?(.*?) ?(?:FACILITIES INCLUDED|FLIGHT STATUS|VALID) ?:/); if (!m) return null;
+  const [a, b] = m[1].replace(/\s+/g, "").split(/DEPARTURESTO/), L = x => (x || "").toUpperCase().split(/[\/,]+/).filter(v => /^[A-Z0-9_]{2,12}$/.test(v)).slice(0, 150), rem = t.match(/REMARKS: ?(.*?) ?(?:ASSOCIATED RESTRICTIONS|MODIFICATIONS|ROUTES) ?:/), o = { inc: m[1].slice(0, 600) };
+  if (b && L(a).length && L(b).length) { o.fr = L(a); o.to = L(b); } const k = rem && rem[1].match(/[^.]*\bONLY\b[^.]*/); if (k) o.rem = k[0].trim().slice(0, 160); return o; }
+async function flowAdv(rr, ctx) { if (!rr || !rr.length) return; const key = new Request("https://flow-adv.invalid/v1"), id = r => `${r.fac}|${r.d}|${r.n}`; let M = {}; try { const h = await caches.default.match(key); if (h) M = await h.json(); } catch (e) {}
+  const need = rr.filter(r => !M[id(r)]).slice(0, 24); let got = 0;
+  await Promise.all(need.map(async r => { try { const q = await fetch(`https://www.fly.faa.gov/adv/adv_otherdis.jsp?advn=${r.n}&adv_date=${r.d.replace(/\//g, "")}&facId=${encodeURIComponent(r.fac)}`, { headers: { "User-Agent": FLOW_UA["User-Agent"], "Accept": "text/html" }, signal: AbortSignal.timeout(8000) }); const o = q.ok ? flowInc(await q.text()) : null; if (o) { M[id(r)] = o; got++; } } catch (e) {} }));
+  if (got) { const K = {}; rr.forEach(r => { if (M[id(r)]) K[id(r)] = M[id(r)]; }); ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(K), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=86400" } }))); }
+  rr.forEach(r => Object.assign(r, M[id(r)] || {})); }
 async function flowAll() { const [ev, plan, enr, rr] = await Promise.allSettled([flowJ("https://nasstatus.faa.gov/api/airport-events"), flowJ("https://nasstatus.faa.gov/api/operations-plan"), flowJ("https://nasstatus.faa.gov/api/enroute-events"),
     fetch("https://www.fly.faa.gov/current_reroutes/index", { headers: { "User-Agent": FLOW_UA["User-Agent"], "Accept": "text/html" } }).then(r => r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status)))]);
   const b = { at: new Date().toISOString() };
@@ -1617,7 +1627,7 @@ export default {
       if (u.pathname === "/flowhist") { const a = (u.searchParams.get("a") || "").toUpperCase(), b = await flowHist(env, a); return J(b, b.err ? 0 : 900); }
       const key = new Request("https://flow-cache.invalid/v1"), fresh = u.searchParams.get("fresh") === "1"; let hit = fresh ? null : await caches.default.match(key);
       if (hit) { const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o; }
-      let b; try { b = await flowAll(); } catch (e) { b = { err: String(e.message || e) }; }
+      let b; try { b = await flowAll(); await flowAdv(b.rr, ctx).catch(() => {}); } catch (e) { b = { err: String(e.message || e) }; }
       if (b.ev) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } })));
       return J(b, b.ev ? 60 : 0);
     }
