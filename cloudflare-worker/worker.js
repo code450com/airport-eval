@@ -392,7 +392,7 @@ async function pushCron(env) {
         try { const st = await pushSend(env, S.sub, { title: `${t.label} · ${s.n} briefing`, body: `Ready with fresh data.${t.sum ? " Last: " + t.sum : ""}`, tag: t.k, url: t.url }); if (st === 404 || st === 410) gone = true; } catch (e) {} }
       if (!gone && S.wl && S.wl.L && S.wl.L.length && now - (S.wlAt || 0) >= 55 * 6e4) { if (S.uid) await syncAckIn(env, S).catch(() => {}); try { const A = await wlxCheck(env, S, budget); if (A) { S.wlAt = now; ch = true; A.push(...await taCheck(S, now).catch(() => []));
           for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } } catch (e) { S.wlAt = now - 45 * 6e4; ch = true; } }
-      if (!gone && (S.trips || []).some(t => t.g && t.g.t1 > now) && now - (S.swAt || 0) >= 14 * 6e4) { S.swAt = now; ch = true; try { const A = [...await swxCheck(S, now).catch(() => []), ...await czCheck(S, now).catch(() => []), ...await taCheck(S, now).catch(() => [])];
+      if (!gone && (S.trips || []).some(t => t.g && t.g.t1 > now) && now - (S.swAt || 0) >= 14 * 6e4) { S.swAt = now; ch = true; try { const A = [...await swxCheck(S, now).catch(() => []), ...await czCheck(S, now).catch(() => []), ...await taCheck(S, now).catch(() => []), ...await flowTrips(S, now).catch(() => [])];
           for (const m of A) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } catch (e) {} }
       if (!gone && (S.trips || []).some(t => t.fr && t.fr.t1 > now) && now - (S.frAt || 0) >= 29 * 6e4 && budget.n >= 1) { S.frAt = now; ch = true; try { for (const m of await frCheck(S, now)) { if (gone || budget.n < 1) break; budget.n--; try { const st = await pushSend(env, S.sub, m); if (st === 404 || st === 410) gone = true; } catch (e) {} } } catch (e) {} }
       if (gone) { await env.PUSH.delete(k.name); continue; }
@@ -696,7 +696,7 @@ async function wlxCheck(env, S, budget) { // returns alerts to send; updates S.w
     Hh.time.forEach((ts, k) => { const t = ts * 1000; if (t < t0 || t >= t0 + 72 * 36e5) return; Hall.push({ t, T: Hh.temperature_2m[k], Td: Hh.dew_point_2m[k], cc: Hh.cloud_cover[k], w: Hh.wind_speed_10m[k], g: Hh.wind_gusts_10m[k], wc: Hh.weather_code[k], sn: Hh.snowfall[k] || 0 }); });
     if (!Hall.length) return; if (TRO) Hall.forEach(h => { const k = wlxTrK(TRO, h.t, a.lat, a.lon); if (k) { h.trk = k.k; h.trn = k.n; } }); if (STO) Hall.forEach(h => { const k = wlxStK(STO, h.t, a.lat, a.lon); if (k) h.svr = k; }); if (GPO) Hall.forEach(h => { const k = wlxGpK(GPO, h.t, a.lat, a.lon); if (k) h.gp = k; }); if (HZO) Hall.forEach(h => { if (W.s.ash && h.t < now + 24 * 36e5) { const k = wlxAsK(HZO, h.t, a.lat, a.lon); if (k) h.ash = k; } if (W.s.smk) { const k = wlxSmK(HZO, h.t, a.lat, a.lon); if (k) h.smk = k; } });
     if (FUO) Hall.forEach(h => { const k = wlxFuK(FUO, a.id, h.t); if (k) h.fu = k; });
-    if (FLO) { const o = FLO[String(a.id || "").toUpperCase().replace(/^K(?=[A-Z0-9]{3}$)/, "")]; if (o) Hall.forEach(h => { if (h.t + 36e5 > o.t0 && h.t < o.t1) h.fl = o.why; }); }
+    if (FLO && !a.a) { const o = FLO[String(a.id || "").toUpperCase().replace(/^K(?=[A-Z0-9]{3}$)/, "")]; if (o) Hall.forEach(h => { if (h.t + 36e5 > o.t0 && h.t < o.t1) h.fl = o.why; }); }
     // replies are per airport and end when the trigger is gone from the airport's next 72 h, the same rule the page uses (2026-12-21). Judging only a
     // parked stop's hours here ended a "Hangared" reply made while the stop's window was still quiet, so the alert fired once the window caught up.
     const lid0 = a.l.split("@")[0], P = has[lid0] = has[lid0] || new Set();
@@ -1469,6 +1469,13 @@ async function flowAll() { const [ev, plan, enr, rr] = await Promise.allSettled(
   if (enr.status === "fulfilled") b.enr = enr.value; // [{ airspaceFlowProgram: { afpName, startTime, endTime, avgDelay, fuelFlowAdvisoryDelayTime }, line | circle | polygon, arrivesAny, departsAny, ... }]: the page matches it to the route
   if (rr.status === "fulfilled") { b.rr = flowRr(rr.value); if (!b.rr.length && /ADVZY/.test(rr.value)) { const t = String(rr.value), i = t.indexOf("ADVZY"); b.rrErr = "reroutes not parsed near: " + JSON.stringify(t.slice(Math.max(0, i - 150), i + 350)); } else if (!/ADVZY|Current Reroutes/.test(rr.value)) b.rrErr = "FAA reroutes page not readable: " + (String(rr.value).match(/<title>([^<]*)/i) || [, String(rr.value).slice(0, 60)])[1]; } else b.rrErr = String(rr.reason && rr.reason.message || "no answer");
   return b; }
+// Flow programs on saved trips (Steven 2026-12-28: they belong to the flight, not the parked stay): one push when a program starts to cover a trip's
+// arrival time. State per trip in S.flw. Follows the Watch List switch "Ground stops and delay programs".
+async function flowTrips(S, now) { const out = [], F = S.flw = S.flw || {}; Object.keys(F).forEach(k => { if (!(S.trips || []).some(t => t.k === k)) delete F[k]; }); if (S.wl && S.wl.s && !S.wl.s.flow) return out;
+  const L = (S.trips || []).filter(t => t.g && t.g.t1 > now && t.g.t0 > now - 2 * 36e5 && t.g.t0 < now + 24 * 36e5); if (!L.length) return out; const M = await wlxFlow(); if (!M) return out;
+  for (const t of L) { const d = (t.label.split(" → ")[1] || "").trim(), o = M[d.replace(/^K(?=[A-Z0-9]{3}$)/, "")], on = o && t.g.t1 + 36e5 > o.t0 && t.g.t1 - 36e5 < o.t1, sig = on ? o.why.replace(/[,(].*$/, "").replace(/ until .*$/, "") : "";
+    if (on && F[t.k] !== sig) out.push({ title: `${t.label} · FLOW`, body: `${o.why.charAt(0).toUpperCase() + o.why.slice(1)}. Tap for your likely EDCT in Route Alerts.`, tag: "flow-" + t.k.replace(/[^A-Za-z0-9]/g, "").slice(0, 20), url: t.url }); F[t.k] = sig; }
+  return out; }
 // Watch List FLOW trigger: ground stops and ground delay programs now in force, by FAA 3-letter id (one FAA read per 3 minutes for all lists)
 let FLW = null;
 async function wlxFlow() { if (FLW && Date.now() - FLW.at < 18e4) return FLW.m; const m = {}; try { const b = await flowAll(); (b.ev || []).forEach(o => { const x = o.gs || o.gdp; if (!x) return; const t0 = Date.parse(x.t0) || Date.now(), t1 = Date.parse(x.t1) || t0 + 2 * 36e5, z = t => new Date(t).toISOString().slice(11, 16).replace(":", "") + "Z";
