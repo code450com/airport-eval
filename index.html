@@ -16354,16 +16354,16 @@ function nightLayer(c, R) { const t = c && c.when ? +c.when : R && R.eta ? +R.at
   const pole = S.dec >= 0 ? -90 : 90; L.polygon([...ring, [pole, 540], [pole, -540]], { stroke: false, fillColor: "#14324f", fillOpacity: .2, interactive: false }).addTo(G);
   L.polyline(ring, { color: "#c98a1a", weight: 1.5, dashArray: "3 5", interactive: false }).bindTooltip(`Sunrise / sunset line at ${hhmmZ(t)}`, { sticky: true }).addTo(G); return G; }
 // Flight plan waypoints layer (Steven 2026-12-22): dot + name per fix; names thin out when zoomed out (priority p: 0 ends, 1 turns/airway changes, 2 the rest).
-function wptsLayer(R) { const G = L.featureGroup(), ref = llRef(R); let F = null, map = null, lz = null;
-  const draw = () => { G.clearLayers(); if (!F || !map) return; const z = map.getZoom(), maxP = z >= 7 ? 2 : z >= 5 ? 1 : 0;
-    F.forEach(f => { if (f.t) return; const c = f.c || rAt(R, f.d / (R.dist || 1)); if (!c) return; const m = L.circleMarker(llW(c, ref), { radius: f.p === 0 ? 6 : f.p === 1 ? 4.5 : 3.5, color: "#fff", weight: 2, fillColor: f.p === 0 ? "#14324f" : "#2f6fb3", fillOpacity: 1 }).bindPopup(`<b>${esc(f.n)}</b><br>${fmt(Math.round(f.d))} NM from takeoff`);
+function wptsLayer(R) { const G = L.featureGroup(), ref = llRef(R); let F = null, map = null, lz = null; const load = () => wpFix(R).then(r => { F = r; if (G._map) draw(); }).catch(() => {});
+  const draw = () => { G.clearLayers(); if (!F || !map) return; const z = map.getZoom(), maxP = z >= 7 ? 2 : z >= 4 ? 1 : 0;
+    rtShownFix(R, F).forEach(f => { if (f.t) return; const c = f.c || rAt(R, f.d / (R.dist || 1)); if (!c) return; const m = L.circleMarker(llW(c, ref), { radius: f.p === 0 ? 6 : f.p === 1 ? 4.5 : 3.5, color: "#fff", weight: 2, fillColor: f.p === 0 ? "#14324f" : "#2f6fb3", fillOpacity: 1 }).bindPopup(`<b>${esc(f.n)}</b><br>${fmt(Math.round(f.d))} NM from takeoff`);
       if (f.p <= maxP) m.bindTooltip(esc(f.n), { permanent: true, direction: "right", offset: [6, 0], className: "lfl-lbl sm" }); m.addTo(G); }); };
-  G.on("add", () => { map = G._map; if (!map) return; lz = () => draw(); map.on("zoomend", lz); wpFix(R).then(r => { F = r; if (G._map) draw(); }).catch(() => {}); });
+  G.on("add", () => { map = G._map; if (!map) return; lz = () => draw(); map.on("zoomend", lz); load(); });
   G.on("remove", () => { if (map && lz) map.off("zoomend", lz); });
-  return G; }
-function ticksLayer(R) { const G = L.layerGroup(), ref = llRef(R), n = Math.floor(R.ete);
-  for (let h = 1; h <= n; h++) { const f = R.posAt(h) / R.dist; if (!(f > 0 && f < 1)) continue; const c = llW(rAt(R, f), ref);
-    L.circleMarker(c, { radius: 4, color: "#fff", weight: 2, fillColor: "#14324f", fillOpacity: 1 }).bindTooltip(`+${h}:00 · ${hhmmZ(+R.off + h * 36e5)}`, { permanent: true, direction: "bottom", offset: [0, 4], className: "lfl-lbl sm" }).addTo(G); }
+  rtShownLive(G, R, () => { if (G._map) load(); }); return G; }
+function ticksLayer(R) { const G = L.layerGroup(), ref = llRef(R), n = Math.floor(R.ete); rtShownLive(G, R, () => { G.clearLayers();
+  for (let h = 1; h <= n; h++) { const f = R.posAt(h) / R.dist; if (!(f > 0 && f < 1)) continue; const c = llW(rtShownAt(R, f), ref);
+    L.circleMarker(c, { radius: 4, color: "#fff", weight: 2, fillColor: "#14324f", fillOpacity: 1 }).bindTooltip(`+${h}:00 · ${hhmmZ(+R.off + h * 36e5)}`, { permanent: true, direction: "bottom", offset: [0, 4], className: "lfl-lbl sm" }).addTo(G); } });
   return G; }
 // Divert reach layer (Steven 2026-12-21, mockups/divert-reach A + B + D): the reach along the whole route shaded, every airport in reach,
 // and a bar under the map: slide along the route (or tap the route) to see the reach from that point with minutes and which way you'd turn,
@@ -16416,7 +16416,7 @@ const WIND_FLS = [50, 100, 180, 240, 300, 340, 390, 450], ALT_K = ["wind", "turb
   ARTCC_NM = { ZAB: "Albuquerque Center", ZAN: "Anchorage Center", ZAU: "Chicago Center", ZBW: "Boston Center", ZDC: "Washington Center", ZDV: "Denver Center", ZFW: "Fort Worth Center", ZHN: "Honolulu Center", ZHU: "Houston Center", ZID: "Indianapolis Center", ZJX: "Jacksonville Center", ZKC: "Kansas City Center", ZLA: "Los Angeles Center", ZLC: "Salt Lake Center", ZMA: "Miami Center", ZME: "Memphis Center", ZMP: "Minneapolis Center", ZNY: "New York Center", ZOA: "Oakland Center", ZOB: "Cleveland Center", ZSE: "Seattle Center", ZTL: "Atlanta Center", ZUA: "Guam Center" };
 let DVMK = {};
 async function windLayer(R, ctx = {}) { const W = await routeWinds(R), G = L.layerGroup(), onRt = L.layerGroup().addTo(G), off = L.layerGroup().addTo(G), ref = llRef(R);
-  const C = new Map(), line = llLine(rLine(R, 64), ref), mid = R.at(R.dist / 2);
+  const C = new Map(), line = llLine((rtShown(R) || { p: rLine(R, 64) }).p, ref), mid = R.at(R.dist / 2);
   let fl = ctx.windFl || R.fl, map = null, tm = 0, tok = 0, rtok = 0, note = "";
   const mark = (c, w, t, small) => L.marker(c, { icon: L.divIcon({ className: "wbarb" + (small ? " wboff" : ""), html: barb(w.dir, w.spd), iconSize: [30, 38], iconAnchor: [15, 13] }), zIndexOffset: small ? -200 : 0 })
     .bindPopup(`<b>${esc(flLbl(fl))}</b> ${KTW(w.dir, w.spd, null, 1)} · ${Math.round(w.t)}°C (ISA ${w.t - isaT(fl) >= 0 ? "+" : ""}${Math.round(w.t - isaT(fl))}) · ${hhmm(t)}`);
@@ -16425,7 +16425,7 @@ async function windLayer(R, ctx = {}) { const W = await routeWinds(R), G = L.lay
   G.setFl = f => { fl = f; note = ""; route(); grid(); };
   const route = async () => { const n = ++rtok, f = fl; let V; try { V = f === R.fl ? W.rows.map(r => r.w) : await windsAt(W.rows, f); } catch (e) { V = null; }
     if (n !== rtok) return; onRt.clearLayers(); if (!V) { note = "Winds didn't load just now. Tap an altitude to try again."; draw(); return; }
-    W.rows.forEach((r, i) => { if (V[i]) mark(llW(r.c, ref), V[i], r.t, false).addTo(onRt); }); thin(); };
+    W.rows.forEach((r, i) => { if (V[i]) mark(llW(rtShownAt(R, r.f), ref), V[i], r.t, false).addTo(onRt); }); thin(); };
   // zoomed far out, the route arrows would sit on top of each other: show every one that has room
   const thin = () => { if (!map || !map._loaded) return; let last = null; onRt.eachLayer(m => { const q = map.latLngToContainerPoint(m.getLatLng()), ok = !last || Math.hypot(q.x - last.x, q.y - last.y) >= 30; if (ok) last = q; m.setOpacity(ok ? 1 : 0); }); };
   const STEPS = [.25, .5, .75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 15, 20, 30];
@@ -16456,7 +16456,25 @@ async function artccLayer(c) { await needAS(); try { await needArtcc(); } catch 
     L.marker([la, lo], { icon: L.divIcon({ className: "lfl-lbl", html: esc(us ? id.replace(/^K/, "") : id), iconSize: [44, 14], iconAnchor: [22, 7] }), interactive: false }).addTo(G); });
   return G; }
 function apMark(r, col, lab) { return L.circleMarker(r.c, { radius: 7, color: "#fff", weight: 2, fillColor: col, fillOpacity: 1 }).bindTooltip(`${lab} ${r.id}`, { permanent: true, direction: "right", className: "lfl-lbl" }).on("click", () => dgmPop(r.lid || lidOf(r.id), tripDgList())); }
-function routeLayer(R) { const G = L.layerGroup(), ref = llRef(R), w = r => ({ ...r, c: llW(r.c, ref) }); L.polyline(llLine(rLine(R, 64), ref), { color: "#14324f", weight: 3 }).addTo(G);
+// The route the trip card shows (runway, SID, enroute, STAR, approach), for the Route Map's line, waypoints, time ticks and wind arrows (Steven 2026-12-28:
+// the map drew the plain great circle). Same shape as the "Your route" map (rmGeo). Times, distance and hazards still use R. null = no picks: use R's own line.
+const RSH = new Set(), rtShownPing = () => RSH.forEach(f => { try { f(); } catch (e) {} });
+function rtShown(R) { const P = RP.cur; if (!R || !P || !RT || RT.dep.lid !== R.dep.lid || RT.dest.lid !== R.dest.lid || P.dl !== R.dep.lid || P.al !== R.dest.lid) return null;
+  const k = JSON.stringify([rpSel(), TR.rs || "", (LR.cur && LR.cur.str) || "", (RT.path || []).length]); if (R._sh && R._sh.k === k) return R._sh; let G = null; try { G = rmGeo(P); } catch (e) {} if (!G) return null;
+  const p = [], S = [0], put = c => { const q = p[p.length - 1]; if (!c || (q && nmTo(q, c) < .02)) return; if (q) S.push(S[S.length - 1] + nmTo(q, c)); p.push(c); };
+  if (!G.drw.p.length) put(G.dep); ["drw", "sid", "en", "star", "ap"].forEach(x => G[x].p.forEach(put)); if (!G.arw.p.length) put(G.arr); if (p.length < 2) return null;
+  return (R._sh = { k, G, p, S, len: S[S.length - 1] }); }
+function rtShownAt(R, f) { const X = rtShown(R); if (!X) return rAt(R, f); const w = Math.max(0, Math.min(1, f)) * X.len; let i = 1; while (i < X.p.length - 1 && X.S[i] < w) i++; const d = X.S[i] - X.S[i - 1]; return gcAt(X.p[i - 1], X.p[i], d ? (w - X.S[i - 1]) / d : 0); }
+// waypoints on that route: SID, enroute, STAR and approach fixes, with the distance along it
+function rtShownFix(R, F) { const X = rtShown(R); if (!X) return F; const out = [], seen = new Set(), add = (n, c, p) => { if (seen.has(n)) return; let b = 0, bd = 1e9; X.p.forEach((q, i) => { const d = nmTo(q, c); if (d < bd) { bd = d; b = i; } }); if (bd > 1) return; seen.add(n); out.push({ n, c, p, d: X.S[b] }); };
+  const g = X.G, N = L => L.f.length; add(R.dep.id, X.p[0], 0); out[0].c = R.dep.c;
+  g.sid.f.forEach(([n, c], i) => add(n, c, i === N(g.sid) - 1 ? 1 : 2)); g.star.f.forEach(([n, c], i) => add(n, c, i ? 2 : 1)); g.ap.f.forEach(([n, c]) => add(n, c, 2));
+  (F || []).forEach(f => { if (!f.t && f.p && f.c) add(f.n, f.c, f.p); }); seen.delete(R.dest.id); out.push({ n: R.dest.id, c: R.dest.c, p: 0, d: X.len }); return out.sort((a, b) => a.d - b.d); }
+// redraw a map layer when the picks change while the map is open
+function rtShownLive(G, R, draw) { let k = null, el = null; const f = () => { if (el && !document.body.contains(el)) { RSH.delete(f); return; } const X = rtShown(R), n = X ? X.k : ""; if (!X && k != null) return; /* picks being worked out: keep what is drawn */ if (n !== k) { k = n; draw(); } };
+  G.on("add", () => { el = G._map && G._map.getContainer(); RSH.add(f); f(); }); G.on("remove", () => RSH.delete(f)); f(); }
+function routeLayer(R) { const G = L.layerGroup(), ref = llRef(R), w = r => ({ ...r, c: llW(r.c, ref) }), ln = L.polyline([], { color: "#14324f", weight: 3 }).addTo(G);
+  rtShownLive(G, R, () => { const X = rtShown(R); ln.setLatLngs(llLine(X ? X.p : rLine(R, 64), ref)); });
   R.alts.forEach((a, i) => { L.polyline(llLine(gcLine(R.dest.c, a.c, 16), ref), { color: "#5b2a9a", weight: 2, dashArray: "6 5" }).addTo(G); apMark(w(a), "#5b2a9a", i ? "ALT 2" : "ALT").addTo(G); });
   apMark(w(R.dep), "#24578f", "DEP").addTo(G); apMark(w(R.dest), "#14324f", "DEST").addTo(G); return G; }
 // diversion airports colored by the latest METAR, with 25 NM rings and trauma / stroke centers (moved from the Diversions tile map, Steven 2026-12-22)
@@ -20767,6 +20785,8 @@ const rmRm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: red
 function rmRwy(A, end) { try { for (const x of (A && A.r) || []) { const E = x && x[14]; if (!Array.isArray(E)) continue; const i = E.findIndex(q => q && q[0] === end); if (i < 0) continue;
   const o = E.find((q, j) => j !== i && q && isFinite(q[1]) && isFinite(q[2])); if (o && isFinite(E[i][1]) && isFinite(E[i][2])) return [[+E[i][1], +E[i][2]], [+o[1], +o[2]]]; } } catch (e) {} return null; }
 const rmD2 = (a, b) => { const k = Math.cos(a[0] * D2R), x = (a[1] - b[1]) * k, y = a[0] - b[0]; return x * x + y * y; };
+// the enroute points between the picked SID and STAR: your typed route or the likely one (FAA preferred or coded); null for direct
+function rtEnPath(R) { const C = LR.cur; return C && C.bpath && String(LR.key || "").startsWith(R.dl + "|" + R.al + "|") && !!C.you === !!TR.rs ? C.bpath : RT.path || null; }
 function rmGeo(R) { const from = aptLL(R.DA0), to = aptLL(R.AA), dr = rmRwy(R.DA0, R.drw), ar = rmRwy(R.AA, R.arw), G = {}, add = (L, t, at) => { if (L.length && L[L.length - 1][0] === t) return; const c = rpFx(t, at); if (c) L.push([t, c]); };
   G.drw = { p: dr || [], f: [] };
   const sp = (R.sid && (R.sids.find(x => x.p === R.sid && x.t === R.sidt) || {}).pts) || [], sf = []; sp.forEach(x => { if (!sf.length || sf[sf.length - 1][0] !== x[0]) sf.push(x); });
@@ -20785,8 +20805,12 @@ function rmGeo(R) { const from = aptLL(R.DA0), to = aptLL(R.AA), dr = rmRwy(R.DA
   G.arw = { p: ar || [], f: [] };
   // enroute: the trip's route line (pasted route, preferred route or great circle) between the SID end and the STAR / approach start
   const e0 = G.sid.p.length ? G.sid.p[G.sid.p.length - 1] : dr ? dr[1] : from, e1 = tf.length ? tf[0][1] : af.length ? af[0][1] : thr; let en = [e0, e1].filter(Boolean);
-  try { if (RT && e0 && e1) { const P = rLine(RT, 180); let i0 = 0, b0 = 1e9; P.forEach((c, i) => { const d = rmD2(c, e0); if (d < b0) { b0 = d; i0 = i; } }); let i1 = P.length - 1, b1 = 1e9; for (let i = i0; i < P.length; i++) { const d = rmD2(P[i], e1); if (d < b1) { b1 = d; i1 = i; } }
-    if (i1 > i0 + 1) en = [e0, ...P.slice(i0 + 1, i1), e1]; } } catch (x) {}
+  try { if (RT && e0 && e1) { const V = rtEnPath(R), gc = (a, b) => gcLine(a, b, Math.max(1, Math.min(120, Math.ceil(nmTo(a, b) / 25)))); en = gc(e0, e1); // no route words: great circle from the SID's last fix
+    if (V && V.length > 2) { const P = [V[0]], ix = [0]; for (let i = 1; i < V.length; i++) { P.push(...gc(V[i - 1], V[i]).slice(1)); ix.push(P.length - 1); }
+      let i0 = 0, b0 = 1e9; P.forEach((c, i) => { const d = rmD2(c, e0); if (d < b0) { b0 = d; i0 = i; } }); let i1 = P.length - 1, b1 = 1e9; for (let i = i0; i < P.length; i++) { const d = rmD2(P[i], e1); if (d < b1) { b1 = d; i1 = i; } }
+      // still on the leg out of (or into) the airport: go straight between the SID / STAR fix and the route's first / last fix
+      i0 = Math.max(i0, ix[1] - 1); i1 = Math.min(i1, ix[ix.length - 2] + 1);
+      if (i1 > i0 + 1) { const M = P.slice(i0 + 1, i1); en = [...gc(e0, M[0]).slice(0, -1), ...M, ...gc(M[M.length - 1], e1).slice(1)]; } } } } catch (x) {}
   G.en = { p: en.length > 1 ? en : [], f: [] };
   // one continuous longitude run from departure to landing (Pacific trips stay on one side of 180°)
   let ref = from ? from[1] : 0; RQ_K.forEach(k => { const g = G[k]; const un = c => { let lo = c[1]; while (lo - ref > 180) lo -= 360; while (ref - lo > 180) lo += 360; return [c[0], lo]; };
@@ -20810,7 +20834,7 @@ function rmDraw() { const e = RM.e, R = RM.R; if (!e || !R || !RM.box.isConnecte
     const [, u, op] = BASES[PREF.base] || BASES.light; baseTL(u, { ...op, keepBuffer: 2 }).addTo(RM.map); RM.lyr = L.layerGroup().addTo(RM.map); RM.map.setView([39, -98], 3); RM.map._snapHint = 1; /* airports still open the quick look; no hint pill on this small map */
     RM.map.on("moveend zoomend", rmDeclutter); let lw = 0, lh = 0; new ResizeObserver(() => { if (!el.isConnected || !el.offsetWidth) return; if (Math.abs(el.offsetWidth - lw) < 2 && Math.abs(el.offsetHeight - lh) < 2) return; lw = el.offsetWidth; lh = el.offsetHeight; RM.map.invalidateSize({ pan: false }); rmFit(false); }).observe(el); }
   else RM.map.invalidateSize({ pan: false });
-  const gk = JSON.stringify([rpSel(), R.dl, R.al, RT && Math.round(RT.dist || 0), TR.rs || ""]); if (gk !== RM.gk) { RM.gk = gk; try { RM.geo = rmGeo(R); } catch (x) { RM.geo = null; } }
+  const gk = JSON.stringify([rpSel(), R.dl, R.al, RT && Math.round(RT.dist || 0), TR.rs || "", (LR.cur && LR.cur.str) || ""]); if (gk !== RM.gk) { RM.gk = gk; try { RM.geo = rmGeo(R); } catch (x) { RM.geo = null; } }
   if (!RM.geo) { e.classList.add("rrnomap"); return; } e.classList.remove("rrnomap");
   const sel = rmSelOf(e), I = RM.info || {}, vk = JSON.stringify([gk, sel, I.lv, I.n]); if (vk !== RM.vk) { RM.vk = vk; rmLayers(sel); }
   const fk = gk + "|" + sel; if (fk !== RM.fk) { const geoCh = RM.fk == null || RM.fk.split("|")[0] !== gk; RM.fk = fk; rmFit(!geoCh); }
@@ -20862,7 +20886,7 @@ function rmWire(e) { let x0 = null, y0 = 0, dx = 0, lock = 0, id = null, t = nul
   const end = () => { if (x0 == null) return; x0 = null; if (!lock) return; e._rmsw = Date.now(); t.classList.remove("drag"); t.style.transform = ""; let p = RM.pg; if (dx < -W * .18) p = 1; else if (dx > W * .18) p = 0; rmPage(e, p); };
   e.addEventListener("pointerup", end); e.addEventListener("pointercancel", end);
   new ResizeObserver(() => { const n = rmNar(e); if (n !== e._rmn && RP.cur) { e._rmn = n; if (!n) { const g = e.querySelector(".rrg"); if (g) g.style.height = ""; } rqRender(e, RP.cur); } }).observe(e); }
-function rqRender(e, R) { { const a = document.activeElement; if (RP.paste && a && a.id === "rrpin" && e.contains(a)) { e._pp = 1; return; } } e._pp = 0; try { rlDraw(R); } catch (x) {} const O = TR.rp || {}, NB = RP.nb, op = (v, l, cur, dis) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}${dis ? " disabled" : ""}>${esc(l)}</option>`;
+function rqRender(e, R) { setTimeout(rtShownPing, 0); { const a = document.activeElement; if (RP.paste && a && a.id === "rrpin" && e.contains(a)) { e._pp = 1; return; } } e._pp = 0; try { rlDraw(R); } catch (x) {} const O = TR.rp || {}, NB = RP.nb, op = (v, l, cur, dis) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}${dis ? " disabled" : ""}>${esc(l)}</option>`;
   const src = { drw: R.drwSrc, sid: O.sid != null || R.sidRs ? "you" : "d", en: TR.rs ? "you" : "d", star: O.star != null || R.starRs ? "you" : "d", ap: R.apSrc, arw: R.arwSrc };
   const apN = R.ap ? ((R.aps.find(a => a.id === R.ap) || {}).n || R.ap).replace(/ RWY /, " ") : "Visual / none";
   const val = { drw: R.drw, sid: R.sid ? ncPN(R.sid) + (R.sidt ? " · " + R.sidt : "") : "None", en: LR.cur ? (LR.cur.o && LR.cur.o.k === "p" ? "Preferred route" : LR.cur.o && LR.cur.o.k === "c" ? "CDR " + LR.cur.o.code : LR.cur.you ? "Your route" : "Direct") : RT ? fmt(RT.dist) + " NM" : "—", star: R.star ? (R.start ? R.start + " · " : "") + ncPN(R.star) : "None", ap: apN, arw: R.arw };
@@ -20937,7 +20961,10 @@ async function lrCompute(R) { if (!RT || !R) return null; const fl = RT.fl || 41
   const build = o => { const T = o ? lrToks(o.rs, idsD.concat(idsA)) : [], hasSid = T.length && lrIsProc(T[0], PD, "D"), hasStar = T.length && lrIsProc(T[T.length - 1], PA, "E");
     const sid = hasSid ? T[0] : R.sid || "", star = hasStar ? T[T.length - 1] : R.star || "", body = T.slice(hasSid ? 1 : 0, hasStar ? -1 : undefined);
     const str = [sid, ...body, star].filter(Boolean).join(" "); let path = null; try { const P = meaParse(RT, G, str); if (P.pts.length >= 2) path = P.pts.map(x => x.c); } catch (e) {}
-    return { o, sid, sidT: hasSid ? "route" : R.sid ? "flow" : "", star, starT: hasStar ? "route" : R.star ? "flow" : "", body, str, path }; };
+    // bpath = the enroute words alone, without the route's own SID and STAR: the map adds the ones you picked (rmGeo)
+    let bpath = null; try { const aw = t => !!(G && G.w[t]), end = (L, p, t, last) => { const q = (L.find(x => x.p === p && x.t === t) || {}).pts || []; return q.length ? q[last ? q.length - 1 : 0][0] : ""; };
+      const w = [aw(body[0]) ? end(R.sids, R.sid, R.sidt, 1) : "", ...body, aw(body[body.length - 1]) ? end(R.stars, R.star, R.start, 0) : ""].filter(Boolean); bpath = meaParse(RT, G, w.join(" ")).pts.map(x => x.c); } catch (e) {}
+    return { bpath, o, sid, sidT: hasSid ? "route" : R.sid ? "flow" : "", star, starT: hasStar ? "route" : R.star ? "flow" : "", body, str, path }; };
   const own = (TR.rs || "").trim(), pick = opts[0] || null, L = own ? { ...build({ k: "you", rs: own }), you: 1 } : pick ? build(pick) : { ...build(null), direct: 1 };
   if (!L.path) L.path = RT.path || [R.DA0 && aptLL(R.DA0), R.AA && aptLL(R.AA)].filter(Boolean);
   L.opts = opts; L.build = build; L.fl = fl; return L; }
