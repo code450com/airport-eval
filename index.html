@@ -16052,12 +16052,22 @@ const loadOnce = {}; function needJs(src, css) { if (loadOnce[src]) return loadO
     const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => { delete loadOnce[src]; no(new Error(src)); }; document.head.appendChild(s); })); }
 // full screen for a map box: the browser's real full screen where it works (desktop, Android, iPad), else a page overlay;
 // inside the Squarespace iframe the overlay also asks the host page to stretch the iframe over the screen (g5fs message)
+const g5Unlock = () => { document.documentElement.classList.remove("g5fs"); };
+// Safety net for a page that won't scroll: full screen and pop-ups hold the page still while they cover it. If the page itself (nothing fixed on top)
+// can be touched, whatever held it is gone, so let it scroll again.
+{ const free = e => { const H = document.documentElement, B = document.body; if (!H.classList.contains("g5fs") && B.style.overflow !== "hidden") return;
+    for (let x = e.target; x && x.nodeType === 1 && x !== B; x = x.parentElement) { const p = getComputedStyle(x).position; if (p === "fixed") return; } if (e.target === B || e.target === H) return; g5Unlock(); B.style.overflow = ""; };
+  document.addEventListener("touchstart", free, { passive: true, capture: true }); document.addEventListener("wheel", free, { passive: true, capture: true }); }
 function g5FullWire(W, btn, after) {
   const inFrame = window.parent !== window, fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const lab = on => { btn.textContent = on ? "✕ Exit full screen" : "⤢ Full screen"; };
   const done = () => { const on = W.classList.contains("fs") || fsEl() === W; lab(on); W.classList.toggle("ffs", on); /* ffs = full screen either way (page overlay or the browser's own) */ setTimeout(after, 60); setTimeout(after, 400); };
   const ovOff = () => { if (!W.classList.contains("fs")) return; W.classList.remove("fs"); document.documentElement.classList.remove("g5fs"); if (inFrame) try { window.parent.postMessage({ g5fs: 0 }, "*"); } catch (e) {} if (W.__y != null) window.scrollTo(0, W.__y); done(); };
-  const ovOn = () => { W.__y = window.scrollY; W.classList.add("fs"); document.documentElement.classList.add("g5fs"); if (inFrame) try { window.parent.postMessage({ g5fs: 1 }, "*"); } catch (e) {} done(); };
+  const ovOn = y => { W.__y = typeof y === "number" ? y : window.scrollY; W.classList.add("fs"); document.documentElement.classList.add("g5fs"); if (inFrame) try { window.parent.postMessage({ g5fs: 1 }, "*"); } catch (e) {} done();
+    // the box can be redrawn or its tile closed while it fills the screen (new route picks, trip refresh): then nobody is left to press Exit, so give the page its scrolling back (Steven 2026-12-28, iPad stuck)
+    const seen = x => x.isConnected && x.getClientRects().length > 0, iv = setInterval(() => { if (!W.classList.contains("fs")) return clearInterval(iv); if (seen(W)) return; clearInterval(iv);
+      if ([...document.querySelectorAll(".fs")].some(x => x !== W && seen(x))) return; W.classList.remove("fs"); g5Unlock(); if (inFrame) try { window.parent.postMessage({ g5fs: 0 }, "*"); } catch (e) {} if (W.__y != null) window.scrollTo(0, W.__y); }, 400); };
+  W.__fsOn = ovOn;
   const onChg = () => { if (!fsEl() || fsEl() === W) done(); };
   // page-wide listeners drop themselves once this map box is gone (they piled up with every redraw before; code scan 2026-12-27)
   const ac = new AbortController(), gone = () => { if (W.isConnected || !W.__wired) return false; ac.abort(); return true; }; setTimeout(() => { W.__wired = 1; }, 0);
@@ -16862,7 +16872,8 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
   const mcSet = k => { if (!MC_PG.some(p => p.k === k)) return; altShut(); if (k !== pg) ctx.pgIn = 1; pg = k; skey = "mapL-route-" + k; try { localStorage.setItem("mapPg-route", k); } catch (e) {} if (ctx.mc3) ctx.mc3(k); const want = pgOn(k);
     side.querySelectorAll("[data-ly]").forEach(x => { const y = want.includes(x.dataset.ly); if (x.checked !== y) { x.checked = y; turn(x.dataset.ly, y); } }); lyCnt(); mcDraw(); say(mcSum(k)); };
   ctx.onWind = () => { const t = side.querySelector('[data-ly="wind"] ~ span'); if (t) t.textContent = `Winds at ${flLbl(ctx.windFl || ctx.R.fl)}`; mcDraw(); bar(); if (mc) say(`Altitude now ${esc(flLbl(ctx.windFl || ctx.R.fl))}`); };
-  if (mc) { MC_LIVE = { el: W, set: mcSet };
+  if (mc) { { const o = MC_LIVE && MC_LIVE.el; if (o && o !== W && !o.isConnected && o.classList.contains("fs") && document.documentElement.classList.contains("g5fs") && W.getClientRects().length) W.__fsOn(o.__y); } /* redrawn while full screen: stay full screen */
+    MC_LIVE = { el: W, set: mcSet };
   // Airspace page in 3D (Steven 2026-12-24): the Class B shelves on your departure and arrival with your path (cb3Spec, same as the Route Alerts 3D), tilt under them too
   ctx.mc3 = mc3Sync; ctx.mc3Show = mc3Show; mc3Sync(pg); // block function: mcSet reaches it through ctx.mc3 (strict mode keeps it inside this block)
   function mc3Sync(k) { const mp = W.querySelector(".mmap"); if (mp && !mp.querySelector(".mc3f")) { mp.insertAdjacentHTML("beforeend", `<button type="button" class="mc3f" data-mc3d hidden aria-pressed="false">3D</button>`); const f = mp.querySelector(".mc3f"); ["pointerdown", "touchstart", "mousedown", "dblclick"].forEach(t => f.addEventListener(t, e => e.stopPropagation(), { passive: true })); }
