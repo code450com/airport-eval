@@ -1310,7 +1310,7 @@ async function eSum(env, J) {
         if (!lv) continue; items.push({ k: `${p[0]}:${p[1]}:n:${r.id}`, lv, ap: p[1], role: p[0], t, txt: `NOTAM ${tx.slice(0, 140)}${tx.length > 140 ? "…" : ""}` }); } } catch (e) {} }
   // fuel NOTAMs and flow programs (same helpers as the Watch List alerts)
   try { const F = await wlxFuel(env, ids.map(id => ({ id, us: eUS(id) }))); if (F) P.forEach(([role, id, t]) => { const w = wlxFuK(F, id, t); if (w) items.push({ k: `${role}:${id}:fuel`, lv: "a", ap: id, role, t, txt: `FUEL ${w}` }); }); } catch (e) {}
-  try { const FL = await wlxFlow(); if (FL) P.filter(p => p[0] !== "alt").forEach(([role, id, t]) => { const o = FL[id.replace(/^K(?=[A-Z0-9]{3}$)/, "")]; if (o && t + 36e5 > o.t0 && t - 36e5 < o.t1) items.push({ k: `${role}:${id}:flow`, lv: /ground stop/.test(o.why) ? "r" : "a", ap: id, role, t, txt: o.why.charAt(0).toUpperCase() + o.why.slice(1) }); }); } catch (e) {}
+  try { const FL = await wlxFlow(); if (FL) P.filter(p => p[0] !== "alt").forEach(([role, id, t]) => { const o = FL[id.replace(/^K(?=[A-Z0-9]{3}$)/, "")]; if (o && !(o.arr && role === "dep") && t + 36e5 > o.t0 && t - 36e5 < o.t1) items.push({ k: `${role}:${id}:flow`, lv: /ground stop/.test(o.why) ? "r" : "a", ap: id, role, t, txt: o.why.charAt(0).toUpperCase() + o.why.slice(1) }); }); } catch (e) {}
   const rk = { r: 0, a: 1, n: 2, g: 3 }, ro = { dep: 0, dest: 1, alt: 2 }; items.sort((x, y) => rk[x.lv] - rk[y.lv] || ro[x.role] - ro[y.role]);
   return { at: now, items, nonUS: ids.filter(id => !eUS(id)) }; }
 // what got worse since the last summary: new red/amber items, or amber -> red
@@ -1458,7 +1458,7 @@ const flowKeep = a => { const o = { a: a.airportId, n: a.airportLongName || "", 
   return o; };
 // "ATCSCC ADVZY 092 DCC 12/16/2026 FCA RQD / NAME: FCA006:LAKE_ERIE_WEST_PARTIAL / CONSTRAINED AREA: CZY / VALID: FCA ENTRY TIME FROM 161900 TO 170400"
 function flowRr(html) { const t = String(html || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ");
-  const out = []; const re = /ATCSCC ADVZY (\d+) (\S+) (\d{2}\/\d{2}\/\d{4}) (.*?) NAME: ?(\S+) CONSTRAINED AREA: ?(\S+) VALID: ?(.*?)(?= Show Advisory| ATCSCC ADVZY|$)/g; let m;
+  const out = []; const re = /ATCSCC ADVZY (\d+) (\S+) (\d{2}\/\d{2}\/\d{4}) (.*?) NAME: ?(\S+) CONSTRAINED AREA: ?(.*?) VALID: ?(.*?)(?= Show Advisory| ATCSCC ADVZY|$)/g; let m;
   while ((m = re.exec(t)) && out.length < 80) { const v = m[7].match(/(\d{6})\s+TO\s+(\d{6})/); out.push({ n: +m[1], fac: m[2], d: m[3], k: m[4].trim(), nm: m[5].trim(), ar: m[6].trim(), v: m[7].trim().slice(0, 120), t0: v ? v[1] : "", t1: v ? v[2] : "" }); }
   return out; }
 async function flowAll() { const [ev, plan, enr, rr] = await Promise.allSettled([flowJ("https://nasstatus.faa.gov/api/airport-events"), flowJ("https://nasstatus.faa.gov/api/operations-plan"), flowJ("https://nasstatus.faa.gov/api/enroute-events"),
@@ -1466,13 +1466,16 @@ async function flowAll() { const [ev, plan, enr, rr] = await Promise.allSettled(
   const b = { at: new Date().toISOString() };
   if (ev.status === "fulfilled" && Array.isArray(ev.value)) b.ev = ev.value.map(flowKeep); else b.evErr = String(ev.reason && ev.reason.message || "no answer");
   if (plan.status === "fulfilled" && plan.value) b.plan = { link: plan.value.link || "", t: (plan.value.terminalPlanned || []).map(x => String(x.event || "").replace(/\t/g, " ")), e: (plan.value.enRoutePlanned || []).map(x => String(x.event || "").replace(/\t/g, " ")) };
-  if (enr.status === "fulfilled") b.enr = enr.value; // shape not seen yet (none active when built): the page reads it loosely
+  if (enr.status === "fulfilled") b.enr = enr.value; // [{ airspaceFlowProgram: { afpName, startTime, endTime, avgDelay, fuelFlowAdvisoryDelayTime }, line | circle | polygon, arrivesAny, departsAny, ... }]: the page matches it to the route
   if (rr.status === "fulfilled") { b.rr = flowRr(rr.value); if (!b.rr.length && /ADVZY/.test(rr.value)) { const t = String(rr.value), i = t.indexOf("ADVZY"); b.rrErr = "reroutes not parsed near: " + JSON.stringify(t.slice(Math.max(0, i - 150), i + 350)); } else if (!/ADVZY|Current Reroutes/.test(rr.value)) b.rrErr = "FAA reroutes page not readable: " + (String(rr.value).match(/<title>([^<]*)/i) || [, String(rr.value).slice(0, 60)])[1]; } else b.rrErr = String(rr.reason && rr.reason.message || "no answer");
   return b; }
 // Watch List FLOW trigger: ground stops and ground delay programs now in force, by FAA 3-letter id (one FAA read per 3 minutes for all lists)
 let FLW = null;
 async function wlxFlow() { if (FLW && Date.now() - FLW.at < 18e4) return FLW.m; const m = {}; try { const b = await flowAll(); (b.ev || []).forEach(o => { const x = o.gs || o.gdp; if (!x) return; const t0 = Date.parse(x.t0) || Date.now(), t1 = Date.parse(x.t1) || t0 + 2 * 36e5, z = t => new Date(t).toISOString().slice(11, 16).replace(":", "") + "Z";
-      m[o.a] = { t0, t1, why: o.gs ? `ground stop until ${z(t1)} (${String(o.gs.c || "").toLowerCase()}), chance of extension ${String(o.gs.pe || "not given").toLowerCase()}` : `ground delay program, average ${Math.round(+o.gdp.avg || 0)} min, until ${z(t1)} (${String(o.gdp.c || "").toLowerCase()})` }; }); } catch (e) { return FLW ? FLW.m : null; }
+      m[o.a] = { t0, t1, why: o.gs ? `ground stop until ${z(t1)} (${String(o.gs.c || "").toLowerCase()}), chance of extension ${String(o.gs.pe || "not given").toLowerCase()}` : `ground delay program, average ${Math.round(+o.gdp.avg || 0)} min, until ${z(t1)} (${String(o.gdp.c || "").toLowerCase()})` }; });
+      // airspace flow programs that name arrival airports (FCASD1 for MMSD, 2026-12-28); ones defined only by a line need the route, so the page checks those
+      (Array.isArray(b.enr) ? b.enr : []).forEach(e => { const a = e && e.airspaceFlowProgram; if (!a) return; const t0 = Date.parse(a.startTime), t1 = Date.parse(a.endTime); if (!t0 || !t1) return; const z = t => new Date(t).toISOString().slice(11, 16).replace(":", "") + "Z";
+        String(e.arrivesAny || "").toUpperCase().split(/[\s,;\/]+/).filter(Boolean).forEach(id => { const k = id.replace(/^K(?=[A-Z0-9]{3}$)/, ""); if (!m[k]) m[k] = { t0, t1, arr: 1, why: `airspace flow program ${a.afpName} for arrivals, average ${Math.round(+a.avgDelay || 0)} min, ${z(t0)} to ${z(t1)} (${String(a.impactingCondition || "").toLowerCase()})` }; }); }); } catch (e) { return FLW ? FLW.m : null; }
   FLW = { at: Date.now(), m }; return m; }
 async function flowLog(env) { if (!env.DISPATCH) return; const b = await flowAll(); if (!b.ev) return;
   await env.DISPATCH.prepare("CREATE TABLE IF NOT EXISTS flowlog (day TEXT NOT NULL, a TEXT NOT NULL, k TEXT NOT NULL, c TEXT, avg REAL, mx INTEGER, t0 TEXT, t1 TEXT, n INTEGER DEFAULT 1, PRIMARY KEY (day, a, k)) WITHOUT ROWID").run();

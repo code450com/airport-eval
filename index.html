@@ -14171,7 +14171,7 @@ Object.assign(window, { FUC, fuJetN, fuPut, fuGet, fuJudge, fuSpot, fuCap, fuWhe
 // FAA traffic flow programs that touch the trip, and the fastest way to get the passengers where they're going.
 // Data (helper /flow, 60 s cache): FAA NAS Status airport events (ground stops with chance of extension, ground delay programs with scope and the
 // FAA's delay-by-arrival-time table "fuelFlowAdvisoryDelayTime", departure/arrival delays, closures, arrival rates), en route events (AFP/CTOP),
-// the ATCSCC Operations Plan, and fly.faa.gov's current reroutes / FCA list. /flowhist = the helper's own log (every 15 min since it shipped).
+// AFPs with their FCA shape, filters and delay table), the ATCSCC Operations Plan, and fly.faa.gov's current reroutes / FCA list. /flowhist = the helper's own log (every 15 min since it shipped).
 // Shown in: Route Alerts FLOW chip (F1; grey "FLOW outlook" when only the plan or weather says one is likely) with its opened panel,
 // the Beat the delay card under Route Alerts (F2, only when a program changes your trip), Watch List FLOW trigger.
 // Options: O1 nearby airport not in the program (Destination finder: jet fit, TAF vs your lowest approach, TomTom drive), O2 take the EDCT,
@@ -14185,7 +14185,8 @@ function tmiHist(a) { if (!hasHelper() || !a) return Promise.resolve(null); if (
   return (TMI.H[a] = fetch(`${HELPER_URL}/flowhist?a=${encodeURIComponent(a)}`).then(r => r.ok ? r.json() : null).catch(() => { delete TMI.H[a]; return null; })); }
 const tmiDur = m => { m = Math.max(0, Math.round(m)); return m >= 60 ? `${Math.floor(m / 60)} hr${m % 60 ? " " + String(m % 60).padStart(2, "0") : ""}` : `${m} min`; };
 const tmiCap = s => String(s || "").toLowerCase().replace(/^./, c => c.toUpperCase());
-const tmiLid = a => a && !a.A?.world ? (a.lid || lidOf(a.id)) : null;
+// the airport's id in the FAA flow data: 3-letter id in the U.S., ICAO elsewhere (Canada is listed by its last 3 letters)
+const tmiLid = a => { if (!a) return null; if (!a.A?.world) return a.lid || lidOf(a.id); const id = String(a.id || "").toUpperCase(); return /^C[YZ]/.test(id) && !TMI.ev[id] && TMI.ev[id.slice(1)] ? id.slice(1) : id || null; };
 // which Center the departure is in (FAA official LOW Center lines when artcc.js loads, else VATSIM outlines), "ZDV"
 async function tmiCtr(c) { try { await needArtcc(); const id = firAt(c, false); if (/^KZ/.test(id)) return id.slice(1); } catch (e) {} try { const F = await mdFirs(); const z = F.find(f => /^KZ/.test(f.id) && czIn(f, c[0], c[1])); return z ? z.id.slice(1) : null; } catch (e) { return null; } }
 // Is the departure inside the program's scope? true / false / null (can't tell: treated as in)
@@ -14204,7 +14205,7 @@ function tmiDelay(g, T) { const t1 = Date.parse(g.t1), t0 = Date.parse(g.t0); if
   if (g.das && g.das.d && g.das.d.length) { const s = Date.parse(g.das.t0), i = Math.floor((T - s) / 9e5); if (i >= 0 && i < g.das.d.length) return +g.das.d[i] || 0; if (i >= g.das.d.length) return 0; }
   return T >= t0 ? +g.avg || 0 : 0; }
 // what flow programs do to a flight that takes off at off and lands at T at airport lid: wait minutes, kind, words
-async function tmiEff(lid, off, T, R, depLid) { const o = TMI.ev[lid], x = { lid, wait: 0, k: "", lv: "g", w: [], o };
+async function tmiEff(lid, off, T, R, depLid, fly) { const o = TMI.ev[lid], x = { lid, wait: 0, k: "", lv: "g", w: [], o };
   if (o) { if (o.gs) { const t1 = Date.parse(o.gs.t1), S = await tmiScope(o.gs, R);
       if (T >= Date.parse(o.gs.t0) - 2 * 36e5 && off < t1 && S.in !== false) { const w = Math.round((t1 - off) / 6e4); x.wait = Math.max(x.wait, w); x.k = "gs"; x.lv = "r"; x.w.push(`Ground stop until ${hhmmZ(t1)} (${tmiCap(o.gs.c)}), FAA chance of extension ${tmiCap(o.gs.pe || "not given")}`); x.S = S; }
       else if (off < t1 && S.in === false) x.w.push(`Ground stop until ${hhmmZ(t1)}, but ${S.why}`); }
@@ -14214,32 +14215,77 @@ async function tmiEff(lid, off, T, R, depLid) { const o = TMI.ev[lid], x = { lid
       else if (T > Date.parse(o.gdp.t1)) x.w.push(`Ground delay program ends ${hhmmZ(Date.parse(o.gdp.t1))}, before you land`); }
     if (o.arr && o.arr.avg) { x.air = +o.arr.avg; x.w.push(`Arrival delays about ${tmiDur(o.arr.avg)} (${o.arr.tr || "steady"}): ${o.arr.why}`); if (x.lv === "g") x.lv = "a"; }
     if (o.cl && T >= Date.parse(o.cl.t0) && T <= Date.parse(o.cl.t1)) { x.w.push(`Closure NOTAM: ${o.cl.tx}`); x.cl = true; } }
+  // airspace programs the flight enters (fly: "trip" = the trip's route, "gc" = great circle to another airport; not for alternates, whose flights aren't filed there)
+  if (fly) { x.af = await tmiAfpAll(R, off, T, fly === "gc"); const lag = z => T - z.te; x.af.filter(z => z.st === "in" || z.st === "maybe").sort((a, b) => b.d - a.d).forEach(z => { const f = z.f, on = z.st === "in";
+      x.w.push(`Airspace flow program ${f.nm}${on ? "" : " may apply"} (${tmiCap(f.c)}, ${tmiWho(f)}): ${z.d ? `FAA delay for entering it at ${hhmmZ(z.te)} ≈ ${tmiDur(z.d)}` : `little or no delay for entering it at ${hhmmZ(z.te)}`} (average ${tmiDur(f.avg)}, ${tmiWin(f)})${on ? "" : `. Check it: ${z.why}`}`);
+      if (on && z.d > x.wait && x.k !== "gs") { const L = lag(z), sh = t => new Date(Date.parse(t) + L).toISOString(); x.wait = z.d; x.k = "afp"; x.lv = z.d >= 90 ? "r" : "a"; x.z = z; x.S = null; x.g = { ...f, t0: sh(f.t0), t1: sh(f.t1), das: f.das && { t0: sh(f.das.t0), d: f.das.d }, og: f }; } }); }
   const od = depLid && TMI.ev[depLid]; if (od && od.dep && od.dep.avg) { x.dd = +od.dep.avg; }
   return x; }
+// ---- airspace flow programs (AFP; Steven 2026-12-28: FCASD1 for MMSD was live and his KFNL-MMSD trip showed nothing).
+// Each has a line, circle or polygon (the FCA), altitudes, a heading, departure/arrival filters and the FAA's delay table by the time you ENTER the FCA.
+const tmiAfps = () => { const J = TMI.J; if (!J) return []; if (J.afp) return J.afp; const L = [], tk = s => String(s || "").toUpperCase().split(/[\s,;\/]+/).filter(Boolean), P = x => [].concat(x && x.points && x.points.point || []).map(q => [+q.latitude, +q.longitude]).filter(q => isFinite(q[0]) && isFinite(q[1]));
+  (Array.isArray(J.enr) ? J.enr : []).forEach(e => { try { const a = e && e.airspaceFlowProgram; if (!a || !a.afpName || !(Date.parse(a.endTime) > 0)) return; const f = a.fuelFlowAdvisoryDelayTime, d = f && f.dasDelays, sh = e.line || e.circle || e.polygon, cc = e.circle && e.circle.center;
+    L.push({ nm: a.afpName, c: a.impactingCondition || "", avg: +a.avgDelay || 0, t0: a.startTime, t1: a.endTime, das: d && Array.isArray(d.dasDelay) ? { t0: d.delayTimeAmount || f.startTime, d: d.dasDelay.slice().sort((x, y) => x.seq - y.seq).map(x => x.delay) } : null,
+      lo: +a.lowerAltitude || 0, hi: +a.upperAltitude || 600, ln: e.line ? P(e.line) : null, ci: cc ? { c: [+cc.latitude, +cc.longitude], r: +e.circle.radius || 0 } : null, pg: e.polygon ? P(e.polygon) : null, mv: !!(sh && +sh.speed),
+      aa: tk(e.arrivesAny), an: tk(e.arrivesNone), da: tk(e.departsAny), dn: tk(e.departsNone), any: !!e.isAnyConditions, hd: String(e.fcaHeadingDirection || "").toLowerCase(), cm: e.comments || "", adv: /^https:\/\//.test(e.advisoryUrl || "") ? e.advisoryUrl : "" }); } catch (x) {} });
+  return (J.afp = L); };
+const tmiWin = g => `${hhmmZ(Date.parse(g.t0))} to ${hhmmZ(Date.parse(g.t1))}`;
+const tmiWho = f => [f.aa.length ? `flights to ${f.aa.join(", ")}` : "", f.da.length ? `departures from ${f.da.join(", ")}` : "", f.hd ? `${f.hd} flights` : ""].filter(Boolean).join(f.any ? " or " : ", ") || "flights crossing it";
+// is this airport on an FCA filter list? true / false / null (a facility we can't place, such as a TRACON)
+async function tmiOn(L, a) { const id = String(a.id || "").toUpperCase(), S = new Set([id, a.lid, tmiLid(a), id.replace(/^K(?=[A-Z0-9]{3}$)/, "")].filter(Boolean)); if (L.some(t => S.has(t) || S.has(t.replace(/^K(?=[A-Z0-9]{3}$)/, "")))) return true;
+  if (L.some(t => /^Z[A-Z]{2}$/.test(t))) { const c = await tmiCtr(a.c); if (c && L.includes(c)) return true; } return L.some(t => /^[A-Z]\d\d$/.test(t) && !D.apts[t]) ? null : false; }
+// the flight as points with times and altitudes: the trip's own route, or a great circle to another airport (gc)
+function tmiPath(R, off, T, gc) { const d = gc ? nmTo(R.dep.c, R.dest.c) : R.dist, n = Math.max(20, Math.min(500, Math.round(d / 5))), G = gc ? gcLine(R.dep.c, R.dest.c, n) : null, cr = (+R.fl || 410), P = [];
+  for (let i = 0; i <= n; i++) { const k = i / n, al = k * d; P.push({ al, p: G ? G[i] : rAt(R, k), t: G || !R.at ? off + k * (T - off) : +R.at(al), fl: G || !R.at ? Math.min(cr, al / 100 * cr, (d - al) / 100 * cr) : gpAlt(R, al) / 100 }); }
+  return P; }
+// where the path first enters the FCA: { t, al, fl, hd } or null; near = closest approach in NM when it misses a line
+function tmiCross(f, P) { const xy = (q, o) => { let dl = q[1] - o[1]; if (dl > 180) dl -= 360; if (dl < -180) dl += 360; return [dl * 60 * Math.cos(o[0] * Math.PI / 180), (q[0] - o[0]) * 60]; }, okA = x => x.fl >= f.lo - 5 && x.fl <= f.hi + 5; let near = 1e9;
+  const hit = (a, b) => { const v = xy(b.p, a.p); return { t: b.t, al: b.al, fl: b.fl, hd: (Math.atan2(v[0], v[1]) * 180 / Math.PI + 360) % 360 }; }, inP = (V, q) => { let c = false; for (let i = 0, j = V.length - 1; i < V.length; j = i++) { const a = xy(V[i], q), b = xy(V[j], q); if ((a[1] > 0) !== (b[1] > 0) && 0 < (b[0] - a[0]) * -a[1] / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  const ln = f.ln && f.ln.length > 1 ? f.ln : null; for (let i = 0; i < P.length; i++) { const x = P[i], y = P[Math.max(0, i - 1)], a = i ? y : x, b = i ? x : P[1] || x;
+    if (f.ci && f.ci.r) { const d = nmTo(x.p, f.ci.c) - f.ci.r; near = Math.min(near, Math.max(0, d)); if (d <= 0 && okA(x)) return { x: { ...hit(a, b), t: x.t }, near: 0 }; }
+    if (f.pg && f.pg.length > 2 && inP(f.pg, x.p) && okA(x)) return { x: { ...hit(a, b), t: x.t }, near: 0 };
+    if (ln) for (let j = 1; j < ln.length; j++) { const o = a.p, B = xy(b.p, o), C = xy(ln[j - 1], o), E = xy(ln[j], o), ex = E[0] - C[0], ey = E[1] - C[1], L2 = ex * ex + ey * ey || 1e-9, u = Math.max(0, Math.min(1, -(C[0] * ex + C[1] * ey) / L2)); near = Math.min(near, Math.hypot(C[0] + u * ex, C[1] + u * ey));
+      const den = B[0] * ey - B[1] * ex; if (!i || Math.abs(den) < 1e-9) continue; const s = (C[0] * ey - C[1] * ex) / den, w = (C[0] * B[1] - C[1] * B[0]) / den; if (s >= 0 && s <= 1 && w >= 0 && w <= 1 && okA(b)) return { x: { ...hit(a, b), t: a.t + s * (b.t - a.t) }, near: 0 }; } }
+  return { x: null, near }; }
+const tmiHdOk = (hd, w) => { const v = /north/.test(w) ? [0, 1] : /south/.test(w) ? [0, -1] : [0, 0]; v[0] = /east/.test(w) ? 1 : /west/.test(w) ? -1 : 0; if (!v[0] && !v[1]) return true; const c = Math.atan2(v[0], v[1]) * 180 / Math.PI; return Math.abs(((hd - c + 540) % 360) - 180) <= 90; };
+// one AFP against one flight -> { f, st: "in" | "maybe" | "time" | "no", te: entry time, d: delay min, why }
+async function tmiAfp1(f, R, off, T, P, gc) { const o = { f, st: "no", te: T, d: 0, why: "" }, [aa, an, da, dn] = await Promise.all([f.aa.length ? tmiOn(f.aa, R.dest) : null, f.an.length ? tmiOn(f.an, R.dest) : false, f.da.length ? tmiOn(f.da, R.dep) : null, f.dn.length ? tmiOn(f.dn, R.dep) : false]);
+  const fl = [f.aa.length ? aa : undefined, f.da.length ? da : undefined].filter(v => v !== undefined); if (an === true || dn === true) { o.why = "your airports are excluded"; return o; }
+  if (fl.length && (f.any ? !fl.some(v => v !== false) : fl.some(v => v === false))) { o.why = `only for ${tmiWho(f)}`; return o; }
+  let mb = an === null || dn === null || (f.any ? fl.length && !fl.includes(true) : fl.includes(null)) ? `its list (${[...f.aa, ...f.da, ...f.an, ...f.dn].join(" ")}) has a facility this page can't match` : "";
+  const C = tmiCross(f, P), loose = !gc && (!R.path || R.dir), named = aa === true && f.aa.length < 6;
+  if (C.x) { o.te = C.x.t; if (f.hd && !tmiHdOk(C.x.hd, f.hd)) { o.why = `only for ${f.hd} flights`; return o; } }
+  else if (named) { mb = mb || `it names ${R.dest.id}, but your route as shown doesn't enter it`; }
+  else if (loose && C.near < 60 && !gc) { mb = mb || `a direct line passes ${Math.round(C.near)} NM from it, and no route is set yet`; }
+  else { o.why = C.near < 1e8 ? `your route stays ${fmt(Math.round(C.near))} NM or more clear of it` : "your route doesn't cross it"; return o; }
+  if (f.mv) mb = mb || "the area moves with time"; if (R.dep.A && R.dep.A.world && !/^C[YZ]/.test(R.dep.id)) mb = mb || `you leave from outside the U.S. (${R.dep.id}), so an EDCT may not be issued`;
+  const t0 = Date.parse(f.t0), t1 = Date.parse(f.t1); if (o.te < t0 || o.te > t1) { o.st = Math.min(Math.abs(o.te - t0), Math.abs(o.te - t1)) <= 3 * 36e5 ? "time" : "no"; o.why = `you enter it about ${hhmmZ(o.te)}, ${o.te < t0 ? "before it starts" : "after it ends"}`; return o; }
+  o.d = tmiDelay(f, o.te); o.st = mb ? "maybe" : "in"; o.why = mb || `you enter it about ${hhmmZ(o.te)}`; return o; }
+async function tmiAfpAll(R, off, T, gc) { const F = tmiAfps(); if (!F.length) return []; const P = tmiPath(R, off, T, gc); return Promise.all(F.map(f => tmiAfp1(f, R, off, T, P, gc).catch(() => ({ f, st: "maybe", te: T, d: 0, why: "couldn't check it against your route" })))); }
 const tmiPlace = R => { const ic = icaoOfA(R.dest.A); return TR.pax && Array.isArray(TR.pax.c) && TR.pax.d === ic ? { n: TR.pax.n, c: TR.pax.c, pax: true } : { n: R.dest.id, c: R.dest.c, pax: false }; };
 // ---- the options (O1-O4), ranked by when the passengers get there (or wheels down)
 async function tmiOptions(R, base) { const P = tmiPlace(R), T = +R.eta, off = +R.off, buf = uaBuf() * 6e4, ete = R.ete, gs = R.gs || R.p.tas, out = [];
-  const key = [R.dep.id, R.dest.id, Math.round(T / 9e5), JSON.stringify(P.c), base.wait].join("|"); if (TMI.C[key]) return TMI.C[key];
+  const key = [R.dep.id, R.dest.id, Math.round(T / 9e5), JSON.stringify(P.c), base.wait, base.k, base.z ? base.z.f.nm : "", base.g ? base.g.t1 : ""].join("|"); if (TMI.C[key]) return TMI.C[key];
   let F = null; try { F = await dfData({ n: P.n, c: P.c }, T); } catch (e) {}
   const dv = id => { const a = F && F.L.find(x => x.id === id); return a && a.v ? a.v.s * 1000 : a ? a.d / 45 * 36e5 : null; };
   const dDest = P.pax ? dv(R.dest.id) : 0, dd = 0; // departure delays apply to every option alike and an EDCT hold usually absorbs them: shown in the FLOW panel only
   const mk = (code, title, wait, land, drive, why, extra) => ({ code, title, wait, land, pax: drive == null ? null : land + buf + drive, drive, why, ...extra });
   const land0 = T + (base.wait + (base.air || 0)) * 6e4 + dd;
   out.push(mk("O2", base.wait ? `Keep ${R.dest.id} and take the ${base.k === "gs" ? "ground stop wait" : "EDCT"}` : `Keep ${R.dest.id}`, base.wait, land0, dDest,
-    base.k === "gs" ? `Held until the stop ends (${base.w[0] || ""}). It can be extended.` : base.wait ? `Your likely EDCT is ${hhmmZ(off + base.wait * 6e4)}: the FAA's current delay for a ${hhmmZ(T)} arrival. The real one comes from the FAA once you've filed.` : "No program delay at your arrival time.", { keep: true }));
+    base.k === "gs" ? `Held until the stop ends (${base.w[0] || ""}). It can be extended.` : base.wait ? `Your likely EDCT is ${hhmmZ(off + base.wait * 6e4)}: the FAA's current delay for ${base.z ? `entering ${base.z.f.nm} at ${hhmmZ(base.z.te)}` : `a ${hhmmZ(T)} arrival`}. The real one comes from the FAA once you've filed.` : "No program delay at your arrival time.", { keep: true }));
   // O4 leave later: the best 15-minute slot in the FAA table from your ETA on (or just after the program ends)
-  const g = base.g; if (g && g.das && g.das.d && base.k === "gdp") { const s = Date.parse(g.das.t0), i0 = Math.max(0, Math.floor((T - s) / 9e5)); let best = null;
+  const g = base.g; if (g && g.das && g.das.d && (base.k === "gdp" || base.k === "afp")) { const s = Date.parse(g.das.t0), i0 = Math.max(0, Math.floor((T - s) / 9e5)); let best = null;
     for (let j = i0; j <= g.das.d.length; j++) { const Tj = j < g.das.d.length ? Math.max(T, s + j * 9e5) : Math.max(T, Date.parse(g.t1) + 6e4), sh = Math.round((Tj - T) / 6e4), tot = sh + (j < g.das.d.length ? +g.das.d[j] || 0 : 0); if (!best || tot < best.tot) best = { sh, tot, d: tot - sh, j }; }
     if (best && best.sh >= 15 && best.tot < base.wait - 5) out.push(mk("O4", best.d ? `Leave ${tmiDur(best.sh)} later` : `Leave later, land after the program ends`, best.tot, T + best.tot * 6e4 + dd, dDest,
-      best.d ? `Planning to land ${tmiDur(best.sh)} later moves you to a slot with a ${tmiDur(best.d)} delay: in ${tmiDur(best.tot)} later than now instead of ${tmiDur(base.wait)}.` : `Land after ${hhmmZ(Date.parse(g.t1))} and there's no EDCT, if the program isn't extended.`, { etd: new Date(+R.etd + best.sh * 6e4) })); }
+      best.d ? `Planning to land ${tmiDur(best.sh)} later moves you to a slot with a ${tmiDur(best.d)} delay: in ${tmiDur(best.tot)} later than now instead of ${tmiDur(base.wait)}.` : `${g.og ? `Enter ${g.og.nm}` : "Land"} after ${hhmmZ(Date.parse((g.og || g).t1))} and there's no EDCT, if the program isn't extended.`, { etd: new Date(+R.etd + best.sh * 6e4) })); }
   // O3 leave earlier: land before the program starts, when that's still possible
-  if (g && base.k === "gdp") { const t0 = Date.parse(g.t0), need = t0 - 10 * 6e4 - ete * 36e5; if (t0 > T - 6 * 36e5 && need > Date.now() + 45 * 6e4 && need < off) { const land = t0 - 10 * 6e4;
-      out.push(mk("O3", `Leave by ${hhmm(new Date(need))} to land before it starts`, Math.round((land - T) / 6e4), land, dDest, `The program starts ${hhmmZ(t0)}. Landing 10 min before that, there's no EDCT.`, { etd: new Date(need - (+R.off - +R.etd)) })); } }
+  if (g && (base.k === "gdp" || base.k === "afp")) { const t0 = Date.parse(g.t0), need = t0 - 10 * 6e4 - ete * 36e5; if (t0 > T - 6 * 36e5 && need > Date.now() + 45 * 6e4 && need < off) { const land = t0 - 10 * 6e4;
+      out.push(mk("O3", `Leave by ${hhmm(new Date(need))} to ${g.og ? "get there" : "land"} before it starts`, Math.round((land - T) / 6e4), land, dDest, `The program starts ${hhmmZ(Date.parse((g.og || g).t0))}. ${g.og ? `Entering ${g.og.nm}` : "Landing"} 10 min before that, there's no EDCT.`, { etd: new Date(need - (+R.off - +R.etd)) })); } }
   // O1 nearby airports that aren't in a program then
   if (F) { const cand = F.L.filter(a => a.id !== R.dest.id && a.jet !== false && a.ok !== false && (!F.drive || (a.v && a.v.s <= F.lim)) && (!a.world || (R.dest.A && R.dest.A.world))).slice(0, 14);
-    for (const a of cand) { const ex = Math.max(.3, ete + (nmTo(R.dep.c, a.c) - nmTo(R.dep.c, R.dest.c)) / gs), Ta = off + ex * 36e5, E = await tmiEff(a.world ? a.id : a.lid, off, Ta, { ...R, dest: { ...R.dest, c: a.c } }, null);
+    for (const a of cand) { const ex = Math.max(.3, ete + (nmTo(R.dep.c, a.c) - nmTo(R.dep.c, R.dest.c)) / gs), Ta = off + ex * 36e5, E = await tmiEff(a.world ? a.id : a.lid, off, Ta, { ...R, dest: { id: a.id, lid: a.lid, A: a.A || (a.world ? { world: true } : D.apts[a.lid]), c: a.c } }, null, "gc");
       if (E.cl || E.k === "gs" && E.wait > base.wait) continue; const land = Ta + (E.wait + (E.air || 0)) * 6e4 + dd, drv = a.v ? a.v.s * 1000 : a.d / 45 * 36e5;
-      out.push(mk("O1", `Land at ${a.id} instead`, E.wait, land, drv, `${E.wait ? E.w[0] : "Not in a flow program at your time"}. ${tmiCap(dfWord(a))} on its TAF. ${fmt(a.len)} ft runway. ${a.v ? `${tmiDur(a.v.s / 60)} drive with traffic` : `about ${fmt(Math.round(a.d))} NM from`} ${P.pax ? "to " + P.n : "to " + R.dest.id}.`, { alt: a, ok: a.ok, dEst: !a.v })); } }
+      out.push(mk("O1", `Land at ${a.id} instead`, E.wait, land, drv, `${E.wait ? E.w[0] : "Not in a flow program at your time"}. ${/^no taf/i.test(dfWord(a)) ? "No TAF there" : tmiCap(dfWord(a)) + " on its TAF"}. ${fmt(a.len)} ft runway. ${a.v ? `${tmiDur(a.v.s / 60)} drive with traffic to` : `About ${fmt(Math.round(a.d))} NM from`} ${P.pax ? P.n : R.dest.id}.`, { alt: a, ok: a.ok, dEst: !a.v })); } }
   const R2 = { P, F, L: out, key }; TMI.C[key] = R2; return R2; }
 function tmiRank(O) { const by = TMI.by, v = o => by === "land" || o.pax == null ? o.land : o.pax, base = O.L.find(o => o.keep);
   const best = O.L.filter(o => o.code !== "O1" || o.pax != null).slice().sort((a, b) => v(a) - v(b)), top = best.slice(0, 6);
@@ -14260,11 +14306,12 @@ const TMI_LV = ["Unlikely", "Possible", "Likely"];
 async function tmiEnroute(R) { const J = TMI.J; if (!J) return { rr: [], enr: [] }; const C = new Set(); try { const F = await mdFirs(); (R.pts || []).filter((p, i) => i % 2 === 0).forEach(p => { const z = F.find(f => /^KZ/.test(f.id) && czIn(f, p[0], p[1])); if (z) C.add(z.id.slice(1)); }); } catch (e) {}
   const ids = [tmiLid(R.dest), tmiLid(R.dep)].filter(Boolean), re = ids.length ? new RegExp(`(^|[^A-Z])(${ids.join("|")})([^A-Z]|$)`) : null;
   const rr = (J.rr || []).filter(r => r.ar.split(/[\/ ,]+/).some(a => C.has(a)) || (re && re.test(r.nm))).map(r => ({ ...r, mine: !!(re && re.test(r.nm)) }));
-  const enr = (Array.isArray(J.enr) ? J.enr : []).map(e => { const s = JSON.stringify(e); return { s, nm: e.name || e.controlElement || e.ctlElement || e.fcaName || e.fca || "Airspace program", why: e.impactingCondition || e.reason || "", avg: e.avgDelay || null, t1: e.endTime || "", hit: [...C].some(c => s.includes(c)) }; });
+  // AFPs are matched to the trip in tmiEff; anything else in the FAA's en route list (CTOPs, shape not seen yet) is read loosely
+  const enr = (Array.isArray(J.enr) ? J.enr : []).filter(e => e && !e.airspaceFlowProgram).map(e => { const s = JSON.stringify(e); return { s, nm: e.name || e.controlElement || e.ctlElement || e.fcaName || e.fca || "Airspace program", why: e.impactingCondition || e.reason || "", avg: e.avgDelay || null, t1: e.endTime || "", hit: [...C].some(c => s.includes(c)) }; });
   return { rr, enr, C: [...C] }; }
 // ---- everything for one trip (cached per route run)
 async function tmiRoute(R) { const J = await tmiGet(); if (!J) return null; const lid = tmiLid(R.dest), dl = tmiLid(R.dep); if (!lid) return null;
-  const base = await tmiEff(lid, +R.off, +R.eta, R, dl), X = { R, lid, dl, base, J };
+  const base = await tmiEff(lid, +R.off, +R.eta, R, dl, "trip"), X = { R, lid, dl, base, J };
   const alts = await Promise.all((R.alts || []).slice(0, 2).map(async a => { const l = tmiLid(a); if (!l || !TMI.ev[l]) return null; const E = await tmiEff(l, +R.off, +a.eta, { ...R, dest: a }, null); return E.wait || E.cl ? { id: a.id, E } : null; }));
   X.alts = alts.filter(Boolean); X.depd = dl && TMI.ev[dl] && TMI.ev[dl].dep ? TMI.ev[dl].dep : null; X.depgs = null;
   X.EN = await tmiEnroute(R).catch(() => ({ rr: [], enr: [] }));
@@ -14273,7 +14320,12 @@ async function tmiRoute(R) { const J = await tmiGet(); if (!J) return null; cons
 function tmiRow(X) { if (!X) return null; const b = X.base, id = X.lid;
   if (b.k === "gs") return { lv: "r", t: `FLOW · ${id} GROUND STOP${b.wait ? " ~" + tmiDur(b.wait) : ""}` };
   if (b.k === "gdp") return { lv: b.lv, t: `FLOW · ${id} GDP ~${tmiDur(b.wait)}` };
+  if (b.k === "afp") return { lv: b.lv, t: `FLOW · ${b.z.f.nm} AFP ~${tmiDur(b.wait)} · ${tmiWin(b.z.f)}` };
+  const af = b.af || [], a1 = af.find(z => z.st === "in"), a2 = af.find(z => z.st === "maybe"), a3 = af.find(z => z.st === "time");
+  if (a1) return { lv: "a", t: `FLOW · ${a1.f.nm} AFP · little delay now · ${tmiWin(a1.f)}` };
+  if (a2) return { lv: "a", t: `FLOW · ${a2.f.nm} AFP may apply · avg ${tmiDur(a2.f.avg)} · ${tmiWin(a2.f)}` };
   if (b.ex) return { lv: "b", t: `FLOW · ${id} GDP · you're exempt` };
+  if (a3) return { lv: "b", t: `FLOW · ${a3.f.nm} AFP ${tmiWin(a3.f)} · ${a3.te < Date.parse(a3.f.t0) ? "you're ahead of it" : "you're after it"}` };
   if (X.OL && X.OL.lv) return { lv: "b", cls: "tmiol", t: `FLOW outlook · ${id} ${TMI_LV[X.OL.lv].toLowerCase()}` };
   if (X.depd && X.depd.avg >= 15) return { lv: "a", t: `FLOW · ${X.dl} departures +${tmiDur(X.depd.avg)}` };
   if (X.alts.length) return { lv: "a", t: `FLOW · alternate ${X.alts[0].id} in a program` };
@@ -14296,17 +14348,19 @@ function tmiCardHtml(X) { if (!X || !X.O) return ""; const P = X.O.P;
     ${tmiList(X, true)}
     <div class="tmitips"><span><b>File now.</b> Flights filed before a program is issued get a place in line; late filers get the average delay plus a wait for an open slot.</span><span><b>Check your EDCT</b> once filed: <a href="https://www.fly.faa.gov/edct/jsp/edctLookUp.jsp" target="_blank" rel="noopener">FAA EDCT lookup ›</a> (call sign, ${esc(X.R.dep.id)}, ${esc(X.R.dest.id)} as filed). Depart within 5 min of it.</span></div></div>`; }
 function tmiDetail(X) { const b = X.base, R = X.R, OL = X.OL, J = X.J, fq = s => esc(String(s || "").replace(/_/g, " "));
-  const edct = b.wait ? `<div class="tmie"><div class="xpk">YOUR LIKELY ${b.k === "gs" ? "RELEASE" : "EDCT"}</div><div class="tmien">${esc(hhmmZ(+R.off + b.wait * 6e4))}</div><div class="meta">${b.k === "gs" ? "When the ground stop is due to end, if it isn't extended." : `The FAA's current delay (${tmiDur(b.wait)}) for a ${esc(hhmmZ(+R.eta))} arrival, added to your ${esc(hhmmZ(+R.off))} takeoff. It moves as the program is revised.`} The real one: <a href="https://www.fly.faa.gov/edct/jsp/edctLookUp.jsp" target="_blank" rel="noopener">FAA EDCT lookup</a> once filed.</div></div>` : "";
+  const edct = b.wait ? `<div class="tmie"><div class="xpk">YOUR LIKELY ${b.k === "gs" ? "RELEASE" : "EDCT"}</div><div class="tmien">${esc(hhmmZ(+R.off + b.wait * 6e4))}</div><div class="meta">${b.k === "gs" ? "When the ground stop is due to end, if it isn't extended." : `The FAA's current delay (${tmiDur(b.wait)}) for ${b.z ? `entering ${esc(b.z.f.nm)} at ${esc(hhmmZ(b.z.te))}` : `a ${esc(hhmmZ(+R.eta))} arrival`}, added to your ${esc(hhmmZ(+R.off))} takeoff. It moves as the program is revised.`} The real one: <a href="https://www.fly.faa.gov/edct/jsp/edctLookUp.jsp" target="_blank" rel="noopener">FAA EDCT lookup</a> once filed.</div></div>` : "";
   const sc = b.S && b.S.why ? `<p class="meta">Scope: ${esc(b.S.why)}.</p>` : "";
   const ol = OL ? `<div class="tmiol2"><div class="xpk">OUTLOOK FOR YOUR ARRIVAL · ${esc(TMI_LV[OL.lv].toUpperCase())}</div>${OL.s.length ? `<ul>${OL.s.map(s => `<li>${esc(s.t)}</li>`).join("")}</ul>` : `<p class="meta">Nothing in the FAA plan for ${esc(X.lid)}, and the TAF doesn't point to a program${TMI_CORE.has(X.lid) ? "" : " (weather is only judged at the 30 busiest airports)"}.</p>`}${OL.lv ? `<p class="meta"><b>File early</b> so you're in line if a program comes. ${OL.H && OL.H.med ? `If it does, a typical average delay here is ${tmiDur(OL.H.med)}.` : "If it does, your likely EDCT shows here from the FAA's delay table."}</p>` : ""}<p class="meta">Outlook = the FAA plan (strongest), our weather rule (fog, storms, hub wind; not staffing or runway work) and past programs.</p></div>` : "";
   const al = X.alts.length ? `<p><b>Alternates:</b> ${X.alts.map(a => `${esc(a.id)}: ${esc(a.E.w[0] || "in a program")}`).join(" · ")}</p>` : "";
   const dp = X.depd ? `<p><b>${esc(X.dl)} departures:</b> about ${tmiDur(X.depd.avg)} delay (${esc(X.depd.why)}, ${esc(X.depd.tr || "")}).</p>` : "";
   const rr = X.EN && X.EN.rr.length ? `<div class="xpk" style="margin-top:8px">REROUTES AND FCAS NEAR YOUR ROUTE</div><ul class="tmirr">${X.EN.rr.slice(0, 8).map(r => `<li><span class="chip ${/RQD/.test(r.k) ? "a" : "n"}">${esc(/RQD/.test(r.k) ? "Required" : /RMD/.test(r.k) ? "Recommended" : /FYI/.test(r.k) ? "FYI" : r.k)}</span> <b>${fq(r.nm.replace(/^FCA\d+:/, ""))}</b> <span class="meta">${esc(r.ar)} · ${r.t0 ? esc(r.t0.slice(2) + "Z–" + r.t1.slice(2) + "Z") : esc(r.v)}${r.mine ? " · names your airport" : ""} · advisory ${r.n}</span></li>`).join("")}</ul><p class="meta">Centers on your route: ${esc((X.EN.C || []).join(" ") || "—")}. Routes and the flights they apply to are in each advisory: <a href="https://www.fly.faa.gov/current_reroutes/index" target="_blank" rel="noopener">FAA current reroutes ›</a>. Filing a required route ahead avoids a reroute at the runway.</p>` : "";
-  const en = X.EN && X.EN.enr.length ? `<div class="xpk" style="margin-top:8px">AIRSPACE PROGRAMS (AFP / CTOP)</div><ul>${X.EN.enr.map(e => `<li><b>${fq(e.nm)}</b>${e.why ? " · " + esc(e.why) : ""}${e.avg ? ` · average ${tmiDur(e.avg)}` : ""}${e.hit ? ` <span class="chip a">on your route's Centers</span>` : ""}</li>`).join("")}</ul><p class="meta">An AFP gives an EDCT only if your filed route crosses its line; a route clear of it has none. Check the advisory before filing around it.</p>` : "";
+  const stW = { in: ["a", "Applies to you"], maybe: ["a", "May apply"], time: ["b", "Not at your time"], no: ["n", "Not you"] }, rkA = { in: 0, maybe: 1, time: 2, no: 3 };
+  const afp = (b.af || []).length ? `<div class="xpk" style="margin-top:8px">AIRSPACE FLOW PROGRAMS NOW (AFP)</div><ul class="tmirr">${b.af.slice().sort((p, q) => rkA[p.st] - rkA[q.st]).map(z => `<li><span class="chip ${stW[z.st][0]}">${stW[z.st][1]}</span> <b>${esc(z.f.nm)}</b> <span class="meta">${esc(tmiWin(z.f))} · average ${esc(tmiDur(z.f.avg))} · ${esc(z.f.c.toLowerCase())} · ${esc(tmiWho(z.f))}. ${esc(tmiCap(z.why.slice(0, 1)) + z.why.slice(1))}.${z.f.cm ? " " + esc(z.f.cm) : ""}${z.f.adv ? ` <a href="${esc(z.f.adv)}" target="_blank" rel="noopener">Advisory ›</a>` : ""}</span></li>`).join("")}</ul><p class="meta">An AFP gives an EDCT when your filed route enters its area during those times. The delay goes by when you enter it.</p>` : "";
+  const en = X.EN && X.EN.enr.length ? `<div class="xpk" style="margin-top:8px">OTHER AIRSPACE PROGRAMS</div><ul>${X.EN.enr.map(e => `<li><b>${fq(e.nm)}</b>${e.why ? " · " + esc(e.why) : ""}${e.avg ? ` · average ${tmiDur(e.avg)}` : ""}${e.hit ? ` <span class="chip a">on your route's Centers</span>` : ""}</li>`).join("")}</ul>` : "";
   const rr0 = !rr && J && J.rrErr ? `<p class="meta">Reroutes and FCAs: the helper couldn't read the FAA list just now. <a href="https://www.fly.faa.gov/current_reroutes/index" target="_blank" rel="noopener">FAA current reroutes ›</a></p>` : "";
   const pl = J && J.plan && (J.plan.t.length || J.plan.e.length) ? `<details class="tmipl"><summary>FAA Operations Plan today</summary><ul>${[...J.plan.t, ...J.plan.e].map(l => `<li>${esc(l)}</li>`).join("")}</ul>${J.plan.link ? `<a href="${esc(J.plan.link)}" target="_blank" rel="noopener">Full plan ›</a>` : ""}</details>` : "";
-  const adv = b.o && (b.o.gdp || b.o.gs) ? `<a href="${esc((b.o.gs || b.o.gdp).adv)}" target="_blank" rel="noopener">FAA advisory ›</a> · ` : "";
-  return `<div class="tmid">${edct}${b.w.length ? `<ul>${b.w.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}${sc}${X.O && b.wait ? `<p><b>Ways to get there sooner are in "Beat the delay" just below.</b></p>` : ""}${ol}${al}${dp}${rr}${rr0}${en}${pl}
+  const adv = b.k === "afp" && b.z.f.adv ? `<a href="${esc(b.z.f.adv)}" target="_blank" rel="noopener">FAA advisory ›</a> · ` : b.o && (b.o.gdp || b.o.gs) ? `<a href="${esc((b.o.gs || b.o.gdp).adv)}" target="_blank" rel="noopener">FAA advisory ›</a> · ` : "";
+  return `<div class="tmid">${edct}${b.w.length ? `<ul>${b.w.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}${sc}${X.O && b.wait ? `<p><b>Ways to get there sooner are in "Beat the delay" just below.</b></p>` : ""}${afp}${ol}${al}${dp}${rr}${rr0}${en}${pl}
     <p class="meta">${adv}From FAA NAS Status and fly.faa.gov (public), read ${J && J.at ? esc(hhmmZ(Date.parse(J.at))) : ""}. Planning aid: ATC's clearance governs. Miles-in-trail restrictions: <a href="https://www.fly.faa.gov/current_restrictions/jsp/index.jsp" target="_blank" rel="noopener">FAA current restrictions ›</a> · Coded departure routes: <a href="https://www.fly.faa.gov/rmt/coded_departure_routes.jsp" target="_blank" rel="noopener">FAA route tool ›</a></p></div>`; }
 // F2 card under Route Alerts, only when a program changes the trip
 function tmiCard(X) { const n = document.getElementById("raldet"); let el = document.getElementById("tmicard"); const h = X && X.O && X.base.wait ? tmiCardHtml(X) : "";
@@ -14318,10 +14372,11 @@ document.addEventListener("click", e => { const t = e.target.closest && e.target
   else if (t.dataset.tmiuse) { if (typeof window.dfSetDest === "function") window.dfSetDest(t.dataset.tmiuse, TR.pax && TR.pax.c ? { n: TR.pax.n, c: TR.pax.c } : null); return; }
   tmiCard(X); });
 // Watch List: hours an airport is in a ground stop or delay program (now; FAA programs aren't issued days ahead)
-async function tmiMarkWl(d, lid) { try { const J = await tmiGet(); if (!J || !d || !d.H) return d; const o = TMI.ev[lid]; if (!o || !(o.gs || o.gdp)) return d;
+async function tmiMarkWl(d, lid) { try { const J = await tmiGet(); if (!J || !d || !d.H) return d; const id0 = String(lid || "").split("@")[0], o = TMI.ev[tmiLid({ id: id0, lid: id0, A: { world: !D.apts[id0] || D.apts[id0].world } })] || {};
+    if (!o.gs && !o.gdp) { tmiAfps().filter(f => f.aa.some(t => t.replace(/^K(?=[A-Z0-9]{3}$)/, "") === id0)).forEach(f => { const t0 = Date.parse(f.t0), t1 = Date.parse(f.t1); d.H.forEach(h => { if (h.t + 36e5 > t0 && h.t < t1) h.fl = { lv: "a", s: `Airspace flow program ${f.nm} for arrivals (${tmiCap(f.c)}), average ${tmiDur(f.avg)}, ${tmiWin(f)}` }; }); }); return d; }
     const x = o.gs || o.gdp, t0 = Date.parse(x.t0), t1 = Date.parse(x.t1), why = o.gs ? `Ground stop until ${hhmmZ(t1)} (${tmiCap(o.gs.c)}), chance of extension ${tmiCap(o.gs.pe || "not given")}` : `Ground delay program (${tmiCap(o.gdp.c)}), average ${tmiDur(o.gdp.avg)}, until ${hhmmZ(t1)}`;
     d.H.forEach(h => { if (h.t + 36e5 > t0 && h.t < t1) h.fl = { lv: o.gs ? "r" : "a", s: why }; }); } catch (e) {} return d; }
-Object.assign(window, { tmiGet, tmiRoute, tmiRow, tmiDetail, tmiCard, tmiMarkWl, tmiDelay, tmiScope, tmiEff, TMI });
+Object.assign(window, { tmiGet, tmiRoute, tmiRow, tmiDetail, tmiCard, tmiMarkWl, tmiDelay, tmiScope, tmiEff, tmiAfps, tmiAfpAll, TMI });
 // ============================== Smart FRAT (Steven picked L1 F1 Q1 M1 D1 W1 T1, 2026-12-16) ==============================
 // A flight risk assessment that fills itself in from the trip: the FAA's sample FRAT (InFO 07015, 3 Jul 2007: 38 items, 2 to 5 points each)
 // scored from the TAF at ETD/ETA, FICON NOTAMs, plates (mins.js), NASR (tower, elevation, MSA), sun angle and the route checks. The pilot answers
@@ -22359,7 +22414,7 @@ function wlSetHtml(S) { const st = k => `<span class="wlstp"><button type="butto
     + grp("#6d5a4b", "ASH, SMOKE &amp; BIRDS", row("Volcanic ash", "Ash forecast over the airport (VAAC advisories)", sw("ash")) + row("Smoke", "Smoke cutting visibility to 3 miles or less", sw("smk")) + row("Birds", "A bird or wildlife NOTAM at the airport", sw("brd")))
     + grp("#b25e00", "FUEL", row("Fuel outages", "Fuel NOTAMs: no Jet A, limited, truck out, self-serve only, PPR (U.S. airports)", sw("fuel")))
     + grp("#1f5fa8", "TRAVEL ADVISORY", row("Country level changes", "U.S. State Department level (1-4) goes up or down for the country of an airport or trip outside the U.S.", sw("ta")))
-    + grp("#a61b1b", "FLOW", row("Ground stops and delay programs", "FAA ground stops and ground delay programs at the airport (EDCTs)", sw("flow")))
+    + grp("#a61b1b", "FLOW", row("Ground stops and delay programs", "FAA ground stops, ground delay programs and airspace flow programs for arrivals (EDCTs)", sw("flow")))
     + grp("", "", row("NWS warnings, watches, advisories", "U.S. airports only", sw("alerts")))
     + `<div class="meta wlsft">Planning flags only. Your AFM and maintenance program govern.</div></div>`; }
 async function wlDraw(keepSet) { const box = document.getElementById("wlin"); if (!box) return; const W = wlGet(), S = W.s, setOpen = keepSet && box.querySelector(".wlset") && !box.querySelector(".wlset").hidden;
