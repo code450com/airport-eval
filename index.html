@@ -5064,7 +5064,7 @@ function ntmFilt(NL, A, F) {
     // size limits (wingspan / ADG / weight, 2026-12-15): filtered with the reason when they can't touch this airplane (even a runway "closed to" one), flagged when they do
     const sz = ntmSize(n) || ntmPcn(n), szf = sz && sz.hit === false && F.nev.sz && ntmSizeOnly(n.raw) ? sz : (!(sz && sz.hit === true) && F.nev.cop ? ntmCopOnly(n.raw) : null), af = ntmArff(n); n.fx = sz && sz.hit === true ? sz.why : af ? "Applies to you: " + af : null; n.fxm = !n.fx && sz && sz.hit === null ? sz.why : null;
     // trip folds (time, procedures, runways not in use, daylight lighting, obstacles off every path); never FICONs, never something flagged as affecting you
-    const tf = !szf && !n.fx && window.ntmTripFold ? window.ntmTripFold(n, A, F) : null; const rv = !szf && !n.fx && !tf ? ntmRnavMet(n) : null; n.rfs = szf ? szf.short : tf ? tf.s : rv ? rv.s : null;
+    const tf = !szf && !n.fx && !(n.c === "rw" && /\bCLSD\b/.test(t)) && window.ntmTripFold ? window.ntmTripFold(n, A, F) : null; /* runway closures are never folded as "runway not in use" (KHOU 2026-12-27: closed 04/22 and 13L/31R were folded, yet their X marks showed on the map with no Runways chip) */ const rv = !szf && !n.fx && !tf ? ntmRnavMet(n) : null; n.rfs = szf ? szf.short : tf ? tf.s : rv ? rv.s : null;
     const off = !clo && !szf && !tf && !rv && ntmNotMine(tg, F), lp = !clo && !off && !szf && !tf && !rv ? ntmLowFold(n, A) : null, rf = szf ? szf.why : tf ? tf.why : rv ? rv.why : !clo && !off ? ((window.ntmRoleFold ? window.ntmRoleFold(n, A) : null) || lp) : null; n.rf = rf; n.lp = !!(lp && rf === lp);
     (off || rf ? fold : show).push(n); });
   return { show, fold, F };
