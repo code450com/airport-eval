@@ -15011,7 +15011,8 @@ function profSum(R, F) { const P = F.P, cloud = P.filter(p => p.cc >= 50), fz = 
   return out; }
 // ---- Waypoints on the route cross-sections (Steven 2026-12-21, option B: dots on the flown path, names in rows above, tap to zoom, drag, pinch) ----
 // Fixes come from meaParse (the same route the ENROUTE box flies), distances scaled to R.dist. Main fixes (airway change, SID/STAR, ocean points, TOC/TOD) get names first.
-async function wpFix(R) { if (R.WPF) return R.WPF; let G = null; try { G = await needR(); } catch (e) {} let P = null; try { if (G) P = meaParse(R, G); } catch (e) {}
+async function wpFix(R) { // names come from your route; with none typed, from the Likely route when there is one (Steven 2026-12-28)
+  const rsx = TR.rs || (LR.cur && LR.cur.str && LR.cur.str !== "DCT" ? LR.cur.str : ""); if (R.WPF && R.WPK === rsx) return R.WPF; R.WPK = rsx; let G = null; try { G = await needR(); } catch (e) {} let P = null; try { if (G) P = meaParse(R, G, rsx); } catch (e) {}
   const k = P && P.dist > 0 ? R.dist / P.dist : 1, F = []; let along = 0;
   if (P) P.pts.forEach((q, i) => { if (i) along += nmTo(P.pts[i - 1].c, q.c); const lg = i ? P.legs[i - 1] : null, nx = P.legs[i], first = i === 0, last = i === P.pts.length - 1, ll = !first && !last && llTok(q.id) && !(window.G5P && window.G5P.fx && window.G5P.fx[q.id]);
     const main = first || last || ll || (lg && nx && ((lg.awy || lg.proc || "") !== (nx.awy || nx.proc || ""))) || (lg && lg.proc && !(nx && nx.proc));
