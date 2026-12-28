@@ -6743,7 +6743,7 @@ function txRunways(A, P) { return (A.r || []).map(r => { const e = (r[14] || [])
 // ---- runway closures (Steven 2026-12-10, picked D1 red X's + D3 time + D4 shortened, C1 + C2, time bars, best runway/length/Analysis, K1) ----
 const RCL = {}, RC_DY = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 function rcParse(n, src) {
-  const t = String(n.raw || "").toUpperCase().replace(/\s+/g, " "), out = [], base = { a: n.a || null, b: n.b || null, raw: n.raw, src: src || "NOTAM", head: n.head || "" };
+  const t = String(n.raw || "").toUpperCase().replace(/\s+/g, " "), out = [], base = { a: n.a || null, b: n.b || null, raw: n.raw, src: src || "NOTAM", head: n.head || "", key: n.key || "" };
   if (!/\bRWY\b/.test(t)) return out;
   const sm = t.match(/\b(?:(MON|TUE|WED|THU|FRI|SAT|SUN)(?:-(MON|TUE|WED|THU|FRI|SAT|SUN))?\s+|(?:DLY|DAILY)\s+)?(?<!\d)([0-2]\d[0-5]\d)-([0-2]\d[0-5]\d)(?!\d)(?:\s+(DLY|DAILY))?/);
   let sch = null; if (sm) { const mi = s => +s.slice(0, 2) * 60 + +s.slice(2); let days = null;
@@ -6873,7 +6873,9 @@ function ficOv(A, lid, t) { const R = RCL[lid]; if (!R || !R.F || !R.F.length) r
 // overlay for diagram(): pj takes [lat, lon]
 function rcOv(A, lid, t) { const rs = (A.r || []).map(r => ({ r, S: rcRw(lid, r[0], t), e: (r[14] || []).filter(x => x[1] != null && x[2] != null) })).filter(z => z.S.st !== "o" && z.e.length === 2); if (!rs.length) return null;
   return (pj, small) => rs.map(z => { const a = pj([z.e[0][1], z.e[0][2]]), b = pj([z.e[1][1], z.e[1][2]]), px = Math.hypot(b[0] - a[0], b[1] - a[1]) / Math.max(1, +z.r[1] || 1);
-    return rcDraw(z.S, a, b, [z.e[0][0], z.e[1][0]], Math.max(6, (+z.r[2] || 150) * px), { lab: false, len: +z.r[1], fs: 11 }); }).join(""); }
+    const w = Math.max(6, (+z.r[2] || 150) * px), ky = ((z.S.full && z.S.full[0]) || (z.S.sh && z.S.sh[0]) || (z.S.L && z.S.L[0]) || {}).key, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, ix = (a[0] + b[0]) / 2 + nx * (w / 2 + 16), iy = (a[1] + b[1]) / 2 + ny * (w / 2 + 16);
+    /* the standard "i" on a closed runway opens its NOTAM, like the taxiway closure badges (Steven 2026-12-28) */
+    return rcDraw(z.S, a, b, [z.e[0][0], z.e[1][0]], w, { lab: false, len: +z.r[1], fs: 11 }) + (ky ? `<g data-ntak="${esc(ky)}" data-gs="rw" role="button" aria-label="Runway ${esc(rcName(z.r[0]))} closure: show the NOTAM">${ntdgI(ix, iy, "", "")}</g>` : ""); }).join(""); }
 function rcChips(lid, t) { const A = D.apts[lid]; if (!A) return ""; t = t || rcTime(lid); return (A.r || []).map(r => { const S = rcRw(lid, r[0], t), nm = rcName(r[0]);
   return S.st === "c" && S.taxi ? `<span class="chip a">RWY ${esc(nm)} TAXI ONLY ${esc(rcWin(S.full[0]))}</span>` : S.st === "c" ? `<span class="chip r">RWY ${esc(nm)} CLOSED ${esc(rcWin(S.full[0]))}</span>` : S.st === "s" ? `<span class="chip a">RWY ${esc(nm)} ${fmt(rcShort(lid, r, t) || 0)} FT AVAILABLE</span>` : S.st === "x" ? `<span class="chip n">RWY ${esc(nm)} ${esc(rcLater(S))}</span>` : ""; }).join("") + ficChips(lid, t); }
 // FICON chips: one per runway end with a report in force at the trip time
