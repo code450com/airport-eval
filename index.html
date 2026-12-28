@@ -12543,7 +12543,8 @@ window.fpParse = fpParse; window.fpGet = fpGet;
 // nearest world candidate for a word; s: a = FAA data outside the U.S., o = OurAirports (volunteer-kept, "check")
 function xPos(id, ref) { const I = window.G5I, C = I && I.p && I.p[id]; if (!C || !C.length) return null; let b = null, bd = 1e9; C.forEach(c => { const d = ref ? nmTo(ref, c) : 0; if (d < bd) { bd = d; b = c; } }); if (!b || (ref && bd > 1500)) return null; return { c: [b[0], b[1]], s: b[3] === "o" ? "o" : "a", t: b[2], cc: b[4] }; }
 const awyShape = t => /^[A-Z]{1,2}\d{1,3}[A-Z]?$/.test(t);
-function meaParse(R, G, rs) { const pos = id => { if (G && G.p[id]) return G.p[id]; const l = lidOf(id), A = l && D.apts[l]; if (A) return aptLL(A); const ll = llTok(id); if (ll) return ll;
+function meaParse(R, G, rs) { const pos = id => { const jx = FP && FP.x ? fpI(id) : -1; if (jx >= 0) { if (!(G && G.p[id])) src[id] = "f"; return [FP.p[jx][1], FP.p[jx][2]]; } // imported .fpl: the file's own position
+    if (G && G.p[id]) return G.p[id]; const l = lidOf(id), A = l && D.apts[l]; if (A) return aptLL(A); const ll = llTok(id); if (ll) return ll;
     if (/^[A-Z]{2,5}\d{6}$/.test(id)) { const rd = rdTok(id, pos); if (rd) return rd; }
     const P5 = window.G5P, C = P5 && P5.fx && P5.fx[id], ref = pts.length ? pts[pts.length - 1].c : R.dep.c; if (C && C.length) { let b = null, bd = 450; C.forEach(c => { const d = nmTo(ref, c); if (d < bd) { bd = d; b = c; } }); if (b) return b; }
     const j = fpI(id); if (j >= 0) { src[id] = "f"; return [FP.p[j][1], FP.p[j][2]]; } const x = xPos(id, ref); if (x) { src[id] = x.s; return x.c; } return null; };
@@ -12564,7 +12565,7 @@ function meaParse(R, G, rs) { const pos = id => { if (G && G.p[id]) return G.p[i
     if (/\d$/.test(t) && !pos(t)) { const pr = procExp(t, T[i + 1]); if (pr) { pr.ids.forEach(id => { const c = pos(id); if (c && id !== pts[pts.length - 1].id) leg({ id, c }, { proc: t }); }); if (pr.used) i++; continue; } bad.push(t); continue; } // SID/STAR: expanded from procs.js when it has them
     // a name that also matches something far off the route (Steven 2026-12-16, MMSD..UT9..KFNL: Mexican airway UT9 matched the Utah airport UT9) is skipped, not flown to
     const c = pos(t), awyLike = /^[A-Z]{1,2}\d{1,3}$/.test(t) && !(G && G.p[t]) && !(D.apts[lidOf(t)] || {}).i, a0 = pts[pts.length - 1].c, dd = R.dest && R.dest.c ? nmTo(a0, R.dest.c) : 0;
-    const off = c && R.dest && R.dest.c && t !== R.dest.id && nmTo(a0, c) + nmTo(c, R.dest.c) > dd * 1.3 + 120;
+    const off = c && !(FP && FP.x && fpI(t) >= 0) && R.dest && R.dest.c && t !== R.dest.id && nmTo(a0, c) + nmTo(c, R.dest.c) > dd * 1.3 + 120;
     if (c && !awyLike && !off) leg({ id: t, c }, {}); else bad.push(t); }
   leg({ id: R.dest.id, c: R.dest.c }, {}); bad.forEach(b => delete src[b]); return { pts, legs, bad, src, dist: legs.reduce((s, l) => s + l.d, 0) }; }
 // ---- Centers & FIRs (C1, Steven 2026-12-22): which FIR each point is in, the likely U.S. Center
@@ -20470,7 +20471,7 @@ function rrPasteAct(e, a) {
   if (a === "use") { const raw = t0 => t0 ? t0.value : RP.ptx || "", t = e.querySelector("#rrpin"), v = rsNorm(raw(t), RT && RT.dep, RT && RT.dest), ne = rrEtpN(raw(t)); if (ne && RT) etpwPut(etpwKey(RT), raw(t)); fpTake(raw(t), RT); if (!v) { if (ne) return shut(); return; } return shut(() => { TR.rs = v; try { tripSave(); } catch (x) {} routeRefresh(); }); }
   if (a === "clear") return shut(() => { TR.rs = ""; try { tripSave(); } catch (x) {} routeRefresh(); }); }
 // Full route line under the trip tabs (Steven 2026-12-14, picked R1 + E2): KFNL/33 SID.TRANS enroute TRANS.STAR approach KTEB/06; tap a leg to change it in place
-function rlTxt(R) { const L = LR.cur, B0 = (L && L.body || []).slice(); if (R.sid && R.sidt && B0[0] === R.sidt) B0.shift(); if (R.star && R.start && B0[B0.length - 1] === R.start) B0.pop(); /* transition fix shows once, in SID.TRANS / TRANS.STAR */ const en = B0.length ? B0.join(" ") : "DCT", apN = R.ap ? ((R.aps.find(a => a.id === R.ap) || {}).n || R.ap).replace(/ RWY /, " ") : "";
+function rlTxt(R) { const L = LR.cur, B0 = (L && L.body || []).slice(); /* a route that spells out the procedure's own fixes (an imported .fpl) shows just SID.TRANS / TRANS.STAR */ const pfx = (X, k, n) => new Set(Object.values(((X && X.P && X.P[k]) || {})[n] || {}).join(" ").split(/\s+/)); if (R.sid && R.sidt) { const i = B0.indexOf(R.sidt), F = pfx(R.pd, "D", R.sid); if (i > 0 && B0.slice(0, i).every(x => F.has(x))) B0.splice(0, i); } if (R.star && R.start) { const i = B0.lastIndexOf(R.start), F = pfx(R.pa, "E", R.star); if (i >= 0 && i < B0.length - 1 && B0.slice(i + 1).every(x => F.has(x))) B0.splice(i + 1); } if (R.sid && R.sidt && B0[0] === R.sidt) B0.shift(); if (R.star && R.start && B0[B0.length - 1] === R.start) B0.pop(); /* transition fix shows once, in SID.TRANS / TRANS.STAR */ const en = B0.length ? B0.join(" ") : "DCT", apN = R.ap ? ((R.aps.find(a => a.id === R.ap) || {}).n || R.ap).replace(/ RWY /, " ") : "";
   return [["drw", icaoOfA(R.DA0) + (R.drw ? "/" + R.drw : "")], ["sid", R.sid ? R.sid + (R.sidt ? "." + R.sidt : "") : ""], ["en", en], ["star", R.star ? (R.start ? R.start + "." : "") + R.star : ""], ["ap", apN], ["arw", icaoOfA(R.AA) + (R.arw ? "/" + R.arw : "")]]; }
 // R1 (Steven 2026-12-20, "no fuel icon on the pill"): small grey tags at the two ends of the route line, so it reads ramp to ramp: the FBO short name, "Gate G12",
 // "Spot 4" or "Spot on map"; dashed "+ Parking" until picked. Tap a tag for the shared "where you park" picker (gpMount, G1 FBO | Gate | Spot on map) in #rlfm.
@@ -21408,6 +21409,7 @@ function tqAcTiles(P) { let t = String(P.tail || "").toUpperCase().replace(/[^A-
 function tqAcLabel() { const b = document.getElementById("tqacb"); if (!b) return; const P = profCur(); if (!P) return; b.querySelector(".tqai").innerHTML = tqAcTiles(P); b.title = "Your airplane: tap to see and change its settings"; const q = document.querySelector("#tqacd .tqpc"); if (q) q.innerHTML = `✈ <b>${esc(profLabel(P))}</b> <small>${esc([profTypeQ(P), "Cat " + (PREF.cat || "C")].filter(Boolean).join(" · "))}</small> <span>Switch or add airplane ▾</span>`; }
 function tqAcInit() { const c = document.getElementById("tpclk"); if (!c || document.getElementById("tqclkrow") || typeof profCur !== "function") return;
   c.insertAdjacentHTML("beforebegin", `<div class="tqclkrow" id="tqclkrow"></div>`); const row = document.getElementById("tqclkrow"); row.appendChild(c);
+  c.insertAdjacentHTML("beforebegin", `<button type="button" class="fpib" data-fpimp title="Open a .fpl flight plan file from ForeFlight or Garmin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Import <span class="fpiw">flight </span>plan</span></button>`);
   row.insertAdjacentHTML("beforeend", `<button type="button" id="tqacb" class="tqacb" aria-expanded="false" aria-controls="tqacd"><span class="tqai"></span><svg class="tqacv" viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="tqacd" id="tqacd" hidden></div>`);
   const btn = document.getElementById("tqacb"), pan = document.getElementById("tqacd");
   const pcHtml = () => { const P = profCur(); return `<button type="button" class="tqpc" data-pmopen aria-haspopup="true">✈ <b>${esc(profLabel(P))}</b> <small>${esc([profTypeQ(P), "Cat " + (PREF.cat || "C")].filter(Boolean).join(" · "))}</small> <span>Switch or add airplane ▾</span></button>`; };
@@ -21420,6 +21422,72 @@ function tqAcInit() { const c = document.getElementById("tpclk"); if (!c || docu
   btn.addEventListener("click", e => { e.stopPropagation(); const o = pan.hidden; if (o) draw(); pan.hidden = !o; btn.setAttribute("aria-expanded", o ? "true" : "false"); row.classList.toggle("open", o); });
   tqAcLabel(); }
 window.tqAcInit = tqAcInit; tqAcInit();
+// ---- Import a flight plan file (.fpl, Garmin FlightPlan XML as ForeFlight exports it; Steven, 2026-12-28) ----
+// The file names the departure, destination, level, tail and every waypoint with its position. The trip is filled from it and the
+// positions are kept like a pasted plan's (localStorage fpPos, x:1 = these positions win), so fixes outside the U.S. data still draw.
+function fpiRead(xml) { const X = new DOMParser().parseFromString(String(xml || "").replace(/^\uFEFF/, "").trim(), "application/xml");
+  const all = (n, el) => [...(el || X).getElementsByTagNameNS("*", n)], val = (n, el) => { const e = all(n, el)[0]; return e ? e.textContent.trim() : ""; };
+  if (X.getElementsByTagName("parsererror").length || !all("flight-plan").length) return null;
+  const W = {}; all("waypoint").forEach(w => { const id = val("identifier", w).toUpperCase(), a = val("lat", w), o = val("lon", w), k = id + "|" + val("type", w).toUpperCase(), c = a && o && Math.abs(+a) <= 90 && Math.abs(+o) <= 180 ? [+(+a).toFixed(5), +(+o).toFixed(5)] : null; if (id) { W[k] = { id, c, type: val("type", w).toUpperCase() }; W[id] = W[id] || W[k]; } });
+  let pts = all("route-point").map(r => { const id = val("waypoint-identifier", r).toUpperCase(); return W[id + "|" + val("waypoint-type", r).toUpperCase()] || W[id] || (id ? { id, c: null, type: val("waypoint-type", r).toUpperCase() } : null); }).filter(Boolean);
+  if (!pts.length) pts = all("waypoint").map(w => W[val("identifier", w).toUpperCase()]).filter(Boolean);
+  const alt = +val("altitude-ft", all("flight-data")[0] || X.createElement("x")) || 0, z = /(\d{4})-?(\d{2})-?(\d{2})T(\d{2}):?(\d{2})/.exec(val("etd-zulu"));
+  return { pts, fl: alt >= 1000 && alt <= 60000 ? Math.round(alt / 100) : 0, tail: val("aircraft-tailnumber").toUpperCase(), etd: z ? z[1] + z[2] + z[3] + z[4] + z[5] : "" }; }
+// a waypoint's word in the route box: its name, or its position when the name wouldn't read back (user waypoints, coordinates)
+function fpiWord(p) { if (/^[A-Z][A-Z0-9]{1,4}$/.test(p.id) && !/USER/.test(p.type) && !awyShape(p.id) && rsNorm(p.id) === p.id) return p.id;
+  if (!p.c) return ""; const dm = (v, n) => { const m = Math.round(Math.abs(v) * 60); return String(Math.floor(m / 60)).padStart(n, "0") + String(m % 60).padStart(2, "0"); };
+  return dm(p.c[0], 2) + (p.c[0] < 0 ? "S" : "N") + dm(p.c[1], 3) + (p.c[1] < 0 ? "W" : "E"); }
+// ForeFlight lists a SID's or STAR's fixes one by one, without its name: name it only when the fixes clearly are that procedure
+function fpiProc(lid, k, words) { const X = window.G5P && G5P.apts && G5P.apts[lid] && G5P.apts[lid][k]; if (!X) return null; let best = null;
+  Object.keys(X).forEach(name => { const T = X[name], keys = Object.keys(T), com = keys.find(x => x === "ALL" || x === "") ?? keys.find(x => /^RW/.test(x)), tr = keys.filter(x => x && x !== "ALL" && !/^RW/.test(x));
+    (tr.length ? tr : [""]).forEach(t => { const fx = s => String(T[s] || "").split(/\s+/).filter(Boolean), c = com != null ? fx(com) : [], seq = (k === "D" ? [...c, ...(t ? fx(t) : [])] : [...(t ? fx(t) : []), ...c]).filter((x, i, a) => x !== a[i - 1]);
+      if (seq.length < 3) return; const near = k === "D" ? words.slice(0, seq.length + 3) : words.slice(-(seq.length + 3)); let j = 0, n = 0; seq.forEach(f => { const i = near.indexOf(f, j); if (i >= 0) { n++; j = i + 1; } });
+      const end = k === "D" ? seq[seq.length - 1] : seq[0]; if (n < 3 || n < seq.length * .75 || !near.includes(end)) return; const sc = n * 10 - (seq.length - n); if (!best || sc > best.sc) best = { sc, p: name, t }; }); });
+  return best; }
+async function fpiPlan(xml) { const F = fpiRead(xml); if (!F) return { err: "That file isn't a flight plan this app can read. In ForeFlight, export the flight as an FPL file (.fpl), save it to Files, then pick it here." };
+  if (F.pts.length < 2) return { err: "That flight plan has fewer than two points." };
+  const a = F.pts[0], z = F.pts[F.pts.length - 1], dep = await resolve(a.id), dest = await resolve(z.id);
+  if (!dep || !dest) return { err: `Can't find ${!dep ? "the departure, " + a.id : "the destination, " + z.id}, in the airport data. The plan has to start and end at an airport.` };
+  const mid = F.pts.slice(1, -1).map(p => ({ w: fpiWord(p), p })).filter((x, i, A) => x.w && x.w !== (A[i - 1] || {}).w), words = mid.map(x => x.w);
+  try { await needP(); } catch (e) {} const sid = dep.us ? fpiProc(dep.lid, "D", words) : null, star = dest.us ? fpiProc(dest.lid, "E", words) : null;
+  const tl = F.tail.replace(/-/g, ""), prof = tl ? PROF.L.find(P => String(P.tail || "").toUpperCase().replace(/-/g, "") === tl) : null;
+  return { F, a, z, dep, dest, mid, words, rs: words.join(" "), sid, star, prof }; }
+function fpiApply(P) { const { F, dep, dest } = P, d = dep.id, a = dest.id, same = TR.dep && TR.dest && lidOf(TR.dep) === lidOf(d) && lidOf(TR.dest) === lidOf(a) && (lidOf(d) || TR.dep === d) && (lidOf(a) || TR.dest === a);
+  if (P.prof && P.prof.id !== PROF.cur) try { profLoad(P.prof.id); } catch (e) {}
+  // the file's positions, for drawing the route
+  try { const pos = P.mid.filter(x => x.p.c).map(x => [x.w, x.p.c[0], x.p.c[1]]); const o = fpAll(); o[fpKey({ dep, dest })] = { t: Date.now(), p: pos, x: 1 }; Object.keys(o).sort((m, n) => o[n].t - o[m].t).slice(20).forEach(k => delete o[k]); localStorage.setItem("fpPos", JSON.stringify(o)); } catch (e) {}
+  try { TLV.edit = ""; tlBaseSet(""); } catch (e) {}
+  if (!same) { TR.alt = TR.alt2 = TR.tal = TR.etd = TR.eta = ""; TR.tn = ""; TR.tm = "d"; inp("tn").value = ""; }
+  TR.dep = d; TR.dest = a; TR.rs = P.rs; TR.fr = F.fl && F.fl < 180 ? TR.fr : "ifr";
+  const O = { key: dep.lid + ">" + dest.lid }; if (P.sid) { O.sid = P.sid.p; O.sidt = P.sid.t; } if (P.star) { O.star = P.star.p; O.start = P.star.t; } TR.rp = O;
+  if (F.etd) { TR.etd = F.etd; TR.eta = ""; TR.tm = "d"; }
+  flEast = null; if (F.fl) { TR.fl = F.fl; TR.flM = 1; try { flEast = fpCourse({ dep, dest }).east; } catch (e) {}
+    if (!flList().includes(F.fl)) { PREF.flAny = true; try { prefSave(); } catch (e) {} } } // keep the filed level: the CRUISE "Any" switch goes on
+  else TR.flM = 0;
+  tripSave(); fields.forEach(f => { inp(f).value = TR[f] || ""; }); try { etdDraw(); } catch (e) {} flDraw(); inp("a2row").hidden = !TR.alt2;
+  TR.tab = "dep"; tabsDraw(); if (apt.value.trim().toUpperCase() !== TR.dep) { apt.value = TR.dep; updateAnswers(); } hashSet(); routeRefresh(); try { tbrDraw(); } catch (e) {}
+  try { const t = document.getElementById("tqclkrow") || inp("dep"); glideTo(Math.max(0, t.getBoundingClientRect().top + scrollY - 20)); } catch (e) {}
+  appNote(`Flight plan loaded: ${d} → ${a}`); }
+async function fpiText(xml) { let P; try { P = await fpiPlan(xml); } catch (e) { P = { err: "Couldn't read that file." }; }
+  const D0 = sdOpen(`<div class="fpid"></div>`), el = D0.o.querySelector(".fpid");
+  if (P.err) { el.innerHTML = `<b>Couldn't import</b><p>${esc(P.err)}</p><div class="sdb"><button type="button" data-x>Close</button><button type="button" class="d" data-again>Pick another file</button></div>`; }
+  else { const F = P.F, rows = [], nm = r => r.A && (r.A.n || r.A.name) || "";
+    if (F.fl) { let wrong = false; try { const east = fpCourse({ dep: P.dep, dest: P.dest }).east, sv = flEast; flEast = east; wrong = !flList().includes(F.fl) || (flAny() && !flDirList().includes(F.fl)); flEast = sv; } catch (e) {}
+      rows.push(["Cruise", flLbl(F.fl) + (wrong ? " · wrong-direction level for this course, kept as filed" : "")]); }
+    if (F.etd) { const t = parseEtd(F.etd); if (t) rows.push(["Departs", `${t.toISOString().slice(0, 10)} ${F.etd.slice(8)}Z`]); }
+    if (F.tail) rows.push(["Airplane", P.prof ? `${F.tail} · your saved airplane` : `${F.tail} isn't one of your saved airplanes, so this stays on ${profLabel(profCur())}`]);
+    if (P.sid) rows.push(["SID", P.sid.p + (P.sid.t ? "." + P.sid.t : "")]); if (P.star) rows.push(["STAR", (P.star.t ? P.star.t + "." : "") + P.star.p]);
+    const old = TR.dep && TR.dest && (lidOf(TR.dep) !== P.dep.lid && TR.dep !== P.dep.id || lidOf(TR.dest) !== P.dest.lid && TR.dest !== P.dest.id) ? `Replaces the ${TR.dep} → ${TR.dest} trip on screen. My Trips isn't changed.` : "";
+    el.innerHTML = `<b>${esc(P.dep.id)} → ${esc(P.dest.id)}</b><p class="fpin">${esc([nm(P.dep), nm(P.dest)].filter(Boolean).join(" → "))}</p><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}<dt>Route</dt><dd class="fpir">${esc(P.rs || "Direct")}</dd></dl>`
+      + `<p class="fpin">${P.mid.length ? `${P.mid.length} waypoint${P.mid.length === 1 ? "" : "s"}, drawn from the positions in the file. ` : ""}${esc(old)}</p><div class="sdb"><button type="button" data-x>Cancel</button><button type="button" class="d" data-use>Use this flight plan</button></div>`; }
+  el.addEventListener("click", ev => { if (ev.target.closest("[data-x]")) D0.x(); else if (ev.target.closest("[data-again]")) { D0.x(); fpiPick(); } else if (ev.target.closest("[data-use]")) { D0.x(); fpiApply(P); } }); }
+// no "accept" list on the file box: iPhone and iPad grey out .fpl files when there is one
+function fpiPick() { let f = document.getElementById("fpifile"); if (!f) { f = document.createElement("input"); f.type = "file"; f.id = "fpifile"; f.hidden = true; document.body.appendChild(f);
+    f.addEventListener("change", async () => { const x = f.files && f.files[0]; f.value = ""; if (!x) return; let t = ""; if (x.size <= 2e6) try { const b = new Uint8Array(await x.arrayBuffer()), enc = b[0] === 255 && b[1] === 254 || b[0] === 60 && b[1] === 0 ? "utf-16le" : b[0] === 254 && b[1] === 255 || b[0] === 0 && b[1] === 60 ? "utf-16be" : "utf-8"; t = new TextDecoder(enc).decode(b); } catch (e) {} fpiText(t); }); }
+  f.click(); }
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-fpimp]")) { e.preventDefault(); e.stopPropagation(); fpiPick(); } }, true);
+{ const css = document.createElement("style"); css.textContent = `#tqclkrow>.fpib{order:2;margin-left:auto;flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:4px 12px;margin-bottom:6px;border:1px solid #cfd8e1;border-radius:18px;background:#fff;color:var(--navy);font:inherit;font-size:.75rem;font-weight:800;line-height:1.15;cursor:pointer;box-shadow:0 1px 2px rgba(16,32,48,.08);-webkit-tap-highlight-color:transparent}#tqclkrow>.fpib:active{transform:scale(.97)}#tqclkrow>.fpib svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#tqclkrow>.fpib~#tpclk{margin-left:0;order:3}
+@media (max-width:600px){#tqclkrow>.fpib{padding:4px 9px;gap:5px;font-size:.6875rem}#tqclkrow>.fpib .fpiw{display:none}}.fpid>b{display:block}.fpid .sdb [data-x]{background:#fff!important;color:var(--navy)!important;border:1px solid #cfd8e1!important}.fpid .sdb .d{background:var(--navy)!important;color:#fff!important}.fpid .fpin{font-size:.75rem;color:var(--mute);margin:2px 0 8px}.fpid dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0;text-align:left;font-size:.875rem}.fpid dt{font-weight:800;color:var(--mute);font-size:.6875rem;text-transform:uppercase;letter-spacing:.05em;padding-top:3px}.fpid dd{margin:0;min-width:0;overflow-wrap:anywhere}.fpid .fpir{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;max-height:30vh;overflow:auto}`; document.head.appendChild(css); }
 const CFG_ORDER = ["prof", "lim", "trip", "tbs", "ntf", "units", "view", "fmt", "tiles", "conn", "dsp", "bdg", "use", "clr"];
 window.cfgSorted = () => [...CFG_SECTIONS].sort((a, b) => (CFG_ORDER.indexOf(a.id) + 99) % 99 - (CFG_ORDER.indexOf(b.id) + 99) % 99);
 window.cfgSumAir = id => { try {
