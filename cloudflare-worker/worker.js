@@ -1466,14 +1466,18 @@ function flowRr(html) { const t = String(html || "").replace(/<script[\s\S]*?<\/
 function flowInc(html) { const t = String(html || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " "), m = t.match(/INCLUDE TRAFFIC: ?(.*?) ?(?:FACILITIES INCLUDED|FLIGHT STATUS|VALID) ?:/); if (!m) return null;
   const [a, b] = m[1].replace(/\s+/g, "").split(/DEPARTURESTO/), L = x => (x || "").toUpperCase().split(/[\/,]+/).filter(v => /^[A-Z0-9_]{2,12}$/.test(v)).slice(0, 150), rem = t.match(/REMARKS: ?(.*?) ?(?:ASSOCIATED RESTRICTIONS|MODIFICATIONS|ROUTES) ?:/), o = { inc: m[1].slice(0, 600) };
   if (b && L(a).length && L(b).length) { o.fr = L(a); o.to = L(b); } const k = rem && rem[1].match(/[^.]*\bONLY\b[^.]*/); if (k) o.rem = k[0].trim().slice(0, 160); return o; }
-async function flowAdv(rr, ctx) { if (!rr || !rr.length) return; const key = new Request("https://flow-adv.invalid/v1"), id = r => `${r.fac}|${r.d}|${r.n}`; let M = {}; try { const h = await caches.default.match(key); if (h) M = await h.json(); } catch (e) {}
+// an airspace flow program's own advisory: longest delay, flights let in an hour, and which Centers' departures it covers
+function flowAfpAdv(html) { const t = String(html || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " "), n = re => { const m = t.match(re); return m ? +m[1] : null; }, mx = n(/MAXIMUM DELAY: ?(\d{1,4})\b/), a = t.match(/DEP SCOPE: ?(.*?) ?(?:CANADIAN DEP|ADDITIONAL|EXEMPT|MAXIMUM DELAY)/), c = t.match(/CANADIAN DEP ARPTS INCLUDED: ?(.*?) ?(?:[A-Z]+ [A-Z]+:|$)/);
+  const rt = t.match(/PROGRAM RATE: ?([\d\/ ]+)/), R = rt ? [...new Set(rt[1].split(/[\/ ]+/).filter(Boolean).map(Number))] : []; if (mx == null && !a && !R.length) return null;
+  return { mx, rate: R.length === 1 ? R[0] : null, sc: a ? [...new Set(a[1].match(/\bZ[A-Z]{2}\b/g) || [])] : [], can: c ? (c[1].match(/\bC[YZ][A-Z]{2}\b/g) || []).length : 0 }; }
+async function flowAdv(rr, ctx, enr) { const E = (Array.isArray(enr) ? enr : []).filter(e => e && e.airspaceFlowProgram && /^https:\/\/www\.fly\.faa\.gov\/adv\//.test(e.advisoryUrl || "")).map(e => ({ e, u: e.advisoryUrl })); rr = [...E, ...(rr || [])]; if (!rr.length) return; const key = new Request("https://flow-adv.invalid/v1"), id = r => r.u || `${r.fac}|${r.d}|${r.n}`; let M = {}; try { const h = await caches.default.match(key); if (h) M = await h.json(); } catch (e) {}
   // four at a time (the FAA site drops bursts); answer after 6 s with what's in, and let the rest finish into the cache for the next reader
   const need = rr.filter(r => !M[id(r)]).slice(0, 30), Q = need.slice(); let got = 0;
-  const one = async () => { let r; while ((r = Q.shift())) { try { const q = await fetch(`https://www.fly.faa.gov/adv/adv_otherdis.jsp?advn=${r.n}&adv_date=${r.d.replace(/\//g, "")}&facId=${encodeURIComponent(r.fac)}`, { headers: { "User-Agent": FLOW_UA["User-Agent"], "Accept": "text/html" }, signal: AbortSignal.timeout(10000) }); const o = q.ok ? flowInc(await q.text()) : null; if (o) { M[id(r)] = o; got++; } } catch (e) {} } };
+  const one = async () => { let r; while ((r = Q.shift())) { try { const q = await fetch(r.u ? new URL(r.u).href : `https://www.fly.faa.gov/adv/adv_otherdis.jsp?advn=${r.n}&adv_date=${r.d.replace(/\//g, "")}&facId=${encodeURIComponent(r.fac)}`, { headers: { "User-Agent": FLOW_UA["User-Agent"], "Accept": "text/html" }, signal: AbortSignal.timeout(10000) }); const o = q.ok ? (r.u ? flowAfpAdv : flowInc)(await q.text()) : null; if (o) { M[id(r)] = o; got++; } } catch (e) {} } };
   const all = Promise.all([one(), one(), one(), one()]).then(async () => { if (!got) return; let O = {}; try { const h = await caches.default.match(key); if (h) O = await h.json(); } catch (e) {} const K = {}; rr.forEach(r => { const v = M[id(r)] || O[id(r)]; if (v) K[id(r)] = v; });
     await caches.default.put(key, new Response(JSON.stringify(K), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=86400" } })); }).catch(() => {});
   if (need.length) { ctx.waitUntil(all); await Promise.race([all, new Promise(r => setTimeout(r, 6000))]); }
-  rr.forEach(r => Object.assign(r, M[id(r)] || {})); }
+  rr.forEach(r => { if (r.u) { if (M[r.u]) r.e.advx = M[r.u]; } else Object.assign(r, M[id(r)] || {}); }); }
 async function flowAll() { const [ev, plan, enr, rr] = await Promise.allSettled([flowJ("https://nasstatus.faa.gov/api/airport-events"), flowJ("https://nasstatus.faa.gov/api/operations-plan"), flowJ("https://nasstatus.faa.gov/api/enroute-events"),
     fetch("https://www.fly.faa.gov/current_reroutes/index", { headers: { "User-Agent": FLOW_UA["User-Agent"], "Accept": "text/html" } }).then(r => r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status)))]);
   const b = { at: new Date().toISOString() };
@@ -1630,7 +1634,7 @@ export default {
       if (u.pathname === "/flowhist") { const a = (u.searchParams.get("a") || "").toUpperCase(), b = await flowHist(env, a); return J(b, b.err ? 0 : 900); }
       const key = new Request("https://flow-cache.invalid/v1"), fresh = u.searchParams.get("fresh") === "1"; let hit = fresh ? null : await caches.default.match(key);
       if (hit) { const o = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => o.headers.set(k, v)); return o; }
-      let b; try { b = await flowAll(); await flowAdv(b.rr, ctx).catch(() => {}); } catch (e) { b = { err: String(e.message || e) }; }
+      let b; try { b = await flowAll(); await flowAdv(b.rr, ctx, b.enr).catch(() => {}); } catch (e) { b = { err: String(e.message || e) }; }
       if (b.ev) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } })));
       return J(b, b.ev ? 60 : 0);
     }
