@@ -16214,7 +16214,7 @@ const needArtcc = () => window.G5ARTCC ? Promise.resolve() : needJs("artcc.js");
 const boardTL = (t, ov, o) => { const r = L.tileLayer(ov, { ...o, className: (o.className || "") + " bd-r", opacity: .7 }), hs = o.hs ? L.tileLayer(o.hs, { maxZoom: o.maxZoom, maxNativeZoom: 15, className: "bd-hs", opacity: .8 }) : null, g = L.layerGroup(hs ? [t, hs, r] : [t, r]); g.bringToBack = () => { t.bringToBack(); return g; }; g.once = (e, f, c) => { t.once(e, f, c); return g; }; g.on = (e, f, c) => { t.on(e, f, c); return g; }; /* keep the context: Leaflet's attribution control passes it (leaving it out threw on every switch away from Board) */ g._bd = o.className; return g; };
 // IFR High sharpness (Steven 2026-12-29 "Can this be higher resolution?"): tiles go to zoom 10 (from the 400 dpi sheets). On Retina screens
 // ask for the next zoom's tiles at half size, so each chart pixel lands on a screen pixel instead of being stretched 2x.
-const IFRH_Z = 9; /* deepest zoom the ifrh branch has */
+const IFRH_Z = 10; /* deepest zoom the ifrh branch has (10 since 2026-12-29) */
 const IFRH_RES = () => (window.devicePixelRatio || 1) > 1.4 ? { tileSize: 128, zoomOffset: 1, minNativeZoom: 4, maxNativeZoom: IFRH_Z - 1 } : { minNativeZoom: 5, maxNativeZoom: IFRH_Z };
 const IFRH_U = "https://raw.githubusercontent.com/code450com/airport-eval-layers/ifrh/tiles/";
 const FAAT = s => `https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/${s}/MapServer/tile/{z}/{y}/{x}`;
