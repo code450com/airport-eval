@@ -1,7 +1,10 @@
 // Position checks (Airport Eval, 2026-12-16, Steven picked P2 P3 C2 C1 C3 L1 O1 O2).
 // The oceanic "10 minutes after each waypoint" plot: the iPad's GPS fix against the cleared route, distance off track, a log.
 // Shared by the Position checks tab in Airport Eval and the offline page etp/ (same origin, so both read the same localStorage):
-//   pcRoute = { k, dep, dest, P: [[id, lat, lon, oceanic 0|1]], tas, at }   last route the app sent (the offline page uses it)
+//   pcRoute = { k, dep, dest, P: [[id, lat, lon, oceanic 0|1]], tas, at,   last route the app sent (the offline page uses it)
+//               E: [{ la, lo, a, b, t, cr, k, n, pl }] ETPs (a/b = the two airports, t = min one engine out, cr = critical, pl = from the pasted plan),
+//               A: [[id, lat, lon, "etp"|"alt"|"div"]] airports to divert to (2026-12-29: ETPs and diverts on the plotting chart) }
+//   pcShow  = { etp: bool, div: bool }  what the plotting chart shows
 //   pcLog   = { k: [{ wp, t, la, lo, x, a, kind: "A"|"M"|"L", acc }] }       checks per trip (dep-dest), last 12 trips
 //   pcSt    = { k, on, leg, due: { i, wp, at, fix }, every, amb, chime }     running state, so a reload picks up where it was
 //   pcSt.src = "gps" (this device's location) | "fms" (pilot taps Passed at the waypoint, then types the FMS present position: Wi-Fi-only iPads)
@@ -46,6 +49,7 @@ const logOf = () => (ls.get("pcLog", {})[key()] || []);
 function logAdd(e) { const L = ls.get("pcLog", {}), k = key(); (L[k] = L[k] || []).push(e); const ks = Object.keys(L); if (ks.length > 12) ks.slice(0, ks.length - 12).forEach(x => delete L[x]); ls.set("pcLog", L); paint(); }
 function logClear() { const L = ls.get("pcLog", {}); delete L[key()]; ls.set("pcLog", L); paint(); }
 const amb = () => +(S.st.amb || 1);
+const show = () => ({ etp: true, div: true, ...ls.get("pcShow", {}) });
 const cls = x => { const a = Math.abs(x); return a >= 10 ? "r" : (a < amb() || (x > 0 && x <= 2.05)) ? "g" : "a"; };
 const pts = () => S.route ? S.route.P.map(p => [p[1], p[2]]) : [];
 // distance off the cleared route: nearest leg the point is beside
@@ -97,6 +101,9 @@ function chart(v) { const P = S.route.P, f = S.fix, LOG = logOf(), near = v.zoom
   // longitudes kept continuous across 180
   const lon0 = P[0][2], un = lo => { let d = lo - lon0; while (d > 180) d -= 360; while (d < -180) d += 360; return lon0 + d; };
   const sel = P.filter((p, i) => p[3] || (P[i - 1] && P[i - 1][3]) || (P[i + 1] && P[i + 1][3])), use = near ? [[f.la, f.lo]] : (sel.length >= 2 ? sel : P).map(p => [p[1], p[2]]);
+  // ETPs and divert airports (2026-12-29): the chart widens to hold each ETP and its two airports
+  const EP = S.route.E || [], AP = S.route.A || [], AM = {}, sh = show(); AP.forEach(a => { AM[a[0]] = a; });
+  if (!near && sh.etp) EP.forEach(e => { use.push([e.la, e.lo]); [e.a, e.b].forEach(id => { if (AM[id]) use.push([AM[id][1], AM[id][2]]); }); });
   let la1 = Math.min(...use.map(p => p[0])), la2 = Math.max(...use.map(p => p[0])), lo1 = Math.min(...use.map(p => un(p[1]))), lo2 = Math.max(...use.map(p => un(p[1])));
   if (near) { la1 -= 2; la2 += 2; lo1 -= 4; lo2 += 4; } const W = 760, H = v.h || 400, mid = (la1 + la2) / 2, cs = Math.cos(mid * D2R);
   const padLa = Math.max(1, (la2 - la1) * 0.12), padLo = Math.max(1.5, (lo2 - lo1) * 0.06); la1 -= padLa; la2 += padLa; lo1 -= padLo; lo2 += padLo;
@@ -115,6 +122,16 @@ function chart(v) { const P = S.route.P, f = S.fix, LOG = logOf(), near = v.zoom
   for (let la = Math.ceil(la1 / st) * st; la <= la2; la += st) { const y = X(la, cx)[1]; if (y > 14 && y < H - 20) s += `<text x="4" y="${(y - 3).toFixed(1)}">${Math.abs(la)}${la < 0 ? "S" : "N"}</text>`; } s += "</g>";
   let d = ""; for (let i = 0; i < P.length - 1; i++) for (let j = 0; j <= 24; j++) { const q = gcAt([P[i][1], P[i][2]], [P[i + 1][1], P[i + 1][2]], j / 24); d += (d ? "L" : "M") + xy(q[0], q[1]); }
   s += `<path d="${d}" fill="none" stroke="#c2185b" stroke-width="2.4" stroke-linejoin="round"/>`;
+  const inb = (x, y) => x > -30 && x < W + 30 && y > -30 && y < H + 30, lab = (x, y, t, c, dx) => `<text x="${(x + (dx || 8)).toFixed(1)}" y="${(y + 4).toFixed(1)}" font-size="10.5" font-weight="700" fill="${c}" stroke="#f4f8fc" stroke-width="3" paint-order="stroke" font-family="-apple-system,Segoe UI,Roboto,sans-serif">${esc(t)}</text>`;
+  if (sh.etp) EP.forEach(e => { const col = e.pl ? "#6b3fa0" : e.cr ? "#b25e00" : "#3d5a75"; [e.a, e.b].forEach(id => { const a = AM[id]; if (!a) return; let dd = ""; for (let j = 0; j <= 16; j++) { const q = gcAt([e.la, e.lo], [a[1], a[2]], j / 16); dd += (dd ? "L" : "M") + xy(q[0], q[1]); } s += `<path d="${dd}" fill="none" stroke="${col}" stroke-width="1.2" stroke-dasharray="4 4" opacity=".8"/>`; }); });
+  if (sh.div) AP.forEach(a => { const [x, y] = X(a[1], a[2]); if (!inb(x, y)) return; const col = a[3] === "etp" ? "#1f7a4d" : a[3] === "alt" ? "#14324f" : "#5b6b7a";
+    s += `<rect x="${(x - 4.5).toFixed(1)}" y="${(y - 4.5).toFixed(1)}" width="9" height="9" rx="1.5" fill="${col}" stroke="#fff" stroke-width="1.5"/>` + lab(x, y, a[0], col); });
+  // ETPs between the same two airports sit close together (all engines, one engine out, depressurized): one label for the group
+  if (sh.etp) { const done = {}; EP.forEach(e => { const [x, y] = X(e.la, e.lo); if (!inb(x, y)) return; const col = e.pl ? "#6b3fa0" : e.cr ? "#b25e00" : "#3d5a75";
+    s += `<path d="M${x.toFixed(1)},${(y - 7).toFixed(1)}l7,7l-7,7l-7,-7z" fill="#fff" stroke="${col}" stroke-width="2.2"/>`;
+    const g = (e.pl ? "p" : "a") + e.a + "|" + e.b; if (done[g]) return; done[g] = 1; const same = EP.filter(o => (o.pl ? "p" : "a") + o.a + "|" + o.b === g);
+    const t = same.length > 1 ? `ETP ${e.a || ""}/${e.b || ""}: ${same.map(o => o.n || o.k || "ETP").join(", ")}` : e.n || `${e.k || "ETP"} ${e.a || ""}/${e.b || ""}${e.t ? " · " + e.t + " min" : ""}`;
+    s += lab(x, y + 12, t, col, -10); }); }
   // where each 10 minute check falls (about 2° of longitude past on east-west legs)
   const gs = f && f.kt > 150 ? f.kt : (S.route.tas || 470);
   for (let i = 1; i < P.length - 1; i++) { if (!checkAt(i)) continue; const a = [P[i][1], P[i][2]], b = [P[i + 1][1], P[i + 1][2]], L = dist(a, b), q = gcAt(a, b, Math.min(1, gs / 6 / (L || 1))), [x, y] = X(q[0], q[1]);
@@ -137,6 +154,8 @@ const CSS = `.pcw{--pn:#14324f;--pm:#5d6b7a;--pl:#dfe5eb;font-size:.875rem;color
 .pcw .pcc{position:relative;border:1px solid var(--pl);border-radius:12px;overflow:hidden;background:#f4f8fc}.pcw .pcc svg{display:block;width:100%;height:auto}
 .pcw .pcz{position:absolute;right:8px;top:8px;display:flex;background:rgba(255,255,255,.94);border:1px solid var(--pl);border-radius:999px;padding:2px}
 .pcw .pcz button{all:unset;cursor:pointer;font-size:.75rem;font-weight:700;color:var(--pm);padding:5px 10px;border-radius:999px}.pcw .pcz button[aria-pressed=true]{background:var(--pn);color:#fff}
+.pcw .pcly{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 170px)}.pcw .pcly button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-size:.72rem;font-weight:700;color:#5d6b7a;background:rgba(255,255,255,.94);border:1px solid var(--pl);border-radius:999px;padding:5px 10px}
+.pcw .pcly button[aria-pressed=true]{color:var(--pn);border-color:#9fb0c2}.pcw .pcly button[aria-pressed=false]{text-decoration:line-through;opacity:.7}.pcw .pcly i{width:9px;height:9px;flex:none}.pcw .pcly i.e{border:2px solid #3d5a75;transform:rotate(45deg);width:6px;height:6px;background:#fff}.pcw .pcly i.d{background:#1f7a4d;border-radius:2px}
 .pcw .pcn{position:absolute;left:8px;bottom:22px;font-size:.66rem;color:var(--pm);background:rgba(255,255,255,.85);border-radius:5px;padding:1px 6px}
 .pcw .pcd{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f3f7fb;border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .pcw .pcd b.ct{font-size:1.5rem;font-variant-numeric:tabular-nums;color:var(--pn)}.pcw .pcd.now{background:#fff4e0}.pcw .pcd.now b.ct{color:#9a5a00}
@@ -190,7 +209,7 @@ function logText() { const r = S.route, L = logOf(); return `Position checks ${r
 function render(el) { const v = el._pcv; if (!el.isConnected) { S.views.delete(el); return; }
   if (!S.route) { el.innerHTML = `<div class="pcs">${statusHtml()}</div>`; return; }
   const on = isOn(), f = S.fix, F = fms(), nc = F ? (S.st.due && !S.st.due.ask && Date.now() < S.st.due.at ? -1 : nextChk()) : -1;
-  el.innerHTML = `<div class="pcs" data-pcs>${statusHtml()}</div><div class="pcg"><div><div class="pcc">${chart(v)}<div class="pcz" role="group" aria-label="Chart view"><button type="button" data-z="route" aria-pressed="${v.zoom !== "me"}">Route</button><button type="button" data-z="me" aria-pressed="${v.zoom === "me"}"${f ? "" : " disabled"}>Near me</button></div><div class="pcn">Not for navigation · cross-check only</div></div></div>
+  el.innerHTML = `<div class="pcs" data-pcs>${statusHtml()}</div><div class="pcg"><div><div class="pcc">${chart(v)}<div class="pcz" role="group" aria-label="Chart view"><button type="button" data-z="route" aria-pressed="${v.zoom !== "me"}">Route</button><button type="button" data-z="me" aria-pressed="${v.zoom === "me"}"${f ? "" : " disabled"}>Near me</button></div>${(S.route.E || []).length || (S.route.A || []).length ? `<div class="pcly" role="group" aria-label="Show on the chart">${(S.route.E || []).length ? `<button type="button" data-ly="etp" aria-pressed="${show().etp}"><i class="e"></i>ETPs</button>` : ""}${(S.route.A || []).length ? `<button type="button" data-ly="div" aria-pressed="${show().div}"><i class="d"></i>Divert airports</button>` : ""}</div>` : ""}<div class="pcn">Not for navigation · cross-check only</div></div></div>
 <div><div class="pcsrc" role="group" aria-label="Position from"><span>Position from</span><button type="button" data-src="gps" aria-pressed="${!F}">iPad GPS</button><button type="button" data-src="fms" aria-pressed="${F}">FMS (type in)</button></div><div data-pcdue>${dueHtml()}</div>
 ${F ? `<div class="pcr">${nc > 0 ? `<button type="button" class="pcb p" data-a="pass" data-i="${nc}">Passed ${esc(S.route.P[nc][0])}</button><button type="button" class="pcb" data-a="pase">Passed earlier…</button>` : ""}<button type="button" class="pcb" data-a="go">${on ? "Stop checks" : "Start checks"}</button><button type="button" class="pcb" data-a="lr">Add LRNS 2 position</button></div>
 <div class="pcl" data-pebox${v.pe && nc > 0 ? "" : " hidden"}><div class="pcm" style="margin:0 0 4px">Time you passed ${nc > 0 ? esc(S.route.P[nc][0]) : ""} (UTC)</div><div class="pcr" style="margin:0"><input data-pein inputmode="numeric" maxlength="4" placeholder="HHMM" autocomplete="off" style="width:96px;flex:none">Z<button type="button" class="pcb p" data-a="peok">Set</button></div><div class="pcm" data-pemsg></div></div>
@@ -205,6 +224,7 @@ ${F ? `<div class="pcr">${nc > 0 ? `<button type="button" class="pcb p" data-a="
   wire(el); }
 function wire(el) { const v = el._pcv;
   el.querySelectorAll("[data-z]").forEach(b => b.addEventListener("click", () => { v.zoom = b.dataset.z; render(el); }));
+  el.querySelectorAll("[data-ly]").forEach(b => b.addEventListener("click", () => { const o = show(); o[b.dataset.ly] = !o[b.dataset.ly]; ls.set("pcShow", o); paint(); }));
   el.querySelectorAll("[data-a]").forEach(b => b.addEventListener("click", () => { const a = b.dataset.a;
     if (a === "go") { S.wid != null ? stop() : start(true); }
     else if (a === "plot") plot("M");

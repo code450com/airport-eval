@@ -1,6 +1,6 @@
 // Airport Eval service worker: shows briefing alerts (web push), keeps the Home Screen icon badge number, and (2026-12-19)
 // keeps a copy of the site's own files on the device so the app reopens without waiting on the network and still opens offline.
-// Live weather, NOTAMs and maps (other sites) are never cached here: they always come from the network.
+// Other sites (weather, NOTAMs) always go to the network first; a copy is kept for when there is no internet (see "Saved for offline" below).
 // ---- Saved copy of the site (Steven picked "instant reopen and offline", 2026-12-19) ----
 // The page (index.html): opens from the saved copy at once while a fresh copy downloads for next time; the page's own
 // "New version available" bar then offers the newer code. A ?nv= address (that bar's Refresh) always goes to the network.
@@ -30,6 +30,53 @@ self.addEventListener("fetch", e => { const q = e.request; if (q.method !== "GET
     e.waitUntil(net.catch(() => {}));
     const r = await Promise.race([net.catch(() => null), new Promise(res => setTimeout(() => res(null), NET_WAIT))]);
     return r && r.ok ? r : hit; })()); });
+// ---- Saved for offline (Steven 2026-12-29: "fly oceanic with as much usability as possible") ----
+// Every reply from another site that the page asks for (helper, Open-Meteo, NWS, layers job, FAA plates via the helper; never map tiles: size and
+// the map services' terms) is kept in Cache Storage "ae-off-v1", stamped with the time it arrived, so whatever was looked at recently is there
+// with no internet. Kept 36 hours, unless the page's "Save for offline" pins it to a trip: pinned copies stay until the trip's clear time
+// (a week after it lands, Steven 2026-12-29). When a request fails, takes over 12 s, or gets an airplane Wi-Fi sign-in page, the saved copy
+// answers and the page is told how old it is ({ offHit }). "Use saved data first" (meta.use) answers from the saved copy at once.
+// While a save runs (meta.rec), pictures from sites without CORS are kept too (at most 80: they take a lot of room).
+const OFF_C = "ae-off-v1", OFF_MK = "https://ae-off.invalid/meta", OFF_WAIT = 12000, OFF_OPQ = 80, OFF_RECENT = 36 * 36e5, OFF_MAXN = 1500, OFF_BIG = 8 * 1048576;
+let OFF_M = null, OFF_P = null, OFF_SV = 0, OFF_PR = 0;
+const offMeta = () => OFF_M ? Promise.resolve(OFF_M) : OFF_P || (OFF_P = caches.open(OFF_C).then(c => c.match(OFF_MK)).then(r => r ? r.json() : null).catch(() => null)
+  .then(m => { OFF_M = m && m.at ? m : { at: {}, op: {}, pin: {}, rec: 0, use: false }; OFF_M.op = OFF_M.op || {}; OFF_M.pin = OFF_M.pin || {}; OFF_P = null; return OFF_M; }));
+async function offSave(now) { if (!now) { if (OFF_SV) return; OFF_SV = 1; await new Promise(r => setTimeout(r, 1500)); } OFF_SV = 0; try { await (await caches.open(OFF_C)).put(OFF_MK, new Response(JSON.stringify(OFF_M), { headers: { "content-type": "application/json" } })); } catch (x) {} }
+// drop what's past its time: unpinned after 36 h (oldest first past 1,500 items), pinned at the trip's clear time
+async function offPrune(force) { if (!force && Date.now() - OFF_PR < 10 * 6e4) return; OFF_PR = Date.now(); const M = await offMeta(), now = Date.now();
+  let dead = Object.keys(M.at).filter(k => M.pin[k] ? M.pin[k] < now && now - M.at[k] > OFF_RECENT : now - M.at[k] > OFF_RECENT);
+  const loose = Object.keys(M.at).filter(k => !M.pin[k] && !dead.includes(k)); if (loose.length > OFF_MAXN) dead = dead.concat(loose.sort((x, y) => M.at[x] - M.at[y]).slice(0, loose.length - OFF_MAXN));
+  if (!dead.length) return; const c = await caches.open(OFF_C); for (const k of dead) { await c.delete(k); delete M.at[k]; delete M.op[k]; delete M.pin[k]; } await offSave(true); }
+offMeta().then(() => offPrune(true)).catch(() => {});
+// same address for the same data: cache-busting parameters (t=, _=, fresh=, an epoch number) are left out of the key
+function offKey(u) { const x = new URL(u); x.hash = ""; [...x.searchParams.keys()].forEach(k => { const v = x.searchParams.get(k) || ""; if (/^(t|_|ts|cb|nv|fresh|nocache|rnd|bust)$/i.test(k) || /^\d{10,13}$/.test(v)) x.searchParams.delete(k); }); return x.href; }
+const offTile = u => /\{[xyz]\}|\/tile[s]?\/|\/\d{1,2}\/\d{1,6}\/\d{1,6}(@2x)?(\.\w{3,4})?$|basemaps|arcgisonline|tiles\.arcgis|gibs\.earthdata|tile\.openstreetmap|mesonet\.agron|adsb|api\.github\.com/i.test(u);
+function offTell(e, k, at) { e.waitUntil((async () => { try { const id = e.clientId || e.resultingClientId; const L = id ? [await self.clients.get(id)] : await self.clients.matchAll({ type: "window" }); L.forEach(c => c && c.postMessage({ offHit: { k, at } })); } catch (x) {} })()); }
+async function offNet(q, rec) { if (rec && q.mode === "no-cors") { try { const r = await fetch(q.url, { mode: "cors", credentials: "omit" }); if (r.ok) return r; } catch (x) {} } return fetch(q); }
+async function offPut(c, k, r, rec) { const M = await offMeta(); if (r.type === "opaque") { if (!rec && !M.op[k]) return; if (!M.op[k] && Object.keys(M.op).length >= OFF_OPQ) return; M.op[k] = 1; }
+  else if (!r.ok || +(r.headers.get("content-length") || 0) > OFF_BIG || /no-store/i.test(r.headers.get("cache-control") || "") && /private/i.test(r.headers.get("cache-control") || "")) return;
+  try { await c.put(k, r); M.at[k] = Date.now(); await offSave(); offPrune(); } catch (x) {} }
+async function offFetch(e, q) { const M = await offMeta(), k = offKey(q.url), rec = M.rec > Date.now(), have = !!M.at[k];
+  const c = await caches.open(OFF_C), saved = async () => { const h = have && await c.match(k); if (h) offTell(e, k, M.at[k]); return h; };
+  if (M.use && have && !rec) { const h = await saved(); if (h) { e.waitUntil(offNet(q, false).then(r => r && (r.ok || r.type === "opaque") ? offPut(c, k, r, false) : 0).catch(() => {})); return h; } }
+  let net = null; const go = offNet(q, rec);
+  try { net = have ? await Promise.race([go, new Promise(r => setTimeout(() => r(null), OFF_WAIT))]) : await go; } catch (x) { net = null; }
+  const html = net && net.ok && /text\/html/i.test(net.headers.get("content-type") || "") && !/\.html?$/i.test(new URL(k).pathname); // airplane Wi-Fi sign-in page in place of the data
+  if (net && (net.ok || net.type === "opaque") && !(html && have)) { if (!html) e.waitUntil(offPut(c, k, net.clone(), rec)); return net; }
+  if (!net && have) e.waitUntil(go.then(r => r && (r.ok || r.type === "opaque") ? offPut(c, k, r, rec) : 0).catch(() => {})); // came back late: keep it for next time
+  const h = await saved(); if (h) return h; if (net) return net; return Response.error(); }
+self.addEventListener("fetch", e => { const q = e.request; if (q.method !== "GET" || q.headers.has("range")) return;
+  const u = q.url; if (!/^https:/.test(u) || u.startsWith(SCOPE.origin + "/") || offTile(u) || /^(audio|video|iframe|frame|document|script|style|font)$/.test(q.destination) || /\/(push|sync|stats|usage|fa)\b/.test(new URL(u).pathname)) return;
+  e.respondWith(offFetch(e, q)); });
+// page controls: { off: { rec: ms (0 stops), use: true|false, clear: true, pin: { keys, exp }, unpin: [keys] } }
+self.addEventListener("message", e => { const o = e.data && e.data.off; if (!o) return; e.waitUntil((async () => { const M = await offMeta();
+  if (o.rec != null) M.rec = o.rec ? Date.now() + Math.min(+o.rec, 15 * 6e4) : 0;
+  if (o.use != null) M.use = !!o.use;
+  if (o.clear) { await caches.delete(OFF_C); M.at = {}; M.op = {}; M.pin = {}; M.use = false; }
+  if (o.pin && Array.isArray(o.pin.keys)) o.pin.keys.forEach(k => { if (M.at[k]) M.pin[k] = Math.max(M.pin[k] || 0, +o.pin.exp || 0); });
+  if (Array.isArray(o.unpin)) o.unpin.forEach(k => { delete M.pin[k]; });
+  await offSave(true); if (o.unpin || o.clear) await offPrune(true);
+  try { e.source && e.source.postMessage({ offOk: { rec: M.rec, use: M.use, n: Object.keys(M.at).length, id: o.id } }); } catch (x) {} })()); });
 // Home Screen icon badge: the page sends { bdg: { m, n, t } } (mode, exact count, alert tags already in that count).
 // While the page is closed, each new alert that fits the mode adds one. Saved in Cache Storage only because a worker has no localStorage.
 const BDG_C = "ae-badge", BDG_K = "badge-state";
