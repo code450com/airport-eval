@@ -2263,16 +2263,17 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
     ground = osm.map(e => ({ t: e.tags || {}, p: e.geometry.map(G) })).filter(f => f.p.some(q => q[0] > x0 && q[0] < x1 && q[1] > y0 && q[1] < y1));
     ground.filter(f => /apron|terminal|hangar/.test(f.t.aeroway)).forEach(f => f.p.forEach(q => { if (q[0] > x0 && q[0] < x1 && q[1] > y0 && q[1] < y1) { xs.push(q[0]); ys.push(q[1]); } }));
   }
-  const hasE = an.some(a => a && a.ends), W = 560, M = ground.length ? (hasE ? 78 : 40) : (hasE ? 92 : 54);
+  const hasE = an.some(a => a && a.ends), W = (opt && opt.vw) || 560, M = ground.length ? (hasE ? 78 : 40) : (hasE ? 92 : 54);
   const spanX = Math.max(...xs) - Math.min(...xs) || 1, spanY = Math.max(...ys) - Math.min(...ys) || 1;
-  const H = ground.length ? Math.round(Math.max(360, Math.min(620, (W - 2 * M) * spanY / spanX + 2 * M))) : 400;
+  const H = opt && opt.vh ? opt.vh : ground.length ? Math.round(Math.max(360, Math.min(620, (W - 2 * M) * spanY / spanX + 2 * M))) : 400;
   const PX = (opt && opt.padX) || 0; // padX: keep the start view clear of side keys (Airport Diagram MCDU labels, Steven 2026-12-22)
   let k = Math.min((W - 2 * M - 2 * PX) / spanX, (H - 2 * M) / spanY);
   let ox = W / 2 - (Math.max(...xs) + Math.min(...xs)) / 2 * k, oy = H / 2 - (Math.max(...ys) + Math.min(...ys)) / 2 * k;
   const k0 = k, ox0 = ox, oy0 = oy;
   // zoom (Steven picked the Hot Spots-level detail, 2026-12-10): z = { x, y, f } in feet around the airport center; strokes stay true width
   if (z && z.f && z.f !== 1) { k = k0 * z.f; ox = W / 2 - z.x * k; oy = H / 2 - z.y * k; } // f below 1 = zoomed out past the whole airport
-  const zm = !!(z && z.f > 1), tw60 = 60 * k;
+  const KF = opt && opt.kf; if (KF) { k = KF[0]; ox = KF[1]; oy = KF[2]; } // kf: scale and offset fixed by the caller (the Route Map lays the diagram over its own view, Steven 2026-12-29)
+  const zm = !!(z && z.f > 1) || !!KF, tw60 = 60 * k;
   const T = q => [q[0] * k + ox, q[1] * k + oy];
   const pth = (pts, z) => "M" + pts.map(q => T(q).map(v => v.toFixed(1)).join(",")).join(" L") + (z ? " Z" : "");
   const lblAt = [], boxes = (opt && opt.avoid ? opt.avoid.map(r => r.slice()) : []), hit = (b) => boxes.some(c => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]);
@@ -2424,7 +2425,9 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
   boxes.push([sPos[0] - 2, sPos[1] - 18, sPos[0] + bpx + 30, sPos[1] + 8]);
   if (ground.length) placeTwy();
   if (MORE && ground.length) { // taxiway names printed on the FAA diagram where OpenStreetMap has none (connectors A2, B3...)
-    const gw = (GEOW[lidOfA(A)] || []).map(([n, la, lo]) => [n, T(G({ lat: la, lon: lo }))]).filter(([n, q]) => q[0] > 6 && q[0] < W - 6 && q[1] > 6 && q[1] < H - 6);
+    /* a name read from the FAA chart's terminal inset comes back placed off the field (KDEN DS, CC, DN): keep only names within 400 ft of mapped taxiway pavement (2026-12-29) */
+    const twS = ground.filter(f => /taxiway|taxilane/.test(f.t.aeroway)).flatMap(f => f.p.slice(1).map((q, i) => [f.p[i], q])), onTw = q => twS.some(([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2)); return Math.hypot(a[0] + dx * u - q[0], a[1] + dy * u - q[1]) < 400; });
+    const gw = (GEOW[lidOfA(A)] || []).map(([n, la, lo]) => [n, G({ lat: la, lon: lo })]).filter(([, g]) => onTw(g)).map(([n, g]) => [n, T(g)]).filter(([n, q]) => q[0] > 6 && q[0] < W - 6 && q[1] > 6 && q[1] < H - 6);
     gw.sort((a, b) => b[0].length - a[0].length);
     for (const [n, q] of gw) { if (NOLAB || (HI && !HI.has(n) && !FULL) || (!/\d/.test(n) && lblAt.some(l => l[0] === n))) continue; if (lblAt.some(l => l[0] === n && Math.hypot(l[1] - q[0], l[2] - q[1]) < 36)) continue;
       const w = 6 + n.length * 5.6;
@@ -2432,10 +2435,11 @@ function diagram(A, an, osm, wt, ov, z, opt) { const TXI = !!(opt && opt.taxi), 
         if (bx[0] < 2 || bx[2] > W - 2 || bx[1] < 2 || bx[3] > H - 2 || hit(bx)) continue;
         boxes.push(bx); lblAt.push([n, x, y]); const rt = HI && HI.has(n);
         tl += (!rt) ? `<g><rect x="${(x - w / 2).toFixed(1)}" y="${(y - 6.5).toFixed(1)}" width="${w.toFixed(1)}" height="13" rx="3" fill="rgba(24,26,30,.74)" stroke="rgba(246,211,74,.45)" stroke-width=".8"/><text x="${x.toFixed(1)}" y="${(y + 3.6).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="600" letter-spacing=".3" fill="#f6d34a">${esc(n)}</text></g>` : `<g><rect x="${(x - w / 2).toFixed(1)}" y="${(y - 6.5).toFixed(1)}" width="${w.toFixed(1)}" height="13" rx="3" fill="${rt ? "rgba(250,217,80,.92)" : "rgba(255,255,255,.62)"}" stroke="${rt ? "rgba(0,0,0,.35)" : "rgba(34,59,85,.35)"}" stroke-width=".8"/><text x="${x.toFixed(1)}" y="${(y + 3.6).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1d2733">${esc(n)}</text></g>`; break; } } }
+  const BARE = !!(opt && opt.bare); // bare: no paper, frame, north arrow or scale bar (laid over another map)
   const north = (SAT ? `<rect x="${nPos[0] - 15}" y="${nPos[1] - 23}" width="30" height="48" rx="8" fill="#fff" opacity=".88"/>` : "") + `<g transform="translate(${nPos[0]},${nPos[1]})"><path d="M0,-18 L7,6 L0,1 L-7,6 Z" fill="#14324f"/><text y="20" text-anchor="middle" font-size="11" font-weight="800" fill="#14324f" stroke="#fff" stroke-width="3" paint-order="stroke">N</text></g>`;
   const scale = (SAT ? `<rect x="${(sPos[0] - 5).toFixed(1)}" y="${sPos[1] - 19}" width="${(Math.max(bpx, 50) + 10).toFixed(1)}" height="28" rx="7" fill="#fff" opacity=".88"/>` : "") + `<g transform="translate(${sPos[0].toFixed(1)},${sPos[1]})"><rect width="${bpx.toFixed(1)}" height="5" fill="#14324f"/><text y="-5" font-size="11" fill="#5b6b7a" stroke="#fff" stroke-width="3" paint-order="stroke">${fmt(bar)} ft</text></g>`;
   const ovS = ov ? ov(ll => T(P([0, ll[0], ll[1]])), { boxes, hit, W, H, sat: SAT, ph: !!PH }) : ""; // FICON pills (ficdg) go on top of the light chips and labels
-  const dsvg = `<svg viewBox="0 0 ${W} ${H}"${PH ? ` data-sat="${PH}"` : ""} data-lid="${esc(lidOfA(A) || "")}" data-gll="${lat0.toFixed(6)},${lon0.toFixed(6)},${cx.toFixed(6)},${F}" data-tf="${k0.toFixed(6)},${ox0.toFixed(2)},${oy0.toFixed(2)},${k.toFixed(6)},${ox.toFixed(2)},${oy.toFixed(2)}" role="img" aria-label="Diagram of ${esc(A.n)}, runways colored by ${cust ? "surface" : "G500 result"}"><defs><clipPath id="dclip"><rect width="${W}" height="${H}" rx="10"/></clipPath></defs><rect width="${W}" height="${H}" fill="${SAT ? "#3c4a3e" : "#f7f9fb"}" rx="10"/><g clip-path="url(#dclip)">${gnd}</g>${g}${TXI ? ovS.replace(/<g class="ficdg"[\s\S]*?<\/g>/g, "") + tl : tl + ovS.replace(/<g class="ficdg"[\s\S]*?<\/g>/g, "")}${TXI ? "" : chips}${endl}${lab}${(ovS.match(/<g class="ficdg"[\s\S]*?<\/g>/g) || []).join("")}${north}${scale}</svg>`;
+  const dsvg = `<svg viewBox="0 0 ${W} ${H}"${PH ? ` data-sat="${PH}"` : ""} data-lid="${esc(lidOfA(A) || "")}" data-gll="${lat0.toFixed(6)},${lon0.toFixed(6)},${cx.toFixed(6)},${F}" data-tf="${k0.toFixed(6)},${ox0.toFixed(2)},${oy0.toFixed(2)},${k.toFixed(6)},${ox.toFixed(2)},${oy.toFixed(2)}" role="img" aria-label="Diagram of ${esc(A.n)}, runways colored by ${cust ? "surface" : "G500 result"}">${BARE ? "" : `<defs><clipPath id="dclip"><rect width="${W}" height="${H}" rx="10"/></clipPath></defs><rect width="${W}" height="${H}" fill="${SAT ? "#3c4a3e" : "#f7f9fb"}" rx="10"/>`}<g${BARE ? "" : ' clip-path="url(#dclip)"'}>${gnd}</g>${g}${TXI ? ovS.replace(/<g class="ficdg"[\s\S]*?<\/g>/g, "") + tl : tl + ovS.replace(/<g class="ficdg"[\s\S]*?<\/g>/g, "")}${TXI ? "" : chips}${endl}${lab}${(ovS.match(/<g class="ficdg"[\s\S]*?<\/g>/g) || []).join("")}${BARE ? "" : north + scale}</svg>`;
   return SAT ? dsvg.replace(/rgba\(255,255,255,\.(?:58|6|62)\)/g, "rgba(255,255,255,.9)") : dsvg; // see-through label plates turn nearly solid over a photo
 }
 
@@ -13742,6 +13746,105 @@ async function plotLayer(R) { const LD = await etpwLand(), Q = await pcRoute(R).
       L.circleMarker(llW([l.la, l.lo], ref), { radius: 5, color: col, weight: 2.4, fillColor: "#fff", fillOpacity: 1 }).bindTooltip(`${String(t.getUTCHours()).padStart(2, "0")}${String(t.getUTCMinutes()).padStart(2, "0")}Z${x != null ? " · " + (x < .05 ? "on track" : x.toFixed(1) + " NM " + (l.x > 0 ? "R" : "L")) : ""}`, { permanent: true, direction: "right", offset: [6, 0], className: "lfl-lbl sm" }).addTo(G); }); }
   return G; }
 window.plotLayer = plotLayer;
+// Airport diagram on the Route Map (Steven 2026-12-29 "When zooming in how much diagram could we get?" → "Yes"): zoomed in near a trip airport
+// (departure, destination, alternates) the app's own diagram fades in, in place and to scale, under the route and the location dot: runways with
+// their numbers, taxiways with names, hot spots, closures (runway and taxiway, at your trip time), red NOTAM marks, FBOs and, closer in, gates.
+// Where the daily job fitted the FAA airport diagram to lat/long (geo/<LID>.json), a switch lays the FAA chart there instead. Airports outside
+// the U.S. get runways and mapped taxiways. Everything is drawn from data the app already keeps (taxiways stay on the device 30 days).
+const RMD = {}, RMD_Z0 = 11.4, RMD_Z1 = 12.4, RMD_PAD = .3;
+function rmdApts(R) { const o = [], s = new Set();
+  [R.dep, R.dest, ...(R.alts || [])].forEach(r => { if (!r || !r.A || !r.A.r) return; const lid = r.lid || lidOfA(r.A); if (!lid || s.has(lid)) return;
+    const E = r.A.r.map(x => (x[14] || []).filter(e => e[1] != null && e[2] != null)).filter(e => e.length === 2); if (!E.length) return; s.add(lid);
+    const la = E.flat().map(e => e[1]), lo = E.flat().map(e => e[2]), lat0 = la.reduce((a, b) => a + b, 0) / la.length, lon0 = lo.reduce((a, b) => a + b, 0) / lo.length;
+    o.push({ r, A: r.A, lid, id: r.id || lid, lat0, lon0, rad: Math.max(.012, ...la.map(v => Math.abs(v - lat0)), ...lo.map(v => Math.abs(v - lon0) * Math.cos(lat0 * Math.PI / 180))) + .02 }); });
+  return o; }
+function rmdLoad(P, cb) { const { lid, A } = P, us = !A.world; let d = RMD[lid];
+  if (d) { if (cb) d.cb.add(cb); return d; }
+  d = RMD[lid] = { A, lid, us, v: 0, osm: osmCache[lid] || osmLoadLocal(lid) || null, cb: new Set(cb ? [cb] : []) };
+  const up = () => { d.v++; d.cb.forEach(f => { try { f(); } catch (e) {} }); };
+  loadOSM(A, lid).then(o => { if (o && o.length) { d.osm = o; up(); } }).catch(() => {});
+  if (us) {
+    needX(lid).then(() => { const x = (typeof G5X !== "undefined" && G5X) ? X(lid) || {} : {}; d.hs = x.hs || []; up(); }).catch(() => {});
+    txData(A).then(v => { d.tx = v; up(); }).catch(() => {});
+    ntaLoad(A, lid).then(v => { v.A = A; d.nta = v; up(); }).catch(() => {});
+    if (window.geoFit) window.geoFit(lid).then(g => { if (g && g.tpp === D.tpp && g.d && g.d.pdf && g.d.t) { d.geo = g.d; up(); } }).catch(() => {});
+    const gt = () => { if (!window.trmM) return setTimeout(gt, 700); window.trmM.osm(A, lid).then(t => { if (t && t.g && t.g.length) { const M = window.trmM.groups(t, A); M.G.forEach(g => g.nr = window.trmM.norm(g.ref)); d.gt = M; up(); } }).catch(() => {}); }; gt(); }
+  const fb = () => { if (!window.fboList) return setTimeout(fb, 700); window.fboList(lid).then(v => { d.fb = ((v && v.L) || []).filter(f => f.ll && f.src !== "mgr"); up(); }).catch(() => {}); }; fb();
+  return d; }
+window.rmdPre = R => Promise.allSettled(rmdApts(R).map(P => { const d = rmdLoad(P); return loadOSM(P.A, P.lid).catch(() => null).then(() => d.geo && hasHelper() ? fetch(`${HELPER_URL}/tpp?c=${encodeURIComponent(D.tpp)}&f=${encodeURIComponent(d.geo.pdf)}`).catch(() => null) : null); })); // Save for offline keeps these too
+// the app's diagram drawn for the map's current view: same feet-east/south frame as diagram(), scale and offset fixed to the map
+function rmdSvg(P, d, map) { const sz = map.getSize(), W = Math.round(sz.x * (1 + 2 * RMD_PAD)), H = Math.round(sz.y * (1 + 2 * RMD_PAD)), c = map.getCenter(), z = map.getZoom(), A = d.A, lid = d.lid;
+  const F = 364567, cx = Math.cos(P.lat0 * Math.PI / 180); let lo = c.lng; while (lo - P.lon0 > 180) lo -= 360; while (lo - P.lon0 < -180) lo += 360;
+  const k = map.options.crs.scale(z) / 360 / (cx * F), ox = W / 2 - (lo - P.lon0) * cx * F * k, oy = H / 2 + (c.lat - P.lat0) * F * k;
+  if (d.osm && d.hs && d.hs.length && d.hsV !== d.v) { d.hsV = d.v; try { d.hsP = hsPlace(A, d.osm, d.hs); } catch (e) { d.hsP = []; } }
+  const t = rcTime(lid), rcF = d.us ? rcOv(A, lid, t) : null, fcF = d.us ? ficOv(A, lid, t) : null, hsP = (d.hsP || []).filter(h => h.ll);
+  const txv = d.tx && d.tx.P && d.tx.P.inv ? d.tx : null, txC = txv ? txv.C.filter(q => q.k === "tw" && q.segs && (q.st === "r" || q.st === "a")) : [];
+  const txF = pj => txC.map(q => { const Ls = q.segs.map(sg => sg.map(p => pj(txv.P.inv(p)))), p0 = pj(txv.P.inv([0, 0])), p1 = pj(txv.P.inv([100, 0])), kft = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 100, tw = Math.max(3, TWS.wft * kft);
+    let g = Ls.map(pts => twClo(pts, tw, q.st === "r" ? "#d6322a" : "#d9822b", q.st !== "r", Math.max(1, tw * .08))).join("");
+    if (q.st === "r") { const lg = Ls.reduce((a, b) => b.length > a.length ? b : a), m = lg[Math.floor(lg.length / 2)], sw = (String(q.t).length * 5.8 + 7) * TWS.sign; g += twBadge(m[0], m[1]) + twSign(m[0] + TWS.badge + 3 + sw / 2, m[1], q.t, TWS.sign, 1); }
+    return g; }).join("");
+  const far = z < 12.7; /* first steps in: runways, taxiways, hot spots and closures only; names, FBOs, NOTAM marks once they can be read */
+  const ov = (pj, cxo) => { let s = "";
+    try { if (d.gt && z >= 14.6) s += gtSvg(pj, d.gt, cxo, window.trmM && window.trmM.hi ? window.trmM.hi(lid) : "", undefined); } catch (e) {}
+    try { if (rcF) s += rcF(pj, false); } catch (e) {} try { if (txC.length) s += txF(pj); } catch (e) {} try { if (fcF) s += fcF(pj); } catch (e) {}
+    try { if (hsP.length) s += hsSvg(pj, hsP, null, false); } catch (e) {}
+    if (far) return s;
+    try { if (d.fb && d.fb.length) s += fbSvg(pj, d.fb, null, false, cxo, A); } catch (e) {}
+    try { if (d.nta && d.nta.N && d.nta.N.length) s += ntaSvg(d.nta, A, pj, cxo.W, cxo.H, 1); } catch (e) {}
+    return s; };
+  let h = ""; try { h = diagram(A, A.r.map(() => ({ status: "plain", lab: "" })), d.osm, 0, ov, null, { vw: W, vh: H, kf: [k, ox, oy], bare: 1, more: 1, near: 1, ...(far ? { nolab: 1 } : {}) }); } catch (e) { return null; }
+  if (!/^<svg/.test(h)) return null;
+  const wrap = document.createElement("div"); wrap.innerHTML = h; const sv = wrap.firstElementChild;
+  sv.removeAttribute("data-gll"); sv.removeAttribute("data-tf"); sv.setAttribute("class", "rmdsv"); sv.setAttribute("aria-hidden", "true"); sv.setAttribute("preserveAspectRatio", "none"); /* the map's own dot is the position; no second one */
+  sv.querySelectorAll("[role=button],[tabindex]").forEach(e => { e.removeAttribute("role"); e.removeAttribute("tabindex"); });
+  return { sv, b: L.latLngBounds(map.containerPointToLatLng([-sz.x * RMD_PAD, sz.y * (1 + RMD_PAD)]), map.containerPointToLatLng([sz.x * (1 + RMD_PAD), -sz.y * RMD_PAD])) }; }
+// the FAA airport diagram on the map: the PDF page drawn once, its white paper made see-through, then held on the map by the georef fit
+// (u = c + a·Δlon + b·Δlat, v = f + d·Δlon + e·Δlat, page fractions) through a CSS matrix that follows pans and zoom animations
+function rmdFaaLayer(d, onFail) { const T = d.geo.t, [la0, lo0, a, b, c, dd, e, f] = T, det = a * e - b * dd;
+  const inv = (u, v) => { const du = u - c, dv = v - f; return [la0 + (a * dv - dd * du) / det, lo0 + (e * du - b * dv) / det]; };
+  const Lyr = L.Layer.extend({
+    onAdd(map) { this._m = map; const pn = map.getPane("rmdgP"); const cv = this._c = document.createElement("canvas"); cv.className = "rmdfaa leaflet-zoom-animated"; cv.width = cv.height = 0; pn.appendChild(cv);
+      map.on("zoomanim", this._anim, this); map.on("viewreset zoomend moveend resize", this._up, this); this._draw(); },
+    onRemove(map) { map.off("zoomanim", this._anim, this); map.off("viewreset zoomend moveend resize", this._up, this); if (this._c) { this._c.remove(); this._c.width = this._c.height = 0; } this._c = null; this._m = null; },
+    _mx(pt) { const cv = this._c; if (!cv || !cv.width) return; const ref = this._m.getCenter().lng; const w = ll => { let lo = ll[1]; while (lo - ref > 180) lo -= 360; while (lo - ref < -180) lo += 360; return pt([ll[0], lo]); };
+      const p00 = w(inv(0, 0)), p10 = w(inv(1, 0)), p01 = w(inv(0, 1)), W = cv.width, H = cv.height;
+      cv.style.transform = `matrix(${(p10.x - p00.x) / W},${(p10.y - p00.y) / W},${(p01.x - p00.x) / H},${(p01.y - p00.y) / H},${p00.x},${p00.y})`; },
+    _up() { if (this._m) this._mx(ll => this._m.latLngToLayerPoint(ll)); },
+    _anim(ev) { const m = this._m; if (m) this._mx(ll => m._latLngToNewLayerPoint(L.latLng(ll), ev.zoom, ev.center)); },
+    async _draw() { try { if (!hasHelper()) throw 0; const lib = await pdfjsLoad(); const doc = await lib.getDocument({ url: `${HELPER_URL}/tpp?c=${encodeURIComponent(D.tpp)}&f=${encodeURIComponent(d.geo.pdf)}`, isEvalSupported: false, disableRange: true, disableAutoFetch: true }).promise;
+        const pg = await doc.getPage(1), v1 = pg.getViewport({ scale: 1 }), big = Math.min(screen.width, screen.height) >= 700, sc = Math.sqrt((big ? 6e6 : 4e6) / (v1.width * v1.height)), vp = pg.getViewport({ scale: sc });
+        const cv = document.createElement("canvas"); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height); const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: g, viewport: vp }).promise;
+        const im = g.getImageData(0, 0, cv.width, cv.height), p = im.data; for (let i = 0; i < p.length; i += 4) { const mn = Math.min(p[i], p[i + 1], p[i + 2]), al = 255 - mn; if (!al) { p[i + 3] = 0; continue; } const s = 255 / al; p[i] = (p[i] - mn) * s; p[i + 1] = (p[i + 1] - mn) * s; p[i + 2] = (p[i + 2] - mn) * s; p[i + 3] = al; } /* white paper → see-through, ink keeps its colour */
+        g.putImageData(im, 0, 0); try { doc.destroy(); } catch (er) {}
+        if (!this._c) { cv.width = cv.height = 0; return; } const old = this._c; cv.className = old.className; old.replaceWith(cv); old.width = old.height = 0; this._c = cv; this._up(); cv.classList.add("on"); }
+      catch (er) { if (onFail) onFail(); } } });
+  return new Lyr(); }
+function rmdHook(map, R) { const AP = rmdApts(R); if (!AP.length || map._rmd) return; map._rmd = 1;
+  if (!map.getPane("rmdgP")) { const pn = map.createPane("rmdgP"); pn.style.zIndex = 390; pn.style.pointerEvents = "none"; }
+  const pane = map.getPane("rmdgP"), C = map.getContainer();
+  let cur = [], faa = null, faaLid = "", tmr = 0, sw = null, swLid = "";
+  const mode = () => { try { return localStorage.getItem("rmdK") === "faa" ? "faa" : "app"; } catch (e) { return "app"; } };
+  const near = () => { const b = map.getBounds(), c = map.getCenter(); return AP.filter(P => { let lo = P.lon0; while (lo - c.lng > 180) lo -= 360; while (lo - c.lng < -180) lo += 360; return b.pad(.05).intersects(L.latLngBounds([P.lat0 - P.rad, lo - P.rad * 1.4], [P.lat0 + P.rad, lo + P.rad * 1.4])); }); };
+  const op = () => Math.max(0, Math.min(1, (map.getZoom() - RMD_Z0) / (RMD_Z1 - RMD_Z0)));
+  const swDraw = (P, d) => { if (!sw) { sw = L.DomUtil.create("div", "rmdsw", C); L.DomEvent.disableClickPropagation(sw); L.DomEvent.disableScrollPropagation(sw);
+      sw.addEventListener("click", e => { const t = e.target.closest("[data-rmdk]"); if (!t) return; try { localStorage.setItem("rmdK", t.dataset.rmdk); } catch (er) {} draw(1); }); }
+    const m = mode(), has = !!(d && d.geo);
+    sw.innerHTML = `<b>${esc(P.id)}</b><span class="pgh" role="group" aria-label="Airport diagram on the map"><button type="button" data-rmdk="app" aria-pressed="${m === "app" || !has}" class="${m === "app" || !has ? "on" : ""}">App diagram</button>${has ? `<button type="button" data-rmdk="faa" aria-pressed="${m === "faa"}" class="${m === "faa" ? "on" : ""}">FAA chart</button>` : ""}</span>`; };
+  const clear = () => { cur.forEach(o => map.removeLayer(o)); cur = []; };
+  const draw = force => { const o = op(); pane.style.opacity = o; const N = o > 0 ? near() : [];
+    if (sw) sw.classList.toggle("on", N.length > 0 && o > .25);
+    if (!N.length) { clear(); if (faa) { map.removeLayer(faa); faa = null; faaLid = ""; } return; }
+    const ds = N.map(P => [P, rmdLoad(P, sched)]), main = ds.reduce((a, x) => { const c = map.getCenter(), dist = q => Math.hypot(q[0].lat0 - c.lat, (q[0].lon0 - c.lng) * Math.cos(c.lat * Math.PI / 180)); return dist(x) < dist(a) ? x : a; });
+    swDraw(main[0], main[1]); if (sw) sw.classList.toggle("on", o > .25);
+    const useFaa = mode() === "faa" && main[1].geo;
+    if (useFaa) { if (!faa || faaLid !== main[0].lid) { if (faa) map.removeLayer(faa); faaLid = main[0].lid; faa = rmdFaaLayer(main[1], () => { try { localStorage.setItem("rmdK", "app"); } catch (e) {} if (faa) map.removeLayer(faa); faa = null; faaLid = ""; draw(1); if (map._rmdSay) map._rmdSay("The FAA chart didn't load, so the app's diagram is shown."); }).addTo(map); } }
+    else if (faa) { map.removeLayer(faa); faa = null; faaLid = ""; }
+    const nx = []; ds.forEach(([P, d]) => { if (useFaa && P.lid === main[0].lid) return; const s = rmdSvg(P, d, map); if (s) nx.push(L.svgOverlay(s.sv, s.b, { pane: "rmdgP", interactive: false })); });
+    nx.forEach(x => x.addTo(map)); const old = cur; cur = nx; requestAnimationFrame(() => old.forEach(x => map.removeLayer(x))); /* new drawing first, old one out a frame later: no blink */ };
+  function sched() { cancelAnimationFrame(tmr); tmr = requestAnimationFrame(() => draw()); }
+  map.on("zoomend moveend resize", sched); map.on("zoom", () => { pane.style.opacity = op(); });
+  map.whenReady(() => setTimeout(sched, 50)); }
+window.rmdHook = rmdHook;
 function etpLayer(R, E, o = {}) { const G = L.layerGroup(), ref = llRef(R), M = R.DVS, P = M && M.use && M.use.P.length && !(E && E.own) ? M.use.P : null, w = c => llW(c, ref), sel = o.sel != null ? o.sel : -1;
   const dia = (c, crit, tip, pop) => { const m = L.marker(w(c), { icon: L.divIcon({ className: "etpdm" + (crit ? " crit" : ""), html: "<i></i>", iconSize: [16, 16], iconAnchor: [8, 8] }), keyboard: false }); if (tip) m.bindTooltip(tip, { permanent: true, direction: "left", offset: [-8, 0], className: "etptt" + (crit ? " crit" : "") }); if (pop) m.bindPopup(pop); return m.addTo(G); };
   const spoke = (c, n, col, dim) => L.polyline(llLine(gcLine(c, n.c, 12), ref), { color: col, weight: dim ? 1 : 1.5, dashArray: "4 4", opacity: dim ? .35 : .9, interactive: false }).addTo(G);
@@ -16926,6 +17029,7 @@ async function mapUI(b, ctx) { const mc = ctx.mode === "route" && !!ctx.R && !ct
   const zh = () => { const need = PREF.base === "vfr" && map.getZoom() < 7.75; let h = map._zh; if (need && !h) { h = map._zh = L.DomUtil.create("div", "mzhint", map.getContainer()); h.textContent = "Zoom in to see the VFR sectional. The FAA's sectional tiles start at regional zoom."; } if (h) h.classList.toggle("on", need); };
   map.on("zoomend", zh);
   let base = null; const setBase = k => { if (!BASES[k]) k = "light"; if (base) map.removeLayer(base); const [, u, o] = BASES[k]; base = baseTL(u, { keepBuffer: L.Browser.mobile ? 1 : 2, updateWhenZooming: !L.Browser.mobile, ...o }).addTo(map); base.bringToBack(); PREF.base = k; try { prefSave(); } catch (e) {} map.getContainer().classList.toggle("bdm-l", k === "board" || k === "terr"); map.getContainer().classList.toggle("bdm-n", k === "boardn"); W.querySelectorAll("[data-base]").forEach(x => { x.classList.toggle("on", x.dataset.base === k); x.setAttribute("aria-checked", x.dataset.base === k); }); { const t = W.querySelector("[data-mcbase] span"); if (t) t.textContent = BASES[k][0]; } zh(); };
+  if (ctx.mode === "route" && ctx.R) try { rmdHook(map, ctx.R); } catch (e) {} /* trip airports' diagrams fade in when zoomed in (Steven 2026-12-29) */
   setBase(PREF.base); W.querySelectorAll("[data-base]").forEach(x => x.addEventListener("click", () => setBase(x.dataset.base)));
   // base map button in the title bar (Steven 2026-12-22); phones keep the choices in the Layers panel, where there's room
   { const bb = W.querySelector("[data-mcbase]"), bl = W.querySelector(".mcbl"); if (bb && bl) { const tog = v => { bl.hidden = !v; bb.classList.toggle("on", v); if (v) { bl.style.left = Math.max(4, Math.min(bb.offsetLeft, W.clientWidth - bl.offsetWidth - 4)) + "px"; bl.style.top = (bb.offsetTop + bb.offsetHeight + 6) + "px"; W.querySelector(".mmside").hidden = true; W.querySelector("[data-lyb]").classList.remove("on"); } };
@@ -27177,6 +27281,7 @@ function offHid() { const b = document.createElement("div"); b.className = "offh
 async function offImgs(box) { const S = new Set(); box.querySelectorAll("img[src], source[srcset]").forEach(i => { const u = i.src || ""; if (/^https:/.test(u) && !u.startsWith(location.origin)) S.add(u); });
   await offPool([...S].slice(0, 40), 4, u => offT(fetch(u, { mode: "no-cors", credentials: "omit" }), 20000)); }
 async function offApt(r) { const A = r.A, lid = r.lid; if (!A) return;
+  try { if (window.rmdPre) await offT(window.rmdPre({ dep: r, dest: null, alts: [] }), 20000); } catch (e) {} /* taxiways, FBOs and the FAA diagram for the Route Map close-up */
   if (r.us) { await offT(Promise.all([needX(lid), needM(lid).catch(() => {}), needS(lid).catch(() => {})]), 25000); try { if (window.geoFit) await offT(window.geoFit(lid), 8000); } catch (e) {} }
   const box = offHid(), jobs = [];
   WXL.forEach(([k, f]) => { if (k === "rad" || k === "trf") return; try { jobs.push(Promise.resolve(f(A, true))); } catch (e) {}
@@ -27261,6 +27366,7 @@ window.offPlate = (u, fr) => { if (!offShowing() || !fr) return; const m = Strin
 .offkeep{font-size:.78rem;color:#3d4b59;background:#f7f9fb;border:1px solid #dfe5eb;border-radius:12px;padding:8px 12px;margin:10px 0 4px}.offkeep ul{margin:3px 0 0;padding-left:18px}.offkeep li{margin:1px 0}
 .offdel{all:unset;cursor:pointer;color:#b3261e;font-weight:700;font-size:.84rem;padding:10px 0 2px}
 .plotxh{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;z-index:640;background:linear-gradient(#c2185b,#c2185b) center/1.5px 100% no-repeat,linear-gradient(#c2185b,#c2185b) center/100% 1.5px no-repeat;opacity:.85}.plotro{position:absolute;left:50%;transform:translateX(-50%);bottom:26px;z-index:640;pointer-events:none;background:rgba(255,255,255,.95);border:1px solid #4a525a;border-radius:6px;padding:3px 9px;font:700 13px/18px ui-monospace,Menlo,monospace;color:#1d2733;white-space:nowrap}.plotro b{font:600 10.5px -apple-system,Segoe UI,Roboto,sans-serif;color:#5b6b7a;margin-right:6px;text-transform:uppercase;letter-spacing:.04em}.plotg{font:600 10px/14px -apple-system,Segoe UI,Roboto,sans-serif;color:#1d2733;white-space:nowrap;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 2px #fff;pointer-events:none}.plotap i{display:block;width:9px;height:9px;border-radius:1.5px;border:1.5px solid #fff;box-sizing:content-box;margin:-1px}.plotdm i{display:block;width:10px;height:10px;margin:3px;transform:rotate(45deg);background:#fff;border:2.3px solid #1d2733;box-sizing:border-box}.plotdm.cr i{border-color:#c62828}.plotdm.pl i{border-color:#6b3fa0}.leaflet-tooltip.plotbx{background:#fff;border:1px solid #1d2733;border-radius:2px;box-shadow:none;padding:0 4px;font:700 10.5px/15px -apple-system,Segoe UI,Roboto,sans-serif;color:#1d2733}.leaflet-tooltip.plotbx:before{display:none}.leaflet-tooltip.plotbx.dv{border-color:#5b6b7a;color:#5b6b7a}.leaflet-tooltip.plotbx.cr{border-color:#c62828;color:#c62828}.leaflet-tooltip.plotbx.pl{border-color:#6b3fa0;color:#6b3fa0}
+.leaflet-rmdgP-pane{transition:opacity .35s ease}.leaflet-rmdgP-pane svg.rmdsv{overflow:visible}.rmdfaa{position:absolute;left:0;top:0;transform-origin:0 0;opacity:0;transition:opacity .4s ease}.rmdfaa.on{opacity:1}.leaflet-zoom-anim .rmdfaa.leaflet-zoom-animated{transition:transform .25s cubic-bezier(0,0,.25,1),opacity .4s ease}.rmdsw{position:absolute;left:50%;top:10px;transform:translate(-50%,-6px);z-index:650;display:flex;align-items:center;gap:8px;padding:4px 5px 4px 11px;border-radius:999px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 2px 10px rgba(20,50,79,.18);font:700 12.5px -apple-system,Segoe UI,Roboto,sans-serif;color:#14324f;opacity:0;pointer-events:none;transition:opacity .3s ease,transform .3s ease;white-space:nowrap}.rmdsw.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}.rmdsw .pgh{margin:0}.rmdsw .pgh,.rmdsw .pgh button{border-radius:999px}.rmdsw button{font-size:12px;min-height:28px}
 @media (max-width:600px){#offbar{font-size:.75rem;padding:8px 11px}}@media(prefers-reduced-motion:reduce){#offbar{transition:none}.offsteps li.run>i{animation:none}}`; document.head.append(css); }
 setTimeout(offBar, 2500);
 Object.assign(window, { wkClean, smFogLine, RF_MIN, brgOf, catWhyTxt, fboA, dfParts });
