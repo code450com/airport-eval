@@ -302,12 +302,14 @@ async function flown(env, dep, arr) {
 // ---- FlightAware relay (/fa): caller's own key, nothing kept ----
 async function faRelay(key, target) {
   const A = "https://aeroapi.flightaware.com/aeroapi";
-  const u = target.test ? A + "/account/usage" : target.routes ? `${A}/airports/${target.o}/routes/${target.d}?max_pages=1`
+  const u = target.test ? A + "/account/usage" : target.routes ? `${A}/airports/${target.o}/routes/${target.d}?sort_by=count&max_pages=1`
     : `${A}/flights/${target.ident}?max_pages=1${target.tt ? "&ident_type=" + target.tt : ""}`;
   const r = await fetch(u, { headers: { "x-apikey": key, "Accept": "application/json" } });
   if (r.status === 401 || r.status === 403) return { err: target.routes ? "FlightAware refused: your key or your AeroAPI plan doesn't allow route lists" : "FlightAware refused the key" };
   if (r.status === 429) return { err: "FlightAware rate limit, try again in a minute" };
-  if (r.status === 404 || r.status === 400) return target.routes ? { routes: [] } : { flights: [] };
+  // a 400 is a request FlightAware didn't accept (say so, never pass it off as "nothing found"); 404 = it doesn't know the airport or flight
+  if (r.status === 400) { let d = ""; try { const e = await r.json(); d = e.detail || e.reason || ""; } catch (e) {} return { err: "FlightAware didn't accept the request" + (d ? ": " + String(d).slice(0, 160) : "") }; }
+  if (r.status === 404) return target.routes ? { routes: [], nf: true } : { flights: [], nf: true };
   if (!r.ok) return { err: "FlightAware " + r.status };
   if (target.test) return { ok: true };
   const j = await r.json(), c = o => (o && (o.code_icao || o.code)) || "";

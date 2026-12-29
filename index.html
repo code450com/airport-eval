@@ -21872,7 +21872,7 @@ function fpiOpen() { const sv = (() => { try { return JSON.parse(localStorage.ge
     ${key ? `<div class="fpis" role="tablist"><button type="button" role="tab" data-m="id" aria-selected="${md === "id"}">Flight or tail</button><button type="button" role="tab" data-m="ap" aria-selected="${md === "ap"}">Between airports</button></div>
     <div class="fpiq" data-q="id"${md === "id" ? "" : " hidden"}><span class="fpii"><input id="fpiId" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="UA123 or N451PW" aria-label="Flight or tail number" value="${esc(sv.id || "")}" enterkeyhint="search"></span><button type="button" class="d" data-find>Find</button></div>
     <div class="fpiq" data-q="ap"${md === "ap" ? "" : " hidden"}><span class="fpii"><input id="fpiO" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="From" aria-label="From airport" value="${esc(sv.o || A0)}" enterkeyhint="search"></span><span aria-hidden="true">→</span><span class="fpii"><input id="fpiD" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="To" aria-label="To airport" value="${esc(sv.d || Z0)}" enterkeyhint="search"></span><button type="button" class="d" data-find>Find</button></div>
-    <div class="fpio" aria-live="polite"></div><div class="fpicap">Uses your FlightAware key. Each Find is one lookup on your account.</div>`
+    <div class="fpio" aria-live="polite"></div><div class="fpicap">Uses your FlightAware key. Each Find is one lookup on your account; if nothing is filed, up to 6 more nearby.</div>`
     : `<button type="button" class="cfglk fpik" data-conn>Add your FlightAware key to look up a flight, tail or recent routes ›</button>`}</div>`), R = D0.o, out = R.querySelector(".fpio");
   R.querySelector("[role=dialog]").classList.add("fpiw2");
   const save = o => { try { localStorage.setItem(fpiFaLS, JSON.stringify(Object.assign(sv, o))); } catch (e) {} };
@@ -21887,19 +21887,38 @@ function fpiOpen() { const sv = (() => { try { return JSON.parse(localStorage.ge
     const row = x => { const f = x.f, i = L.indexOf(f), fl = f.falt ? flLbl(+f.falt) : "";
       return `<button type="button" class="fpir2" data-i="${i}"${f.route ? "" : " disabled"}><span class="fpit"><b>${esc(f.o)} → ${esc(f.d)}</b><small>${x.t ? fpiDay(x.t) + " " + fpiHm(x.t) : ""}${fl ? " · " + fl : ""}${f.reg && f.reg !== id ? " · " + esc(f.reg) : ""}${f.type ? " · " + esc(f.type) : ""}</small></span><span class="fpirt">${f.route ? esc(f.route) : "No route filed yet"}</span></button>`; };
     out.innerHTML = (up.length ? `<div class="fpil">COMING UP</div>${up.map(row).join("")}` : "") + (past.length ? `<div class="fpil">FLOWN · reuse the route</div>${past.map(row).join("")}` : ""); }
-  async function findAp(o, d) { busy("Asking FlightAware…"); let j;
-    try { j = await faCall(`o=${encodeURIComponent(o)}&d=${encodeURIComponent(d)}`); } catch (e) { out.innerHTML = `<p class="fpim">Didn't work: ${esc(e.message)}</p>`; return; }
-    L = (j.routes || []).filter(r => r.route); if (!L.length) { out.innerHTML = `<p class="fpim">No recent filed routes from ${esc(o)} to ${esc(d)}.</p>`; return; }
-    const gv = /^(GLF|GA\dC|G[1-9]\d{2}|GALX|G150|G280)/, mine = r => r.types.some(t => gv.test(t));
-    out.innerHTML = `<div class="fpil">FILED RECENTLY · most used first</div>` + L.map((r, i) => { const t = fpiZ(r.last);
-      return `<button type="button" class="fpir2" data-i="${i}"><span class="fpit"><b>${r.n}× filed${mine(r) ? ' <i class="fpig5">Gulfstream</i>' : ""}</b><small>${[fpiFl(r.fmin, r.fmax), t ? "last " + fpiDay(t) : "", r.types.slice(0, 4).join(" ")].filter(Boolean).map(esc).join(" · ")}</small></span><span class="fpirt">${esc(r.route)}</span></button>`; }).join(""); }
+  // Between airports. Nothing filed for the exact pair (MMSD -> KFNL, Steven 2026-12-29): look again between the big jet airports near
+  // each end (longest runway within 60 NM, e.g. KDEN/KAPA/KBJC for KFNL, MMSL for MMSD), at most 6 more lookups, each labelled with
+  // the airports it was really filed between. Routes are cut to the part that fits: SID/STAR names of the other airport are dropped by rsNorm/the ribbon.
+  const ask = (o, d) => faCall(`o=${encodeURIComponent(o)}&d=${encodeURIComponent(d)}`).then(j => ({ o, d, R: (j.routes || []).filter(r => r.route), nf: j.nf })).catch(e => ({ o, d, err: e.message }));
+  async function nearOf(q) { const A = await resolve(q).catch(() => null); if (!A || !A.c) return []; try { await needW(); } catch (e) {} try { await needX(); } catch (e) {} const minRw = Math.max(6000, +PREF.minRw || 0);
+    let L2 = []; try { L2 = [...around(A.c, 60, minRw, [A.lid]), ...worldAround(A.c, 60, minRw, [A.lid, A.id])]; } catch (e) {}
+    const seen = new Set([A.id]); return L2.map(x => ({ id: x.world ? x.id : icaoOfA(x.A || D.apts[x.lid]) || x.id, d: x.d, len: x.len || Math.max(0, ...((x.A && x.A.r) || []).map(r => r[1] || 0)) }))
+      .filter(x => x.id && x.id.length === 4 && !seen.has(x.id) && seen.add(x.id)).sort((a, b) => b.len - a.len || a.d - b.d).slice(0, 3); }
+  const gv = /^(GLF|GA\dC|G[1-9]\d{2}|GALX|G150|G280)/, mine = r => r.types.some(t => gv.test(t));
+  const rRow = (r, i) => { const t = fpiZ(r.last); return `<button type="button" class="fpir2" data-i="${i}"><span class="fpit"><b>${r.pr ? `${esc(r.o)} → ${esc(r.d)} · ` : ""}${r.n}× filed${mine(r) ? ' <i class="fpig5">Gulfstream</i>' : ""}</b><small>${[fpiFl(r.fmin, r.fmax), t ? "last " + fpiDay(t) : "", r.types.slice(0, 4).join(" ")].filter(Boolean).map(esc).join(" · ")}</small></span><span class="fpirt">${esc(r.route)}</span></button>`; };
+  async function findAp(o, d) { busy("Asking FlightAware…"); const x = await ask(o, d);
+    if (x.err) { out.innerHTML = `<p class="fpim">Didn't work: ${esc(x.err)}</p>`; return; }
+    L = x.R.map(r => ({ ...r, o, d })); if (L.length) { out.innerHTML = `<div class="fpil">FILED RECENTLY · most used first</div>` + L.map(rRow).join(""); return; }
+    busy(`Nothing filed ${o} → ${d} lately${x.nf ? " (FlightAware doesn't know one of these airports)" : ""}. Looking between airports nearby…`);
+    const [NO, ND] = await Promise.all([nearOf(o), nearOf(d)]), P = [];
+    const add = (a, b) => { if (P.length < 6 && a !== b && !P.some(p => p[0] === a && p[1] === b)) P.push([a, b]); };
+    ND.forEach(n => add(o, n.id)); NO.slice(0, 2).forEach(n => add(n.id, d)); if (NO[0] && ND[0]) add(NO[0].id, ND[0].id); if (NO[1] && ND[0]) add(NO[1].id, ND[0].id);
+    if (!P.length) { out.innerHTML = `<p class="fpim">No recent filed routes from ${esc(o)} to ${esc(d)}, and no big jet airports within 60 NM to try.</p>`; return; }
+    const res = await Promise.all(P.map(([a, b]) => ask(a, b))), bad = res.filter(r => r.err);
+    L = res.flatMap(r => (r.R || []).slice(0, 4).map(z => ({ ...z, o: r.o, d: r.d, pr: 1 }))).sort((a, b) => mine(b) - mine(a) || b.n - a.n).slice(0, 15);
+    const tried = `Tried ${P.map(p => p.join("→")).join(", ")} (${P.length + 1} lookups in all${bad.length ? `, ${bad.length} didn't work: ${esc(bad[0].err)}` : ""}).`;
+    out.innerHTML = L.length ? `<p class="fpim">Nothing filed ${esc(o)} → ${esc(d)} lately. Routes filed between airports nearby, to adapt:</p><div class="fpil">NEARBY · Gulfstream first, then most used</div>${L.map(rRow).join("")}<p class="fpim">${tried}</p>`
+      : `<p class="fpim">No recent filed routes from ${esc(o)} to ${esc(d)}, or between airports nearby. ${tried}</p>`; }
   R.addEventListener("click", ev => { const t = ev.target;
     if (t.closest("[data-x]")) return D0.x();
     if (t.closest("[data-file]")) { D0.x(); return fpiPick(); }
     if (t.closest("[data-conn]")) { D0.x(); return cfgOpen("conn"); }
     const m = t.closest("[data-m]"); if (m) { R.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-selected", b === m)); R.querySelectorAll(".fpiq").forEach(f => { f.hidden = f.dataset.q !== m.dataset.m; }); out.innerHTML = ""; L = []; save({ m: m.dataset.m }); const f = R.querySelector(`.fpiq[data-q="${m.dataset.m}"] input`); if (f && !f.value) f.focus(); return; }
     const r = t.closest(".fpir2[data-i]"); if (!r || r.disabled) return; const x = L[+r.dataset.i]; if (!x) return;
-    if (x.n != null) { const o = R.querySelector("#fpiO").value.trim().toUpperCase(), d = R.querySelector("#fpiD").value.trim().toUpperCase(); return show(o, d, x.route, x.fmax || x.fmin, "", "", `FlightAware · filed ${x.n}× recently`); }
+    if (x.n != null) { const o = icaoOf2(R.querySelector("#fpiO").value.trim().toUpperCase()), d = icaoOf2(R.querySelector("#fpiD").value.trim().toUpperCase());
+      let rt = x.route; if (x.pr) { const w = rt.trim().split(/\s+/), pr = /^[A-Z]{3,6}\d[A-Z]?$/; if (x.o !== o && pr.test(w[0] || "")) w.shift(); if (x.d !== d && pr.test(w[w.length - 1] || "")) w.pop(); rt = w.join(" "); } // the other airport's SID/STAR off the ends
+      return show(o, d, rt, x.fmax || x.fmin, "", "", x.pr ? `FlightAware · filed ${x.o} → ${x.d}, ${x.n}× recently. Check the ends for ${o} → ${d}` : `FlightAware · filed ${x.n}× recently`); }
     const tm = fpiZ(x.eoff || x.soff), fut = !(x.aoff || x.aout) && tm && tm.getTime() > Date.now(), etd = fut ? tm.toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "") : "";
     show(x.o, x.d, x.route, x.falt, etd, x.reg, `FlightAware · ${x.id}${tm ? " · " + fpiDay(tm) : ""}${fut ? "" : " (flown; time not copied)"}`); });
   // Find is a plain button with its own handler (2026-12-29: on Steven's iPad the form submit did nothing); Enter/Search on the keyboard does the same
