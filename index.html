@@ -21814,13 +21814,16 @@ function fpiApply(P) { const { F, dep, dest } = P, d = dep.id, a = dest.id, same
   tripSave(); fields.forEach(f => { inp(f).value = TR[f] || ""; }); try { etdDraw(); } catch (e) {} flDraw(); inp("a2row").hidden = !TR.alt2;
   TR.tab = "dep"; tabsDraw(); if (apt.value.trim().toUpperCase() !== TR.dep) { apt.value = TR.dep; updateAnswers(); } hashSet(); routeRefresh(); try { tbrDraw(); } catch (e) {}
   try { const t = document.getElementById("tqclkrow") || inp("dep"); glideTo(Math.max(0, t.getBoundingClientRect().top + scrollY - 20)); } catch (e) {}
-  appNote(`Flight plan loaded: ${d} → ${a}`); }
+  // FlightAware gates of an upcoming flight (Steven 2026-12-29): set as the trip's parking at each end, the same pick Taxi & Parking uses
+  if (P.gates) try { if (P.gates.go && dep.us) gpSetGate(dep.A, dep.lid, P.gates.go); if (P.gates.gd && dest.us) gpSetGate(dest.A, dest.lid, P.gates.gd); } catch (e) {}
+  appNote(`Flight plan loaded: ${d} → ${a}${P.gates ? " · gates set" : ""}`); }
 async function fpiText(xml, got, pre) { let P; if (pre) P = pre; else try { P = await fpiPlan(xml); } catch (e) { P = { err: "Couldn't read that file." }; }
   if (P.err && got) P.got = got + (/<flight-plan[\s>]/.test(xml) && !/<\/flight-plan/.test(xml) ? " The end of the file is missing." : "");
   const D0 = sdOpen(`<div class="fpid"></div>`), el = D0.o.querySelector(".fpid");
   if (P.err) { el.innerHTML = `<b>Couldn't import</b><p>${esc(P.err)}</p>${P.got ? `<p class="fpin">${esc(P.got)}</p>` : ""}<div class="sdb"><button type="button" data-x>${pre ? "Back" : "Close"}</button>${pre ? "" : `<button type="button" class="d" data-again>Pick another file</button>`}</div>`; }
   else { const F = P.F, rows = [], nm = r => r.A && (r.A.n || r.A.name) || "";
     if (P.src) rows.push(["From", P.src]);
+    if (P.gates) rows.push(["Gates", [P.gates.go && `Departs ${P.gates.go}`, P.gates.gd && `Arrives ${P.gates.gd}`].filter(Boolean).join(" · ") + " · set as your parking"]);
     if (F.fl) { let wrong = false; try { const east = fpCourse({ dep: P.dep, dest: P.dest }).east, sv = flEast; flEast = east; wrong = !flList().includes(F.fl) || (flAny() && !flDirList().includes(F.fl)); flEast = sv; } catch (e) {}
       rows.push(["Cruise", flLbl(F.fl) + (wrong ? " · wrong-direction level for this course, kept as filed" : "")]); }
     if (F.etd) { const t = parseEtd(F.etd); if (t) rows.push(["Departs", `${t.toISOString().slice(0, 10)} ${F.etd.slice(8)}Z`]); }
@@ -21859,11 +21862,11 @@ const fpiZ = t => { const d = t ? new Date(t) : null; return d && !isNaN(d) ? d 
 const fpiDay = d => d.toLocaleDateString("en-US", { timeZone: "UTC", day: "numeric", month: "short" });
 const fpiHm = d => d.toISOString().slice(11, 16).replace(":", "") + "Z";
 const fpiFl = (a, b) => { const f = v => v ? flLbl(+v) : ""; return a && b && a !== b ? `${f(a)}–${b >= 180 ? b : f(b)}` : f(a || b); };
-async function fpiFaPlan(o, d, route, fl, etd, tail, src) { let dep = null, dest = null; try { dep = await resolve(o); dest = await resolve(d); } catch (e) {}
+async function fpiFaPlan(o, d, route, fl, etd, tail, src, gates) { let dep = null, dest = null; try { dep = await resolve(o); dest = await resolve(d); } catch (e) {}
   if (!dep || !dest) return { err: `Can't find ${!dep ? o : d} in the airport data.` };
   try { await needR(); } catch (e) {} const rs = rsNorm(route, dep, dest); if (!rs) return { err: "FlightAware has no route for this one yet. A route shows once it's filed." };
   const tl = String(tail || "").toUpperCase().replace(/-/g, ""), prof = tl ? PROF.L.find(P => String(P.tail || "").toUpperCase().replace(/-/g, "") === tl) : null;
-  return { F: { pts: [], fl: fl >= 10 && fl <= 600 ? +fl : 0, tail: tl, etd: etd || "" }, dep, dest, mid: [], words: [], rs, sid: null, star: null, prof, src }; }
+  return { F: { pts: [], fl: fl >= 10 && fl <= 600 ? +fl : 0, tail: tl, etd: etd || "" }, dep, dest, mid: [], words: [], rs, sid: null, star: null, prof, src, gates: gates && (gates.go || gates.gd) ? gates : null }; }
 function fpiOpen() { const sv = (() => { try { return JSON.parse(localStorage.getItem(fpiFaLS) || "{}"); } catch (e) { return {}; } })(), key = faKey();
   const md = sv.m === "ap" ? "ap" : "id", A0 = String(TR.dep || "").toUpperCase(), Z0 = String(TR.dest || "").toUpperCase();
   const D0 = sdOpen(`<div class="fpic"><div class="fpih"><b>Import flight plan</b><button type="button" class="fpix xcl" data-x aria-label="Close">${XCL}</button></div>
@@ -21878,14 +21881,14 @@ function fpiOpen() { const sv = (() => { try { return JSON.parse(localStorage.ge
   const save = o => { try { localStorage.setItem(fpiFaLS, JSON.stringify(Object.assign(sv, o))); } catch (e) {} };
   let L = [];
   const busy = t => { out.innerHTML = `<p class="fpim">${esc(t)}</p>`; };
-  const show = async (o, d, route, fl, etd, tail, src) => fpiText("", "", await fpiFaPlan(o, d, route, fl, etd, tail, src));
+  const show = async (o, d, route, fl, etd, tail, src, gates) => fpiText("", "", await fpiFaPlan(o, d, route, fl, etd, tail, src, gates));
   async function findId(id) { busy("Asking FlightAware…"); let j; const tt = fpiTT(id);
     try { j = await faCall("ident=" + encodeURIComponent(id) + (tt ? "&tt=" + tt : "")); } catch (e) { out.innerHTML = `<p class="fpim">Didn't work: ${esc(e.message)}</p>`; return; }
     const now = Date.now(), F = (j.flights || []).filter(f => !f.cancelled && f.o && f.d).map(f => { const t = fpiZ(f.aoff || f.aout) || fpiZ(f.eoff || f.soff || f.eout || f.sout); return { f, t, up: !(f.aoff || f.aout) && (!t || t.getTime() > now - 36e5) }; });
     if (!F.length) { out.innerHTML = `<p class="fpim">No flights for ${esc(id)} in the last 10 days or next 2. Blocked tails don't show.</p>`; return; }
     L = F.map(x => x.f); const up = F.filter(x => x.up).sort((a, b) => (a.t || 0) - (b.t || 0)), past = F.filter(x => !x.up).sort((a, b) => b.t - a.t);
     const row = x => { const f = x.f, i = L.indexOf(f), fl = f.falt ? flLbl(+f.falt) : "";
-      return `<button type="button" class="fpir2" data-i="${i}"${f.route ? "" : " disabled"}><span class="fpit"><b>${esc(f.o)} → ${esc(f.d)}</b><small>${x.t ? fpiDay(x.t) + " " + fpiHm(x.t) : ""}${fl ? " · " + fl : ""}${f.reg && f.reg !== id ? " · " + esc(f.reg) : ""}${f.type ? " · " + esc(f.type) : ""}</small></span><span class="fpirt">${f.route ? esc(f.route) : "No route filed yet"}</span></button>`; };
+      return `<button type="button" class="fpir2" data-i="${i}"${f.route ? "" : " disabled"}><span class="fpit"><b>${esc(f.o)} → ${esc(f.d)}</b><small>${x.t ? fpiDay(x.t) + " " + fpiHm(x.t) : ""}${fl ? " · " + fl : ""}${f.reg && f.reg !== id ? " · " + esc(f.reg) : ""}${f.type ? " · " + esc(f.type) : ""}${x.up && (f.go || f.gd) ? " · gate " + esc((f.go || "–") + " → " + (f.gd || "–")) : ""}</small></span><span class="fpirt">${f.route ? esc(f.route) : "No route filed yet"}</span></button>`; };
     out.innerHTML = (up.length ? `<div class="fpil">COMING UP</div>${up.map(row).join("")}` : "") + (past.length ? `<div class="fpil">FLOWN · reuse the route</div>${past.map(row).join("")}` : ""); }
   // Between airports. Nothing filed for the exact pair (MMSD -> KFNL, Steven 2026-12-29): look again between the big jet airports near
   // each end (longest runway within 60 NM, e.g. KDEN/KAPA/KBJC for KFNL, MMSL for MMSD), at most 6 more lookups, each labelled with
@@ -21920,7 +21923,7 @@ function fpiOpen() { const sv = (() => { try { return JSON.parse(localStorage.ge
       let rt = x.route; if (x.pr) { const w = rt.trim().split(/\s+/), pr = /^[A-Z]{3,6}\d[A-Z]?$/; if (x.o !== o && pr.test(w[0] || "")) w.shift(); if (x.d !== d && pr.test(w[w.length - 1] || "")) w.pop(); rt = w.join(" "); } // the other airport's SID/STAR off the ends
       return show(o, d, rt, x.fmax || x.fmin, "", "", x.pr ? `FlightAware · filed ${x.o} → ${x.d}, ${x.n}× recently. Check the ends for ${o} → ${d}` : `FlightAware · filed ${x.n}× recently`); }
     const tm = fpiZ(x.eoff || x.soff), fut = !(x.aoff || x.aout) && tm && tm.getTime() > Date.now(), etd = fut ? tm.toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "") : "";
-    show(x.o, x.d, x.route, x.falt, etd, x.reg, `FlightAware · ${x.id}${tm ? " · " + fpiDay(tm) : ""}${fut ? "" : " (flown; time not copied)"}`); });
+    show(x.o, x.d, x.route, x.falt, etd, x.reg, `FlightAware · ${x.id}${tm ? " · " + fpiDay(tm) : ""}${fut ? "" : " (flown; time and gates not copied)"}`, fut ? { go: x.go || "", gd: x.gd || "", to: x.to || "", td: x.td || "" } : null); });
   // Find is a plain button with its own handler (2026-12-29: on Steven's iPad the form submit did nothing); Enter/Search on the keyboard does the same
   let fBusy = 0; const find = f => { if (Date.now() - fBusy < 600) return; fBusy = Date.now();
     if (f.dataset.q === "id") { const id = f.querySelector("input").value.toUpperCase().replace(/\s+/g, ""); if (!id) return; save({ id }); findId(id.replace(/-/g, "")); }
