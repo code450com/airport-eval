@@ -21864,6 +21864,8 @@ function fpiPick() { let f = document.getElementById("fpifile"); if (!f) { f = d
 // flight or tail number -> that airplane's legs, coming up and flown in the last 10 days, each with its filed route and level;
 // two airports -> routes others filed recently. One AeroAPI lookup per Find (billed to the key's account); blocked tails don't show.
 const fpiFaLS = "fpiFa";
+const FPI_COL = ["#1f6fd1", "#d1495b", "#2a9d8f", "#e09f3e", "#7b4bb7", "#4f6d7a", "#c2185b", "#00838f"];
+const FPI_CAP = `<p class="fpim fpicap2">ETE: your airplane at its cruise speed, forecast winds at the filed level, 12 min for climb and descent. ≈ = some points not on the map.</p>`;
 const fpiTT = id => /^N\d/.test(id) || !/\d/.test(id) || /^[A-Z]{1,2}-/.test(id) ? "registration" : /^[A-Z]{2,3}\d{1,4}[A-Z]?$/.test(id) ? "designator" : "";
 const fpiZ = t => { const d = t ? new Date(t) : null; return d && !isNaN(d) ? d : null; };
 const fpiDay = d => d.toLocaleDateString("en-US", { timeZone: "UTC", day: "numeric", month: "short" });
@@ -21911,10 +21913,41 @@ function fpiOpen() { const sv = (() => { try { return JSON.parse(localStorage.ge
     const seen = new Set([A.id]); return L2.map(x => ({ id: x.world ? x.id : icaoOfA(x.A || D.apts[x.lid]) || x.id, d: x.d, len: x.len || Math.max(0, ...((x.A && x.A.r) || []).map(r => r[1] || 0)) }))
       .filter(x => x.id && x.id.length === 4 && !seen.has(x.id) && seen.add(x.id)).sort((a, b) => b.len - a.len || a.d - b.d).slice(0, 3); }
   const gv = /^(GLF|GA\dC|G[1-9]\d{2}|GALX|G150|G280)/, mine = r => r.types.some(t => gv.test(t));
-  const rRow = (r, i) => { const t = fpiZ(r.last); return `<button type="button" class="fpir2" data-i="${i}"><span class="fpit"><b>${r.pr ? `${esc(r.o)} → ${esc(r.d)} · ` : ""}${r.n}× filed${mine(r) ? ' <i class="fpig5">Gulfstream</i>' : ""}</b><small>${[fpiFl(r.fmin, r.fmax), t ? "last " + fpiDay(t) : "", r.types.slice(0, 4).join(" ")].filter(Boolean).map(esc).join(" · ")}</small></span><span class="fpirt">${esc(r.route)}</span></button>`; };
+  const rRow = (r, i) => { const t = fpiZ(r.last); return `<div role="button" tabindex="0" class="fpir2 fpirr" data-i="${i}"><span class="fpisw" style="background:${FPI_COL[i % FPI_COL.length]}"></span><span class="fpie" data-e="${i}"></span><span class="fpit"><b>${r.pr ? `${esc(r.o)} → ${esc(r.d)} · ` : ""}${r.n}× filed${mine(r) ? ' <i class="fpig5">Gulfstream</i>' : ""}</b><small>${[fpiFl(r.fmin, r.fmax), t ? "last " + fpiDay(t) : "", r.types.slice(0, 4).join(" ")].filter(Boolean).map(esc).join(" · ")}</small></span><span class="fpirt">${esc(r.route)}</span></div>`; };
+  // ---- A + C (Steven 2026-12-29): every filed route on one map, ETE on each row; tap a row or a line for its card (ETE, vs fastest, distance, wind, ‹ ›, Use this route)
+  let MP = null, SEL = -1;
+  const hmE = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
+  const vsE = (h, b) => { const m = Math.round((h - b) * 60); return m <= 0 ? "fastest" : "+" + m + " min"; };
+  const bestE = () => { const e = L.map(r => r.ete).filter(v => v > 0); return e.length ? Math.min(...e) : 0; };
+  function rowsE() { const b = bestE(); R.querySelectorAll(".fpie[data-e]").forEach(e => { const r = L[+e.dataset.e]; if (!r || r.ete == null) return; e.innerHTML = r.ete > 0 ? `<b>${r.bad ? "≈" : ""}${hmE(r.ete)}</b><small>${vsE(r.ete, b)}</small>` : ""; }); }
+  function card(i) { R.querySelectorAll(".fpicd").forEach(c => c.remove()); R.querySelectorAll(".fpirr").forEach(x => x.classList.toggle("on", +x.dataset.i === i)); SEL = i;
+    if (MP) MP.lines.forEach((ln, k) => ln && ln.forEach(l => { l.setStyle(k === i ? { weight: 5, opacity: 1 } : { weight: 1.5 + Math.min(L[k].n, 6) * .6, opacity: i < 0 ? .85 : .3 }); if (k === i) l.bringToFront(); }));
+    if (i < 0) return; const r = L[i], row = R.querySelector(`.fpirr[data-i="${i}"]`); if (!row) return; const b = bestE();
+    const st = [["ETE", r.ete > 0 ? (r.bad ? "≈" : "") + hmE(r.ete) : "…"], ["VS FASTEST", r.ete > 0 ? vsE(r.ete, b) : "…"], ["DISTANCE", r.dist ? fmt(Math.round(r.dist)) + " NM" : "…"], ["WIND", r.wc != null ? (r.wc > 0 ? "+" : "") + Math.round(r.wc) + " kt" : r.ete > 0 ? "no data" : "…"]];
+    row.insertAdjacentHTML("afterend", `<div class="fpicd"><div class="fpics">${st.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join("")}</div><div class="fpicr">${esc(r.route)}</div>${r.bad && r.bad.length ? `<p class="fpim">Not on the map, drawn straight past: ${esc(r.bad.join(" "))}</p>` : ""}<div class="fpicb"><button type="button" data-nav="-1" aria-label="Previous route"${i ? "" : " disabled"}>‹</button><button type="button" class="d" data-use2>Use this route</button><button type="button" data-nav="1" aria-label="Next route"${i < L.length - 1 ? "" : " disabled"}>›</button></div></div>`);
+    const c = row.nextElementSibling; requestAnimationFrame(() => c.classList.add("in")); setTimeout(() => { try { c.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {} }, 220); }
+  async function mapA() { const lab = out.querySelector(".fpil"); if (!lab || !L.length) return; const box = document.createElement("div"); box.className = "fpimap"; lab.after(box);
+    let G = null; try { await needL(); G = await needR(); try { await needP(); } catch (e) {} } catch (e) {} if (!window.L || !G || !box.isConnected) { box.remove(); return; }
+    const AP = {}; for (const id of new Set(L.flatMap(r => [r.o, r.d]))) AP[id] = await resolve(id).catch(() => null);
+    const p = perf(), t0 = (() => { const e = TR.etd && parseEtd(TR.etd); return e && +e > Date.now() - 36e5 ? +e : Date.now() + 36e5; })();
+    L.forEach(r => { const A = AP[r.o], Z = AP[r.d]; if (!A || !Z) return; try { const M = meaParse({ dep: A, dest: Z }, G, r.route); r.P = M.pts.map(q => q.c); r.dist = M.dist; r.bad = M.bad; } catch (e) {} });
+    // straight-line lengths along the path, and a point/course at a fraction of it
+    const at = (P, f) => { const d = []; let s = 0; for (let k = 1; k < P.length; k++) { s += nmTo(P[k - 1], P[k]); d.push(s); } const want = f * s; let k = d.findIndex(v => v >= want); if (k < 0) k = d.length - 1; const a = P[k], b = P[k + 1], d0 = k ? d[k - 1] : 0, g = (want - d0) / Math.max(1e-6, d[k] - d0); return [a[0] + (b[0] - a[0]) * g, a[1] + (b[1] - a[1]) * g]; };
+    const K = 6, byFl = {}; L.forEach((r, i) => { if (!r.P || r.P.length < 2) return; const fl = +(r.fmax || r.fmin || TR.fl || 410); r.fl = fl; r.smp = [...Array(K).keys()].map(k => { const f = (k + .5) / K, c = at(r.P, f); return { c, crs: brgOf(c, at(r.P, Math.min(1, f + .02))), t: new Date(t0 + f * r.dist / (p.tas || 450) * 36e5) }; }); (byFl[fl] = byFl[fl] || []).push(i); });
+    await Promise.all(Object.entries(byFl).map(async ([fl, ix]) => { let W = null; try { W = await windsAt(ix.flatMap(i => L[i].smp), +fl); } catch (e) {} let n = 0;
+      ix.forEach(i => { const r = L[i]; let h = 0, cs = 0, ok = 0; r.smp.forEach(q => { const w = W && W[n++]; const comp = w ? w.u * Math.sin(q.crs * D2R) + w.v * Math.cos(q.crs * D2R) : 0; if (w) ok++; const tas = p.mach && w ? machTas(p.mach, +fl * 100, w.t - isaT(+fl)) : (p.tas || 450); cs += comp; h += r.dist / K / Math.max(150, tas + comp); });
+        r.wc = ok ? cs / K : null; r.ete = h + .2; }); })); // .2 h: climb and descent, the same on every route
+    if (!box.isConnected) return; rowsE();
+    const m = window.L.map(box, { zoomControl: false, attributionControl: false, scrollWheelZoom: false, worldCopyJump: false });
+    window.L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 10 }).addTo(m);
+    const lo0 = (L.find(r => r.P) || { P: [[0, 0]] }).P[0][1], uw = c => [c[0], c[1] - lo0 > 180 ? c[1] - 360 : c[1] - lo0 < -180 ? c[1] + 360 : c[1]], all = [];
+    MP = { m, lines: L.map((r, i) => { if (!r.P) return null; const ll = r.P.map(uw); all.push(...ll); const l = window.L.polyline(ll, { color: FPI_COL[i % FPI_COL.length], weight: 1.5 + Math.min(r.n, 6) * .6, opacity: .85 }).addTo(m), hit = window.L.polyline(ll, { weight: 16, opacity: 0 }).addTo(m);
+      hit.on("click", () => { card(i); const row = R.querySelector(`.fpirr[data-i="${i}"]`); if (row) row.scrollIntoView({ block: "nearest", behavior: "smooth" }); }); return [l]; }) };
+    Object.values(AP).forEach(A => { if (A && A.c) window.L.circleMarker(uw(A.c), { radius: 4, color: "#14324f", weight: 2, fillColor: "#fff", fillOpacity: 1 }).addTo(m); });
+    if (all.length) m.fitBounds(window.L.latLngBounds(all), { padding: [14, 14] }); setTimeout(() => m.invalidateSize(), 60); if (SEL >= 0) card(SEL); }
   async function findAp(o, d) { busy("Asking FlightAware…"); const x = await ask(o, d);
     if (x.err) { out.innerHTML = `<p class="fpim">Didn't work: ${esc(x.err)}</p>`; return; }
-    L = x.R.map(r => ({ ...r, o, d })); if (L.length) { out.innerHTML = `<div class="fpil">FILED RECENTLY · most used first</div>` + L.map(rRow).join(""); return; }
+    L = x.R.map(r => ({ ...r, o, d })); SEL = -1; MP = null; if (L.length) { out.innerHTML = `<div class="fpil">FILED RECENTLY · most used first · tap one</div>` + L.map(rRow).join("") + FPI_CAP; mapA(); return; }
     busy(`Nothing filed ${o} → ${d} lately${x.nf ? " (FlightAware doesn't know one of these airports)" : ""}. Looking between airports nearby…`);
     const [NO, ND] = await Promise.all([nearOf(o), nearOf(d)]), P = [];
     const add = (a, b) => { if (P.length < 6 && a !== b && !P.some(p => p[0] === a && p[1] === b)) P.push([a, b]); };
@@ -21923,14 +21956,16 @@ function fpiOpen() { const sv = (() => { try { return JSON.parse(localStorage.ge
     const res = await Promise.all(P.map(([a, b]) => ask(a, b))), bad = res.filter(r => r.err);
     L = res.flatMap(r => (r.R || []).slice(0, 4).map(z => ({ ...z, o: r.o, d: r.d, pr: 1 }))).sort((a, b) => mine(b) - mine(a) || b.n - a.n).slice(0, 15);
     const tried = `Tried ${P.map(p => p.join("→")).join(", ")} (${P.length + 1} lookups in all${bad.length ? `, ${bad.length} didn't work: ${esc(bad[0].err)}` : ""}).`;
-    out.innerHTML = L.length ? `<p class="fpim">Nothing filed ${esc(o)} → ${esc(d)} lately. Routes filed between airports nearby, to adapt:</p><div class="fpil">NEARBY · Gulfstream first, then most used</div>${L.map(rRow).join("")}<p class="fpim">${tried}</p>`
-      : `<p class="fpim">No recent filed routes from ${esc(o)} to ${esc(d)}, or between airports nearby. ${tried}</p>`; }
+    out.innerHTML = L.length ? `<p class="fpim">Nothing filed ${esc(o)} → ${esc(d)} lately. Routes filed between airports nearby, to adapt:</p><div class="fpil">NEARBY · Gulfstream first, then most used</div>${L.map(rRow).join("")}<p class="fpim">${tried}</p>${FPI_CAP}`
+      : `<p class="fpim">No recent filed routes from ${esc(o)} to ${esc(d)}, or between airports nearby. ${tried}</p>`; if (L.length) mapA(); }
   R.addEventListener("click", ev => { const t = ev.target;
     if (t.closest("[data-x]")) return D0.x();
     if (t.closest("[data-file]")) { D0.x(); return fpiPick(); }
     if (t.closest("[data-conn]")) { D0.x(); return cfgOpen("conn"); }
     const m = t.closest("[data-m]"); if (m) { R.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-selected", b === m)); R.querySelectorAll(".fpiq").forEach(f => { f.hidden = f.dataset.q !== m.dataset.m; }); out.innerHTML = ""; L = []; save({ m: m.dataset.m }); const f = R.querySelector(`.fpiq[data-q="${m.dataset.m}"] input`); if (f && !f.value) f.focus(); return; }
-    const r = t.closest(".fpir2[data-i]"); if (!r || r.disabled) return; const x = L[+r.dataset.i]; if (!x) return;
+    const cd = t.closest(".fpicd"); if (cd) { const nv = t.closest("[data-nav]"); if (nv) { if (!nv.disabled) card(SEL + +nv.dataset.nav); return; } if (!t.closest("[data-use2]")) return; }
+    const r = cd ? R.querySelector(`.fpirr[data-i="${SEL}"]`) : t.closest(".fpir2[data-i]"); if (!r || r.disabled) return; const x = L[+r.dataset.i]; if (!x) return;
+    if (x.n != null && !t.closest("[data-use2]")) { const nv = t.closest("[data-nav]"); if (nv) return card(SEL + +nv.dataset.nav); if (t.closest(".fpicd")) return; return card(SEL === +r.dataset.i ? -1 : +r.dataset.i); }
     if (x.n != null) { const o = icaoOf2(R.querySelector("#fpiO").value.trim().toUpperCase()), d = icaoOf2(R.querySelector("#fpiD").value.trim().toUpperCase());
       let rt = x.route; if (x.pr) { const w = rt.trim().split(/\s+/), pr = /^[A-Z]{3,6}\d[A-Z]?$/; if (x.o !== o && pr.test(w[0] || "")) w.shift(); if (x.d !== d && pr.test(w[w.length - 1] || "")) w.pop(); rt = w.join(" "); } // the other airport's SID/STAR off the ends
       return show(o, d, rt, x.fmax || x.fmin, "", "", x.pr ? `FlightAware · filed ${x.o} → ${x.d}, ${x.n}× recently. Check the ends for ${o} → ${d}` : `FlightAware · filed ${x.n}× recently`); }
@@ -21953,6 +21988,12 @@ document.addEventListener("click", e => { if (e.target.closest && e.target.close
 .fpig{margin:14px 0 6px;font-size:.6875rem;font-weight:800;letter-spacing:.06em;color:var(--mute)}.fpis{display:flex;background:#eef2f6;border-radius:10px;padding:3px;gap:3px;margin-bottom:8px}.fpis button{flex:1;border:0;background:none;border-radius:8px;padding:7px 4px;font:inherit;font-size:.8125rem;font-weight:700;color:var(--mute);cursor:pointer;transition:background .2s,color .2s}.fpis button[aria-selected=true]{background:#fff;color:var(--navy);box-shadow:0 1px 2px rgba(16,32,48,.12)}
 .sdlg .fpiq{display:flex;gap:6px;align-items:center;background:none;border:0;padding:0;margin:0;box-shadow:none}.fpiq[hidden]{display:none}.fpiq input{flex:1;min-width:0;height:44px;box-sizing:border-box;padding:0 10px;border:1px solid #cfd8e1;border-radius:10px;font:inherit;font-size:1rem;font-weight:700;text-transform:uppercase;color:var(--navy)}.fpiq span{color:var(--mute)}.sdlg .fpiq .d{height:44px;flex:none;padding:0 16px;border:0;border-radius:10px;background:var(--navy)!important;color:#fff!important;font:inherit;font-weight:800;cursor:pointer}
 html body .sdlg .fpiq button.d{border:0!important;background:var(--navy)!important;color:#fff!important}.fpio{margin-top:8px}.fpim{font-size:.8125rem;color:var(--mute);margin:6px 0}.fpil{margin:10px 0 4px;font-size:.6875rem;font-weight:800;letter-spacing:.05em;color:var(--mute)}.fpir2{display:block;width:100%;margin:0 0 6px;padding:8px 10px;border:1px solid #e3e8ee;border-radius:10px;background:#fff;text-align:left;font:inherit;color:var(--navy);cursor:pointer}.fpir2:active{background:#f3f6f9}.fpir2:disabled{opacity:.55;cursor:default}.fpit{display:flex;flex-direction:column;gap:1px}.fpirt{display:block;margin-top:3px;font-family:ui-monospace,Menlo,monospace;font-size:.75rem;color:#46607a;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.fpig5{font-style:normal;font-size:.625rem;font-weight:800;background:#e6f0fa;color:var(--navy);border-radius:6px;padding:1px 5px;margin-left:4px}
+.fpimap{height:260px;border-radius:12px;overflow:hidden;border:1px solid #e3e8ee;margin:0 0 8px;background:#e9edf1}@media (max-width:600px){.fpimap{height:210px}}
+.sdlg .fpirr{position:relative;padding-left:26px;padding-right:76px}.fpirr.on{border-color:var(--navy);box-shadow:0 0 0 2px rgba(20,50,79,.14)}.fpisw{position:absolute;left:9px;top:12px;width:10px;height:10px;border-radius:3px}
+.fpie{position:absolute;right:10px;top:8px;text-align:right;line-height:1.15}.fpie b{display:block;font-size:.9375rem}.fpie small{font-size:.6875rem;color:var(--mute);font-weight:600}
+.fpicd{border:1px solid var(--navy);border-radius:12px;padding:10px;margin:-2px 0 8px;opacity:0;transform:translateY(-4px);transition:opacity .2s,transform .2s}.fpicd.in{opacity:1;transform:none}
+.fpics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.fpics div{background:#f3f6f9;border-radius:8px;padding:6px 4px;text-align:center;min-width:0}.fpics small{display:block;font-size:.5625rem;font-weight:800;letter-spacing:.04em;color:var(--mute)}.fpics b{font-size:.875rem;white-space:nowrap}
+.fpicr{margin:8px 0;font-family:ui-monospace,Menlo,monospace;font-size:.75rem;color:#46607a;overflow-wrap:anywhere}.fpicb{display:flex;gap:6px}.sdlg .fpicb button{min-height:40px;padding:0 12px;border:1px solid #cfd8e1;border-radius:10px;background:#fff;color:var(--navy);font-size:1.1rem}.sdlg .fpicb button:disabled{opacity:.35}html body .sdlg .fpicb button.d{flex:1;font-size:.875rem;border:0!important;background:var(--navy)!important;color:#fff!important}
 .fpicap{margin-top:8px;font-size:.6875rem;color:var(--mute)}.fpik{display:block;width:100%;text-align:left}`; document.head.appendChild(css); }
 const CFG_ORDER = ["prof", "lim", "trip", "tbs", "ntf", "units", "view", "fmt", "tiles", "conn", "dsp", "bdg", "use", "clr"];
 window.cfgSorted = () => [...CFG_SECTIONS].sort((a, b) => (CFG_ORDER.indexOf(a.id) + 99) % 99 - (CFG_ORDER.indexOf(b.id) + 99) % 99);
