@@ -37,19 +37,21 @@ self.addEventListener("fetch", e => { const q = e.request; if (q.method !== "GET
 // (a week after it lands, Steven 2026-12-29). When a request fails, takes over 12 s, or gets an airplane Wi-Fi sign-in page, the saved copy
 // answers and the page is told how old it is ({ offHit }). "Use saved data first" (meta.use) answers from the saved copy at once.
 // While a save runs (meta.rec), pictures from sites without CORS are kept too (at most 80: they take a lot of room).
-const OFF_C = "ae-off-v1", OFF_MK = "https://ae-off.invalid/meta", OFF_WAIT = 12000, OFF_OPQ = 80, OFF_RECENT = 36 * 36e5, OFF_MAXN = 1500, OFF_BIG = 8 * 1048576;
+const OFF_C = "ae-off-v1", OFF_MK = "https://ae-off.invalid/meta", OFF_WAIT = 12000, OFF_OPQ = 80, OFF_RECENT = 36 * 36e5, OFF_MAXN = 4000, OFF_BIG = 8 * 1048576;
 let OFF_M = null, OFF_P = null, OFF_SV = 0, OFF_PR = 0;
 const offMeta = () => OFF_M ? Promise.resolve(OFF_M) : OFF_P || (OFF_P = caches.open(OFF_C).then(c => c.match(OFF_MK)).then(r => r ? r.json() : null).catch(() => null)
   .then(m => { OFF_M = m && m.at ? m : { at: {}, op: {}, pin: {}, rec: 0, use: false }; OFF_M.op = OFF_M.op || {}; OFF_M.pin = OFF_M.pin || {}; OFF_P = null; return OFF_M; }));
 async function offSave(now) { if (!now) { if (OFF_SV) return; OFF_SV = 1; await new Promise(r => setTimeout(r, 1500)); } OFF_SV = 0; try { await (await caches.open(OFF_C)).put(OFF_MK, new Response(JSON.stringify(OFF_M), { headers: { "content-type": "application/json" } })); } catch (x) {} }
 // drop what's past its time: unpinned after 36 h (oldest first past 1,500 items), pinned at the trip's clear time
-async function offPrune(force) { if (!force && Date.now() - OFF_PR < 10 * 6e4) return; OFF_PR = Date.now(); const M = await offMeta(), now = Date.now();
+async function offPrune(force) { if (!force && Date.now() - OFF_PR < 10 * 6e4) return; OFF_PR = Date.now(); const M = await offMeta(), now = Date.now(); if (M.rec > now) { OFF_PR = 0; return; } /* never mid-save: the new copies aren't pinned yet */
   let dead = Object.keys(M.at).filter(k => M.pin[k] ? M.pin[k] < now && now - M.at[k] > OFF_RECENT : now - M.at[k] > OFF_RECENT);
   const loose = Object.keys(M.at).filter(k => !M.pin[k] && !dead.includes(k)); if (loose.length > OFF_MAXN) dead = dead.concat(loose.sort((x, y) => M.at[x] - M.at[y]).slice(0, loose.length - OFF_MAXN));
   if (!dead.length) return; const c = await caches.open(OFF_C); for (const k of dead) { await c.delete(k); delete M.at[k]; delete M.op[k]; delete M.pin[k]; } await offSave(true); }
 offMeta().then(() => offPrune(true)).catch(() => {});
 // same address for the same data: cache-busting parameters (t=, _=, fresh=, an epoch number) are left out of the key
 function offKey(u) { const x = new URL(u); x.hash = ""; [...x.searchParams.keys()].forEach(k => { const v = x.searchParams.get(k) || ""; if (/^(t|_|ts|cb|nv|fresh|nocache|rnd|bust)$/i.test(k) || /^\d{10,13}$/.test(v)) x.searchParams.delete(k); }); return x.href; }
+// IFR High chart tiles (our own, from the FAA charts) are the one base map kept: Save offline stores them along the route
+const OFF_IFR = /\/airport-eval-layers\/ifrh\/tiles\//;
 const offTile = u => /\{[xyz]\}|\/tile[s]?\/|\/\d{1,2}\/\d{1,6}\/\d{1,6}(@2x)?(\.\w{3,4})?$|basemaps|arcgisonline|tiles\.arcgis|gibs\.earthdata|tile\.openstreetmap|mesonet\.agron|adsb|api\.github\.com/i.test(u);
 function offTell(e, k, at) { e.waitUntil((async () => { try { const id = e.clientId || e.resultingClientId; const L = id ? [await self.clients.get(id)] : await self.clients.matchAll({ type: "window" }); L.forEach(c => c && c.postMessage({ offHit: { k, at } })); } catch (x) {} })()); }
 async function offNet(q, rec) { if (rec && q.mode === "no-cors") { try { const r = await fetch(q.url, { mode: "cors", credentials: "omit" }); if (r.ok) return r; } catch (x) {} } return fetch(q); }
@@ -66,7 +68,7 @@ async function offFetch(e, q) { const M = await offMeta(), k = offKey(q.url), re
   if (!net && have) e.waitUntil(go.then(r => r && (r.ok || r.type === "opaque") ? offPut(c, k, r, rec) : 0).catch(() => {})); // came back late: keep it for next time
   const h = await saved(); if (h) return h; if (net) return net; return Response.error(); }
 self.addEventListener("fetch", e => { const q = e.request; if (q.method !== "GET" || q.headers.has("range")) return;
-  const u = q.url; if (!/^https:/.test(u) || u.startsWith(SCOPE.origin + "/") || offTile(u) || /^(audio|video|iframe|frame|document|script|style|font)$/.test(q.destination) || /\/(push|sync|stats|usage|fa)\b/.test(new URL(u).pathname)) return;
+  const u = q.url; if (!/^https:/.test(u) || u.startsWith(SCOPE.origin + "/") || (offTile(u) && !OFF_IFR.test(u)) || /^(audio|video|iframe|frame|document|script|style|font)$/.test(q.destination) || /\/(push|sync|stats|usage|fa)\b/.test(new URL(u).pathname)) return;
   e.respondWith(offFetch(e, q)); });
 // page controls: { off: { rec: ms (0 stops), use: true|false, clear: true, pin: { keys, exp }, unpin: [keys] } }
 self.addEventListener("message", e => { const o = e.data && e.data.off; if (!o) return; e.waitUntil((async () => { const M = await offMeta();
