@@ -49,9 +49,13 @@ const ROUTES = {
   // The Worker never stores, logs or caches the key or the answer; it only relays, because FlightAware blocks calls straight from a browser.
   "/fa": (q) => {
     if (q.get("test")) return { fa: true, test: true };
-    const id = (q.get("ident") || "").toUpperCase().replace(/\s+/g, "");
+    // ?o=KTEB&d=KPBI -> routes others filed between two airports (Import flight plan, 2026-12-29)
+    const ap = k => (q.get(k) || "").toUpperCase().replace(/\s+/g, "");
+    if (q.get("o") || q.get("d")) { const o = ap("o"), d = ap("d"); if (!/^[A-Z0-9]{3,4}$/.test(o) || !/^[A-Z0-9]{3,4}$/.test(d)) return null; return { fa: true, routes: true, o, d }; }
+    const id = (q.get("ident") || "").toUpperCase().replace(/[\s-]+/g, "");
     if (!/^[A-Z0-9]{2,8}$/.test(id)) return null;
-    return { fa: true, ident: id };
+    const tt = q.get("tt"); // "registration" or "designator"; left out, FlightAware decides
+    return { fa: true, ident: id, tt: tt === "registration" || tt === "designator" ? tt : "" };
   },
   // /gateguess?dep=KDEN&cs=UAL123 -> where that callsign was first heard on the ground at the departure airport on recent days (OpenSky), for the page's gate guess.
   "/gateguess": (q) => {
@@ -297,15 +301,22 @@ async function flown(env, dep, arr) {
 
 // ---- FlightAware relay (/fa): caller's own key, nothing kept ----
 async function faRelay(key, target) {
-  const u = target.test ? "https://aeroapi.flightaware.com/aeroapi/account/usage" : `https://aeroapi.flightaware.com/aeroapi/flights/${target.ident}?max_pages=1`;
+  const A = "https://aeroapi.flightaware.com/aeroapi";
+  const u = target.test ? A + "/account/usage" : target.routes ? `${A}/airports/${target.o}/routes/${target.d}?max_pages=1`
+    : `${A}/flights/${target.ident}?max_pages=1${target.tt ? "&ident_type=" + target.tt : ""}`;
   const r = await fetch(u, { headers: { "x-apikey": key, "Accept": "application/json" } });
-  if (r.status === 401 || r.status === 403) return { err: "FlightAware refused the key" };
+  if (r.status === 401 || r.status === 403) return { err: target.routes ? "FlightAware refused: your key or your AeroAPI plan doesn't allow route lists" : "FlightAware refused the key" };
   if (r.status === 429) return { err: "FlightAware rate limit, try again in a minute" };
+  if (r.status === 404 || r.status === 400) return target.routes ? { routes: [] } : { flights: [] };
   if (!r.ok) return { err: "FlightAware " + r.status };
   if (target.test) return { ok: true };
   const j = await r.json(), c = o => (o && (o.code_icao || o.code)) || "";
+  if (target.routes) return { routes: (j.routes || []).slice(0, 25).map(x => ({ route: x.route || "", n: x.count || 0, fmin: x.filed_altitude_min || null, fmax: x.filed_altitude_max || null,
+    last: x.last_departure_time || null, types: (x.aircraft_types || []).slice(0, 12), dist: x.route_distance || "" })) };
   return { flights: (j.flights || []).slice(0, 15).map(f => ({ id: f.ident, o: c(f.origin), d: c(f.destination), go: f.gate_origin || "", gd: f.gate_destination || "", to: f.terminal_origin || "", td: f.terminal_destination || "",
-    sout: f.scheduled_out || null, eout: f.estimated_out || null, aout: f.actual_out || null, reg: f.registration || "", type: f.aircraft_type || "", status: f.status || "", cancelled: !!f.cancelled })) };
+    sout: f.scheduled_out || null, eout: f.estimated_out || null, aout: f.actual_out || null, soff: f.scheduled_off || null, eoff: f.estimated_off || null, aoff: f.actual_off || null,
+    reg: f.registration || "", type: f.aircraft_type || "", status: f.status || "", cancelled: !!f.cancelled,
+    route: f.route || "", falt: f.filed_altitude || null, fspd: f.filed_airspeed || null, fete: f.filed_ete || null })) };
 }
 
 // ===== Briefing alerts (web push, 2026-12-12) =====

@@ -21756,7 +21756,7 @@ function tqAcTiles(P) { let t = String(P.tail || "").toUpperCase().replace(/[^A-
 function tqAcLabel() { const b = document.getElementById("tqacb"); if (!b) return; const P = profCur(); if (!P) return; b.querySelector(".tqai").innerHTML = tqAcTiles(P); b.title = "Your airplane: tap to see and change its settings"; const q = document.querySelector("#tqacd .tqpc"); if (q) q.innerHTML = `✈ <b>${esc(profLabel(P))}</b> <small>${esc([profTypeQ(P), "Cat " + (PREF.cat || "C")].filter(Boolean).join(" · "))}</small> <span>Switch or add airplane ▾</span>`; }
 function tqAcInit() { const c = document.getElementById("tpclk"); if (!c || document.getElementById("tqclkrow") || typeof profCur !== "function") return;
   c.insertAdjacentHTML("beforebegin", `<div class="tqclkrow" id="tqclkrow"></div>`); const row = document.getElementById("tqclkrow"); row.appendChild(c);
-  c.insertAdjacentHTML("beforebegin", `<button type="button" class="fpib" data-fpimp title="Open a .fpl flight plan file from ForeFlight or Garmin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Import <span class="fpiw">flight </span>plan</span></button>`);
+  c.insertAdjacentHTML("beforebegin", `<button type="button" class="fpib" data-fpimp title="Import from a .fpl file or from FlightAware"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Import <span class="fpiw">flight </span>plan</span></button>`);
   row.insertAdjacentHTML("beforeend", `<button type="button" id="tqacb" class="tqacb" aria-expanded="false" aria-controls="tqacd"><span class="tqai"></span><svg class="tqacv" viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="tqacd" id="tqacd" hidden></div>`);
   const btn = document.getElementById("tqacb"), pan = document.getElementById("tqacd");
   const pcHtml = () => { const P = profCur(); return `<button type="button" class="tqpc" data-pmopen aria-haspopup="true">✈ <b>${esc(profLabel(P))}</b> <small>${esc([profTypeQ(P), "Cat " + (PREF.cat || "C")].filter(Boolean).join(" · "))}</small> <span>Switch or add airplane ▾</span></button>`; };
@@ -21802,7 +21802,7 @@ async function fpiPlan(xml) { const F = fpiRead(xml); if (!F) return { err: "Tha
 function fpiApply(P) { const { F, dep, dest } = P, d = dep.id, a = dest.id, same = TR.dep && TR.dest && lidOf(TR.dep) === lidOf(d) && lidOf(TR.dest) === lidOf(a) && (lidOf(d) || TR.dep === d) && (lidOf(a) || TR.dest === a);
   if (P.prof && P.prof.id !== PROF.cur) try { profLoad(P.prof.id); } catch (e) {}
   // the file's positions, for drawing the route
-  try { const pos = P.mid.filter(x => x.p.c).map(x => [x.w, x.p.c[0], x.p.c[1]]); const o = fpAll(); o[fpKey({ dep, dest })] = { t: Date.now(), p: pos, x: 1 }; Object.keys(o).sort((m, n) => o[n].t - o[m].t).slice(20).forEach(k => delete o[k]); localStorage.setItem("fpPos", JSON.stringify(o)); } catch (e) {}
+  if (P.mid.length) try { const pos = P.mid.filter(x => x.p.c).map(x => [x.w, x.p.c[0], x.p.c[1]]); const o = fpAll(); o[fpKey({ dep, dest })] = { t: Date.now(), p: pos, x: 1 }; Object.keys(o).sort((m, n) => o[n].t - o[m].t).slice(20).forEach(k => delete o[k]); localStorage.setItem("fpPos", JSON.stringify(o)); } catch (e) {}
   try { TLV.edit = ""; tlBaseSet(""); } catch (e) {}
   if (!same) { TR.alt = TR.alt2 = TR.tal = TR.etd = TR.eta = ""; TR.tn = ""; TR.tm = "d"; inp("tn").value = ""; }
   TR.dep = d; TR.dest = a; TR.rs = P.rs; TR.fr = F.fl && F.fl < 180 ? TR.fr : "ifr";
@@ -21815,11 +21815,12 @@ function fpiApply(P) { const { F, dep, dest } = P, d = dep.id, a = dest.id, same
   TR.tab = "dep"; tabsDraw(); if (apt.value.trim().toUpperCase() !== TR.dep) { apt.value = TR.dep; updateAnswers(); } hashSet(); routeRefresh(); try { tbrDraw(); } catch (e) {}
   try { const t = document.getElementById("tqclkrow") || inp("dep"); glideTo(Math.max(0, t.getBoundingClientRect().top + scrollY - 20)); } catch (e) {}
   appNote(`Flight plan loaded: ${d} → ${a}`); }
-async function fpiText(xml, got) { let P; try { P = await fpiPlan(xml); } catch (e) { P = { err: "Couldn't read that file." }; }
+async function fpiText(xml, got, pre) { let P; if (pre) P = pre; else try { P = await fpiPlan(xml); } catch (e) { P = { err: "Couldn't read that file." }; }
   if (P.err && got) P.got = got + (/<flight-plan[\s>]/.test(xml) && !/<\/flight-plan/.test(xml) ? " The end of the file is missing." : "");
   const D0 = sdOpen(`<div class="fpid"></div>`), el = D0.o.querySelector(".fpid");
-  if (P.err) { el.innerHTML = `<b>Couldn't import</b><p>${esc(P.err)}</p>${P.got ? `<p class="fpin">${esc(P.got)}</p>` : ""}<div class="sdb"><button type="button" data-x>Close</button><button type="button" class="d" data-again>Pick another file</button></div>`; }
+  if (P.err) { el.innerHTML = `<b>Couldn't import</b><p>${esc(P.err)}</p>${P.got ? `<p class="fpin">${esc(P.got)}</p>` : ""}<div class="sdb"><button type="button" data-x>${pre ? "Back" : "Close"}</button>${pre ? "" : `<button type="button" class="d" data-again>Pick another file</button>`}</div>`; }
   else { const F = P.F, rows = [], nm = r => r.A && (r.A.n || r.A.name) || "";
+    if (P.src) rows.push(["From", P.src]);
     if (F.fl) { let wrong = false; try { const east = fpCourse({ dep: P.dep, dest: P.dest }).east, sv = flEast; flEast = east; wrong = !flList().includes(F.fl) || (flAny() && !flDirList().includes(F.fl)); flEast = sv; } catch (e) {}
       rows.push(["Cruise", flLbl(F.fl) + (wrong ? " · wrong-direction level for this course, kept as filed" : "")]); }
     if (F.etd) { const t = parseEtd(F.etd); if (t) rows.push(["Departs", `${t.toISOString().slice(0, 10)} ${F.etd.slice(8)}Z`]); }
@@ -21827,8 +21828,8 @@ async function fpiText(xml, got) { let P; try { P = await fpiPlan(xml); } catch 
     if (P.sid) rows.push(["SID", P.sid.p + (P.sid.t ? "." + P.sid.t : "")]); if (P.star) rows.push(["STAR", (P.star.t ? P.star.t + "." : "") + P.star.p]);
     const old = TR.dep && TR.dest && (lidOf(TR.dep) !== P.dep.lid && TR.dep !== P.dep.id || lidOf(TR.dest) !== P.dest.lid && TR.dest !== P.dest.id) ? `Replaces the ${TR.dep} → ${TR.dest} trip on screen. My Trips isn't changed.` : "";
     el.innerHTML = `<b>${esc(P.dep.id)} → ${esc(P.dest.id)}</b><p class="fpin">${esc([nm(P.dep), nm(P.dest)].filter(Boolean).join(" → "))}</p><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}<dt>Route</dt><dd class="fpir">${esc(P.rs || "Direct")}</dd></dl>`
-      + `<p class="fpin">${P.mid.length ? `${P.mid.length} waypoint${P.mid.length === 1 ? "" : "s"}, drawn from the positions in the file. ` : ""}${esc(old)}</p><div class="sdb"><button type="button" data-x>Cancel</button><button type="button" class="d" data-use>Use this flight plan</button></div>`; }
-  el.addEventListener("click", ev => { if (ev.target.closest("[data-x]")) D0.x(); else if (ev.target.closest("[data-again]")) { D0.x(); fpiPick(); } else if (ev.target.closest("[data-use]")) { D0.x(); fpiApply(P); } }); }
+      + `<p class="fpin">${P.mid.length ? `${P.mid.length} waypoint${P.mid.length === 1 ? "" : "s"}, drawn from the positions in the file. ` : ""}${esc(old)}</p><div class="sdb"><button type="button" data-x>${pre ? "Back" : "Cancel"}</button><button type="button" class="d" data-use>Use this flight plan</button></div>`; }
+  el.addEventListener("click", ev => { if (ev.target.closest("[data-x]")) D0.x(); else if (ev.target.closest("[data-again]")) { D0.x(); fpiPick(); } else if (ev.target.closest("[data-use]")) { D0.x(); document.querySelectorAll(".sdlg").forEach(d => { if (d.querySelector(".fpic")) d.remove(); }); fpiApply(P); } }); }
 // the flight plan inside whatever arrived: UTF-8 or UTF-16 (ForeFlight writes UTF-16), with or without other items around it
 function fpiBytes(b) { const enc = b[0] === 255 && b[1] === 254 || b[0] === 60 && b[1] === 0 ? "utf-16le" : b[0] === 254 && b[1] === 255 || b[0] === 0 && b[1] === 60 ? "utf-16be" : "utf-8";
   const cut = t => (/<flight-plan[\s>][\s\S]*?<\/flight-plan\s*>/.exec(t) || [])[0], t = new TextDecoder(enc).decode(b); if (cut(t)) return cut(t);
@@ -21849,9 +21850,73 @@ window.fpiShared = fpiShared; if (document.readyState === "complete") setTimeout
 function fpiPick() { let f = document.getElementById("fpifile"); if (!f) { f = document.createElement("input"); f.type = "file"; f.id = "fpifile"; f.hidden = true; document.body.appendChild(f);
     f.addEventListener("change", async () => { const x = f.files && f.files[0]; f.value = ""; if (!x) return; let t = ""; if (x.size <= 2e6) try { t = fpiBytes(new Uint8Array(await x.arrayBuffer())); } catch (e) {} fpiText(t); }); }
   f.click(); }
-document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-fpimp]")) { e.preventDefault(); e.stopPropagation(); fpiPick(); } }, true);
+// ---- Import flight plan window: a file, or FlightAware on the pilot's own key (Steven 2026-12-29, "All three"):
+// flight or tail number -> that airplane's legs, coming up and flown in the last 10 days, each with its filed route and level;
+// two airports -> routes others filed recently. One AeroAPI lookup per Find (billed to the key's account); blocked tails don't show.
+const fpiFaLS = "fpiFa";
+const fpiTT = id => /^N\d/.test(id) || !/\d/.test(id) || /^[A-Z]{1,2}-/.test(id) ? "registration" : /^[A-Z]{2,3}\d{1,4}[A-Z]?$/.test(id) ? "designator" : "";
+const fpiZ = t => { const d = t ? new Date(t) : null; return d && !isNaN(d) ? d : null; };
+const fpiDay = d => d.toLocaleDateString("en-US", { timeZone: "UTC", day: "numeric", month: "short" });
+const fpiHm = d => d.toISOString().slice(11, 16).replace(":", "") + "Z";
+const fpiFl = (a, b) => { const f = v => v ? flLbl(+v) : ""; return a && b && a !== b ? `${f(a)}–${b >= 180 ? b : f(b)}` : f(a || b); };
+async function fpiFaPlan(o, d, route, fl, etd, tail, src) { let dep = null, dest = null; try { dep = await resolve(o); dest = await resolve(d); } catch (e) {}
+  if (!dep || !dest) return { err: `Can't find ${!dep ? o : d} in the airport data.` };
+  try { await needR(); } catch (e) {} const rs = rsNorm(route, dep, dest); if (!rs) return { err: "FlightAware has no route for this one yet. A route shows once it's filed." };
+  const tl = String(tail || "").toUpperCase().replace(/-/g, ""), prof = tl ? PROF.L.find(P => String(P.tail || "").toUpperCase().replace(/-/g, "") === tl) : null;
+  return { F: { pts: [], fl: fl >= 10 && fl <= 600 ? +fl : 0, tail: tl, etd: etd || "" }, dep, dest, mid: [], words: [], rs, sid: null, star: null, prof, src }; }
+function fpiOpen() { const sv = (() => { try { return JSON.parse(localStorage.getItem(fpiFaLS) || "{}"); } catch (e) { return {}; } })(), key = faKey();
+  const md = sv.m === "ap" ? "ap" : "id", A0 = String(TR.dep || "").toUpperCase(), Z0 = String(TR.dest || "").toUpperCase();
+  const D0 = sdOpen(`<div class="fpic"><div class="fpih"><b>Import flight plan</b><button type="button" class="fpix" data-x aria-label="Close">✕</button></div>
+    <button type="button" class="fpif" data-file><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/></svg><span><b>Open a file</b><small>.fpl from ForeFlight or Garmin</small></span></button>
+    <div class="fpig">FROM FLIGHTAWARE</div>
+    ${key ? `<div class="fpis" role="tablist"><button type="button" role="tab" data-m="id" aria-selected="${md === "id"}">Flight or tail</button><button type="button" role="tab" data-m="ap" aria-selected="${md === "ap"}">Between airports</button></div>
+    <form class="fpiq" data-q="id"${md === "id" ? "" : " hidden"}><input id="fpiId" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="UA123 or N451PW" aria-label="Flight or tail number" value="${esc(sv.id || "")}"><button type="submit" class="d">Find</button></form>
+    <form class="fpiq" data-q="ap"${md === "ap" ? "" : " hidden"}><input id="fpiO" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="From" aria-label="From airport" value="${esc(sv.o || A0)}"><span aria-hidden="true">→</span><input id="fpiD" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="To" aria-label="To airport" value="${esc(sv.d || Z0)}"><button type="submit" class="d">Find</button></form>
+    <div class="fpio" aria-live="polite"></div><div class="fpicap">Uses your FlightAware key. Each Find is one lookup on your account.</div>`
+    : `<button type="button" class="cfglk fpik" data-conn>Add your FlightAware key to look up a flight, tail or recent routes ›</button>`}</div>`), R = D0.o, out = R.querySelector(".fpio");
+  R.querySelector("[role=dialog]").classList.add("fpiw2");
+  const save = o => { try { localStorage.setItem(fpiFaLS, JSON.stringify(Object.assign(sv, o))); } catch (e) {} };
+  let L = [];
+  const busy = t => { out.innerHTML = `<p class="fpim">${esc(t)}</p>`; };
+  const show = async (o, d, route, fl, etd, tail, src) => fpiText("", "", await fpiFaPlan(o, d, route, fl, etd, tail, src));
+  async function findId(id) { busy("Asking FlightAware…"); let j; const tt = fpiTT(id);
+    try { j = await faCall("ident=" + encodeURIComponent(id) + (tt ? "&tt=" + tt : "")); } catch (e) { out.innerHTML = `<p class="fpim">Didn't work: ${esc(e.message)}</p>`; return; }
+    const now = Date.now(), F = (j.flights || []).filter(f => !f.cancelled && f.o && f.d).map(f => { const t = fpiZ(f.aoff || f.aout) || fpiZ(f.eoff || f.soff || f.eout || f.sout); return { f, t, up: !(f.aoff || f.aout) && (!t || t.getTime() > now - 36e5) }; });
+    if (!F.length) { out.innerHTML = `<p class="fpim">No flights for ${esc(id)} in the last 10 days or next 2. Blocked tails don't show.</p>`; return; }
+    L = F.map(x => x.f); const up = F.filter(x => x.up).sort((a, b) => (a.t || 0) - (b.t || 0)), past = F.filter(x => !x.up).sort((a, b) => b.t - a.t);
+    const row = x => { const f = x.f, i = L.indexOf(f), fl = f.falt ? flLbl(+f.falt) : "";
+      return `<button type="button" class="fpir2" data-i="${i}"${f.route ? "" : " disabled"}><span class="fpit"><b>${esc(f.o)} → ${esc(f.d)}</b><small>${x.t ? fpiDay(x.t) + " " + fpiHm(x.t) : ""}${fl ? " · " + fl : ""}${f.reg && f.reg !== id ? " · " + esc(f.reg) : ""}${f.type ? " · " + esc(f.type) : ""}</small></span><span class="fpirt">${f.route ? esc(f.route) : "No route filed yet"}</span></button>`; };
+    out.innerHTML = (up.length ? `<div class="fpil">COMING UP</div>${up.map(row).join("")}` : "") + (past.length ? `<div class="fpil">FLOWN · reuse the route</div>${past.map(row).join("")}` : ""); }
+  async function findAp(o, d) { busy("Asking FlightAware…"); let j;
+    try { j = await faCall(`o=${encodeURIComponent(o)}&d=${encodeURIComponent(d)}`); } catch (e) { out.innerHTML = `<p class="fpim">Didn't work: ${esc(e.message)}</p>`; return; }
+    L = (j.routes || []).filter(r => r.route); if (!L.length) { out.innerHTML = `<p class="fpim">No recent filed routes from ${esc(o)} to ${esc(d)}.</p>`; return; }
+    const gv = /^(GLF|GA\dC|G[1-9]\d{2}|GALX|G150|G280)/, mine = r => r.types.some(t => gv.test(t));
+    out.innerHTML = `<div class="fpil">FILED RECENTLY · most used first</div>` + L.map((r, i) => { const t = fpiZ(r.last);
+      return `<button type="button" class="fpir2" data-i="${i}"><span class="fpit"><b>${r.n}× filed${mine(r) ? ' <i class="fpig5">Gulfstream</i>' : ""}</b><small>${[fpiFl(r.fmin, r.fmax), t ? "last " + fpiDay(t) : "", r.types.slice(0, 4).join(" ")].filter(Boolean).map(esc).join(" · ")}</small></span><span class="fpirt">${esc(r.route)}</span></button>`; }).join(""); }
+  R.addEventListener("click", ev => { const t = ev.target;
+    if (t.closest("[data-x]")) return D0.x();
+    if (t.closest("[data-file]")) { D0.x(); return fpiPick(); }
+    if (t.closest("[data-conn]")) { D0.x(); return cfgOpen("conn"); }
+    const m = t.closest("[data-m]"); if (m) { R.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-selected", b === m)); R.querySelectorAll(".fpiq").forEach(f => { f.hidden = f.dataset.q !== m.dataset.m; }); out.innerHTML = ""; L = []; save({ m: m.dataset.m }); const f = R.querySelector(`.fpiq[data-q="${m.dataset.m}"] input`); if (f && !f.value) f.focus(); return; }
+    const r = t.closest(".fpir2[data-i]"); if (!r || r.disabled) return; const x = L[+r.dataset.i]; if (!x) return;
+    if (x.n != null) { const o = R.querySelector("#fpiO").value.trim().toUpperCase(), d = R.querySelector("#fpiD").value.trim().toUpperCase(); return show(o, d, x.route, x.fmax || x.fmin, "", "", `FlightAware · filed ${x.n}× recently`); }
+    const tm = fpiZ(x.eoff || x.soff), fut = !(x.aoff || x.aout) && tm && tm.getTime() > Date.now(), etd = fut ? tm.toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "") : "";
+    show(x.o, x.d, x.route, x.falt, etd, x.reg, `FlightAware · ${x.id}${tm ? " · " + fpiDay(tm) : ""}${fut ? "" : " (flown; time not copied)"}`); });
+  R.querySelectorAll(".fpiq").forEach(f => f.addEventListener("submit", ev => { ev.preventDefault();
+    if (f.dataset.q === "id") { const id = f.querySelector("input").value.toUpperCase().replace(/\s+/g, ""); if (!id) return; save({ id }); findId(id.replace(/-/g, "")); }
+    else { const o = R.querySelector("#fpiO").value.trim().toUpperCase(), d = R.querySelector("#fpiD").value.trim().toUpperCase(); if (!o || !d) return; save({ o, d }); findAp(icaoOf2(o), icaoOf2(d)); }
+    const a = document.activeElement; if (a && a.blur) a.blur(); })); }
+// FlightAware wants ICAO codes: a 3-letter U.S. ID is looked up for its ICAO code (DEN -> KDEN, FNL -> KFNL)
+function icaoOf2(q) { q = String(q || "").toUpperCase(); if (q.length === 4) return q; try { const A = D.apts[q]; if (A) return icaoOfA(A) || q; } catch (e) {} return q; }
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-fpimp]")) { e.preventDefault(); e.stopPropagation(); fpiOpen(); } }, true);
 { const css = document.createElement("style"); css.textContent = `#tqclkrow>.fpib{order:2;margin-left:auto;flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:4px 12px;margin-bottom:6px;border:1px solid #cfd8e1;border-radius:18px;background:#fff;color:var(--navy);font:inherit;font-size:.75rem;font-weight:800;line-height:1.15;cursor:pointer;box-shadow:0 1px 2px rgba(16,32,48,.08);-webkit-tap-highlight-color:transparent}#tqclkrow>.fpib:active{transform:scale(.97)}#tqclkrow>.fpib svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#tqclkrow>.fpib~#tpclk{margin-left:0;order:3}
-@media (max-width:600px){#tqclkrow>.fpib{padding:4px 9px;gap:5px;font-size:.6875rem}#tqclkrow>.fpib .fpiw{display:none}}.fpid>b{display:block}.fpid .sdb [data-x]{background:#fff!important;color:var(--navy)!important;border:1px solid #cfd8e1!important}.fpid .sdb .d{background:var(--navy)!important;color:#fff!important}.fpid .fpin{font-size:.75rem;color:var(--mute);margin:2px 0 8px}.fpid .fpin{overflow-wrap:anywhere}.fpid dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0;text-align:left;font-size:.875rem}.fpid dt{font-weight:800;color:var(--mute);font-size:.6875rem;text-transform:uppercase;letter-spacing:.05em;padding-top:3px}.fpid dd{margin:0;min-width:0;overflow-wrap:anywhere}.fpid .fpir{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;max-height:30vh;overflow:auto}`; document.head.appendChild(css); }
+@media (max-width:600px){#tqclkrow>.fpib{padding:4px 9px;gap:5px;font-size:.6875rem}#tqclkrow>.fpib .fpiw{display:none}}.fpid>b{display:block}.fpid .sdb [data-x]{background:#fff!important;color:var(--navy)!important;border:1px solid #cfd8e1!important}.fpid .sdb .d{background:var(--navy)!important;color:#fff!important}.fpid .fpin{font-size:.75rem;color:var(--mute);margin:2px 0 8px}.fpid .fpin{overflow-wrap:anywhere}.fpid dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0;text-align:left;font-size:.875rem}.fpid dt{font-weight:800;color:var(--mute);font-size:.6875rem;text-transform:uppercase;letter-spacing:.05em;padding-top:3px}.fpid dd{margin:0;min-width:0;overflow-wrap:anywhere}.fpid .fpir{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;max-height:30vh;overflow:auto}
+.sdlg>.fpiw2{max-width:420px;text-align:left;max-height:calc(100dvh - 32px);overflow:auto;-webkit-overflow-scrolling:touch}.fpih{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.fpih b{font-size:1rem}.fpix{border:0;background:#eef2f6;color:var(--navy);width:30px;height:30px;border-radius:50%;font-size:.875rem;cursor:pointer}
+.fpif{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid #cfd8e1;border-radius:12px;background:#fff;color:var(--navy);font:inherit;text-align:left;cursor:pointer}.fpif:active{transform:scale(.985)}.fpif svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.fpif span{display:flex;flex-direction:column}.fpif small,.fpit small{color:var(--mute);font-size:.75rem;font-weight:400}
+.fpig{margin:14px 0 6px;font-size:.6875rem;font-weight:800;letter-spacing:.06em;color:var(--mute)}.fpis{display:flex;background:#eef2f6;border-radius:10px;padding:3px;gap:3px;margin-bottom:8px}.fpis button{flex:1;border:0;background:none;border-radius:8px;padding:7px 4px;font:inherit;font-size:.8125rem;font-weight:700;color:var(--mute);cursor:pointer;transition:background .2s,color .2s}.fpis button[aria-selected=true]{background:#fff;color:var(--navy);box-shadow:0 1px 2px rgba(16,32,48,.12)}
+.sdlg .fpiq{display:flex;gap:6px;align-items:center;background:none;border:0;padding:0;margin:0;box-shadow:none}.fpiq[hidden]{display:none}.fpiq input{flex:1;min-width:0;height:40px;padding:0 10px;border:1px solid #cfd8e1;border-radius:10px;font:inherit;font-size:1rem;font-weight:700;text-transform:uppercase;color:var(--navy)}.fpiq span{color:var(--mute)}.sdlg .fpiq .d{height:40px;padding:0 16px;border:0;border-radius:10px;background:var(--navy)!important;color:#fff!important;font:inherit;font-weight:800;cursor:pointer}
+.fpio{margin-top:8px}.fpim{font-size:.8125rem;color:var(--mute);margin:6px 0}.fpil{margin:10px 0 4px;font-size:.6875rem;font-weight:800;letter-spacing:.05em;color:var(--mute)}.fpir2{display:block;width:100%;margin:0 0 6px;padding:8px 10px;border:1px solid #e3e8ee;border-radius:10px;background:#fff;text-align:left;font:inherit;color:var(--navy);cursor:pointer}.fpir2:active{background:#f3f6f9}.fpir2:disabled{opacity:.55;cursor:default}.fpit{display:flex;flex-direction:column;gap:1px}.fpirt{display:block;margin-top:3px;font-family:ui-monospace,Menlo,monospace;font-size:.75rem;color:#46607a;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.fpig5{font-style:normal;font-size:.625rem;font-weight:800;background:#e6f0fa;color:var(--navy);border-radius:6px;padding:1px 5px;margin-left:4px}
+.fpicap{margin-top:8px;font-size:.6875rem;color:var(--mute)}.fpik{display:block;width:100%;text-align:left}`; document.head.appendChild(css); }
 const CFG_ORDER = ["prof", "lim", "trip", "tbs", "ntf", "units", "view", "fmt", "tiles", "conn", "dsp", "bdg", "use", "clr"];
 window.cfgSorted = () => [...CFG_SECTIONS].sort((a, b) => (CFG_ORDER.indexOf(a.id) + 99) % 99 - (CFG_ORDER.indexOf(b.id) + 99) % 99);
 window.cfgSumAir = id => { try {
