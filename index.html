@@ -16005,7 +16005,7 @@ async function navData(R) { const M = await meaData(R), off = +R.off, burn = R.p
   let s = 0; const W = R.W && R.W.rows ? R.W.rows.filter(r => r.w) : [], wAt = a => W.length ? W.reduce((m, r) => Math.abs(r.along - a) < Math.abs(m.along - a) ? r : m, W[0]) : null;
   const rows = legs.map(l => { const s0 = s; s += l.d; const a = Math.min(R.dist, s * R.dist / (M.dist || 1)), a0 = Math.min(R.dist, s0 * R.dist / (M.dist || 1)), t = +R.at(a), t0 = +R.at(a0), h = (t - off) / 36e5, tc = brgOf(l.a.c, l.b.c), v = varAt(s), w = wAt((a + a0) / 2);
     const ph = a0 < (B.dc || 0) * k - 1 ? "c" : a > ((B.dc || 0) + (B.dcr || 0)) * k + 1 ? "d" : "r";
-    return { id: l.b.id, awy: l.awy, d: l.d, rem: Math.max(0, M.dist - s), along: a, t, h, crs: Math.round(((mag ? tc - v : tc) + 360) % 360) || 360, gs: t > t0 ? Math.round(l.d / ((t - t0) / 36e5)) : null, w, mea: l.mea, ph }; });
+    return { id: l.b.id, c: l.b.c, s, awy: l.awy, d: l.d, rem: Math.max(0, M.dist - s), along: a, t, h, crs: Math.round(((mag ? tc - v : tc) + 360) % 360) || 360, gs: t > t0 ? Math.round(l.d / ((t - t0) / 36e5)) : null, w, mea: l.mea, ph }; });
   const ev = []; // in-line rows: TOC/TOD, Center changes, ETP, hourly fuel checks
   if (B.tc) ev.push({ along: Math.min(R.dist, B.dc * k), t: off + B.tc * 36e5, k: "p", txt: `Top of climb · ${flLbl(R.fl)}` });
   if (B.td) ev.push({ along: Math.min(R.dist, (B.dc + B.dcr) * k), t: off + (B.tc + B.tcr) * 36e5, k: "p", txt: "Top of descent" });
@@ -16014,6 +16014,13 @@ async function navData(R) { const M = await meaData(R), off = +R.off, burn = R.p
   for (let hr = 1; hr < R.ete - .15; hr++) ev.push({ t: off + hr * 36e5, h: hr, k: "f" });
   ev.forEach(e => { if (e.t == null) e.t = +R.at(Math.max(0, Math.min(R.dist, e.along))); e.h = (e.t - off) / 36e5; });
   return { rows, ev: ev.sort((a, b) => a.t - b.t), mag, burn, M }; }
+// Nav pill on the Route Map (Steven 2026-12-29, G3) reads this: the geo block is a separate script, so share through window.
+window.navLive = { data: navData, get: nvGet, put: nvPut, z: nvZ, fuel0: nvFuel0,
+  async wx(R, t) { let now = null, eta = null; const A = R.dest && R.dest.A; if (!A) return { now, eta };
+    try { const m = await metGet(A), g = m && m.now && m.now.g; if (g) now = { c: catOf(g), t: wxLine(g) }; } catch (e) {}
+    try { const T = await tafOne({ id: R.dest.id, A }), w = T && tafAt(T, new Date(t)); if (w && w.out) eta = { out: true }; else if (w) eta = { c: w.c, t: wxLine(w.st) }; } catch (e) {}
+    return { now, eta }; },
+  full() { try { CHECKS.rnl(); const b = box(); if (b) b.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} } };
 function navHtml(R, N, open) { const S = nvGet(R), f0 = +S.f0 > 0 ? +S.f0 : nvFuel0(R), now = Date.now(), fu = h => f0 - N.burn * h, rows = N.rows;
   const lg = rows.map((r, i) => S.L[i + ":" + r.id] || null), li = lg.map((g, i) => g ? i : -1).filter(i => i >= 0).pop(), last = li != null && li >= 0 ? li : null;
   const dt = last != null ? (lg[last].t - rows[last].t) / 6e4 : 0, df = last != null ? lg[last].f - fu(rows[last].h) : 0, end = rows[rows.length - 1], eta = end.t + dt * 6e4, land = fu(end.h) + df;
@@ -28336,6 +28343,18 @@ html body .georb{width:auto;min-height:34px;height:34px;margin:0;padding:0 13px;
 .georh{display:flex;align-items:center;justify-content:space-between;font-size:0.875rem}.georp small{display:block;margin:9px 0 5px;font-size:0.75rem;font-weight:700;color:#5b6b7a}.georp i{display:block;margin-top:4px;font-size:0.75rem;font-style:normal;color:#8a4f0d}.geors{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 html body .georp button{width:auto;margin:0;min-height:40px;padding:0 8px;border:0;border-radius:12px;background:rgba(20,50,79,.08);color:inherit;font:800 0.8125rem/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer}html body .georh button{min-height:34px;padding:0 14px}html body .georp button[aria-pressed=true]{background:#0a7aff;color:#fff}
 @media (prefers-reduced-motion:reduce){.georp{transition:none}}
+.gonv{display:block}html body .gonv{position:absolute;left:0;bottom:calc(100% + 8px);width:max-content;max-width:min(340px,calc(100vw - 24px));min-height:0;height:auto;margin:0;padding:5px 12px;border:0;border-radius:14px;background:rgba(20,50,79,.93);color:#fff;font:600 0.75rem/1.4 system-ui,sans-serif;text-align:left;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums;box-shadow:0 3px 10px rgba(16,24,40,.25)}html body .gonv[hidden]{display:none}html body .gonv.old{background:rgba(110,120,132,.93)}.gonv b{font-weight:800}
+.mm.mcn .geolk .gonv,html.iph .geolk .gonv{bottom:auto;top:calc(100% + 8px)}
+.gonv .gc0,.gonp .gc0{color:#8be3a2}.gonv .gc1,.gonp .gc1{color:#9fd0ff}.gonv .gc2,.gonp .gc2{color:#ff9d9d}.gonv .gc3,.gonp .gc3{color:#f0a8ff}.gonp .gc0{color:#17692f}.gonp .gc1{color:#1a5fb4}.gonp .gc2{color:#b3261e}.gonp .gc3{color:#8e24aa}
+.gonp{position:absolute;z-index:1300;width:min(330px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box;padding:9px 11px 10px;border-radius:18px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.93);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 6px 22px rgba(20,50,79,.22);color:var(--navy,#14324f);font:0.8125rem/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums;opacity:0;transform:scale(.97);transition:opacity .18s,transform .18s}.gonp.on{opacity:1;transform:none}
+.gonh{display:flex;align-items:center;justify-content:space-between;font-size:0.875rem}.gont2{display:flex;gap:6px;margin:6px 0}
+html body .gonp button{width:auto;margin:0;min-height:34px;padding:0 11px;border:0;border-radius:99px;background:rgba(20,50,79,.08);color:inherit;font:700 0.75rem/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer}html body .gonp button[aria-pressed=true],html body .gonp button.pri{background:#14324f;color:#fff}html body .gonp .gox{min-height:32px;width:32px;padding:0}html body .gonp .gnd{min-height:30px;padding:0 9px;background:rgba(176,36,95,.12);color:#b0245f}
+.gont{width:100%;border-collapse:collapse}.gont thead th{background:none;font-size:0.625rem;letter-spacing:.05em;color:#5b6b7a;text-align:left;font-weight:700;padding:0 4px 2px;border:0}.gont td{padding:4px;border-top:1px solid #e3e9f0;vertical-align:middle;white-space:nowrap}.gont tr.cur td{background:#eaf3ff}.gont small{display:block;font-size:0.6875rem;color:#5b6b7a}.gont i{font-style:normal;color:#17692f}
+.gonm{margin-top:6px;padding:5px 8px;border-radius:8px;background:#fff4dc;color:#7a5200;font-size:0.75rem}.gonb,.gonl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}.gonl label{display:flex;align-items:center;gap:6px;font-size:0.75rem}.gonl input{width:82px;min-height:34px;box-sizing:border-box;border:1px solid #c9d6e6;border-radius:8px;padding:0 8px;font:inherit}
+.gonr{display:flex;justify-content:space-between;gap:10px;padding:5px 2px;border-top:1px solid #e3e9f0}.gonr b{text-align:right}
+.gond{margin-top:8px;border-top:1px solid #d3dce7;padding-top:4px}html body .gonp .gdx{display:flex;width:100%;justify-content:space-between;gap:8px;align-items:center;background:none;border-radius:8px;padding:6px 2px;font:600 0.8125rem/1.2 system-ui,sans-serif}.gdx>span+span{margin-left:12px;text-align:right}.gdx em{font-style:normal;font-size:0.6875rem;font-weight:800}.gdx em.ok{color:#17692f}.gdx em.late{color:#b3261e}.gondx{padding:2px 2px 4px}.gondx>div:not(.gonr):not(.gonm){padding:4px 2px;border-top:1px solid #e3e9f0}
+.gonn{margin-top:6px;font-size:0.6875rem;color:#5b6b7a}
+@media (prefers-reduced-motion:reduce){.gonp{transition:none}}
 .geochip{background:rgba(20,50,79,.9);color:#fff;font-size:0.75rem;border-radius:999px;padding:3px 9px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
 .geomsg{position:absolute;right:0;bottom:40px;width:min(290px,80vw);background:#14324f;color:#fff;font-size:0.8125rem;line-height:1.35;border-radius:12px;padding:9px 11px;opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s;pointer-events:none;z-index:5;box-shadow:0 4px 14px rgba(20,50,79,.12)}
 .geobtn.geod+.geomsg,.geod~.geomsg{right:10px;bottom:50px}.geomsg.on{opacity:1;transform:none}
@@ -28437,7 +28456,7 @@ html body .mm.fs{margin:0!important}.mm.mcdu.ffs>.dvrb .dvrh>b{flex:none}html.ip
   // ---- Leaflet maps (Route Map with radar, circling maps) ----
   window.geoHookL = function () { const L = window.L; if (!L || L._geoHook) return; L._geoHook = 1;
     L.Map.addInitHook(function () { const m = this; if (m.options.zoomControl === false && !m.options.geoLoc) return; G.maps.add(m); // geoLoc: maps with their own zoom keys (Route Map)
-      const Ctl = L.Control.extend({ options: { position: "bottomright" }, onAdd: () => { const d = L.DomUtil.create("div", "geoctl" + (m.options.geoLoc ? " geolk" : "")); d.append(mkBtn("geol", m)); const ch = L.DomUtil.create("div", "geochip", d); ch.hidden = true; if (m.options.geoLoc) { const rb = L.DomUtil.create("button", "georb", d); rb.type = "button"; rb.hidden = true; rb.setAttribute("aria-haspopup", "dialog"); rb.addEventListener("click", () => ringMenu(m, rb)); } L.DomEvent.disableClickPropagation(d); return d; } });
+      const Ctl = L.Control.extend({ options: { position: "bottomright" }, onAdd: () => { const d = L.DomUtil.create("div", "geoctl" + (m.options.geoLoc ? " geolk" : "")); d.append(mkBtn("geol", m)); const ch = L.DomUtil.create("div", "geochip", d); ch.hidden = true; if (m.options.geoLoc) { const rb = L.DomUtil.create("button", "georb", d); rb.type = "button"; rb.hidden = true; rb.setAttribute("aria-haspopup", "dialog"); rb.addEventListener("click", () => ringMenu(m, rb)); const nb = L.DomUtil.create("button", "gonv", d); nb.type = "button"; nb.hidden = true; nb.setAttribute("aria-haspopup", "dialog"); nb.addEventListener("click", () => navMenu(m, nb)); } L.DomEvent.disableClickPropagation(d); return d; } });
       const ctl = new Ctl(); if (m.options.geoLoc) m.getContainer().append(ctl.onAdd()); else m.addControl(ctl); m.on("dragstart", () => { if (G.follow.has(m)) { G.follow.delete(m); paint(); } }); m.on("zoomend", () => mapPaint(m)); if (m.options.geoLoc) { m.on("moveend resize", () => ringPaint(m)); m.on("click dragstart zoomstart", () => ringShut(m)); } m.whenReady(() => mapPaint(m)); }); };
   // ---- range ring (Steven 2026-12-28): tap the airplane or the Ring button; by time at your groundspeed or by distance. One ring, remembered. ----
   const RING = { t: [10, 30, 60], d: [50, 100, 200] };
@@ -28470,10 +28489,83 @@ html body .mm.fs{margin:0!important}.mm.mcdu.ffs>.dvrb .dvrh>b{flex:none}html.ip
       // bring the new ring into view when it is mostly off the map or too small to use
       if (rad < 45 || rad > room * 1.05 || a.x < 0 || a.y < 0 || a.x > s.x || a.y > s.y) m.setView(p, Math.max(3, Math.floor(m.getZoom() + Math.log2(room * .9 / rad))), { animate: true }); });
     requestAnimationFrame(() => x.classList.add("on")); }
+  // ---- Nav pill (Steven 2026-12-29, G3): next fix + destination as dist / ETE / ETA Z, destination weather; tap for Next / Fuel / Center, Direct-to, Log.
+  // Awareness only: GPS + the trip plan (window.navLive, the Nav Log's own data). Wind and fuel are the plan's, never measured. In this block R is radians: the route is `rt`.
+  const NV = { rt: null, N: null, wx: null, wxAt: 0, wxBusy: 0, tab: "next", dx: false, dir: null, log: null, C: null, fail: 0 };
+  const nvr = () => { try { return window.navLive && window.rtNow ? window.rtNow() : null; } catch (e) { return null; } };
+  const hm = min => { min = Math.max(0, Math.round(min)); return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`; };
+  const NMF = n => n >= 100 ? Math.round(n).toLocaleString() : n >= 10 ? String(Math.round(n)) : n.toFixed(1);
+  const E = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const CAT = ["VFR", "MVFR", "IFR", "LIFR"];
+  function nvCalc() {
+    const rt = nvr(), f = G.fix; if (!rt || !f || gone() || !rt.dep || !rt.dest || !rt.dep.c) return null;
+    if (NV.rt !== rt) { NV.rt = rt; NV.N = null; NV.wx = null; NV.wxAt = 0; NV.dir = null; NV.dx = false; NV.log = null; NV.fail = 0;
+      window.navLive.data(rt).then(N => { if (NV.rt === rt) { NV.N = N; paint(); } }).catch(() => { if (NV.rt === rt) NV.fail = 1; }); }
+    const N = NV.N; if (!N || !N.rows.length) return null;
+    const rows = N.rows, S0 = N.M.dist || rt.dist, pts = [rt.dep.c].concat(rows.map(r => r.c)), cum = [0].concat(rows.map(r => r.s != null ? r.s : S0 - r.rem));
+    const k = Math.cos(f.lat * R), loc = p => [(p[1] - f.lon) * k * 60, (p[0] - f.lat) * 60]; let best = null;
+    for (let i = 0; i < rows.length; i++) { const a = loc(pts[i]), b = loc(pts[i + 1]), dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / L2)) : 0, off = Math.hypot(a[0] + t * dx, a[1] + t * dy);
+      if (!best || off < best.off - 0.01) best = { i, t, off, xt: L2 ? (dy * a[0] - dx * a[1]) / Math.sqrt(L2) : 0, along: cum[i] + t * (cum[i + 1] - cum[i]) }; }
+    if (best.off > 150) return null; // not on this route: say nothing
+    let ni = rows.findIndex((r, i) => cum[i + 1] > best.along + 0.3); if (ni < 0) ni = rows.length - 1;
+    if (NV.dir) { const j = NV.dir.i; if (rows[j] && rows[j].id === NV.dir.id && dM([f.lat, f.lon], rows[j].c) / 1852 > 2) ni = j; else NV.dir = null; }
+    const now = Date.now(), p = [f.lat, f.lon], dN = dM(p, rows[ni].c) / 1852, gs = f.kt != null && f.kt >= AIR_KT ? f.kt : (rows[ni].gs || rt.gs || 400), live = f.kt != null && f.kt >= AIR_KT;
+    const dTo = i => dN + Math.max(0, cum[i + 1] - cum[ni + 1]), tm = d => d / gs * 60, mk = (i) => { const d = dTo(i), ete = tm(d); return { i, id: rows[i].id, c: rows[i].c, d, ete, eta: now + ete * 6e4, plan: +rows[i].t }; };
+    const last = rows.length - 1, list = []; for (let i = ni; i <= Math.min(last, ni + 5); i++) list.push(mk(i));
+    const dest = mk(last); dest.plan = +rt.eta; const early = (dest.plan - dest.eta) / 6e4, sc = S0 / (rt.dist || S0), ahead = ev => ev.along * sc - best.along;
+    const evs = N.ev.filter(e => e.along != null), cw = evs.filter(e => e.k === "c" && ahead(e) > 0.5).map(e => { const d = dN + Math.max(0, ahead(e) - (cum[ni + 1] - best.along)); return { d: Math.max(0, ahead(e)), ete: tm(Math.max(0, ahead(e))), eta: now + tm(Math.max(0, ahead(e))) * 6e4, txt: e.txt }; });
+    const td = evs.find(e => e.k === "p" && /descent/i.test(e.txt) && ahead(e) > 0.5), tod = td ? { d: ahead(td), ete: tm(ahead(td)) } : null;
+    const nv = window.navLive, St = nv.get(rt), f0 = +St.f0 > 0 ? +St.f0 : nv.fuel0(rt), fu = h => f0 - N.burn * h, fc = N.ev.filter(e => e.k === "f" && e.t > now).slice(0, 3).map(e => ({ t: e.t, f: fu(e.h) }));
+    return { rt, list, next: list[0], dest, early, ctr: cw[0] || null, ctrs: cw, tod, fc, land: fu(rows[last].h), planFuel: Math.round(fu(rows[ni].h) / 10) * 10, live, xt: best.xt, off: best.off, dir: !!NV.dir }; }
+  function nvWxLoad(C) { if (NV.wxBusy || Date.now() - NV.wxAt < 6e5) return; NV.wxBusy = 1; NV.wxAt = Date.now(); const rt = C.rt;
+    window.navLive.wx(rt, C.dest.eta).then(w => { if (NV.rt === rt) { NV.wx = w; } NV.wxBusy = 0; paint(); }).catch(() => { NV.wxBusy = 0; }); }
+  const wxChip = (c, t) => `<b class="gc${c}">${CAT[c] || t}</b>`;
+  function pillHtml(C) { const z = window.navLive.z, w = NV.wx && NV.wx.now, n = C.next, d = C.dest;
+    return `<b>${E(n.id)}</b> ${NMF(n.d)} NM · ${hm(n.ete)} · ${z(n.eta)}<br><b>${E(C.rt.dest.id)}</b> ${NMF(d.d)} NM · ${hm(d.ete)} · ${z(d.eta)}${w && w.c != null ? ` <span class="gc${w.c}">${CAT[w.c]}</span>` : ""} ▾`; }
+  function cardHtml(C) { const nv = window.navLive, z = nv.z, rt = C.rt, S = nv.get(rt), L = S.L || {}, d = C.dest, wx = NV.wx;
+    const tabs = [["next", "Next"], ["fuel", "Fuel"], ["ctr", "Center"]].map(([k, t]) => `<button type="button" data-gt="${k}" aria-pressed="${NV.tab === k}">${t}</button>`).join(""); let body = "";
+    if (NV.tab === "next") {
+      body = `<table class="gont"><thead><tr><th></th><th>DIST</th><th>ETE</th><th>ETA</th><th></th></tr></thead><tbody>${C.list.map((r, j) => `<tr class="${j === 0 ? "cur" : ""}"><td><b>${E(r.id)}</b>${L[r.i + ":" + r.id] ? ` <i title="Logged">✓</i>` : ""}</td><td>${NMF(r.d)} NM</td><td>${hm(r.ete)}</td><td><b>${z(r.eta)}</b><small>plan ${z(r.plan)}</small></td><td>${j === 0 ? "" : `<button type="button" class="gnd" data-gdir="${r.i}" aria-label="Go direct to ${E(r.id)}">Direct</button>`}</td></tr>`).join("")}</tbody></table>`;
+      if (C.dir) body += `<div class="gonm">Direct ${E(C.next.id)} · dashed line on the map</div>`;
+      if (C.ctr) body += `<div class="gonm">▲ Center change in ${NMF(C.ctr.d)} NM · ${hm(C.ctr.ete)}<br>${C.ctr.txt}</div>`;
+      if (C.tod) body += `<div class="gonm">▼ Top of descent in ${NMF(C.tod.d)} NM · ${hm(C.tod.ete)}</div>`;
+      const nx = C.next, key = nx.i + ":" + nx.id;
+      body += NV.log === nx.i ? `<div class="gonl"><label>Fuel at ${E(nx.id)}, lb<input type="text" inputmode="numeric" maxlength="6" data-gfv value="${C.planFuel}"></label><button type="button" class="pri" data-gsv="${nx.i}">Save</button><button type="button" data-glcx>Cancel</button></div>`
+        : `<div class="gonb"><button type="button" class="pri" data-glog="${nx.i}">${L[key] ? "Re-log" : "Log"} ${E(nx.id)}</button>${C.dir ? `<button type="button" data-gbk>Back to route</button>` : ""}<button type="button" data-gfull>Full nav log ›</button></div>`; }
+    else if (NV.tab === "fuel") {
+      body = C.fc.map(x => `<div class="gonr"><span>Fuel check ${z(x.t)}</span><b>plan ${Number(Math.round(x.f / 10) * 10).toLocaleString()} lb</b></div>`).join("") + `<div class="gonr"><span>Land at ${E(rt.dest.id)} with</span><b>plan ${Number(Math.round(C.land / 10) * 10).toLocaleString()} lb</b></div><div class="gonm">Plan fuel from your takeoff fuel and burn rate, not tank readings. Log a fix to compare.</div><div class="gonb"><button type="button" data-gfull>Full nav log ›</button></div>`; }
+    else body = (C.ctrs.length ? C.ctrs.slice(0, 4).map(c => `<div class="gonr"><span>${c.txt}</span><b>${NMF(c.d)} NM · ${hm(c.ete)} · ${z(c.eta)}</b></div>`).join("") : `<div class="gonm">No Center changes ahead.</div>`);
+    const early = Math.round(C.early), eTxt = Math.abs(early) < 1 ? "on plan" : `${Math.abs(early)} min ${early > 0 ? "early" : "late"}`;
+    const wxH = !wx ? `<div class="gonm">Weather loading…</div>` : (wx.now ? `<div>${wxChip(wx.now.c)} now · ${E(wx.now.t)}</div>` : "") + (wx.eta ? (wx.eta.out ? `<div class="gonm">At ${z(d.eta)}: beyond the TAF</div>` : `<div>At ${z(d.eta)} (TAF): ${wxChip(wx.eta.c)} · ${E(wx.eta.t)}</div>`) : "") || `<div class="gonm">No weather for ${E(rt.dest.id)}</div>`;
+    const dl = `<div class="gond"><button type="button" class="gdx" data-gdx data-open="${NV.dx ? 1 : 0}"><span><b>${E(rt.dest.id)}</b> · ${NMF(d.d)} NM · ${hm(d.ete)}</span><span><b>${z(d.eta)}</b> <em class="${early >= 0 ? "ok" : "late"}">${eTxt}</em> ${NV.dx ? "▴" : "▾"}</span></button>${NV.dx ? `<div class="gondx"><div class="gonr"><span>Plan ETA</span><b>${z(d.plan)}</b></div>${C.tod ? `<div class="gonr"><span>Top of descent</span><b>${NMF(C.tod.d)} NM · ${hm(C.tod.ete)}</b></div>` : ""}<div class="gonr"><span>Plan fuel at ${E(rt.dest.id)}</span><b>${Number(Math.round(C.land / 10) * 10).toLocaleString()} lb</b></div>${wxH}</div>` : ""}</div>`;
+    return `<div class="gonh"><b>Along your route</b><button type="button" class="gox" data-gcx aria-label="Close">✕</button></div><div class="gont2">${tabs}</div>${body}${dl}<div class="gonn">Awareness only · GPS + your plan, not a nav source${C.live ? "" : " · plan speed until you're moving"}</div>`; }
+  function navPaint(m) { const c = m.getContainer(), nb = c.querySelector(".gonv"); if (!nb) return; const C = G.st === "on" && G.fix && !gone() ? nvCalc() : null; NV.C = C;
+    let dl = m._geoNd; if (C && C.dir) { if (!dl) dl = m._geoNd = window.L.polyline([], { color: "#b0245f", weight: 3, dashArray: "8 7", interactive: false }).addTo(m); dl.setLatLngs([[G.fix.lat, G.fix.lon], C.next.c]); } else if (dl) { dl.remove(); m._geoNd = null; }
+    if (!C) { nb.hidden = true; navShut(m); return; } nvWxLoad(C);
+    const h = pillHtml(C); if (nb._h !== h) { nb._h = h; nb.innerHTML = h; } nb.hidden = false; nb.classList.toggle("old", stale()); nb.setAttribute("aria-label", `Next ${C.next.id} ${NMF(C.next.d)} nautical miles, ${hm(C.next.ete)}. Destination ${C.rt.dest.id} ${NMF(C.dest.d)} nautical miles, ETA ${window.navLive.z(C.dest.eta)}. Open details`);
+    const x = c.querySelector(".gonp"); if (x && !(x.contains(document.activeElement) && document.activeElement.matches("input"))) { const k = cardHtml(C); if (x._h !== k) { x._h = k; x.innerHTML = k; navPlace(m, x, nb); } } }
+  function navShut(m) { const x = m.getContainer().querySelector(".gonp"); if (x) x.remove(); }
+  function navPlace(m, x, btn) { const c = m.getContainer(), s = m.getSize(), w = x.offsetWidth, h = x.offsetHeight, Cb = c.getBoundingClientRect(), q = btn.getBoundingClientRect(), Rr = s.x - window.mapPill(c); let l = q.left - Cb.left, t = q.top - Cb.top > h + 16 ? q.top - Cb.top - h - 8 : q.bottom - Cb.top + 8;
+    x.style.left = Math.max(8, Math.min(Rr - w - 8, l)) + "px"; x.style.top = Math.max(8, Math.min(s.y - h - 8, t)) + "px"; }
+  function navMenu(m, btn) { const L = window.L, c = m.getContainer(); if (c.querySelector(".gonp")) return navShut(m); const C = NV.C || nvCalc(); if (!C) return; ringShut(m);
+    const x = L.DomUtil.create("div", "gonp", c); x.setAttribute("role", "dialog"); x.setAttribute("aria-label", "Along your route"); x._h = cardHtml(C); x.innerHTML = x._h; L.DomEvent.disableClickPropagation(x); L.DomEvent.disableScrollPropagation(x); navPlace(m, x, btn);
+    x.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); navShut(m); } });
+    x.addEventListener("click", e => { const t = e.target, B = a => t.closest("[" + a + "]"), again = () => { x._h = null; navPaint(m); }, rt = NV.rt; let q;
+      if (B("data-gcx")) return navShut(m);
+      if ((q = B("data-gt"))) { NV.tab = q.dataset.gt; NV.log = null; return again(); }
+      if (B("data-gdx")) { NV.dx = !NV.dx; return again(); }
+      if ((q = B("data-gdir"))) { const i = +q.dataset.gdir, r = NV.N && NV.N.rows[i]; if (r) { NV.dir = { i, id: r.id }; NV.log = null; } paint(); return again(); }
+      if (B("data-gbk")) { NV.dir = null; paint(); return again(); }
+      if ((q = B("data-glog"))) { NV.log = +q.dataset.glog; again(); const inp = x.querySelector("[data-gfv]"); if (inp && matchMedia("(hover:hover)").matches) { inp.focus(); inp.select(); } return; }
+      if (B("data-glcx")) { NV.log = null; return again(); }
+      if ((q = B("data-gsv"))) { const i = +q.dataset.gsv, r = NV.N && NV.N.rows[i], v = +String((x.querySelector("[data-gfv]") || {}).value || "").replace(/\D/g, ""); if (!r || !rt) return;
+        const St = window.navLive.get(rt); St.L = St.L || {}; St.L[i + ":" + r.id] = { t: Date.now(), f: v > 0 ? v : NV.C ? NV.C.planFuel : 0 }; window.navLive.put(rt, St); NV.log = null; return again(); }
+      if (B("data-gfull")) { navShut(m); window.navLive.full(); } });
+    requestAnimationFrame(() => x.classList.add("on")); }
   const TICKS = [[1, 2, 5], [5, 10, 20], [10, 20, 40], [20, 40, 60]];
   function mapPaint(m) { const L = window.L; if (!L || !m._loaded) return; const c = m.getContainer(); if (!c.isConnected) { G.maps.delete(m); return; }
     const ctl = c.querySelector(".geoctl"); if (ctl) { btnState(ctl.querySelector(".geobtn"), m); const ch = ctl.querySelector(".geochip"); ch.hidden = !(G.st === "on" && G.fix && !gone()); ch.textContent = chipTxt(); }
-    if (m.options.geoLoc) ringPaint(m);
+    if (m.options.geoLoc) { ringPaint(m); navPaint(m); }
     let lg = m._geoLg; if (!lg) { lg = m._geoLg = L.layerGroup().addTo(m); }
     lg.clearLayers(); if (G.st !== "on" || !G.fix || gone()) { if (m._geoMk) { m._geoMk.remove(); m._geoMk = null; } return; } const f = G.fix, p = [f.lat, f.lon];
     if (G.trail.length > 1) L.polyline(G.trail.concat([p]), { color: BLUE, weight: 2.5, opacity: .45, interactive: false }).addTo(lg);
