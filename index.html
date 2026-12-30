@@ -11336,13 +11336,13 @@ function tqStubH(st) { const ps = st && st.parentElement; if (!ps) return; if (g
 // Flipboard stub (Steven 2026-12-14): codes and digits as flap tiles; a tile flips only when its character changes after the first draw
 function tqFlap(st, pv) { const nw = {}, ua = navigator.userActivation, act = !!(ua && ua.hasBeenActive), go = st.offsetParent && !matchMedia("(prefers-reduced-motion: reduce)").matches && !document.documentElement.classList.contains("nofl"), AL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", DG = "0123456789", T = [];
   st.querySelectorAll("[data-fl]").forEach(e => { const k = e.dataset.fl, t = e.textContent, code = e.tagName === "SPAN", old0 = pv && pv[k], old = old0 && /[A-Z0-9]/.test(old0) ? old0 : null; nw[k] = t; e.setAttribute("aria-label", t); let h = "", i = 0;
-    const one = part => { let g = ""; for (const m of part.match(code ? /./g : /\d|\D+/g) || []) { if (code && m === " ") { g += `<span class="tqsp" aria-hidden="true"></span>`; i += 1; continue; } if (code || /\d/.test(m)) { const fl = go && (old == null ? act : old.length !== t.length || old[i] !== m); g += `<span class="tqt" aria-hidden="true"${fl ? ` data-e="${esc(m)}"` : ""}><span>${fl ? "&nbsp;" : esc(m)}</span></span>`; }
+    const one = part => { let g = ""; for (const m of part.match(code ? /./g : /\d|\D+/g) || []) { if (code && m === " ") { g += `<span class="tqsp" aria-hidden="true"></span>`; i += 1; continue; } if (code || /\d/.test(m)) { const fl = go && (old == null ? act : old.length !== t.length || old[i] !== m); g += `<span class="tqt" aria-hidden="true"${fl ? ` data-e="${esc(m)}"` : ""}><span${!fl && /[WM]/.test(m) ? ` class="wd"` : ""}>${fl ? "&nbsp;" : esc(m)}</span></span>`; }
       else g += m === " " ? "" : `<span class="tqu${/^\s*[A-Z]/.test(m) ? " w" : ""}" aria-hidden="true">${esc(m.trim())}</span>`; i += m.length; } return g; };
     if (code) h = one(t); else h = t.split(" / ").map((pt, n) => { if (n) i += 3; return `<span class="tqg">${one(pt)}</span>`; }).join(`<span class="tqsl" aria-hidden="true">/</span>`);
     e.innerHTML = h; e.querySelectorAll(".tqt[data-e]").forEach(x => T.push(x)); });
   st._fl = nw; tqStubH(st);
   T.forEach((x, n) => { const end = x.dataset.e, c = x.firstChild, P = /\d/.test(end) ? DG : AL; let left = 5 + n % 4, j = Math.floor(Math.random() * P.length);
-    const tick = () => { if (!x.isConnected) return; if (left-- <= 0) { c.textContent = end; x.classList.remove("f"); return; } c.textContent = P[j++ % P.length]; x.classList.remove("f"); void x.offsetWidth; x.classList.add("f"); setTimeout(tick, 77); }; // 10% slower (Steven 2026-12-14)
+    const tick = () => { if (!x.isConnected) return; if (left-- <= 0) { c.textContent = end; c.classList.toggle("wd", /[WM]/.test(end)); x.classList.remove("f"); return; } c.textContent = P[j++ % P.length]; c.classList.toggle("wd", /[WM]/.test(c.textContent)); x.classList.remove("f"); void x.offsetWidth; x.classList.add("f"); setTimeout(tick, 77); }; // 10% slower (Steven 2026-12-14)
     setTimeout(tick, n * 44); }); }
 function eteBreak(R) { const B = R.TB, P = planSet();
   return `<span>Taxi out <b>${durTxt(B.txo)}</b></span><span>Climb <b>${durTxt(B.tc)}</b> (${fmt(Math.round(B.dc))} NM)</span><span>Cruise <b>${durTxt(B.tcr)}</b> (${fmt(Math.round(B.dcr))} NM, GS ${fmt(Math.round(R.gs))})</span><span>Descent <b>${durTxt(B.td)}</b> (${fmt(Math.round(B.dd))} NM)</span><span>Taxi in <b>${durTxt(B.txi)}</b></span>`
@@ -28193,6 +28193,7 @@ html:root body #tpw .tqpass>#tp-opt .tqf-tn input.tptn{width:134px!important}
 <style>/* No Trip # in the trip entry (Steven 2026-12-14: add it later in My Trips or Dispatch); TR.tn kept */
 html:root body #tpw .tqpass>#tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn,html body #tpw #tp-opt .tqf-tn>.tql,html body #tpw #tp-opt .tplk input.tptn,html body #tpw #tp-opt .tnkb,html body #tpw #tp-opt .tptnl{display:none!important}
 @media (min-width:601px) and (max-width:900px){html:root body #tpw .tqpass>#tp-opt #tp-clr{order:1!important;margin-left:auto!important}html:root body #tpw .tqpass>#tp-opt .tpsw3{order:1!important;margin-left:6px!important}}</style>
+<style id="wdcss">/* Wide letters (W, M) shrink to fit their flap tile instead of being clipped (Steven 2026-12-30, iPad KPWK) */html body .tqt>span.wd,html body #swh .swid .swc .tqt>span.wd{font-size:.72em;letter-spacing:-.02em}</style>
 <style id="flcss">
 /* Flip letters (Steven 2026-12-14): trip header codes as flap tiles; flight category words roll when they appear */
 #swh .swid .swc{display:inline-flex;gap:2px;align-items:center}#swh .swid .swcc{display:inline-flex;gap:2px;align-items:center}#swh .swrt .swc{gap:6px}
