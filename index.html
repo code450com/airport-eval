@@ -93,6 +93,7 @@ html body #checks .ckins{position:relative}html body #checks .ckins>.swar{top:mi
 .ntgm .mm.mcdu.dgk .dgs .dgbm button{flex:1 0 auto;min-height:28px;padding:2px 9px;font-size:.75rem;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}.ntgm .mm.mcdu.dgk .dgs .dgbm button.on{background:var(--navy);color:#fff}
 }
 .pbcl { animation: pbbr 3s ease-in-out infinite; } @keyframes pbbr { 0%, 100% { opacity: .55; } 50% { opacity: 1; } } @media (prefers-reduced-motion: reduce) { .pbcl { animation: none; } }
+.ntgl { transition: opacity .2s; } .hi > .ntgl, .hi .ntgl { animation: pbbr 3s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .hi > .ntgl, .hi .ntgl { animation: none; opacity: .9; } }
 </style>
 <style>
 /* VOICE: a dispatcher's briefing sheet. IDEA: the airport page of a flight-planning package.
@@ -2209,8 +2210,11 @@ function twSign(x, y, ref, sz = 1, red) { const f = v => v.toFixed(1), w = (Stri
 // the standard sizes every airport picture shares (Steven 2026-12-26: the opened taxiway NOTAM map is the standard): sign scale, closure badge radius, taxiway width in feet
 const TWS = { sign: 1.2, badge: 7, wft: 72 };
 // closed taxiway (Steven 2026-12-26 pick C): see-through red tint over the pavement with hairline edges; sp = px points, w px, later = dashed edges, faded
+// Glow for closures (Steven picked N1, 2026-12-30): closed runways, taxiways and ramp get a soft red glow under the existing marks; the tapped one (.hi) breathes slowly (still with Reduce Motion). Outages (PAPI, REIL, lamps) stay small, no glow.
+const CL_GF = '<defs><filter id="clgf" filterUnits="userSpaceOnUse" x="-4000" y="-4000" width="9000" height="9000"><feGaussianBlur stdDeviation="3.2"/></filter></defs>';
+function clGlow(pts, w, col) { return CL_GF + `<polyline class="ntgl" points="${pts}" fill="none" stroke="${col}" stroke-width="${(w + 4).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" opacity=".4" filter="url(#clgf)"/>`; }
 function twClo(sp, w, col = "#d6322a", later, ew = 1.2) { const f = v => v.toFixed(1), op = later ? .55 : 1, off = d => sp.map((p, i) => { const a = sp[Math.max(0, i - 1)], b = sp[Math.min(sp.length - 1, i + 1)], h = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2; return f(p[0] + Math.cos(h) * d) + "," + f(p[1] + Math.sin(h) * d); }).join(" ");
-  return `<polyline points="${off(0)}" fill="none" stroke="${col}" stroke-opacity="${(op * .16).toFixed(2)}" stroke-width="${f(w)}" stroke-linejoin="round"/>` + [-1, 1].map(g => `<polyline points="${off(g * w / 2)}" fill="none" stroke="${col}" stroke-opacity="${(op * .65).toFixed(2)}" stroke-width="${f(ew)}"${later ? ` stroke-dasharray="${f(ew * 5)} ${f(ew * 5)}"` : ""} stroke-linejoin="round"/>`).join(""); }
+  return (col !== "#e8a200" && col !== "#d9822b" && !later ? clGlow(off(0), w, col) : "") + `<polyline points="${off(0)}" fill="none" stroke="${col}" stroke-opacity="${(op * .16).toFixed(2)}" stroke-width="${f(w)}" stroke-linejoin="round"/>` + [-1, 1].map(g => `<polyline points="${off(g * w / 2)}" fill="none" stroke="${col}" stroke-opacity="${(op * .65).toFixed(2)}" stroke-width="${f(ew)}"${later ? ` stroke-dasharray="${f(ew * 5)} ${f(ew * 5)}"` : ""} stroke-linejoin="round"/>`).join(""); }
 /* taxiway light NOTAM lamp: out = red slash; not standard = dashed amber ring, no slash; other = plain lamp (shared by the opened NOTAM map and At a glance) */
 function twLamp(p, r, ls, u = 1) { const f = v => v.toFixed(1); return ls === "ns" ? `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(r * 1.25)}" fill="#fff" fill-opacity=".55" stroke="#c46a00" stroke-width="${f(Math.max(1.6 * u, r * .3))}" stroke-dasharray="${f(r * .55)} ${f(r * .4)}"/><circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(r * .62)}" fill="#ffd54a" stroke="#c46a00" stroke-width="${f(u)}"/>` : ls === "oth" ? `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(r)}" fill="#ffd54a" stroke="#fff" stroke-width="${f(2 * u)}"/>` : `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(r)}" fill="#ffd54a" stroke="#fff" stroke-width="${f(2 * u)}"/><path d="M${f(p[0] - r * .9)} ${f(p[1] + r * .9)}L${f(p[0] + r * .9)} ${f(p[1] - r * .9)}" stroke="#c0271c" stroke-width="${f(Math.max(2.2 * u, r * .45))}" stroke-linecap="round"/>`; }
 // one small glass no-entry badge per closed taxiway
@@ -6860,11 +6864,12 @@ function rcDraw(S, a, b, ends, w, o) { if (!S || S.st === "o") return ""; o = o 
     return `<text x="${f(x)}" y="${f(y)}" font-size="${o.fs || 11}" font-weight="800" fill="${col}" text-anchor="${nx * (side || 1) >= 0 ? "start" : "end"}" stroke="#fff" stroke-width="${f(3 * K)}" paint-order="stroke">${esc(txt)}</text>`; };
   const outline = col => [-1, 1].map(k => `<line x1="${f(a[0] + nx * (w / 2 + 3) * k)}" y1="${f(a[1] + ny * (w / 2 + 3) * k)}" x2="${f(b[0] + nx * (w / 2 + 3) * k)}" y2="${f(b[1] + ny * (w / 2 + 3) * k)}" stroke="${col}" stroke-width="${f(2 * K)}" stroke-dasharray="${f(5 * K)} ${f(3 * K)}"/>`).join("");
   if (S.st === "c" && S.taxi) return rcTaxi(a, b, w, K) + lab(.5, "TAXI ONLY " + rcWin(S.full[0]), "#b0601a");
-  if (S.st === "c") return Xs(0, 1) + lab(.5, "CLOSED " + rcWin(S.full[0]), "#c62828");
+  const gl = (f0, f1) => clGlow(f(a[0] + dx * f0) + "," + f(a[1] + dy * f0) + " " + f(a[0] + dx * f1) + "," + f(a[1] + dy * f1), w, "#ff3b6b");
+  if (S.st === "c") return gl(0, 1) + Xs(0, 1) + lab(.5, "CLOSED " + rcWin(S.full[0]), "#c62828");
   if (S.st === "x") return outline("#d9822b") + lab(.5, "◷ " + rcLater(S, 1), "#b25e00");
   let s = "", E = ends.map(txRwN), L0 = 0; S.sh.forEach(c => { const i = E.indexOf(c.end); if (i < 0) return; const from = c.k === "part" && c.last ? 1 - i : i;
     if (c.k === "part" || c.k === "dt") { const rl = o.len || 0, fr = rl ? Math.min(.9, c.ft / rl) : .2, f0 = from === 0 ? 0 : 1 - fr, f1 = from === 0 ? fr : 1, q = from === 0 ? fr : 1 - fr;
-      if (c.k === "part") s += Xs(f0, f1); const x = a[0] + dx * q, y = a[1] + dy * q; s += `<line x1="${f(x + nx * (w / 2 + 3))}" y1="${f(y + ny * (w / 2 + 3))}" x2="${f(x - nx * (w / 2 + 3))}" y2="${f(y - ny * (w / 2 + 3))}" stroke="#1f7a4d" stroke-width="${f(Math.max(2.5, w * .3))}"/>`;
+      if (c.k === "part") s += gl(f0, f1) + Xs(f0, f1); const x = a[0] + dx * q, y = a[1] + dy * q; s += `<line x1="${f(x + nx * (w / 2 + 3))}" y1="${f(y + ny * (w / 2 + 3))}" x2="${f(x - nx * (w / 2 + 3))}" y2="${f(y - ny * (w / 2 + 3))}" stroke="#1f7a4d" stroke-width="${f(Math.max(2.5, w * .3))}"/>`;
       s += lab((f0 + f1) / 2, c.k === "part" ? `${fmt(c.ft)} FT CLOSED` : `THR displaced ${fmt(c.ft)} ft`, c.k === "part" ? "#c62828" : "#1f7a4d"); } });
   if (!s) s = outline("#d9822b");
   if (o.avail) s += lab(.5, `${fmt(o.avail)} ft available`, "#1f7a4d", -1);
