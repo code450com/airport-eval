@@ -11362,7 +11362,7 @@ function tpdcDraw(zt) { const box = inp("dc"), di = inp("dt"); if (!box || !di) 
     if (c.hasAttribute("data-dcm")) { const mi = c.querySelector(".tpdcm"); if (mi && e.target !== mi && matchMedia("(pointer:fine)").matches) { try { mi.showPicker(); } catch (x) { mi.focus(); } } return; }
     if (c.classList.contains("on")) return; box.querySelectorAll(".tpdcc.on").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); }); c.classList.add("on"); c.setAttribute("aria-pressed", "true"); di.value = c.dataset.dc; di.dispatchEvent(new Event("change")); }); }
   if (box._sc !== sel) { box._sc = sel; const on = box.querySelector(".tpdcc.on"); if (on && box.scrollWidth > box.clientWidth) { const l = on.offsetLeft - box.offsetLeft, r = l + on.offsetWidth; if (r > box.scrollLeft + box.clientWidth - 28 || l < box.scrollLeft) box.scrollLeft = Math.max(0, r - box.clientWidth + 60); } } }
-async function etdDraw() { const arr = isArr(), tz = arr ? await arrTz() : await depTz(), mode = tz ? EZ : "z", src = arr ? TR.eta : TR.etd, d = parseEtd(src), el = inp("etd"), x = inp("etdx"); if (!el || !x) return;
+async function etdDraw() { const arr = isArr(), tz = arr ? await arrTz() : await depTz(), mode = tz ? EZ : "z", src = arr ? TR.eta : TR.etd, d = parseEtd(src), el = inp("etd"), x = inp("etdx"); if (!el || !x) return; try { tqPhone(); } catch (e) {}
   const code = arr ? TR.dest : TR.dep;
   document.querySelectorAll(".tptm button").forEach(b => { b.classList.toggle("on", (b.dataset.tm === "a") === arr); if (b.dataset.tm === "a") { b.disabled = !TR.dest; b.title = TR.dest ? "Type when you need to be at " + TR.dest : "Add a destination first"; } });
   document.querySelectorAll(".tpez button").forEach(b => { b.classList.toggle("on", b.dataset.ez === mode); if (b.dataset.ez === "l") { b.textContent = `${code || "Dep"} local`; b.disabled = !tz; b.title = tz ? "" : "Local time isn't known for this airport"; } });
@@ -11405,12 +11405,19 @@ function tzMarks(st, out, oz, inn, iz) { const e = st && st.querySelector('dd[da
 // card min height = the board's own content height (scrollHeight of a top:0/bottom:0 board never shrinks, so the card kept growing: big empty space)
 // Always-on map in the blank board (Steven 2026-12-31): radar by default, open it for the Layers list (weather, flow, TFRs...) and full screen.
 // One Leaflet map is kept and moved back in after each redraw of the board, so it never reloads.
-function tqLive(st) { if (!st || !st.isConnected) return; let m = window._tqLm;
+function tqLm() { let m = window._tqLm;
   if (!m) { m = window._tqLm = document.createElement("div"); m.className = "tqlm"; m.innerHTML = `<p class="meta" style="padding:12px">Loading the map…</p>`;
-    mapUI(m, { mode: "area", center: [39, -96], zoom: 4, on: ["radar", "tfr"], autoplay: true, noMc: true }).then(() => { try { const mp = m.querySelector(".mm"); if (mp) mp.classList.add("tqlmm"); } catch (e) {} }).catch(() => { m.innerHTML = ""; }); }
+    mapUI(m, { mode: "area", center: [39, -96], zoom: 4, on: ["radar", "tfr"], autoplay: true, noMc: true }).catch(() => { m.innerHTML = ""; }); }
   if (!m.querySelector(".tqlmo")) { const o = document.createElement("button"); o.type = "button"; o.className = "tqlmo"; o.setAttribute("aria-label", "Open the map: weather, flow and more"); o.innerHTML = `<span>OPEN MAP ⤢</span>`; o.addEventListener("click", () => { const f = m.querySelector("[data-fs]"); if (f) f.click(); }); m.appendChild(o); }
+  return m; }
+function tqLive(st) { if (!st || !st.isConnected) return; const m = tqLm();
   st.appendChild(m); const L0 = [...st.children].find(c => c.classList.contains("tqhint")); if (L0) m.style.top = Math.ceil(L0.getBoundingClientRect().bottom - st.getBoundingClientRect().top + 12) + "px";
-  setTimeout(() => { try { const mm = m.querySelector(".mmap"); window.dispatchEvent(new Event("resize")); } catch (e) {} }, 60); }
+  setTimeout(() => { try { window.dispatchEvent(new Event("resize")); } catch (e) {} }, 60); }
+// iPhone: no board, so the same map sits under the airport note while no departure is entered
+function tqPhone() { let c = document.getElementById("tp-lmp"); const on = !matchMedia("(min-width:601px)").matches && !TR.dep;
+  if (!on) { if (c) c.hidden = true; return; }
+  if (!c) { const n = document.getElementById("aptnote"); if (!n) return; c = document.createElement("div"); c.id = "tp-lmp"; c.className = "tqlmp"; n.insertAdjacentElement("afterend", c); }
+  c.hidden = false; const m = tqLm(); m.style.top = ""; if (m.parentElement !== c) { c.appendChild(m); setTimeout(() => { try { window.dispatchEvent(new Event("resize")); } catch (e) {} }, 60); } }
 function tqStubH(st) { const ps = st && st.parentElement; if (!ps) return; if (getComputedStyle(st).position !== "absolute" || st.hidden) { ps.style.minHeight = ""; return; } const L = [...st.children].reverse().find(c => !c.classList.contains("tqmap") && !c.classList.contains("tqlm")); if (!L) { ps.style.minHeight = ""; return; }
   const lm = st.querySelector(".tqlm"), h = L.getBoundingClientRect().bottom - st.getBoundingClientRect().top + (parseFloat(getComputedStyle(st).paddingBottom) || 0) + (lm && L.classList.contains("tqhint") ? 12 + 190 : 0); ps.style.minHeight = Math.ceil(h) + "px"; }
 // Flipboard stub (Steven 2026-12-14): codes and digits as flap tiles; a tile flips only when its character changes after the first draw
@@ -26792,14 +26799,15 @@ html body #tpw .tqstub dd .tqt,html body #tpw .tqstub dd .tqu,html body #tpw .tq
 html body #tpw .tqstub dd{min-width:max-content}
 </style>
 <style id="tqlmcss">/* always-on board map (Steven 2026-12-31): small, tap anywhere to open it full screen with Layers (weather, flow, TFRs...) */
-html body #tpw .tqstub .tqlm{position:absolute;left:16px;right:16px;bottom:16px;min-height:190px}
-html body #tpw .tqstub .tqlm .mm{height:100%;display:flex;flex-direction:column;border-radius:10px}
-html body #tpw .tqstub .tqlm .mm:not(.fs):not(.ffs):not(:fullscreen) .mmb{flex:1;min-height:0;display:flex}
-html body #tpw .tqstub .tqlm .mm:not(.fs):not(.ffs):not(:fullscreen) .mmap{height:auto!important;flex:1;min-height:0}
-html body #tpw .tqstub .tqlm .mm:not(.fs):not(.ffs):not(:fullscreen) :is(.mmfl,.mmbot,.mmmsg,.swgrab,.leaflet-control-container){display:none!important}
-html body #tpw .tqstub .tqlm .tqlmo{position:absolute;inset:0;z-index:1200;border:0;background:transparent;cursor:pointer;border-radius:10px;-webkit-tap-highlight-color:transparent}
-html body #tpw .tqstub .tqlm .tqlmo span{position:absolute;right:8px;bottom:8px;background:#14324f;color:#fff;font-size:.6875rem;font-weight:800;letter-spacing:.06em;border-radius:12px;padding:5px 11px;box-shadow:0 1px 4px rgba(20,50,79,.3)}
-html body #tpw .tqstub .tqlm:has(.mm.fs) .tqlmo,html body #tpw .tqstub .tqlm:has(.mm:fullscreen) .tqlmo{display:none}
+html body :is(#tpw .tqstub,.tqlmp) .tqlm{position:absolute;left:16px;right:16px;bottom:16px;min-height:190px}
+html body :is(#tpw .tqstub,.tqlmp) .tqlm .mm{height:100%;display:flex;flex-direction:column;border-radius:10px}
+html body :is(#tpw .tqstub,.tqlmp) .tqlm .mm:not(.fs):not(.ffs):not(:fullscreen) .mmb{flex:1;min-height:0;display:flex}
+html body :is(#tpw .tqstub,.tqlmp) .tqlm .mm:not(.fs):not(.ffs):not(:fullscreen) .mmap{height:auto!important;flex:1;min-height:0}
+html body :is(#tpw .tqstub,.tqlmp) .tqlm .mm:not(.fs):not(.ffs):not(:fullscreen) :is(.mmfl,.mmbot,.mmmsg,.swgrab,.leaflet-control-container){display:none!important}
+html body :is(#tpw .tqstub,.tqlmp) .tqlm .tqlmo{position:absolute;inset:0;z-index:1200;border:0;background:transparent;cursor:pointer;border-radius:10px;-webkit-tap-highlight-color:transparent}
+html body :is(#tpw .tqstub,.tqlmp) .tqlm .tqlmo span{position:absolute;right:8px;bottom:8px;background:#14324f;color:#fff;font-size:.6875rem;font-weight:800;letter-spacing:.06em;border-radius:12px;padding:5px 11px;box-shadow:0 1px 4px rgba(20,50,79,.3)}
+html body :is(#tpw .tqstub,.tqlmp) .tqlm:has(.mm.fs) .tqlmo,html body :is(#tpw .tqstub,.tqlmp) .tqlm:has(.mm:fullscreen) .tqlmo{display:none}
+html body .tqlmp{margin:12px 0}html body #tp-lmp.tqlmp .tqlm{position:relative;left:auto;right:auto;bottom:auto;top:auto;height:230px;min-height:0}html body .tqlmp[hidden]{display:none}
 </style>
 <style id="tqmapcss">/* M2 mini route map in the empty board space (Steven 2026-12-15) */
 html body #tpw .tqstub .tqmap{position:absolute;left:16px;right:16px;bottom:16px;border-radius:10px;background:#eef2f6;overflow:hidden;cursor:pointer;z-index:0;opacity:0;transition:opacity .3s ease;-webkit-tap-highlight-color:transparent}
