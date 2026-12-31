@@ -6,7 +6,7 @@
 2. OpenStreetMap taxiways and ramps for each airport (the same Overpass query the app makes).
 3. audit/notam_audit.js runs the app's own reader and placer on every NOTAM and tests each placement with independent rules
    (FAA diagram label agreement, BTN ends at the named places, stretch length, unconfirmed spots, not placed).
-4. For the top 100 airports (TOP below; Steven agreed to spend credits there) every placement not reviewed yet is drawn on the FAA airport
+4. For the top 100 airports (TOP below) and every U.S. airport with airline service (Steven agreed to spend credits there) every placement not reviewed yet is drawn on the FAA airport
    diagram as a picture in audit/review/, for the scheduled review session to look at and fix. Its verdicts go in audit/reviewed.json.
 5. audit/notam-audit.json (counts, flagged list, pictures to review) and one GitHub issue labelled notam-audit with the flagged list.
 
@@ -26,6 +26,19 @@ HNL DAL PDX STL RDU HOU SMF MSY SJC SNA MCI OAK SAT RSW CLE IND PIT CVG CMH PBI 
 TEB VNY HPN APA PDK SDL BCT OPF FXE TMB ADS DAL SUA MMU FRG CRQ PWK SGR LUK ISM SFB EGE ASE SUN JAC BED CMA SBA TTN BTV
 OKC TUL BOI ELP CHS SAV MEM RIC BUF ORF GSO SDF""".split()
 TOP = list(dict.fromkeys(TOP))[:100]
+MAXPIC = 150  # new pictures per day (top 100 first, then airline airports); the rest wait for the next day. Bounds the review's credit use.
+
+def airline(apts):
+    """U.S. airports with airline service (OurAirports scheduled_service), by FAA id. Steven 2026-12-30: review these too."""
+    import csv, io
+    try: t = get("https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv", timeout=60).decode("utf-8", "replace")
+    except Exception as ex: print("airline list:", ex); return []
+    out = []
+    for r in csv.DictReader(io.StringIO(t)):
+        if r["iso_country"] == "US" and r["scheduled_service"] == "yes" and r["type"] in ("large_airport", "medium_airport", "small_airport"):
+            lc = r["local_code"] or r["gps_code"]
+            if lc in apts: out.append(lc)
+    return out
 
 def get(url, data=None, headers=None, timeout=90, method=None):
     r = urllib.request.Request(url, data=data, headers={**UA, **(headers or {})}, method=method)
@@ -117,13 +130,14 @@ def issue(flag_lines):
 def main():
     data = load_js("data.js"); apts = data["apts"]; tpp = data["tpp"]
     os.makedirs(os.path.join(WORK, "osm"), exist_ok=True)
+    REV = list(dict.fromkeys(TOP + airline(apts))); RSET = set(REV)
     N = json.load(open(os.path.join(WORK, "notams.json"))) if os.environ.get("AUDIT_LOCAL") else notams_d1(apts)
     if N is None: print("audit: no D1 secrets, using the helper for the top airports"); N = notams_helper(TOP, apts)
     N = {l: v for l, v in N.items() if os.path.exists(os.path.join(ROOT, "geo", l + ".json"))}  # FAA diagram airports only
     json.dump(N, open(os.path.join(WORK, "notams.json"), "w"))
     print(f"audit: {sum(len(v) for v in N.values())} NOTAMs at {len(N)} airports")
     t0 = time.time()
-    for lid in sorted(N, key=lambda l: (l not in TOP, l)):  # top airports first; stop fetching after 35 min
+    for lid in sorted(N, key=lambda l: (l not in TOP, l not in RSET, l)):  # top airports first; stop fetching after 35 min
         if time.time() - t0 > 2100: break
         p = os.path.join(WORK, "osm", lid + ".json")
         if os.path.exists(p) and os.path.getsize(p) > 2: continue
@@ -134,9 +148,10 @@ def main():
     except Exception: done = {}
     rdir = os.path.join(HERE, "review"); os.makedirs(rdir, exist_ok=True)
     review, keep, pdfs = [], set(), {}
-    for o in R:
-        o["key"] = key(o)
-        if o["lid"] not in TOP or not (o["segs"] or o.get("ring")) or o["key"] in done: continue
+    for o in R: o["key"] = key(o)
+    for o in sorted(R, key=lambda o: (o["lid"] not in TOP, o["lid"])):
+        if len(review) >= MAXPIC: break
+        if o["lid"] not in RSET or not (o["segs"] or o.get("ring")) or o["key"] in done: continue
         g = json.load(open(os.path.join(ROOT, "geo", o["lid"] + ".json"))); fit = (g.get("d") or {}).get("t")
         if not fit or g.get("tpp") != tpp: continue
         pdf = apts[o["lid"]].get("ad"); pp = os.path.join(WORK, pdf)
@@ -154,7 +169,7 @@ def main():
     for o in R:
         for f in o["flags"]: cnt[f] = cnt.get(f, 0) + 1
     flagged = [{k: o[k] for k in ("key", "lid", "raw", "id", "kind", "how", "flags")} for o in R if o["flags"] and o["key"] not in done]
-    rep = {"at": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()), "tpp": tpp, "airports": len(N), "placements": len(R), "flags": cnt, "flagged": flagged, "review": review}
+    rep = {"at": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()), "tpp": tpp, "airports": len(N), "placements": len(R), "flags": cnt, "flagged": flagged, "review": review, "backlog": max(0, sum(1 for o in R if o["lid"] in RSET and (o["segs"] or o.get("ring")) and o["key"] not in done) - len(review))}
     json.dump(rep, open(os.path.join(HERE, "notam-audit.json"), "w"), indent=1)
     lines = [f"- **{o['lid']}** {o['id']} · {', '.join(o['flags'])} · `{o['raw'][:140]}`" for o in flagged]
     issue(lines)
