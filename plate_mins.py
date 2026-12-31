@@ -178,6 +178,12 @@ def parse(path, known=None):
     out = []
     below = [c for c in ch if c["top"] > cat["top"] + 3]
     tab = [c for c in below if c["x0"] >= cat["lab_right"]]
+    # a wide Category A value (e.g. "2362 (2400-1¾)") starts left of lab_right: take back digits that touch a table character (self-check 2026-12-31: ASE, SUN, TEX lost the leading 2)
+    for _ in range(2):
+        tb = [c for c in below if cat["lab_right"] - 14 <= c["x0"] < cat["lab_right"] and c["text"].isdigit() and c not in tab
+              and any(abs(d["top"] - c["top"]) < 1 and -0.3 <= d["x0"] - c["x1"] < 1.2 and abs(d["size"] - c["size"]) < 0.05 for d in tab)]
+        if not tb: break
+        tab += tb
     ps = [round(c["size"], 2) for c in tab if c["text"] == "(" and any(d["text"].isdigit() and abs(d["top"] - c["top"]) < 3 and -0.5 < d["x0"] - c["x1"] < 5 for d in tab)]
     if not ps:
         return None
@@ -218,8 +224,8 @@ def parse(path, known=None):
         if label:
             q["l"] = label
             lab.append(q)
-        elif lab:
-            break  # table ended
+        elif lab and re.search(r"[A-Z]{3}", lt):
+            break  # table ended (a block with no word, e.g. a stray "0" from the FAF-to-MAP time table, is skipped: HPN lost its CIRCLING row, 2026-12-31)
     if not lab:
         return None
     # all HAT matches and all DA/MDA matches below the header
@@ -302,7 +308,9 @@ def parse(path, known=None):
     elevs = set(known or ())
     for m in re.finditer(r"TDZE\s*(-?\d{1,5})\b", full):
         elevs.add(int(m.group(1)))
-    RV = {"16": "¼", "18": "½⅜", "20": "⅜½", "24": "½", "30": "⅝", "32": "⅝", "35": "⅝¾", "40": "¾", "45": "⅞", "50": "1", "55": "1 1⅛", "60": "1¼"}
+    # RVR (hundreds of ft) -> the visibilities the plate may print in the parentheses. Exact tokens only: "1" in "1¼" passed before (MIA S-LOC 8R, 2026-12-31)
+    RV = {"16": ["¼"], "18": ["½", "⅜"], "20": ["⅜", "½"], "24": ["½"], "30": ["⅝"], "32": ["⅝"], "35": ["⅝", "¾"], "40": ["¾"], "45": ["⅞"], "50": ["1"], "55": ["1", "1⅛"], "60": ["1¼"]}
+    VIS = {"¼", "⅜", "½", "⅝", "¾", "⅞", "1", "1⅛", "1¼", "1⅜", "1½", "1⅝", "1¾", "1⅞", "2", "2¼", "2½", "2¾", "3", "3½", "4", "5", "6", "7"}
     mil = "E" in names
     labs = [x["l"] for x in out]
     edges = [(colx[i] + colx[i + 1]) / 2 for i in range(len(colx) - 1)]
@@ -319,8 +327,16 @@ def parse(path, known=None):
             if ok:
                 ok = v["ceil"] % 100 == 0 and abs(v["ceil"] - v["hat"]) < 100
             if ok and v["dv"]:
-                ok = (v["hv"] in (RV.get(v["dv"][3:]) or "").split(" ") or (len(v["hv"]) == 1 and v["hv"] in (RV.get(v["dv"][3:]) or ""))) if v["dv"].startswith("RVR") else v["dv"] == v["hv"]
+                ok = v["hv"] in RV.get(v["dv"][3:], []) if v["dv"].startswith("RVR") else v["dv"] == v["hv"]
+            if ok:  # plausibility: a known visibility, HAT/HAA 200 ft or more (CAT I and better plates are separate), DA/MDA above the field
+                ok = v["hv"] in VIS and v["hat"] >= 200 and v["hat"] < 6000
             v["ok"] = bool(ok and inside and not dupl and not mil)
+        # categories go A to E: a faster category never has a lower DA/MDA or a lower visibility than a slower one in the same row
+        vrank = lambda t: (int(re.match(r"\d*", t).group(0) or 0) + {"": 0, "¼": .25, "⅜": .375, "½": .5, "⅝": .625, "¾": .75, "⅞": .875, "⅛": .125}.get(re.sub(r"^\d+", "", t), 0)) if t else None
+        real = [v for v in x["v"] if v["n"] is not None]
+        for p_, q_ in zip(real, real[1:]):
+            if q_["n"] < p_["n"] or (vrank(q_["hv"] or "") or 0) < (vrank(p_["hv"] or "") or 0):
+                p_["ok"] = q_["ok"] = False
         if not mil and not dupl:
             for v in x["v"]:
                 if v["h"] == "NA" and any(w["ok"] for w in x["v"] if w is not v):

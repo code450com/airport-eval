@@ -1,0 +1,67 @@
+name: Daily accuracy self-checks
+
+# Checks the app's answers, not just that it loads (Steven, 2026-12-31): approach minimums against plates read by eye,
+# route data cross-checks, and the app's own math (weight bearing, NOTAM filters, time zones and tower hours,
+# flow programs and EDCT, SID picks, density altitude, cold temperature correction, wind and Mach) against
+# independent answers. A FAIL opens or updates one GitHub issue labeled "accuracy-check"; a clean run closes it.
+# Read-only: it never commits or changes any file in the repo.
+on:
+  schedule:
+    - cron: "30 12 * * *"   # every day, 12:30 UTC (5:30 AM Mountain), after the 2:17 AM FAA data update
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["index.html", "plate_mins.py", "selfcheck/**"]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: accuracy-checks
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install PDF reader and headless browser
+        run: |
+          pip install pymupdf
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+
+      - name: App math checks (headless browser, outside services blocked)
+        continue-on-error: true
+        run: node selfcheck/app_checks.js
+
+      - name: Minimums answer key, route data, report
+        id: run
+        continue-on-error: true
+        run: python3 selfcheck/report.py
+
+      - name: Open, update or close the issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create accuracy-check --color b60205 --description "Daily accuracy self-check found a wrong answer" 2>/dev/null || true
+          n=$(gh issue list --label accuracy-check --state open --json number --jq '.[0].number')
+          if [ "${{ steps.run.outcome }}" = "failure" ]; then
+            { cat selfcheck-out/report.md 2>/dev/null || echo "The check stopped before writing its report."; echo; echo "Run: $RUN_URL"; } > body.md
+            if [ -n "$n" ]; then gh issue edit "$n" --body-file body.md; else gh issue create --title "Accuracy self-check: wrong answers found" --label accuracy-check --body-file body.md; fi
+          elif [ -n "$n" ]; then
+            gh issue close "$n" --comment "All accuracy checks pass again. $RUN_URL"
+          fi

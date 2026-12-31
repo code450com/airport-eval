@@ -521,7 +521,7 @@ def add_lighting(z, apts):
         if "lt" in a: a["lt"] = [[k, v[0], v[1]] for k, v in a["lt"].items()]
 
 # ---- approach minimums read from the plates (see plate_mins.py); cached by plate + amendment so only changed plates are re-read ----
-MINS_PV = "7"  # 7: plate circling notes (cn) read from the full plate text (Steven 2026-12-13). 6: circling rows also carry x:1 when the plate has the expanded-circling boxed C (Steven 2026-12-13)
+MINS_PV = "8"  # 8: self-check fixes (Cat A leading digit, exact RVR match, category order, plausibility) 2026-12-31. 7: plate circling notes (cn) read from the full plate text (Steven 2026-12-13). 6: circling rows also carry x:1 when the plate has the expanded-circling boxed C (Steven 2026-12-13)
 #  # 5: also keeps the plate's missed approach descent note ("md"), so every plate is read again once
 MD_NOTES = {}  # LID -> plate -> note text, written into procs.js by add_procs
 _MD_RE = re.compile(r"[^.]{0,160}\b(?:MISSED APPROACH|MISSED APCH)\b[^.]{0,160}\bDESCEN[DT](?!\s*ANGLE)[^.]{0,120}\.?|[^.]{0,160}\bDESCEN[DT](?!\s*ANGLE)[^.]{0,160}\b(?:MISSED APPROACH|MISSED APCH)\b[^.]{0,120}\.?", re.I)
