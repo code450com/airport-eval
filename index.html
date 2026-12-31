@@ -95,6 +95,8 @@ html body #checks .ckins{position:relative}html body #checks .ckins>.swar{top:mi
 .pbcl { animation: pbbr 3s ease-in-out infinite; } @keyframes pbbr { 0%, 100% { opacity: .55; } 50% { opacity: 1; } } @media (prefers-reduced-motion: reduce) { .pbcl { animation: none; } }
 .ntgl { transition: opacity .2s; } .hi > .ntgl, .hi .ntgl { animation: pbbr 3s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .hi > .ntgl, .hi .ntgl { animation: none; opacity: .9; } }
 g.twl.twlh > :not(.ntdi) { display: none; }
+.rdr-bold{filter:saturate(2.6) contrast(1.25) brightness(.92)}
+.rdr-lg{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;z-index:650;display:flex;align-items:center;gap:2px;background:rgba(12,24,40,.82);color:#fff;font:600 10px/1 system-ui,sans-serif;padding:5px 8px;border-radius:8px;pointer-events:none}.rdr-lg b{margin-right:4px}.rdr-lg i{width:12px;height:8px;display:inline-block}.rdr-lg u{text-decoration:none;margin:0 4px 0 1px;opacity:.85}
 </style>
 <style>
 /* VOICE: a dispatcher's briefing sheet. IDEA: the airport page of a flight-planning package.
@@ -1862,7 +1864,7 @@ const yMax = (n, p, s) => { if (!ACRY) return undefined; const w = inv(YW, ACRY[
 
 const fmt = n => Math.round(n).toLocaleString("en-US");
 // ---- personal settings from the Customize panel, saved in this browser only (localStorage "prefs") ----
-const PREF_KEY = "prefs", PREF_DEF = { aud: "off", ac: "", home: "", tz: "local", len: "ft", alt: "inhg", xw: null, tw: 10, rwmin: null, cat: "C", view: "std", ts: "n", layout: "grid", fmm: "dec", fmt: "dec", fmn: "dec", psym: "paper" };
+const PREF_KEY = "prefs", PREF_DEF = { aud: "off", ac: "", home: "", tz: "local", len: "ft", alt: "inhg", xw: null, tw: 10, rwmin: null, cat: "C", view: "std", ts: "n", layout: "grid", rdr: "bold", fmm: "dec", fmt: "dec", fmn: "dec", psym: "paper" };
 let PREF = (() => { try { const v = JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); const o = { ...PREF_DEF, ...(v && typeof v === "object" ? v : {}) }; if (!o.tw10) { if (o.tw == null) o.tw = 10; o.tw10 = 1; } { const BM = { dark: "boardn", topo: "terr" }; if (BM[o.base]) o.base = BM[o.base]; if (o.hzBase === "street") o.hzBase = "light"; } /* base map names standardized (2026-12-27) */ return o; } catch (e) { return { ...PREF_DEF }; } })();
 window.geoPref = () => PREF; // the location script (end of page) reads Position symbol
 function prefSave() { try { localStorage.setItem(PREF_KEY, JSON.stringify(PREF)); } catch (e) {} if (window.profSync) window.profSync(); }
@@ -9966,6 +9968,7 @@ CFG_SECTIONS.unshift({
   id: "view", title: "View",
   html: () => cfgRow("Layout", cfgSeg("layout", [["grid", "Grid"], ["brief", "Briefing"]]), "Briefing: conditions and weather on the left, runway, approach and operations on the right")
     + cfgRow("Look", cfgSeg("view", [["std", "Standard"], ["compact", "Compact"], ["dark", "Dark"]]), "Compact shows smaller tiles with just the headline")
+    + cfgRow("Radar look", cfgSeg("rdr", [["bold", "Bold"], ["std", "Standard"]]), "Bold: vivid colors and a dBZ strip. Best on the Board night map")
     + cfgRow("Text size", cfgSeg("ts", [["n", '<span class="tsa tsa1" aria-label="Normal">A</span>'], ["l", '<span class="tsa tsa2" aria-label="Large">A</span>'], ["x", '<span class="tsa tsa3" aria-label="Larger">A</span>']]), "Normal, Large or Larger. This device only")
     + cfgRow("Position symbol", `<div class="cfgseg cfgpsym" data-pref="psym">${(window.geoSymKeys ? geoSymKeys() : []).map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${(PREF.psym || "paper") === v}" aria-label="${l}" title="${l}">${geoSymIcon(v)}</button>`).join("")}</div>`, "You on the maps when moving over 50 kt")
     + cfgRow("Flip letters", `<div class="cfgseg" data-pref="flp">${[["on", "On"], ["off", "Off"]].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${(PREF.flp === "off" ? "off" : "on") === v}">${l}</button>`).join("")}</div>`, "Departures-board tiles that flip in the trip card, header, clock and logo. Off shows plain text. This device only"),
@@ -16772,8 +16775,10 @@ function layerDefs(ctx) { const R = ctx.R, D0 = [];
 // iPhone/iPad crash fix (Steven 2026-12-10, zooming the divert map): all 12 loop frames used to stay on the map as tile layers (hidden
 // ones still load and scale their tiles), so zooming in past the radar's native zoom 8 made 12 stacks of huge upscaled tiles and iOS Safari
 // ran out of memory. Now only the frame shown (plus the next while it loads) is on the map, and radar hides past zoom 11.
-function radarLayer(c) { const G = L.layerGroup(), N = RDR_FR.length, mk = i => L.tileLayer(rdrUrl(RDR_FR[i]), { opacity: .7, maxNativeZoom: 8, maxZoom: 11, keepBuffer: 0, updateWhenZooming: false, attribution: "NEXRAD: Iowa Environmental Mesonet" });
+function radarLayer(c) { const G = L.layerGroup(), N = RDR_FR.length, mk = i => L.tileLayer(rdrUrl(RDR_FR[i]), { opacity: PREF.rdr === "std" ? .7 : .95, className: PREF.rdr === "std" ? "" : "rdr-bold", maxNativeZoom: 8, maxZoom: 11, keepBuffer: 0, updateWhenZooming: false, attribution: "NEXRAD: Iowa Environmental Mesonet" });
   let cur = mk(N - 1); G.addLayer(cur); G.frames = RDR_FR; G.ix = N - 1;
+  // Radar look (Steven 2026-12-31, wants a ForeFlight-style radar): Bold = vivid solid colors plus a dBZ strip; Standard = the old faded look.
+  let lg = null; G.on("add", e => { const m = e.target._map || c.map; if (PREF.rdr === "std" || !m || lg) return; lg = L.DomUtil.create("div", "rdr-lg", m.getContainer()); lg.innerHTML = "<b>dBZ</b>" + [["#04e904", 5], ["#01c501", 15], ["#fdf802", 30], ["#fd9500", 40], ["#fd0000", 50], ["#d40000", 55], ["#f800fd", 60], ["#ffffff", 70]].map(([k, v]) => `<i style="background:${k}"></i><u>${v}</u>`).join(""); }); G.on("remove", () => { if (lg) { lg.remove(); lg = null; } });
   G.setFrame = i => { if (i === G.ix) return; const nx = mk(i), old = cur; cur = nx; G.ix = i; G.addLayer(nx); let done = false; const rm = () => { if (done) return; done = true; if (G.hasLayer(old)) G.removeLayer(old); };
     nx.once("load", rm); setTimeout(rm, 1200); if (c.onFrame) c.onFrame(i); }; return G; }
 async function sigLayer(c) { const J = await nwsGet("https://api.weather.gov/aviation/sigmets"), G = L.layerGroup();
