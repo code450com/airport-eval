@@ -13,7 +13,7 @@ Plates: fix names printed in the plan view are matched to CIFP fix positions and
 (RANSAC). A plate gets a fit only when at least 3 fixes agree within PL_TOL_NM. The dot is limited to the plan view, inside the area the fixes
 cover, and never in a NOT TO SCALE inset, the profile or the minimums.
 
-geo/<LID>.json: {"wn": [taxiway names on the FAA diagram], "d": {"pdf": "05715AD.PDF", "t": T, "w": [[name, lat, lon], ...]}, "p": {"05715R35R.PDF": {"t": T, "b": [u0, v0, u1, v1], "x": [[u0, v0, u1, v1], ...],
+geo/<LID>.json: {"wn": [taxiway names on the FAA diagram], "d": {"pdf": "05715AD.PDF", "t": T, "w": [[name, lat, lon], ...], "s": [[spot label, lat, lon, leader 0/1], ...]}, "p": {"05715R35R.PDF": {"t": T, "b": [u0, v0, u1, v1], "x": [[u0, v0, u1, v1], ...],
 "f": [[ident, lat, lon], ...]}}}
 T = [lat0, lon0, a, b, c, d, e, f]: page fraction u = c + a*(lon-lon0) + b*(lat-lat0), v = f + d*(lon-lon0) + e*(lat-lat0)
 (u, v from the top-left corner of the page as PDF.js draws it, 0..1).
@@ -201,7 +201,7 @@ def fit_diagram0(path, rw):
 
 TW_SKIP = {"N", "S", "E", "W", "NE", "NW", "SE", "SW", "AD", "AL", "AP", "HS", "FBO", "TWR", "ELEV", "TDZE", "NA", "ATIS", "ASOS", "AWOS", "DME", "VOR", "RWY", "TWY", "MAG", "VAR", "UTC", "ILS", "LOC", "GS", "IS", "OF", "TO", "BE", "IN", "ON", "AT", "BY", "OR", "AS", "IF", "NO", "OK", "UP", "DO"}
 TW_NAME = re.compile(r"^[A-Z]{1,2}\d{0,2}$")
-DG_KEY = "w2"  # bump to re-read the taxiway names on every diagram (not the plates)
+DG_KEY = "w3"  # bump to re-read the taxiway names and named spots on every diagram (not the plates); w3 2026-12-31 added "s"
 
 def tw_words(pg):
     """Words on a diagram page that can be taxiway names, as (x0, y0, x1, y1, name), plus the set of names that may appear on it.
@@ -234,6 +234,117 @@ def tw_words(pg):
     if lone_x: names.add("X")
     return out, names
 
+# ---------- named spots (Steven 2026-12-30: "APRON C5 RUNUP PAD" at KAPA had no place on the map; the FAA diagram prints "MTC RUNUP AREA" there) ----------
+# Labels on the diagram that name a place a NOTAM can name: run-up areas, de-ice pads, hold pads, ramps and aprons, FBOs, terminals, cargo,
+# hangars, guard and military ramps, wash racks, compass roses. A label is one or more stacked lines of capitals; when a thin leader line runs
+# from the label, the spot is where the leader ends, otherwise the middle of the label (labels printed on the pavement itself).
+SP_KW = re.compile(r"\b(RUN-?UPS?|RUNUPS?|DE-?ICE|DEICING|DE-ICING|PADS?|RAMPS?|APRONS?|APN|HOLD|HOLDING|BAY|FBO|TERMINALS?|CARGO|HANGARS?|HGR|MAINT|MAINTENANCE|MTC|"
+                   r"PARKING|PRKG|CUSTOMS|HELIPADS?|HELICOPTER|GUARD|ANG|MILITARY|ARMY|NAVY|COAST|FIRE|ARFF|FUEL|WASH|COMPASS|CALIBRATION|ENCLOSURE|BLAST|"
+                   r"ALERT|DEARM|CONCOURSE|COMMERCIAL|CARRIER|TIE-?DOWNS?|TIEDOWN|OVERNIGHT|RON|AVIATION|PENALTY|STAGING|ENGINE|GA)\b")
+SP_NOT = re.compile(r"CAUTION|DIAGRAM|\bNOTE|\bSEE\b|READBACK|\bELEV\b|\bATIS\b|GND CON|CLNC|ANNUAL|\bPCN\b|\bPCR\b|\bVAR\b|INSTRUCTIONS|CLEARANCE|"
+                    r"\bLAHSO\b|\bASDE\b|\bNOT\b|\bFOR\b|\bWHEN\b|\bUSE\b|\bACFT\b|\bWINGSPAN\b|\bRWYS\b|\d{3}\.\d|\bHS ?\d")
+
+def spot_labels(pg):
+    """[(text, x, y, leader)] in page points: named places printed on the diagram, at the end of their leader line when they have one."""
+    W, H = pg.rect.width, pg.rect.height
+    L = []
+    for b in pg.get_text("dict")["blocks"]:
+        for ln in b.get("lines", []):
+            t = " ".join(s["text"].strip() for s in ln["spans"] if s["text"].strip()).strip()
+            if not t or re.search(r"[a-z]", t): continue
+            x0, y0, x1, y1 = ln["bbox"]; dx, dy = ln["dir"]
+            if (x1 - x0) > 0.45 * W or (y1 - y0) > 0.45 * H or TW_NAME.match(t): continue  # a taxiway name beside a label is not part of it
+            L.append({"t": t, "b": [x0, y0, x1, y1], "d": (round(dx, 2), round(dy, 2))})
+    # stack lines into labels: same direction, next line just under (or beside, for turned text), centred or left/right aligned
+    L.sort(key=lambda q: (q["b"][1], q["b"][0])); used = [False] * len(L); labs = []
+    for i, a in enumerate(L):
+        if used[i]: continue
+        used[i] = True; G = [a]; grow = True
+        while grow:
+            grow = False; bb = [min(q["b"][0] for q in G), min(q["b"][1] for q in G), max(q["b"][2] for q in G), max(q["b"][3] for q in G)]
+            for j, c in enumerate(L):
+                if used[j] or c["d"] != a["d"]: continue
+                cb = c["b"]
+                if a["d"] == (1.0, 0.0):
+                    h = min(a["b"][3] - a["b"][1], cb[3] - cb[1]); gap = max(cb[1] - bb[3], bb[1] - cb[3])
+                    ov = min(bb[2], cb[2]) - max(bb[0], cb[0]); cx = abs((bb[0] + bb[2]) - (cb[0] + cb[2])) / 2
+                    ok = -0.3 * h < gap < 0.7 * h and ov > -2 and cx < 0.2 * max(bb[2] - bb[0], cb[2] - cb[0]) + 3  # FAA labels are centred
+                else:
+                    w = min(a["b"][2] - a["b"][0], cb[2] - cb[0]); gap = max(cb[0] - bb[2], bb[0] - cb[2])
+                    ov = min(bb[3], cb[3]) - max(bb[1], cb[1])
+                    ok = -0.3 * w < gap < 0.6 * w and ov > -2
+                if ok: G.append(c); used[j] = True; grow = True
+        if a["d"] == (1.0, 0.0): G.sort(key=lambda q: q["b"][1])
+        elif a["d"][1] < 0: G.sort(key=lambda q: q["b"][0])   # reads upward: the first line is on the left
+        else: G.sort(key=lambda q: -q["b"][2])                 # reads downward: the first line is on the right
+        t = re.sub(r"\s+", " ", " ".join(q["t"] for q in G)).strip()
+        bb = [min(q["b"][0] for q in G), min(q["b"][1] for q in G), max(q["b"][2] for q in G), max(q["b"][3] for q in G)]
+        labs.append((t, bb))
+    # boxes: insets drawn at another scale (DEN terminal inset), "SEE INSET" frames and note boxes. Nothing inside one is placed.
+    box = []
+    for d in pg.get_drawings():
+        r = d["rect"]
+        if d.get("fill") is not None or not d.get("color") or not (40 <= r.width < 0.9 * W and 40 <= r.height < 0.9 * H) or len(d["items"]) != 1: continue
+        it = d["items"][0]
+        if it[0] == "re" or (it[0] == "qu" and abs(it[1].ul.y - it[1].ur.y) < 1 and abs(it[1].ul.x - it[1].ll.x) < 1): box.append(r)
+    inbox = lambda bb: any(r.x0 - 1 <= bb[0] and bb[2] <= r.x1 + 1 and r.y0 - 1 <= bb[1] and bb[3] <= r.y1 + 1 for r in box)
+    keep = [(t, bb) for t, bb in labs if SP_KW.search(t) and not SP_NOT.search(t) and len(t.split()) <= 7 and re.search(r"[A-Z]{2}", t) and not inbox(bb)]
+    if not keep: return []
+    rdist = lambda p, bb: math.hypot(max(bb[0] - p[0], 0, p[0] - bb[2]), max(bb[1] - p[1], 0, p[1] - bb[3]))
+    allb = [bb for _, bb in labs]
+    # thin dark strokes: possible leader lines. A leader can be drawn as several short paths end to end (KAPA NORTH RUNUP AREA), so pieces
+    # that meet end to end (and only two at that point) are joined into one line.
+    pcs, heads = [], []
+    for d in pg.get_drawings():
+        c = d.get("color"); w = d.get("width") or 0; r = d["rect"]
+        if d.get("fill") is not None and _dark(d.get("fill")) and len(d["items"]) <= 4 and all(it[0] == "l" for it in d["items"]) and max(r.width, r.height) < 6:
+            heads.append([(it[1].x, it[1].y) for it in d["items"]])  # small filled triangle: an arrowhead
+            continue
+        if not _dark(c) or d.get("fill") is not None or w > 1.6: continue
+        for it in d["items"]:
+            if it[0] == "l": pcs.append([(it[1].x, it[1].y), (it[2].x, it[2].y)])
+            elif it[0] == "c": pcs.append([(it[1].x, it[1].y), (it[4].x, it[4].y)])
+    key = lambda p: (round(p[0] * 2), round(p[1] * 2))
+    deg = {}
+    for P in pcs:
+        for p in (P[0], P[-1]): deg[key(p)] = deg.get(key(p), 0) + 1
+    ends = {}
+    for i, P in enumerate(pcs):
+        for e in (0, 1): ends.setdefault(key(P[-e]), []).append((i, e))
+    seen, segs = set(), []
+    for i, P in enumerate(pcs):
+        if i in seen: continue
+        seen.add(i); C = list(P)
+        for side in (1, 0):  # grow from the far end, then the near end
+            while True:
+                p = C[-1] if side else C[0]; k = key(p)
+                if deg.get(k) != 2 or any(rdist(p, bb) <= 5 for bb in allb): break  # two leaders fanning out from one label (SLC NORTH CARGO) stay two
+                nx = [(j, e) for j, e in ends.get(k, []) if j not in seen]
+                if not nx: break
+                j, e = nx[0]; seen.add(j); Q = pcs[j] if e == 0 else pcs[j][::-1]  # e = 0: piece starts here
+                if side: C = C + Q[1:]
+                else: C = Q[::-1][:-1] + C
+        ln = sum(math.hypot(C[k][0] - C[k - 1][0], C[k][1] - C[k - 1][1]) for k in range(1, len(C)))
+        if 5 <= ln <= 0.35 * min(W, H) and len(C) <= 12: segs.append(C)
+    out = []
+    for t, bb in keep:
+        C = []
+        for P in segs:
+            for near, far in ((P[0], P[-1]), (P[-1], P[0])):
+                dn = rdist(near, bb)
+                if dn > 5 or rdist(far, bb) < 5: continue
+                if any(ob[0] + 1 < far[0] < ob[2] - 1 and ob[1] + 1 < far[1] < ob[3] - 1 for _, ob in keep if ob is not bb): continue  # into another place's label: not its leader (a taxiway name at the tip is fine)
+                if any(r.x0 < far[0] < r.x1 and r.y0 < far[1] < r.y1 for r in box): continue
+                hd = [h for h in heads if min(math.hypot(q[0] - far[0], q[1] - far[1]) for q in h) < 2]
+                if hd: far = max(hd[0], key=lambda q: math.hypot(q[0] - near[0], q[1] - near[1]))  # the arrow's tip
+                C.append((0 if hd else 1, dn, far))  # leaders with an arrowhead first
+        C.sort()
+        C = [(dn, f) for a, dn, f in C if a == C[0][0]] if C else []
+        C = [c for c in C if c[0] <= C[0][0] + 2][:3]  # one label can point at up to three places (NORTH CARGO -> two buildings)
+        if C: out += [(t, f[0], f[1], 1) for _, f in C]
+        else: out.append((t, (bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, 0))
+    return out
+
 def tw_names(path):
     """Sorted taxiway name list for one diagram, or None when the diagram has no text (some are drawn with outlined letters)."""
     import pymupdf
@@ -265,6 +376,15 @@ def fit_diagram(path, rw):
             if k in seen: continue
             seen.add(k); out.append([w, round(la, 5), round(lo, 5)])
         if out: r["w"] = out
+        # named spots (run-up / de-ice / hold pads, ramps, FBOs, terminals...): [name, lat, lon, 1 when a leader line points at the spot]
+        sp = []
+        with pymupdf.open(path) as doc: S = spot_labels(doc[0])
+        for t, x, y, ld in S:
+            u, v = x / W - c, y / H - f
+            dlon = (ee * u - b * v) / det; dlat = (a * v - d * u) / det
+            la, lo = la0 + dlat, lo0 + dlon
+            if la_lo < la < la_hi and lo_lo < lo < lo_hi: sp.append([t, round(la, 5), round(lo, 5), ld])
+        if sp: r["s"] = sp
     except Exception: pass
     return r, e
 

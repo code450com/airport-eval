@@ -2041,8 +2041,9 @@ async function osmFetch(ep, q, stop) {
 const osmLive = {};
 const GEOW = {}; // taxiway names printed on the FAA airport diagram, as [name, lat, lon] (georef.py -> geo/<LID>.json d.w): fallback when OpenStreetMap connectors have no ref
 const GEOWP = {};
+const GEOS = {}; // named spots printed on the FAA airport diagram (run-up / de-ice / hold pads, ramps, FBOs, terminals...), as [label, lat, lon, leader 0/1] (georef.py -> geo/<LID>.json d.s)
 const GEOWN = {}; // every taxiway name printed on the FAA airport diagram (georef.py -> geo/<LID>.json wn): tags for other names are hidden
-async function loadOSM(A, key) { if (window.geoFit) await (GEOWP[key] = GEOWP[key] || window.geoFit(key).then(g => { if (g && g.tpp === D.tpp && g.d && g.d.w) GEOW[key] = g.d.w.filter(w => w[0] !== "X"); if (g && g.tpp === D.tpp && Array.isArray(g.wn)) GEOWN[key] = new Set(g.wn); }).catch(() => {})); return loadOSMa(A, key); }
+async function loadOSM(A, key) { if (window.geoFit) await (GEOWP[key] = GEOWP[key] || window.geoFit(key).then(g => { if (g && g.tpp === D.tpp && g.d && g.d.w) GEOW[key] = g.d.w.filter(w => w[0] !== "X"); if (g && g.tpp === D.tpp && Array.isArray(g.wn)) GEOWN[key] = new Set(g.wn); if (g && g.tpp === D.tpp && g.d && Array.isArray(g.d.s)) GEOS[key] = g.d.s; }).catch(() => {})); return loadOSMa(A, key); }
 // Steven 2026-12-20 (KAPA "X"): show a taxiway name tag only when that name is on the FAA airport diagram. Pavement is always drawn.
 // No FAA list (non-U.S. airport, a diagram drawn with outlined letters, data not built yet) -> every tag shows as before. If the FAA list
 // misses most OpenStreetMap names, the list is likely incomplete, so it is not used either.
@@ -7022,7 +7023,7 @@ function twqParse1(t) {
 // ---- placing ----
 // ctx: { CH (taxiway chains by name), R (runways), P (projection), osm, lid, gates ([[name, lat, lon]]) }
 function twqCtx(A, osm, lid, P) { P = P || txProj(A); if (!P) return null; const gw = (GEOW[lid] || []).map(([n, la, lo]) => [String(n).toUpperCase(), P(la, lo)]);
-  return { P, CH: twqChains(osm ? txChains(osm, P) : {}, gw, GEOWN[lid]), R: txRunways(A, P), osm: osm || [], lid, gw, gates: TWC_GATES[lid] || [],
+  return { P, CH: twqChains(osm ? txChains(osm, P) : {}, gw, GEOWN[lid]), R: txRunways(A, P), osm: osm || [], lid, gw, gates: TWC_GATES[lid] || [], sp: (GEOS[lid] || []).map(([n, la, lo, ld]) => ({ n, T: spTok(n), p: P(la, lo), ld })),
     ap: (osm || []).filter(e => e.tags && e.tags.aeroway === "apron" && e.geometry && e.geometry.length > 2).map(e => ({ nm: String(e.tags.name || e.tags.ref || ""), pts: e.geometry.map(g => P(g.lat, g.lon)) })) }; }
 // taxiways as the NOTAMs name them: OpenStreetMap often leaves a stretch unnamed (KCLT K between E and F, KDFW WQ's last 600 ft) or splits one taxiway
 // into pieces with a gap at a junction. Unnamed map taxiways under a name printed on the FAA diagram take that name (so do map taxiways whose
@@ -7041,6 +7042,48 @@ function twqChains(CH, gw, wn) { const out = {}, U = CH[""] || [], dir = (c, atE
   out[""] = U; return out; }
 const twqTok = s => String(s || "").toUpperCase().replace(/\bFIXED BASE OPR\b|\bFBO\b/g, " ").replace(/\bAPN\b/g, "APRON").replace(/\bGA\b/g, "GENERAL AVIATION").replace(/\bMAINT\b/g, "MAINTENANCE").replace(/\bFLT\b/g, "FLIGHT")
   .replace(/\bDE-?IC(?:E|ING)\b/g, "DEICE").replace(/\bRUN-?UP\b/g, "RUNUP").replace(/\b(APRON|APRONS|RAMP|PARKING|AREA|THE|PAD|PADS|OF|AND|FOR|RWY|RY|RUNWAY|TWY|TXL|SPOT|POSITION)\b/g, " ").replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+// ---- named spots on the FAA diagram (Steven 2026-12-31: "APRON C5 RUNUP PAD" at KAPA had "No map data"; the diagram prints "MTC RUNUP AREA" there) ----
+// spTok: the words that tell places apart. Kinds (run-up, de-ice, hold, cargo, terminal, FBO, hangar...) must agree; the other words (NORTH, MAIN,
+// ATLANTIC, 5) must not disagree. A taxiway or runway the NOTAM names (C5 RUNUP PAD, RUNUP PAD FOR RWY 26) picks the nearest spot of that kind.
+const SP_K = new Set("RUNUP DEICE HOLD BLAST COMPASS WASH FUEL CARGO TERMINAL FBO HANGAR THANGAR MAINTENANCE ANG MILITARY HELICOPTER CUSTOMS GA RON TRANSIENT FIRE TIEDOWN CARRIER COMMERCIAL CONCOURSE ARM PADK".split(" "));
+const SP_PADK = new Set("RUNUP DEICE HOLD BLAST ARM PADK".split(" ")), SP_DIR = new Set("NORTH SOUTH EAST WEST NORTHEAST NORTHWEST SOUTHEAST SOUTHWEST N S E W NE NW SE SW MAIN MIDFIELD CENTRAL UPPER LOWER".split(" "));
+const SP_BLD = new Set("HANGAR THANGAR FIRE FUEL CUSTOMS MAINTENANCE TERMINAL".split(" ")), SP_PAD = /\b(?:RUNUP|DEICE|HOLD|BLAST|COMPASS|WASH|ARM)\b/;
+const spTok = s => { const u = String(s || "").toUpperCase(), t = spTok0(u.replace(/\b(?:ILS|CAT\s*(?:II|III|2|3)|CATEGORY\s*(?:II|III|2|3))\s+(?:HOLD|HLDG|HOLDING)\b/g, "ILSHOLD"));
+  return /\bPADS?\b/.test(u) && !t.some(w => SP_PADK.has(w)) ? t.concat("PADK") : t; };
+const spTok0 = s => String(s || "").toUpperCase().replace(/\bU\.?\s?S\.?\s*CUSTOMS\b/g, "CUSTOMS").replace(/\bFIXED BASED? (?:OPR|OPERATORS?)\b/g, "FBO").replace(/\bDE-?\s?IC(?:E|ING)\b/g, "DEICE").replace(/\bRUN-?\s?UPS?\b|\bRUNUPS\b/g, "RUNUP")
+  .replace(/\b(?:HLDG|HOLDING)\b/g, "HOLD").replace(/\b(?:MAINT|MTC|MX)\b/g, "MAINTENANCE").replace(/\bAIR\s+(?:NTL|NATIONAL)\s+GUARD\b/g, "ANG").replace(/\bNTL\b/g, "NATIONAL").replace(/\bGENERAL AVIATION\b/g, "GA")
+  .replace(/\bT-?\s?HANG[AE]RS?\b/g, "THANGAR").replace(/\bHANG[AE]RS?\b|\bHGRS?\b/g, "HANGAR").replace(/\bTERMINALS\b/g, "TERMINAL").replace(/\bREMAIN OVERNIGHT\b/g, "RON").replace(/\bTIE-?\s?DOWNS?\b/g, "TIEDOWN")
+  .replace(/\bHELIPADS?\b|\bHEL\b|\bHELICOPTERS\b/g, "HELICOPTER").replace(/\bCUST\b/g, "CUSTOMS").replace(/\bARM\s?\/?\s?DE-?ARM\b|\bDEARM\b/g, "ARM").replace(/\bARFF\b/g, "FIRE").replace(/\b\d+\s?X\s?\d+\b/g, " ").replace(/[^A-Z0-9 ]/g, " ").split(/\s+/)
+  .filter(w => w && !/^(?:APRON|APRONS|APN|RAMP|RAMPS|PARKING|PRKG|AREA|AREAS|PAD|PADS|THE|OF|AND|FOR|AT|NUMBER|NO|NR|POSITION|STATION|FACILITY|FACILITIES|ACCESS|ENTRANCE|AIRCRAFT|ACFT|ONLY|AIR|SEGMENT|PORTION|SECTION|PART|BAY)$/.test(w) && !/^\d{3,}$/.test(w)).map(w => TWQ_PH[w] || w);
+const twqRing = (c, r) => Array.from({ length: 17 }, (_, i) => [c[0] + Math.cos(i * Math.PI / 8) * r, c[1] + Math.sin(i * Math.PI / 8) * r]);
+const twqIn = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / ((b[1] - a[1]) || 1e-9) + a[0]) c = !c; } return c; };
+const twqPolyA = P => Math.abs(P.reduce((a, p, i) => { const q = P[(i + 1) % P.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+// a place named in words -> the spot the FAA diagram labels with that name: { p, nm, ld, near } or null (no such label, or two far-apart labels fit equally well)
+function twqSpot(txt, ctx) { const S = ctx && ctx.sp; if (!S || !S.length) return null;
+  const U = String(txt || "").toUpperCase(), rm = /\b(?:RWY|RY|RUNWAY)\s*(\d{1,2}[LRC]?)\b(?!\s*\/)/.exec(U), W = spTok(U.replace(/\b(?:RWY|RY|RUNWAY)\s*\d{1,2}[LRC]?(?:\s*\/\s*\d{1,2}[LRC]?)?\b/g, " ").replace(/\bSPOT\s+\S+/g, " "));
+  if (!W.length) return null;
+  // a pad (run-up, de-ice, hold) is named after its taxiway or runway (C5 RUNUP PAD, HLDG PAD FOR RWY 15): those pick the nearest pad. On a ramp a letter is part of its name (TERMINAL A, RAMP B).
+  const pad = W.some(w => SP_PADK.has(w)), isId = w => pad && (/^[A-Z]{1,2}\d{1,2}[A-Z]?$/.test(w) || /^[A-Z]$/.test(w)), nums = a => a.filter(w => /^\d{1,2}[A-Z]?$/.test(w)), Wk = W.filter(w => SP_K.has(w)), Wq = W.filter(w => !SP_K.has(w)), Wn = Wq.filter(w => !isId(w) && !/^\d/.test(w));
+  const kOk = (Wk, Sk) => Wk.some(w => Sk.includes(w)) || (Wk.some(w => SP_PADK.has(w)) && Sk.includes("PADK") && !Sk.some(w => SP_PADK.has(w) && w !== "PADK")); // "ECHO PAD" fits a run-up pad on E
+  const C = []; S.forEach(s => { const T = s.T, Sk = T.filter(w => SP_K.has(w)), Sq = T.filter(w => !SP_K.has(w));
+    if (Wk.length ? !kOk(Wk, Sk) : Sk.some(w => SP_BLD.has(w))) return; // a run-up pad is never a hangar; "WEST RAMP" is not "WEST HANGARS"
+    const nW = nums(W), nS = nums(T); if (nW.length && (pad ? nS.length && !nW.some(x => nS.includes(x)) : !nW.some(x => nS.includes(x)))) return; // TERMINAL 7 is not TERMINAL 1, nor plain TERMINAL; HANGAR 64 RAMP is not NORTH HANGARS
+    const shw = Wq.filter(w => Sq.includes(w)), sh = shw.length, kd = Wk.filter(w => Sk.includes(w)).length || (kOk(Wk, Sk) ? 1 : 0);
+    const cf = !!(Sq.filter(w => !isId(w)).length && Wn.length && !Wn.some(w => Sq.includes(w))) || (sh && shw.every(w => SP_DIR.has(w)) && Wn.some(w => !SP_DIR.has(w) && !Sq.includes(w))); // NORTH vs SOUTH; "ACI SOUTH RAMP" is not "SOUTH COMMERCIAL RAMP"
+    C.push({ s, sh, kd, cf, ex: T.filter(w => !W.includes(w)).length, ms: W.filter(w => !T.includes(w)).length }); });
+  if (!C.length) return null;
+  const near = []; W.filter(isId).forEach(id => { const L = ctx.CH[id] || [], G = ctx.gw.filter(w => w[0] === id).map(w => w[1]); if (!L.length && !G.length) return;
+    near.push(p => Math.min(...L.map(c => { let m = 1e9; for (let j = 1; j < c.length; j++) m = Math.min(m, txPtSeg(p, c[j - 1], c[j])); return m; }), ...G.map(g => Math.hypot(g[0] - p[0], g[1] - p[1])))); });
+  if (rm && pad) { const e = twqGeo({ ty: "END", id: txRwN(rm[1]) }, ctx); if (e.pts.length) near.push(p => Math.min(...e.pts.map(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1]))) - 400); }
+  const pick = L => { if (!L.length) return null; const b = L[0], same = L.filter(c => c.k === b.k), far = same.some(c => Math.hypot(c.s.p[0] - b.s.p[0], c.s.p[1] - b.s.p[1]) > 600); if (far) return null;
+    const p = [same.reduce((a, c) => a + c.s.p[0], 0) / same.length, same.reduce((a, c) => a + c.s.p[1], 0) / same.length]; return { p, nm: b.s.n, ld: b.s.ld, near: !!b.d }; };
+  if (near.length) { // the nearest spot of the right kind to the taxiway / runway end named with it
+    let L = C.filter(c => (c.kd || c.sh) && !(c.cf && !c.sh)).map(c => ({ ...c, d: Math.min(...near.map(f => f(c.s.p))) })).filter(c => c.d < (c.s.ld ? 1200 : 1500));
+    const top = Math.max(0, ...L.map(c => c.sh)); L = L.filter(c => c.sh === top).sort((a, b) => a.d - b.d);
+    if (rm) { const rn = txRwN(rm[1]), byN = L.filter(c => c.s.T.some(w => txRwN(w) === rn)); if (byN.length) L = byN; } // DCA "HOLD BAY 4" for RWY 04, not HOLD BAY 1 next to it // "ECHO PAD" beats "HOTEL PAD" for a pad on E, then the nearest
+    if (L.length) { L.forEach(c => { c.k = Math.round(c.d / 250); }); return pick(L); } }
+  const L = C.filter(c => !c.cf && (c.sh || (c.kd && !Wn.length))).map(c => ({ ...c, k: [-(c.kd + c.sh), c.ms, c.ex].join() })).sort((a, b) => b.kd + b.sh - a.kd - a.sh || a.ms - b.ms || a.ex - b.ex);
+  return pick(L); }
 // a place -> { L: polylines, pts: points (with how far from the taxiway they may sit), poly: ramp outlines, why }
 function twqGeo(ref, ctx) { const out = { L: [], pts: [], poly: [] }; if (!ref) return out;
   if (ref.ty === "TWY") { const c = ctx.CH[ref.id]; if (c && c.length) out.L = c;
@@ -7055,7 +7098,9 @@ function twqGeo(ref, ctx) { const out = { L: [], pts: [], poly: [] }; if (!ref) 
     ctx.gates.filter(g => gn(g[0]) === gn(ref.id)).forEach(g => out.pts.push({ p: ctx.P(g[1], g[2]), tol: 900, gate: 1 })); if (!out.pts.length) out.why = `gate ${ref.id} isn't on the map`; } // a gate sits at the terminal, often 500-800 ft off the taxiway centerline (KDEN C37 is ~570 ft from CN): tol 900, square across only
   else if (ref.ty === "AREA") { const want = twqTok(ref.txt);
     if (want.length) ctx.ap.forEach(a => { const T = twqTok(a.nm); if (T.length && (want.every(w => T.includes(w)) || T.every(w => want.includes(w)))) out.poly.push(a.pts); });
-    out.area = 1; if (!out.poly.length) { out.why = `"${ref.txt.toLowerCase()}" isn't named on the map`;
+    out.area = 1; if (!out.poly.length) { const sp = twqSpot(ref.txt, ctx); // not named in OpenStreetMap: the spot the FAA diagram labels with that name
+      if (sp) { const ap = ctx.ap.find(a => twqIn(sp.p, a.pts)); if (ap && !SP_PAD.test(spTok(ref.txt).join(" "))) out.poly.push(ap.pts); else out.pts.push({ p: sp.p, tol: 700 }); out.spot = sp; return out; }
+      out.why = `"${ref.txt.toLowerCase()}" isn't named on the map`;
       const rm = /\b(?:RWY|RY)\s*(\d{1,2}[LRC]?)\b(?!\s*\/)/.exec(ref.txt); if (rm) { const e = twqGeo({ ty: "END", id: txRwN(rm[1]) }, ctx); if (e.pts.length) out.hint = e.pts[0].p; } } } // "RWY 16L DEICE PAD": the pad is by that runway end
   return out; }
 // distances along chain ch where it meets a place
@@ -7086,7 +7131,11 @@ function twqPlace(pt, ctx) { const T = ctx.CH[pt.id], lim = pt.lim, len = c => t
   if (!T || !T.length) return { segs: [], none: 1, why: `${pt.id} isn't on the map` };
   const whole = why => ({ segs: T, exact: false, why });
   if (!lim) return { segs: T, exact: true, ends: null, whole: 1 };
-  if (lim.k === "part") return whole("");
+  if (lim.k === "part") { // "TWY F RUNUP PAD", "A7 HLDG PAD NUMBER 1": a pad named after the taxiway, at the spot the FAA diagram labels (not the whole taxiway)
+    if (/\b(?:RUN-?\s?UP|DE-?\s?IC(?:E|ING)|HOLD|HLDG|HOLDING|BLAST|ARM)\b/i.test(lim.txt)) { const sp = twqSpot(pt.id + " " + lim.txt, ctx);
+      if (sp && sp.near) return { segs: [twqRing(sp.p, 130)], exact: true, ends: null, pad: 1, est: `the pad isn't outlined in the map: the ring is drawn where the FAA diagram labels "${sp.nm.toLowerCase()}"` };
+      return whole(`the ${pt.id} ${lim.txt} isn't on the map`); }
+    return whole(""); }
   if (lim.k === "btn") { const gx = twqGeo(lim.x, ctx), gy = twqGeo(lim.y, ctx); let best = null, half = null;
     const AT = T.map(ch => ({ ch, a: twqAt(ch, gx, lim.x.ty), b: twqAt(ch, gy, lim.y.ty) }));
     // the two limits on two pieces of the taxiway that meet (a fork, or pieces OpenStreetMap didn't join): through the point where they meet
@@ -7103,7 +7152,7 @@ function twqPlace(pt, ctx) { const T = ctx.CH[pt.id], lim = pt.lim, len = c => t
       let lo = Math.min(s1, s2), hi = Math.max(s1, s2);
       if (lim.sub) { const dv = TWQ_DV[lim.sub.dir], pa = twqPt(b.ch, lo), pb = twqPt(b.ch, hi), hiFirst = dv && (dv[0] * (pb[0] - pa[0]) + dv[1] * (pb[1] - pa[1])) > 0; if (dv && lim.sub.ft < hi - lo) { if (hiFirst) lo = hi - lim.sub.ft; else hi = lo + lim.sub.ft; } }
       const seg = txSub(b.ch, lo, hi); return { segs: [seg], ends: [seg[0], seg[seg.length - 1]], exact: true, est }; };
-    if (best) return fin(best);
+    if (best) return fin(best, [gx, gy].filter(g => g.spot).map(g => `"${g.spot.nm.toLowerCase()}" is placed from its label on the FAA diagram`).join("; ") || undefined);
     if (half) return fin(half, half.hint ? `the far end is drawn toward the runway end the NOTAM names` : `ends where ${pt.id} meets the ramp on the map`);
     // the map has no pavement of that name between the two (KCLT K between E and F): a short connector printed on the FAA diagram between them is drawn straight across, through its label
     if (gx.L.length && gy.L.length) { let bl = null; ctx.gw.forEach(([n, p]) => { if (n !== pt.id) return; const px = twqNear(gx.L, p), py = twqNear(gy.L, p); if (!px || !py || px.d > 600 || py.d > 600) return; const L = Math.hypot(px.q[0] - py.q[0], px.q[1] - py.q[1]);
@@ -7265,12 +7314,18 @@ function twcBuild(n, A, osm, sty, z) { if (sty === "geo") { const ck = lidOfA(A)
 function twcBuild0(n, A, osm, sty, z) { const MP = sty === "map" || sty === "plain"; /* Plain = the drawing on white, no photo (2026-12-27) */
   const q = twcParse(n.raw, 1), P = txProj(A); if (!q || !P) return null;
   const lid = lidOfA(A), X = twqCtx(A, osm, lid, P), CH = X.CH, R = X.R, W = 600, H = 400, f = v => v.toFixed(1), len = c => txCum(c).slice(-1)[0];
-  let segs = [], poly = null, ctx = null, exact = true, gatePt = null, gateMsg = "", tq = null, lb = 0; const whyL = [], estL = [];
+  let segs = [], poly = null, ctx = null, exact = true, gatePt = null, gateMsg = "", tq = null, lb = 0, padR = 0; const whyL = [], estL = [];
   const miss = t => sty === "geo" ? null : { miss: t };
   if (q.k === "ap") {
     const tok = s => String(s || "").toUpperCase().replace(/\bGA\b/g, "GENERAL AVIATION").replace(/\b(APRON|RAMP|PARKING|AREA|THE)\b/g, " ").replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean), want = tok(q.name); if (!want.length) return null;
-    const hit = (osm || []).filter(e => e.tags.aeroway === "apron" && (e.tags.name || e.tags.ref) && e.geometry.length > 3).map(e => ({ e, T: tok(e.tags.name || e.tags.ref) })).filter(o => o.T.length && (want.every(w => o.T.includes(w)) || o.T.every(w => want.includes(w))))
-      .sort((a, b) => Math.abs(a.T.length - want.length) - Math.abs(b.T.length - want.length))[0]; if (!hit) { // a run-up / de-ice pad named after a taxiway ("APRON C5 RUNUP PAD", KAPA): not an apron in the map, but the FAA diagram prints the taxiway name beside it (Steven 2026-12-30)
+    let hit = (osm || []).filter(e => e.tags.aeroway === "apron" && (e.tags.name || e.tags.ref) && e.geometry.length > 3).map(e => ({ e, T: tok(e.tags.name || e.tags.ref) })).filter(o => o.T.length && (want.every(w => o.T.includes(w)) || o.T.every(w => want.includes(w))))
+      .sort((a, b) => Math.abs(a.T.length - want.length) - Math.abs(b.T.length - want.length))[0];
+    // not named in OpenStreetMap: the spot the FAA diagram labels with that name ("MTC RUNUP AREA" by C5 at KAPA, "AIR CARGO", "TERMINAL RAMP"). A ramp takes the
+    // map's apron outline the spot sits in; a pad (run-up, de-ice, hold) gets a ring there unless the map outlines that pad on its own (Steven 2026-12-31)
+    let sp = null, spRing = null; if (!hit) { sp = twqSpot(q.name, X); if (sp) { const pad = SP_PAD.test(spTok(q.name).join(" ")), ap = (osm || []).filter(e => e.tags.aeroway === "apron" && e.geometry && e.geometry.length > 3).map(e => ({ e, pts: e.geometry.map(g => P(g.lat, g.lon)) })).find(a => twqIn(sp.p, a.pts));
+      if (ap && (!pad || twqPolyA(ap.pts) < 2.5e5)) { hit = { e: ap.e }; estL.push(`the ${pad ? "pad" : "ramp"} is found from its label on the FAA diagram ("${sp.nm.toLowerCase()}")`); } else spRing = twqRing(sp.p, pad ? 130 : 220); } }
+    if (!hit && spRing) { ctx = poly = spRing; if (!SP_PAD.test(spTok(q.name).join(" "))) exact = false; estL.push(`the ${SP_PAD.test(spTok(q.name).join(" ")) ? "pad" : "ramp"} isn't outlined in the map: the ring is drawn where the FAA diagram labels "${sp.nm.toLowerCase()}"`); }
+    else if (!hit) { // a run-up / de-ice pad named after a taxiway ("APRON C5 RUNUP PAD", KAPA): not an apron in the map, but the FAA diagram prints the taxiway name beside it (Steven 2026-12-30)
       const pm = /^([A-Z]{1,2}\d{0,2})\s+(?:RUN-?UP|DE-?ICE|DEICING|HOLD(?:ING)?)\s+(?:PAD|AREA)\b/.exec(String(q.name).toUpperCase()), lab = pm && X.gw.filter(w => w[0] === pm[1]).map(w => w[1])[0], ch = pm && CH[pm[1]];
       if (!pm) return miss(`No picture: the ramp "${q.name.toLowerCase()}" isn't named in the map data, so the map can't tell where it is.`);
       let c0 = lab || null; if (ch && ch.length) { const e = ch.map(c => [c[0], c[c.length - 1]]).flat(); if (c0) { let b = null; e.forEach(p => { const d = Math.hypot(p[0] - c0[0], p[1] - c0[1]); if (!b || d < b.d) b = { d, p }; }); if (b && b.d < 450) c0 = b.p; } else c0 = e[0]; }
@@ -7287,7 +7342,7 @@ function twcBuild0(n, A, osm, sty, z) { const MP = sty === "map" || sty === "pla
     const gone = [];
     // the shared reader and placer (twqParse / twqPlace): every part of the NOTAM, its limits found on the map, FAA diagram names where OpenStreetMap has none
     if (!q.gate) { tq = q.closed || q.work ? twqParse(n.raw) : null; const rf = a => twqRef((a[0] === "RWY" ? "RWY " : "TWY ") + a[1]);
-      (tq ? tq.parts : q.ids.map(id => ({ id, lim: q.btn ? { k: "btn", x: rf(q.btn.x), y: rf(q.btn.y) } : null }))).forEach(pt => { const r = twqPlace(pt, X); if (r.none) { gone.push(pt.id); return; }
+      (tq ? tq.parts : q.ids.map(id => ({ id, lim: q.btn ? { k: "btn", x: rf(q.btn.x), y: rf(q.btn.y) } : null }))).forEach(pt => { const r = twqPlace(pt, X); if (r.none) { gone.push(pt.id); return; } if (r.pad) padR = 1;
         if (pt.lim && r.exact && !r.whole) lb = 1; if (!r.exact) { exact = false; if (r.why) whyL.push(r.why); } if (r.est) estL.push(r.est); r.segs.forEach(c => segs.push(c)); }); }
     else q.ids.forEach(id => { const T = CH[id]; if (!T || !T.length) { gone.push(id); return; }
       if (q.gate) { const GL = (TWC_GATES[lid] || []).filter(g => twcGN(g[0]) === twcGN(q.gate.ref)).map(g => ({ g, p: P(g[1], g[2]) })), gtxt = `gate ${q.gate.ref}`;
@@ -7387,11 +7442,11 @@ function twcBuild0(n, A, osm, sty, z) { const MP = sty === "map" || sty === "pla
   const dk = sty === "sat"; o += `<text x="${W - 6}" y="${H - 6}" text-anchor="end" font-size="8.5" fill="${dk ? "#fff" : "#3b4a58"}" stroke="${dk ? "#000" : "#fff"}" stroke-width="2" paint-order="stroke" stroke-opacity=".6">${MP ? "" : "© Esri, Maxar · "}© OpenStreetMap</text>`;
   const ft = Math.round(segs.reduce((s, c) => s + len(c), 0) / 50) * 50, tn = q.k === "tw" ? `${q.w} ${q.ids.join(", ")}` : "";
   const sg1 = q.lgt === "sign", br1 = q.lgt === "bar", nn1 = sg1 ? "sign" : br1 ? "clearance bars" : "lights", pl1 = !sg1; // a sign NOTAM is about a sign, not lights (Steven 2026-12-26)
-  const cap = hold ? `${tn}: the holding position sign for runway ${hold.rwy} is ${q.ls === "ns" ? "not standard (not built to the usual standard, per the NOTAM; it does not say it is out)" : q.ls === "out" ? "out of service" : "named in this NOTAM"}. Marked where ${tn.split(" ")[0] === "Taxilane" ? "the taxilane" : "the taxiway"} meets that runway's hold line (about ${fmt(hold.off)} ft from its centerline)${hold.n > 1 ? "; it has a hold line on each side of the runway and the NOTAM doesn't say which, so every one is marked" : ""}. The taxiway itself is not affected. Not for navigation.` : q.lgt ? `${tn}: the ${nn1} marked here ${pl1 ? "are" : "is"} ${q.ls === "ns" ? `not standard (not built to the usual standard, per the NOTAM; it does not say ${pl1 ? "they are" : "it is"} out)` : q.ls === "oth" ? "named in this NOTAM" : "out of service"}, the taxiway itself is not closed. The amber stretch shows where${q.ls === "ns" ? " (dashed edges: not standard)" : ""}; it does not mark each real ${sg1 ? "sign" : br1 ? "bar" : "light"}.${q.lgt === "sign" || q.lgt === "bar" ? " The NOTAM doesn't say where on the taxiway, so the marker sits part-way along it." : ""} Not for navigation.` : q.info ? `${tn} is the ${q.w.toLowerCase()} this NOTAM names${q.gate && exact ? `, from gate ${q.gate.ref} ${q.gate.dir.length > 2 ? q.gate.dir.toLowerCase() : "on"}ward` : (q.btn || lb) && exact ? `, marked between its limits` : ""}. It isn't a closure. Not for navigation.` : q.k === "ap" ? (exact ? "Closed part of the ramp, drawn from the NOTAM's words." : "The NOTAM doesn't say which part in a way the map knows, so the whole ramp is marked.") + " Not for navigation."
+  const cap = hold ? `${tn}: the holding position sign for runway ${hold.rwy} is ${q.ls === "ns" ? "not standard (not built to the usual standard, per the NOTAM; it does not say it is out)" : q.ls === "out" ? "out of service" : "named in this NOTAM"}. Marked where ${tn.split(" ")[0] === "Taxilane" ? "the taxilane" : "the taxiway"} meets that runway's hold line (about ${fmt(hold.off)} ft from its centerline)${hold.n > 1 ? "; it has a hold line on each side of the runway and the NOTAM doesn't say which, so every one is marked" : ""}. The taxiway itself is not affected. Not for navigation.` : q.lgt ? `${tn}: the ${nn1} marked here ${pl1 ? "are" : "is"} ${q.ls === "ns" ? `not standard (not built to the usual standard, per the NOTAM; it does not say ${pl1 ? "they are" : "it is"} out)` : q.ls === "oth" ? "named in this NOTAM" : "out of service"}, the taxiway itself is not closed. The amber stretch shows where${q.ls === "ns" ? " (dashed edges: not standard)" : ""}; it does not mark each real ${sg1 ? "sign" : br1 ? "bar" : "light"}.${q.lgt === "sign" || q.lgt === "bar" ? " The NOTAM doesn't say where on the taxiway, so the marker sits part-way along it." : ""} Not for navigation.` : q.info ? `${tn} is the ${q.w.toLowerCase()} this NOTAM names${q.gate && exact ? `, from gate ${q.gate.ref} ${q.gate.dir.length > 2 ? q.gate.dir.toLowerCase() : "on"}ward` : (q.btn || lb) && exact ? `, marked between its limits` : ""}. It isn't a closure. Not for navigation.` : q.k === "ap" ? (exact ? "Closed part of the ramp, drawn from the NOTAM's words." : "The NOTAM doesn't say which part in a way the map knows, so the whole ramp is marked.") + (estL.length ? ` ${estL[0].charAt(0).toUpperCase() + estL[0].slice(1)}.` : "") + " Not for navigation."
     : q.work ? `Work area ${q.side ? "on the " + q.side.toLowerCase() + " side of" : "along"} ${tn}, about ${fmt(ft)} ft. Its exact edges aren't in the NOTAM. Not for navigation.`
     : !exact && gateMsg ? gateMsg + " Not for navigation."
     : q.gate && exact ? `${tn} closed ${q.gate.dir.length > 2 ? q.gate.dir.toLowerCase() : q.gate.dir} of gate ${q.gate.ref}: marked stretch is about ${fmt(ft)} ft, from the gate to the end of the ${q.w.toLowerCase()}. Not for navigation.`
-    : !exact ? `The map can't place this NOTAM's limits${whyL.length ? ` (${whyL.filter((w, i) => whyL.indexOf(w) === i).join("; ")})` : ""}, so all of ${tn} is striped. Ask Ground. Not for navigation.` : `${tn}: marked stretch is about ${fmt(ft)} ft${estL.length ? `; ${estL[0]}` : ""}. Not for navigation.`;
+    : !exact ? `The map can't place this NOTAM's limits${whyL.length ? ` (${whyL.filter((w, i) => whyL.indexOf(w) === i).join("; ")})` : ""}, so all of ${tn} is striped. Ask Ground. Not for navigation.` : padR ? `${tn} pad closed.${estL.length ? ` ${estL[0].charAt(0).toUpperCase() + estL[0].slice(1)}.` : ""} Not for navigation.` : `${tn}: marked stretch is about ${fmt(ft)} ft${estL.length ? `; ${estL[0]}` : ""}. Not for navigation.`;
   return { svg: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Close-up: ${esc(chip.toLowerCase())}" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">${o}</svg>`, cap, st, chip, v: { cx, cy, sc, W, H } };
 }
 // closures the person hid, per airport, kept while the page is open (by NOTAM text, so a refresh keeps them)
