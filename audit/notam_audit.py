@@ -70,14 +70,12 @@ def osm(lid, A):
     la, lo = [e[0] for e in E], [e[1] for e in E]
     b = (min(la) - .02, min(lo) - .03, max(la) + .02, max(lo) + .03)  # roughly the app's osmBox
     q = f'[out:json][timeout:25];way["aeroway"~"^(taxiway|taxilane|apron|terminal|hangar)$"]({",".join(f"{v:.4f}" for v in b)});out tags geom;'
-    for k in range(2):
-        for ep in OVERPASS:
-            try:
-                els = json.loads(get(ep, urllib.parse.urlencode({"data": q}).encode(), timeout=60)).get("elements", [])
-                els = [e for e in els if e.get("geometry") and len(e["geometry"]) > 1 and e.get("tags")]
-                if els: return els
-            except Exception: pass
-        time.sleep(5)
+    for ep in OVERPASS:
+        try:
+            els = json.loads(get(ep, urllib.parse.urlencode({"data": q}).encode(), timeout=35)).get("elements", [])
+            els = [e for e in els if e.get("geometry") and len(e["geometry"]) > 1 and e.get("tags")]
+            if els: return els
+        except Exception: pass
     return None
 
 def render(pdfp, fit, segs, ring, outp):
@@ -124,7 +122,9 @@ def main():
     N = {l: v for l, v in N.items() if os.path.exists(os.path.join(ROOT, "geo", l + ".json"))}  # FAA diagram airports only
     json.dump(N, open(os.path.join(WORK, "notams.json"), "w"))
     print(f"audit: {sum(len(v) for v in N.values())} NOTAMs at {len(N)} airports")
-    for lid in N:
+    t0 = time.time()
+    for lid in sorted(N, key=lambda l: (l not in TOP, l)):  # top airports first; stop fetching after 35 min
+        if time.time() - t0 > 2100: break
         p = os.path.join(WORK, "osm", lid + ".json")
         if os.path.exists(p) and os.path.getsize(p) > 2: continue
         els = osm(lid, apts[lid]); json.dump(els or [], open(p, "w")); time.sleep(1)

@@ -26,7 +26,8 @@ const N = JSON.parse(fs.readFileSync(path.join(W, "notams.json"), "utf8"));
 const NC = { n: 0, e: 0 }, out = [], segD = (s, L) => { let m = 1e9; L.forEach(c => { for (let j = 1; j < c.length; j++) s.forEach(p => { m = Math.min(m, X.txPtSeg(p, c[j - 1], c[j])); }); }); return m; };
 for (const [lid, T] of Object.entries(N)) {
   const A0 = DATA.apts[lid]; if (!A0) continue; const A = { ...A0, __lid: lid };
-  let osm = []; try { osm = JSON.parse(fs.readFileSync(path.join(W, "osm", lid + ".json"), "utf8")); } catch (e) {}
+  let osm = null; try { osm = JSON.parse(fs.readFileSync(path.join(W, "osm", lid + ".json"), "utf8")); } catch (e) {}
+  if (!osm || !osm.length) continue; // map not fetched (Overpass busy): skip rather than flag everything
   let g = null; try { g = JSON.parse(fs.readFileSync(path.join(ROOT, "geo", lid + ".json"), "utf8")); } catch (e) {}
   C.GEOW[lid] = g && g.d && g.d.w ? g.d.w.filter(w => w[0] !== "X") : []; C.GEOWN[lid] = g && g.wn ? new Set(g.wn) : undefined; C.GEOS[lid] = (g && g.d && g.d.s) || (SPOTS[lid] && SPOTS[lid].s) || [];
   const P = X.txProj(A); if (!P) continue; const ctx = X.twqCtx(A, osm, lid, P), LL = s => s.map(q => P.inv(q).map(v => +v.toFixed(6)));
