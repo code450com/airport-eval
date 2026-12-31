@@ -22274,7 +22274,7 @@ async function macFetch(force) { const tail = macTail(); if (!tail) throw new Er
     const last = log[0];
     if (!st || !st.g) { if (!st && last && last.d) st = { g: 1, ap: { id: last.d }, since: last.on }; }
     else if (last && st.ap && last.d === st.ap.id) st.since = last.on;
-    const R = { tail, hex, st, log, err: (n && n.err) && (tr && tr.err) ? n.err : "" }; MAC.tail = tail; MAC.at = Date.now(); MAC.st = st; return R; })().catch(e => { MAC.p = null; throw e; })); }
+    const R = { tail, hex, st, log, err: (n && n.err) && (tr && tr.err) ? n.err : "", terr: tr && tr.err ? tr.err : "" }; MAC.tail = tail; MAC.at = Date.now(); MAC.st = st; return R; })().catch(e => { MAC.p = null; throw e; })); }
 // the track as a route: turn points (Douglas-Peucker, 3 NM) -> nearest fix or navaid within 6 NM -> joined by an airway when both are on one
 let MAC_GX = null;
 function macRoute(P, G) { if (!G || !P || P.length < 3) return "";
@@ -22328,7 +22328,7 @@ function macOpen() { let tail = macTail();
     const row = f => { const i = F.indexOf(f); return `<button type="button" class="fpir2" data-mi="${i}"${f.o && f.d ? "" : " disabled"}><span class="fpit"><b>${esc(f.o || "?")} → ${esc(f.d || "?")}</b><small>${esc(macDay(f.off))} · off ${f.offQ ? "≈" : ""}${esc(macHm(f.off))} · on ${f.onQ ? "≈" : ""}${esc(macHm(f.on))} · ${esc(durTxt((f.on - f.off) / 36e5))}${f.top > 2000 ? " · " + esc(flLbl(Math.round(f.top / 1000) * 10)) : ""}</small></span><span class="fpirt">${f.o && f.d ? "Use the route it flew ›" : "Airport not known at one end"}</span></button>`; };
     out.innerHTML = `<div class="fpil">${esc(tail)} · NOW</div><div class="macnow"><b>${esc(h1)}</b><small>${esc(h2)}</small>${ap && lidOf(TR.dep || "") !== lidOf(ap) ? `<button type="button" class="d" data-macdep="${esc(ap)}">Use ${esc(ap)} as Departure</button>` : ""}</div>
       ${pair.length ? `<div class="fpil">LAST FLOWN ${esc(TR.dep)} → ${esc(TR.dest)}</div>${row(pair[0])}` : ""}
-      <div class="fpil">FLIGHTS · tap one to reuse its route</div>${F.length ? F.map(row).join("") : `<p class="fpim">No flights in the recent track yet. adsb.lol serves about the last day; flights add up here each time you look.</p>`}
+      <div class="fpil">FLIGHTS · tap one to reuse its route</div>${F.length ? F.map(row).join("") : `<p class="fpim">${X.terr ? "adsb.lol isn't sharing past tracks with the app yet, so flights only add up here from now on." : "No flights in the recent track yet. Flights add up here each time you look."}</p>`}
       <div class="macft"><button type="button" class="cfglk" data-macre>Refresh</button><button type="button" class="cfglk" data-macoff>Stop using ADS-B for this airplane</button></div>`; }
   R.addEventListener("click", async ev => { const t = ev.target;
     if (t.closest("[data-x]")) return D0.x();
