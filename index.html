@@ -27598,11 +27598,16 @@ setTimeout(() => { offTidy().catch(() => {}); setInterval(() => offTidy().catch(
 const offAgo = t => { const m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 2880 ? `${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) + " min" : ""} ago` : Math.round(m / 1440) + " days ago"; };
 const offZ = t => { const d = new Date(t); return String(d.getUTCHours()).padStart(2, "0") + String(d.getUTCMinutes()).padStart(2, "0") + "Z"; };
 const offAgeCls = t => { const h = (Date.now() - t) / 36e5; return h < 2 ? "g" : h < 8 ? "a" : "r"; };
-const offShowing = () => navigator.onLine === false || Date.now() - OFF.hit < 3 * 6e4; window.offShowing = offShowing;
+// The bar (and saved plates) only when the device really looks offline (2026-12-31: one slow or failing address, e.g. Routes flown taking 20 s,
+// put "USING SAVED DATA 24 h ago" up on an iPad that was online). Counted: saved copies used in the last 3 min because there was no answer
+// ("net") from 3 or more addresses, or any while "Use saved data first" is on. Error answers ("err") mean the internet works: never counted.
+const offRecent = () => { const now = Date.now(), L = []; OFF.hits.forEach((h, k) => { if (now - h.t < 3 * 6e4 && h.r !== "err") L.push(h); }); return L; };
+const offShowing = () => navigator.onLine === false || OFF.use || (L => L.some(h => h.r === "use") || L.length >= 3)(offRecent()); window.offShowing = offShowing;
 const offT = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(r, ms))]);
 const offSleep = ms => new Promise(r => setTimeout(r, ms));
 async function offPool(L, n, f) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, L.length) }, async () => { while (i < L.length) { const x = L[i++]; try { await f(x); } catch (e) {} } })); }
 async function offMetaGet() { try { const r = await (await caches.open(OFFC)).match(OFFMK); return r ? await r.json() : { at: {} }; } catch (e) { return { at: {} }; } }
+if (window.caches) setTimeout(() => offMetaGet().then(M => { OFF.use = !!M.use; offBar(); }).catch(() => {}), 1500);
 async function offSw() { if (!("serviceWorker" in navigator) || !window.caches) throw new Error("This browser can't keep data for offline use.");
   if (navigator.serviceWorker.controller) return navigator.serviceWorker.controller;
   try { await navigator.serviceWorker.register("sw.js"); } catch (e) {}
@@ -27612,7 +27617,7 @@ async function offSw() { if (!("serviceWorker" in navigator) || !window.caches) 
 let offId = 0;
 function offMsg(o) { return offSw().then(c => new Promise(ok => { const id = ++offId, f = e => { if (e.data && e.data.offOk && e.data.offOk.id === id) { navigator.serviceWorker.removeEventListener("message", f); ok(e.data.offOk); } };
   navigator.serviceWorker.addEventListener("message", f); c.postMessage({ off: { ...o, id } }); setTimeout(() => { navigator.serviceWorker.removeEventListener("message", f); ok(null); }, 5000); })); }
-if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { const h = e.data && e.data.offHit; if (!h) return; OFF.hit = Date.now(); OFF.hits.set(h.k, h.at); offBar(); offBtn(); });
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { const h = e.data && e.data.offHit; if (!h) return; OFF.hit = Date.now(); OFF.hits.set(h.k, { at: h.at, t: Date.now(), r: h.r || "net" }); offBar(); offBtn(); });
 // what each saved address is, in words
 function offLabel(k) { let u; try { u = new URL(k); } catch (e) { return ["Other", k]; } const q = n => u.searchParams.get(n) || "", h = u.host, p = u.pathname;
   if (hasHelper() && k.startsWith(HELPER_URL)) { const w = p.replace(/^\//, "").split("/")[0], ids = (q("ids") || q("id") || q("icao") || q("a") || q("dep") || "").split(",").filter(Boolean);
@@ -27628,7 +27633,7 @@ function offLabel(k) { let u; try { u = new URL(k); } catch (e) { return ["Other
 // ---- the bar that says the page is showing saved data, and how old it is ----
 function offBar() { let b = document.getElementById("offbar"); if (!offShowing()) { if (b) b.classList.remove("on"); return; }
   if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "offbar"; document.body.append(b); b.addEventListener("click", () => offOpen()); }
-  let R = null; try { R = window.rtNow && window.rtNow(); } catch (e) {} const T = [...OFF.hits.values()], old = T.length ? Math.min(...T) : 0, tr = offTr()[offK(R)];
+  let R = null; try { R = window.rtNow && window.rtNow(); } catch (e) {} const T = offRecent().map(h => h.at), old = T.length ? Math.min(...T) : 0, tr = offTr()[offK(R)];
   b.className = "on " + (old ? offAgeCls(old) : tr ? offAgeCls(tr.at) : "r");
   b.innerHTML = `<i></i><span><b>${navigator.onLine === false ? "OFFLINE" : "USING SAVED DATA"}</b> ${old ? `<span class="offlong">Weather, NOTAMs and forecasts saved ${offZ(old)}, </span>${offAgo(old)}` : tr ? `Trip saved ${offZ(tr.at)}, ${offAgo(tr.at)}` : R ? "This trip wasn't saved: weather and NOTAMs can't load" : "Weather and NOTAMs can't load"}</span><em>What's saved ›</em>`; }
 window.addEventListener("online", () => { offBar(); offBtn(); }); window.addEventListener("offline", () => { offBar(); offBtn(); }); setInterval(() => { offBar(); offBtn(); }, 30000);
@@ -27717,7 +27722,7 @@ ${n ? `<button type="button" class="offdel" data-offdel>Delete saved data</butto
   const wire = el => { const redraw = () => { if (!el.isConnected) return; const op = el.querySelector(".offls") && el.querySelector(".offls").open; el.innerHTML = html(); if (op) { el.querySelector(".offls").open = true; offList(el.querySelector("[data-offls]")); } wire2(el); };
     const wire2 = el2 => { const g = el2.querySelector("[data-offgo]"); if (g) g.addEventListener("click", () => { if (!R || OFF.run) return; offRun(R, redraw); redraw(); });
       const ls = el2.querySelector(".offls"); if (ls) ls.addEventListener("toggle", () => { if (ls.open) offList(el2.querySelector("[data-offls]")); });
-      const u = el2.querySelector("[data-offuse]"); if (u) u.addEventListener("change", async () => { await offMsg({ use: u.checked }).catch(() => {}); OFF.hit = u.checked ? Date.now() : OFF.hit; offBar(); });
+      const u = el2.querySelector("[data-offuse]"); if (u) u.addEventListener("change", async () => { await offMsg({ use: u.checked }).catch(() => {}); OFF.use = u.checked; offBar(); });
       const p = el2.querySelector("[data-offplot]"); if (p) p.addEventListener("click", () => { xpClose(); try { const t = document.querySelector('#tp-tabs [data-v="rt"]'); if (t && !t.classList.contains("on")) { t.click(); setTimeout(() => { if (openK !== "rpc") toggleCheck("rpc"); }, 200); } else if (openK !== "rpc") toggleCheck("rpc"); } catch (e) {} });
       const d = el2.querySelector("[data-offdel]"); if (d) d.addEventListener("click", () => { if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = "Tap again to delete everything saved"; return; } offMsg({ clear: true }).then(() => { offTrSet({}); OFF.hits.clear(); OFF.last = null; offBtn(); offBar(); redraw(); }).catch(() => {}); }); };
     wire2(el); OFF.redraw = redraw; };

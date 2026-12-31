@@ -53,20 +53,25 @@ function offKey(u) { const x = new URL(u); x.hash = ""; [...x.searchParams.keys(
 // IFR High chart tiles (our own, from the FAA charts) are the one base map kept: Save offline stores them along the route
 const OFF_IFR = /\/airport-eval-layers\/ifrh\/tiles\//;
 const offTile = u => /\{[xyz]\}|\/tile[s]?\/|\/\d{1,2}\/\d{1,6}\/\d{1,6}(@2x)?(\.\w{3,4})?$|basemaps|arcgisonline|tiles\.arcgis|gibs\.earthdata|tile\.openstreetmap|mesonet\.agron|adsb|api\.github\.com/i.test(u);
-function offTell(e, k, at) { e.waitUntil((async () => { try { const id = e.clientId || e.resultingClientId; const L = id ? [await self.clients.get(id)] : await self.clients.matchAll({ type: "window" }); L.forEach(c => c && c.postMessage({ offHit: { k, at } })); } catch (x) {} })()); }
+function offTell(e, k, at, r) { e.waitUntil((async () => { try { const id = e.clientId || e.resultingClientId; const L = id ? [await self.clients.get(id)] : await self.clients.matchAll({ type: "window" }); L.forEach(c => c && c.postMessage({ offHit: { k, at, r } })); } catch (x) {} })()); }
 async function offNet(q, rec) { if (rec && q.mode === "no-cors") { try { const r = await fetch(q.url, { mode: "cors", credentials: "omit" }); if (r.ok) return r; } catch (x) {} } return fetch(q); }
 async function offPut(c, k, r, rec) { const M = await offMeta(); if (r.type === "opaque") { if (!rec && !M.op[k]) return; if (!M.op[k] && Object.keys(M.op).length >= OFF_OPQ) return; M.op[k] = 1; }
   else if (!r.ok || +(r.headers.get("content-length") || 0) > OFF_BIG || /no-store/i.test(r.headers.get("cache-control") || "") && /private/i.test(r.headers.get("cache-control") || "")) return;
   try { await c.put(k, r); M.at[k] = Date.now(); await offSave(); offPrune(); } catch (x) {} }
+// Why the saved copy answered, for the page's bar: "use" (Use saved data first), "net" (no answer, over 12 s, or a Wi-Fi sign-in page: looks offline),
+// "err" (the site answered with an error, so the internet works). After an error the saved copy is only used while it is under 6 h old:
+// a day-old forecast shown as if live is worse than the tile's own "didn't load" note (2026-12-31: iPad showed 24 h old data while online).
+const OFF_ERRMAX = 6 * 36e5;
 async function offFetch(e, q) { const M = await offMeta(), k = offKey(q.url), rec = M.rec > Date.now(), have = !!M.at[k];
-  const c = await caches.open(OFF_C), saved = async () => { const h = have && await c.match(k); if (h) offTell(e, k, M.at[k]); return h; };
-  if (M.use && have && !rec) { const h = await saved(); if (h) { e.waitUntil(offNet(q, false).then(r => r && (r.ok || r.type === "opaque") ? offPut(c, k, r, false) : 0).catch(() => {})); return h; } }
+  const c = await caches.open(OFF_C), saved = async r => { const h = have && await c.match(k); if (h) offTell(e, k, M.at[k], r); return h; };
+  if (M.use && have && !rec) { const h = await saved("use"); if (h) { e.waitUntil(offNet(q, false).then(r => r && (r.ok || r.type === "opaque") ? offPut(c, k, r, false) : 0).catch(() => {})); return h; } }
   let net = null; const go = offNet(q, rec);
   try { net = have ? await Promise.race([go, new Promise(r => setTimeout(() => r(null), OFF_WAIT))]) : await go; } catch (x) { net = null; }
   const html = net && net.ok && /text\/html/i.test(net.headers.get("content-type") || "") && !/\.html?$/i.test(new URL(k).pathname); // airplane Wi-Fi sign-in page in place of the data
   if (net && (net.ok || net.type === "opaque") && !(html && have)) { if (!html) e.waitUntil(offPut(c, k, net.clone(), rec)); return net; }
   if (!net && have) e.waitUntil(go.then(r => r && (r.ok || r.type === "opaque") ? offPut(c, k, r, rec) : 0).catch(() => {})); // came back late: keep it for next time
-  const h = await saved(); if (h) return h; if (net) return net; return Response.error(); }
+  if (net && !html && (!have || Date.now() - M.at[k] > OFF_ERRMAX)) return net; // online, the site said no, and the saved copy is old: let the page show it didn't load
+  const h = await saved(net && !html ? "err" : "net"); if (h) return h; if (net) return net; return Response.error(); }
 self.addEventListener("fetch", e => { const q = e.request; if (q.method !== "GET" || q.headers.has("range")) return;
   const u = q.url; if (!/^https:/.test(u) || u.startsWith(SCOPE.origin + "/") || (offTile(u) && !OFF_IFR.test(u)) || /^(audio|video|iframe|frame|document|script|style|font)$/.test(q.destination) || /\/(push|sync|stats|usage|fa)\b/.test(new URL(u).pathname)) return;
   e.respondWith(offFetch(e, q)); });
