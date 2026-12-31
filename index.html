@@ -7225,6 +7225,8 @@ function twqPlace(pt, ctx) { const T = ctx.CH[pt.id], lim = pt.lim, len = c => t
 // words for a part's limits ("G9 TO V", "WEST OF A7")
 const twqLimTxt = lim => { if (!lim) return ""; const r = x => x.ty === "RWY" ? "RWY " + String(x.id).replace("/", "-") : x.ty === "END" ? "RWY " + x.id + " END" : x.ty === "GATE" ? "GATE " + x.id : x.ty === "OFF" ? x.txt : x.ty === "AREA" ? x.txt : x.id;
   return lim.k === "btn" ? `${r(lim.x)} TO ${r(lim.y)}` : lim.k === "dir" ? `${({ N: "NORTH", S: "SOUTH", E: "EAST", W: "WEST" })[lim.dir] || lim.dir} OF ${r(lim.ref)}` : lim.k === "off" ? `${lim.ft} FT ${lim.dir} OF ${r(lim.ref)}` : lim.k === "endft" ? `${lim.dir} ${lim.ft} FT` : ""; };
+/* lower-case the words, keep taxiway/runway/gate names as written: "WEST OF A7" -> "west of A7" (Steven 2026-12-31) */
+const twqLimLc = t => String(t).replace(/\b[A-Z]{3,}\b/g, w => /^(RWY|TWY|ILS|TXL)$/.test(w) ? w : w.toLowerCase()).replace(/\b(OF|TO)\b/g, w => w.toLowerCase()).replace(/\bFT\b/g, "ft");
 // closures from free text (D-ATIS or NOTAM)
 // tag on a taxiway whose closed or limited stretch can't be placed (Steven 2026-12-22, was "LIMITS?"): RESTRICTED when the NOTAM limits (wingspan, weight, TO/EXC/FOR) rather than closes
 const txTag = (c, short) => { const r = !!(c.fx || /restricted/.test(c.why || "")); return (r ? "RESTRICTED" : "PART CLOSED") + (short ? "" : " · see NOTAM"); };
@@ -7234,7 +7236,7 @@ function txParse(text, src) {
   t.split(/\.(?:\s+|$)/).forEach(snt => { if (!/\b(?:TWYS?|TXLS?|TAXIWAYS?|TAXILANES?)\b/.test(snt) || !/\b(?:CLSD|CLOSED)\b/.test(snt)) return; const q = twqParse(snt); if (!q || !q.closed) return;
     const raw = snt.trim().replace(/[,;]\s*$/, ""), rx = r => [r.ty === "RWY" || r.ty === "END" ? "RWY" : "TWY", r.ty === "TWY" || r.ty === "RWY" ? r.id : r.ty === "END" ? r.id + " end" : r.txt.toLowerCase()];
     q.parts.forEach(pt => { if (pt.cl === false) return; const L = pt.lim, c = { k: "tw", t: pt.id, lim: L, raw, src };
-      if (pt.rs != null ? pt.rs : q.lim) Object.assign(c, { mode: L && L.k === "btn" ? "b" : "a", rs: 1, why: "restricted, not fully closed" }); else if (!L) c.mode = "w"; else if (L.k === "btn") c.mode = "b"; else Object.assign(c, { mode: "a", why: L.k === "part" ? L.txt : twqLimTxt(L).toLowerCase() });
+      if (pt.rs != null ? pt.rs : q.lim) Object.assign(c, { mode: L && L.k === "btn" ? "b" : "a", rs: 1, why: "restricted, not fully closed" }); else if (!L) c.mode = "w"; else if (L.k === "btn") c.mode = "b"; else Object.assign(c, { mode: "a", why: L.k === "part" ? L.txt : twqLimLc(twqLimTxt(L)) });
       if (L && L.k === "btn") { c.x = rx(L.x); c.y = rx(L.y); } out.push(c); }); });
   const rr = /\b(?:RWY|RY)\s+(\d{1,2}[LRC]?\s*[\/-]\s*\d{1,2}[LRC]?)\s+(?:CLSD|CLOSED)\b(\s+(?:TO|EXC)\b)?/g;
   while ((m = rr.exec(t))) if (!m[2]) out.push({ k: "rw", t: txRwN(m[1]), raw: m[0].trim(), src });
@@ -7292,7 +7294,7 @@ function txSvg(A, v, small, sel) {
 function txItem(c, i) {
   const cls = c.k === "rw" ? "" : c.st === "r" ? "" : c.st === "a" ? " a" : " n";
   const hd = c.k === "rw" ? c.rcs && c.rcs.st === "x" ? `Runway ${esc(c.t.replace("/", "-"))} ${esc(rcLater(c.rcs))}` : `Runway ${esc(c.t.replace("/", "-"))} closed${c.rcs && c.rcs.taxi ? " except taxi" : ""}${c.rcs && c.rcs.st === "c" && !c.rcs.full[0].atis ? ` ${esc(rcWin(c.rcs.full[0]))}` : ""}` : c.st === "n" ? `TWY ${esc(c.t)}: not on the map` : c.st === "nomap" ? `TWY ${esc(c.t)} closed${c.mode === "b" ? `, ${esc(c.x[1])} to ${esc(c.y[1])}` : c.mode === "a" ? ", part" : ""}`
-    : c.st === "a" && !c.ex ? `TWY ${esc(c.t)}: whole taxiway marked, exact limits not placed` : `TWY ${esc(c.t)} ${c.rs ? "restricted" : "closed"}${c.mode === "b" ? `, ${esc(c.x[1])} to ${esc(c.y[1])}` : c.lim && c.lim.k !== "part" ? ", " + esc(twqLimTxt(c.lim).toLowerCase()) : ""}`;
+    : c.st === "a" && !c.ex ? `TWY ${esc(c.t)}: whole taxiway marked, exact limits not placed` : `TWY ${esc(c.t)} ${c.rs ? "restricted" : "closed"}${c.mode === "b" ? `, ${esc(c.x[1])} to ${esc(c.y[1])}` : c.lim && c.lim.k !== "part" ? ", " + esc(twqLimLc(twqLimTxt(c.lim))) : ""}`;
   const sub = c.st === "n" ? `Not on the map here: OpenStreetMap and the FAA diagram don't show taxiway ${esc(c.t)}.` : [c.st === "a" && c.why ? c.why + (c.ex ? "" : ", so the whole taxiway is marked") : "", c.est || ""].filter(Boolean).map(w => esc(w.charAt(0).toUpperCase() + w.slice(1)) + ".").join(" ");
   const cb = txMappable(c) ? `<label class="txcb" title="Show on the diagram"><input type="checkbox" data-txcb="${i}" checked aria-label="Show on the diagram"></label>` : "";
   return `<div class="txi${cls}${cb ? " cb" : ""}" data-i="${i}" role="button" tabindex="0">${cb}<span class="txs">${esc(c.src.toUpperCase())}</span><span class="txhid">NOT SHOWN ON DIAGRAM</span><b>${hd}</b>${sub ? `<div class="meta">${sub}</div>` : ""}<div class="txr">${esc(c.raw)}</div></div>`;
