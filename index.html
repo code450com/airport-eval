@@ -11316,6 +11316,8 @@ let sgT = null;
 fields.forEach(k => { const el = inp(k);
   el.addEventListener("focus", () => { if (!el.value.trim() || (k === "dest" && sgAddr(el.value.trim()))) sgShow(k); });
   el.addEventListener("input", () => { const a = k === "dest" && sgAddr(el.value.trim()); el.classList.toggle("tpaddr", a); clearTimeout(sgT); sgT = setTimeout(() => sgShow(k), el.value.trim() ? (a ? 120 : 250) : 0); });
+  /* Steven 2026-12-30: compute the trip as soon as a complete airport is typed, no Enter needed (waits 0.7 s of no typing, only for a known airport, keeps focus) */
+  el.addEventListener("input", () => { clearTimeout(el._ac); const v = el.value.trim().toUpperCase(); if (!v || v === (TR[k] || "") || sgAddr(el.value.trim())) return; el._ac = setTimeout(() => { const w = el.value.trim().toUpperCase(); if (w !== v || w === (TR[k] || "") || !lidOf(w)) return; commit(k); }, 700); });
   el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); sgHide(); const v = el.value.trim();
       if (k === "dest" && window.dfOpen && v.length >= 4 && !lidOf(v.toUpperCase()) && !/^[A-Za-z0-9]{3,4}$/.test(v)) { el.value = TR[k] || ""; el.classList.remove("tpaddr"); el.blur(); window.dfOpen(v); return; } commit(k); el.blur(); } if (e.key === "Escape") sgHide(); });
   el.addEventListener("blur", () => setTimeout(() => { if (document.activeElement === el) return; if (sgEl && sgEl.parentElement === el.parentElement) sgHide(); if (k === "dest" && sgAddr(el.value.trim())) return; el.classList.remove("tpaddr"); if (el.value.trim().toUpperCase() !== (TR[k] || "")) commit(k); }, 150)); });
