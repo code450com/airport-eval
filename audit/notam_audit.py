@@ -228,7 +228,7 @@ def main():
     cnt = {}
     for o in R:
         for f in o["flags"]: cnt[f] = cnt.get(f, 0) + 1
-    flagged = [{k: o[k] for k in ("key", "lid", "raw", "id", "kind", "how", "flags")} for o in R if o["flags"] and o["key"] not in done]
+    flagged = [{k: o[k] for k in ("key", "lid", "raw", "id", "kind", "how", "flags")} for o in R if o["flags"] and not done.get(o["key"], {}).get("ok")]  # judged wrong but not fixed stays on the list
     rep = {"at": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()), "tpp": tpp, "airports": len(N), "placements": len(R), "flags": cnt, "flagged": flagged, "review": review, "backlog": max(0, sum(1 for o in R if o["lid"] in RSET and (o["segs"] or o.get("ring")) and o["key"] not in done) - len(review))}
     json.dump(rep, open(os.path.join(HERE, "notam-audit.json"), "w"), indent=1)
     lines = [f"- **{o['lid']}** {o['id']} · {', '.join(o['flags'])} · `{o['raw'][:140]}`" for o in flagged]
