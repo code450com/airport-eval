@@ -3,7 +3,8 @@
 
 1. Live taxiway and ramp NOTAMs: from the helper's NOTAM database (Cloudflare D1, same secrets as notam-sync), else from the helper's
    /notam lookup for the top airports.
-2. OpenStreetMap taxiways and ramps for each airport (the same Overpass query the app makes).
+2. OpenStreetMap taxiways and ramps for each airport (the same Overpass query the app makes). Airports Overpass did not deliver, and the
+   gates of every airport, come from Overture Maps (a monthly copy of OpenStreetMap, one pass over all airports, under a minute).
 3. audit/notam_audit.js runs the app's own reader and placer on every NOTAM and tests each placement with independent rules
    (FAA diagram label agreement, BTN ends at the named places, stretch length, unconfirmed spots, not placed).
 4. For the top 100 airports (TOP below) and every U.S. airport with airline service (Steven agreed to spend credits there) every placement not reviewed yet is drawn on the FAA airport
@@ -78,10 +79,8 @@ def notams_helper(lids, apts):
     return out
 
 def osm(lid, A):
-    E = [(e[1], e[2]) for r in A.get("r") or [] for e in (r[14] if len(r) > 14 and r[14] else []) if len(e) > 2 and e[1] is not None]
-    if not E: return None
-    la, lo = [e[0] for e in E], [e[1] for e in E]
-    b = (min(la) - .02, min(lo) - .03, max(la) + .02, max(lo) + .03)  # roughly the app's osmBox
+    b = box(A)  # roughly the app's osmBox
+    if not b: return None
     q = f'[out:json][timeout:25];way["aeroway"~"^(taxiway|taxilane|apron|terminal|hangar)$"]({",".join(f"{v:.4f}" for v in b)});out tags geom;'
     for ep in OVERPASS:
         try:
@@ -90,6 +89,57 @@ def osm(lid, A):
             if els: return els
         except Exception: pass
     return None
+
+def box(A):
+    E = [(e[1], e[2]) for r in A.get("r") or [] for e in (r[14] if len(r) > 14 and r[14] else []) if len(e) > 2 and e[1] is not None]
+    if not E: return None
+    la, lo = [e[0] for e in E], [e[1] for e in E]
+    return (min(la) - .02, min(lo) - .03, max(la) + .02, max(lo) + .03)
+
+def overture(lids, apts):
+    """({lid: ways}, {lid: [[gate, lat, lon]]}) from the newest Overture release: one pass over the row groups that touch the airports."""
+    try: import pyarrow, shapely
+    except ImportError: subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pyarrow", "shapely"], check=True); import shapely
+    import pyarrow.compute as pc, pyarrow.fs as pf, pyarrow.parquet as pq
+    from concurrent.futures import ThreadPoolExecutor
+    B = {l: b for l in lids for b in [box(apts[l])] if b}
+    O, G = {l: [] for l in B}, {l: [] for l in B}
+    s3 = pf.S3FileSystem(anonymous=True, region="us-west-2", proxy_options=os.environ.get("HTTPS_PROXY") or None)
+    rel = max(f.path for f in s3.get_file_info(pf.FileSelector("overturemaps-us-west-2/release")) if f.type == pf.FileType.Directory)
+    files = [f.path for f in s3.get_file_info(pf.FileSelector(rel + "/theme=base/type=infrastructure"))]
+    with ThreadPoolExecutor(16) as ex: metas = list(ex.map(lambda p: pq.read_metadata(p, filesystem=s3), files))
+    jobs = []
+    for p, m in zip(files, metas):
+        ix = {m.row_group(0).column(i).path_in_schema: i for i in range(m.num_columns)}
+        for g in range(m.num_row_groups):
+            st = lambda c: m.row_group(g).column(ix["bbox." + c]).statistics
+            a, b, c, d = st("xmin").min, st("xmax").max, st("ymin").min, st("ymax").max
+            L = [l for l, q in B.items() if a < q[3] and b > q[1] and c < q[2] and d > q[0]]
+            if L: jobs.append((p, m, g, L))
+    def read(j):
+        p, m, g, L = j; out = []
+        t = pq.ParquetFile(p, filesystem=s3, metadata=m).read_row_group(g, columns=["geometry", "names", "source_tags", "class", "subtype", "bbox"], use_threads=False)
+        t = t.filter(pc.equal(t["subtype"], "airport")); bb = t["bbox"].combine_chunks()
+        x0, x1, y0, y1 = [bb.field(k) for k in ("xmin", "xmax", "ymin", "ymax")]
+        for l in L:
+            q = B[l]; k = pc.and_(pc.and_(pc.less(x0, q[3]), pc.greater(x1, q[1])), pc.and_(pc.less(y0, q[2]), pc.greater(y1, q[0])))
+            for r in t.filter(k).to_pylist():
+                gm = shapely.from_wkb(r["geometry"]); tg = dict(r["source_tags"] or []); nm = (r["names"] or {}).get("primary"); c = r["class"]
+                if nm: tg.setdefault("name", nm)
+                if c == "airport_gate":
+                    if tg.get("ref") or nm: out.append((G, l, [tg.get("ref") or nm, gm.centroid.y, gm.centroid.x]))
+                    continue
+                if tg.get("aeroway") not in ("taxiway", "taxilane", "apron", "terminal", "hangar"):
+                    if c not in ("taxiway", "taxilane", "apron", "terminal"): continue
+                    tg["aeroway"] = c
+                for h in (gm.geoms if hasattr(gm, "geoms") else [gm]):
+                    cs = h.exterior.coords if h.geom_type == "Polygon" else h.coords
+                    if len(cs) > 1: out.append((O, l, {"type": "way", "tags": tg, "geometry": [{"lat": v[1], "lon": v[0]} for v in cs]}))
+        return out
+    with ThreadPoolExecutor(8) as ex:
+        for out in ex.map(read, jobs):
+            for D, l, v in out: D[l].append(v)
+    return O, G
 
 def render(pdfp, fit, segs, ring, outp):
     """The FAA diagram with the placement drawn on it (red), cropped around it."""
@@ -142,7 +192,17 @@ def main():
         p = os.path.join(WORK, "osm", lid + ".json")
         if os.path.exists(p) and os.path.getsize(p) > 2: continue
         els = osm(lid, apts[lid]); json.dump(els or [], open(p, "w")); time.sleep(1)
+    fill = []  # Overture stand-ins: used today, then removed so the map cache keeps asking Overpass for these airports
+    try:
+        O, G = overture(list(N), apts); os.makedirs(os.path.join(WORK, "gates"), exist_ok=True)
+        for lid in N:
+            p = os.path.join(WORK, "osm", lid + ".json")
+            if G.get(lid): json.dump(G[lid], open(os.path.join(WORK, "gates", lid + ".json"), "w"))
+            if O.get(lid) and not (os.path.exists(p) and os.path.getsize(p) > 2): json.dump(O[lid], open(p, "w")); fill.append(p)
+        print(f"audit: Overture map copy used for {len(fill)} airports, gates at {sum(1 for l in G if G[l])}")
+    except Exception as ex: print("overture:", ex)
     subprocess.run(["node", os.path.join(HERE, "notam_audit.js")], check=True)
+    for p in fill: os.remove(p)
     R = json.load(open(os.path.join(WORK, "result.json")))
     try: done = json.load(open(os.path.join(HERE, "reviewed.json")))
     except Exception: done = {}

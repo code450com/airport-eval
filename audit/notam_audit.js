@@ -2,6 +2,7 @@
 // Runs the app's own NOTAM reader and placer (the twq* / twqSpot code in index.html, loaded as-is) on every live taxiway and ramp NOTAM,
 // then tests each placement with rules the placer itself doesn't use, so a wrong placement is caught by a second, independent look.
 // In:  audit/work/notams.json {LID: [text, ...]}, audit/work/osm/<LID>.json (OpenStreetMap ways, as the app loads them), data.js, geo/<LID>.json
+//      audit/work/gates/<LID>.json (OpenStreetMap gates, [[name, lat, lon]])
 // Out: audit/work/result.json [{ lid, raw, id, kind, how, flags: [...], segs: [[[lat, lon], ...]], ring }]
 // Rules:
 //   name   the closed stretch is on a taxiway whose FAA diagram label of that name is more than 600 ft away (OpenStreetMap name may be wrong)
@@ -29,11 +30,12 @@ for (const [lid, T] of Object.entries(N)) {
   let osm = null; try { osm = JSON.parse(fs.readFileSync(path.join(W, "osm", lid + ".json"), "utf8")); } catch (e) {}
   if (!osm || !osm.length) continue; // map not fetched (Overpass busy): skip rather than flag everything
   let g = null; try { g = JSON.parse(fs.readFileSync(path.join(ROOT, "geo", lid + ".json"), "utf8")); } catch (e) {}
+  try { C.TWC_GATES[lid] = JSON.parse(fs.readFileSync(path.join(W, "gates", lid + ".json"), "utf8")); } catch (e) {} // gates, as the app loads them
   C.GEOW[lid] = g && g.d && g.d.w ? g.d.w.filter(w => w[0] !== "X") : []; C.GEOWN[lid] = g && g.wn ? new Set(g.wn) : undefined; C.GEOS[lid] = (g && g.d && g.d.s) || (SPOTS[lid] && SPOTS[lid].s) || [];
   const P = X.txProj(A); if (!P) continue; const ctx = X.twqCtx(A, osm, lid, P), LL = s => s.map(q => P.inv(q).map(v => +v.toFixed(6)));
   for (const raw0 of T) { const t = String(raw0).toUpperCase().replace(/\s+/g, " ").trim(); if (!/\b(CLSD|CLOSED|WIP|CONST)\b/.test(t)) continue;
     const rec = (o) => out.push({ lid, raw: t, ...o });
-    const m = /\bAPRON\s+(.+?)\s+(?:(NORTH|SOUTH|EAST|WEST)\s+(\d+)\s?FT\s+)?(CLSD|CLOSED|WIP)\b/.exec(t);
+    const m = /\bAPRON\s+(.+?)\s+(?:(NORTH|SOUTH|EAST|WEST|(?:NORTH|SOUTH)(?:EAST|WEST)|[NS][EW]?|[EW])\s+(\d+)\s?FT\s+)?(CLSD|CLOSED|WIP)\b/.exec(t);
     if (m && !/\bTWY\b/.test(m[1]) && !/^(?:TXLS?|TAXILANES?)\b/.test(m[1])) { // ramp NOTAM: same order as the app's close-up (map name, then the FAA label)
       const tok = s => String(s || "").toUpperCase().replace(/\bGA\b/g, "GENERAL AVIATION").replace(/\b(APRON|RAMP|PARKING|AREA|THE)\b/g, " ").replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean), want = tok(m[1]);
       const hit = want.length && osm.filter(e => e.tags.aeroway === "apron" && (e.tags.name || e.tags.ref) && e.geometry.length > 3).find(e => { const T2 = tok(e.tags.name || e.tags.ref); return T2.length && (want.every(w => T2.includes(w)) || T2.every(w => want.includes(w))); });
