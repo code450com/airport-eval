@@ -1788,6 +1788,22 @@ async function adsbRoute(u) {
     for (const k in L) { try { const f = await fetch(L[k], { headers: { "User-Agent": "airport-eval-helper", "Referer": "https://adsb.lol/" } }); const x = await f.text(); out[k] = { st: f.status, ct: f.headers.get("content-type"), n: x.length, head: x.slice(0, k === "ladd" ? 1500 : 400) }; } catch (e) { out[k] = { err: String(e) }; } }
     return out;
   }
+  if (t === "reg") { const r = (u.searchParams.get("r") || "").toUpperCase().replace(/[^A-Z0-9-]/g, ""); if (r.length < 3) return { err: "bad registration" };
+    const g = await adsbGet("https://api.adsb.lol/v2/reg/" + r, 300); if (g.st !== 200) return { err: "adsb.lol " + g.st };
+    const a = (JSON.parse(g.txt).ac || [])[0]; return a ? { hex: a.hex, r: a.r, t: a.t } : { nf: 1 }; }
   if (!/^[0-9a-f]{6}$/.test(hex)) return { err: "bad hex" };
-  return { err: "not ready" };
+  if (t === "now") { const g = await adsbGet("https://api.adsb.lol/v2/hex/" + hex, 20); if (g.st !== 200) return { err: "adsb.lol " + g.st };
+    const j = JSON.parse(g.txt), a = (j.ac || [])[0]; if (!a) return { none: 1, now: j.now };
+    const k = ["hex", "flight", "r", "t", "alt_baro", "alt_geom", "gs", "track", "baro_rate", "lat", "lon", "seen", "seen_pos", "squawk", "type", "lastPosition"], o = {}; k.forEach(x => { if (a[x] != null) o[x] = a[x]; });
+    return { ac: o, now: j.now }; }
+  if (t === "trace" || t === "day") { const xx = hex.slice(-2), d = (u.searchParams.get("d") || "").replace(/[^0-9-]/g, "");
+    const L = t === "day" ? (/^\d{4}-\d{2}-\d{2}$/.test(d) ? ["https://adsb.lol/globe_history/" + d.replace(/-/g, "/") + "/traces/" + xx + "/trace_full_" + hex + ".json"] : [])
+      : ["https://adsb.lol/data/traces/" + xx + "/trace_full_" + hex + ".json", "https://globe.adsb.lol/data/traces/" + xx + "/trace_full_" + hex + ".json"];
+    let last = 0; for (const url of L) { let g; try { g = await adsbGet(url, t === "day" ? 86400 : 300); } catch (e) { continue; } last = g.st; if (g.st !== 200) continue;
+      let j; try { j = JSON.parse(g.txt); } catch (e) { continue; } if (!j || !Array.isArray(j.trace)) continue;
+      // [seconds after ts, lat, lon, baro alt ft or -1 on the ground, ground speed kt, flags (2 = new leg)]
+      const P = j.trace.filter(q => q && q[1] != null && q[2] != null).map(q => [Math.round(q[0]), +(+q[1]).toFixed(4), +(+q[2]).toFixed(4), q[3] === "ground" ? -1 : q[3] == null ? null : Math.round(q[3]), q[4] == null ? null : Math.round(q[4]), q[6] || 0]);
+      return { ts: j.timestamp, r: j.r, t: j.t, pts: P }; }
+    return last === 404 || !last ? { none: 1 } : { err: "adsb.lol " + last }; }
+  return { err: "bad t" };
 }
