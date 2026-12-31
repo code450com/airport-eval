@@ -2041,7 +2041,7 @@ async function osmFetch(ep, q, stop) {
 }
 // callers asking for the same airport while a lookup is under way share it (2026-12-19: one airport open sent the same taxiway
 // query 6 times to each of the 3 servers, because the cache only fills when the first answer comes back)
-const osmLive = {};
+const osmLive = {}, osmFail = {};
 const GEOW = {}; // taxiway names printed on the FAA airport diagram, as [name, lat, lon] (georef.py -> geo/<LID>.json d.w): fallback when OpenStreetMap connectors have no ref
 const GEOWP = {};
 const GEOS = {}; // named spots printed on the FAA airport diagram (run-up / de-ice / hold pads, ramps, FBOs, terminals...), as [label, lat, lon, leader 0/1] (georef.py -> geo/<LID>.json d.s)
@@ -2057,7 +2057,8 @@ function faaTwOk(lid, osm) { const S = GEOWN[lid]; if (!S || !S.size) return () 
 async function loadOSMa(A, key) {
   if (window.__OSM_MOCK) return window.__OSM_MOCK;
   if (key in osmCache) return osmCache[key];
-  return osmLive[key] || (osmLive[key] = loadOSM0(A, key).finally(() => { delete osmLive[key]; }));
+  if (osmFail[key] && Date.now() - osmFail[key] < 9e4) throw new Error("OSM unavailable"); // after a failed load, wait 90 s before asking all 4 servers again (every map redraw asked)
+  return osmLive[key] || (osmLive[key] = loadOSM0(A, key).catch(e => { osmFail[key] = Date.now(); throw e; }).finally(() => { delete osmLive[key]; }));
 }
 async function loadOSM0(A, key) {
   const local = osmLoadLocal(key); if (local) return (osmCache[key] = local);
@@ -7685,7 +7686,7 @@ function timTick() {
 }
 setInterval(timTick, 1000);
 
-window.fwRefresh = () => { const q = apt.value.trim().toUpperCase(), lid = lidOf(q), A = lid && D.apts[lid]; if (!A) return; const W = window.tripWin ? window.tripWin(lid) : null;
+window.fwRefresh = () => { const q = document.getElementById("apt").value.trim().toUpperCase(), lid = lidOf(q), A = lid && D.apts[lid]; if (!A) return; const W = window.tripWin ? window.tripWin(lid) : null;
   if ((W ? W.k + Math.round(W.t / 6e5) : "") === (FWU[lid] || "")) return; const tok = ansTok;
   [["taf", loadTaf], ["fc", loadFc]].forEach(([k, f]) => { if (tileOff(k)) return; f(A, true).then(v => { if (tok === ansTok && v) setAns(k, v); }).catch(() => {}); if (openK === k) f(A).catch(() => {}); }); };
 const WXL = [["met", loadMet], ["hsp", loadHsp], ["rcc", loadRcc], ["txc", loadTxc], ["calc", loadCalc], ["tim", loadTime], ["nas", loadNas], ["taf", loadTaf], ["ntm", loadNtm], ["trf", loadTrf], ["low", loadLow], ["tsm", loadTs], ["snw", loadSnow], ["frs", loadFrost], ["wnd", loadWind], ["fog", loadFog], ["spr", loadSpr], ["fc", loadFc], ["alm", loadAltm], ["dna", loadDensAlt], ["dei", loadDeice], ["wsh", loadShear], ["wal", loadAlerts], ["tfr", loadTfr], ["pir", loadPirep]];
@@ -8834,7 +8835,7 @@ function masterDraw() {
   box.querySelectorAll("[data-hs]").forEach(b => b.addEventListener("click", () => { const n = +b.dataset.hs; mState.hsSel = mState.hsSel === n ? null : n; masterDraw(); }));
   box.querySelectorAll("[data-fbp],[data-fbi]").forEach(b => b.addEventListener("click", e => { if (e.target.closest("a")) return; const n = +(b.dataset.fbp || b.dataset.fbi); mState.fbSel = mState.fbSel === n ? null : n; masterDraw(); }));
   const dgSave = L => dgLS("dgL-" + pg, JSON.stringify(L));
-  const layOn = k => { if (on(k)) return; if (mBox && mTmp) { mTmp = [...mTmp, k]; dgSave(mTmp); return; } mLayers = [...mLayers, k]; try { localStorage.setItem("mlayers", JSON.stringify(mLayers)); } catch (e) {} dgSave(mLayers); };
+  const layOn = k => { if (on(k)) return; if (mBox && mTmp) { mTmp = [...mTmp, k]; dgSave(mTmp); return; } mLayers = [...mLayers, k]; try { localStorage.setItem("mlayers", JSON.stringify(mLayers)); } catch (e) {} dgSave(mLayers); }; window.dgLayOn = layOn; /* the live gate window (pbFa) turns the route layer on from outside this draw */
   const layOff = k => { if (mBox && mTmp) { mTmp = mTmp.filter(x => x !== k); dgSave(mTmp); return; } mLayers = mLayers.filter(x => x !== k); try { localStorage.setItem("mlayers", JSON.stringify(mLayers)); } catch (e) {} dgSave(mLayers); };
   const zoomTo = (la, lo, f) => { const sv = box.querySelector(".mzsvg svg[data-gll]"); if (!sv) return; const [la0, lo0, cx, F] = sv.dataset.gll.split(",").map(Number); mState.zoom = { x: (lo - lo0) * cx * F, y: (la0 - la) * F, f: Math.max(f, (mState.zoom && mState.zoom.f) || 1) }; };
   /* a menu key: the switch (and the side key) shows or hides the layer, the label opens the list (Steven 2026-12-23 "Pattern not deselecting") */
@@ -12208,7 +12209,7 @@ async function openPlan(R, b) { try { await needX(); } catch (e) {}
 const hasHelper = () => typeof HELPER_URL === "string" && !!HELPER_URL;
 const helper = (path, ms) => hzJson(HELPER_URL + path, ms || 15000);
 // AWC answers with an empty body when nothing is in force (e.g. no CWAs), which is not valid JSON: read that as an empty list, not a failure (Steven 2026-12-31, "CWAs didn't load").
-const helperList = async (path, ms) => { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 15000); try { const r = await fetch(HELPER_URL + path, { signal: ctl.signal, cache: "no-store" }); if (!r.ok) throw new Error(r.status); const x = (await r.text()).trim(); return x ? JSON.parse(x) : []; } finally { clearTimeout(t); } };
+const HLC = {}; const helperList = (path, ms) => { const c = HLC[path]; if (c && Date.now() - c.t < 18e4) return c.p; const p = helperList0(path, ms); HLC[path] = { t: Date.now(), p }; p.catch(() => { if (HLC[path] && HLC[path].p === p) delete HLC[path]; }); return p; }; /* one answer shared for 3 min: route hazards, ash and the map layers all ask */ const helperList0 = async (path, ms) => { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 15000); try { const r = await fetch(HELPER_URL + path, { signal: ctl.signal, cache: "no-store" }); if (!r.ok) throw new Error(r.status); const x = (await r.text()).trim(); return x ? JSON.parse(x) : []; } finally { clearTimeout(t); } };
 // METAR text → the tool's own decoder (wxGroup), so categories match the rest of the page
 function metOfRaw(raw) { const t = String(raw || "").replace(/^(METAR|SPECI)\s+/, "").trim().split(/\s+/); return t.length > 2 ? wxGroup(t.slice(2)) : null; }
 const catName = c => ["VFR", "MVFR", "IFR", "LIFR"][c] || "—";
@@ -12992,7 +12993,7 @@ const AH_CC = { RED: "#c62828", ORANGE: "#e07b16", YELLOW: "#d9b310", GREEN: "#3
 // ash clouds from both sources: { src, a (advisory), t (cloud time), h (+hours), b, tp (ft), rings [[lo, la]], mv } or SIGMET { t0, t1 }
 function asGet() { if (ASH.p && Date.now() - ASH.at < 5 * 6e4) return ASH.p; ASH.at = Date.now(); const demo = ahDemo("ashdemo");
   const lay = fetch(demo ? "ash-demo.json" : `${WXG_URL}/ash.json`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(J => J && demo ? ahShift(J, "2026-12-16T16:00Z", ["t", "iss"]) : J).catch(() => null);
-  const sig = demo ? Promise.resolve([]) : helper("/isigmet", 8000).then(awList).catch(() => []);
+  const sig = demo ? Promise.resolve([]) : helperList("/isigmet", 8000).then(awList).catch(() => []);
   ASH.p = Promise.all([lay, sig]).then(([J, S]) => { const C = [], ft = v => v == null || v === "" ? null : +v < 1000 ? +v * 100 : +v;
     ((J && J.adv) || []).filter(a => !/STATUS:\s*(TEST|EXER)/i.test(a.raw || "")).forEach(a => (a.cl || []).forEach(c => { if (!c.r || c.r.length < 3) return; C.push({ src: "VAA", a, t: Date.parse(c.t) || Date.parse(a.iss) + c.h * 36e5, h: c.h, b: +c.b || 0, tp: +c.tp || 60000, rings: [c.r.map(([la, lo]) => [lo, la])], mv: c.mv }); }));
     (S || []).filter(g => /^VA\b|VOLC|ASH/i.test(g.hazard || "")).forEach(g => { const t0 = +awT(g.validTimeFrom) || Date.now(), t1 = +awT(g.validTimeTo) || t0 + 6 * 36e5; if (t1 < Date.now()) return;
@@ -13931,7 +13932,7 @@ function rmdFaaLayer(d, onFail) { const T = d.geo.t, [la0, lo0, a, b, c, dd, e, 
 function rmdHook(map, R) { const AP = rmdApts(R); if (!AP.length || map._rmd) return; map._rmd = 1;
   if (!map.getPane("rmdgP")) { const pn = map.createPane("rmdgP"); pn.style.zIndex = 390; pn.style.pointerEvents = "none"; }
   const pane = map.getPane("rmdgP"), C = map.getContainer();
-  let cur = [], faa = null, faaLid = "", tmr = 0, sw = null, swLid = "";
+  let cur = [], faa = null, faaLid = "", tmr = 0, sw = null;
   const mode = () => { try { return localStorage.getItem("rmdK") === "faa" ? "faa" : "app"; } catch (e) { return "app"; } };
   const near = () => { const b = map.getBounds(), c = map.getCenter(); return AP.filter(P => { let lo = P.lon0; while (lo - c.lng > 180) lo -= 360; while (lo - c.lng < -180) lo += 360; return b.pad(.05).intersects(L.latLngBounds([P.lat0 - P.rad, lo - P.rad * 1.4], [P.lat0 + P.rad, lo + P.rad * 1.4])); }); };
   const op = () => Math.max(0, Math.min(1, (map.getZoom() - RMD_Z0) / (RMD_Z1 - RMD_Z0)));
@@ -18310,7 +18311,7 @@ async function pbFa(A, lid, box) { const o = box.querySelector("#pbfaout"), id =
     const rows = [["Depart", `${esc(f.o || "?")}${f.go ? " · gate " + esc(f.go) : ""}${f.to ? " · T" + esc(f.to) : ""}`], ["Arrive", `${esc(f.d || "?")}${f.gd ? " · gate " + esc(f.gd) : ""}${f.td ? " · T" + esc(f.td) : ""}`], ["Out (sched / est)", `${tz(f.sout)} / ${tz(f.eout)}${lateT ? " · " + lateT : ""}`], ["Tail", `${esc(f.reg || "—")}${f.type ? " · " + esc(f.type) : ""}`]];
     const body = `${gate ? `<div class="fagg"><small>${mode === "out" ? "DEPARTS FROM GATE" : "ARRIVES AT GATE"}</small><b>${esc(gate)}</b></div><button type="button" class="dgpb fagu" data-pbuse="${esc(gate)}">${mode === "out" ? "Taxi out from" : "Taxi in to"} gate ${esc(gate)}</button>` : `<p class="meta fagn">No gate posted yet.</p>`}<dl class="fagl">${rows.map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("")}</dl><div class="cap">FlightAware, your key.</div>`;
     const root = win ? faWinShow(head(f.status ? `<span class="chip n">${esc(f.status)}</span>` : "") + body) : (o.innerHTML = body, o);
-    const u = root.querySelector("[data-pbuse]"); if (u) u.onclick = () => { pbSetGate(lid, u.dataset.pbuse); try { localStorage.setItem("pbMode:" + lid, mode); localStorage.setItem("pbFrom:" + lid, ""); } catch (e) {} faWinClose(); if (win) { mState.fIn = null; layOn("route"); mState.pbd && (mState.pbd = { ...mState.pbd, mode }); masterDraw(); if (window.pbM.open && document.getElementById("pbbbox")) window.pbM.open(A, lid); } else pbbOpen(A, lid); };
+    const u = root.querySelector("[data-pbuse]"); if (u) u.onclick = () => { pbSetGate(lid, u.dataset.pbuse); try { localStorage.setItem("pbMode:" + lid, mode); localStorage.setItem("pbFrom:" + lid, ""); } catch (e) {} faWinClose(); if (win) { mState.fIn = null; window.dgLayOn && window.dgLayOn("route"); mState.pbd && (mState.pbd = { ...mState.pbd, mode }); masterDraw(); if (window.pbM.open && document.getElementById("pbbbox")) window.pbM.open(A, lid); } else pbbOpen(A, lid); };
   } catch (e) { say(/key/i.test(e.message) ? "No FlightAware key saved. Add it in Customize › Connections." : `Couldn't look it up (${esc(e.message)}). ${navigator.onLine === false || /fetch|network|connection/i.test(e.message) ? "Needs a connection." : "Check your key in Customize › Connections."}`); } }
 window.pbbOpen = pbbOpen;
 WXL.unshift(["pbb", loadPbb]);
@@ -27993,7 +27994,7 @@ html body #tmicard .tmib{padding-bottom:8px!important}html body .tmib>.xtab{grid
 .tmiw small{font-size:.75rem;font-weight:700;color:#55606e}.tmia{display:flex;flex-wrap:wrap;gap:8px}.tmimap{margin:0 0 10px}#tmicard .tmimap .leaflet-container{height:340px!important;min-height:0!important}
 .tmipg{margin:10px 0 4px}.tmipg dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:6px 0 10px;font-size:.9375rem;line-height:1.4}.tmipg dt{font-weight:800;color:var(--navy)}.tmipg dd{margin:0;color:#26384a}.tmitb{display:flex;align-items:flex-end;gap:2px;height:64px;margin-top:26px}.tmitb i{flex:1 1 0;min-width:0;background:#f0c98c;border-radius:3px 3px 0 0;position:relative}.tmitb i.me{background:var(--navy)}.tmitb i b{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;font:800 .8125rem system-ui,sans-serif;color:var(--navy);background:#fff;padding:0 4px;border-radius:4px;z-index:1}.tmitx{display:flex;gap:2px;border-top:1px solid #d5dce4;padding-top:2px}.tmitx span{flex:1 1 0;min-width:0;font-size:.75rem;color:#55606e;white-space:nowrap;overflow:visible}
 .tmid ul{margin:6px 0;padding-left:18px}.tmid li{margin:3px 0}.tmie{border:1px solid #f3d19c;background:#fffaf2;border-radius:10px;padding:8px 10px;margin-bottom:6px}.tmien{font-size:1.6rem;font-weight:900;color:var(--navy);line-height:1.1}
-.tmiol2{margin-top:8px}.tmirr{list-style:none;padding-left:0!important}.tmipl{margin-top:8px}.tmipl summary{cursor:pointer;font-weight:700}.tmipl li{font:12px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+.tmiol2{margin-top:8px}.tmirr{list-style:none;padding-left:0!important}
 .ra.tmiol{background:#eef1f4;color:#5b6b7a;border-color:#d8dee6}
 @media (max-width:640px){.tmib{grid-template-columns:1fr auto;grid-template-areas:"t w" "c c" "b b" "s x"}.tmib .chip{justify-self:start}.tmiby{margin-left:0}}</style>
 <style id="compactcss">
