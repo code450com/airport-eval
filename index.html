@@ -11307,9 +11307,11 @@ function sgAltOpen(k) { if (k !== "alt" && k !== "alt2") return false; const dl 
   return true; }
 function sgRecent(k) { let R = [];
   if (sgAltOpen(k)) return; try { R = JSON.parse(localStorage.getItem("recentApts") || "[]"); } catch (e) {} const used = fields.filter(f => f !== k).map(f => (TR[f] || "").toUpperCase());
-  R = R.filter(id => id && !used.includes(String(id).toUpperCase())).slice(0, 6); if (!R.length) return;
+  const mr = k === "dep" && window.macDepRow ? window.macDepRow() : "", mid = mr && window.MAC.st.ap.id; R = R.filter(id => id && id !== mid && !used.includes(String(id).toUpperCase())).slice(0, 6);
+  if (k === "dep" && !mr && window.macWarm && window.macOn() && window.macTail() && !sgRecent.w) { sgRecent.w = 1; window.macWarm().then(() => { sgRecent.w = 0; const el = inp("dep"); if (window.macDepRow() && document.activeElement === el && !el.value.trim()) { sgHide(); sgRecent("dep"); } }); }
+  if (!R.length && !mr) return;
   sgEl = document.createElement("div"); sgEl.className = "tpsg tprc"; sgEl.setAttribute("role", "listbox");
-  sgEl.innerHTML = `<div class="tprch">RECENT</div>` + R.map(id => { const l = lidOf(id), a = l && D.apts[l], w = !a && window.G5W && wOf(id), W = w && G5W.apts[w]; return `<button type="button" role="option" data-id="${esc(id)}"><b>${esc(id)}</b>${a ? ` · ${esc(a.n)} · ${esc(a.c)}${a.s ? ", " + esc(a.s) : ""}` : W ? ` · ${esc(W.n)} · ${esc([W.c, cntName(W.s)].filter(Boolean).join(", "))}` : ""}</button>`; }).join("");
+  sgEl.innerHTML = mr + (R.length ? `<div class="tprch">RECENT</div>` : "") + R.map(id => { const l = lidOf(id), a = l && D.apts[l], w = !a && window.G5W && wOf(id), W = w && G5W.apts[w]; return `<button type="button" role="option" data-id="${esc(id)}"><b>${esc(id)}</b>${a ? ` · ${esc(a.n)} · ${esc(a.c)}${a.s ? ", " + esc(a.s) : ""}` : W ? ` · ${esc(W.n)} · ${esc([W.c, cntName(W.s)].filter(Boolean).join(", "))}` : ""}</button>`; }).join("");
   inp(k).parentElement.appendChild(sgEl);
   sgEl.addEventListener("mousedown", e => { const b = e.target.closest("button"); e.preventDefault(); if (!b) return; inp(k).value = b.dataset.id; sgHide(); commit(k); inp(k).blur(); }); }
 let sgT = null;
@@ -21782,7 +21784,7 @@ function profFormHtml(first) { const P = profCur(), eq = PREF.eq || {}, ac = MOD
   const chip = (v, l, on, a) => `<button type="button" class="pfc${on ? " on" : ""}" ${a}="${v}">${l}</button>`;
   return `<div class="pff">
     <div class="pfpaste"><button type="button" class="pfpb" data-pfpaste aria-expanded="false" title="Paste an ICAO flight plan (from ARINCDirect, ForeFlight, FltPlan...) to fill in this airplane"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5 2h6v2H5zM4 3H3v11h10V3h-1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg> Paste a flight plan</button><span class="meta">Fills in the registration, type, equipment and speed. You check it first.</span></div>
-    <div class="pfpair"><div class="pfpc"><div class="pfl">REGISTRATION <small>(optional) · any country, e.g. N12345, C-FABC</small></div><div class="pfrow"><span class="pfjw"><input class="cfgsel pfn" data-pf="tail" maxlength="10" value="${esc(P.tail || "")}" placeholder="N12345" name="pf-tail-search" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" enterkeyhint="go"><button type="button" class="pfjb" data-pfgo aria-label="Look up registration" title="Look up registration"><i class="pfji" aria-hidden="true"></i></button></span><button type="button" class="pfb" data-pflook hidden>Look up</button></div></div>
+    <div class="pfpair"><div class="pfpc"><div class="pfl">REGISTRATION <small>(optional) · any country, e.g. N12345, C-FABC</small></div><div class="pfrow"><span class="pfjw"><input class="cfgsel pfn" data-pf="tail" maxlength="10" value="${esc(P.tail || "")}" placeholder="N12345" name="pf-tail-search" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" enterkeyhint="go"><button type="button" class="pfjb" data-pfgo aria-label="Look up registration" title="Look up registration"><i class="pfji" aria-hidden="true"></i></button></span><button type="button" class="pfb" data-pflook hidden>Look up</button></div>${P.tail ? `<button type="button" class="cfglk macpl" data-macopen>Where is it now? ADS-B ›</button>` : ""}</div>
     <div class="pfpc"><div class="pfl">AIRPLANE <small>type to search: maker or model</small></div><div class="pfrow pfacw"><input class="cfgsel pfacd" data-pfacd name="pf-type-search" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="done" placeholder="e.g. G650, King Air 350, Citation, PC-12" value="${esc(m ? (/^G\d/.test(m.name) ? "Gulfstream " : "") + m.name : (PREF.acdm || ""))}" style="min-width:min(340px,100%)"><datalist id="acdList" hidden>${Object.keys(MODELS).map(k => `<option value="${esc(MODELS[k].name)}">Gulfstream · weight bearing from AOM data</option>`).join("")}</datalist></div></div></div><div class="pfreg" hidden></div>${m ? `<div class="pfreg">${esc(m.name)}: weight bearing uses the AOM pavement data.</div>` : `<div class="pfacdm">${acdLine()}</div>`}
     <div class="pfl">KIND</div><div class="pfchips">${PROF_KIND.map(([v, l]) => chip(v, l, kind === v, "data-pfk")).join("")}</div>
     <div class="pfrow pfnums" style="margin-top:6px">${m ? `<span class="meta">Max takeoff <b>${fmt(m.mtow)} lb</b> · weight bearing from the ${esc(m.name)} AOM data</span>${pfSeatIn()}` : `<span class="cfgnum">Max takeoff <input type="number" min="0" step="100" data-pf="mtow" value="${PREF.mtow || ""}" placeholder="—"><i class="pfu">lb</i></span><span class="cfgnum">Cruise TAS <input type="number" min="0" step="5" data-pf="tas" value="${PREF.tas || ""}" placeholder="—"><i class="pfu">kt</i>${tasIsEst() ? ` <em class="tasest">estimate</em>` : ""}</span>${pfSeatIn()}<span class="meta">Weight bearing shows published runway limits only</span>`}</div>
@@ -22109,6 +22111,7 @@ function fpiOpen() { const sv = (() => { try { return JSON.parse(localStorage.ge
   const md = sv.m === "ap" ? "ap" : "id", A0 = String(TR.dep || "").toUpperCase(), Z0 = String(TR.dest || "").toUpperCase();
   const D0 = sdOpen(`<div class="fpic"><div class="fpih"><b>Import flight plan</b><button type="button" class="fpix xcl" data-x aria-label="Close">${XCL}</button></div>
     <button type="button" class="fpif" data-file><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/></svg><span><b>Open a file</b><small>.fpl from ForeFlight or Garmin</small></span></button>
+    <button type="button" class="fpif" data-mac><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v7l8 4v2l-8-2v4l3 2v1l-3-1-3 1v-1l3-2v-4l-8 2v-2l8-4z"/></svg><span><b>My airplane</b><small>Where it is and the routes it flew, from ADS-B</small></span></button>
     <div class="fpig">FROM FLIGHTAWARE</div>
     ${key ? `<div class="fpis" role="tablist"><button type="button" role="tab" data-m="id" aria-selected="${md === "id"}">Flight or tail</button><button type="button" role="tab" data-m="ap" aria-selected="${md === "ap"}">Between airports</button></div>
     <div class="fpiq" data-q="id"${md === "id" ? "" : " hidden"}><span class="fpii"><input data-noclr id="fpiId" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="UA123 or N123AB" aria-label="Flight or tail number" value="${esc(sv.id || "")}" enterkeyhint="search"></span><button type="button" class="d" data-find>Find</button></div>
@@ -22190,6 +22193,7 @@ function fpiOpen() { const sv = (() => { try { return JSON.parse(localStorage.ge
   R.addEventListener("click", ev => { const t = ev.target;
     if (t.closest("[data-x]")) return D0.x();
     if (t.closest("[data-file]")) { D0.x(); return fpiPick(); }
+    if (t.closest("[data-mac]")) { D0.x(); return macOpen(); }
     if (t.closest("[data-conn]")) { D0.x(); return cfgOpen("conn"); }
     const m = t.closest("[data-m]"); if (m) { R.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-selected", b === m)); R.querySelectorAll(".fpiq").forEach(f => { f.hidden = f.dataset.q !== m.dataset.m; }); out.innerHTML = ""; L = []; save({ m: m.dataset.m }); const f = R.querySelector(`.fpiq[data-q="${m.dataset.m}"] input`); if (f && !f.value) f.focus(); return; }
     const cd = t.closest(".fpicd"); if (cd) { const nv = t.closest("[data-nav]"); if (nv) { if (!nv.disabled) card(SEL + +nv.dataset.nav); return; } if (!t.closest("[data-use2]")) return; }
@@ -22207,6 +22211,143 @@ function fpiOpen() { const sv = (() => { try { return JSON.parse(localStorage.ge
     const a = document.activeElement; if (a && a.blur) a.blur(); };
   R.querySelectorAll(".fpiq").forEach(f => { f.querySelector("[data-find]").addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); find(f); });
     f.querySelectorAll("input").forEach(i => i.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); find(f); } })); }); }
+// ---- My airplane (Steven 2026-12-31): the airplane's own ADS-B from adsb.lol open data (unfiltered: an FAA LADD-blocked tail still shows;
+// a privacy ICAO address (PIA) does not). Three uses: where it is now (offered first in the empty Departure box), actual takeoff/landing
+// times on My Trips pages, and the track it really flew matched to fixes/airways as a reusable route. The tail never leaves the device:
+// U.S. N-numbers turn into the ICAO hex here (FAA's fixed N-number -> Mode S mapping); other countries ask adsb.lol by registration.
+// Flights found are kept on this device (localStorage macLog, 120 days), so times and routes build up even though adsb.lol only serves recent tracks.
+const MAC_CS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+function macNHex(t) { t = String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); const n = t.slice(1);
+  if (t[0] !== "N" || !/^[1-9](\d{0,4}|\d{0,3}[A-HJ-NP-Z]{1,2})$/.test(n) || n.length > 5) return "";
+  const so = s => (MAC_CS.length + 1) * MAC_CS.indexOf(s[0]) + 1 + (s.length > 1 ? MAC_CS.indexOf(s[1]) + 1 : 0), B = [0, 10111, 951, 35];
+  let o = 0xa00001 + (+n[0] - 1) * 101711;
+  for (let i = 1; i < n.length; i++) { const c = n[i];
+    if (MAC_CS.includes(c)) { o += i === 4 ? 1 + MAC_CS.indexOf(c) : so(n.slice(i, i + 2)); break; }
+    if (i === 4) { o += 1 + MAC_CS.length + +c; break; } o += +c * B[i] + 601; }
+  return o.toString(16).padStart(6, "0"); }
+const macLS = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
+const macLSs = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const macOn = () => { try { return localStorage.getItem("macOn") === "1"; } catch (e) { return false; } };
+function macTail() { try { return String(profCur().tail || "").toUpperCase().replace(/[^A-Z0-9-]/g, ""); } catch (e) { return ""; } }
+const MAC = { st: null, at: 0, p: null };
+async function macCall(q) { if (!(typeof HELPER_URL === "string" && HELPER_URL)) throw new Error("Helper not set up");
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 15000); let r;
+  try { r = await fetch(`${HELPER_URL}/adsb?${q}`, { cache: "no-store", signal: ac.signal }); } catch (e) { throw new Error(e.name === "AbortError" ? "adsb.lol didn't answer in 15 seconds" : "No connection"); } finally { clearTimeout(tm); }
+  const j = await r.json().catch(() => ({ err: "HTTP " + r.status })); if (j.err) throw new Error(j.err); return j; }
+async function macHex(tail) { const t = String(tail || "").toUpperCase().replace(/-/g, ""); if (!t) return ""; const h = macNHex(t); if (h) return h;
+  const C = macLS("macHexC", {}); if (C[t]) return C[t]; const j = await macCall("t=reg&r=" + encodeURIComponent(tail)); if (j.hex) { C[t] = j.hex; macLSs("macHexC", C); } return j.hex || ""; }
+// nearest airport to a position (U.S. data, then the world list), within R NM
+let MAC_AP = null;
+function macNear(c, R) { R = R || 4; if (!MAC_AP) { MAC_AP = []; try { for (const [lid, A] of Object.entries(D.apts)) { const p = aptLL(A); if (p) MAC_AP.push([p[0], p[1], icaoOfA(A) || lid, lid]); } } catch (e) {} }
+  let best = null, bd = R; for (const a of MAC_AP) { if (Math.abs(a[0] - c[0]) > .3) continue; const d = nmTo(c, a); if (d < bd) { bd = d; best = { id: a[2], lid: a[3], d }; } }
+  if (!best && window.G5W) { for (const [id, W] of Object.entries(G5W.apts)) { if (W.la == null || Math.abs(W.la - c[0]) > .3) continue; const d = nmTo(c, [W.la, W.lo]); if (d < bd) { bd = d; best = { id, d, world: 1 }; } } }
+  return best; }
+// split a trace into flights: a flight starts at the first airborne point after the ground (or after a 45 min gap) and ends on the ground
+function macLegs(J) { const P = (J && J.pts || []).map(q => ({ t: (J.ts + q[0]) * 1000, c: [q[1], q[2]], a: q[3], g: q[3] === -1 || (q[4] != null && q[4] < 45 && (q[3] == null || q[3] < 15000)), s: q[4] })), out = [];
+  let cur = null, lastG = null;
+  const end = (q, onG) => { if (!cur) return; const air = cur.P; if (air.length >= 5 && air[air.length - 1].t - air[0].t > 8 * 6e4) {
+      const f = air[0], l = air[air.length - 1], lo = q => q.a == null || q.a < 6000 || q.g;
+      const o = lo(cur.from || f) ? macNear((cur.from || f).c, 5) : null, d = onG ? macNear(onG.c, 5) : lo(l) ? macNear(l.c, 8) : null;
+      out.push({ o: o && o.id, d: d && d.id, off: f.t, offQ: !cur.from, on: onG ? onG.t : l.t, onQ: !onG, top: Math.max(0, ...air.map(x => x.a || 0)), P: air.map(x => [+x.c[0].toFixed(3), +x.c[1].toFixed(3)]) }); }
+    cur = null; };
+  for (const q of P) {
+    if (q.g) { if (cur) end(q, q); lastG = q; continue; }
+    if (cur && q.t - cur.P[cur.P.length - 1].t > 45 * 6e4) end(null, null);
+    if (!cur) cur = { from: lastG && q.t - lastG.t < 15 * 6e4 ? lastG : null, P: [] };
+    cur.P.push(q); }
+  if (cur) { const l = cur.P[cur.P.length - 1]; if (Date.now() - l.t > 20 * 6e4) end(null, null); else { cur.live = 1; MAC.air = cur; } }
+  return out; }
+function macLogGet() { return macLS("macLog", {}); }
+function macLogAdd(tail, F) { const L = macLogGet(), k0 = String(tail).replace(/-/g, ""); const A = L[k0] = L[k0] || [];
+  F.forEach(f => { const i = A.findIndex(x => Math.abs(x.off - f.off) < 20 * 6e4); if (i >= 0) A[i] = Object.assign(A[i], f); else A.push(f); });
+  const cut = Date.now() - 120 * 864e5; L[k0] = A.filter(x => x.off > cut).sort((a, b) => b.off - a.off).slice(0, 150); macLSs("macLog", L); return L[k0]; }
+// live position + recent flights for the profile's tail; t = 0 uses an answer up to 5 minutes old
+async function macFetch(force) { const tail = macTail(); if (!tail) throw new Error("No registration in this airplane's profile");
+  if (!force && MAC.p && MAC.tail === tail && Date.now() - MAC.at < 5 * 6e4) return MAC.p;
+  return (MAC.p = (async () => { const hex = await macHex(tail); if (!hex) throw new Error(`adsb.lol doesn't know ${tail}. It may fly with a privacy (PIA) address.`);
+    try { await needW(); } catch (e) {}
+    const [n, tr] = await Promise.all([macCall("t=now&hex=" + hex).catch(e => ({ err: e.message })), macCall("t=trace&hex=" + hex).catch(e => ({ err: e.message }))]);
+    MAC.air = null; const F = tr && tr.pts ? macLegs(tr) : []; const log = macLogAdd(tail, F);
+    let st = null; const a = n && n.ac;
+    if (a && a.lat != null) { const g = a.alt_baro === "ground" || (a.gs != null && a.gs < 45), c = [a.lat, a.lon];
+      st = { live: 1, g, c, alt: a.alt_baro === "ground" ? 0 : a.alt_baro, gs: a.gs, trk: a.track, seen: Date.now() - (a.seen_pos || a.seen || 0) * 1000, ap: g ? macNear(c, 3) : null, near: g ? null : macNear(c, 60) }; }
+    const last = log[0];
+    if (!st || !st.g) { if (!st && last && last.d) st = { g: 1, ap: { id: last.d }, since: last.on }; }
+    else if (last && st.ap && last.d === st.ap.id) st.since = last.on;
+    const R = { tail, hex, st, log, err: (n && n.err) && (tr && tr.err) ? n.err : "" }; MAC.tail = tail; MAC.at = Date.now(); MAC.st = st; return R; })().catch(e => { MAC.p = null; throw e; })); }
+// the track as a route: turn points (Douglas-Peucker, 3 NM) -> nearest fix or navaid within 6 NM -> joined by an airway when both are on one
+let MAC_GX = null;
+function macRoute(P, G) { if (!G || !P || P.length < 3) return "";
+  if (!MAC_GX) { MAC_GX = { g: {}, aw: {} }; for (const [id, c] of Object.entries(G.p)) { const k = Math.floor(c[0] * 2) + "," + Math.floor(c[1] * 2); (MAC_GX.g[k] = MAC_GX.g[k] || []).push([id, c]); }
+    for (const [aw, S] of Object.entries(G.w)) { const seq = []; S.forEach(s => { if (!seq.length || seq[seq.length - 1] !== s[0]) seq.push(s[0]); if (s[1]) seq.push(s[1]); }); seq.forEach((f, i) => { (MAC_GX.aw[f] = MAC_GX.aw[f] || []).push([aw, i]); }); } }
+  const a0 = P[0], z0 = P[P.length - 1], mid = P.filter(c => nmTo(c, a0) > 20 && nmTo(c, z0) > 25); if (mid.length < 2) return "";
+  const xy = c => [c[0] * 60, c[1] * 60 * Math.cos(c[0] * Math.PI / 180)], X = mid.map(xy), keep = new Uint8Array(mid.length); keep[0] = keep[mid.length - 1] = 1;
+  const dp = (i, j) => { let m = 0, k = -1; const [ax, ay] = X[i], [bx, by] = X[j], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1e-9;
+    for (let n = i + 1; n < j; n++) { const [px, py] = X[n], u = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / L2)), d = Math.hypot(px - ax - u * (bx - ax), py - ay - u * (by - ay)); if (d > m) { m = d; k = n; } }
+    if (m > 3 && k > 0) { keep[k] = 1; dp(i, k); dp(k, j); } };
+  dp(0, mid.length - 1);
+  const near = c => { let b = null, bd = 6; const la = Math.floor(c[0] * 2), lo = Math.floor(c[1] * 2); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) (MAC_GX.g[(la + i) + "," + (lo + j)] || []).forEach(([id, p]) => { const d = nmTo(c, p) - (id.length <= 3 ? 1 : 0); if (d < bd) { bd = d; b = id; } }); return b; };
+  const W = []; mid.forEach((c, i) => { if (!keep[i]) return; const f = near(c); if (f && W[W.length - 1] !== f) W.push(f); }); if (!W.length) return "";
+  const out = [W[0]];
+  for (let i = 1; i < W.length; i++) { const a = MAC_GX.aw[W[i - 1]] || [], b = MAC_GX.aw[W[i]] || [], prev = out.length > 2 ? out[out.length - 2] : "";
+    let hit = null, hg = 99; a.forEach(x => b.forEach(y => { if (y[0] !== x[0]) return; const gp = Math.abs(y[1] - x[1]) - (x[0] === prev ? 1.5 : 0); if (gp < hg && gp <= 40) { hg = gp; hit = x[0]; } }));
+    if (hit && hit === prev) out[out.length - 1] = W[i]; // still on the same airway: drop the fix in between
+    else { if (hit) out.push(hit); out.push(W[i]); } }
+  return out.join(" "); }
+const macHm = t => rcHm(t), macDay = t => new Date(t).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+const macAgo = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 2 ? "just now" : m < 90 ? m + " min ago" : m < 36 * 60 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
+const macNm = id => { try { const l = lidOf(id), A = l && D.apts[l]; if (A) return A.n; const W = window.G5W && G5W.apts[id]; return W ? W.n : ""; } catch (e) { return ""; } };
+function macStTxt(st) { if (!st) return ["Not seen lately", "No live position, and no flight in the recent track. Parked airplanes with the transponder off don't show."];
+  if (st.g && st.ap) return [`On the ground at ${st.ap.id}`, [macNm(st.ap.id), st.live ? "seen " + macAgo(st.seen) : "", st.since ? "landed " + macDay(st.since) + " " + macHm(st.since) : ""].filter(Boolean).join(" · ")];
+  if (st.g) return ["On the ground", "Not at a known airport · seen " + macAgo(st.seen)];
+  return [`Flying${st.alt ? " at " + flLbl(Math.round(st.alt / 100)) : ""}${st.gs ? " · " + Math.round(st.gs) + " kt" : ""}`, [st.near ? `near ${st.near.id}` : "", "seen " + macAgo(st.seen)].filter(Boolean).join(" · ")]; }
+// the Departure dropdown row, when the airplane sits at an airport
+function macDepRow() { const st = MAC.st; if (!macOn() || !st || !st.g || !st.ap || !st.ap.id || MAC.tail !== macTail()) return "";
+  return `<div class="tprch">YOUR AIRPLANE</div><button type="button" role="option" data-id="${esc(st.ap.id)}" class="macdr"><b>${esc(st.ap.id)}</b> · ${esc(macTail())} ${st.since ? "landed here " + esc(macDay(st.since)) : st.live ? "is here now" : "is here"}</button>`; }
+// My Trips page: the flown times, from flights kept on this device (looked up once if the trip was in the last 30 hours)
+async function macTrip(box) { const el = box.querySelector("[data-tpgact]"); if (!el) return; const row = el.closest("b"), lab = row && row.previousElementSibling;
+  const [dep, dest, etd] = el.dataset.tpgact.split("|"), t0 = +etd; const hide = () => { if (row) row.hidden = true; if (lab) lab.hidden = true; };
+  if (!macOn() || !macTail() || !t0 || t0 > Date.now()) return hide();
+  const same = (a, b) => { if (!a || !b) return false; a = a.toUpperCase(); b = b.toUpperCase(); return a === b || (lidOf(a) && lidOf(a) === lidOf(b)); };
+  const pick = L => L.filter(f => f.off > t0 - 6 * 36e5 && f.off < t0 + 12 * 36e5 && (same(f.o, dep) || same(f.d, dest))).sort((a, b) => Math.abs(a.off - t0) - Math.abs(b.off - t0))[0];
+  let f = pick(macLogGet()[macTail().replace(/-/g, "")] || []);
+  if (!f && Date.now() - t0 < 30 * 36e5) { el.textContent = "Checking ADS-B…"; try { const R = await macFetch(); f = pick(R.log); } catch (e) {} }
+  if (!el.isConnected) return; if (!f) { el.textContent = "Not found in the ADS-B track"; el.classList.add("macno"); return; }
+  el.textContent = `Off ${f.offQ ? "≈" : ""}${macHm(f.off)} · On ${f.onQ ? "≈" : ""}${macHm(f.on)} · ${durTxt((f.on - f.off) / 36e5)}${!same(f.d, dest) && f.d ? " · landed " + f.d : ""}`; }
+// the window: now, recent flights, Use this route / Use as Departure
+function macOpen() { let tail = macTail();
+  const D0 = sdOpen(`<div class="fpic macw"><div class="fpih"><b>My airplane</b><button type="button" class="fpix xcl" data-x aria-label="Close">${XCL}</button></div><div class="maco"></div>
+    <div class="fpicap">From adsb.lol open ADS-B data, so a blocked (LADD) tail still shows. A privacy ICAO address (PIA) doesn't. ADS-B has no flight plan: routes here are the track flown, matched to fixes. Flights found are kept on this device.</div></div>`), R = D0.o, out = R.querySelector(".maco");
+  R.querySelector("[role=dialog]").classList.add("fpiw2"); let F = [];
+  const ask = () => { out.innerHTML = `<div class="fpil">REGISTRATION</div><div class="fpiq"><span class="fpii"><input data-noclr id="macT" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="N12345" aria-label="Registration" enterkeyhint="go"></span><button type="button" class="d" data-macset>Find it</button></div><p class="fpim">Saved to this airplane's profile (${esc(profLabel(profCur()))}).</p>`; };
+  async function draw(force) { tail = macTail(); if (!tail) return ask(); try { localStorage.setItem("macOn", "1"); } catch (e) {}
+    out.innerHTML = `<p class="fpim">Looking for ${esc(tail)} on adsb.lol…</p>`; let X;
+    try { X = await macFetch(force); } catch (e) { out.innerHTML = `<p class="fpim">Didn't work: ${esc(e.message)}</p><div class="sdb"><button type="button" data-macre>Try again</button></div>`; return; }
+    if (!out.isConnected) return; F = X.log.slice(0, 12); const [h1, h2] = macStTxt(X.st), ap = X.st && X.st.g && X.st.ap && X.st.ap.id;
+    const pair = TR.dep && TR.dest ? F.filter(f => f.o && f.d && lidOf(f.o) === lidOf(TR.dep) && lidOf(f.d) === lidOf(TR.dest)) : [];
+    const row = f => { const i = F.indexOf(f); return `<button type="button" class="fpir2" data-mi="${i}"${f.o && f.d ? "" : " disabled"}><span class="fpit"><b>${esc(f.o || "?")} → ${esc(f.d || "?")}</b><small>${esc(macDay(f.off))} · off ${f.offQ ? "≈" : ""}${esc(macHm(f.off))} · on ${f.onQ ? "≈" : ""}${esc(macHm(f.on))} · ${esc(durTxt((f.on - f.off) / 36e5))}${f.top > 2000 ? " · " + esc(flLbl(Math.round(f.top / 1000) * 10)) : ""}</small></span><span class="fpirt">${f.o && f.d ? "Use the route it flew ›" : "Airport not known at one end"}</span></button>`; };
+    out.innerHTML = `<div class="fpil">${esc(tail)} · NOW</div><div class="macnow"><b>${esc(h1)}</b><small>${esc(h2)}</small>${ap && lidOf(TR.dep || "") !== lidOf(ap) ? `<button type="button" class="d" data-macdep="${esc(ap)}">Use ${esc(ap)} as Departure</button>` : ""}</div>
+      ${pair.length ? `<div class="fpil">LAST FLOWN ${esc(TR.dep)} → ${esc(TR.dest)}</div>${row(pair[0])}` : ""}
+      <div class="fpil">FLIGHTS · tap one to reuse its route</div>${F.length ? F.map(row).join("") : `<p class="fpim">No flights in the recent track yet. adsb.lol serves about the last day; flights add up here each time you look.</p>`}
+      <div class="macft"><button type="button" class="cfglk" data-macre>Refresh</button><button type="button" class="cfglk" data-macoff>Stop using ADS-B for this airplane</button></div>`; }
+  R.addEventListener("click", async ev => { const t = ev.target;
+    if (t.closest("[data-x]")) return D0.x();
+    if (t.closest("[data-macre]")) return draw(true);
+    if (t.closest("[data-macoff]")) { try { localStorage.setItem("macOn", "0"); } catch (e) {} MAC.st = null; D0.x(); appNote("ADS-B off for your airplane. Open My airplane to turn it back on."); return; }
+    if (t.closest("[data-macset]")) { const v = R.querySelector("#macT").value.toUpperCase().replace(/\s+/g, ""); if (!v) return; const P = profCur(); P.tail = v; if (!P.name) P.name = v; profPut(PROF); try { profChipDraw(); } catch (e) {} return draw(true); }
+    const dp = t.closest("[data-macdep]"); if (dp) { D0.x(); inp("dep").value = dp.dataset.macdep; commit("dep"); appNote(`Departure set to ${dp.dataset.macdep}`); return; }
+    const r = t.closest("[data-mi]"); if (!r || r.disabled) return; const f = F[+r.dataset.mi]; if (!f) return;
+    r.querySelector(".fpirt").textContent = "Matching the track to fixes…"; let G = null; try { G = await needR(); } catch (e) {}
+    const rt = macRoute(f.P, G), fl = f.top > 2000 ? Math.round(f.top / 1000) * 10 : 0;
+    if (!rt) { r.querySelector(".fpirt").textContent = "Too short or off the U.S. airways to match. Try another."; return; }
+    fpiText("", "", await fpiFaPlan(f.o, f.d, rt, fl, "", macTail(), `ADS-B · flown ${macDay(f.off)} (track matched to fixes; time not copied)`)); });
+  R.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.id === "macT") { ev.preventDefault(); R.querySelector("[data-macset]").click(); } });
+  draw(false); }
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-macopen]")) { e.preventDefault(); macOpen(); } });
+window.macOpen = macOpen; window.macTrip = macTrip; window.macDepRow = macDepRow; window.macWarm = macWarm; window.macOn = macOn; window.macTail = macTail; window.MAC = MAC; window.macLogGet = macLogGet;
+// warm the Departure suggestion: on load (once) and when the empty Departure box is tapped, at most every 5 minutes
+function macWarm() { if (!macOn() || !macTail()) return Promise.resolve(); return macFetch(false).catch(() => {}); }
+setTimeout(macWarm, 4000);
 // FlightAware wants ICAO codes: a 3-letter U.S. ID is looked up for its ICAO code (DEN -> KDEN, FNL -> KFNL)
 function icaoOf2(q) { q = String(q || "").toUpperCase(); if (q.length === 4) return q; try { const A = D.apts[q]; if (A) return icaoOfA(A) || q; } catch (e) {} return q; }
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-fpimp]")) { e.preventDefault(); e.stopPropagation(); fpiOpen(); } }, true);
@@ -22214,7 +22355,7 @@ document.addEventListener("click", e => { if (e.target.closest && e.target.close
 @media (max-width:600px){#tqclkrow>.fpib{padding:4px 9px;gap:5px;font-size:.6875rem}#tqclkrow>.fpib .fpiw{display:none}}.fpid>b{display:block}.fpid .sdb [data-x]{background:#fff!important;color:var(--navy)!important;border:1px solid #cfd8e1!important}.fpid .sdb .d{background:var(--navy)!important;color:#fff!important}.fpid .fpin{font-size:.75rem;color:var(--mute);margin:2px 0 8px}.fpid .fpin{overflow-wrap:anywhere}.fpid dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0;text-align:left;font-size:.875rem}.fpid dt{font-weight:800;color:var(--mute);font-size:.6875rem;text-transform:uppercase;letter-spacing:.05em;padding-top:3px}.fpid dd{margin:0;min-width:0;overflow-wrap:anywhere}.fpid .fpir{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;max-height:30vh;overflow:auto}
 .sdlg .fpif{min-height:0;padding:10px 12px;font-weight:400}.sdlg .fpif b{margin:0;font-size:1rem}.sdlg .fpir2{min-height:0;padding:8px 10px;font-weight:400}.sdlg .fpir2 b{margin:0;font-size:.9375rem}.sdlg .fpis button{min-height:34px;padding:6px 4px}.sdlg>.fpiw2{max-width:420px;text-align:left;max-height:calc(100dvh - 32px);overflow:auto;-webkit-overflow-scrolling:touch}.fpih{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.fpih b{font-size:1rem}.fpih{min-height:40px;margin:-4px -6px 10px 0}.fpii{position:relative;flex:1;min-width:0;display:flex}.fpii input{width:100%;padding-right:38px!important}.fpii .fpicl{top:50%!important;right:4px!important;transform:translateY(-50%)}
 .fpif{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid #cfd8e1;border-radius:12px;background:#fff;color:var(--navy);font:inherit;text-align:left;cursor:pointer}.fpif:active{transform:scale(.985)}.fpif svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.fpif span{display:flex;flex-direction:column}.fpif small,.fpit small{color:var(--mute);font-size:.75rem;font-weight:400}
-.fpig{margin:14px 0 6px;font-size:.6875rem;font-weight:800;letter-spacing:.06em;color:var(--mute)}.fpis{display:flex;background:#eef2f6;border-radius:10px;padding:3px;gap:3px;margin-bottom:8px}.fpis button{flex:1;border:0;background:none;border-radius:8px;padding:7px 4px;font:inherit;font-size:.8125rem;font-weight:700;color:var(--mute);cursor:pointer;transition:background .2s,color .2s}.fpis button[aria-selected=true]{background:#fff;color:var(--navy);box-shadow:0 1px 2px rgba(16,32,48,.12)}
+.macnow{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid #e3e8ee;border-radius:10px;background:#f7f9fb}.macnow b{font-size:.9375rem;color:var(--navy)}.macnow small{color:var(--mute);font-size:.8125rem}.macnow button{margin-top:8px;align-self:flex-start;min-height:36px;padding:6px 14px;border:0;border-radius:9px;background:var(--navy);color:#fff;font:inherit;font-weight:700;cursor:pointer}.macft{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}.macno{color:var(--mute);font-weight:600}html body .macpl{display:inline-block;margin-top:4px;font-size:.75rem}.sdlg .fpif+.fpif{margin-top:6px}.fpig{margin:14px 0 6px;font-size:.6875rem;font-weight:800;letter-spacing:.06em;color:var(--mute)}.fpis{display:flex;background:#eef2f6;border-radius:10px;padding:3px;gap:3px;margin-bottom:8px}.fpis button{flex:1;border:0;background:none;border-radius:8px;padding:7px 4px;font:inherit;font-size:.8125rem;font-weight:700;color:var(--mute);cursor:pointer;transition:background .2s,color .2s}.fpis button[aria-selected=true]{background:#fff;color:var(--navy);box-shadow:0 1px 2px rgba(16,32,48,.12)}
 .sdlg .fpiq{display:flex;gap:6px;align-items:center;background:none;border:0;padding:0;margin:0;box-shadow:none}.fpiq[hidden]{display:none}.fpiq input{flex:1;min-width:0;height:44px;box-sizing:border-box;padding:0 10px;border:1px solid #cfd8e1;border-radius:10px;font:inherit;font-size:1rem;font-weight:700;text-transform:uppercase;color:var(--navy)}.fpiq span{color:var(--mute)}.sdlg .fpiq .d{height:44px;flex:none;padding:0 16px;border:0;border-radius:10px;background:var(--navy)!important;color:#fff!important;font:inherit;font-weight:800;cursor:pointer}
 html body .sdlg .fpiq button.d{border:0!important;background:var(--navy)!important;color:#fff!important}.fpio{margin-top:8px}.fpim{font-size:.8125rem;color:var(--mute);margin:6px 0}.fpil{margin:10px 0 4px;font-size:.6875rem;font-weight:800;letter-spacing:.05em;color:var(--mute)}.fpir2{display:block;width:100%;margin:0 0 6px;padding:8px 10px;border:1px solid #e3e8ee;border-radius:10px;background:#fff;text-align:left;font:inherit;color:var(--navy);cursor:pointer}.fpir2:active{background:#f3f6f9}.fpir2:disabled{opacity:.55;cursor:default}.fpit{display:flex;flex-direction:column;gap:1px}.fpirt{display:block;margin-top:3px;font-family:ui-monospace,Menlo,monospace;font-size:.75rem;color:#46607a;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.fpig5{font-style:normal;font-size:.625rem;font-weight:800;background:#e6f0fa;color:var(--navy);border-radius:6px;padding:1px 5px;margin-left:4px}
 .fpimap{height:260px;border-radius:12px;overflow:hidden;border:1px solid #e3e8ee;margin:0 0 8px;background:#e9edf1}@media (max-width:600px){.fpimap{height:210px}}
@@ -23041,7 +23182,7 @@ function wlSetHtml(S) { const st = k => `<span class="wlstp"><button type="butto
     + `<div class="meta wlsft">Planning flags only. Your AFM and maintenance program govern.</div></div>`; }
 async function wlDraw(keepSet) { const box = document.getElementById("wlin"); if (!box) return; const W = wlGet(), S = W.s, setOpen = keepSet && box.querySelector(".wlset") && !box.querySelector(".wlset").hidden;
   const x = `<button type="button" class="dgpx xcl" data-wlx aria-label="Close">${XCL}</button>`;
-  if (WL.trip && window.TLPAGE) { const h = TLPAGE(WL.trip, x); if (h) { box.innerHTML = h; tpgNm(box); tpgIata(box); return; } WL.trip = null; }
+  if (WL.trip && window.TLPAGE) { const h = TLPAGE(WL.trip, x); if (h) { box.innerHTML = h; tpgNm(box); tpgIata(box); if (window.macTrip) window.macTrip(box); return; } WL.trip = null; }
   if (WL.lid && WL.tile) return wlTileDraw(box, WL.lid, WL.tile);
   if (WL.lid) { const l = WL.lid; box.innerHTML = `<div class="dgph"><button type="button" class="wlbk" data-wlback>‹ Watch list</button><span style="flex:1"></span>${x}</div><h3 class="wlh">${esc(wlIcao(l))} <span>${esc(wlNm(l))}</span></h3>${WL.win ? `<div class="wlwin">Airplane parked here ${WL.win.b ? `${esc(tlWhen(Math.max(Date.now(), WL.win.a)))} – ${esc(tlWhen(WL.win.b))}` : `from ${esc(tlWhen(WL.win.a))}`}. Alerts only count triggers in that time.</div>` : ""}<div id="wldet"><div class="meta">Loading the NWS forecast…</div></div>`;
     try { const d = wlJudge(await wlData(l), S), A = wlActs(d, S, WL.span).filter(a => !WL.win || a.k !== "fl"); if (WL.lid !== l) return; const el = document.getElementById("wldet"); if (!el) return;
@@ -25437,6 +25578,7 @@ window.TLPAGE = (k, x) => { const T = tlAll()[k]; if (!T) return ""; const t = T
   const side = (lbl, id, tt) => { const known = !!tlTz(id); return `<div><div class="tpgh">${lbl}</div><div class="tpgbt">${tt ? esc(known ? lc(id, tt) : hhmmZ(tt)) : "—"}</div><div class="tpgbs">${tt ? (known ? esc(zn(id, tt)) + " · " + esc(dy(id, tt)) + "<br>" + esc(hhmmZ(tt)) : esc(dy(id, tt)) + "<br>Local time not loaded") : "No time yet"}</div></div>`; };
   const bp = `<div class="tpgbp">${side("DEPART", dep, T.etd)}<div class="tpgbm">${T.etd && T.eta ? esc(durTxt((T.eta - T.etd) / 36e5)) : ""}<i class="aej" role="img" aria-label="to"></i></div>${side("ARRIVE", dest, T.eta)}</div>`;
   const g = [t.alt ? ["Alternate", esc(t.alt)] : null, ["Distance", `<span data-tpgnm="${esc(dep)}|${esc(dest)}|${sp}">…</span>`], ["Cruise", esc(tpgFl(t)) + (sp ? ` · ${sp} kt` : "")], P && ["Aircraft", esc(schProfTxt(P))], t.tal && ["Takeoff alt", esc(t.tal)], chg && ["Clock change", esc(chg)], t.tn && ["Trip #", esc(t.tn)], T.fbo && Object.keys(T.fbo).length && ["Parking", Object.entries(T.fbo).map(([r, y]) => `${esc(t[r] || y.l)} ${esc(window.gpTxt ? gpTxt(y) : "")}`).join("<br>")]].filter(Boolean);
+  if (T.etd && T.etd < now && window.macOn && window.macOn()) g.splice(1, 0, ["Flown", `<span data-tpgact="${esc(dep)}|${esc(dest)}|${+T.etd}">…</span>`]);
   g.unshift(["Route", t.rs ? `<span class="tpgrt">${esc(t.rs)}</span>` : `<span style="font-weight:600;color:#5b6b7a">Not set</span>`]);
   const br = (done.has("init") ? `<span class="ok">✓ Initial</span>` : "") + (!T.etd ? `<span>Generate now only</span>` : "") + S.map(s => done.has(s.k) ? `<span class="ok">✓ ${esc(s.n)}</span>` : s.skip ? `<span class="sk">${esc(s.n)}</span>` : s === nx ? `<span class="nx">${esc(s.n)} · ${s.at <= now ? "ready" : "in " + esc(tlDur(s.at - now))}</span>` : `<span>${esc(s.n)}</span>`).join("");
   return `<div class="dgph"><button type="button" class="wlbk" data-tpgback>‹ My Trips</button><span style="flex:1"></span><button type="button" class="tpgsh" data-tpgshare="${esc(k)}" aria-label="Share this trip" title="Share this trip">${TPG_SH}</button>${x}</div>
