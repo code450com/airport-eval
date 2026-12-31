@@ -1584,6 +1584,11 @@ export default {
     }
     if (request.method !== "GET") return new Response("Only GET", { status: 405, headers: cors });
 
+    // My airplane (Steven 2026-12-31): the user's own tail from adsb.lol open data (unfiltered, so FAA LADD-blocked tails still show).
+    // ?hex=a1b2c3&t=now|trace|day&d=YYYY-MM-DD. Nothing is stored; answers cached 30 s (now) / 5 min (trace) / 1 day (past day).
+    if (u.pathname === "/adsb") { let b; try { b = await adsbRoute(u); } catch (e) { b = { err: "adsb.lol didn't answer", why: String(e.message || e) }; }
+      return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
+
     // Open-Meteo forecast relay with a shared 20-minute cache (Steven 2026-12-15): the route winds, upper air and cloud calls
     // ask for 12 points at once, which Open-Meteo counts as 12+ calls each; many visitors and refreshes share one answer here.
     if (u.pathname === "/om") {
@@ -1758,3 +1763,31 @@ export default {
     return out;
   },
 };
+
+// ---- My airplane: adsb.lol position and tracks for one ICAO 24-bit address
+async function adsbGet(url, ttl) {
+  const key = new Request("https://adsb-cache.invalid/" + encodeURIComponent(url)), c = caches.default;
+  let r = await c.match(key);
+  if (!r) {
+    const f = await fetch(url, { headers: { "User-Agent": "airport-eval-helper", "Referer": "https://adsb.lol/", "Accept": "application/json" } });
+    if (!f.ok) return { st: f.status, txt: (await f.text()).slice(0, 300) };
+    const t = await f.text();
+    r = new Response(t, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=" + ttl } });
+    await c.put(key, r.clone());
+  }
+  return { st: 200, txt: await r.text() };
+}
+async function adsbRoute(u) {
+  const hex = (u.searchParams.get("hex") || "").toLowerCase(), t = u.searchParams.get("t") || "now";
+  if (t === "probe") { // temporary: which adsb.lol addresses answer (removed once the app uses the right one)
+    const out = {}, h = hex || "a00001", xx = h.slice(-2), d = (u.searchParams.get("d") || "").replace(/-/g, "/");
+    const L = { ladd: "https://api.adsb.lol/v2/ladd", hex: "https://api.adsb.lol/v2/hex/" + h, icao: "https://api.adsb.lol/v2/icao/" + h,
+      tfull: "https://adsb.lol/data/traces/" + xx + "/trace_full_" + h + ".json", trec: "https://adsb.lol/data/traces/" + xx + "/trace_recent_" + h + ".json",
+      gfull: "https://globe.adsb.lol/data/traces/" + xx + "/trace_full_" + h + ".json",
+      hist: "https://adsb.lol/globe_history/" + d + "/traces/" + xx + "/trace_full_" + h + ".json" };
+    for (const k in L) { try { const f = await fetch(L[k], { headers: { "User-Agent": "airport-eval-helper", "Referer": "https://adsb.lol/" } }); const x = await f.text(); out[k] = { st: f.status, ct: f.headers.get("content-type"), n: x.length, head: x.slice(0, k === "ladd" ? 1500 : 400) }; } catch (e) { out[k] = { err: String(e) }; } }
+    return out;
+  }
+  if (!/^[0-9a-f]{6}$/.test(hex)) return { err: "bad hex" };
+  return { err: "not ready" };
+}
