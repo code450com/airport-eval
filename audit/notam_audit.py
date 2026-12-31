@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Daily NOTAM placement audit (Steven 2026-12-30): the app checks its own taxiway / ramp NOTAM placements and flags what may be wrong.
+
+1. Live taxiway and ramp NOTAMs: from the helper's NOTAM database (Cloudflare D1, same secrets as notam-sync), else from the helper's
+   /notam lookup for the top airports.
+2. OpenStreetMap taxiways and ramps for each airport (the same Overpass query the app makes).
+3. audit/notam_audit.js runs the app's own reader and placer on every NOTAM and tests each placement with independent rules
+   (FAA diagram label agreement, BTN ends at the named places, stretch length, unconfirmed spots, not placed).
+4. For the top 100 airports (TOP below; Steven agreed to spend credits there) every placement not reviewed yet is drawn on the FAA airport
+   diagram as a picture in audit/review/, for the scheduled review session to look at and fix. Its verdicts go in audit/reviewed.json.
+5. audit/notam-audit.json (counts, flagged list, pictures to review) and one GitHub issue labelled notam-audit with the flagged list.
+
+Owned by the NOTAM audit GitHub Action: audit/notam-audit.json and audit/review/ (never push those by hand). audit/reviewed.json is written
+by the review session.
+"""
+import hashlib, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); WORK = os.path.join(HERE, "work")
+UA = {"User-Agent": "Mozilla/5.0 (Airport Eval NOTAM audit)"}
+HELPER = "https://airport-eval-wx.steven-f5b.workers.dev"
+OVERPASS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+            "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+# top 100: busiest airline airports plus the busiest business jet airports (edit freely)
+TOP = """ATL DFW DEN ORD LAX JFK LAS MCO MIA CLT SEA PHX EWR SFO IAH BOS FLL MSP LGA DTW PHL SLC BWI DCA SAN IAD TPA BNA AUS MDW
+HNL DAL PDX STL RDU HOU SMF MSY SJC SNA MCI OAK SAT RSW CLE IND PIT CVG CMH PBI JAX BUR ONT SJU OGG ABQ MKE BDL ANC OMA RNO
+TEB VNY HPN APA PDK SDL BCT OPF FXE TMB ADS DAL SUA MMU FRG CRQ PWK SGR LUK ISM SFB EGE ASE SUN JAC BED CMA SBA TTN BTV
+OKC TUL BOI ELP CHS SAV MEM RIC BUF ORF GSO SDF""".split()
+TOP = list(dict.fromkeys(TOP))[:100]
+
+def get(url, data=None, headers=None, timeout=90, method=None):
+    r = urllib.request.Request(url, data=data, headers={**UA, **(headers or {})}, method=method)
+    return urllib.request.urlopen(r, timeout=timeout).read()
+
+def load_js(name):
+    t = open(os.path.join(ROOT, name), encoding="utf-8").read()
+    return json.loads(t[t.index("=") + 1:t.rstrip().rindex(";")])
+
+WANT = re.compile(r"\b(TWYS?|TXLS?|TAXIWAYS?|TAXILANES?|APRON)\b"); VERB = re.compile(r"\b(CLSD|CLOSED|WIP|CONST)\b")
+
+def notams_d1(apts):
+    acc, db, tok = os.environ.get("CF_ACCOUNT_ID"), os.environ.get("CF_D1_ID"), os.environ.get("CF_API_TOKEN")
+    if not (acc and db and tok): return None
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    sql = ("SELECT ap, json_extract(j,'$.notam.text') t FROM notams WHERE cls <> 'FDC' AND (cxl IS NULL OR cxl = '') AND (eff_end IS NULL OR eff_end = '' OR eff_end > ?) "
+           "AND (j LIKE '%TWY%' OR j LIKE '%TXL%' OR j LIKE '%TAXIWAY%' OR j LIKE '%APRON%') AND (j LIKE '%CLSD%' OR j LIKE '%CLOSED%' OR j LIKE '%WIP%' OR j LIKE '%CONST%')")
+    body = json.dumps({"sql": sql, "params": [now]}).encode()
+    j = json.loads(get(f"https://api.cloudflare.com/client/v4/accounts/{acc}/d1/database/{db}/query", body, {"Authorization": "Bearer " + tok, "Content-Type": "application/json"}))
+    out = {}
+    for row in j["result"][0]["results"]:
+        ap, t = row.get("ap") or "", row.get("t") or ""
+        lid = ap[1:] if ap.startswith("K") and ap[1:] in apts else ap if ap in apts else None
+        if lid and WANT.search(t.upper()) and VERB.search(t.upper()): out.setdefault(lid, []).append(t)
+    return out
+
+def notams_helper(lids, apts):
+    out = {}
+    for lid in lids:
+        icao = (apts[lid].get("i") or ("K" + lid)) if len(lid) == 3 else lid
+        try: j = json.loads(get(f"{HELPER}/notam?id={icao}", headers={"Origin": "https://code450com.github.io", "Referer": "https://code450com.github.io/airport-eval/"}, timeout=40))
+        except Exception: continue
+        T = [it["notam"]["text"] for it in j.get("items", []) if it.get("notam", {}).get("classification") != "FDC"]
+        T = [t for t in T if WANT.search(t.upper()) and VERB.search(t.upper())]
+        if T: out[lid] = T
+        time.sleep(0.3)
+    return out
+
+def osm(lid, A):
+    E = [(e[1], e[2]) for r in A.get("r") or [] for e in (r[14] if len(r) > 14 and r[14] else []) if len(e) > 2 and e[1] is not None]
+    if not E: return None
+    la, lo = [e[0] for e in E], [e[1] for e in E]
+    b = (min(la) - .02, min(lo) - .03, max(la) + .02, max(lo) + .03)  # roughly the app's osmBox
+    q = f'[out:json][timeout:25];way["aeroway"~"^(taxiway|taxilane|apron|terminal|hangar)$"]({",".join(f"{v:.4f}" for v in b)});out tags geom;'
+    for k in range(2):
+        for ep in OVERPASS:
+            try:
+                els = json.loads(get(ep, urllib.parse.urlencode({"data": q}).encode(), timeout=60)).get("elements", [])
+                els = [e for e in els if e.get("geometry") and len(e["geometry"]) > 1 and e.get("tags")]
+                if els: return els
+            except Exception: pass
+        time.sleep(5)
+    return None
+
+def render(pdfp, fit, segs, ring, outp):
+    """The FAA diagram with the placement drawn on it (red), cropped around it."""
+    import pymupdf
+    la0, lo0, a, b, c, d, e, f = fit
+    with pymupdf.open(pdfp) as doc:
+        pg = doc[0]; W, H = pg.rect.width, pg.rect.height
+        pt = lambda la, lo: (W * (c + a * (lo - lo0) + b * (la - la0)), H * (f + d * (lo - lo0) + e * (la - la0)))
+        P = []
+        for s in segs:
+            q = [pt(*x) for x in s]; P += q
+            if len(q) > 1: pg.draw_polyline(q, color=(1, 0, 0), width=2.2, stroke_opacity=.75)
+        if ring:
+            cx, cy = pt(ring[0], ring[1]); k = abs(a) * (ring[2] / (364567 * 0.77)) * W or 6
+            pg.draw_circle((cx, cy), max(4, k), color=(1, 0, 0), width=2, stroke_opacity=.8); P.append((cx, cy))
+        if not P: return False
+        x0, x1 = min(p[0] for p in P), max(p[0] for p in P); y0, y1 = min(p[1] for p in P), max(p[1] for p in P)
+        m = max(45, 0.35 * max(x1 - x0, y1 - y0))
+        clip = pymupdf.Rect(max(0, x0 - m), max(0, y0 - m), min(W, x1 + m), min(H, y1 + m))
+        pg.get_pixmap(dpi=300 if clip.width < 160 else 220, clip=clip).save(outp)
+    return True
+
+def key(o): return hashlib.sha1(json.dumps([o["lid"], o["raw"], o["id"], [[[round(v, 5) for v in p] for p in s] for s in o["segs"]], o.get("ring")]).encode()).hexdigest()[:12]
+
+def issue(flag_lines):
+    tok, repo = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
+    if not (tok and repo): return
+    H = {"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "Content-Type": "application/json"}
+    api = f"https://api.github.com/repos/{repo}"
+    try: cur = json.loads(get(f"{api}/issues?labels=notam-audit&state=open&per_page=5", headers=H))
+    except Exception: cur = []
+    body = "Daily NOTAM placement audit. Each line is a placement the app's own checks doubt. The review session fixes these.\n\n" + "\n".join(flag_lines[:250]) + ("\n\n(list cut)" if len(flag_lines) > 250 else "")
+    try:
+        if cur: get(f"{api}/issues/{cur[0]['number']}", json.dumps({"body": body}).encode(), H, method="PATCH")
+        else: get(f"{api}/issues", json.dumps({"title": "NOTAM placement audit", "body": body, "labels": ["notam-audit"]}).encode(), H)
+    except Exception as ex: print("issue:", ex)
+
+def main():
+    data = load_js("data.js"); apts = data["apts"]; tpp = data["tpp"]
+    os.makedirs(os.path.join(WORK, "osm"), exist_ok=True)
+    N = json.load(open(os.path.join(WORK, "notams.json"))) if os.environ.get("AUDIT_LOCAL") else notams_d1(apts)
+    if N is None: print("audit: no D1 secrets, using the helper for the top airports"); N = notams_helper(TOP, apts)
+    N = {l: v for l, v in N.items() if os.path.exists(os.path.join(ROOT, "geo", l + ".json"))}  # FAA diagram airports only
+    json.dump(N, open(os.path.join(WORK, "notams.json"), "w"))
+    print(f"audit: {sum(len(v) for v in N.values())} NOTAMs at {len(N)} airports")
+    for lid in N:
+        p = os.path.join(WORK, "osm", lid + ".json")
+        if os.path.exists(p) and os.path.getsize(p) > 2: continue
+        els = osm(lid, apts[lid]); json.dump(els or [], open(p, "w")); time.sleep(1)
+    subprocess.run(["node", os.path.join(HERE, "notam_audit.js")], check=True)
+    R = json.load(open(os.path.join(WORK, "result.json")))
+    try: done = json.load(open(os.path.join(HERE, "reviewed.json")))
+    except Exception: done = {}
+    rdir = os.path.join(HERE, "review"); os.makedirs(rdir, exist_ok=True)
+    review, keep, pdfs = [], set(), {}
+    for o in R:
+        o["key"] = key(o)
+        if o["lid"] not in TOP or not (o["segs"] or o.get("ring")) or o["key"] in done: continue
+        g = json.load(open(os.path.join(ROOT, "geo", o["lid"] + ".json"))); fit = (g.get("d") or {}).get("t")
+        if not fit or g.get("tpp") != tpp: continue
+        pdf = apts[o["lid"]].get("ad"); pp = os.path.join(WORK, pdf)
+        if pdf not in pdfs:
+            try: open(pp, "wb").write(get(f"https://aeronav.faa.gov/d-tpp/{tpp}/{pdf}")); pdfs[pdf] = 1
+            except Exception: pdfs[pdf] = 0
+        if not pdfs[pdf]: continue
+        img = f"review/{o['key']}.png"
+        try:
+            if os.path.exists(os.path.join(HERE, img)) or render(pp, fit, o["segs"], o.get("ring"), os.path.join(HERE, img)): keep.add(o["key"] + ".png"); review.append({k: o[k] for k in ("key", "lid", "raw", "id", "kind", "how", "flags")} | {"img": "audit/" + img})
+        except Exception as ex: print("render", o["lid"], ex)
+    for f in os.listdir(rdir):
+        if f.endswith(".png") and f not in keep: os.remove(os.path.join(rdir, f))
+    cnt = {}
+    for o in R:
+        for f in o["flags"]: cnt[f] = cnt.get(f, 0) + 1
+    flagged = [{k: o[k] for k in ("key", "lid", "raw", "id", "kind", "how", "flags")} for o in R if o["flags"] and o["key"] not in done]
+    rep = {"at": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()), "tpp": tpp, "airports": len(N), "placements": len(R), "flags": cnt, "flagged": flagged, "review": review}
+    json.dump(rep, open(os.path.join(HERE, "notam-audit.json"), "w"), indent=1)
+    lines = [f"- **{o['lid']}** {o['id']} · {', '.join(o['flags'])} · `{o['raw'][:140]}`" for o in flagged]
+    issue(lines)
+    print(f"audit: {len(R)} placements, flags {cnt}, {len(review)} pictures to review")
+
+if __name__ == "__main__":
+    main()
