@@ -5848,11 +5848,12 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
   const SWU = "https://raw.githubusercontent.com/code450com/airport-eval-layers/streets/", SWF = new Map(); let SWM = null;
   const swMeta = () => SWM || (SWM = fetch(SWU + "meta.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(() => { setTimeout(() => { SWM = null; }, 30000); return null; }));
   const swGet = p => { let q = SWF.get(p); if (!q) { q = fetch(SWU + p).then(r => r.ok ? r.json() : null).catch(() => null); SWF.set(p, q); if (SWF.size > 40) SWF.delete(SWF.keys().next().value); } return q; };
-  const swLevel = hNM => hNM <= 9 ? "d" : hNM <= 45 ? "a" : "r";
+  const SW_MAXF = 120, swLevel = hNM => hNM <= 9 ? "d" : hNM <= 45 ? "a" : "r";
   async function swPick(w, s, e, n, hNM) { const M = await swMeta(); if (!M) return []; const lv = swLevel(hNM), out = [], A = new Set(M.a || []), R = new Set(M.r || []);
     const cells = st => { const L = []; for (let la = Math.floor(s / st) * st; la < n; la += st) for (let lo = Math.floor(w / st) * st; lo < e; lo += st) L.push(la + "_" + lo); return L; };
     if (lv !== "r") cells(1).forEach(k => A.has(k) && out.push("a/" + k + ".json"));
     if (!out.length) cells(4).forEach(k => R.has(k) && out.push("r/" + k + ".json"));
+    if (out.length > SW_MAXF) return []; // more than 120 files (about 35 MB: a long route's winds aloft 3D, e.g. KTEB-KAPA wants 336): the paper contours instead
     if (lv === "d") Object.entries(M.d || {}).forEach(([k, b]) => { if (b[0] < e && b[2] > w && b[1] < n && b[3] > s) out.push("d/" + k + ".json"); });
     const F = (await Promise.all(out.map(p => swGet(p).then(f => { if (f) f.lv = p[0]; return f; })))).filter(Boolean); return F; }
   // decode a file once: every geometry as lon/lat pairs with its box
@@ -5865,7 +5866,10 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
   const SW_ORDER = ["f", "k", "a", "v", "u", "r", "e", "s", "p", "t", "m"], SW_RANK = { m: 6, t: 5, p: 4, s: 3, e: 2, r: 1 };
   // draw files into g (W x H px) for the box v {w, s, e, n}; o.lab false skips names
   function swDraw(g, W, H, v, files, o = {}) { const kx = W / (v.e - v.w), ky = H / (v.n - v.s), X = lo => (lo - v.w) * kx, Yp = la => (v.n - la) * ky, u = W / 2048, ppm = kx / (111320 * Math.cos((v.s + v.n) / 2 * Math.PI / 180));
-    const inV = b => b[0] < v.e && b[2] > v.w && b[1] < v.n && b[3] > v.s, path = (q, close) => { const p = q.p; g.moveTo(X(p[0]), Yp(p[1])); for (let i = 2; i < p.length; i += 2) g.lineTo(X(p[i]), Yp(p[i + 1])); if (close) g.closePath(); };
+    // points closer than ~half a pixel to the last one drawn are skipped, and shapes under a pixel are left out: a wide view (a long route's winds aloft 3D)
+    // otherwise sent millions of points to the canvas and froze the page (Steven 2026-12-30, KTEB-KAPA)
+    const inV = b => b[0] < v.e && b[2] > v.w && b[1] < v.n && b[3] > v.s && ((b[2] - b[0]) * kx >= .6 || (b[3] - b[1]) * ky >= .6), path = (q, close) => { const p = q.p, n = p.length; let lx = X(p[0]), ly = Yp(p[1]); g.moveTo(lx, ly);
+      for (let i = 2; i < n; i += 2) { const x = X(p[i]), y = Yp(p[i + 1]); if (i < n - 2 && Math.abs(x - lx) < .5 && Math.abs(y - ly) < .5) continue; g.lineTo(x, y); lx = x; ly = y; } if (close === 2) g.lineTo(X(p[0]), Yp(p[1])); }; // fill closes each shape itself; closePath on tens of thousands of water shapes took 14 s in Chrome, so outlined shapes go back to the start instead
     g.save(); g.fillStyle = "#f2efe9"; g.fillRect(0, 0, W, H); g.lineJoin = "round"; g.lineCap = "round";
     const lowF = files.filter(f => f.lv !== "d"), hiF = files.filter(f => f.lv === "d"), D = new Map(files.map(f => [f, swDec(f)]));
     const layer = (F, fn) => F.forEach(f => fn(D.get(f), f));
@@ -5878,7 +5882,7 @@ const AE3D = (() => { const FT = 6076, N = 65, IMC = new Map(), GRC = new Map();
     all(lowF);
     if (hiF.length) { // airport detail: clear its box of the coarser area cell, then draw everything, buildings under the roads' names
       g.fillStyle = "#f2efe9"; hiF.forEach(f => { const b = f.b; g.fillRect(X(b[0]), Yp(b[3]), (b[2] - b[0]) * kx, (b[3] - b[1]) * ky); }); areas(hiF); wlines(hiF, .6);
-      const bs = ppm * 12 > 2.5 * u; g.beginPath(); layer(hiF, d => d.B.forEach(q => { if (inV(q.b)) path(q, 1); })); g.fillStyle = "#dbd2ca"; g.fill(); if (bs) { g.strokeStyle = "#c2b4a8"; g.lineWidth = Math.max(.6 * u, .5); g.stroke(); }
+      const bs = ppm * 12 > 2.5 * u; g.beginPath(); layer(hiF, d => d.B.forEach(q => { if (inV(q.b)) path(q, bs ? 2 : 1); })); g.fillStyle = "#dbd2ca"; g.fill(); if (bs) { g.strokeStyle = "#c2b4a8"; g.lineWidth = Math.max(.6 * u, .5); g.stroke(); }
       roads(hiF, 1); roads(hiF, 0); rail(hiF); }
     if (o.lab !== false) swLabels(g, W, H, v, files, D, X, Yp, u, ppm, o);
     g.restore(); }
