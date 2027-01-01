@@ -20560,9 +20560,11 @@ function fpiApply(P) { const { F, dep, dest } = P, d = dep.id, a = dest.id, same
   if (P.prof && P.prof.id !== PROF.cur) try { profLoad(P.prof.id); } catch (e) {}
   // the file's positions, for drawing the route
   if (P.mid.length) try { const pos = P.mid.filter(x => x.p.c).map(x => [x.w, x.p.c[0], x.p.c[1]]); const o = fpAll(); o[fpKey({ dep, dest })] = { t: Date.now(), p: pos, x: 1 }; Object.keys(o).sort((m, n) => o[n].t - o[m].t).slice(20).forEach(k => delete o[k]); localStorage.setItem("fpPos", JSON.stringify(o)); } catch (e) {}
-  try { TLV.edit = ""; tlBaseSet(""); } catch (e) {}
-  if (!same) { TR.alt = TR.alt2 = TR.tal = TR.etd = TR.eta = ""; TR.tn = ""; TR.tm = "d"; inp("tn").value = ""; }
-  TR.dep = d; TR.dest = a; TR.rs = P.rs; TR.fr = F.fl && F.fl < 180 ? TR.fr : "ifr";
+  // a trip opened from My Trips stays open (Steven 2027-01-01: an ArincDirect screenshot's route didn't save): the Saved trip bar then shows
+  // "Not saved yet: route" and Save writes it, or "New trip" + Save as new when the airports differ. Same airports keep the card's own
+  // identifiers (FNL stays FNL, not KFNL), because the saved trip's key is built from them.
+  try { TLV.edit = ""; tlBase(); } catch (e) {}
+  if (!same) { TR.alt = TR.alt2 = TR.tal = TR.etd = TR.eta = ""; TR.tn = ""; TR.tm = "d"; inp("tn").value = ""; TR.dep = d; TR.dest = a; } TR.rs = P.rs; TR.fr = F.fl && F.fl < 180 ? TR.fr : "ifr";
   const O = { key: dep.lid + ">" + dest.lid }; if (P.sid) { O.sid = P.sid.p; O.sidt = P.sid.t; } if (P.star) { O.star = P.star.p; O.start = P.star.t; } TR.rp = O;
   if (F.etd) { TR.etd = F.etd; TR.eta = ""; TR.tm = "d"; }
   flEast = null; if (F.fl) { TR.fl = F.fl; TR.flM = 1; try { flEast = fpCourse({ dep, dest }).east; } catch (e) {}
@@ -20586,7 +20588,7 @@ async function fpiText(xml, got, pre) { let P; if (pre) P = pre; else try { P = 
     if (F.etd) { const t = parseEtd(F.etd); if (t) rows.push(["Departs", `${t.toISOString().slice(0, 10)} ${F.etd.slice(8)}Z`]); }
     if (F.tail) rows.push(["Airplane", P.prof ? `${F.tail} · your saved airplane` : `${F.tail} isn't one of your saved airplanes, so this stays on ${profLabel(profCur())}`]);
     if (P.sid) rows.push(["SID", P.sid.p + (P.sid.t ? "." + P.sid.t : "")]); if (P.star) rows.push(["STAR", (P.star.t ? P.star.t + "." : "") + P.star.p]);
-    const old = TR.dep && TR.dest && (lidOf(TR.dep) !== P.dep.lid && TR.dep !== P.dep.id || lidOf(TR.dest) !== P.dest.lid && TR.dest !== P.dest.id) ? `Replaces the ${TR.dep} → ${TR.dest} trip on screen. My Trips isn't changed.` : "";
+    const old = TR.dep && TR.dest && (lidOf(TR.dep) !== P.dep.lid && TR.dep !== P.dep.id || lidOf(TR.dest) !== P.dest.lid && TR.dest !== P.dest.id) ? `Replaces the ${TR.dep} → ${TR.dest} trip on screen. My Trips isn't changed.` : (() => { try { return tlBase() ? "Updates your saved trip. Tap Save on the Saved trip bar to keep it in My Trips." : ""; } catch (e) { return ""; } })();
     el.innerHTML = `<b>${esc(P.dep.id)} → ${esc(P.dest.id)}</b><p class="fpin">${esc([nm(P.dep), nm(P.dest)].filter(Boolean).join(" → "))}</p><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}<dt>Route</dt><dd class="fpir">${esc(P.rs || "Direct")}</dd></dl>`
       + `<p class="fpin">${P.mid.length ? `${P.mid.length} waypoint${P.mid.length === 1 ? "" : "s"}, drawn from the positions in the file. ` : ""}${esc(old)}</p><div class="sdb"><button type="button" data-x>${pre ? "Back" : "Cancel"}</button><button type="button" class="d" data-use>Use this flight plan</button></div>`; }
   el.addEventListener("click", ev => { if (ev.target.closest("[data-x]")) D0.x(); else if (ev.target.closest("[data-again]")) { D0.x(); fpiPick(); } else if (ev.target.closest("[data-use]")) { D0.x(); document.querySelectorAll(".sdlg").forEach(d => { if (d.querySelector(".fpic")) d.remove(); }); fpiApply(P); } }); }
