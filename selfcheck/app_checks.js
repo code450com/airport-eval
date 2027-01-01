@@ -4,7 +4,7 @@
 // numbers, the ICAO / NOAA / standard-atmosphere formulas, or a plain fact (a closed runway NOTAM must never be filtered).
 //   node selfcheck/app_checks.js            (writes selfcheck-out/app.json and prints the result)
 // Sections: 3 weight bearing, 4 NOTAM filters, 5 time zones and daylight saving, 6 flow programs and EDCT,
-//           7 SID/STAR picks, 8 atmosphere and Tools math.
+//           7 SID/STAR picks, 8 atmosphere and Tools math, 9 alternate minimums for Category C.
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, ".."), OUT = process.env.OUT_DIR || path.join(ROOT, "selfcheck-out");
@@ -244,6 +244,18 @@ srv.listen(0, async () => {
     // altimeter tile's cold correction table
     const ct = await M(`(() => { const out = []; for (const [e, t] of [[0, -30], [5000, -20], [0, -40], [8000, -25]]) { const S = { e, tz: "UTC", hrs: Array.from({ length: 24 }, (_, i) => ({ alt: 30, t, at: Date.parse("2026-12-31T00:00:00Z") + i * 36e5 })) }; const x = altStats(S); out.push([e, t, x.cf]); } return out; })()`);
     for (const [e, t, cf] of ct) for (const h of [1000, 3000]) { const x = icaoCold(h, e, t); ok(8, `Altimeter tile cold table ${t}°C at ${e} ft, ${h} ft above field: within 5% of ICAO (${Math.round(x)} ft)`, near(cf * h, x, Math.max(15, x * 0.05)), `app ${Math.round(cf * h)}`); }
+    // 9 alternate minimums: the FAA list's lines read for Category C (audit 2027-01-01). Fixed entries copied from the FAA pages, so a new cycle can't break them.
+    const ALT9 = [
+      ["JFK", ["ILS or LOC Rwy 4L¹", "ILS or LOC Rwy 22L²", "RNAV (GPS) Z Rwy 13L⁴", "VOR or GPS Rwy 13L/R, 1000-3", "¹ LOC Cat D 800-2¼.", "² NA when local weather not available.", "⁴ Cat A, B, C, D 1300-2."],
+        [["ILS OR LOC RWY 04L", "600-2 ILS / 800-2 LOC"], ["ILS OR LOC RWY 22L", "600-2 ILS / 800-2 LOC"], ["RNAV (GPS) Z RWY 13L", "1300-2"], ["VOR OR GPS RWY 13L/R", "1000-3"], ["RNAV (GPS) RWY 31L", "800-2"]]],
+      ["TEB", ["ILS Z or LOC Z Rwy 6¹", "RNAV (GPS) Rwy 1²", "¹ LOC Cat C 900-2½, Cat D, 1100-3.", "² Cat A, B, C 800-2½, Cat D 800-3."],
+        [["ILS Z OR LOC Z RWY 06", "600-2 ILS / 900-2½ LOC"], ["RNAV (GPS) RWY 01", "800-2½"], ["RNAV (GPS) RWY 19", "800-2"]]],
+      ["MIA", ["ILS or LOC Rwy 27", "LOC Cat A, B 1300-2, Cat C, D 1300-3."], [["ILS OR LOC RWY 27", "600-2 ILS / 1300-3 LOC"], ["ILS OR LOC RWY 09", "600-2 ILS / 800-2 LOC"]]],
+      ["DAB", ["ILS or LOC Rwy 7L¹", "¹ ILS Cat A, B, C, D 700-2."], [["ILS OR LOC RWY 07L", "700-2 ILS / 800-2 LOC"]]],
+      ["BMI", ["N ILS or LOC Rwy 29¹", "o¹ LOC Cat C 800-2¼, Cat D 800-2½."], [["ILS OR LOC RWY 29", "600-2 ILS / 800-2¼ LOC"]]],
+      ["ACV", ["RNAV (GPS) Rwy 1¹", "¹ Cat A, B 900-2, Cat C 900-2½, Cat D 900-2¾."], [["RNAV (GPS) RWY 01", "900-2½"], ["RNAV (GPS) RWY 14", "800-2"]]]];
+    const a9 = await M(`(() => { const C = ${JSON.stringify(ALT9)}; return C.map(([id, alt, want]) => { const iap = want.map(w => [w[0], ""]); const A = altParse({ alt, iap }); return [id, want.map(([n]) => A.forApp(n).c)]; }); })()`);
+    a9.forEach(([id, got], i) => ALT9[i][2].forEach(([n, w], j) => ok(9, `${id} ${n}: Cat C alternate ${w}`, got[j] === w, `app ${got[j]}`)));
   } catch (e) { res.fail.push(`FAIL harness: ${e.message.split("\n")[0]}`); }
   if (errs.length) res.warn.push(`warn: page script errors while checking: ${[...new Set(errs)].slice(0, 3).join(" | ")}`);
   await browser.close(); srv.close();

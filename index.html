@@ -2996,7 +2996,7 @@ function toSecs(t) { const out = [], cap = s => s ? s[0].toUpperCase() + s.slice
     if (BL.test(ln) && run.length) { const tail = ln.replace(BL, ""); run.forEach(it => { it.t = it.t.replace(EL, "") + " " + tail; }); if (!EL.test(ln)) run = []; continue; }
     const r = toRws(ln); let rws, text;
     if (r) { rws = r.rws; text = cap(r.rest); }
-    else if (prev && (/^[a-z]/.test(ln) || sec.k === "TAKEOFF OBSTACLE NOTES")) { rws = prev.rws; text = cap(ln); }
+    else if (prev && (/^[a-z]/.test(ln) || sec.k === "TAKEOFF OBSTACLE NOTES" || (sec.k === "DEPARTURE PROCEDURE" && /^(All other courses|Other courses|Thence|Then)\b/i.test(ln)))) { rws = prev.rws; text = cap(ln); } // "All other courses, ..." on its own line finishes the runway above it (APA Rwy 10, audit 2027-01-01)
     else { rws = null; text = ln; }
     const it = { rws, t: text }; sec.items.push(it); if (it.rws) prev = it;
     run = EL.test(ln) ? run.concat(it) : []; }
@@ -4147,6 +4147,8 @@ const TNC = {};
 function tafNws(A) { const c = A.world ? null : aptLL(A); if (!c) return Promise.resolve(null); const k = c.map(v => v.toFixed(3)).join();
   return TNC[k] || (TNC[k] = (async () => { const pt = await nwsGet(`https://api.weather.gov/points/${c[0].toFixed(4)},${c[1].toFixed(4)}`), gd = await nwsGet(pt.properties.forecastGridData);
     const T = nwsTaf(gd.properties, 48); return T ? { T, iss: new Date(gd.properties.updateTime || Date.now()) } : null; })().catch(() => { delete TNC[k]; return null; })); }
+// the TAF never waits more than 6 s on the NWS grid (it retries 3 x 25 s when api.weather.gov is slow): the comparison shows on the next open (audit 2027-01-01)
+const tafNwsQ = A => Promise.race([tafNws(A).catch(() => null), new Promise(r => setTimeout(() => r(null), 6000))]);
 // plain text for one NWS line: wind, low cloud, low visibility, weather
 const tnLn = l => [l.ws == null ? "" : tafWndC(l), l.ce != null && l.ce < 5000 ? tafSkyC(l) : "", l.vis < 6 ? tafVisC(l.vis).replace("SM", " SM") : "", l.wx].filter(Boolean).join(", ") || "No low cloud or visibility";
 // lowest ceiling / visibility / weather over some TAF hours (TEMPO and PROB included) and some NWS hours
@@ -4202,14 +4204,14 @@ async function loadTaf(A, sum) {
       const more = P.G.filter(g => g.k !== "base" && (g.b ? g.b > H[0].t : g.a > H[0].t)).length + 1 - L.length;
       const W2 = W;
       const cc = CATCH[worst] === "lf" ? "r" : CATCH[worst];
-      let nw = ""; try { const NW = await tafNws(A); if (NW && NW.T.L.length) { const Ln = NW.T.L, tE = P.V[1].getTime(), pick = [Ln[0]];
+      let nw = ""; try { const NW = await tafNwsQ(A); if (NW && NW.T.L.length) { const Ln = NW.T.L, tE = P.V[1].getTime(), pick = [Ln[0]];
           Ln.slice(1).forEach(l => { if (pick.length < 2 && l.a < tE) pick.push(l); }); const af = Ln.find(l => l.a >= tE); if (af && pick.length < 3) pick.push(af);
           const df = tnDiff(H, NW.T, P.G)[0];
           if (W2) Ln.forEach(l => { if (!pick.includes(l) && fwHit(W2, l.a, l.b)) pick.push(l); }); pick.sort((x, y) => x.a - y.a);
           nw = `<div class="tnsrc">NWS · SAME HOURS, THEN TO 48 H</div><ul class="tnx nw">${pick.map((l, i) => { const w = fwHit(W2, i ? l.a : Date.now(), l.b); return `<li${w ? ' class="fwon"' : ""}><span class="t">${w ? fwTag(W2) : ""}${i ? esc(hS(new Date(l.a))) : "Now"}</span><span class="v"><i class="cc ${l.cx ? "cx" : "c" + l.cat}"></i>${esc(tnLn(l))}${l.a >= tE ? "<small>after the TAF ends</small>" : ""}</span></li>`; }).join("")}</ul>`
             + (df ? `<div class="tndf">${esc(df.txt)} ${esc(hS(df.a))}–${esc(hS(df.b))}: TAF ${esc(df.tl)}; NWS ${esc(df.nl)}.</div>` : ""); } } catch (e) {}
       return { t: chipT, c: !worst && gust >= 25 ? "a" : cc, h: `<div class="sunb"><ul class="tnx">${li}</ul><div class="sbl">${more > 0 ? `${more} more change${more > 1 ? "s" : ""} · ` : ""}TAF ${esc(fT(F0.at))} · to ${esc(fH(P.V[1]))}${near ? `<br>${near}` : ""}</div>${nw}</div>` }; }
-    const NW = await tafNws(A).catch(() => null), tE = P.V[1].getTime(), nIss = NW ? fT(NW.iss) : "", W = fwOf(A);
+    const NW = await tafNwsQ(A), tE = P.V[1].getTime(), nIss = NW ? fT(NW.iss) : "", W = fwOf(A);
     const lowTxt = ws ? tnLowT(ws[2], P.G) : "";
     let nwS = ""; if (NW) { const after = NW.T.H.filter(h => h.t >= tE); if (after.length) { const mx = after.reduce((m, h) => Math.max(h.ws || 0, h.wg || 0) > Math.max(m.ws || 0, m.wg || 0) ? h : m, after[0]);
       nwS = ` After the TAF ends ${fH(P.V[1])}, the NWS forecast's lowest is ${tnLowN(after)}; strongest wind ${KTW(mx.wd, mx.ws, mx.wg, 1)}.`; } }
@@ -9509,12 +9511,20 @@ function hspOpen(A, lid) {
 // ---- alternate minimums: what the FAA entry means for Category C ----
 const SUP = "¹²³⁴⁵⁶⁷⁸⁹";
 function altParse(x) {
-  const L = x.alt || [], nz = t => t.toUpperCase().replace(/[¹²³⁴⁵⁶⁷⁸⁹]/g, "").replace(/\s+/g, " ").trim();
-  const isApp = l => !/^[¹²³⁴⁵⁶⁷⁸⁹]/.test(l) && /RWY|-[A-Z]\b|^(RADAR|VOR|NDB|LDA|GPS|RNAV|TACAN|LOC|ILS|SDF|GLS|COPTER)/i.test(l) && !/\d-\d/.test(l) && !/^NA\b/.test(l);
-  const apps = L.filter(isApp).map(l => ({ n: nz(l), raw: l.replace(/[¹²³⁴⁵⁶⁷⁸⁹]/g, "").trim(), sup: [...l].filter(c => SUP.includes(c)) }));
-  const notes = {}, gen = [];
-  let last = null;
-  L.forEach(l => { const m = l.match(/^([¹²³⁴⁵⁶⁷⁸⁹])\s*(.*)$/); if (m) { last = m[1]; notes[last] = m[2].trim(); } else if (isApp(l)) last = null; else if (last) notes[last] += " " + l.trim(); else gen.push(l.trim()); });
+  // audit 2027-01-01: "Rwy 6" in the FAA list is "RWY 06" on the plate (TEB, JFK 4L): runway numbers compare without the leading zero
+  // PDF leftovers: a page-marker letter before an approach ("N ILS or LOC Rwy 29" BMI, "E RNAV" DCA), "o³" before a note, a stray " o" after one
+  const L = (x.alt || []).map(l => String(l).replace(/^[a-z]\s*(?=[¹²³⁴⁵⁶⁷⁸⁹])/, "").replace(/([¹²³⁴⁵⁶⁷⁸⁹])\s+[oO]$/, "$1").replace(/^[A-Z] (?=(?:ILS|LOC|RNAV|VOR|NDB|LDA|GPS|GLS|TACAN|SDF|COPTER|RADAR)\b)/, "")), nz = t => t.toUpperCase().replace(/[¹²³⁴⁵⁶⁷⁸⁹]/g, "").replace(/\s+/g, " ").replace(/\bRWYS? 0(\d)/g, "RWY $1").replace(/\bRWYS\b/g, "RWY").trim();
+  const APRE = /RWY|-[A-Z]\b|^(RADAR|VOR|NDB|LDA|GPS|RNAV|TACAN|LOC|ILS|SDF|GLS|COPTER)/i;
+  const isApp = l => !/^[¹²³⁴⁵⁶⁷⁸⁹]/.test(l) && APRE.test(l) && !/\d-\d/.test(l) && !/^NA\b/.test(l);
+  // an approach with its minimums on the same line ("VOR or GPS Rwy 13L/R, 1000-3" at JFK) is that approach's own note, not a note for every approach
+  const inl = l => { if (/^[¹²³⁴⁵⁶⁷⁸⁹]/.test(l) || /^NA\b/.test(l)) return null; const m = /^([^,]+?)\s*,\s*(.*\b(?:\d{3,4}-\d|NA\b).*)$/.exec(l); return m && /\bRWYS?\b|-[A-Z]\b/i.test(m[1]) && !/\bCat/i.test(m[1]) && !/\d-\d/.test(m[1]) ? m : null; };
+  const apps = [], notes = {}, gen = [];
+  let last = null, nIn = 0;
+  L.forEach(l => { const m = l.match(/^([¹²³⁴⁵⁶⁷⁸⁹])\s*(.*)$/), im = !m && inl(l);
+    if (m) { last = m[1]; notes[last] = m[2].trim(); }
+    else if (im) { const k = "i" + nIn++; notes[k] = im[2].trim(); apps.push({ n: nz(im[1]), raw: im[1].replace(/[¹²³⁴⁵⁶⁷⁸⁹]/g, "").trim(), sup: [...im[1]].filter(c => SUP.includes(c)).concat(k) }); last = null; }
+    else if (isApp(l)) { apps.push({ n: nz(l), raw: l.replace(/[¹²³⁴⁵⁶⁷⁸⁹]/g, "").trim(), sup: [...l].filter(c => SUP.includes(c)) }); last = null; }
+    else if (last) notes[last] += " " + l.trim(); else gen.push(l.trim()); });
   const allNA = gen.some(l => /^NA\b/.test(l) && !/when|except|between|at night|if|unless/i.test(l));
   // Cat C value from a note: explicit "Cat ... C ... mins", or a value with no category named
   const catC = t => { const VAL = "(NA|\\d{3,4}-\\d*\\s*[¼½¾⅛⅜⅝⅞]?)";
@@ -9537,12 +9547,16 @@ function altParse(x) {
   gen.filter(l => isCond(l) || /\b(when|unless)\b/i.test(l)).forEach(l => addC(l, "all listed approaches"));
   apps.forEach(a => a.sup.forEach(s => { const t = notes[s] || ""; if (isCond(t)) addC(t.match(/[^.;]*\bNA\b[^.;]*[.;]?/)[0].trim(), a.raw); }));
   const catSet = new Set();
-  const forApp = n => { const N = nz(n), a = apps.find(z => z.n === N) || apps.find(z => N.startsWith(z.n) || z.n.startsWith(N));
-    const prec = /^(ILS|GLS|PAR)\b/.test(N), both = /^ILS OR LOC/.test(N), std = both ? "600-2 ILS / 800-2 LOC" : prec ? "600-2" : "800-2";
+  const pre = (p, q) => q.startsWith(p) && /^[\s(]/.test(q.slice(p.length)); // "ILS RWY 9R (SA CAT I)" starts with "ILS RWY 9R", but "RNAV RWY 19" doesn't start with "RNAV RWY 1"
+  // an FAA line that names no plate this cycle (BAM "RNAV (GPS) Rwy 2" with plates for RWY 04 and 22) still counts for a plate it could be, the safe side
+  const IN = (x.iap || []).map(([n]) => nz(n)), orph = apps.filter(z => !IN.some(N => z.n === N || pre(z.n, N) || pre(N, z.n)));
+  const forApp = n => { const N = nz(n), a = apps.find(z => z.n === N) || apps.find(z => pre(z.n, N) || pre(N, z.n)) || orph.find(z => N.startsWith(z.n));
+    const prec = /^(ILS|GLS|PAR)\b/.test(N), both = /^ILS(?: [A-Z])? OR LOC\b/.test(N), std = both ? "600-2 ILS / 800-2 LOC" : prec ? "600-2" : "800-2";
     if (!a) return { c: L.length && allNA ? "NA" : std, std: !(L.length && allNA), listed: false, notes: [] };
     const ns = a.sup.map(s => notes[s]).filter(Boolean), gnotes = gen.filter(l => /\bNA\b|\d-\d/.test(l));
-    let v = null; ns.forEach(t => { const c = catCLab(t); if (c) v = both && /^LOC\b/.test(t) && !/ILS/.test(c) ? `600-2 ILS / ${c} LOC` : c; });
-    gnotes.forEach(t => { if (!v) { const c = catC(t); if (c && c !== "NA") v = c; } });
+    let v = null; ns.forEach(t => { const c = catCLab(t); if (c) v = both && /^LOC\b/.test(t) && !/ILS/.test(c) ? `600-2 ILS / ${c} LOC` : both && /^ILS\b/.test(t) && !/\bLOC\b/.test(t) ? `${c.replace(/ ILS$/, "").replace(/^ILS\s+/, "")} ILS / 800-2 LOC` : c; }); // DAB "ILS Cat A-D 700-2": the LOC line stays standard
+    if (both && v && v !== "NA") { if (/\bILS\b/.test(v) && !/\bLOC\b/.test(v)) v += " / 800-2 LOC"; else if (/\bLOC\b/.test(v) && !/\bILS\b/.test(v)) v = "600-2 ILS / " + v; } // GCN "ILS Cat C 700-2; LOC Cat D ...": LOC stays standard for C
+    gnotes.forEach(t => { if (!v) { const c = catC(t); if (c && c !== "NA") v = both && /^LOC\b/.test(t) && !/ILS/.test(c) ? `600-2 ILS / ${c} LOC` : c; } }); // MIA "LOC Cat C, D 1300-3" is the LOC line only
     if (v && v !== "NA") catSet.add(v);
     return { c: v || std, std: !v, listed: true, notes: [...ns, ...gnotes] }; };
   (x.iap || []).forEach(([n]) => forApp(n));
@@ -9556,9 +9570,9 @@ function needM(lid) { if (window.G5M) return Promise.resolve((G5M = window.G5M))
 const catIn = (c, x) => { const [a, b] = c.split("-"); return x >= a && x <= (b || a); };
 const visN = v => { const m = /(\d*)\s*([½¼¾⅛⅜⅝⅞]?)/.exec(v || ""); return (+(m[1] || 0)) + ({ "½": .5, "¼": .25, "¾": .75, "⅛": .125, "⅜": .375, "⅝": .625, "⅞": .875 }[m[2]] || 0); };
 const hatOf = h => { const m = /^(\d+) \((\d+)-([^)]*)\)/.exec(h || ""); return m ? { hat: +m[1], ceil: +m[2], vis: m[3], v: visN(m[3]) } : null; };
-function minsLowest(lid, I) {
+function minsLowest(lid, I, circ) {
   const M = (G5M && G5M.apts[lid]) || {}; let best = null;
-  I.forEach(([n, p]) => (M[p] || []).forEach(r => { if (/CIRCLING/.test(r.l)) return;
+  I.forEach(([n, p]) => (M[p] || []).forEach(r => { if (/CIRCLING/.test(r.l) !== !!circ) return;
     [PCAT()].forEach(cat => { const v = r.v.find(v => catIn(v[0], cat)); if (!v || !v[3] || v[2] === "NA") return; const h = hatOf(v[2]); if (!h) return;
       const sc = h.hat * 10 + h.v; if (!best || sc < best.sc) best = { sc, n, l: r.l, cat, h, m: v[1] }; }); }));
   return best;
@@ -10340,7 +10354,7 @@ function wbAnswer(A) {
       if (an.every(a => a.status === "nodata")) return { t: "No strength data", c: "n" };
       return ok ? { t: `${nm}: ✓ OK at ${w} lb · ${ok} rwy${ok > 1 ? "s" : ""}${ch ? ` · ${ch} to check` : ""}`, c: ok === an.length ? "g" : "a" } : ch ? { t: `${nm}: check at ${w} lb`, c: "a" } : { t: `${nm}: above rating at ${w} lb`, c: "r" }; }
      const pub = A.r.filter(r => strengthLine(r) !== "none published"); if (!pub.length) return { t: "No strength data", c: "n" };
-    const r = pub.reduce((m, x) => x[1] > m[1] ? x : m, pub[0]); return { t: `RWY ${esc(r[0])}: ${esc(strengthLine(r))}${pub.length > 1 ? ` · +${pub.length - 1} more` : ""}`, c: "n" }; }
+    const r = pub.reduce((m, x) => x[1] > m[1] ? x : m, pub[0]); return { t: `RWY ${esc(r[0])}: ${esc(strengthLine(r))}${pub.length > 1 ? ` · +${pub.length - 1} more` : ""}`, c: "i" }; } // info, not "No data": the strengths are there, no airplane picked (audit 2027-01-01)
   const an = A.r.map(analyze), ok = an.filter(a => a.status !== "nodata" && a.max > 0);
   if (!ok.length) return an.every(a => a.status === "nodata") ? { t: an.some(a => a.noAcr) ? "PCR: no AOM data" : "No strength data", c: "n" } : { t: "Above the rating", c: "r" };
   const fit = ok.filter(a => a.max === ANY || a.max >= MTOW).length, best = Math.max(...ok.map(a => a.max === ANY ? Infinity : a.max));
@@ -12403,7 +12417,8 @@ function altMins(lid) { const x = X(lid), I = x.iap || []; if (!I.length) return
   return { ...best, std: std && !listed ? true : std, listed, cond: AL.cond, kind: std ? "Standard" : "Nonstandard" }; }
 const meets = (w, m, worst) => { if (!w || w.out || !m || m.na || m.none || m.unk) return null; const c = worst ? w.wceil : w.ceil, v = worst ? w.wvis : w.vis; return (c == null || c >= m.ceil) && (v == null || v >= m.vis); };
 // lowest landing minimums (needs mins.js)
-function landMins(lid) { const I = X(lid).iap || []; if (!I.length || !window.G5M) return null; const b = minsLowest(lid, I); return b ? { ceil: b.h.ceil, vis: b.h.v, txt: `${b.h.ceil}-${b.h.vis}`, hat: b.h.hat, app: b.n } : null; }
+// circling-only airports (ASE, EGE LOC-C...) fall back to the lowest circling minimums, marked circ (audit 2027-01-01: they showed no approach)
+function landMins(lid) { const I = X(lid).iap || []; if (!I.length || !window.G5M) return null; let c = false, b = minsLowest(lid, I); if (!b) { b = minsLowest(lid, I, true); c = !!b; } return b ? { ceil: b.h.ceil, vis: b.h.v, txt: `${b.h.ceil}-${b.h.vis}`, hat: b.h.hat, app: b.n, circ: c } : null; }
 
 // airports around a point (or a route) that suit the aircraft: paved runway length, approach, weight bearing at MLW
 function suits(A, minRw) { const L = Math.max(0, ...(A.r || []).map(r => r[1] || 0)); if (L < minRw) return null;
@@ -16477,7 +16492,7 @@ async function openCmp(R, b) { const L = [["DEP", R.dep, R.etd], ["DEST", R.dest
     + row("Now", o => o.g ? `${catChip(catOf(o.g))}<div class="meta">${esc(wxLine(o.g))}</div>` : `<span class="meta">no METAR</span>`)
     + row("Best runway now", o => { const w = o.g && rwyWindBest(o.r.A, o.g); return w ? `RWY ${esc(w.nm)}<div class="meta">${w.html}</div>` : `<span class="meta">calm or no wind</span>`; })
     + row("TAF at your time", o => !o.w ? `<span class="meta">no TAF</span>` : o.w.out ? `<span class="meta">past the TAF</span>` : `${catChip(o.w.c)}${o.w.wc > o.w.c ? ` <span class="chip a">${esc(o.w.tk || "TEMPO")} ${catName(o.w.wc)}</span>` : ""}<div class="meta">${esc(wxLine(o.w.st))}</div>`)
-    + row("Lowest approach", o => o.lm ? `${esc(apShort(o.lm.app))} ${esc((o.lm.app.match(/RWY\s+(\S+)/i) || [])[1] || "")}<div class="meta">${o.lm.hat} ft HAT (${esc(o.lm.txt)}) · Cat ${PCAT()}</div>` : `<span class="meta">${o.r.us ? "none" : "U.S. only"}</span>`)
+    + row("Lowest approach", o => o.lm ? `${esc(apShort(o.lm.app))} ${esc((o.lm.app.match(/RWY\s+(\S+)/i) || [])[1] || "")}<div class="meta">${o.lm.hat} ft ${o.lm.circ ? "HAA, circling" : "HAT"} (${esc(o.lm.txt)}) · Cat ${PCAT()}</div>` : `<span class="meta">${o.r.us ? "none" : "U.S. only"}</span>`)
     + row("File as alternate", o => o.am ? (o.am.none ? `<span class="chip a">no approach</span>` : o.am.na ? `<span class="chip r">NA</span>` : `<span class="chip ${o.am.std ? "g" : "a"}">${esc(o.am.txt)}</span>${(o.am.cond || []).length ? `<div class="meta" style="color:#8a4f0d">${esc(o.am.cond[0].t)}</div>` : ""}`) : `<span class="meta">U.S. only</span>`)
     + row("Pavement", o => o.wb ? `<span class="chip ${o.wb.c}">${o.wb.t}</span>` : `<span class="meta">U.S. only</span>`)
     + row("Longest runway", o => fmt(Math.max(...(o.r.A.r || []).map(r => r[1] || 0))) + " ft")
@@ -17790,7 +17805,7 @@ WXL.push(["fal", loadFal]);
 CHECKS.fal = (A, lid) => { setTimeout(() => falOpen(A, lid), 0); return card("FIND AN ALTERNATE", `<div class="apthead"><h2>${esc(A.n)}</h2><span class="ids">${esc(icaoOfA(A))}</span></div><div id="falbox"><p class="meta">Reading the forecasts…</p></div>`); };
 // Find an Alternate table with the usual chip, star and drive column (C3 + D3 + P2, 2026-12-16)
 function falTb(F, U, col) { return uaPaxBar(U) + `<div style="overflow-x:auto"><table class="tpt fatb"><thead><tr><th>Airport</th><th>Distance</th><th>Files as alternate</th><th>Forecast at ETA</th><th class="uadc">Drive to ${esc(uaShort(U))}</th><th>Lowest approach</th></tr></thead><tbody>${uaOrder(F, U).map(a => { const lm = window.G5M && !a.world ? landMins(a.lid) : null;
-      return `<tr data-fa="${esc(a.id)}"><td><span class="uaid"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${col(a)}"></i> ${window.navApt ? navApt(a.id) : `<b>${esc(a.id)}</b>`}${uaStarBtn(a, U)}${uaChip(a, U)}</span><div class="meta">${esc(a.A.n)} · ${fmt(a.len)} ft${a.world ? "" : lfTag(a.lid)}</div>${uaDriveM(a, U, F)}</td><td class="n">${fmt(a.d)} NM<div class="meta">ETA ${hhmm(a.eta)}</div></td><td>${a.m.none ? "No approach" : a.m.na ? "NA" : `${esc(a.m.txt)} <span class="meta">${esc(a.m.kind || "")}</span>`}${a.m.cond && a.m.cond.length ? `<div class="meta" style="color:#8a4f0d">${a.m.cond.map(x => esc(x.t)).join("<br>")}</div>` : ""}</td><td>${fChip(a)}${a.w && !a.w.out ? `<div class="meta">${esc(wxLine(a.w.st))}</div>` : ""}</td><td class="uadc">${uaDriveCell(a, U, F)}</td><td>${lm ? `${lm.hat} ft · ${esc(apShort(lm.app))}` : `<span class="meta">—</span>`}</td></tr>`; }).join("")}</tbody></table></div>`; }
+      return `<tr data-fa="${esc(a.id)}"><td><span class="uaid"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${col(a)}"></i> ${window.navApt ? navApt(a.id) : `<b>${esc(a.id)}</b>`}${uaStarBtn(a, U)}${uaChip(a, U)}</span><div class="meta">${esc(a.A.n)} · ${fmt(a.len)} ft${a.world ? "" : lfTag(a.lid)}</div>${uaDriveM(a, U, F)}</td><td class="n">${fmt(a.d)} NM<div class="meta">ETA ${hhmm(a.eta)}</div></td><td>${a.m.none ? "No approach" : a.m.na ? "NA" : `${esc(a.m.txt)} <span class="meta">${esc(a.m.kind || "")}</span>`}${a.m.cond && a.m.cond.length ? `<div class="meta" style="color:#8a4f0d">${a.m.cond.map(x => esc(x.t)).join("<br>")}</div>` : ""}</td><td>${fChip(a)}${a.w && !a.w.out ? `<div class="meta">${esc(wxLine(a.w.st))}</div>` : ""}</td><td class="uadc">${uaDriveCell(a, U, F)}</td><td>${lm ? `${lm.hat} ft · ${esc(apShort(lm.app))}${lm.circ ? " circling" : ""}` : `<span class="meta">—</span>`}</td></tr>`; }).join("")}</tbody></table></div>`; }
 function falTbDraw(b, F, lid, col, U) { const el = b.querySelector("#faltb"); if (!el) return; el.innerHTML = falTb(F, U, col);
   el.querySelectorAll("[data-fa]").forEach(r => r.addEventListener("click", e => { if (e.target.closest("a,button,input")) return; if (!hasTrip()) return; useAlt(r.dataset.fa); r.classList.add("sel"); }));
   el.querySelectorAll("[data-uastar]").forEach(x => x.addEventListener("click", e => { e.stopPropagation(); uaStar(F.A ? icaoOfA(F.A) : lid, x.dataset.uastar); falTbRun(b, F, lid, col); }));
