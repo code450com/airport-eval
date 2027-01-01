@@ -13,9 +13,13 @@ const SCOPE = new URL(self.registration.scope), PAGE_KEY = SCOPE.href;
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(SITE_C).then(c => Promise.all([PAGE_KEY, SCOPE.href + "data.js"].map(u => siteGet(c, new Request(u), u).catch(() => {})))).catch(() => {})); });
 self.addEventListener("activate", e => e.waitUntil((async () => { try { const K = await caches.keys(); await Promise.all(K.filter(k => /^ae-site-/.test(k) && k !== SITE_C).map(k => caches.delete(k))); } catch (x) {} await self.clients.claim(); })()));
 // fetch from the network and save a copy stamped with the time it arrived
+// The page (PAGE_KEY) is saved only together with its main script (2027-01-01 fix): a saved page whose app.min.js?v= isn't saved
+// opened half-built with no connection (plain tiles, no trip board). If the script can't be saved this time, the older saved page,
+// which has its script, stays.
 async function siteGet(c, req, key) { const r = await fetch(req); if (r.ok && r.status === 200 && r.type === "basic") {
-    const h = new Headers(r.headers); h.set("x-ae-at", String(Date.now())); const b = await r.clone().blob(); await c.put(key, new Response(b, { status: 200, statusText: r.statusText, headers: h }));
-    if (key === PAGE_KEY) await appWarm(c, await b.text()).catch(() => {}); }
+    const h = new Headers(r.headers); h.set("x-ae-at", String(Date.now())); const b = await r.clone().blob();
+    if (key === PAGE_KEY) { const ok = await appWarm(c, await b.text()).catch(() => false); if (!ok && await c.match(PAGE_KEY)) return r; }
+    await c.put(key, new Response(b, { status: 200, statusText: r.statusText, headers: h })); }
   return r; }
 // ---- Main script (2027-01-01): the page loads app.min.js?v=<first 12 hex digits of its SHA-256>, written by build_app.sh. ----
 // Each version is kept as it is (it never changes under the same address) and answered from the saved copy with no network wait.
@@ -24,14 +28,19 @@ async function siteGet(c, req, key) { const r = await fetch(req); if (r.ok && r.
 // (offline, and the next open). The two newest versions are kept: the page being shown may still be the one before.
 const APP_RX = /\/app\.min\.js$/;
 const hex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
-async function appGet(c, u) { const r = await fetch(u.href, { credentials: "same-origin" }); if (!r.ok || r.status !== 200 || r.type !== "basic") return r;
+async function appGet(c, u) { const r = await fetch(u.href, { credentials: "same-origin" }); if (!r.ok || r.status !== 200 || r.type !== "basic" || !/javascript/i.test(r.headers.get("content-type") || "")) return r;
   const v = u.searchParams.get("v") || "", b = await r.clone().arrayBuffer();
   if (v && hex(await crypto.subtle.digest("SHA-256", b)).startsWith(v)) { const h = new Headers(r.headers); h.set("x-ae-at", String(Date.now()));
     await c.put(u.href, new Response(b, { status: 200, statusText: r.statusText, headers: h }));
     const old = (await c.keys()).filter(q => APP_RX.test(new URL(q.url).pathname) && q.url !== u.href);
     if (old.length > 1) { const at = await Promise.all(old.map(async q => +((await c.match(q)).headers.get("x-ae-at") || 0))); old.map((q, i) => [q, at[i]]).sort((x, y) => y[1] - x[1]).slice(1).forEach(([q]) => c.delete(q)); } }
   return r; }
-async function appWarm(c, html) { const m = /<script src="(app\.min\.js\?v=[0-9a-f]+)"/.exec(html); if (!m) return; const u = new URL(m[1], SCOPE.href); if (!(await c.match(u.href))) await appGet(c, u); }
+const appOf = html => { const m = /<script src="(app\.min\.js\?v=[0-9a-f]+)"/.exec(html); return m ? new URL(m[1], SCOPE.href).href : ""; };
+// true when the page's script is saved (or the page has none, like the old one-file page)
+async function appWarm(c, html) { const u = appOf(html); if (!u || await c.match(u)) return true; await appGet(c, new URL(u)).catch(() => {}); return !!(await c.match(u)); }
+async function appHas(c, page) { try { const u = appOf(await page.clone().text()); return !u || !!(await c.match(u)); } catch (x) { return true; } }
+// newest saved main script of any version: used when this page's own version can't be fetched (no connection). Versions work with each other's page.
+async function appAny(c) { let best = null, at = -1; for (const q of await c.keys()) if (APP_RX.test(new URL(q.url).pathname)) { const r = await c.match(q), t = +(r && r.headers.get("x-ae-at") || 0); if (r && t > at) { best = r; at = t; } } return best; }
 const ageOf = r => Date.now() - (+r.headers.get("x-ae-at") || 0);
 self.addEventListener("fetch", e => { const q = e.request; if (q.method !== "GET" || q.headers.has("range") || q.cache === "no-store" || q.cache === "only-if-cached") return;
   const u = new URL(q.url); if (u.origin !== SCOPE.origin || !u.href.startsWith(SCOPE.href) || /\/sw\.js$/.test(u.pathname)) return;
@@ -39,9 +48,13 @@ self.addEventListener("fetch", e => { const q = e.request; if (q.method !== "GET
   if (nav && u.pathname !== SCOPE.pathname && !/\/index\.html$/.test(u.pathname)) return; // other pages (etp/, mockups) as before
   e.respondWith((async () => { const c = await caches.open(SITE_C);
     if (nav) { const fresh = u.searchParams.has("nv") || q.cache === "reload" || q.cache === "no-cache", net = siteGet(c, new Request(u.href, { credentials: "same-origin" }), PAGE_KEY);
-      if (!fresh) { const hit = await c.match(PAGE_KEY); if (hit) { e.waitUntil(net.catch(() => {})); return hit; } }
+      if (!fresh) { const hit = await c.match(PAGE_KEY); if (hit) { if (await appHas(c, hit)) { e.waitUntil(net.catch(() => {})); return hit; }
+          try { const r = await net; if (r.ok) return r; } catch (x) {} return hit; } } // saved page without its script (saved by an older sw.js): the network copy first
       try { return await net; } catch (x) { const hit = await c.match(PAGE_KEY); if (hit) return hit; throw x; } }
-    if (APP_RX.test(u.pathname) && u.searchParams.has("v")) { const hit = await c.match(u.href); if (hit) return hit; return appGet(c, u); }
+    if (APP_RX.test(u.pathname) && u.searchParams.has("v")) { const hit = await c.match(u.href); if (hit) return hit;
+      const net = appGet(c, u).then(r => r.ok && /javascript/i.test(r.headers.get("content-type") || "") ? r : null, () => null), any = await appAny(c);
+      if (!any) { const r = await net; if (r) return r; return fetch(q); }
+      e.waitUntil(net); const r = await Promise.race([net, new Promise(res => setTimeout(() => res(null), NET_WAIT))]); return r || any; }
     const key = u.href, hit = await c.match(key), net = siteGet(c, q, key);
     if (hit && ageOf(hit) < DATA_FRESH && q.cache !== "reload" && q.cache !== "no-cache") { e.waitUntil(net.catch(() => {})); return hit; }
     if (!hit) return net;

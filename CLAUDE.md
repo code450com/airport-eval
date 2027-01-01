@@ -9,6 +9,12 @@
 - The style blocks that used to come after the main script now sit just before it, in the same order (cascade unchanged).
   Add new page CSS there or earlier, not after the main script: a style block parsed after the page is built restyles the whole page.
 
+## Start guard (2027-01-01)
+- The last line of `app.js` is `window.__aeApp = 1;` (keep it last). The inline `<script id="appok">` right after the main script tag
+  checks it: if the script didn't run to its end, the page reloads once fresh (`?nv=`), then shows a "didn't finish loading" notice.
+- `sw.js` saves the page only together with its `app.min.js?v=` (a saved page without its script opened half-built offline), and with
+  no connection answers an unsaved version with the newest saved one. The site check tests start in Chromium and WebKit, reopen, offline.
+
 ## After you edit app.js
 1. Run `bash build_app.sh`. It writes `app.min.js` (esbuild, whitespace/syntax only, names kept) and stamps the new
    `app.min.js?v=<12 hex of its SHA-256>` into `index.html`.

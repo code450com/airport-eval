@@ -1,6 +1,6 @@
 name: Daily site check
 
-# Opens the live site at iPhone and iPad sizes and taps through the main screens (smoke/smoke.js).
+# Checks the page finishes starting in Chromium and WebKit (Safari engine), also reopened from the saved copy and offline, then opens the live site at iPhone and iPad sizes and taps through the main screens (smoke/smoke.js).
 # Problems open a GitHub issue labeled "site-check" (GitHub emails it to you); a later clean run closes it.
 # Read-only: it never commits or changes any file in the repo.
 on:
@@ -35,7 +35,7 @@ jobs:
       - name: Install headless browser
         run: |
           npm install --no-save --no-package-lock playwright@1
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
 
       - name: Wait for GitHub Pages to publish this push
         if: github.event_name == 'push'

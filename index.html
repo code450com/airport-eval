@@ -2,7 +2,7 @@
 <html lang="en">
 <head><script>/* text size before first paint, so the page never jumps (PREF.ts, Customize > View) */(function(){try{var t=(JSON.parse(localStorage.getItem("prefs")||"{}")||{}).ts;if(t==="l"||t==="x")document.documentElement.style.fontSize=t==="l"?"112.5%":"125%"}catch(e){}})()</script>
 <meta charset="utf-8">
-<link rel="preload" href="app.min.js?v=e2ef88b63626" as="script">
+<link rel="preload" href="app.min.js?v=b6fc4381859f" as="script">
 <script>/* a flight plan sent by the iPad / iPhone share sheet shortcut arrives as #fpl=<the file, base64>: keep it and clear the address before anything else reads it (the part after # never leaves the device) */
 (function(){function take(){if(!/^#fpl=/i.test(location.hash))return false;window.G5FPL=location.hash.slice(5);history.replaceState(null,"",location.pathname+location.search);return true}take();addEventListener("hashchange",function(e){if(take()){e.stopImmediatePropagation();if(window.fpiShared)fpiShared()}})})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,6 +18,8 @@
 // Fast, smooth first load (2026-12-11): until the page's scripts have built the real layout, the content under the logo stays
 // hidden and a light placeholder shows in its place; then the content fades in. Nothing moves on screen while it loads.
 document.documentElement.classList.add("boot");
+// Errors while the page starts (kept for the "didn't finish loading" notice after the main script, see "appok")
+window.__aeErr = []; addEventListener("error", e => { if (window.__aeApp) return; const t = e.target; window.__aeErr.push(t && t.tagName === "SCRIPT" ? "couldn't load " + (t.getAttribute("src") || "script").split("?")[0] : (e.message || "error") + (e.filename ? " (" + e.filename.split("/").pop().split("?")[0] + ":" + e.lineno + ")" : "")); }, true);
 document.addEventListener("DOMContentLoaded", () => requestAnimationFrame(() => requestAnimationFrame(() => {
   const h = document.documentElement, sk = document.getElementById("bootsk");
   h.classList.remove("boot"); h.classList.add("bootin"); if (sk) sk.classList.add("out"); document.dispatchEvent(new Event("aebooted")); /* app.js: tile fill waits for this */
@@ -2721,7 +2723,25 @@ html body #checks .ckb:not(.rgb):not(.pinned)>.ckt:has(>.dot.n)::after{content:"
 .rgfill .rgfl:has(>.dot.n)::after{content:"No data";background:#eceff3;color:#6b7785}
 </style>
 <style id="apmxcss">.apmx{margin-top:10px}.apmt{width:100%;border-collapse:collapse}.apmx .apmt th{background:none;width:auto;border:0;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#5b6b7d;text-align:center;padding:6px 2px;font-weight:700;vertical-align:bottom}.apmt td{white-space:nowrap}.apmt th:first-child,.apmt td.r{text-align:left}.apmt td{padding:0;border-top:1px solid #eef1f4;text-align:center;height:50px}.apmt td.r{font-weight:800;color:var(--navy);font-size:1.05rem;padding-left:4px;white-space:nowrap}.apmt td a{display:flex;flex-direction:column;align-items:center;justify-content:center;height:50px;text-decoration:none;font-weight:700;font-size:1rem;color:inherit}.apmt td a small{font-size:.62rem;font-weight:700;color:#5b6b7d;line-height:1}.apmt td.b{background:#e7f3ec}.apmt td.na{color:#b7c0cb}.apmt td.nv a{font-weight:600;font-size:.72rem;color:#7a8a9c}.aphid{margin-top:10px;padding:9px 12px;border-radius:10px;background:#f2f4f7;font-size:.86rem;color:#3e5068}.aphb{border:0;background:none;font-weight:800;color:var(--navy);text-decoration:underline;font-size:inherit;padding:4px 6px;cursor:pointer}.aphl>div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #e3e8ee}.aphl i{color:#6b7a8c;font-style:normal;font-size:.8rem}.aphl a{font-weight:800;color:var(--navy)}</style>
-<script src="app.min.js?v=e2ef88b63626"></script><!-- main script: edit app.js, then run build_app.sh (see CLAUDE.md) -->
+<script src="app.min.js?v=b6fc4381859f"></script><!-- main script: edit app.js, then run build_app.sh (see CLAUDE.md) -->
+<script id="appok">
+// 2027-01-01: if the main script didn't run to its end (no connection and no saved copy of it, a Wi-Fi sign-in page, or an error),
+// the page used to sit half-built (plain tiles, no trip board, no header buttons) with no word why. Now: one automatic fresh reload
+// (?nv= skips every saved copy of the page), and if that doesn't fix it, a notice at the top says what happened with Try again.
+(() => { const K = "aeAppRetry"; let n = 0; try { n = +sessionStorage.getItem(K) || 0; } catch (x) {}
+  if (window.__aeApp) { if (n) try { sessionStorage.removeItem(K); } catch (x) {} return; }
+  const fresh = () => { const u = new URL(location.href); u.searchParams.set("nv", Date.now().toString(36)); location.replace(u.href); };
+  const off = navigator.onLine === false, why = (window.__aeErr || []).filter(Boolean).slice(-1)[0] || "";
+  if (!n && !off) { try { sessionStorage.setItem(K, "1"); } catch (x) {} fresh(); return; }
+  try { sessionStorage.removeItem(K); } catch (x) {}
+  const show = () => { if (document.getElementById("appfail")) return; const d = document.createElement("div"); d.id = "appfail"; d.setAttribute("role", "alert");
+    d.style.cssText = "position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:5000;width:min(560px,calc(100vw - 24px));box-sizing:border-box;background:#fff4e5;color:#5a3a00;border:1px solid #f0b45c;border-radius:14px;padding:12px 14px;font:500 14px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.18);display:flex;gap:12px;align-items:center";
+    d.innerHTML = '<div style="flex:1"><b style="display:block;font-weight:700;margin-bottom:2px">Airport Eval didn\'t finish loading</b><span></span></div><button type="button" style="flex:none;font:700 14px system-ui,-apple-system,sans-serif;background:#0f2a4a;color:#fff;border:0;border-radius:10px;padding:9px 14px;cursor:pointer">Try again</button>';
+    d.querySelector("span").textContent = off ? "No internet connection, and this device doesn't have the app's main file saved yet. Connect, then tap Try again." : "The app's main file didn't load or stopped with an error" + (why ? " (" + why + ")" : "") + ". Tap Try again.";
+    d.querySelector("button").onclick = fresh; document.body.appendChild(d); };
+  if (document.body) show(); else addEventListener("DOMContentLoaded", show, { once: true });
+  if (off) addEventListener("online", fresh, { once: true }); })();
+</script>
 <script>
 (() => { const ck = document.getElementById("checks"); if (!ck) return; let q = 0;
   const fit = () => { q = 0; if (innerWidth < 721) { if (ck.classList.contains("cols-u")) ck.classList.remove("cols-u"); return; }

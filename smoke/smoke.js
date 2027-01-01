@@ -4,7 +4,7 @@
 // Read-only: it never changes any file in the repo. Results go to smoke-out/ (report.md, results.json, screenshots).
 //   BASE_URL=https://code450com.github.io/airport-eval/ node smoke/smoke.js
 // Outside services (weather, NOTAMs, maps) can be slow or down: those show as warnings, never as failures.
-const { chromium, devices } = require("playwright");
+const { chromium, webkit, devices } = require("playwright");
 const fs = require("fs"), path = require("path");
 
 const BASE = (process.env.BASE_URL || "https://code450com.github.io/airport-eval/").replace(/#.*$/, "");
@@ -55,6 +55,7 @@ async function scene(browser, [dname, dev], sc) {
     await page.goto(BASE + (sc.hash ? "#" + sc.hash : ""), { waitUntil: "load", timeout: 60000 });
     const ready = await page.waitForFunction(() => window.G5DATA && G5DATA.apts && Object.keys(G5DATA.apts).length > 1000, null, { timeout: 30000 }).then(() => true, () => false);
     if (!ready) { F("airport data (data.js) did not load within 30 s"); await shot("no data"); return; }
+    if (!(await page.waitForFunction(() => window.__aeApp, null, { timeout: 15000 }).then(() => true, () => false))) { F("main script (app.min.js) didn't run to its end: the page is half-built (plain tiles, no trip board)"); await shot("half-built"); return; }
     P(`loaded in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     await page.waitForTimeout(2500);
     await overflow("after load");
@@ -138,7 +139,35 @@ async function scene(browser, [dname, dev], sc) {
   }
 }
 
+// Start checks (2027-01-01, after a half-built page on an iPad): the page must finish starting in Safari's engine (WebKit) as well as
+// Chromium, on a reopen answered by the saved copy (sw.js), and with no connection once it has been opened. The saved page must always
+// have its main script saved with it.
+async function startChecks() {
+  for (const [bn, bt, dn] of [["Chromium", chromium, "iPad Pro 11"], ["Safari engine", webkit, "iPad Pro 11"], ["Safari engine", webkit, "iPhone 13"]]) {
+    const tag = `${bn} ${dn.replace(/ Pro 11| 13/, "")} · start`; let b;
+    try { b = await bt.launch(); } catch (e) { warns.push(`${tag}: couldn't start ${bn} (${e.message.split("\n")[0]})`); continue; }
+    const ctx = await b.newContext({ ...devices[dn] }), page = await ctx.newPage(), errs = [];
+    page.on("pageerror", e => errs.push(e.message)); page.on("dialog", d => d.dismiss().catch(() => {})); page.on("popup", p => p.close().catch(() => {}));
+    const ran = async () => page.waitForFunction(() => window.__aeApp, null, { timeout: 20000 }).then(() => true, () => false);
+    const bad = async (m, n) => { fails.push(`${tag}: ${m}${errs.length ? " (" + errs[0].slice(0, 160) + ")" : ""}`); try { const f = `start--${slug(tag)}--${n}.png`; await page.screenshot({ path: path.join(OUT, f) }); shots.push(f); } catch (e) {} };
+    try {
+      await page.goto(BASE, { waitUntil: "load", timeout: 90000 });
+      if (!(await ran())) { await bad("main script didn't run on first open (half-built page)", "first"); continue; }
+      // wait for sw.js to save the page and its script (registers 3 s after load)
+      let saved = null; for (let i = 0; i < 60 && !saved; i++) { await page.waitForTimeout(1000); saved = await page.evaluate(async () => { if (!window.caches) return null; const k = (await (await caches.open("ae-site-v1")).keys()).map(q => q.url); const pg = k.find(u => /\/airport-eval\/$|:\d+\/$/.test(u)); return pg && k.some(u => /app\.min\.js\?v=/.test(u)) ? k.length : null; }).catch(() => null); }
+      if (!saved) { warns.push(`${tag}: the saved copy (sw.js) didn't save the page and its script within 60 s`); }
+      await page.reload({ waitUntil: "load", timeout: 90000 });
+      if (!(await ran())) { await bad("main script didn't run when reopened from the saved copy", "reopen"); continue; }
+      if (saved && bn === "Chromium") { await ctx.setOffline(true); await page.reload({ waitUntil: "load", timeout: 60000 }).catch(() => {});
+        const ok = await ran(); await ctx.setOffline(false); if (!ok) { await bad("main script didn't run when reopened with no connection", "offline"); continue; } passes.push(`${tag}: opens with no connection`); }
+      passes.push(`${tag}: page finished starting (first open and reopen)`);
+    } catch (e) { await bad(`start check stopped: ${e.message.split("\n")[0]}`, "stopped"); }
+    finally { await b.close().catch(() => {}); }
+  }
+}
+
 (async () => {
+  if (!process.env.ONLY) { console.log("▶ start checks"); await startChecks(); }
   const browser = await chromium.launch();
   const only = process.env.ONLY ? new RegExp(process.env.ONLY, "i") : null;
   for (const d of DEVICES) for (const s of SCENES) { if (only && !only.test(`${d[0]} ${s.name}`)) continue; console.log(`▶ ${d[0]} · ${s.name}`); await scene(browser, d, s); }

@@ -26740,3 +26740,6 @@ Object.defineProperty(window, "APX_SWD", { configurable: true, get: () => APX_SW
     const a = document.activeElement; if (a && a.closest && a.closest("input, textarea, select, [contenteditable], .leaflet-container, [role=slider], #swh, .rgb, .ntpv, .crme, .frseg, .apxpick")) return;
     const d = e.key === "ArrowRight" ? 1 : -1, ov = ["#kpp", "#anx"].map(q => document.querySelector(q)).find(o => o && !o.hidden), nx = document.getElementById("ncx"), nd = document.getElementById("ncdet"), cand = ov ? [ov] : nd && ((nx && !nx.hidden && nx.contains(nd)) || (a && a.closest && a.closest("#ncxb"))) ? [nd] : a && a !== document.body ? [a.closest(".apxpop"), a.closest("#checks .ckins"), a.closest("#wlp .wlcard[data-cat] .wlxin")].filter(Boolean) : [];
     for (const el of cand) { const r = R.find(x => el.matches(x.q)); if (r && (!r.ok || r.ok(el)) && r.can(el, d)) { e.preventDefault(); r.step(el, d); later(r, el); return; } } }); }
+// Keep this the very last line: it tells the page the main script ran to the end (index.html "appok" shows a notice if it didn't,
+// and the site check tests it). A top-level error anywhere above stops the script before this line.
+window.__aeApp = 1;
