@@ -118,7 +118,7 @@ function checkTimes(out) {
 function timeWarn(w, distOk) {
   const c = w.chk; if (!c) return;
   w.warns = w.warns.filter((x) => x !== c.msg);
-  const why = c.ref ? ' (the other points average ' + Math.round(c.ref) + ' kt; this would be ' + Math.round(c.gs) + ')' : ' (' + Math.round(c.gs) + ' kt average, not a jet speed)';
+  const why = c.ref ? '' : ' (' + Math.round(c.gs) + ' kt, not a jet speed)'; // fewer words (Steven): the speed only when no other point to compare
   const T = distOk === false ? [] : c.T, Dd = distOk ? [] : c.Dd;
   w.tte = c.tte; w.dist = c.dist; w.tteGuess = ''; w.distGuess = '';
   if (T.length === 1 && !Dd.length) { c.msg = 'Time ' + c.tte + " doesn't fit " + nm(c.dist) + ' NM' + why + '. Probably ' + T[0] + ': check the package.'; w.tte = ''; w.tteGuess = T[0]; }

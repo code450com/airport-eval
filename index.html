@@ -2,7 +2,7 @@
 <html lang="en">
 <head><script>/* text size before first paint, so the page never jumps (PREF.ts, Customize > View) */(function(){try{var t=(JSON.parse(localStorage.getItem("prefs")||"{}")||{}).ts;if(t==="l"||t==="x")document.documentElement.style.fontSize=t==="l"?"112.5%":"125%"}catch(e){}})()</script>
 <meta charset="utf-8">
-<link rel="preload" href="app.min.js?v=f0dfad670138" as="script">
+<link rel="preload" href="app.min.js?v=e2ef88b63626" as="script">
 <script>/* a flight plan sent by the iPad / iPhone share sheet shortcut arrives as #fpl=<the file, base64>: keep it and clear the address before anything else reads it (the part after # never leaves the device) */
 (function(){function take(){if(!/^#fpl=/i.test(location.hash))return false;window.G5FPL=location.hash.slice(5);history.replaceState(null,"",location.pathname+location.search);return true}take();addEventListener("hashchange",function(e){if(take()){e.stopImmediatePropagation();if(window.fpiShared)fpiShared()}})})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1938,6 +1938,14 @@ html body button.dvlk{font:inherit;font-size:0.8125rem;font-weight:700;width:aut
 html body .ewta{display:block;width:100%;box-sizing:border-box;font:0.875rem/1.4 ui-monospace,Menlo,Consolas,monospace;border:1px solid #c9d3de;border-radius:8px;padding:8px 10px;background:#fff!important;resize:vertical}.ewtam{margin:4px 0 0;color:#8a4f0d}
 .ewhow{margin:8px 0 2px;padding-left:20px;font-size:0.8125rem;color:#33475b}.ewhow li{margin:3px 0}.ewnote{margin:6px 0 0}
 .ewcl{display:inline-flex;align-items:center;gap:4px;font-size:0.75rem;margin:0 8px 4px 0}html body .ewcl input{width:56px;font:700 0.8125rem ui-monospace,Menlo,monospace;padding:3px 6px;border:1px solid #c9d3de;border-radius:6px;background:#fff!important}.ewpv{font:800 0.9375rem ui-monospace,Menlo,monospace;color:#14324f}
+.ewr2{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;align-items:center;background:#fff;border-radius:12px;padding:10px 12px;margin-top:8px;box-shadow:0 1px 2px rgba(16,24,40,.05)}.ewr2.bad{border:1.5px solid #b3261e}.ewr2 .ewt{min-width:64px;text-align:center}.ewr2 .ewe{grid-column:2/-1}.ewr2 .ewm{grid-column:2/-1}
+.ewnl{display:flex;flex-direction:column;align-items:flex-start;min-width:0}html body .ewr2 .ewn,html body .ewr2 .ewl{padding:1px 4px;margin-left:-4px;min-height:0;line-height:1.35}.ewr2 .ewl{font-size:0.8125rem;font-weight:500;color:#5b6b7a}.ewc1{font-size:0.875rem;min-height:40px;padding:8px 16px}
+.ewk2{font-size:1.125rem;color:#14324f}.ewsub{font-size:0.8125rem;color:#5b6b7a;margin-left:auto}.ewok{color:#1f7a4d;font-weight:700;font-size:0.875rem}.ewrep{padding-top:8px;border-top:1px solid #e3e9ef}
+.etpck{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 2px 4px}.etpck>span{flex:1 1 auto}.etpck .ewa{font-size:0.875rem}
+.etpfb{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:0.9375rem;font-weight:700;color:#2b5f91;background:transparent;border:0;padding:8px 4px;min-height:40px;cursor:pointer}
+.etpfd{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s ease}.etpfd.on{grid-template-rows:1fr}.etpfi{overflow:hidden;min-height:0}.etpfd.on .etpfi{padding-top:6px}
+@media(prefers-reduced-motion:reduce){.etpfd{transition:none}}
+@media(max-width:640px){.ewr2 .ewt{grid-row:1;grid-column:1;justify-self:start}.ewr2 .ewc1{grid-row:1;grid-column:3}.ewr2 .ewnl{grid-row:2;grid-column:1/-1}.ewr2 .ewm,.ewr2 .ewe{grid-column:1/-1}.ewsub{margin-left:0;flex-basis:100%}}
 .ewcs{flex-wrap:wrap;max-width:100%}.leaflet-tooltip.lfl-lbl.ewlbl{color:#6b3fb5}
 @media(max-width:640px){.ewr{grid-template-columns:auto minmax(0,1fr) auto;row-gap:1px}.ewr .ewt{grid-row:1;grid-column:1;justify-self:start}.ewr .ewm{grid-row:4;grid-column:1/-1}.ewr .ewwn,.ewr .ewe,.ewr .ewsrc{grid-column:1/-1}.ewr .ewbs{grid-row:5;grid-column:1/-1;justify-self:start;margin-top:4px}.ewbs .ewc{flex:1 1 auto;text-align:center}.ewr .ewn{grid-row:2;grid-column:1/-1;justify-self:start;padding-left:0}.ewr .ewl{grid-row:3;grid-column:1/-1;justify-self:start;padding-left:0}.ewn,.ewl{white-space:nowrap;overflow-wrap:normal;font-size:0.875rem}}
 .etpmw{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;align-items:start;margin:6px 0}.etpmw.nomap{grid-template-columns:minmax(0,1fr)}.etpmw .dvch{margin:0}
@@ -2713,7 +2721,7 @@ html body #checks .ckb:not(.rgb):not(.pinned)>.ckt:has(>.dot.n)::after{content:"
 .rgfill .rgfl:has(>.dot.n)::after{content:"No data";background:#eceff3;color:#6b7785}
 </style>
 <style id="apmxcss">.apmx{margin-top:10px}.apmt{width:100%;border-collapse:collapse}.apmx .apmt th{background:none;width:auto;border:0;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#5b6b7d;text-align:center;padding:6px 2px;font-weight:700;vertical-align:bottom}.apmt td{white-space:nowrap}.apmt th:first-child,.apmt td.r{text-align:left}.apmt td{padding:0;border-top:1px solid #eef1f4;text-align:center;height:50px}.apmt td.r{font-weight:800;color:var(--navy);font-size:1.05rem;padding-left:4px;white-space:nowrap}.apmt td a{display:flex;flex-direction:column;align-items:center;justify-content:center;height:50px;text-decoration:none;font-weight:700;font-size:1rem;color:inherit}.apmt td a small{font-size:.62rem;font-weight:700;color:#5b6b7d;line-height:1}.apmt td.b{background:#e7f3ec}.apmt td.na{color:#b7c0cb}.apmt td.nv a{font-weight:600;font-size:.72rem;color:#7a8a9c}.aphid{margin-top:10px;padding:9px 12px;border-radius:10px;background:#f2f4f7;font-size:.86rem;color:#3e5068}.aphb{border:0;background:none;font-weight:800;color:var(--navy);text-decoration:underline;font-size:inherit;padding:4px 6px;cursor:pointer}.aphl>div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #e3e8ee}.aphl i{color:#6b7a8c;font-style:normal;font-size:.8rem}.aphl a{font-weight:800;color:var(--navy)}</style>
-<script src="app.min.js?v=f0dfad670138"></script><!-- main script: edit app.js, then run build_app.sh (see CLAUDE.md) -->
+<script src="app.min.js?v=e2ef88b63626"></script><!-- main script: edit app.js, then run build_app.sh (see CLAUDE.md) -->
 <script>
 (() => { const ck = document.getElementById("checks"); if (!ck) return; let q = 0;
   const fit = () => { q = 0; if (innerWidth < 721) { if (ck.classList.contains("cols-u")) ck.classList.remove("cols-u"); return; }
