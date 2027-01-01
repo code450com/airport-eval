@@ -185,26 +185,43 @@ def add_tz(z, apts):
         a = apts.get(r["ARPT_ID"])
         if a is not None and r["SITE_TYPE_CODE"] == "A": a["tz"] = tz_for(r["STATE_CODE"].strip(), num(r["LAT_DECIMAL"]), num(r["LONG_DECIMAL"]))
 
-GAC_URL = "https://ga-customs.com/"
+GAC = "https://ga-customs.com"
+def _gac_page(path):
+    """One ga-customs.com page as text, with the Next.js payload's escaped quotes undone."""
+    return get(GAC + path).decode("utf-8", "ignore").replace('\\"', '"').replace("\\\\", "\\")
+def _gac_objs(t, key):
+    """Every JSON object in the page payload that starts with "key":."""
+    dec = json.JSONDecoder()
+    for m in re.finditer(r'\{"' + key + '":', t):
+        try: yield dec.raw_decode(t, m.start())[0]
+        except ValueError: continue
+def _gac_s(v):
+    # React's payload writes a string that starts with "$" as "$$" ("$$50-$550")
+    return v[1:] if isinstance(v, str) and v.startswith("$$") else v
 def add_gacustoms(apts):
-    """CBP service details from ga-customs.com (a directory built from CBP fact sheets). Skipped quietly if the site can't be read."""
+    """CBP service details from ga-customs.com (a directory built from CBP fact sheets). Skipped quietly if the site can't be read.
+    Since late 2026 the site lists its airports on one page per state (/airports/<state>); the home page no longer carries them all."""
     try:
-        t = get(GAC_URL).decode("utf-8", "ignore").replace('\\"', '"').replace("\\\\", "\\")
+        states = sorted(set(re.findall(r'href="(/airports/[a-z-]+)"', _gac_page("/airports"))))
     except Exception as e:
         print("ga-customs.com not read:", e); return
-    dec, n = json.JSONDecoder(), 0
-    for m in re.finditer(r'\{"icao_code":', t):
-        try: o, _ = dec.raw_decode(t, m.start())
-        except ValueError: continue
-        lid = o.get("faa_code") or ""
-        a = apts.get(lid) or apts.get((o.get("icao_code") or "")[1:])
-        if a is None or not o.get("has_customs_service"): continue
-        sv = o.get("service_availability") or {}
-        g = {"u": "https://ga-customs.com" + (o.get("public_url") or ""), "sh": o.get("service_hours_summary"), "oh": o.get("office_hours_summary"),
-             "uf": (o.get("user_fee_display") or {}).get("label"), "pk": o.get("parking_summary"), "st": sv.get("label"), "nt": sv.get("notice"),
-             "cbp": o.get("cbp_port_directory_url"), "up": (o.get("content_updated_at") or "")[:10]}
-        a["gc"] = {k: v for k, v in g.items() if v}; n += 1
-    print("ga-customs.com airports matched:", n)
+    n, seen = 0, set()
+    for sp in states:
+        try: t = _gac_page(sp)
+        except Exception as e:
+            print("ga-customs.com", sp, "not read:", e); continue
+        for o in _gac_objs(t, "code"):
+            if "faa_code" not in o or not o.get("path"): continue
+            lid = o.get("faa_code") or ""
+            a = apts.get(lid) or apts.get((o.get("code") or "")[1:])
+            if a is None or lid in seen: continue
+            seen.add(lid)
+            g = {"u": GAC + o["path"], "sh": o.get("service"), "oh": o.get("office"), "uf": o.get("user_fee_label"), "pk": o.get("parking"),
+                 "st": o.get("availability"), "nt": o.get("notice"), "fe": _gac_s(o.get("fee_summary_label")), "ah": _gac_s(o.get("after_hours_fee_text")),
+                 "pc": o.get("port_classification_label")}
+            a["gc"] = {k: v for k, v in g.items() if v and v != "Unknown"}; n += 1
+    print("ga-customs.com airports matched:", n, "from", len(states), "state pages")
+    if states and n == 0: print("::warning::ga-customs.com matched 0 airports: its page format may have changed again")
 
 # ---- IFR alternate minimums: the FAA's regional "Alternate Minimums" pages (d-TPP), read with pdfplumber ----
 SUP=str.maketrans("0123456789","⁰¹²³⁴⁵⁶⁷⁸⁹")
