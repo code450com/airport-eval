@@ -72,8 +72,11 @@ function parsePackage(text) {
       const U = lines[j].toUpperCase();
       if (LL_RE.test(lines[j])) break;
       let t = U.match(/TIME\s+TO\s+ETP\s+DIVRSN\s+PT\s+([0-9OIlS.]+)/); if (t) tte = t[1];
-      let d = U.match(/DIST\s+TO\s+ETP\s+DIVRSN\s+PT\s+([0-9OIlS]+)/); if (d) dist = String(parseInt(d[1].replace(/[OI lS]/g, (c) => DIGIT_FIX[c] || c), 10));
+      let d = U.match(/DIST\s+TO\s+ETP\s+DIVRSN\s+PT\s+([0-9OIlS]+)(\S*)/); if (d) dist = d[2] ? d[1] + d[2] : String(parseInt(d[1].replace(/[OI lS]/g, (c) => DIGIT_FIX[c] || c), 10));
     }
+    // screenshots: OCR can add a digit or a stray mark (086.15, 020°715). Keep only well-formed values and say so.
+    if (tte && !/^\d{2}\.[0-5]\d$/.test(tte)) { warns.push('Time to the ETP read as "' + tte + '". Check it against the package.'); tte = ''; }
+    if (dist && (!/^\d{3,5}$/.test(dist) || +dist < 50)) { warns.push('Distance to the ETP read as "' + dist + '". Check it against the package.'); dist = ''; }
     out.push({
       header, type, ret, cont, src: raw.trim(), errors, warns, tte, dist,
       ll: lh + ld + ' ' + lm + '/' + oh + od + ' ' + om,

@@ -1,10 +1,10 @@
 // node run.js [filter]  -> renders samples, runs each through the live reader code in index.html (served locally), prints pass/fail per field
-const { chromium } = require('playwright'); const fs = require('fs'); const S = require('./samples.js');
+const { chromium } = require('playwright'); const fs = require('fs'); const S = require('./samples.js').concat(fs.existsSync(__dirname + '/samples.local.js') ? require('./samples.local.js') : []); // samples.local.js: real pictures ({id, kind, src, expect}), kept out of git
 const flt = process.argv[2] || '', PORT = process.env.PORT || 8765;
 (async () => {
   const b = await chromium.launch(); const todo = S.filter(s => !flt || s.id.includes(flt) || s.kind === flt);
   // 1. render
-  for (const s of todo) { const p = await b.newPage({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: s.dpr || 2 });
+  for (const s of todo) { if (s.src) { s.file = s.src; continue; } const p = await b.newPage({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: s.dpr || 2 });
     await p.setContent(`<!doctype html><html><head><style>html,body{margin:0}${s.css}</style></head><body>${s.html}</body></html>`); await p.waitForTimeout(150);
     s.file = `${__dirname}/img/${s.id}.${s.fx === 'photo' ? 'jpg' : 'png'}`; await p.screenshot({ path: s.file, type: s.fx === 'photo' ? 'jpeg' : 'png', quality: s.fx === 'photo' ? 62 : undefined }); await p.close(); }
   // 2. read
