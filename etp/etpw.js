@@ -84,7 +84,49 @@ function parsePackage(text) {
       lat: (LD + LM / 60) * (lh === 'S' ? -1 : 1), lon: (OD + OM / 60) * (oh === 'W' ? -1 : 1),
     });
   }
+  checkTimes(out);
   return out;
+}
+
+// Time against distance (2027-01-01): every point in one package is the same airplane on the same route, so distance / time
+// (average ground speed) should agree between points and look like a jet. A misread that still looks well-formed
+// (06.15 read as 08.15) shows up here. A doubtful value is left blank, with the likely right one named for the pilot to check.
+const hrsOf = (t) => { const m = /^(\d{2})\.(\d{2})$/.exec(t || ''); return m ? +m[1] + m[2] / 60 : 0; };
+const LOOKS = { 0: '869', 1: '74', 2: '73', 3: '859', 4: '91', 5: '638', 6: '850', 7: '12', 8: '63095', 9: '840' };
+const swaps = (s) => { const o = []; [...s].forEach((c, i) => (LOOKS[c] || '').split('').forEach((d) => o.push(s.slice(0, i) + d + s.slice(i + 1)))); return o; };
+const med = (a) => { const b = [...a].sort((x, y) => x - y), n = b.length; return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2; };
+const nm = (n) => Number(n).toLocaleString('en-US');
+function checkTimes(out) {
+  const P = out.filter((w) => !w.errors.length && w.tte && w.dist && hrsOf(w.tte) > 0);
+  P.forEach((w) => { w.gs = +w.dist / hrsOf(w.tte); });
+  // yardstick: the points that agree with the middle one (at least two, and at least half of them)
+  const m = P.length ? med(P.map((w) => w.gs)) : 0, agree = P.filter((w) => Math.abs(w.gs / m - 1) < 0.1);
+  const useRef = agree.length >= 2 && agree.length * 2 >= P.length;
+  P.forEach((w) => {
+    const oth = useRef ? agree.filter((o) => o !== w).map((o) => o.gs) : [], ref = oth.length ? med(oth) : null;
+    if (!(w.gs < 280 || w.gs > 620 || (ref && Math.abs(w.gs / ref - 1) > 0.15))) return;
+    const want = ref || 450, fits = (d, t) => { const h = hrsOf(t); return h > 0 && Math.abs(d / h / want - 1) < (ref ? 0.07 : 0.2); };
+    w.chk = { tte: w.tte, dist: w.dist, gs: w.gs, ref,
+      T: swaps(w.tte.replace('.', '')).map((x) => x.slice(0, 2) + '.' + x.slice(2)).filter((t) => /^\d{2}\.[0-5]\d$/.test(t) && fits(+w.dist, t)),
+      Dd: swaps(w.dist).filter((d) => d[0] !== '0' && fits(+d, w.tte)) };
+    timeWarn(w, null);
+  });
+  P.forEach((w) => { delete w.gs; });
+}
+// distOk: true = the distance matches where the point sits on the route (so the time is the misread), false = it doesn't, null = unknown.
+// Rewrites this point's time/distance warning and blanks whichever value is doubtful.
+function timeWarn(w, distOk) {
+  const c = w.chk; if (!c) return;
+  w.warns = w.warns.filter((x) => x !== c.msg);
+  const why = c.ref ? ' (the other points average ' + Math.round(c.ref) + ' kt; this would be ' + Math.round(c.gs) + ')' : ' (' + Math.round(c.gs) + ' kt average, not a jet speed)';
+  const T = distOk === false ? [] : c.T, Dd = distOk ? [] : c.Dd;
+  w.tte = c.tte; w.dist = c.dist; w.tteGuess = ''; w.distGuess = '';
+  if (T.length === 1 && !Dd.length) { c.msg = 'Time ' + c.tte + " doesn't fit " + nm(c.dist) + ' NM' + why + '. Probably ' + T[0] + ': check the package.'; w.tte = ''; w.tteGuess = T[0]; }
+  else if (Dd.length === 1 && !T.length) { c.msg = nm(c.dist) + " NM doesn't fit time " + c.tte + why + '. Probably ' + nm(Dd[0]) + ' NM: check the package.'; w.dist = ''; w.distGuess = Dd[0]; }
+  else if (distOk) { c.msg = 'Time ' + c.tte + " doesn't fit " + nm(c.dist) + ' NM' + why + '. Check the time against the package.'; w.tte = ''; }
+  else if (T.length === 1 && Dd.length === 1) { c.msg = 'Time ' + c.tte + ' and ' + nm(c.dist) + " NM don't fit together" + why + '. Probably ' + T[0] + ' (or ' + nm(Dd[0]) + ' NM): check the package.'; w.tte = ''; w.dist = ''; w.tteGuess = T[0]; }
+  else { c.msg = 'Time ' + c.tte + ' and ' + nm(c.dist) + " NM don't fit together" + why + '. Check both against the package.'; w.tte = ''; w.dist = ''; }
+  w.warns.push(c.msg);
 }
 
 const store = { get(k, d) { try { const v = localStorage.getItem('cc_' + k); return v === null ? d : v; } catch (e) { return d; } },
@@ -107,5 +149,5 @@ function nameFor(w, o) { const ap = x => !x ? '' : o.ap === 3 ? x.slice(1) : x, 
   return clean(tc + '_' + pair + (digits ? '_' + digits : '')); }
 // FMS position, e.g. 2507.9N/15436.5W (tenths of a minute)
 function fmsLoc(la, lo) { const f = (v, w, p, n) => { const a = Math.abs(v); let d = Math.floor(a), m = Math.round((a - d) * 600) / 10; if (m >= 60) { d++; m = 0; } return pad(d, w) + pad(m.toFixed(1), 4) + (v < 0 ? n : p); }; return f(la, 2, 'N', 'S') + '/' + f(lo, 3, 'E', 'W'); }
-window.ETPW = { TYPES, DIGIT_FIX, D, LL_RE, fixDigits, typeOf, parsePackage, settings, nameFor, fmsLoc, store, clean, TPL_DEFAULT, CODE_DEFAULT, pad, fmtMin };
+window.ETPW = { checkTimes, timeWarn, hrsOf, TYPES, DIGIT_FIX, D, LL_RE, fixDigits, typeOf, parsePackage, settings, nameFor, fmsLoc, store, clean, TPL_DEFAULT, CODE_DEFAULT, pad, fmtMin };
 })();

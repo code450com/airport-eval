@@ -12507,7 +12507,16 @@ const etpwHas = t => /LAT\s*[\/|]?\s*LONG/i.test(t || "") && /[NS]\s*\d{1,2}\s+\
 function etpwOpts(R) { const o = window.ETPW.settings(); if (TR && TR.tn) o.flt = String(TR.tn).toUpperCase(); o.dirWhy = "set in Customize";
   if (o.auto && R) { let d = R.dest.c[1] - R.dep.c[1]; while (d > 180) d -= 360; while (d < -180) d += 360; o.dir = d < 0 ? "W" : "E"; o.dirWhy = "from your route"; } return o; }
 const etpwFor = R => { const t = etpwTxt(etpwKey(R)); if (t || !R) return t; const u = etpwTxt("_"); if (!u) return ""; const ids = [R.dep.id, R.dest.id, R.dep.lid, R.dest.lid].filter(Boolean).map(x => String(x).toUpperCase()); return ids.some(i => i.length >= 3 && new RegExp("\\b" + i + "\\b").test(u.toUpperCase())) ? u : ""; };
-function etpwPts(R, k) { const W = window.ETPW; if (!W) return []; const t = k ? etpwTxt(k) : etpwFor(R); if (!t) return []; const o = etpwOpts(R); return W.parsePackage(t).map(w => ({ ...w, name: w.errors.length ? "" : W.nameFor(w, o) })); }
+function etpwPts(R, k) { const W = window.ETPW; if (!W) return []; const t = k ? etpwTxt(k) : etpwFor(R); if (!t) return []; const o = etpwOpts(R); return etpwOnRoute(R, W.parsePackage(t)).map(w => ({ ...w, name: w.errors.length ? "" : W.nameFor(w, o) })); }
+// Distance against position (2027-01-01): each pasted point's "distance to ETP" should match where its LAT/LONG sits on the trip's route,
+// give or take one fixed offset (the package may start from another airport). The offset comes from the other points. A distance that
+// matches tells the reader the time was the misread; one that doesn't is left blank. Needs 2+ points on the route.
+function etpwOnRoute(R, L) { const W = window.ETPW; if (!R || !R.dist || !W || !W.timeWarn) return L; try {
+  const P = L.filter(w => !w.errors.length && (w.chk ? w.chk.dist : w.dist)).map(w => { const x = rXt(R, [w.lat, w.lon]); return x && x.off < 100 ? { w, d: +(w.chk ? w.chk.dist : w.dist) - x.along, al: x.along } : null; }).filter(Boolean);
+  if (P.length < 2) return L; const mid = a => { const b = [...a].sort((x, y) => x - y), n = b.length; return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2; };
+  P.forEach(p => { const o = P.filter(q => q !== p).map(q => q.d); if (o.length >= 2 && Math.max(...o) - Math.min(...o) > 80) return; const off = mid(o), dd = +(p.w.chk ? p.w.chk.dist : p.w.dist), ok = Math.abs(p.d - off) <= Math.max(50, dd * .03);
+    if (p.w.chk) W.timeWarn(p.w, ok);
+    else if (!ok) { p.w.warns.push(`${fmt(dd)} NM doesn't match where this point sits on your route (about ${fmt(Math.round(p.al + off))} NM). Check the package.`); p.w.distRead = p.w.dist; p.w.dist = ""; } }); } catch (e) {} return L; } window.etpwOnRoute = etpwOnRoute;
 // E1: the app's own ETPs as FMS points (chain pairs one engine out still air, plus the table pair's three cases)
 function etpwApp(R, E) { const L = [], M = R && R.DVS, P = M && M.use && M.use.P.length && !(E && E.own) ? M.use.P : [];
   P.filter(p => p.t >= 15 || p === M.crit).forEach(p => L.push({ type: { code: "1E", label: "1E INOP", color: "#ff8a5c" }, ret: p.a.id, cont: p.b.id, lat: p.c[0], lon: p.c[1], meta: `${fmt(Math.round(p.al))} NM along · ${Math.round(p.t)} min one engine out, still air` }));
@@ -12560,7 +12569,7 @@ function etpwMount(el, R, E, onCh) { if (!el) return; const W = window.ETPW, key
     else if (!txt || st.ta) { h += `<p class="meta" style="margin:2px 0 6px">${txt ? "Edit the pasted text:" : "Paste ARINCDirect's <b>Critical Fuel Summaries</b> to get FMS names and positions for PNR, 1E INOP, DEPRESS and MEDICAL."}</p>`
         + (st.ta ? `<textarea class="ewta" rows="5" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="characters" placeholder="Paste here: CRITICAL FUEL SUMMARIES … LAT/LONG N32 17.4/W141 15.1 KOAK PHNL …">${esc(st.tv || txt)}</textarea><p class="meta ewtam">${st.msg ? esc(st.msg) : ""}</p>` : "")
         + `<div class="ewbt"><button type="button" class="ewp" data-ewa="paste">Paste from ARINCDirect</button><button type="button" data-ewa="shot">Read a screenshot</button>${st.ta ? (txt ? `<button type="button" data-ewa="done">Done</button>` : "") : `<button type="button" data-ewa="type">Type or paste here</button>`}<button type="button" data-ewa="how" aria-pressed="${st.how}">How to copy it</button></div>${st.how ? ETPW_HOW : ""}`; }
-    else { L = W.parsePackage(txt).map(w => ({ ...w, name: w.errors.length ? "" : W.nameFor(w, o) })); const ok = L.filter(w => !w.errors.length).length;
+    else { L = etpwOnRoute(R, W.parsePackage(txt)).map(w => ({ ...w, name: w.errors.length ? "" : W.nameFor(w, o) })); const ok = L.filter(w => !w.errors.length).length;
       const fpp = R && E && onCh ? etpwPair(L) : null, cur = fpp && E.a.id === fpp.a && E.b.id === fpp.b;
       if (fpp && !cur) h += `<div class="ewup"><button type="button" class="ewp" data-ewa="usefp">Use flight plan airports (${esc(fpp.a)}, ${esc(fpp.b)})</button><span class="meta"> The From / To boxes use ${esc(E.a.id)} and ${esc(E.b.id)}. Tap to match your flight plan${E.own ? "; Back to Auto undoes it" : ""}.</span></div>`;
       else if (fpp) h += `<p class="meta ewnote" style="margin:2px 0 6px">From / To match your flight plan (${esc(fpp.a)}, ${esc(fpp.b)}).</p>`;
