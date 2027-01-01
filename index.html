@@ -7077,13 +7077,14 @@ function twqSpot(txt, ctx) { const S = ctx && ctx.sp; if (!S || !S.length) retur
   // a pad (run-up, de-ice, hold) is named after its taxiway or runway (C5 RUNUP PAD, HLDG PAD FOR RWY 15): those pick the nearest pad. On a ramp a letter is part of its name (TERMINAL A, RAMP B).
   const pad = W.some(w => SP_PADK.has(w)), isId = w => pad && (/^[A-Z]{1,2}\d{1,2}[A-Z]?$/.test(w) || /^[A-Z]$/.test(w)), nums = a => a.filter(w => /^\d{1,2}[A-Z]?$/.test(w)), Wk = W.filter(w => SP_K.has(w)), Wq = W.filter(w => !SP_K.has(w)), Wn = Wq.filter(w => !isId(w) && !/^\d/.test(w));
   const kOk = (Wk, Sk) => Wk.some(w => Sk.includes(w)) || (Wk.some(w => SP_PADK.has(w)) && Sk.includes("PADK") && !Sk.some(w => SP_PADK.has(w) && w !== "PADK")); // "ECHO PAD" fits a run-up pad on E
+  const rmp = /\b(?:RAMP|APRON|APN|PARKING|PKG)\b/.test(U); // a ramp NOTAM: a label that names a ramp ("TERMINAL APRON") beats one on the building ("TERMINAL") (KMFR)
   const C = []; S.forEach(s => { const T = s.T, Sk = T.filter(w => SP_K.has(w)), Sq = T.filter(w => !SP_K.has(w));
     if (s.pv === undefined) s.pv = twqPave(s.p, ctx); if (s.ld && s.pv != null && s.pv > 250) return; // self-check: a pointer line that ends off the mapped pavement was misread, so that spot isn't used
     if (Wk.length ? !kOk(Wk, Sk) : Sk.some(w => SP_BLD.has(w))) return; // a run-up pad is never a hangar; "WEST RAMP" is not "WEST HANGARS"
     const nW = nums(W), nS = nums(T); if (nW.length && (pad ? nS.length && !nW.some(x => nS.includes(x)) : !nW.some(x => nS.includes(x)))) return; // TERMINAL 7 is not TERMINAL 1, nor plain TERMINAL; HANGAR 64 RAMP is not NORTH HANGARS
     const shw = Wq.filter(w => Sq.includes(w)), sh = shw.length, kd = Wk.filter(w => Sk.includes(w)).length || (kOk(Wk, Sk) ? 1 : 0);
     const cf = !!(Sq.filter(w => !isId(w)).length && Wn.length && !Wn.some(w => Sq.includes(w))) || (sh && shw.every(w => SP_DIR.has(w)) && Wn.some(w => !SP_DIR.has(w) && !Sq.includes(w))); // NORTH vs SOUTH; "ACI SOUTH RAMP" is not "SOUTH COMMERCIAL RAMP"
-    C.push({ s, sh, kd, cf, ex: T.filter(w => !W.includes(w)).length, ms: W.filter(w => !T.includes(w)).length }); });
+    C.push({ s, sh, kd, cf, rp: rmp && !/\b(?:RAMP|APRON|APN|PARKING|PKG)\b/i.test(s.n) ? 1 : 0, ex: T.filter(w => !W.includes(w)).length, ms: W.filter(w => !T.includes(w)).length }); });
   if (!C.length) return null;
   const near = []; W.filter(isId).forEach(id => { const L = ctx.CH[id] || [], G = ctx.gw.filter(w => w[0] === id).map(w => w[1]); if (!L.length && !G.length) return;
     near.push(p => Math.min(...L.map(c => { let m = 1e9; for (let j = 1; j < c.length; j++) m = Math.min(m, txPtSeg(p, c[j - 1], c[j])); return m; }), ...G.map(g => Math.hypot(g[0] - p[0], g[1] - p[1])))); });
@@ -7095,7 +7096,7 @@ function twqSpot(txt, ctx) { const S = ctx && ctx.sp; if (!S || !S.length) retur
     const top = Math.max(0, ...L.map(c => c.sh)); L = L.filter(c => c.sh === top).sort((a, b) => a.d - b.d);
     if (rm) { const rn = txRwN(rm[1]), byN = L.filter(c => c.s.T.some(w => txRwN(w) === rn)); if (byN.length) L = byN; } // DCA "HOLD BAY 4" for RWY 04, not HOLD BAY 1 next to it // "ECHO PAD" beats "HOTEL PAD" for a pad on E, then the nearest
     if (L.length) { L.forEach(c => { c.k = Math.round(c.d / 250); }); return pick(L); } }
-  const L = C.filter(c => !c.cf && (c.sh || (c.kd && !Wn.length))).map(c => ({ ...c, k: [-(c.kd + c.sh), c.ms, c.ex].join() })).sort((a, b) => b.kd + b.sh - a.kd - a.sh || a.ms - b.ms || a.ex - b.ex);
+  const L = C.filter(c => !c.cf && (c.sh || (c.kd && !Wn.length))).map(c => ({ ...c, k: [-(c.kd + c.sh), c.rp, c.ms, c.ex].join() })).sort((a, b) => b.kd + b.sh - a.kd - a.sh || a.rp - b.rp || a.ms - b.ms || a.ex - b.ex);
   return pick(L); }
 // a place -> { L: polylines, pts: points (with how far from the taxiway they may sit), poly: ramp outlines, why }
 function twqGeo(ref, ctx) { const out = { L: [], pts: [], poly: [] }; if (!ref) return out;
@@ -7194,7 +7195,12 @@ function twqPlace(pt, ctx) { const T = ctx.CH[pt.id], lim = pt.lim, len = c => t
           if (e != null && Math.abs(e - s) > 40 && (!half || Math.abs(e - s) < half.d)) half = { d: Math.abs(e - s), ch, s1: s, s2: e }; }));
         if (!g2.poly.length && !g2.hint) { edgeOf(); if (half !== n0) return; } // one end placed, the other is a ramp with no outline: run to where the taxiway meets a ramp
         if (g2.poly.length || g2.pts.length) { // the ramp is known but the taxiway doesn't reach it on the map: to the taxiway's end nearest that ramp
-          if (S2.length) return; const D = [ch[0], ch[ch.length - 1]].map(p => Math.min(...g2.pts.map(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1])), ...g2.poly.map(o => { let m = 1e9; o.forEach((q, i) => { m = Math.min(m, txPtSeg(p, o[i ? i - 1 : o.length - 1], q)); }); return m; }))), e = D[0] < D[1] ? 0 : 1;
+          if (S2.length) return;
+          if (g2.poly.length) { // a taxiway that runs along the ramp without entering it (KMFR A past the terminal apron): from the other limit to where it first comes alongside the ramp
+            const dP = q => Math.min(...g2.poly.map(o => { if (twqIn(q, o)) return 0; let m = 1e9; o.forEach((z, i) => { m = Math.min(m, txPtSeg(q, o[i ? i - 1 : o.length - 1], z)); }); return m; }));
+            const n1 = half; S.forEach(s => { if (dP(twqPt(ch, s)) < 250) return; [-1, 1].forEach(sg => { for (let t = 25; t < 4000; t += 25) { const s2 = s + sg * t; if (s2 < 0 || s2 > Lc) break; if (dP(twqPt(ch, s2)) < 250) { if (t > 100 && (!half || t < half.d)) half = { d: t, ch, s1: s, s2, side: 1 }; break; } } }); });
+            if (half !== n1) return; }
+          const D = [ch[0], ch[ch.length - 1]].map(p => Math.min(...g2.pts.map(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1])), ...g2.poly.map(o => { let m = 1e9; o.forEach((q, i) => { m = Math.min(m, txPtSeg(p, o[i ? i - 1 : o.length - 1], q)); }); return m; }))), e = D[0] < D[1] ? 0 : 1;
           if (D[e] < 1200 && D[e] < .6 * D[1 - e]) S.forEach(s => { const s2 = e ? Lc : 0, d = Math.abs(s2 - s); if (d > 100 && (!half || d < half.d)) half = { d, ch, s1: s, s2, end: 1 }; }); return; }
         if (g2.hint) { const q = twqProj(ch, g2.hint); if (q && q.d < 1500) S.forEach(s => { const d = Math.abs(q.s - s); if (d > 30 && (!half || d < half.d)) half = { d, ch, s1: s, s2: q.s, hint: 1 }; }); return; } }); });
     // no ramp outline near it, but the whole taxiway is one short connector that starts at the place named (KJFK TB from A to the terminal ramp): all of it
@@ -7211,7 +7217,18 @@ function twqPlace(pt, ctx) { const T = ctx.CH[pt.id], lim = pt.lim, len = c => t
       let seg = txSub(b.ch, lo, hi); const [q1, q2] = s1 <= s2 ? [r1, r2] : [r2, r1]; if (q1) seg = [q1].concat(seg); if (q2) seg = seg.concat([q2]);
       if (b.tail && !est) est = `the map doesn't name all of this stretch ${pt.id}; that part is drawn along the taxiway that carries straight on from it`; return { segs: [seg], ends: [seg[0], seg[seg.length - 1]], exact: true, est }; };
     if (best) { const r = fin(best, [gx, gy].filter(g => g.spot).map(g => `"${g.spot.nm.toLowerCase()}" is placed from its label on the FAA diagram${g.approx ? " (approximate: the label isn't on mapped pavement)" : ""}`).join("; ") || undefined); if (gx.approx || gy.approx) r.exact = false; return r; }
-    if (half) return fin(half, half.hint ? `the far end is drawn toward the runway end the NOTAM names` : half.end ? `the ramp's edge isn't on the map there; drawn to the end of ${pt.id} at the ramp` : `ends where ${pt.id} meets the ramp on the map`);
+    if (half) return fin(half, half.side ? `ends where ${pt.id} comes alongside the ramp on the map` : half.hint ? `the far end is drawn toward the runway end the NOTAM names` : half.end ? `the ramp's edge isn't on the map there; drawn to the end of ${pt.id} at the ramp` : `ends where ${pt.id} meets the ramp on the map`);
+    // the map's taxiway stops at a runway and the other limit is straight across it with no pavement mapped there (KDFW WQ from F across 18L/36R to E): the mapped part to the
+    // runway edge, then straight on across from the far edge to the other limit (Steven 2026-12-31 "be better at these sort of notams")
+    { let bx = null; AT.forEach(({ ch, a, b }) => [[a, gy], [b, gx]].forEach(([S, g2]) => { if (!S.length || S.miss > 60 || !g2.L.length) return; [0, 1].forEach(e => { const c0 = e ? ch.slice().reverse() : ch, p = c0[0], Lc = len(ch);
+        const rw = (ctx.R || []).find(r => r.p && txPtSeg(p, r.p[0], r.p[1]) < (r.w || 150) / 2 + 40); if (!rw) return; const hw = (rw.w || 150) / 2, ux = rw.p[1][0] - rw.p[0][0], uy = rw.p[1][1] - rw.p[0][1], uL = Math.hypot(ux, uy) || 1;
+        const t0 = ((p[0] - rw.p[0][0]) * ux + (p[1] - rw.p[0][1]) * uy) / uL, ft = [rw.p[0][0] + ux / uL * t0, rw.p[0][1] + uy / uL * t0]; let n = [-uy / uL, ux / uL]; const m = twqPt(c0, Math.min(Lc, 150));
+        if (n[0] * (m[0] - ft[0]) + n[1] * (m[1] - ft[1]) > 0) n = n.map(v => -v); // n points away from the mapped part, across the runway
+        let q = null; for (let t = hw + 20; t <= 1500 && !q; t += 20) { const z = [ft[0] + n[0] * t, ft[1] + n[1] * t], k = twqNear(g2.L, z); if (k && k.d < 25) q = k.q; }
+        if (!q) return; const sE = e ? Lc : 0, s = S.reduce((x, y) => Math.abs(y - sE) < Math.abs(x - sE) ? y : x), d = Math.abs(sE - s) + Math.hypot(q[0] - ft[0], q[1] - ft[1]); if (d < 60 || (bx && bx.d <= d)) return;
+        const sN = (() => { const sg = Math.sign(s - sE) || 1; let k = 0; while (k < Math.abs(s - sE) * .9 && txPtSeg(twqPt(ch, sE + sg * k), rw.p[0], rw.p[1]) < hw) k += 10; return sE + sg * k; })();
+        bx = { d, segs: [txSub(ch, Math.min(s, sN), Math.max(s, sN)), [[ft[0] + n[0] * hw, ft[1] + n[1] * hw], q]], ends: [twqPt(ch, s), q], rw }; }); }));
+      if (bx) { return { segs: bx.segs, ends: bx.ends, exact: true, est: `the map has no ${pt.id} pavement across runway ${bx.rw.id || ""}; that part is drawn straight across to the other limit` }; } }
     // the map has no pavement of that name between the two (KCLT K between E and F): a short connector printed on the FAA diagram between them is drawn straight across, through its label
     if (gx.L.length && gy.L.length) { let bl = null; ctx.gw.forEach(([n, p]) => { if (n !== pt.id) return; const px = twqNear(gx.L, p), py = twqNear(gy.L, p); if (!px || !py || px.d > 800 || py.d > 800) return; const L = Math.hypot(px.q[0] - py.q[0], px.q[1] - py.q[1]);
       if (L > 30 && L < 1500 && (!bl || px.d + py.d < bl.k)) bl = { k: px.d + py.d, seg: [px.q, py.q] }; });

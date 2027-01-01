@@ -141,8 +141,9 @@ def overture(lids, apts):
             for D, l, v in out: D[l].append(v)
     return O, G
 
-def render(pdfp, fit, segs, ring, outp):
-    """The FAA diagram with the placement drawn on it (red), cropped around it."""
+def render(pdfp, fit, segs, ring, outp, marks=()):
+    """The FAA diagram with the placement drawn on it (red), cropped around it. marks: blue circles on the FAA labels of the taxiways named,
+    for a NOTAM the app couldn't place, so the review can see whether the chart shows where it is."""
     import pymupdf
     la0, lo0, a, b, c, d, e, f = fit
     with pymupdf.open(pdfp) as doc:
@@ -155,6 +156,8 @@ def render(pdfp, fit, segs, ring, outp):
         if ring:
             cx, cy = pt(ring[0], ring[1]); k = abs(a) * (ring[2] / (364567 * 0.77)) * W or 6
             pg.draw_circle((cx, cy), max(4, k), color=(1, 0, 0), width=2, stroke_opacity=.8); P.append((cx, cy))
+        for la, lo in marks:
+            cx, cy = pt(la, lo); pg.draw_circle((cx, cy), 7, color=(0, .35, 1), width=1.8, stroke_opacity=.85); P.append((cx, cy))
         if not P: return False
         x0, x1 = min(p[0] for p in P), max(p[0] for p in P); y0, y1 = min(p[1] for p in P), max(p[1] for p in P)
         m = max(45, 0.35 * max(x1 - x0, y1 - y0))
@@ -183,11 +186,16 @@ def main():
     REV = list(dict.fromkeys(TOP + airline(apts))); RSET = set(REV)
     N = json.load(open(os.path.join(WORK, "notams.json"))) if os.environ.get("AUDIT_LOCAL") else notams_d1(apts)
     if N is None: print("audit: no D1 secrets, using the helper for the top airports"); N = notams_helper(TOP, apts)
+    try: CASES = json.load(open(os.path.join(HERE, "cases.json")))
+    except Exception: CASES = []
+    for c in CASES:  # solved cases are re-run every day so a later change can't quietly undo them
+        if c["lid"] in apts and c["raw"] not in N.setdefault(c["lid"], []): N[c["lid"]].append(c["raw"])
+    CL = {c["lid"] for c in CASES}
     N = {l: v for l, v in N.items() if os.path.exists(os.path.join(ROOT, "geo", l + ".json"))}  # FAA diagram airports only
     json.dump(N, open(os.path.join(WORK, "notams.json"), "w"))
     print(f"audit: {sum(len(v) for v in N.values())} NOTAMs at {len(N)} airports")
     t0 = time.time()
-    for lid in sorted(N, key=lambda l: (l not in TOP, l not in RSET, l)):  # top airports first; stop fetching after 35 min
+    for lid in sorted(N, key=lambda l: (l not in CL, l not in TOP, l not in RSET, l)):  # top airports first; stop fetching after 35 min
         if time.time() - t0 > 2100: break
         p = os.path.join(WORK, "osm", lid + ".json")
         if os.path.exists(p) and os.path.getsize(p) > 2: continue
@@ -211,8 +219,11 @@ def main():
     for o in R: o["key"] = key(o)
     for o in sorted(R, key=lambda o: (o["lid"] not in TOP, o["lid"])):
         if len(review) >= MAXPIC: break
-        if o["lid"] not in RSET or not (o["segs"] or o.get("ring")) or o["key"] in done: continue
+        if o["lid"] not in RSET or o["key"] in done: continue
         g = json.load(open(os.path.join(ROOT, "geo", o["lid"] + ".json"))); fit = (g.get("d") or {}).get("t")
+        ids = {o["id"]} | {r.get("id") for r in (json.loads(o["lim"]).values() if o.get("lim") else []) if isinstance(r, dict) and r.get("ty") == "TWY"}
+        marks = [(w[1], w[2]) for w in ((g.get("d") or {}).get("w") or []) if w[0] in ids] if (set(o["flags"]) & {"whole", "none", "nopic"}) else []
+        if not (o["segs"] or o.get("ring") or marks): continue
         if not fit or g.get("tpp") != tpp: continue
         pdf = apts[o["lid"]].get("ad"); pp = os.path.join(WORK, pdf)
         if pdf not in pdfs:
@@ -221,7 +232,7 @@ def main():
         if not pdfs[pdf]: continue
         img = f"review/{o['key']}.png"
         try:
-            if os.path.exists(os.path.join(HERE, img)) or render(pp, fit, o["segs"], o.get("ring"), os.path.join(HERE, img)): keep.add(o["key"] + ".png"); review.append({k: o[k] for k in ("key", "lid", "raw", "id", "kind", "how", "flags")} | {"img": "audit/" + img})
+            if os.path.exists(os.path.join(HERE, img)) or render(pp, fit, o["segs"], o.get("ring"), os.path.join(HERE, img), marks): keep.add(o["key"] + ".png"); review.append({k: o[k] for k in ("key", "lid", "raw", "id", "kind", "how", "flags")} | {"img": "audit/" + img})
         except Exception as ex: print("render", o["lid"], ex)
     for f in os.listdir(rdir):
         if f.endswith(".png") and f not in keep: os.remove(os.path.join(rdir, f))
@@ -229,9 +240,12 @@ def main():
     for o in R:
         for f in o["flags"]: cnt[f] = cnt.get(f, 0) + 1
     flagged = [{k: o[k] for k in ("key", "lid", "raw", "id", "kind", "how", "flags")} for o in R if o["flags"] and not done.get(o["key"], {}).get("ok")]  # judged wrong but not fixed stays on the list
-    rep = {"at": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()), "tpp": tpp, "airports": len(N), "placements": len(R), "flags": cnt, "flagged": flagged, "review": review, "backlog": max(0, sum(1 for o in R if o["lid"] in RSET and (o["segs"] or o.get("ring")) and o["key"] not in done) - len(review))}
+    try: caseRes = json.load(open(os.path.join(WORK, "cases.json")))
+    except Exception: caseRes = []
+    rep = {"at": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()), "tpp": tpp, "airports": len(N), "placements": len(R), "flags": cnt, "flagged": flagged, "review": review, "cases": caseRes, "backlog": max(0, sum(1 for o in R if o["lid"] in RSET and (o["segs"] or o.get("ring")) and o["key"] not in done) - len(review))}
     json.dump(rep, open(os.path.join(HERE, "notam-audit.json"), "w"), indent=1)
     lines = [f"- **{o['lid']}** {o['id']} · {', '.join(o['flags'])} · `{o['raw'][:140]}`" for o in flagged]
+    lines = [f"- **SOLVED CASE BROKEN: {c['lid']}** {c['id']} · `{c['raw'][:140]}`" for c in caseRes if c.get("ok") is False] + lines
     issue(lines)
     print(f"audit: {len(R)} placements, flags {cnt}, {len(review)} pictures to review")
 

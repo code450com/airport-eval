@@ -12,6 +12,7 @@
 //   none   the taxiway / ramp isn't on the map at all
 //   approx a pad or ramp spot is off the mapped pavement (unconfirmed)
 //   nopic  a ramp NOTAM got no picture
+//   case   one of the solved cases in audit/cases.json no longer places where it was checked right
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const ROOT = path.resolve(__dirname, ".."), W = path.join(__dirname, "work");
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8").split("\n");
@@ -52,6 +53,15 @@ for (const [lid, T] of Object.entries(N)) {
         if (pt.lim && pt.lim.k === "btn" && !pt.lim.sub && r.ends) [pt.lim.x, pt.lim.y].filter(ref => ref && (ref.ty === "TWY" || ref.ty === "RWY")).forEach((ref, i) => { NC.e++; const G = X.twqGeo(ref, ctx), e = r.ends.map(p => Math.min(G.L.length ? segD([p], G.L) : 1e9, ...G.pts.map(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1])), ...G.poly.map(pl => X.twqIn(p, pl) ? 0 : segD([p], [pl.concat([pl[0]])])))), tol = ref.ty === "RWY" ? ((G.rw && G.rw.w) || 150) / 2 + 300 : 350;
           if (Math.min(...e) > tol) { f.push("ends"); note.push(`${ref.txt} is ${Math.round(Math.min(...e))} ft from the nearest end`); } }); }
       rec({ id: pt.id, lim: pt.lim ? JSON.stringify(pt.lim) : "", kind: "taxiway", how: r.est || r.why || (r.exact ? "placed" : ""), flags: [...new Set(f)], note: note.join("; "), segs: segs.map(LL) }); }); } }
+// solved cases (audit/cases.json) stay solved: each must still be placed, with its ends (or pad / ramp centre) within 250 ft of where it was checked right
+let CASES = []; try { CASES = JSON.parse(fs.readFileSync(path.join(__dirname, "cases.json"), "utf8")); } catch (e) {}
+const ft = (a, b) => Math.hypot((a[0] - b[0]) * 364567, (a[1] - b[1]) * 364567 * Math.cos(a[0] * Math.PI / 180));
+const ptsOf = o => o.ring ? [o.ring.slice(0, 2)] : /ring is drawn/.test(o.how || "") ? o.segs.map(s => [s.reduce((a, p) => a + p[0], 0) / s.length, s.reduce((a, p) => a + p[1], 0) / s.length]) : o.segs.flatMap(s => [s[0], s[s.length - 1]]);
+const caseRes = CASES.map(c => { const raw = c.raw.toUpperCase().replace(/\s+/g, " ").trim(), o = out.find(z => z.lid === c.lid && z.raw === raw && z.id === c.id);
+  if (!o) return { ...c, ok: null, why: "not run (no map for that airport today)" };
+  const P = ptsOf(o), bad = o.flags.some(f => ["whole", "none", "nopic"].includes(f)) || !P.length || c.pts.some(p => Math.min(...P.map(q => ft(p, q))) > 250) || P.some(q => Math.min(...c.pts.map(p => ft(p, q))) > 250);
+  if (bad) o.flags.push("case"); return { lid: c.lid, raw: c.raw, id: c.id, ok: !bad, why: bad ? "placement changed from the checked one" : "" }; });
+fs.writeFileSync(path.join(W, "cases.json"), JSON.stringify(caseRes));
 fs.writeFileSync(path.join(W, "result.json"), JSON.stringify(out));
 const n = k => out.filter(o => o.flags.includes(k)).length;
-console.log(`audit: ${out.length} placements (${NC.n} label checks, ${NC.e} end checks), flagged name ${n("name")}, ends ${n("ends")}, len ${n("len")}, approx ${n("approx")}, whole ${n("whole")}, none ${n("none")}, nopic ${n("nopic")}`);
+console.log(`audit: ${out.length} placements (${NC.n} label checks, ${NC.e} end checks), flagged name ${n("name")}, ends ${n("ends")}, len ${n("len")}, approx ${n("approx")}, whole ${n("whole")}, none ${n("none")}, nopic ${n("nopic")}; solved cases ${caseRes.filter(c => c.ok).length}/${caseRes.length} kept, ${caseRes.filter(c => c.ok === false).length} broken`);
