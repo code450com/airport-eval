@@ -2,7 +2,7 @@
 
 A one-page tool: pick the aircraft (G450, G550, G500, G600, G650, G650ER, G700 or G800), enter an airport, get a weight-bearing analysis for every paved runway, using the same logic as the GVII-G500 Runway Weight Bearing pilot guide. G500 data matches the guide's tables; G600 data comes from the GVII-G600 AOM (Rev 24) sections 06-10-30 and 06-10-40: 216 psi tires, 1.26 × S, MTOW 94,600 lb, MLW 76,800 lb, Class Y up to 75,000 lb.
 
-- `index.html` — the tool.
+- `index.html` — the page (layout, styles, small scripts). Its main script is `app.js`; the page loads the built copy `app.min.js?v=…` (run `bash build_app.sh` after editing `app.js`, see CLAUDE.md).
 - `data.js` — runway strength data, runway-end positions, declared distances, airport details and weight remarks from the FAA NASR 28-day subscription (the database the Chart Supplement is printed from), plus links to each airport's Chart Supplement page and FAA airport diagram.
 - `build_data.py` — rebuilds `data.js` from the current FAA cycle.
 - `.github/workflows/update-faa-data.yml` — runs `build_data.py` every day and commits only when the FAA publishes a new cycle.

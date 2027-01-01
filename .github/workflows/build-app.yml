@@ -1,0 +1,39 @@
+name: Build app
+
+# The page loads app.min.js?v=<digest>, built from app.js by build_app.sh (2027-01-01: the main script moved out of index.html so
+# browsers keep it compiled between visits). Threads run build_app.sh before they push; this job is the safety net for a push that
+# changed app.js without it: it builds, and if app.min.js or the v= in index.html changed, commits both together in one commit.
+on:
+  push:
+    branches: [main]
+    paths: [app.js, build_app.sh]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-app
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build app.min.js and stamp index.html
+        run: |
+          for i in 1 2 3; do git pull -q --rebase origin main && break; sleep 5; done
+          bash build_app.sh
+      - name: Commit if it changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add app.min.js index.html
+          if git diff --cached --quiet; then echo "app.min.js already up to date"; exit 0; fi
+          git commit -m "Build app.min.js from app.js"
+          for i in 1 2 3 4; do git push && break; sleep $((i * 10)); git pull --rebase origin main || { git rebase --abort; exit 1; }; bash build_app.sh; git add app.min.js index.html; git diff --cached --quiet || git commit -m "Build app.min.js from app.js"; done

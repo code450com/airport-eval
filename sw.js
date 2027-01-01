@@ -5,7 +5,8 @@
 // The page (index.html): opens from the saved copy at once while a fresh copy downloads for next time; the page's own
 // "New version available" bar then offers the newer code. A ?nv= address (that bar's Refresh) always goes to the network.
 // Airport data files (data.js, checks.js, shards/...): the saved copy is used at once if it is under 6 hours old (and refreshed
-// in the background); older, the network gets 4 seconds before the saved copy is used. Never saved: other sites, non-GET,
+// in the background); older, the network gets 4 seconds before the saved copy is used. The main script app.min.js?v=... is kept per
+// version (see "Main script" below). Never saved: other sites, non-GET,
 // "no-store" requests, range requests, sw.js itself.
 const SITE_C = "ae-site-v1", DATA_FRESH = 6 * 36e5, NET_WAIT = 4000;
 const SCOPE = new URL(self.registration.scope), PAGE_KEY = SCOPE.href;
@@ -13,8 +14,24 @@ self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.o
 self.addEventListener("activate", e => e.waitUntil((async () => { try { const K = await caches.keys(); await Promise.all(K.filter(k => /^ae-site-/.test(k) && k !== SITE_C).map(k => caches.delete(k))); } catch (x) {} await self.clients.claim(); })()));
 // fetch from the network and save a copy stamped with the time it arrived
 async function siteGet(c, req, key) { const r = await fetch(req); if (r.ok && r.status === 200 && r.type === "basic") {
-    const h = new Headers(r.headers); h.set("x-ae-at", String(Date.now())); const b = await r.clone().blob(); await c.put(key, new Response(b, { status: 200, statusText: r.statusText, headers: h })); }
+    const h = new Headers(r.headers); h.set("x-ae-at", String(Date.now())); const b = await r.clone().blob(); await c.put(key, new Response(b, { status: 200, statusText: r.statusText, headers: h }));
+    if (key === PAGE_KEY) await appWarm(c, await b.text()).catch(() => {}); }
   return r; }
+// ---- Main script (2027-01-01): the page loads app.min.js?v=<first 12 hex digits of its SHA-256>, written by build_app.sh. ----
+// Each version is kept as it is (it never changes under the same address) and answered from the saved copy with no network wait.
+// A copy is saved only when its digest matches the v= in its address, so a CDN edge still serving the old file can't be saved under
+// the new name. Whenever a new copy of the page is saved, the script it names is fetched too, so the saved page always has its script
+// (offline, and the next open). The two newest versions are kept: the page being shown may still be the one before.
+const APP_RX = /\/app\.min\.js$/;
+const hex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
+async function appGet(c, u) { const r = await fetch(u.href, { credentials: "same-origin" }); if (!r.ok || r.status !== 200 || r.type !== "basic") return r;
+  const v = u.searchParams.get("v") || "", b = await r.clone().arrayBuffer();
+  if (v && hex(await crypto.subtle.digest("SHA-256", b)).startsWith(v)) { const h = new Headers(r.headers); h.set("x-ae-at", String(Date.now()));
+    await c.put(u.href, new Response(b, { status: 200, statusText: r.statusText, headers: h }));
+    const old = (await c.keys()).filter(q => APP_RX.test(new URL(q.url).pathname) && q.url !== u.href);
+    if (old.length > 1) { const at = await Promise.all(old.map(async q => +((await c.match(q)).headers.get("x-ae-at") || 0))); old.map((q, i) => [q, at[i]]).sort((x, y) => y[1] - x[1]).slice(1).forEach(([q]) => c.delete(q)); } }
+  return r; }
+async function appWarm(c, html) { const m = /<script src="(app\.min\.js\?v=[0-9a-f]+)"/.exec(html); if (!m) return; const u = new URL(m[1], SCOPE.href); if (!(await c.match(u.href))) await appGet(c, u); }
 const ageOf = r => Date.now() - (+r.headers.get("x-ae-at") || 0);
 self.addEventListener("fetch", e => { const q = e.request; if (q.method !== "GET" || q.headers.has("range") || q.cache === "no-store" || q.cache === "only-if-cached") return;
   const u = new URL(q.url); if (u.origin !== SCOPE.origin || !u.href.startsWith(SCOPE.href) || /\/sw\.js$/.test(u.pathname)) return;
@@ -24,6 +41,7 @@ self.addEventListener("fetch", e => { const q = e.request; if (q.method !== "GET
     if (nav) { const fresh = u.searchParams.has("nv") || q.cache === "reload" || q.cache === "no-cache", net = siteGet(c, new Request(u.href, { credentials: "same-origin" }), PAGE_KEY);
       if (!fresh) { const hit = await c.match(PAGE_KEY); if (hit) { e.waitUntil(net.catch(() => {})); return hit; } }
       try { return await net; } catch (x) { const hit = await c.match(PAGE_KEY); if (hit) return hit; throw x; } }
+    if (APP_RX.test(u.pathname) && u.searchParams.has("v")) { const hit = await c.match(u.href); if (hit) return hit; return appGet(c, u); }
     const key = u.href, hit = await c.match(key), net = siteGet(c, q, key);
     if (hit && ageOf(hit) < DATA_FRESH && q.cache !== "reload" && q.cache !== "no-cache") { e.waitUntil(net.catch(() => {})); return hit; }
     if (!hit) return net;

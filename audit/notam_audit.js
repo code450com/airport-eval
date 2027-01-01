@@ -1,5 +1,5 @@
 // Daily NOTAM placement audit (Steven 2026-12-30: "critique your own work, challenge placement, and make corrections").
-// Runs the app's own NOTAM reader and placer (the twq* / twqSpot code in index.html, loaded as-is) on every live taxiway and ramp NOTAM,
+// Runs the app's own NOTAM reader and placer (the twq* / twqSpot code in app.js, loaded as-is) on every live taxiway and ramp NOTAM,
 // then tests each placement with rules the placer itself doesn't use, so a wrong placement is caught by a second, independent look.
 // In:  audit/work/notams.json {LID: [text, ...]}, audit/work/osm/<LID>.json (OpenStreetMap ways, as the app loads them), data.js, geo/<LID>.json
 //      audit/work/gates/<LID>.json (OpenStreetMap gates, [[name, lat, lon]])
@@ -15,9 +15,9 @@
 //   case   one of the solved cases in audit/cases.json no longer places where it was checked right
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const ROOT = path.resolve(__dirname, ".."), W = path.join(__dirname, "work");
-const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8").split("\n");
+const html = fs.readFileSync(path.join(ROOT, "app.js"), "utf8").split("\n"); // the page's main script (moved out of index.html 2027-01-01)
 const a = html.findIndex(l => l.startsWith("function txProj(A)")), b = html.findIndex(l => l.startsWith("function txParse(")) - 1;
-if (a < 0 || b < a) { console.error("audit: placer code not found in index.html"); process.exit(1); }
+if (a < 0 || b < a) { console.error("audit: placer code not found in app.js"); process.exit(1); }
 const C = { console, Math, Set, Map, Array, Object, String, Number, JSON, RegExp, FT_DEG: 364567, GEOW: {}, GEOWN: {}, GEOS: {}, TWC_GATES: {}, lidOfA: A => A.__lid };
 vm.createContext(C);
 vm.runInContext(html.slice(a, b + 1).join("\n") + "\n;this.X = { txProj, twqCtx, twqParse, twqPlace, twqGeo, twqSpot, spTok, twqIn, twqPave, txPtSeg, txCum, SP_PAD };", C);

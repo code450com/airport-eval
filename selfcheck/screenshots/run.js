@@ -9,6 +9,7 @@ const flt = process.argv[2] || '', PORT = process.env.PORT || 8765;
     s.file = `${__dirname}/img/${s.id}.${s.fx === 'photo' ? 'jpg' : 'png'}`; await p.screenshot({ path: s.file, type: s.fx === 'photo' ? 'jpeg' : 'png', quality: s.fx === 'photo' ? 62 : undefined }); await p.close(); }
   // 2. read
   const pg = await b.newPage({ viewport: { width: 1200, height: 900 } }); pg.on('pageerror', e => {});
+  await pg.route('**/app.min.js*', r => r.fulfill({ path: require('path').join(__dirname, '../../app.js'), contentType: 'text/javascript' })); // test the app.js source, built or not
   await pg.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' }); await pg.waitForFunction(() => window.siFpl && window.SIK, null, { timeout: 60000 }); await pg.waitForTimeout(2500); await pg.addScriptTag({ url: 'etp/etpw.js' });
   await pg.evaluate(g => { if (g === 'off') window.SI_NOENH = 1; else if (g) window.SI_G = +g; }, process.env.SIG || ''); if (process.env.SIFIX) await pg.evaluate(() => localStorage.removeItem('siFix'));
   let tot = 0, ok = 0; const rep = [];

@@ -1,5 +1,5 @@
 // Accuracy self-checks for the app's own math (Steven, 2026-12-31: "self checks/challenges so best/accurate results are produced").
-// Loads this repo's index.html in headless Chromium from a local server, with every outside request blocked, and runs
+// Loads this repo's index.html (and its main script app.js) in headless Chromium from a local server, with every outside request blocked, and runs
 // fixed cases through the app's real functions. Each answer is worked out again here, independently, from the AOM table
 // numbers, the ICAO / NOAA / standard-atmosphere formulas, or a plain fact (a closed runway NOTAM must never be filtered).
 //   node selfcheck/app_checks.js            (writes selfcheck-out/app.json and prints the result)
@@ -9,14 +9,16 @@ const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, ".."), OUT = process.env.OUT_DIR || path.join(ROOT, "selfcheck-out");
 
-// test hooks: a line before each anchor lets the checks reach functions and constants inside the page's script blocks
+// test hooks: a line before each anchor lets the checks reach functions and constants inside the page's main script (app.js)
 const ANCH = { main: "const D = window.G5DATA;", route: "function rpSidOpts(", calc: "async function loadCalc(", flow: "const TMI = { at: 0", perf: "const isaC = ft => Math.max(", kias: "const kiasMach = (kias, ft)" };
 const hook = h => { for (const [k, a] of Object.entries(ANCH)) { const i = h.indexOf("\n" + a); if (i < 0) throw new Error(`test hook anchor missing: ${a}`);
   h = h.slice(0, i + 1) + `(window.__S || (window.__S = {}))[${JSON.stringify(k)}] = s => eval(s);\n` + h.slice(i + 1); } return h; };
 const TYPES = { ".js": "text/javascript", ".html": "text/html", ".json": "application/json", ".css": "text/css", ".png": "image/png" };
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split("?")[0]); if (p.endsWith("/")) p += "index.html";
   const f = path.join(ROOT, path.normalize(p)); if (!f.startsWith(ROOT)) { r.writeHead(403); r.end(); return; }
-  fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; } if (p === "/index.html") b = Buffer.from(hook(b.toString()));
+  // the main script lives in app.js since 2027-01-01 (the page loads the built app.min.js): serve the hooked source in its place
+  if (p === "/app.min.js") { r.writeHead(200, { "Content-Type": "text/javascript" }); r.end(hook(fs.readFileSync(path.join(ROOT, "app.js"), "utf8"))); return; }
+  fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; }
     r.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" }); r.end(b); }); });
 
 const res = { pass: 0, fail: [], warn: [], items: {} };
