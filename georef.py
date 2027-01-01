@@ -18,7 +18,7 @@ geo/<LID>.json: {"wn": [taxiway names on the FAA diagram], "d": {"pdf": "05715AD
 T = [lat0, lon0, a, b, c, d, e, f]: page fraction u = c + a*(lon-lon0) + b*(lat-lat0), v = f + d*(lon-lon0) + e*(lat-lat0)
 (u, v from the top-left corner of the page as PDF.js draws it, 0..1).
 """
-import concurrent.futures, json, math, os, re, sys, time, urllib.request
+import cmath, concurrent.futures, json, math, os, re, sys, time, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UA = {"User-Agent": "Mozilla/5.0 (G500 pavement tool data builder)"}
@@ -199,9 +199,182 @@ def fit_diagram0(path, rw):
         return {"t": _T(lat0, lon0, W, H, fu, fv), "r": rot, "e": round(res_sim), "n": len(best) // 2}, None
     return None, f"{fail}; runway fit {res_sim:.0f} ft"
 
+# ---------- letters drawn as shapes (Steven 2027-01-01: "read taxiway letters on the FAA diagrams that print them as shapes") ----------
+# About one diagram in four (RIC, BHM, ATL, DTW, PHL...) carries no text: every letter is a small filled outline. The charting software writes
+# a given letter with the same outline points in the same order every time, at any size and angle, so a shape is a letter when its points line
+# up one for one with a stored outline (diagram_letters.json: [letter, [drawing steps per sub-path], [points per sub-path], [x, y, ...]] upright, centred, unit size).
+# The fit also gives the letter's exact angle, so M and W, N and Z, 6 and 9 cannot be confused. Letters are then chained into words and lines.
+GL_FILE = "diagram_letters.json"
+_GL = {}
+_GL_REL = dict.fromkeys("acemnorsuvwxz", 0.66); _GL_REL.update(dict.fromkeys("bdfhklt", 1.03)); _GL_REL.update(dict.fromkeys("gpqy", 0.95)); _GL_REL.update(dict.fromkeys("()[]", 1.28))
+def _gl_tpl():
+    if not _GL:
+        for ch, ops, lens, flat in json.load(open(os.path.join(HERE, GL_FILE))):
+            P = [complex(flat[i], flat[i + 1]) for i in range(0, len(flat), 2)]
+            # only the points on the outline count for the letter's box (curve control points can stick out)
+            on = []; k = 0
+            for op, n in zip(ops, lens):
+                seq = P[k:k + n]; k += n; j = 0; on.append(seq[0])
+                for o in op:
+                    a = seq[j]; j += 1 if o == "l" else 3; b = seq[j % n]
+                    if o == "c":
+                        c1, c2 = seq[j - 2], seq[j - 1]
+                        on += [(1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * c1 + 3 * t * t * (1 - t) * c2 + t ** 3 * b for t in (0.2, 0.4, 0.6, 0.8)]
+                    on.append(b)
+            xs = [p.real for p in on]; ys = [p.imag for p in on]
+            _GL.setdefault((tuple(ops), tuple(lens)), []).append((ch, P, sum(abs(p) ** 2 for p in P), (min(xs), min(ys), max(xs), max(ys))))
+    return _GL
+
+def _gl_paths(D):
+    """Small dark filled shapes: (op string per sub-path, points per sub-path, rect)."""
+    for d in D:
+        f = d.get("fill")
+        if d["type"] != "f" or f is None or max(f[:3]) > 0.25: continue
+        r = d["rect"]; m = max(r.width, r.height)
+        if m > 16 or m < 0.3: continue
+        subs, ops, cur = [], [], None
+        for it in d["items"]:
+            if it[0] == "l": a = it[1]; add = [it[2]]
+            elif it[0] == "c": a = it[1]; add = [it[2], it[3], it[4]]
+            elif it[0] == "re": q = it[1]; a = q.tl; add = [q.tr, q.br, q.bl, q.tl]
+            elif it[0] == "qu": q = it[1]; a = q.ul; add = [q.ur, q.lr, q.ll, q.ul]
+            else: subs = None; break
+            if cur is None or abs(cur[-1] - complex(a.x, a.y)) > 1e-3:
+                cur = [complex(a.x, a.y)]; subs.append(cur); ops.append("")
+            cur.extend(complex(p.x, p.y) for p in add); ops[-1] += "c" if it[0] == "c" else "l" * len(add)
+        if not subs: continue
+        for s in subs:
+            if len(s) > 1 and abs(s[0] - s[-1]) < 1e-3: s.pop()
+        yield tuple(ops), subs, r
+
+def shape_glyphs(D, tpl):
+    """Letters, bars and dots among the drawings. A letter is a shape whose outline points line up, one for one, with a stored letter outline
+    after turning and scaling (the charting software writes each letter the same way every time), so the fit also gives the exact angle."""
+    G, bars, dots = [], [], []
+    for ops, subs, r in _gl_paths(D):
+        P = [p for s in subs for p in s]; n = len(P); m = max(r.width, r.height)
+        if m < 2.1 and n >= 4 and min(r.width, r.height) > 0.3 and m < 2.4 * min(r.width, r.height) and not (n == 4 and m > 2 * min(r.width, r.height)):  # full stop or comma
+            dots.append(complex((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)); continue
+        if n == 4 and len(subs) == 1:
+            e1, e2 = P[1] - P[0], P[2] - P[1]
+            if abs((P[2] - P[3]) - e1) < 0.15 and abs(e1) > 0 and abs(e2) > 0:  # parallelogram
+                lg, sh = (e1, e2) if abs(e1) >= abs(e2) else (e2, e1)
+                th = abs((sh * lg.conjugate()).imag) / abs(lg)
+                if abs(lg) >= 2.2 * th: bars.append({"c": sum(P) / 4, "ax": lg / abs(lg), "len": abs(lg), "th": th, "sk": sh / abs(sh), "r": r})
+            continue
+        if n < 6 or m < 2.5: continue
+        c0 = sum(P) / n; s = math.sqrt(sum(abs(p - c0) ** 2 for p in P) / n)
+        if not s: continue
+        Q = [(p - c0) / s for p in P]; best = None
+        for ch, T, tt, bb in tpl.get((ops, tuple(len(q) for q in subs)), ()):
+            a = sum(q * t.conjugate() for t, q in zip(T, Q)) / tt
+            if not 0.93 < abs(a) < 1.07: continue
+            res = math.sqrt(sum(abs(a * t - q) ** 2 for t, q in zip(T, Q)) / n)
+            if res < 0.06 and (best is None or res < best[0]): best = (res, ch, a, bb)
+        if not best: continue
+        _, ch, a, bb = best; u = a / abs(a); k = s * abs(a)
+        ctr = c0 + u * k * complex((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2)
+        G.append({"ch": ch, "c": ctr, "u": u, "w": k * (bb[2] - bb[0]), "h": k * (bb[3] - bb[1]), "r": r})
+    return G, bars, dots
+
+def shape_text(pg):
+    """Read the text of a page whose letters are drawn as shapes. Returns (words, lines):
+    words [(x0, y0, x1, y1, text, line number, 0, word number)], lines [{"t": text, "b": [x0, y0, x1, y1], "d": (dx, dy)}]."""
+    G, bars, dots = shape_glyphs(pg.get_drawings(), _gl_tpl())
+    if not G: return [], []
+    for g in G:
+        g["em"] = g["h"] / _GL_REL.get(g["ch"], 1.0)
+        a = math.degrees(cmath.phase(g["u"])); q = round(a / 90) * 90
+        if abs(a - q) < 2: g["u"] = cmath.exp(1j * math.radians(q))  # text set straight: exactly straight
+    # grid index
+    cell = 14; grid = {}
+    for i, g in enumerate(G): grid.setdefault((int(g["c"].real // cell), int(g["c"].imag // cell)), []).append(i)
+    def near(p):
+        x, y = int(p.real // cell), int(p.imag // cell)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for i in grid.get((x + dx, y + dy), ()): yield i
+    # bars and dots take their meaning from the nearest letter: I, slash, hyphen, full stop
+    extra = []
+    for b in bars:
+        nb = sorted((abs(G[i]["c"] - b["c"]), i) for i in near(b["c"]))
+        if not nb: continue
+        g = G[nb[0][1]]; em = g["em"]
+        if nb[0][0] > 1.3 * em or g["ch"] in "()[]": continue
+        rel = b["ax"] / g["u"]; off = (b["c"] - g["c"]) / g["u"]  # in the letter's frame: x along the text, y down
+        along = abs(rel.real); across = abs(rel.imag)
+        if across > 0.99 and 0.86 * em < b["len"] < 1.14 * em and 0.07 * em < b["th"] < 0.24 * em and abs(off.imag) < 0.1 * em:
+            extra.append({"ch": "I", "c": b["c"], "u": g["u"], "w": b["th"], "h": b["len"], "em": em, "r": b["r"]})
+        elif 0.80 < across <= 0.99 and b["len"] > 0.95 * em and b["th"] < 0.2 * em and abs(off.imag) < 0.25 * em:
+            extra.append({"ch": "/", "c": b["c"], "u": g["u"], "w": b["len"] * along + b["th"], "h": b["len"] * across, "em": em, "r": b["r"]})
+        elif along > 0.99 and 0.18 * em < b["len"] < 0.6 * em and b["th"] < 0.2 * em and abs(off.imag) < 0.22 * em and abs(off.real) < 0.5 * (g["w"] + b["len"]) + 0.3 * em:
+            extra.append({"ch": "-", "c": b["c"], "u": g["u"], "w": b["len"], "h": b["th"], "em": em, "r": b["r"]})
+    for p in dots:
+        nb = sorted((abs(G[i]["c"] - p), i) for i in near(p))
+        if not nb: continue
+        g = G[nb[0][1]]; em = g["em"]; off = (p - g["c"]) / g["u"]
+        base = g["h"] / 2 if g["ch"] not in "gpqy" else g["h"] / 2 - 0.3 * em
+        if abs(off.imag - base) < 0.26 * em and 0 < abs(off.real) - g["w"] / 2 < 0.3 * em:
+            extra.append({"ch": ".", "c": p - g["u"] * 1j * base, "u": g["u"], "w": 0.12 * em, "h": 0.12 * em, "em": em, "r": None, "pt": p})
+    G += extra
+    grid = {}
+    for i, g in enumerate(G): grid.setdefault((int(g["c"].real // cell), int(g["c"].imag // cell)), []).append(i)
+    # chain letters left to right: each letter's nearest right neighbour on the same line, kept when the choice is mutual
+    def link(a, b):
+        if abs(cmath.phase(b["u"] / a["u"])) > 0.21: return None
+        em = max(a["em"], b["em"]) if "." in (a["ch"], b["ch"]) or "-" in (a["ch"], b["ch"]) else (a["em"] + b["em"]) / 2
+        if not 0.72 < a["em"] / b["em"] < 1.39: return None
+        off = (b["c"] - a["c"]) / a["u"]
+        gap = off.real - (a["w"] + b["w"]) / 2
+        tol = 0.16 if abs(_GL_REL.get(a["ch"], 1) - _GL_REL.get(b["ch"], 1)) < 0.05 and a["ch"] not in "-./" and b["ch"] not in "-./" else 0.42
+        if off.real <= 0 or gap > 0.85 * em or gap < -0.3 * em or abs(off.imag) > tol * em: return None
+        return gap / em
+    right, left = {}, {}
+    for i, a in enumerate(G):
+        best = None
+        for j in near(a["c"]):
+            if j == i: continue
+            g = link(a, G[j])
+            if g is not None and (best is None or g < best[0]): best = (g, j)
+        if best: right[i] = best
+    for i, (g, j) in right.items():
+        if j not in left or g < left[j][0]: left[j] = (g, i)
+    nxt = {i: (j, g) for i, (g, j) in right.items() if left.get(j, (0, -1))[1] == i}
+    heads = set(range(len(G))) - {j for j, _ in nxt.values()}
+    words, lines = [], []
+    for h in sorted(heads, key=lambda i: (G[i]["c"].imag, G[i]["c"].real)):
+        chain = [(h, 0)]
+        while chain[-1][0] in nxt: chain.append(nxt[chain[-1][0]])
+        if all(G[i]["ch"] in ".-/I" for i, _ in chain): continue  # bars and dots alone are not text
+        W = [[]]; prev = None
+        for i, g in chain:
+            g -= 0.28 * (G[prev]['ch'] == '1') + 0.12 * (G[i]['ch'] == '1') if prev is not None else 0
+            if g > 0.27 and W[-1]: W.append([])
+            W[-1].append(i); prev = i
+        ln = len(lines); lt = []; lb = None
+        for k, w in enumerate(W):
+            t = "".join(G[i]["ch"] for i in w)
+            R = [G[i]["r"] for i in w if G[i]["r"] is not None]
+            if not R: continue
+            bb = [min(r.x0 for r in R), min(r.y0 for r in R), max(r.x1 for r in R), max(r.y1 for r in R)]
+            words.append((bb[0], bb[1], bb[2], bb[3], t, ln, 0, k)); lt.append(t)
+            lb = bb if lb is None else [min(lb[0], bb[0]), min(lb[1], bb[1]), max(lb[2], bb[2]), max(lb[3], bb[3])]
+        if lb:
+            u = G[h]["u"]; lines.append({"t": " ".join(lt), "b": lb, "d": (round(u.real, 2) + 0.0, round(u.imag, 2) + 0.0)})
+    return words, lines
+
+def page_text(pg):
+    """(words, lines, shaped): the page's own text, or the text read from letter shapes when the page has next to none (lines only then)."""
+    words = pg.get_text("words")
+    if len(words) >= 60: return words, None, False
+    try: sw, sl = shape_text(pg)
+    except Exception: sw, sl = [], []
+    if len(sw) <= len(words): return words, None, False
+    return sw, sl, True
+
 TW_SKIP = {"N", "S", "E", "W", "NE", "NW", "SE", "SW", "AD", "AL", "AP", "HS", "FBO", "TWR", "ELEV", "TDZE", "NA", "ATIS", "ASOS", "AWOS", "DME", "VOR", "RWY", "TWY", "MAG", "VAR", "UTC", "ILS", "LOC", "GS", "IS", "OF", "TO", "BE", "IN", "ON", "AT", "BY", "OR", "AS", "IF", "NO", "OK", "UP", "DO"}
 TW_NAME = re.compile(r"^[A-Z]{1,2}\d{0,2}$")
-DG_KEY = "w3"  # bump to re-read the taxiway names and named spots on every diagram (not the plates); w3 2026-12-31 added "s"
+DG_KEY = "w4"  # bump to re-read the taxiway names and named spots on every diagram (not the plates); w3 2026-12-31 added "s"; w4 2027-01-01 letters drawn as shapes
 
 def tw_words(pg):
     """Words on a diagram page that can be taxiway names, as (x0, y0, x1, y1, name), plus the set of names that may appear on it.
@@ -209,13 +382,21 @@ def tw_words(pg):
     pavement (they come in pairs or rows), and letters inside the small circles of chart symbols (P parking, H helipad, A5 lights).
     The name set keeps a lone X that is not part of a size, because a few airports do have a Taxiway X: a stray tag kept is safer than a
     real one hidden. The positioned words never include X."""
-    words = pg.get_text("words")
+    words, lines, shaped = page_text(pg)
+    if shaped:
+        # letters read from shapes: a taxiway name stands on its own, so only lines made of nothing but names count (a sentence whose small
+        # letters were not all read must not leave a stray capital behind)
+        ok = {i for i, l in enumerate(lines) if all(TW_NAME.match(t) for t in l["t"].split())}
+        words = [q for q in words if q[5] in ok or not TW_NAME.match(q[4].strip(",.;:()"))]
     circ = []
     for d in pg.get_drawings():
         c = d.get("color") or d.get("fill")
-        if not c or max(c[:3]) > 0.3 or not any(it[0] == "c" for it in d["items"]): continue
         r = d["rect"]
-        if 3 < r.width < 11 and 3 < r.height < 11 and abs(r.width - r.height) < 3: circ.append(r)
+        if not c or max(c[:3]) > 0.3 or not (3 < r.width < 11 and 3 < r.height < 11 and abs(r.width - r.height) < 3): continue
+        if any(it[0] == "c" for it in d["items"]): circ.append(r); continue
+        if d["type"] == "s" and len(d["items"]) >= 8 and all(it[0] == "l" for it in d["items"]):  # a circle drawn as many short straight pieces
+            cx, cy = (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2; R = [math.hypot(it[1].x - cx, it[1].y - cy) for it in d["items"]]
+            if max(R) - min(R) < 0.12 * max(R): circ.append(r)
     nums = [q for q in words if re.fullmatch(r"\d{2,5}", q[4].strip(",."))]
     near = lambda a, b, g=4: a[0] - g < b[2] and b[0] - g < a[2] and a[1] - g < b[3] and b[1] - g < a[3]
     mid = lambda q: ((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)
@@ -227,7 +408,7 @@ def tw_words(pg):
         if w == "X" or not TW_NAME.match(w) or (y1 - y0) > 16 or (x1 - x0) > 40: continue
         if len(w) == 1 and any(r.x0 < mid(q)[0] < r.x1 and r.y0 < mid(q)[1] < r.y1 for r in circ): continue
         nx = words[i + 1] if i + 1 < len(words) else None  # a turned label can come apart as "W" "1"
-        if nx and len(w) <= 2 and w.isalpha() and re.fullmatch(r"\d{1,2}", nx[4]) and tuple(nx[5:7]) == tuple(q[5:7]): names.add(w + nx[4])
+        if nx and not shaped and len(w) <= 2 and w.isalpha() and re.fullmatch(r"\d{1,2}", nx[4]) and tuple(nx[5:7]) == tuple(q[5:7]): names.add(w + nx[4])
         if w in ("N", "S", "E", "W"): names.add(w)  # compass letters are also taxiway names (KAPA S): keep them in the set, never place them
         if w in TW_SKIP: continue
         out.append((x0, y0, x1, y1, w)); names.add(w)
@@ -248,13 +429,15 @@ def spot_labels(pg):
     """[(text, x, y, leader)] in page points: named places printed on the diagram, at the end of their leader line when they have one."""
     W, H = pg.rect.width, pg.rect.height
     L = []
-    for b in pg.get_text("dict")["blocks"]:
-        for ln in b.get("lines", []):
-            t = " ".join(s["text"].strip() for s in ln["spans"] if s["text"].strip()).strip()
-            if not t or re.search(r"[a-z]", t): continue
-            x0, y0, x1, y1 = ln["bbox"]; dx, dy = ln["dir"]
-            if (x1 - x0) > 0.45 * W or (y1 - y0) > 0.45 * H or TW_NAME.match(t): continue  # a taxiway name beside a label is not part of it
-            L.append({"t": t, "b": [x0, y0, x1, y1], "d": (round(dx, 2), round(dy, 2))})
+    _, slines, shaped = page_text(pg)
+    raw = [(l["t"], l["b"], l["d"]) for l in slines] if shaped else [(" ".join(s["text"].strip() for s in ln["spans"] if s["text"].strip()).strip(), ln["bbox"], ln["dir"])
+                                                                      for b in pg.get_text("dict")["blocks"] for ln in b.get("lines", [])]
+    for t, bb, (dx, dy) in raw:
+        if not t or re.search(r"[a-z]", t): continue
+        x0, y0, x1, y1 = bb
+        if (x1 - x0) > 0.45 * W or (y1 - y0) > 0.45 * H or TW_NAME.match(t): continue  # a taxiway name beside a label is not part of it
+        if y1 < 0.075 * H or y0 > 0.925 * H: continue  # the title lines above and below the diagram ("TREASURE COAST INTL (FPR)")
+        L.append({"t": t, "b": [x0, y0, x1, y1], "d": (round(dx, 2), round(dy, 2))})
     # stack lines into labels: same direction, next line just under (or beside, for turned text), centred or left/right aligned
     L.sort(key=lambda q: (q["b"][1], q["b"][0])); used = [False] * len(L); labs = []
     for i, a in enumerate(L):
