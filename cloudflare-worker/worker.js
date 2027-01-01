@@ -1578,6 +1578,7 @@ export default {
     if (env.DISPATCH) ctx.waitUntil(dCron(env).catch(() => {}));
     if (env.DISPATCH) ctx.waitUntil(sCron(env).catch(() => {}));
     if (env.DISPATCH && env.RESEND_KEY) ctx.waitUntil(eCron(env).catch(() => {})); // email briefings
+    if (env.DISPATCH) ctx.waitUntil(macCron(env).catch(() => {})); // My airplane recorder (every run, 3 min)
     if (env.DISPATCH && new Date().getUTCMinutes() % 15 < 3) ctx.waitUntil(flowLog(env).catch(() => {})); // flow program history, every 15 min (cron runs every 3)
     if (!env.DB || !env.FAA_CLIENT_ID || !env.FAA_CLIENT_SECRET) return;
     try { await nmsDelta(env); }
@@ -1629,7 +1630,7 @@ export default {
 
     // My airplane (Steven 2026-12-31): the user's own tail from adsb.lol open data (unfiltered, so FAA LADD-blocked tails still show).
     // ?hex=a1b2c3&t=now|trace|day&d=YYYY-MM-DD. Nothing is stored; answers cached 30 s (now) / 5 min (trace) / 1 day (past day).
-    if (u.pathname === "/adsb") { let b; try { b = await adsbRoute(u); } catch (e) { b = { err: "adsb.lol didn't answer", why: String(e.message || e) }; }
+    if (u.pathname === "/adsb") { let b; try { b = await adsbRoute(u, env); } catch (e) { b = { err: "adsb.lol didn't answer", why: String(e.message || e) }; }
       return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
 
     // Open-Meteo forecast relay with a shared 20-minute cache (Steven 2026-12-15): the route winds, upper air and cloud calls
@@ -1820,7 +1821,7 @@ async function adsbGet(url, ttl) {
   }
   return { st: 200, txt: await r.text() };
 }
-async function adsbRoute(u) {
+async function adsbRoute(u, env) {
   const hex = (u.searchParams.get("hex") || "").toLowerCase(), t = u.searchParams.get("t") || "now";
   if (t === "probe") { // temporary: which adsb.lol addresses answer (removed once the app uses the right one)
     const out = {}, h = hex || "a00001", xx = h.slice(-2), d = (u.searchParams.get("d") || "").replace(/-/g, "/");
@@ -1835,6 +1836,7 @@ async function adsbRoute(u) {
     const g = await adsbGet("https://api.adsb.lol/v2/reg/" + r, 300); if (g.st !== 200) return { err: "adsb.lol " + g.st };
     const a = (JSON.parse(g.txt).ac || [])[0]; return a ? { hex: a.hex, r: a.r, t: a.t } : { nf: 1 }; }
   if (!/^[0-9a-f]{6}$/.test(hex)) return { err: "bad hex" };
+  if (t === "watch" || t === "flights" || t === "unwatch") return macRoute(env, hex, t, u.searchParams.get("k") || "");
   if (t === "now") { const g = await adsbGet("https://api.adsb.lol/v2/hex/" + hex, 20); if (g.st !== 200) return { err: "adsb.lol " + g.st };
     const j = JSON.parse(g.txt), a = (j.ac || [])[0]; if (!a) return { none: 1, now: j.now };
     const k = ["hex", "flight", "r", "t", "alt_baro", "alt_geom", "gs", "track", "baro_rate", "lat", "lon", "seen", "seen_pos", "squawk", "type", "lastPosition"], o = {}; k.forEach(x => { if (a[x] != null) o[x] = a[x]; });
@@ -1850,3 +1852,43 @@ async function adsbRoute(u) {
     return last === 404 || !last ? { none: 1 } : { err: "adsb.lol " + last }; }
   return { err: "bad t" };
 }
+
+// ---- My airplane recorder (Steven picked 2026-12-31 "Helper records it"): adsb.lol blocks track files from Cloudflare, so the cron asks
+// the open live API for each watched airplane every run (3 min) and keeps its takeoffs, landings and a track, in the DISPATCH database.
+// A device registers a hex with t=watch and gets a random key; t=flights needs hex + key. Only the ICAO hex is stored, never the tail.
+// At most 12 airplanes; one not read for 60 days stops being watched. Flights kept 400 days.
+const MAC_SQL = ["CREATE TABLE IF NOT EXISTS mac_w (hex TEXT PRIMARY KEY, k TEXT, added INTEGER, read INTEGER, st TEXT)",
+  "CREATE TABLE IF NOT EXISTS mac_f (hex TEXT, off INTEGER, onn INTEGER, offq INTEGER, onq INTEGER, oc TEXT, dc TEXT, top INTEGER, pts TEXT, PRIMARY KEY (hex, off))"];
+let MAC_READY = false;
+async function macDb(env) { if (!env.DISPATCH) throw new Error("not set up"); if (!MAC_READY) { await env.DISPATCH.batch(MAC_SQL.map(q => env.DISPATCH.prepare(q))); MAC_READY = true; } return env.DISPATCH; }
+async function macRoute(env, hex, t, k) { const db = await macDb(env), now = Date.now();
+  const w = await db.prepare("SELECT k, st FROM mac_w WHERE hex = ?").bind(hex).first();
+  if (t === "watch") { if (w && k && w.k === k) { await db.prepare("UPDATE mac_w SET read = ? WHERE hex = ?").bind(now, hex).run(); return { k }; }
+    if (w && w.k) return { err: "This airplane is already recorded for another device. Use that device, or ask for a reset." };
+    const n = await db.prepare("SELECT COUNT(*) AS n FROM mac_w").first(); if (n && n.n >= 12) return { err: "The recorder is full" };
+    const nk = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join("");
+    await db.prepare("INSERT INTO mac_w (hex, k, added, read, st) VALUES (?, ?, ?, ?, '{}')").bind(hex, nk, now, now).run(); return { k: nk, fresh: 1 }; }
+  if (!w || !k || w.k !== k) return { err: "not watched", nw: 1 };
+  if (t === "unwatch") { await db.batch([db.prepare("DELETE FROM mac_w WHERE hex = ?").bind(hex), db.prepare("DELETE FROM mac_f WHERE hex = ?").bind(hex)]); return { ok: 1 }; }
+  await db.prepare("UPDATE mac_w SET read = ? WHERE hex = ?").bind(now, hex).run();
+  const r = await db.prepare("SELECT off, onn, offq, onq, oc, dc, top, pts FROM mac_f WHERE hex = ? ORDER BY off DESC LIMIT 60").bind(hex).all();
+  let st = {}; try { st = JSON.parse(w.st || "{}"); } catch (e) {}
+  return { f: (r.results || []).map(x => ({ off: x.off, on: x.onn, offQ: !!x.offq, onQ: !!x.onq, oc: JSON.parse(x.oc || "null"), dc: JSON.parse(x.dc || "null"), top: x.top, P: JSON.parse(x.pts || "[]") })),
+    cur: st.f ? { off: st.f.off, oc: st.f.oc, P: st.f.P } : null, last: st.last || null }; }
+async function macSave(db, hex, f, on, dc, onq) { const P = f.P.length > 400 ? f.P.filter((q, i) => i % Math.ceil(f.P.length / 400) === 0 || i === f.P.length - 1) : f.P;
+  if (f.P.length < 3 || on - f.off < 8 * 6e4) return; // a hop, a blip or a taxi: not a flight
+  await db.prepare("INSERT OR REPLACE INTO mac_f (hex, off, onn, offq, onq, oc, dc, top, pts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(hex, f.off, on, f.offq ? 1 : 0, onq ? 1 : 0, JSON.stringify(f.oc || null), JSON.stringify(dc || null), f.top || 0, JSON.stringify(P)).run(); }
+async function macCron(env) { const db = await macDb(env), now = Date.now();
+  await db.prepare("DELETE FROM mac_w WHERE read < ?").bind(now - 60 * 864e5).run();
+  if (new Date().getUTCHours() === 3 && new Date().getUTCMinutes() < 3) await db.prepare("DELETE FROM mac_f WHERE off < ?").bind(now - 400 * 864e5).run();
+  const W = (await db.prepare("SELECT hex, st FROM mac_w LIMIT 12").all()).results || [];
+  for (const w of W) { let st = {}; try { st = JSON.parse(w.st || "{}"); } catch (e) {}
+    let a = null; try { const r = await fetch("https://api.adsb.lol/v2/hex/" + w.hex, { headers: { "User-Agent": "airport-eval-helper" } }); if (r.ok) a = ((await r.json()).ac || [])[0] || null; } catch (e) { continue; }
+    const age = a ? (a.seen_pos != null ? a.seen_pos : a.seen || 0) * 1000 : 1e12;
+    if (a && a.lat != null && age < 5 * 6e4) { const t = now - age, c = [+(+a.lat).toFixed(4), +(+a.lon).toFixed(4)], alt = a.alt_baro === "ground" ? -1 : +a.alt_baro || 0, g = alt === -1 || (a.gs != null && a.gs < 45 && alt < 15000);
+      if (g) { if (st.f) { await macSave(db, w.hex, st.f, t, c, false); st.last = { t, c, g: 1 }; st.f = null; } else st.last = { t, c, g: 1 }; }
+      else { if (!st.f) st.f = { off: st.last && st.last.g && t - st.last.t < 15 * 6e4 ? Math.round((st.last.t + t) / 2) : t, offq: !(st.last && st.last.g && t - st.last.t < 15 * 6e4), oc: st.last && st.last.g && t - st.last.t < 15 * 6e4 ? st.last.c : c, P: [], top: 0 };
+        st.f.P.push([Math.round(t / 1000), c[0], c[1], Math.round(alt)]); if (st.f.P.length > 900) st.f.P.splice(1, 1); st.f.top = Math.max(st.f.top || 0, alt); st.last = { t, c, alt }; } }
+    else if (st.f && st.last) { const low = (st.last.alt || 0) < 12000, gone = now - st.last.t;
+      if ((low && gone > 15 * 6e4) || gone > 14 * 36e5) { await macSave(db, w.hex, st.f, st.last.t, low ? st.last.c : null, true); st.last = low ? { t: st.last.t, c: st.last.c, g: 1 } : null; st.f = null; } }
+    await db.prepare("UPDATE mac_w SET st = ? WHERE hex = ?").bind(JSON.stringify(st), w.hex).run(); } }

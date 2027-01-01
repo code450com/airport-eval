@@ -22687,8 +22687,11 @@ async function macFetch(force) { const tail = macTail(); if (!tail) throw new Er
   if (!force && MAC.p && MAC.tail === tail && Date.now() - MAC.at < 5 * 6e4) return MAC.p;
   return (MAC.p = (async () => { const hex = await macHex(tail); if (!hex) throw new Error(`adsb.lol doesn't know ${tail}. It may fly with a privacy (PIA) address.`);
     try { await needW(); } catch (e) {}
-    const [n, tr] = await Promise.all([macCall("t=now&hex=" + hex).catch(e => ({ err: e.message })), macCall("t=trace&hex=" + hex).catch(e => ({ err: e.message }))]);
-    MAC.air = null; const F = tr && tr.pts ? macLegs(tr) : []; const log = macLogAdd(tail, F);
+    const KS = macLS("macKey", {}); let k = KS[hex], fl = null;
+    const watch = async () => { const w = await macCall("t=watch&hex=" + hex); if (w.k) { k = KS[hex] = w.k; macLSs("macKey", KS); } return w; };
+    const [n] = await Promise.all([macCall("t=now&hex=" + hex).catch(e => ({ err: e.message })), (async () => { try { if (!k) await watch(); if (k) { fl = await macCall("t=flights&hex=" + hex + "&k=" + k).catch(e => ({ err: e.message })); if (fl && fl.nw) { delete KS[hex]; macLSs("macKey", KS); k = ""; await watch(); if (k) fl = await macCall("t=flights&hex=" + hex + "&k=" + k); } } } catch (e) { fl = { err: e.message }; } })()]);
+    const nr = (c, R) => c ? macNear(c, R) : null, F = (fl && fl.f || []).map(x => { const o = nr(x.oc, 5), d = nr(x.dc, 8); return { off: x.off, on: x.on, offQ: x.offQ, onQ: x.onQ, o: o && o.id, d: d && d.id, top: x.top, P: (x.P || []).map(q => [q[1], q[2]]) }; });
+    const log = macLogAdd(tail, F), tr = fl;
     let st = null; const a = n && n.ac;
     if (a && a.lat != null) { const g = a.alt_baro === "ground" || (a.gs != null && a.gs < 45), c = [a.lat, a.lon];
       st = { live: 1, g, c, alt: a.alt_baro === "ground" ? 0 : a.alt_baro, gs: a.gs, trk: a.track, seen: Date.now() - (a.seen_pos || a.seen || 0) * 1000, ap: g ? macNear(c, 3) : null, near: g ? null : macNear(c, 60) }; }
@@ -22738,7 +22741,7 @@ async function macTrip(box) { const el = box.querySelector("[data-tpgact]"); if 
 // the window: now, recent flights, Use this route / Use as Departure
 function macOpen() { let tail = macTail();
   const D0 = sdOpen(`<div class="fpic macw"><div class="fpih"><b>My airplane</b><button type="button" class="fpix xcl" data-x aria-label="Close">${XCL}</button></div><div class="maco"></div>
-    <div class="fpicap">From adsb.lol open ADS-B data, so a blocked (LADD) tail still shows. A privacy ICAO address (PIA) doesn't. ADS-B has no flight plan: routes here are the track flown, matched to fixes. Flights found are kept on this device.</div></div>`), R = D0.o, out = R.querySelector(".maco");
+    <div class="fpicap">From adsb.lol open ADS-B data, so a blocked (LADD) tail still shows. A privacy ICAO address (PIA) doesn't. ADS-B has no flight plan: routes here are the track flown, matched to fixes. The helper records takeoffs, landings and the track every 3 minutes, keeping only the airplane's ICAO code, never the tail.</div></div>`), R = D0.o, out = R.querySelector(".maco");
   R.querySelector("[role=dialog]").classList.add("fpiw2"); let F = [];
   const ask = () => { out.innerHTML = `<div class="fpil">REGISTRATION</div><div class="fpiq"><span class="fpii"><input data-noclr id="macT" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="N12345" aria-label="Registration" enterkeyhint="go"></span><button type="button" class="d" data-macset>Find it</button></div><p class="fpim">Saved to this airplane's profile (${esc(profLabel(profCur()))}).</p>`; };
   async function draw(force) { tail = macTail(); if (!tail) return ask(); try { localStorage.setItem("macOn", "1"); } catch (e) {}
@@ -22749,12 +22752,12 @@ function macOpen() { let tail = macTail();
     const row = f => { const i = F.indexOf(f); return `<button type="button" class="fpir2" data-mi="${i}"${f.o && f.d ? "" : " disabled"}><span class="fpit"><b>${esc(f.o || "?")} → ${esc(f.d || "?")}</b><small>${esc(macDay(f.off))} · off ${f.offQ ? "≈" : ""}${esc(macHm(f.off))} · on ${f.onQ ? "≈" : ""}${esc(macHm(f.on))} · ${esc(durTxt((f.on - f.off) / 36e5))}${f.top > 2000 ? " · " + esc(flLbl(Math.round(f.top / 1000) * 10)) : ""}</small></span><span class="fpirt">${f.o && f.d ? "Use the route it flew ›" : "Airport not known at one end"}</span></button>`; };
     out.innerHTML = `<div class="fpil">${esc(tail)} · NOW</div><div class="macnow"><b>${esc(h1)}</b><small>${esc(h2)}</small>${ap && lidOf(TR.dep || "") !== lidOf(ap) ? `<button type="button" class="d" data-macdep="${esc(ap)}">Use ${esc(ap)} as Departure</button>` : ""}</div>
       ${pair.length ? `<div class="fpil">LAST FLOWN ${esc(TR.dep)} → ${esc(TR.dest)}</div>${row(pair[0])}` : ""}
-      <div class="fpil">FLIGHTS · tap one to reuse its route</div>${F.length ? F.map(row).join("") : `<p class="fpim">${X.terr ? "adsb.lol isn't sharing past tracks with the app yet, so flights only add up here from now on." : "No flights in the recent track yet. Flights add up here each time you look."}</p>`}
-      <div class="macft"><button type="button" class="cfglk" data-macre>Refresh</button><button type="button" class="cfglk" data-macoff>Stop using ADS-B for this airplane</button></div>`; }
+      <div class="fpil">FLIGHTS · tap one to reuse its route</div>${F.length ? F.map(row).join("") : `<p class="fpim">${X.terr ? "The recorder didn't answer: " + X.terr : "The helper now records this airplane every 3 minutes. Flights show here once they land."}</p>`}
+      <div class="macft"><button type="button" class="cfglk" data-macre>Refresh</button><button type="button" class="cfglk" data-macoff>Stop tracking this airplane</button></div>`; }
   R.addEventListener("click", async ev => { const t = ev.target;
     if (t.closest("[data-x]")) return D0.x();
     if (t.closest("[data-macre]")) return draw(true);
-    if (t.closest("[data-macoff]")) { try { localStorage.setItem("macOn", "0"); } catch (e) {} MAC.st = null; D0.x(); appNote("ADS-B off for your airplane. Open My airplane to turn it back on."); return; }
+    if (t.closest("[data-macoff]")) { try { localStorage.setItem("macOn", "0"); } catch (e) {} try { const KS = macLS("macKey", {}), h = MAC.p && (await MAC.p.catch(() => null) || {}).hex; if (h && KS[h]) { macCall("t=unwatch&hex=" + h + "&k=" + KS[h]).catch(() => {}); delete KS[h]; macLSs("macKey", KS); } } catch (e) {} MAC.p = null; MAC.st = null; D0.x(); appNote("ADS-B off for your airplane. Open My airplane to turn it back on."); return; }
     if (t.closest("[data-macset]")) { const v = R.querySelector("#macT").value.toUpperCase().replace(/\s+/g, ""); if (!v) return; const P = profCur(); P.tail = v; if (!P.name) P.name = v; profPut(PROF); try { profChipDraw(); } catch (e) {} return draw(true); }
     const dp = t.closest("[data-macdep]"); if (dp) { D0.x(); inp("dep").value = dp.dataset.macdep; commit("dep"); appNote(`Departure set to ${dp.dataset.macdep}`); return; }
     const r = t.closest("[data-mi]"); if (!r || r.disabled) return; const f = F[+r.dataset.mi]; if (!f) return;
