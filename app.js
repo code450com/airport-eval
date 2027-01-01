@@ -3379,6 +3379,10 @@ const NTM_EQX = [["rnav", /SUITABLE RNAV(?:\s+(?:SYSTEM|SYS))?(?:\s+WITH\s+GPS|\
   ["rnpar", /RNP AR(?:\s+(?:CAPABILITY|AUTHORIZATION))?/.source, "RNP AR"], ["efvs", /(?:AN?\s+)?EFVS/.source, "EFVS"], ["vor", /(?:SUITABLE\s+)?VOR(?:\s+(?:RECEIVER|EQUIPMENT|EQPT))?/.source, "VOR"]];
 const ntmEqHas = k => { const eq = PREF.eq || {}, no = v => v === 0 || v === false; return k === "rnav" || k === "vor" ? !no(eq[k]) : !!eq[k]; };
 function ntmRnavMet(n) { const t = String(n.raw || "").toUpperCase().replace(/\s+/g, " ");
+  // "DME REQUIRED EXCEPT FOR ACFT EQUIPPED WITH SUITABLE RNAV SYSTEM WITH GPS, MKK VOR OUT OF SERVICE" (PHNL ILS Z / VOR-A, Steven 2027-01-01): DME is only required without GPS; the navaid outage named after it is why
+  { const re = new RegExp("\\bDME (?:REQUIRED|REQD|RQRD)\\s*[,;:]?\\s+EXC(?:EPT)?\\s+(?:FOR\\s+)?(?:ACFT|AIRCRAFT)\\s+(?:WITH|EQUIPPED WITH|EQPD WITH)?\\s*(?:A\\s+|AN\\s+)?(?:" + NTM_EQX[0][1] + ")\\b"), m = re.exec(t);
+    if (m && ntmEqHas("rnav")) { const after = t.slice(m.index + m[0].length).replace(/^\s*[,;.]?\s*(?:(?:I-)?[A-Z]{3,4}\s+)(?:VORTAC|VOR\/DME|VOR|NDB|TACAN|DME)\s+(?:OUT OF SERVICE|OTS|U\/S|UNSERVICEABLE|INOP|UNMONITORED)\b\.?/, " ");
+      const rest = (t.slice(0, m.index) + " " + after).replace(/^!\S+ \S+ \S+ /, "").replace(/\bPROCEDURE NOT AUTHORIZED\b/g, "PNA"); if (!/\b(CLSD|OTS|U\/S|UNSERVICEABLE|INOP|UNUSABLE|OUT OF SERVICE|NA|NOT AUTHORIZED|NOT AVBL|PROHIBITED|UNAVBL|MIN|MAX|MINIMUMS|REQUIRED|RQRD|RAISED|INCREASED)\b/.test(rest)) return { s: "You're equipped", why: "DME is only required without suitable RNAV with GPS, and your profile has it." }; } }
   for (const [k, src, lab] of NTM_EQX) {
     const re = new RegExp("\\b(?:NA|N\\/A|NOT AUTHORIZED|NOT AVBL)\\s*[,;]?\\s+EXC(?:EPT)?\\s+(?:FOR\\s+)?(?:ACFT|AIRCRAFT)\\s+(?:WITH|EQUIPPED WITH|EQPD WITH|EQUIPPED FOR)?\\s*(?:A\\s+|AN\\s+)?(?:" + src + ")\\b"), m = re.exec(t); if (!m) continue;
     if (!ntmEqHas(k)) return null;
