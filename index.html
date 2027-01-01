@@ -1726,6 +1726,9 @@ html body .pff .pfeq .pfck input:focus-visible{outline:2px solid #1f5fa8;outline
 {
 "use strict";
 const D = window.G5DATA;
+// NASR also lists ~100 Canadian/Caribbean airports with no state and almost no data (CYYZ "no tower", no runway ends, no best runway):
+// drop them so the world list (OurAirports) answers for them like any foreign airport. Keep P* (Palau, Marshalls, Micronesia: FAA charts them).
+if (D && D.apts) for (const l of Object.keys(D.apts)) { const a = D.apts[l]; if (a && !a.s && !/^P/.test(a.i || l)) delete D.apts[l]; }
 const HM_ICON = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" style="margin-right:5px"><path d="M4 6.5h16M4 12h16M4 17.5h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="hmt">Menu</span>';
 const CZ_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="vertical-align:-2px;margin-right:5px"><rect x="3" y="4" width="18" height="7" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16.5" cy="7.5" r="2" fill="currentColor"/><rect x="3" y="13" width="18" height="7" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7.5" cy="16.5" r="2" fill="currentColor"/></svg>';
 const ANY = Infinity;
@@ -3808,7 +3811,7 @@ function wxGroup(T) {
     if ((m = /^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/.exec(t))) { const f = m[4] === "MPS" ? 1.944 : 1; g.wd = m[1] === "VRB" ? "VRB" : +m[1]; g.ws = Math.round(+m[2] * f); g.wg = m[3] ? Math.round(+m[3] * f) : null; continue; }
     if ((m = /^(P|M)?(\d+)?(?:(\d)\/(\d+))?SM$/.exec(t)) && (m[2] || m[3])) { let v = (m[2] ? +m[2] : 0) + (m[3] ? +m[3] / +m[4] : 0); if (m[3] && !m[2] && i > 0 && /^\d$/.test(T[i - 1])) v += +T[i - 1];
       g.vis = v; g.visP = m[1] === "P"; g.visM = m[1] === "M"; continue; }
-    if ((m = /^(FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?$/.exec(t))) { g.cl.push({ c: m[1], h: +m[2] * 100, t: m[3] || "" }); continue; }
+    if ((m = /^(FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?(?:\/\/\/)?$/.exec(t))) { g.cl.push({ c: m[1], h: +m[2] * 100, t: m[3] || "" }); continue; }
     if (/^(SKC|CLR|NSC|NCD)$/.test(t)) { g.clr = true; continue; }
     if (t === "CAVOK") { g.vis = 10; g.visP = true; g.clr = true; continue; }
     if (g.vis == null && (m = /^(\d{4})(NDV)?$/.exec(t)) && i > 0) { const mtr = +m[1]; g.vis = mtr >= 9999 ? 10 : Math.round(mtr / 1609.34 * 4) / 4; g.visP = mtr >= 9999; g.visM_m = mtr; continue; }
@@ -8182,7 +8185,9 @@ const adiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 async function sunCtx(A, lid) {
   const c = aptLL(A); if (!c) return null;
   let tz = null; if (!A.world) { try { await needX(lid); tz = X(lid).tz || null; } catch (e) {} }
-  if (!tz) { try { const j = await omGet(A); tz = j && j.timezone; } catch (e) {} }
+  // foreign: the small cached zone lookup first (8 s cap), then the forecast call capped at 8 s, so the Sun/Moon tab never sits on WORKING
+  if (!tz && A.world && typeof wTzOf === "function") { try { tz = await wTzOf({ c, id: A.icao }); } catch (e) {} }
+  if (!tz) { try { const j = await Promise.race([omGet(A), new Promise(r => setTimeout(() => r(null), 8000))]); tz = j && j.timezone; } catch (e) {} }
   if (!tz) tz = "UTC";
   const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).split("-").map(Number);
   const days = []; for (let i = 0; i < 7; i++) { const dd = new Date(Date.UTC(ymd[0], ymd[1] - 1, ymd[2] + i, 12) - c[1] / 15 * 36e5); const t = sunTimes(dd, c[0], c[1]); days.push({ dd, ...t }); }
@@ -10384,7 +10389,7 @@ function quickAnswers(A, lid) {
   Q.obs = ob ? { t: `Controlling obstacle at ${ob} end${ob > 1 ? "s" : ""}${low ? " · slope < 20:1" : ""}`, c: low ? "a" : "i" } : { t: "None listed", c: "n" };
   { const TO = x.to ? toParse(x.to) : null; if (TO) { const gr = TO.ends.filter(e => e.grad), na = TO.ends.filter(e => e.cls === "r");
     const G0 = gr.length ? toGrp(gr)[0] : null, main = G0 ? `ODP · Rwy${G0[1].length > 1 ? "s" : ""} ${esc(G0[1].join(", "))}: ${fmt(G0[0])} ft/NM${toGrp(gr).length > 1 ? " +" : ""}` : TO.dp ? "ODP published" : "Takeoff minimums published";
-    const l2 = [na.length ? `Rwy${na.length > 1 ? "s" : ""} ${na.map(e => esc(e.rw)).join(", ")} NA` : "", "others standard", Q.obs.t !== "None listed" ? "obstacles at " + Q.obs.t.replace(/ listed/, "") : ""].filter(Boolean).join(" · ");
+    const l2 = [na.length ? `Rwy${na.length > 1 ? "s" : ""} ${na.map(e => esc(e.rw)).join(", ")} NA` : "", "others standard", Q.obs.t !== "None listed" ? Q.obs.t.replace(/^Controlling obstacle/, "obstacle") : ""].filter(Boolean).join(" · ");
     Q.obs = { t: main, c: gr.length || na.length || TO.ends.some(e => e.cls === "a") ? "a" : "g", h: `<span class="chip ${gr.length || na.length || TO.ends.some(e => e.cls === "a") ? "a" : "g"}">${main}</span>${l2 ? `<div class="sbl">${l2}</div>` : ""}` }; } }
   const I = x.iap || [], L = x.alt || [];
   { const nar = I.filter(([n]) => /^RNAV \(RNP\)/i.test(n)).length; Q.apa = !I.length ? { t: "No approach", c: "r" } : { t: `${I.length} approach${I.length > 1 ? "es" : ""}${nar ? ` · ${nar} RNP AR` : ""}`, c: nar === I.length ? "a" : "g" }; }
