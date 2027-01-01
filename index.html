@@ -4274,6 +4274,9 @@ async function loadTaf(A, sum) {
   } catch (e) { if (sum) return null; if (box()) box().innerHTML = SB("n", "TAF NOT AVAILABLE HERE", "The TAF loads on the website version of this tool, and couldn't load here. Use the links below."); }
 }
 // ---- NOTAMs: links plus what to look for here ----
+// Letters to Airmen card holder; drawn by ltaDraw (screenshot-import block) when it lands in the page. Lives here, in loadNtm's scope:
+// defined inside that later block it was out of reach and the opened NOTAMs tile stuck on LOADING (2027-01-01).
+function ltaW(A, ic) { return A && A.world ? "" : `<div class="ltaw" data-ic="${esc(ic)}"></div>`; }
 async function loadNtm(A, sum) {
   const ic = icaoOfA(A);
   let NL = null; try { NL = await ntmGet(A); } catch (e) { NL = null; }
@@ -22587,7 +22590,6 @@ document.addEventListener("click", e => { const x = e.target.closest && e.target
 setInterval(() => { try { const K = shKey(), el = document.getElementById("sitrip"); if ((el ? el.dataset.k : "") !== K || (!el && K && (shGet()[K] || {}).pdc)) siTripDraw(); } catch (e) {} }, 1500);
 window.siHubOpen = siHubOpen; window.siKindOpen = siKindOpen; window.siApply = siApply;
 window.siFplOpen = siFplOpen; window.siFpl = siFpl; window.siSmartKind = siSmartKind; window.siLearn = siLearn; window.siFixApply = siFixApply; window.ltaAdd = ltaAdd; window.ltaDrawAll = ltaDrawAll;
-const ltaW = (A, ic) => A && A.world ? "" : `<div class="ltaw" data-ic="${esc(ic)}"></div>`;
 // ---- My airplane (Steven 2026-12-31): the airplane's own ADS-B from adsb.lol open data (unfiltered: an FAA LADD-blocked tail still shows;
 // a privacy ICAO address (PIA) does not). Three uses: where it is now (offered first in the empty Departure box), actual takeoff/landing
 // times on My Trips pages, and the track it really flew matched to fixes/airways as a reusable route. The tail never leaves the device:

@@ -102,6 +102,12 @@ async function scene(browser, [dname, dev], sc) {
       await page.waitForTimeout(900);
       const st = await page.evaluate(() => { const o = document.getElementById("out"); return { len: o ? o.innerText.trim().length : 0, txt: o ? o.innerText.slice(0, 200) : "" }; });
       if (!st.len) W(`tile "${name}" opened but stayed empty after 1 s`);
+      // The opened NOTAMs tile must finish loading (2027-01-01: a script error left it on "LOADING…" while its cover had loaded).
+      // Even with the NOTAM feed down it falls back to FAA links, so LOADING after 20 s means the page itself broke.
+      if (await page.evaluate(() => !!document.getElementById("ntbox"))) {
+        const nt = await page.waitForFunction(() => { const b = document.getElementById("ntbox"); return !b || !/^\s*LOADING/i.test(b.innerText); }, null, { timeout: 20000 }).then(() => true, () => false);
+        if (!nt) { F(`opened NOTAMs in "${name}" stayed on LOADING for 20 s`); await shot("ntm loading " + k); } else P(`opened NOTAMs in "${name}" finished loading`);
+      }
       await overflow(`with "${name}" open`);
       // group tabs inside the tile (e.g. Weather · Winds · ...)
       // On iPhone the opened tile hides its tab row and the chips in the tile's own header are the tabs (since 04af363); tap whichever set shows.
