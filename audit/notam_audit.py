@@ -14,7 +14,7 @@
 Owned by the NOTAM audit GitHub Action: audit/notam-audit.json and audit/review/ (never push those by hand). audit/reviewed.json is written
 by the review session.
 """
-import hashlib, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import hashlib, json, math, os, re, subprocess, sys, time, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); WORK = os.path.join(HERE, "work")
 UA = {"User-Agent": "Mozilla/5.0 (Airport Eval NOTAM audit)"}
@@ -23,7 +23,7 @@ OVERPASS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm
             "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 # top 100: busiest airline airports plus the busiest business jet airports (edit freely)
 TOP = """ATL DFW DEN ORD LAX JFK LAS MCO MIA CLT SEA PHX EWR SFO IAH BOS FLL MSP LGA DTW PHL SLC BWI DCA SAN IAD TPA BNA AUS MDW
-HNL DAL PDX STL RDU HOU SMF MSY SJC SNA MCI OAK SAT RSW CLE IND PIT CVG CMH PBI JAX BUR ONT SJU OGG ABQ MKE BDL ANC OMA RNO
+HNL DAL PDX STL RDU HOU SMF MSY SJC SNA MCI OAK SAT RSW CLE IND PIT CVG CMH DJT JAX BUR ONT SJU OGG ABQ MKE BDL ANC OMA RNO
 TEB VNY HPN APA PDK SDL BCT OPF FXE TMB ADS DAL SUA MMU FRG CRQ PWK SGR LUK ISM SFB EGE ASE SUN JAC BED CMA SBA TTN BTV
 OKC TUL BOI ELP CHS SAV MEM RIC BUF ORF GSO SDF""".split()
 TOP = list(dict.fromkeys(TOP))[:100]
@@ -69,6 +69,7 @@ def notams_d1(apts):
 def notams_helper(lids, apts):
     out = {}
     for lid in lids:
+        if lid not in apts: continue
         icao = (apts[lid].get("i") or ("K" + lid)) if len(lid) == 3 else lid
         try: j = json.loads(get(f"{HELPER}/notam?id={icao}", headers={"Origin": "https://code450com.github.io", "Referer": "https://code450com.github.io/airport-eval/"}, timeout=40))
         except Exception: continue
@@ -167,6 +168,18 @@ def render(pdfp, fit, segs, ring, outp, marks=()):
 
 def key(o): return hashlib.sha1(json.dumps([o["lid"], o["raw"], o["id"], [[[round(v, 5) for v in p] for p in s] for s in o["segs"]], o.get("ring")]).encode()).hexdigest()[:12]
 
+def sig(o):
+    """Where a placement is, for telling tomorrow whether it is still the one that was reviewed: the ends of each stretch (or the ring's centre) and its length."""
+    return {"lid": o["lid"], "raw": o["raw"], "id": o["id"], "pts": [[round(v, 5) for v in p] for s in o["segs"] for p in (s[0], s[-1])] + ([[round(v, 5) for v in o["ring"][:2]]] if o.get("ring") else []),
+            "len": round(sum(ft(a, b) for s in o["segs"] for a, b in zip(s, s[1:])))}
+
+def ft(a, b): return math.hypot((a[0] - b[0]) * 364567, (a[1] - b[1]) * 364567 * math.cos(math.radians(a[0])))
+
+def same(v, o):
+    """The same NOTAM placed within 60 ft of where it was judged right (the map's points move a few feet from one copy to the next)."""
+    s = sig(o); p, q = v["pts"], s["pts"]
+    return len(p) == len(q) and abs(v["len"] - s["len"]) <= max(80, .1 * v["len"]) and all(min(ft(a, b) for b in q) < 60 for a in p) and all(min(ft(a, b) for b in p) < 60 for a in q)
+
 def issue(flag_lines):
     tok, repo = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
     if not (tok and repo): return
@@ -217,6 +230,14 @@ def main():
     rdir = os.path.join(HERE, "review"); os.makedirs(rdir, exist_ok=True)
     review, keep, pdfs = [], set(), {}
     for o in R: o["key"] = key(o)
+    okd = {}  # verdicts "right", by NOTAM: a placement that only moved a few feet isn't shown again
+    for v in done.values():
+        if v.get("ok") and v.get("pts"): okd.setdefault((v["lid"], v["raw"], v["id"]), []).append(v)
+    uniq = {}
+    for o in R:
+        uniq.setdefault(o["key"], o)
+        if o["key"] not in done and not (set(o["flags"]) & {"whole", "none", "nopic", "case"}) and any(same(v, o) for v in okd.get((o["lid"], o["raw"], o["id"]), [])): done[o["key"]] = {"ok": True}
+    R = list(uniq.values())
     for o in sorted(R, key=lambda o: (o["lid"] not in TOP, o["lid"])):
         if len(review) >= MAXPIC: break
         if o["lid"] not in RSET or o["key"] in done: continue
@@ -224,7 +245,7 @@ def main():
         ids = {o["id"]} | {r.get("id") for r in (json.loads(o["lim"]).values() if o.get("lim") else []) if isinstance(r, dict) and r.get("ty") == "TWY"}
         marks = [(w[1], w[2]) for w in ((g.get("d") or {}).get("w") or []) if w[0] in ids] if (set(o["flags"]) & {"whole", "none", "nopic"}) else []
         if not (o["segs"] or o.get("ring") or marks): continue
-        if not fit or g.get("tpp") != tpp: continue
+        if not fit or g.get("tpp") != tpp or (fit[2] < -5 and fit[6] > 5): continue  # no fit, or one turned upside down (FAA diagrams never are)
         pdf = apts[o["lid"]].get("ad"); pp = os.path.join(WORK, pdf)
         if pdf not in pdfs:
             try: open(pp, "wb").write(get(f"https://aeronav.faa.gov/d-tpp/{tpp}/{pdf}")); pdfs[pdf] = 1

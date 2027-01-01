@@ -31,6 +31,7 @@ for (const [lid, T] of Object.entries(N)) {
   let osm = null; try { osm = JSON.parse(fs.readFileSync(path.join(W, "osm", lid + ".json"), "utf8")); } catch (e) {}
   if (!osm || !osm.length) continue; // map not fetched (Overpass busy): skip rather than flag everything
   let g = null; try { g = JSON.parse(fs.readFileSync(path.join(ROOT, "geo", lid + ".json"), "utf8")); } catch (e) {}
+  if (g && g.d && g.d.t && g.d.t[2] < -5 && g.d.t[6] > 5) delete g.d; // chart fit turned upside down: the app doesn't use it either (geoFit)
   try { C.TWC_GATES[lid] = JSON.parse(fs.readFileSync(path.join(W, "gates", lid + ".json"), "utf8")); } catch (e) {} // gates, as the app loads them
   C.GEOW[lid] = g && g.d && g.d.w ? g.d.w.filter(w => w[0] !== "X") : []; C.GEOWN[lid] = g && g.wn ? new Set(g.wn) : undefined; C.GEOS[lid] = (g && g.d && g.d.s) || (SPOTS[lid] && SPOTS[lid].s) || [];
   const P = X.txProj(A); if (!P) continue; const ctx = X.twqCtx(A, osm, lid, P), LL = s => s.map(q => P.inv(q).map(v => +v.toFixed(6)));
@@ -40,7 +41,10 @@ for (const [lid, T] of Object.entries(N)) {
     if (m && !/\bTWY\b/.test(m[1]) && !/^(?:TXLS?|TAXILANES?)\b/.test(m[1])) { // ramp NOTAM: same order as the app's close-up (map name, then the FAA label)
       const tok = s => String(s || "").toUpperCase().replace(/\bGA\b/g, "GENERAL AVIATION").replace(/\b(APRON|RAMP|PARKING|AREA|THE)\b/g, " ").replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean), want = tok(m[1]);
       const hit = want.length && osm.filter(e => e.tags.aeroway === "apron" && (e.tags.name || e.tags.ref) && e.geometry.length > 3).find(e => { const T2 = tok(e.tags.name || e.tags.ref); return T2.length && (want.every(w => T2.includes(w)) || T2.every(w => want.includes(w))); });
-      if (hit) { rec({ id: m[1], kind: "ramp", how: "map name", flags: [], segs: [hit.geometry.map(q => [q.lat, q.lon])] }); continue; }
+      if (hit) { let R0 = hit.geometry.map(q => P(q.lat, q.lon)); const side = { N: "NORTH", S: "SOUTH", E: "EAST", W: "WEST" }[m[2]] || m[2] || "", ft = +m[3] || 0; // "RAMP E 600FT": only that strip, as the app draws it
+        if (/^(NORTH|SOUTH|EAST|WEST)$/.test(side) && ft) { const ax = side === "EAST" || side === "WEST" ? 0 : 1, lo = side === "WEST" || side === "NORTH", v = R0.map(p => p[ax]), L = lo ? Math.min(...v) + ft : Math.max(...v) - ft, inn = p => lo ? p[ax] <= L : p[ax] >= L, o2 = [];
+          R0.forEach((a, i) => { const b = R0[(i + 1) % R0.length]; if (inn(a)) o2.push(a); if (inn(a) !== inn(b)) { const k = (L - a[ax]) / (b[ax] - a[ax]); o2.push([a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1])]); } }); if (o2.length > 2) R0 = o2.concat([o2[0]]); }
+        rec({ id: m[1], kind: "ramp", how: "map name", flags: [], segs: [LL(R0)] }); continue; }
       const sp = X.twqSpot(m[1], ctx);
       if (sp) { rec({ id: m[1], kind: "ramp", how: `FAA label "${sp.nm}"${sp.near ? " (nearest to the place named)" : ""}`, flags: sp.approx ? ["approx"] : [], segs: [], ring: [...P.inv(sp.p).map(v => +v.toFixed(6)), X.SP_PAD.test(X.spTok(m[1]).join(" ")) ? 130 : 220] }); continue; }
       rec({ id: m[1], kind: "ramp", how: "", flags: ["nopic"], segs: [] }); continue; }
@@ -50,7 +54,7 @@ for (const [lid, T] of Object.entries(N)) {
       const segs = (r.segs || []).filter(s => s.length > 1);
       if (!r.none && r.exact && !r.whole && !r.pad) { const len = segs.reduce((s, c) => s + X.txCum(c).slice(-1)[0], 0); if (len < 30 || len > 9000) f.push("len");
         const lab = ctx.gw.filter(w => w[0] === pt.id).map(w => w[1]); if (lab.length) { NC.n++; const chains = (ctx.CH[pt.id] || []).filter(c => segs.some(s => segD([s[Math.floor(s.length / 2)]], [c]) < 30)), d = Math.min(...lab.map(p => segD([p], chains.length ? chains : segs))); if (d > 600) { f.push("name"); note.push(`FAA label ${pt.id} is ${Math.round(d)} ft away`); } }
-        if (pt.lim && pt.lim.k === "btn" && !pt.lim.sub && r.ends) [pt.lim.x, pt.lim.y].filter(ref => ref && (ref.ty === "TWY" || ref.ty === "RWY")).forEach((ref, i) => { NC.e++; const G = X.twqGeo(ref, ctx), e = r.ends.map(p => Math.min(G.L.length ? segD([p], G.L) : 1e9, ...G.pts.map(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1])), ...G.poly.map(pl => X.twqIn(p, pl) ? 0 : segD([p], [pl.concat([pl[0]])])))), tol = ref.ty === "RWY" ? ((G.rw && G.rw.w) || 150) / 2 + 300 : 350;
+        if (pt.lim && pt.lim.k === "btn" && !pt.lim.sub && r.ends) [pt.lim.x, pt.lim.y].filter(ref => ref && (ref.ty === "TWY" || ref.ty === "RWY")).forEach((ref, i) => { NC.e++; const G = X.twqGeo(ref, ctx), e = r.ends.map(p => Math.min(G.L.length ? segD([p], G.L) : 1e9, ...G.pts.map(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1])), ...(ref.ty === "TWY" ? ctx.gw.filter(w => w[0] === ref.id).map(w => Math.hypot(w[1][0] - p[0], w[1][1] - p[1])) : []), ...G.poly.map(pl => X.twqIn(p, pl) ? 0 : segD([p], [pl.concat([pl[0]])])))), tol = ref.ty === "RWY" ? ((G.rw && G.rw.w) || 150) / 2 + 300 : 350;
           if (Math.min(...e) > tol) { f.push("ends"); note.push(`${ref.txt} is ${Math.round(Math.min(...e))} ft from the nearest end`); } }); }
       rec({ id: pt.id, lim: pt.lim ? JSON.stringify(pt.lim) : "", kind: "taxiway", how: r.est || r.why || (r.exact ? "placed" : ""), flags: [...new Set(f)], note: note.join("; "), segs: segs.map(LL) }); }); } }
 // solved cases (audit/cases.json) stay solved: each must still be placed, with its ends (or pad / ramp centre) within 250 ft of where it was checked right
