@@ -1,6 +1,6 @@
 # Screenshot reader test pictures
 
-28 made-up but realistic pictures (ARINCDirect plan and ICAO block, ForeFlight, FMS route and LEGS pages, paper and thermal-printer photos,
+29 made-up but realistic pictures (ARINCDirect plan page 1 with fuel, weights, step climb and speeds, ARINCDirect plan and ICAO block, ForeFlight, FMS route and LEGS pages, paper and thermal-printer photos,
 PDC/DCL, APG single and multi-runway, trip sheets, oceanic clearances, FBO confirmations, ARINCDirect Critical Fuel (ETP), an address).
 Each is drawn from HTML, read by the app's own on-device reader (index.html, same code as the Import window) and checked field by field.
 

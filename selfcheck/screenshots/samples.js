@@ -221,6 +221,34 @@ OPS 24H: +351 21 840 2030
 CUSTOMS ON ARRIVAL AT GAT. CREW ID REQUIRED.</pre>`,
   expect: { apt: "LPPT", fbo: "JETEX LISBON", ppr: "2701-PPT-0093", phone: "+351 21 840 2030", eta: "0735Z" } });
 
+// ARINCDirect plan page 1 (iPad app, layout of a real page, made-up numbers that add up): fuel, weights, step climb, speeds, climb/descent, winds
+add({ id: "fpl-arinc-perf", kind: "fpl", w: 900, h: 1000, dpr: 2, css: `body{${mono}font-size:15px;background:#fff;color:#111;padding:22px;line-height:1.55} pre{margin:0;white-space:pre}`,
+  html: `<pre>ACFT: N450GA      DATE: 14Jan27      FPL:  1290[]   CMPT:  13/2210Z
+DEPT: KTEB/TEB    ETD:  0900L/1400Z  GC:   1401     WX:    13/1800Z
+DEST: TJSJ/SJU    ETA:  1412L/1812Z  NAM:  1355     FMT:   EK
+ALTN: TJBQ/BQN    ETE:  04:12[]      ALTN: 0061     UNITS: LBS/FT/NM
+___________________________________________________________________
+        FUEL   TIME        ENROUTE DATA              WEIGHTS
+DEST:  11820  04:12   AVG WND:  285/042       BOW:        45200
+TAXI:  00300          W/C:      P018          PAYLD:      01600
+HOLD:  00000  00:00   ISA:      +03           RAMP:       63300
+ALTN:  01450  00:28   MAX SH:   04/OMALA      T.O.GWT:    63000
+RESV:  01700  00:45   MAX MSA:  06500         TRIM:       _____
+REQD:  15270  05:25   MIN TMP:  M061/ OMALA   %MAC:       _____
+XTRA:  01230  00:26   CLIMB:   19MIN,118NM,1710LBS  LDG GWT:   51180
+TOTL:  16500  05:51   DESCENT: 26MIN,112NM,1120LBS  LDG FUEL:   4380
+___________________________________________________________________
+                          FLIGHT  PLAN
+
+RTE: KTEB RUUDY6 WAVEY SKARP Y492 SQUAD DARUX L456 KEEKA OMALA SAALR TJSJ
+
+ALT: FL 410 OMALA 450
+
+SPD: CLB 300M80,  CRZ M85 /490,  DSC 300M80</pre>`,
+  expect: { o: "KTEB", d: "TJSJ", al: "TJBQ", t: "1400Z", fl: "410", tail: "N450GA", "pf.trip": "11820", "pf.tripT": "4.2", "pf.taxi": "300", "pf.altn": "1450", "pf.resv": "1700", "pf.reqd": "15270", "pf.xtra": "1230", "pf.totl": "16500", "pf.ldf": "4380",
+    "pf.bow": "45200", "pf.pay": "1600", "pf.ramp": "63300", "pf.tow": "63000", "pf.ldw": "51180", "pf.steps": "FL410 OMALA FL450", "pf.mach": "M.85", "pf.tas": "490", "pf.sClb": "300/M.80", "pf.sDsc": "300/M.80",
+    "pf.clbT": "19", "pf.clbD": "118", "pf.clbF": "1710", "pf.dscT": "26", "pf.dscD": "112", "pf.dscF": "1120", "pf.wind": "285/042", "pf.wc": "18", "pf.isa": "3", "pf.sums": "9/9" } });
+
 // ---------- ETP (layout from Steven's Coord Converter sample, ARINCDirect Critical Fuel Summaries) ----------
 add({ id: "etp-arinc", kind: "etp", w: 760, h: 640, dpr: 2, css: `body{${mono}font-size:13px;background:#fff;color:#000;padding:18px} pre{margin:0}`,
   html: `<pre>CRITICAL FUEL SUMMARIES

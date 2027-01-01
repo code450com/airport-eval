@@ -16,7 +16,7 @@ const flt = process.argv[2] || '', PORT = process.env.PORT || 8765;
   for (const s of todo) { const b64 = fs.readFileSync(s.file).toString('base64');
     const r = await pg.evaluate(async ([b64, kind, name]) => { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), f = new File([bin], name, { type: name.endsWith('jpg') ? 'image/jpeg' : 'image/png' });
       const rd = await siRead(f, () => {}); let out;
-      if (kind === 'fpl') { const P = await siFpl(rd.text, rd.data); out = { o: P.o, d: P.d, t: P.t, fl: P.fl, tail: P.tail, rt: P.rt, date: P.date, notes: P.notes, un: P.un }; }
+      if (kind === 'fpl') { const P = await siFpl(rd.text, rd.data); out = { o: P.o, d: P.d, t: P.t, fl: P.fl, tail: P.tail, rt: P.rt, date: P.date, notes: P.notes, un: P.un, al: P.al }; Object.entries(P.pf || {}).forEach(([k, v]) => { out['pf.' + k] = typeof v === 'number' ? Math.round(v * 100) / 100 : v; }); if (P.pf) out['pf.sums'] = (c => c.good + '/' + c.n)(siPfCheck(P.pf)); }
       else if (kind === 'etp') { const T = await (window.siEtpPrep ? siEtpPrep(rd.text) : rd.text); out = { etp: ETPW.parsePackage(T).map(w => (w.ll || '?') + ' ' + [w.ret, w.cont].filter(Boolean).join(' ')) }; }
       else { let V = await SIK[kind].dev(siN(rd.text).replace(/[|•]/g, ' '), rd.data); const sm = await window.siSmartKind(kind, V); out = { ...sm.V, notes: sm.notes, un: sm.un }; }
       return { out, text: rd.text }; }, [b64, s.kind, s.file]);
