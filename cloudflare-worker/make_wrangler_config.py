@@ -48,6 +48,8 @@ for b in s.get("bindings") or []:
         d1.append({"binding": n, "database_id": b.get("id") or b.get("database_id")})
     elif t == "kv_namespace":
         kv.append({"binding": n, "id": b["namespace_id"]})
+    elif t == "ai":
+        pass  # re-added below
     elif t in ("secret_text", "plain_text", "json"):
         kept.append(f"{n} ({t})")  # kept by wrangler (secrets) and keep_vars (plain/json)
     else:
@@ -55,6 +57,7 @@ for b in s.get("bindings") or []:
 if unknown:
     sys.exit("The live Worker has bindings this deploy doesn't know how to keep: " + ", ".join(unknown) +
              ". Add them to make_wrangler_config.py before deploying.")
+cfg["ai"] = {"binding": "AI"}  # Workers AI for the picture reader fallback (free 10,000 neurons a day); unused unless called
 if d1:
     cfg["d1_databases"] = d1
 if kv:
