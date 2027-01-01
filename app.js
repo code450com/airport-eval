@@ -21033,7 +21033,8 @@ function siPfMerge(D, A) { const V = { ...D }, un = [], n = []; if (!A) return {
 const siPfAi = p => { if (!p || typeof p !== "object") return null; const X = {}; PFL.forEach(([k, , , ty]) => { let v = p[k]; if (v == null || v === "") return; if (ty === "n") { v = pfN(v); if (v != null) X[k] = v; } else if (ty === "g") { const s = String(v).toUpperCase(); const q = pfN(s); if (q != null) X[k] = /^[M\-−]/.test(s) ? -q : q; } else if (ty === "t") { const q = /(\d{1,2})[:.H]?(\d{2})/.exec(String(v)); if (q) X[k] = +q[1] + +q[2] / 60; } else X[k] = String(v).toUpperCase().trim(); });
   if (p.unit && /KG/i.test(p.unit)) X.unit = "KG"; return X; };
 // burn per Mach, learned per airplane from plans the pilot used (last 6 per Mach): PREF.bpm = { "0.89": [{ b, at }] }
-const bpmAll = () => PREF.bpm && typeof PREF.bpm === "object" ? PREF.bpm : {};
+// a function declaration (hoisted), not a const: perf() calls bpmAt while the page starts in Mach mode, before this line runs (2027-01-01 crash)
+function bpmAll() { return PREF.bpm && typeof PREF.bpm === "object" ? PREF.bpm : {}; }
 function bpmLearn(m, b) { if (!m || !b) return; const k = (Math.round(m * 1000) / 1000).toFixed(3), A = { ...bpmAll() }; A[k] = [...(A[k] || []), { b: Math.round(b), at: Date.now() }].slice(-6); PREF.bpm = A; try { prefSave(); } catch (e) {} }
 function bpmAt(m) { if (!m) return null; const A = bpmAll(), L = Object.keys(A).map(k => ({ m: +k, b: A[k].reduce((s, x) => s + x.b, 0) / Math.max(1, A[k].length) })).filter(x => x.b > 0).sort((a, b) => a.m - b.m); if (!L.length) return null;
   const x = L.find(q => Math.abs(q.m - m) < .0051); if (x) return Math.round(x.b); const lo = [...L].reverse().find(q => q.m < m), hi = L.find(q => q.m > m); if (lo && hi && hi.m - lo.m <= .061) return Math.round(lo.b + (hi.b - lo.b) * (m - lo.m) / (hi.m - lo.m)); return null; }
