@@ -343,18 +343,20 @@ def add_tomins(apts, tppcyc, top):
     except ImportError:
         print("pdfplumber not installed; takeoff minimums skipped"); return
     n = 0
-    for p in sorted(set(top.values())):
+    # Alaska, Pacific and Caribbean pages print the ICAO id (PANC, PHNL, TJSJ): map it back through each airport's ICAO id (audit 2027-01-01: 0 of 54 AK, 0 of 14 HI had takeoff minimums)
+    icao = {a.get("i"): k for k, a in apts.items() if a.get("i")}
+    for p in sorted(set(v for v in top.values() if not v.upper().startswith("DELETED"))):
         try:
             with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
                 f.write(get(f"https://aeronav.faa.gov/d-tpp/{tppcyc}/{p}")); f.flush()
                 for lid, v in parse_tomins(f.name).items():
-                    k = lid if lid in apts else lid[1:] if len(lid) == 4 and lid[0] == "K" and lid[1:] in apts else None  # military entries print the ICAO id (KSLI)
+                    k = lid if lid in apts else lid[1:] if len(lid) == 4 and lid[0] == "K" and lid[1:] in apts else icao.get(lid)  # military entries print the ICAO id (KSLI)
                     if k: apts[k]["to"] = v; n += 1
         except Exception as e:
             print("takeoff minimums", p, "skipped:", e)
     print("takeoff minimums entries:", n)
 
-HS_VOLS = [f"{r}{i}" for r, k in (("NE", 4), ("SE", 4), ("SC", 5), ("NC", 3), ("EC", 3), ("SW", 4), ("NW", 2), ("AK", 4), ("PC", 1)) for i in range(1, k + 1)]
+HS_VOLS = [f"{r}{i}" for r, k in (("NE", 4), ("SE", 4), ("SC", 5), ("NC", 3), ("EC", 3), ("SW", 4), ("NW", 2)) for i in range(1, k + 1)] + ["AK", "PAC"]  # AK/HI are one file each (AKHOTSPOT.PDF, PACHOTSPOT.PDF)
 HS_PAGE = {}  # airport id -> page number in the volume PDF, filled by parse_hotspots
 def parse_hotspots(path):
     """Hot spot pages: 'CITY, ST' / 'AIRPORT NAME (ID)' at the left, 'HS n description' beside or below it."""

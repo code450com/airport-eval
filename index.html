@@ -3326,8 +3326,14 @@ const DAYRX = "(?:(?:SUN|MON|TUE|WED|THU|FRI|SAT|WKENDS?|WKDAYS?|DLY|DAILY)(?:\\
 function parseHrs(h) {
   const notes = [];
   let t = (h || "").toUpperCase().replace(/\s+/g, " ").trim().replace(/\.$/, "").replace(/\bM-F\b/g, "MON-FRI").replace(/\bWKEND\b/g, "WKENDS");
-  t = t.replace(/\b(EXC(?:P|PT|EPT)?|EXCLUDING|CLSD|CLOSED)\s+(ON\s+)?(ALL\s+)?(FED(?:ERAL)?\s+|NATL\s+|GOVT\s+)?(HOL(?:IDAY)?S?)\b/g, () => { notes.push("Closed on holidays"); return " "; })
-       .replace(/\b(AND\/OR\s+)?(O\/T|OT|OTHER TIMES)?\s*BY\s+NOTAM\b/g, () => { notes.push("Other times by NOTAM"); return " "; })
+  // audit 2027-01-01: "0700-1900 HRS." (EGE), "OPR 1400-0600Z++MON-FRI", "EXCPT SAT-SUN & HOLIDAYS", "OT CTC ... CENTER" read instead of "can't convert"
+  t = t.replace(/^OPR\s+/, "").replace(/(\d{4})\s*-\s*(\d{4})\s+HRS?\b\.?/g, "$1-$2").replace(/Z\s+\+\+/g, "Z++").replace(/(Z\+\+|Z)(?=[A-Z])/g, "$1 ")
+       .replace(/\bEXC(?:P|PT|EPT)?\s+(SAT\s*-\s*SUN|WKENDS?|SAT\s*(?:&|AND)\s*SUN)\b/g, "MON-FRI")
+       .replace(/\b(?:OT|OTR|OTHER TIMES)\s+(?:CTC|SEE)\b.*$/, () => { notes.push("Other times: see the Chart Supplement"); return " "; });
+  t = t.replace(/\b(EXC(?:P|PT|EPT)?|EXCLD|EXCLUDING|CLSD|CLOSED)\s+(ON\s+)?(ALL\s+)?(FED(?:ERAL)?\s+|NATL\s+|GOVT\s+)?(HOL(?:IDAY)?S?)\b/g, () => { notes.push("Closed on holidays"); return " "; })
+       .replace(/\bCLSD\s+(?:SAT|SUN|WKENDS?)(?:\s*(?:,|&|AND)\s*(?:SAT|SUN|WKENDS?|(?:FED(?:ERAL)?\s+)?HOL(?:IDAY)?S?))+\b/g, m => { if (/HOL/.test(m)) notes.push("Closed on holidays"); return " "; })
+       .replace(/(?:&|,|AND)\s*(?:FED(?:ERAL)?\s+)?HOL(?:IDAY)?S?\b/g, () => { notes.push("Closed on holidays"); return " "; })
+       .replace(/\b(AND\/OR\s+)?(O\/T|OT|OTR|OTHER TIMES)?\s*BY\s+NOTAM\b/g, () => { notes.push("Other times by NOTAM"); return " "; })
        .replace(/\bCLSD\s+(SAT|SUN|WKENDS?|SAT ?- ?SUN|SAT (?:&|AND) SUN)\b/g, " ").replace(/[.;,]\s*$/, "").trim();
   if (/^(24|H24|24 HRS?|CONTINUOUS)$/.test(t)) return { all: true, ok: true, segs: [], notes };
   const toMin = x => +x.slice(0, 2) * 60 + +x.slice(2), T = "(\\d{4})\\s*-\\s*(\\d{4})\\s*(Z(?:\\+\\+|‡)?)?";
@@ -3868,7 +3874,7 @@ function atisInfo(A) {
 // ADS-B Exchange stays as a full-screen link. A soft cover sits over the frame until it loads, then fades out (no white flash).
 async function loadTrf(A, sum) {
   const ic = icaoOfA(A), c = aptLL(A);
-  if (sum) return { t: "Open live map", c: "n", h: `<div class="sunb"><span class="chip n">Open live map</span><div class="sbl">ADS-B traffic around ${esc(ic)}, from adsb.lol.</div></div>` };
+  if (sum) return { t: "Open live map", c: "i", h: `<div class="sunb"><span class="chip n">Open live map</span><div class="sbl">ADS-B traffic around ${esc(ic)}, from adsb.lol.</div></div>` };
   const box = document.getElementById("trbox"); if (!box) return;
   if (!c) { box.innerHTML = SB("n", "NO POSITION", "No position is listed for this airport."); return; }
   const ll = `lat=${c[0].toFixed(4)}&lon=${c[1].toFixed(4)}`, lol = `https://adsb.lol/?${ll}&zoom=11`, ax = `https://globe.adsbexchange.com/?${ll}&zoom=11`;
@@ -3940,7 +3946,9 @@ async function datisGet(A) {
       const ap = (new RegExp(`\\b((?:SIMUL(?:TANEOUS)?\\s+)?(?:ILS|RNAV|RNP|GPS|LOC|LDA|VOR|VISUAL|VIS)\\b[^.]*?${rws})`).exec(t) || [])[1] || "";
       const dp = (new RegExp(`\\bDEP(?:G|ARTING|ARTURES?|ART)?\\b[^.]*?(${rws})`).exec(t) || [])[1] || "";
       return { type: String(x.type || "combined").toLowerCase(), code, t, at, ap: ap.replace(/\s+APCH(?:ES)?\b.*$/, "").replace(/\bRY\b/g, "RWY"), dp: dp.replace(/\bRY\b/g, "RWY") }; }) }; }
-  catch (e) { return { err: true }; }
+  catch (e) { // the helper answers 502 "Upstream 404" when the feed simply has no D-ATIS for this airport (JAC): say so instead of "didn't load" (audit 2027-01-01)
+    if (String(e && e.message) === "502") { try { const r = await fetch(du, { cache: "no-store" }); if (/Upstream 404/.test(await r.text())) return { err: true, none: true }; } catch (x) {} }
+    return { err: true }; }
 }
 const DATIS_NATO = { A: "Alpha", B: "Bravo", C: "Charlie", D: "Delta", E: "Echo", F: "Foxtrot", G: "Golf", H: "Hotel", I: "India", J: "Juliett", K: "Kilo", L: "Lima", M: "Mike", N: "November", O: "Oscar", P: "Papa", Q: "Quebec", R: "Romeo", S: "Sierra", T: "Tango", U: "Uniform", V: "Victor", W: "Whiskey", X: "X-ray", Y: "Yankee", Z: "Zulu" };
 // Steven 2026-12-15: on the cover, tint the ATIS row that matters for this airport's place in the trip: Departing at the departure, Approach at the destination or an alternate
@@ -3948,7 +3956,7 @@ const datisRole = A => { const l = A && !A.world && lidOfA(A); const T = window.
   return { dep: is(T.dep), arr: is(T.dest) || is(T.alt) || is(T.alt2) }; }; // TR lives in a later block, so it is read through window.tripAps
 function datisCover(DA, metAt, fT, AT, A) {
   if (!DA) return "";
-  if (DA.err) return AT && AT.dat ? `<div class="sbl dat-x">D-ATIS didn't load · use voice or phone below</div>` : "";
+  if (DA.err) return AT && AT.dat ? `<div class="sbl dat-x">${DA.none ? "No D-ATIS text in the feed for this airport" : "D-ATIS didn't load"} · use voice or phone below</div>` : "";
   const P = DA.L.find(x => x.type === "combined") || DA.L.find(x => x.type === "arr") || DA.L[0], dep = DA.L.find(x => x.type === "dep" && x !== P);
   const stale = P.at && (Date.now() - P.at > 75 * 6e4 || (metAt && metAt - P.at > 5 * 6e4));
   const dpR = ((dep || P).dp || "").replace(/^(RWYS?|RUNWAYS?)\s*/, "RWY ");
@@ -9801,7 +9809,7 @@ const CHECKS = {
       csView(A, lid, { cus: true, rem: C, re: /CUSTOMS|\bCBP\b|USER FEE|\bAOE\b|LANDING RIGHTS|\bE?APIS\b/g, remNone: true, remLbl: "customs remarks only", what: "customs items" }));
   },
   noi(A, lid) {
-    const N = X(lid).nz || [], tags = [["Curfew", /CURFEW|QUIET/], ["PPR", /\bPPR\b|PRIOR PERMISSION/], ["Noise", /NOISE|ABATEMENT/], ["Stage limit", /STAGE\s*[1-4]/], ["Training/TGL", /TOUCH AND GO|\bTGL\b|TRNG|TRAINING/], ["Night/jet ops", /NIGHT OPS|OVERNIGHT|\bNO JET|TURBOJET|JET ACFT|AFTER HRS/]];
+    const N = X(lid).nz || [], tags = [["Curfew", /CURFEW|QUIET/], ["PPR", { test: t => /\bPPR\b|PRIOR PERMISSION/.test(t) && !(typeof PPR_NOT !== "undefined" ? PPR_NOT : /GLIDER|MOTORLESS|ULTRALIGHT|HELICOPTER|PARACHUT|BALLOON/).test(t) }], ["Noise", /NOISE|ABATEMENT/], ["Stage limit", /STAGE\s*[1-4]/], ["Training/TGL", /TOUCH AND GO|\bTGL\b|TRNG|TRAINING/], ["Night/jet ops", /NIGHT OPS|OVERNIGHT|\bNO JET|TURBOJET|JET ACFT|AFTER HRS/]];
     const tg = t => tags.filter(([, re]) => re.test(t)).map(([n]) => n), all = [...new Set(N.flatMap(tg))];
     const st = N.length ? SB("a", `${N.length} REMARK${N.length > 1 ? "S" : ""}`, all.map(t => chip(t, "a")).join(" ")) : SB("n", "NONE NOTED", "No noise, curfew or PPR remarks in the FAA data.");
     const rows = N.map(t => `<tr><td>${tg(t).map(x => chip(x, "a")).join(" ") || chip("Other")}</td><td class="rkt">${esc(t)}</td></tr>`);
@@ -10368,12 +10376,12 @@ function quickAnswers(A, lid) {
   const tr = x.tr || {}, g = A.r.filter(r => ["GRVD", "PFC"].includes(tr[r[0]])).length;
   Q.grv = g ? { t: `Grooved: ${g} of ${A.r.length} rwy${A.r.length > 1 ? "s" : ""}${(x.gr || []).length ? " · see remark" : ""}`, c: "g" } : { t: "None recorded", c: "n" };
   Q.cus = A.cu === "Y" ? { t: "Airport of entry", c: "g" } : A.lr === "Y" ? { t: "Landing rights", c: "g" } : b.uf === "Y" ? { t: "User fee airport", c: "g" } : x.gc ? { t: "CBP service listed", c: "g" } : (x.cr || []).length ? { t: "See remarks", c: "a" } : { t: "None listed", c: "n" };
-  const N = x.nz || []; Q.noi = N.length ? { t: `${N.length} remark${N.length > 1 ? "s" : ""}${N.some(t => /CURFEW|QUIET/.test(t)) ? " · curfew" : ""}${N.some(t => /\bPPR\b|PRIOR PERMISSION/.test(t)) ? " · PPR" : ""}`, c: "a" } : { t: "None noted", c: "n" };
+  const N = x.nz || []; Q.noi = N.length ? { t: `${N.length} remark${N.length > 1 ? "s" : ""}${N.some(t => /CURFEW|QUIET/.test(t)) ? " · curfew" : ""}${N.some(t => /\bPPR\b|PRIOR PERMISSION/.test(t) && !(typeof PPR_NOT !== "undefined" ? PPR_NOT : /GLIDER|MOTORLESS|ULTRALIGHT|HELICOPTER|PARACHUT|BALLOON/).test(t)) ? " · PPR" : ""}`, c: "a" } : { t: "None noted", c: "n" };
   const XE = x.x || {}, E = ends(A), il = E.filter(([, e]) => (XE[e] || [])[0]).length, st = E.some(([, e]) => (XE[e] || [])[3] >= 3.5);
   Q.app = { t: (il ? `ILS/LDA: ${il} end${il > 1 ? "s" : ""}` : "No ILS listed") + (st ? " · steep GP" : "") + ((x.led || []).length ? " · LED noted" : " · no LED noted"), c: il ? (st ? "a" : "g") : (st ? "a" : "n") };
   Q.arf = b.arff ? { t: `ARFF Index ${esc((b.arff.split(/\s+/)[1]) || "?")}`, c: "g" } : { t: "No ARFF listed", c: "n" };
   const ob = E.filter(([, e]) => (XE[e] || [])[9]).length, low = E.some(([, e]) => { const v = (XE[e] || [])[16]; return v && v < 20; });
-  Q.obs = ob ? { t: `${ob} end${ob > 1 ? "s" : ""} listed${low ? " · slope < 20:1" : ""}`, c: low ? "a" : "i" } : { t: "None listed", c: "n" };
+  Q.obs = ob ? { t: `Controlling obstacle at ${ob} end${ob > 1 ? "s" : ""}${low ? " · slope < 20:1" : ""}`, c: low ? "a" : "i" } : { t: "None listed", c: "n" };
   { const TO = x.to ? toParse(x.to) : null; if (TO) { const gr = TO.ends.filter(e => e.grad), na = TO.ends.filter(e => e.cls === "r");
     const G0 = gr.length ? toGrp(gr)[0] : null, main = G0 ? `ODP · Rwy${G0[1].length > 1 ? "s" : ""} ${esc(G0[1].join(", "))}: ${fmt(G0[0])} ft/NM${toGrp(gr).length > 1 ? " +" : ""}` : TO.dp ? "ODP published" : "Takeoff minimums published";
     const l2 = [na.length ? `Rwy${na.length > 1 ? "s" : ""} ${na.map(e => esc(e.rw)).join(", ")} NA` : "", "others standard", Q.obs.t !== "None listed" ? "obstacles at " + Q.obs.t.replace(/ listed/, "") : ""].filter(Boolean).join(" · ");
@@ -19047,9 +19055,9 @@ CHECKS.tal = (A, lid) => { setTimeout(() => talOpen(A, lid), 0); return card("TA
 async function talOpen(A, lid) { const b = document.getElementById("talbox"); if (!b) return; let T; try { T = await talData(lid); } catch (e) { b.innerHTML = SB("n", "DIDN'T LOAD", "Try again."); return; } if (document.getElementById("talbox") !== b) return;
   const u = T.use, col = a => a.ok ? (a.wok ? "#2f9e64" : "#d9a32b") : a.ok === false ? "#c0392b" : "#9aa5b0";
   const head = !T.lm ? SB("n", "NO INSTRUMENT APPROACH HERE", "Without landing minimums the tool can't tell whether a takeoff alternate is needed. The airports in range are below.") : !u && T.far ? SB("n", "TOO FAR OUT TO CHECK THE WEATHER", `${farNote(T.t0, "departure")} The airports in range are below, closest with an approach first.`) : !u ? SB("n", "NO FORECAST OR REPORT", "The tool couldn't read a TAF or METAR here, so it can't compare the weather with landing minimums.")
-    : T.need === "yes" ? SB("r", "TAKEOFF ALTERNATE NEEDED", `${esc(u.src)}: ${esc(wxLine(u.st))}. That's below the lowest landing minimums here, ${esc(T.lm.txt)} (${esc(apShort(T.lm.app))}, Cat ${PCAT()}).`)
+    : T.need === "yes" ? SB("r", "TAKEOFF ALTERNATE NEEDED", `${esc(u.src)}: ${esc(wxLine(u.st))}. That's below the lowest landing minimums here, ${esc(T.lm.txt)} (${esc(apShort(T.lm.app))}${T.lm.circ ? " circling" : ""}, Cat ${PCAT()}).`)
     : T.need === "tempo" ? SB("a", "TEMPO BELOW LANDING MINIMUMS", `${esc(u.src)}: prevailing ${esc(wxLine(u.st))} is above ${esc(T.lm.txt)}, but a TEMPO or PROB group goes below. Many operators treat that as needing a takeoff alternate.`)
-    : SB("g", "TAKEOFF ALTERNATE NOT NEEDED", `${esc(u.src)}: ${esc(wxLine(u.st))}, at or above the lowest landing minimums here, ${esc(T.lm.txt)} (${esc(apShort(T.lm.app))}, Cat ${PCAT()}).`);
+    : SB("g", "TAKEOFF ALTERNATE NOT NEEDED", `${esc(u.src)}: ${esc(wxLine(u.st))}, at or above the lowest landing minimums here, ${esc(T.lm.txt)} (${esc(apShort(T.lm.app))}${T.lm.circ ? " circling" : ""}, Cat ${PCAT()}).`);
   b.innerHTML = head + `<div class="meta" style="margin:6px 0">${esc(ruleTxt(T.rule))}: <b>${T.R0} NM</b> at ${fmt(T.spd)} kt. Change the rule in Customize › Trip and planning.</div>`
     + (T.far ? "" : T.first ? SB("g", `NEAREST THAT MEETS: ${esc(T.first.id)} · ${fmt(T.first.d)} NM`, `${esc(T.first.A.n)}. Files at ${esc(T.first.m.txt)}; forecast at ${hhmm(T.first.eta)}: ${esc(wxLine(T.first.w.st))}.`) : SB("a", `NONE MEETS WITHIN ${T.R0} NM`, "No airport in range has a forecast at or above its filing minimums at your time."))
     + `<div id="talmap" style="margin-top:8px"></div><div style="overflow-x:auto;margin-top:8px"><table class="tpt"><thead><tr><th>Airport</th><th>Distance</th><th>Files as alternate</th><th>Forecast</th></tr></thead><tbody>${T.L.map(a => `<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${col(a)}"></i> ${window.navApt ? navApt(a.id) : `<b>${esc(a.id)}</b>`}<div class="meta">${esc(a.A.n)} · ${fmt(a.len)} ft${a.world ? "" : lfTag(a.lid)}</div></td><td class="n">${fmt(a.d)} NM<div class="meta">${Math.round(a.d / T.spd * 60)} min</div></td><td>${a.m.none ? "No approach" : a.m.na ? "NA" : esc(a.m.txt)}</td><td>${fChip(a)}${a.w && !a.w.out ? `<div class="meta">${esc(wxLine(a.w.st))}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>` + aw
@@ -20652,7 +20660,7 @@ function evBody(V, A) { const W = V.k ? `your ${V.k === "ETD" ? "departure" : "a
 // ---- PPR flag (Steven picked R1 from mockups/ppr-flag.html, 2026-12-10): amber "PPR 48H" when prior permission applies to this trip, blue "PPR?" when it may.
 // Sources: Chart Supplement remarks in the data (airport remarks + remark sets) and NOTAMs in effect at the trip time. "Not you" items (explosives, gliders, sked air carrier...) fold away.
 const PPR_RE = /\bPPR\b|PRIOR PERMISSION|PRIOR PMSN|PRIOR APVL|PRIOR APPROVAL/;
-const PPR_NOT = /EXPLOSIVE|HAZ(?:ARDOUS)? (?:MAT|CARGO)|GLIDER|MOTORLESS|ULTRALIGHT|HELICOPTER|\bHELI|\bROTORCRAFT|PARACHUT|SKYDIV|BALLOON|\bSKED\b|SCHEDULED|AIR CARRIER|\bACR OPS|\bPART 121|WEATHER MODIFICATION|GEOENGINEER|\bMIL(?:ITARY)?\b|\bSTUDENT|\bTRAINING|TOUCH (?:AND|&) GO|\bTGL\b|BANNER|AG(?:RICULTURAL)? OPS|SEAPLANE|\bUAS\b|DRONE|\bPRACTICE|\bFLT SCHOOL|SPRAY/;
+const PPR_NOT = /EXPLOS|HAZ(?:ARDOUS)? (?:MAT|CARGO)|GLIDER|MOTORLESS|ULTRALIGHT|HELICOPTER|\bHELI|\bROTORCRAFT|PARACHUT|SKYDIV|BALLOON|\bSKED\b|SCHEDULED|AIR CARRIER|\bACR OPS|\bPART 121|WEATHER MODIFICATION|GEOENGINEER|\bMIL(?:ITARY)?\b|\bSTUDENT|\bTRAINING|TOUCH (?:AND|&) GO|\bTGL\b|BANNER|AG(?:RICULTURAL)? OPS|SEAPLANE|\bUAS\b|DRONE|\bPRACTICE|\bFLT SCHOOL|SPRAY/;
 function pprTexts(lid) { const A = D.apts[lid], out = new Set(), walk = v => { if (typeof v === "string") { if (PPR_RE.test(v)) out.add(v.replace(/\s+/g, " ").trim()); } else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
   walk(A && A.k); try { walk(X(lid)); } catch (e) {} return [...out]; }
 function pprClass(t, at, tz) { const u = t.toUpperCase(), why = [];
