@@ -4804,7 +4804,10 @@ async function nasGet() {
     [...x.getElementsByTagName("Ground_Delay")].forEach(p => L.push({ a: T(p, "ARPT"), k: "gdp", why: T(p, "Reason"), avg: T(p, "Avg"), max: T(p, "Max") }));
     [...x.getElementsByTagName("Delay")].forEach(p => { const ad = p.getElementsByTagName("Arrival_Departure")[0]; L.push({ a: T(p, "ARPT"), k: "dl", why: T(p, "Reason"), typ: ad ? (ad.getAttribute("Type") || "") : "", min: ad ? T(ad, "Min") : "", max: ad ? T(ad, "Max") : "", trend: ad ? T(ad, "Trend") : "" }); });
     [...x.getElementsByTagName("Airport")].forEach(p => L.push({ a: T(p, "ARPT"), k: "cl", why: T(p, "Reason"), start: T(p, "Start"), reopen: T(p, "Reopen") }));
-    const v = { at: T(x, "Update_Time"), L }; NASC = { at: Date.now(), v }; return v; } finally { clearTimeout(tm); }
+    // drop closures whose reopen time has passed, and repeated identical entries (the feed can list one closure twice)
+    const MO = "jan feb mar apr may jun jul aug sep oct nov dec".split(" "), gone = e => { const m = e.k === "cl" && /([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})\D+(\d{1,2}):(\d{2})/.exec(e.reopen || ""), mo = m ? MO.indexOf(m[1].toLowerCase()) : -1; if (mo < 0) return false; const n = Date.now(), y = new Date(n).getUTCFullYear(); let t = Date.UTC(y, mo, +m[2], +m[3], +m[4]); if (t - n > 1.5e10) t = Date.UTC(y - 1, mo, +m[2], +m[3], +m[4]); return t < n; }, seen = new Set();
+    const L2 = L.filter(e => !gone(e) && (k => !seen.has(k) && seen.add(k))([e.a, e.k, e.why, e.start, e.reopen, e.end, e.typ, e.min, e.max].join("|")));
+    const v = { at: T(x, "Update_Time"), L: L2 }; NASC = { at: Date.now(), v }; return v; } finally { clearTimeout(tm); }
 }
 const nasGA = e => /TRANSIENT|\bGA\b|GENERAL AVIATION|NON-?SKED|NON-?SCHEDULED/i.test(e.why);
 const nasDur = v => String(v || "").replace(/\s*minutes?\b/gi, " min").replace(/\s*hours?\b/gi, " hr").replace(/\s+and\s+/gi, " ").trim();
