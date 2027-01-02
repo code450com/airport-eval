@@ -1364,7 +1364,9 @@ async function eSum(env, J) {
         const p = P.find(x => x[1] === ap4 || x[1] === r.ap); if (!p) continue; const t = p[2], a = Date.parse(n.effectiveStart) || 0, b = /PERM/i.test(n.effectiveEnd || "") ? 9e15 : Date.parse(n.effectiveEnd) || 9e15;
         if (b < t - 36e5 || a > t + 36e5) continue;
         let lv = null; if (/^RWY\b/.test(tx) && /\bCLSD\b/.test(tx) && !/\bTWY\b.*\bCLSD\b/.test(tx.replace(/^RWY [^ ]+ /, ""))) lv = /EXC|TAX/.test(tx) ? "a" : "r";
-        else if (/\b(ILS|LOC|GS|GP|GLIDESLOPE|LOCALIZER)\b/.test(tx) && /\b(U\/S|OTS|UNUSABLE|OUT OF SERVICE|DECOMMISSIONED)\b/.test(tx) && !/\bMKR|\bOM\b|\bMM\b|\bIM\b/.test(tx)) lv = "a";
+        else { // marker beacon outages are low priority ("I-DPP INNER MARKER OUT OF SERVICE" on KDEN CAT II NOTAMs, Steven 2027-01-02): drop them, then look for a LOC / GS outage
+          const tm = tx.replace(/\b(?:(?:I-)?[A-Z]{3,4}\s+)?(?:(?:INNER|MIDDLE|OUTER)\s+(?:MARKER|MKR)|IM|MM|OM|LOM|LMM|MKR)\s+(?:OUT OF SERVICE|OTS|U\/S|UNSERVICEABLE|INOP|UNUSABLE|DECOMMISSIONED)\b/g, " ");
+          if (/\b(ILS|LOC|GS|GP|GLIDESLOPE|LOCALIZER)\b/.test(tm) && /\b(U\/S|OTS|UNUSABLE|OUT OF SERVICE|DECOMMISSIONED)\b/.test(tm)) lv = "a"; }
         if (!lv) continue; items.push({ k: `${p[0]}:${p[1]}:n:${r.id}`, lv, ap: p[1], role: p[0], t, txt: `NOTAM ${tx.slice(0, 140)}${tx.length > 140 ? "…" : ""}` }); } } catch (e) {} }
   // fuel NOTAMs and flow programs (same helpers as the Watch List alerts)
   try { const F = await wlxFuel(env, ids.map(id => ({ id, us: eUS(id) }))); if (F) P.forEach(([role, id, t]) => { const w = wlxFuK(F, id, t); if (w) items.push({ k: `${role}:${id}:fuel`, lv: "a", ap: id, role, t, txt: `FUEL ${w}` }); }); } catch (e) {}

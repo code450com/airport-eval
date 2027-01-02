@@ -3386,10 +3386,12 @@ function ntmLowFold(n, A) {
 // split into shown and folded; a NOTAM folds when every kind it's about is one you've switched off
 // "N/A EXC ACFT WITH SUITABLE RNAV WITH GPS" (KJFK Kennedy Five, COATE): filtered when the airplane has RNAV/GPS and nothing else in the NOTAM still restricts (Steven 2026-12-23)
 // "NA EXCEPT FOR ACFT EQUIPPED WITH <equipment>" (also "NA, EXCEPT ..."): filtered when the profile has that equipment (Steven 2026-12-26, KENW LOC NA, EXCEPT ... RNAV SYSTEM WITH GPS).
-// Only equipment the profile records (RNAV/GPS, RNP AR, EFVS, VOR); DME, ADF, WAAS etc. keep it showing. Anything else restricted in the same NOTAM keeps it showing.
+// Only equipment the profile records (RNAV/GPS, RNP AR, EFVS, VOR; a radio altimeter with CAT II/III); DME, ADF, WAAS etc. keep it showing. Anything else restricted in the same NOTAM keeps it showing.
 const NTM_EQX = [["rnav", /SUITABLE RNAV(?:\s+(?:SYSTEM|SYS))?(?:\s+WITH\s+GPS|\s+\(GPS\)|\s+GPS)?|RNAV(?:\s+(?:SYSTEM|SYS))?\s+(?:WITH\s+GPS|\(GPS\)|GPS)|(?:SUITABLE\s+)?(?:IFR\s+)?(?:APPROACH\s+)?(?:CERTIFIED\s+)?(?:GPS|GNSS)(?:\s+(?:SYSTEM|SYS|RECEIVER|EQUIPMENT|EQPT))?/.source, "suitable RNAV with GPS"],
-  ["rnpar", /RNP AR(?:\s+(?:CAPABILITY|AUTHORIZATION))?/.source, "RNP AR"], ["efvs", /(?:AN?\s+)?EFVS/.source, "EFVS"], ["vor", /(?:SUITABLE\s+)?VOR(?:\s+(?:RECEIVER|EQUIPMENT|EQPT))?/.source, "VOR"]];
-const ntmEqHas = k => { const eq = PREF.eq || {}, no = v => v === 0 || v === false; return k === "rnav" || k === "vor" ? !no(eq[k]) : !!eq[k]; };
+  ["rnpar", /RNP AR(?:\s+(?:CAPABILITY|AUTHORIZATION))?/.source, "RNP AR"], ["efvs", /(?:AN?\s+)?EFVS/.source, "EFVS"], ["vor", /(?:SUITABLE\s+)?VOR(?:\s+(?:RECEIVER|EQUIPMENT|EQPT))?/.source, "VOR"],
+  ["ra", /(?:AN?\s+)?(?:RADIO|RADAR)\s+ALTIMETERS?|(?:AN?\s+)?RAD\s+ALT/.source, "a radio altimeter"]];
+// radio altimeter (KDEN S-ILS CAT II NA EXCEPT ... RADIO ALTIMETER, Steven 2027-01-02): 14 CFR 91 App A requires one for CAT II, so a CAT II/III profile has it
+const ntmEqHas = k => { const eq = PREF.eq || {}, no = v => v === 0 || v === false; return k === "ra" ? !no(eq.ra) && !!(eq.ra || eq.cat2 || eq.cat3) : k === "rnav" || k === "vor" ? !no(eq[k]) : !!eq[k]; };
 function ntmRnavMet(n) { const t = String(n.raw || "").toUpperCase().replace(/\s+/g, " ");
   // "DME REQUIRED EXCEPT FOR ACFT EQUIPPED WITH SUITABLE RNAV SYSTEM WITH GPS, MKK VOR OUT OF SERVICE" (PHNL ILS Z / VOR-A, Steven 2027-01-01): DME is only required without GPS; the navaid outage named after it is why
   { const re = new RegExp("\\bDME (?:REQUIRED|REQD|RQRD)\\s*[,;:]?\\s+EXC(?:EPT)?\\s+(?:FOR\\s+)?(?:ACFT|AIRCRAFT)\\s+(?:WITH|EQUIPPED WITH|EQPD WITH)?\\s*(?:A\\s+|AN\\s+)?(?:" + NTM_EQX[0][1] + ")\\b"), m = re.exec(t);
@@ -3399,7 +3401,9 @@ function ntmRnavMet(n) { const t = String(n.raw || "").toUpperCase().replace(/\s
     const re = new RegExp("\\b(?:NA|N\\/A|NOT AUTHORIZED|NOT AVBL)\\s*[,;]?\\s+EXC(?:EPT)?\\s+(?:FOR\\s+)?(?:ACFT|AIRCRAFT)\\s+(?:WITH|EQUIPPED WITH|EQPD WITH|EQUIPPED FOR)?\\s*(?:A\\s+|AN\\s+)?(?:" + src + ")\\b"), m = re.exec(t); if (!m) continue;
     if (!ntmEqHas(k)) return null;
     // the clause right after (", ENW DME OUT OF SERVICE") is the reason for the NA, not a separate restriction
-    const after = t.slice(m.index + m[0].length).replace(/^\s*[,;.]?\s*(?:(?:I-)?[A-Z]{3,4}\s+)(?:VORTAC|VOR\/DME|VOR|NDB|TACAN|DME|LOC|GS|ILS)\s+(?:OUT OF SERVICE|OTS|U\/S|UNSERVICEABLE|INOP|UNMONITORED|DECOMMISSIONED)\b\.?/, " ");
+    // for a radio altimeter only a marker outage is the reason (the IM is needed for CAT II without RA); a LOC / GS outage after it still shows
+    const nav = k === "ra" ? "(?:INNER|MIDDLE|OUTER) (?:MARKER|MKR)|IM|MM|OM" : "VORTAC|VOR\\/DME|VOR|NDB|TACAN|DME|LOC|GS|ILS|(?:INNER|MIDDLE|OUTER) (?:MARKER|MKR)|IM|MM|OM";
+    const after = t.slice(m.index + m[0].length).replace(new RegExp("^\\s*[,;.]?\\s*(?:(?:I-)?[A-Z]{3,4}\\s+)(?:" + nav + ")\\s+(?:OUT OF SERVICE|OTS|U\\/S|UNSERVICEABLE|INOP|UNMONITORED|DECOMMISSIONED)\\b\\.?"), " ");
     const rest = (t.slice(0, m.index) + " " + after).replace(/^!\S+ \S+ \S+ /, ""); if (/\b(CLSD|OTS|U\/S|UNSERVICEABLE|INOP|UNUSABLE|OUT OF SERVICE|NA|NOT AUTHORIZED|NOT AVBL|PROHIBITED|UNAVBL|MIN|MAX|REQUIRED|RQRD)\b/.test(rest)) return null;
     return { s: "You're equipped", why: `You meet the exception: this only bars aircraft without ${lab}, and your profile has it.` }; }
   return null; }
