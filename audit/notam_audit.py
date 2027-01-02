@@ -79,13 +79,30 @@ def notams_helper(lids, apts):
         time.sleep(0.3)
     return out
 
+def rings(e):
+    """A ramp drawn as a multipolygon relation -> its closed outer outlines as ways (osmRings in app.js)."""
+    W = [list(m["geometry"]) for m in e.get("members", []) if m.get("type") == "way" and m.get("role") != "inner" and len(m.get("geometry") or []) > 1 and all(m["geometry"])]; out = []
+    near = lambda a, b: abs(a["lat"] - b["lat"]) < 1e-6 and abs(a["lon"] - b["lon"]) < 1e-6
+    while W:
+        c = W.pop(0); go = True
+        while go and not near(c[0], c[-1]):
+            go = False
+            for i, w in enumerate(W):
+                if near(c[-1], w[0]): c += w[1:]
+                elif near(c[-1], w[-1]): c += w[::-1][1:]
+                else: continue
+                W.pop(i); go = True; break
+        if len(c) > 3 and near(c[0], c[-1]): out.append({"type": "way", "tags": e.get("tags", {}), "geometry": c})
+    return out
+
 def osm(lid, A):
     b = box(A)  # roughly the app's osmBox
     if not b: return None
-    q = f'[out:json][timeout:25];way["aeroway"~"^(taxiway|taxilane|apron|terminal|hangar)$"]({",".join(f"{v:.4f}" for v in b)});out tags geom;'
+    q = f'[out:json][timeout:25];way["aeroway"~"^(taxiway|taxilane|apron|terminal|hangar)$"]({",".join(f"{v:.4f}" for v in b)});out tags geom;relation["aeroway"="apron"]["type"="multipolygon"]({",".join(f"{v:.4f}" for v in b)});out geom;'
     for ep in OVERPASS:
         try:
             els = json.loads(get(ep, urllib.parse.urlencode({"data": q}).encode(), timeout=35)).get("elements", [])
+            els = [w for e in els for w in (rings(e) if e.get("type") == "relation" else [e])]
             els = [e for e in els if e.get("geometry") and len(e["geometry"]) > 1 and e.get("tags")]
             if els: return els
         except Exception: pass
@@ -207,6 +224,11 @@ def main():
     N = {l: v for l, v in N.items() if os.path.exists(os.path.join(ROOT, "geo", l + ".json"))}  # FAA diagram airports only
     json.dump(N, open(os.path.join(WORK, "notams.json"), "w"))
     print(f"audit: {sum(len(v) for v in N.values())} NOTAMs at {len(N)} airports")
+    mark = os.path.join(WORK, "osm", ".v2")  # 2027-01-02: map copies kept from before the multipolygon ramps were asked for are fetched again, once
+    if not os.path.exists(mark):
+        for f in os.listdir(os.path.join(WORK, "osm")):
+            if f.endswith(".json"): os.remove(os.path.join(WORK, "osm", f))
+        open(mark, "w").close()
     t0 = time.time()
     for lid in sorted(N, key=lambda l: (l not in CL, l not in TOP, l not in RSET, l)):  # top airports first; stop fetching after 35 min
         if time.time() - t0 > 2100: break

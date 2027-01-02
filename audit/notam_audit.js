@@ -20,7 +20,7 @@ const a = html.findIndex(l => l.startsWith("function txProj(A)")), b = html.find
 if (a < 0 || b < a) { console.error("audit: placer code not found in app.js"); process.exit(1); }
 const C = { console, Math, Set, Map, Array, Object, String, Number, JSON, RegExp, FT_DEG: 364567, GEOW: {}, GEOWN: {}, GEOS: {}, TWC_GATES: {}, lidOfA: A => A.__lid };
 vm.createContext(C);
-vm.runInContext(html.slice(a, b + 1).join("\n") + "\n;this.X = { txProj, twqCtx, twqParse, twqPlace, twqGeo, twqSpot, spTok, twqIn, twqPave, txPtSeg, txCum, SP_PAD };", C);
+vm.runInContext(html.slice(a, b + 1).join("\n") + "\n;this.X = { txProj, twqCtx, twqParse, twqPlace, twqGeo, twqSpot, spTok, twqIn, twqPave, twqGates, txPtSeg, txCum, SP_PAD };", C);
 const X = C.X;
 const dj = fs.readFileSync(path.join(ROOT, "data.js"), "utf8"), DATA = JSON.parse(dj.slice(dj.indexOf("=") + 1, dj.trimEnd().lastIndexOf(";")));
 const SPOTS = process.env.AUDIT_SPOTS ? JSON.parse(fs.readFileSync(process.env.AUDIT_SPOTS, "utf8")) : {}; // local testing only
@@ -40,6 +40,7 @@ for (const [lid, T] of Object.entries(N)) {
     const m = /\bAPRON\s+(.+?)\s+(?:(NORTH|SOUTH|EAST|WEST|(?:NORTH|SOUTH)(?:EAST|WEST)|[NS][EW]?|[EW])\s+(\d+)\s?FT\s+)?(CLSD|CLOSED|WIP)\b/.exec(t);
     if (m && !/\bTWY\b/.test(m[1]) && !/^(?:TXLS?|TAXILANES?)\b/.test(m[1])) { // ramp NOTAM: same order as the app's close-up (map name, then the FAA label)
       const tok = s => String(s || "").toUpperCase().replace(/\bGA\b/g, "GENERAL AVIATION").replace(/\b(APRON|RAMP|PARKING|AREA|THE)\b/g, " ").replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean), want = tok(m[1]);
+      const gz = X.twqGates(m[1], ctx); if (gz) { rec({ id: m[1], kind: "ramp", how: `between gates ${gz.ids.join(" and ")}`, flags: [], segs: [LL(gz.poly.concat([gz.poly[0]]))] }); continue; }
       const hit = want.length && osm.filter(e => e.tags.aeroway === "apron" && (e.tags.name || e.tags.ref) && e.geometry.length > 3).find(e => { const T2 = tok(e.tags.name || e.tags.ref); return T2.length && (want.every(w => T2.includes(w)) || T2.every(w => want.includes(w))); });
       if (hit) { let R0 = hit.geometry.map(q => P(q.lat, q.lon)); const side = { N: "NORTH", S: "SOUTH", E: "EAST", W: "WEST" }[m[2]] || m[2] || "", ft = +m[3] || 0; // "RAMP E 600FT": only that strip, as the app draws it
         if (/^(NORTH|SOUTH|EAST|WEST)$/.test(side) && ft) { const ax = side === "EAST" || side === "WEST" ? 0 : 1, lo = side === "WEST" || side === "NORTH", v = R0.map(p => p[ax]), L = lo ? Math.min(...v) + ft : Math.max(...v) - ft, inn = p => lo ? p[ax] <= L : p[ax] >= L, o2 = [];

@@ -291,11 +291,11 @@ function osmBox(A) {
   return [Math.min(...la) - p, Math.min(...lo) - p, Math.max(...la) + p, Math.max(...lo) + p];
 }
 // keep a compact copy on the device for 30 days (taxiways rarely change), newest 12 airports
-const OSM_LS = "g5osm:";
+const OSM_LS = "g5osm:", OSM_V = 2; // 2 (2027-01-02): has ramp names and ramps drawn as multipolygons; an older copy is shown at once and refreshed
 function osmSave(key, els) {
   try {
-    const d = els.map(e => [e.tags.aeroway || "", e.tags.ref || "", e.geometry.map(g => [Math.round(g.lat * 1e5) / 1e5, Math.round(g.lon * 1e5) / 1e5])]);
-    localStorage.setItem(OSM_LS + key, JSON.stringify({ t: Date.now(), d }));
+    const d = els.map(e => [e.tags.aeroway || "", e.tags.ref || "", e.geometry.map(g => [Math.round(g.lat * 1e5) / 1e5, Math.round(g.lon * 1e5) / 1e5]), ...(e.tags.aeroway === "apron" && e.tags.name ? [e.tags.name] : [])]); // ramp names too: NOTAMs name ramps (2027-01-02)
+    localStorage.setItem(OSM_LS + key, JSON.stringify({ t: Date.now(), v: OSM_V, d }));
     const keys = Object.keys(localStorage).filter(k => k.startsWith(OSM_LS)).map(k => [k, (JSON.parse(localStorage.getItem(k)) || {}).t || 0]).sort((x, y) => y[1] - x[1]);
     keys.slice(12).forEach(([k]) => localStorage.removeItem(k));
   } catch (x) {}
@@ -313,7 +313,7 @@ function osmSave(key, els) {
 } catch (e) {} })();
 function osmLoadLocal(key) {
   try { const o = JSON.parse(localStorage.getItem(OSM_LS + key) || "null"); if (!o || Date.now() - o.t > 30 * 864e5) return null;
-    return o.d.map(([a, r, g]) => ({ tags: r ? { aeroway: a, ref: r } : { aeroway: a }, geometry: g.map(([lat, lon]) => ({ lat, lon })) })); } catch (x) { return null; }
+    const L = o.d.map(([a, r, g, n]) => ({ tags: { aeroway: a, ...(r ? { ref: r } : {}), ...(n ? { name: n } : {}) }, geometry: g.map(([lat, lon]) => ({ lat, lon })) })); if (o.v !== OSM_V) L.old = 1; return L; } catch (x) { return null; }
 }
 async function osmFetch(ep, q, stop) {
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000); if (stop) stop.addEventListener("abort", () => ctl.abort());
@@ -346,15 +346,23 @@ async function loadOSMa(A, key) {
   if (osmFail[key] && Date.now() - osmFail[key] < 9e4) throw new Error("OSM unavailable"); // after a failed load, wait 90 s before asking all 4 servers again (every map redraw asked)
   return osmLive[key] || (osmLive[key] = loadOSM0(A, key).catch(e => { osmFail[key] = Date.now(); throw e; }).finally(() => { delete osmLive[key]; }));
 }
+// A ramp drawn as a multipolygon (KRSW's terminal ramp) is a relation: its outer ways are joined into closed outlines, one ramp each
+function osmRings(els) { const near = (a, b) => Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lon - b.lon) < 1e-6;
+  return els.flatMap(e => { if (e.type !== "relation") return [e]; const W = (e.members || []).filter(m => m.type === "way" && m.role !== "inner" && m.geometry && m.geometry.length > 1 && m.geometry.every(Boolean)).map(m => m.geometry.slice()), out = [];
+    while (W.length) { let c = W.shift(), go = true; while (go && !near(c[0], c[c.length - 1])) { go = false; for (let i = 0; i < W.length; i++) { const z = c[c.length - 1], w = W[i]; if (near(z, w[0])) c = c.concat(w.slice(1)); else if (near(z, w[w.length - 1])) c = c.concat(w.slice().reverse().slice(1)); else continue; W.splice(i, 1); go = true; break; } }
+      if (c.length > 3 && near(c[0], c[c.length - 1])) out.push({ type: "way", tags: e.tags, geometry: c }); } return out; }); }
 async function loadOSM0(A, key) {
-  const local = osmLoadLocal(key); if (local) return (osmCache[key] = local);
+  const local = osmLoadLocal(key); if (local) { if (local.old) osmNet(A, key).catch(() => {}); return (osmCache[key] = local); }
+  return osmNet(A, key);
+}
+async function osmNet(A, key) {
   const b = osmBox(A); if (!b) throw new Error("no box");
-  const q = `[out:json][timeout:25];way["aeroway"~"^(taxiway|taxilane|apron|terminal|hangar)$"](${b.map(v => v.toFixed(4)).join(",")});out tags geom;`;
+  const bb = b.map(v => v.toFixed(4)).join(","), q = `[out:json][timeout:25];way["aeroway"~"^(taxiway|taxilane|apron|terminal|hangar)$"](${bb});out tags geom;relation["aeroway"="apron"]["type"="multipolygon"](${bb});out geom;`;
   // ask all servers at once and take the first good answer; one retry if they all fail
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const stop = new AbortController(), els = await Promise.any(OSM_EP.map(ep => osmFetch(ep, q, stop.signal))); stop.abort();
-      const out = els.filter(e => e.geometry && e.geometry.length > 1 && e.tags);
+      const out = osmRings(els).filter(e => e.geometry && e.geometry.length > 1 && e.tags);
       if (!out.length) throw new Error("no ways"); // an empty answer is almost always a busy server, not an airport with no taxiways: don't keep it
       osmSave(key, out);
       return (osmCache[key] = out);
@@ -5386,13 +5394,46 @@ function twqParse1(t) {
 function twqCtx(A, osm, lid, P) { P = P || txProj(A); if (!P) return null; const gw = (GEOW[lid] || []).map(([n, la, lo]) => [String(n).toUpperCase(), P(la, lo)]);
   return { P, CH: twqChains(osm ? txChains(osm, P) : {}, gw, GEOWN[lid], txRunways(A, P)), R: txRunways(A, P), osm: osm || [], lid, gw, gates: TWC_GATES[lid] || [], sp: (GEOS[lid] || []).map(([n, la, lo, ld]) => ({ n, T: spTok(n), p: P(la, lo), ld })),
     ap: (osm || []).filter(e => e.tags && e.tags.aeroway === "apron" && e.geometry && e.geometry.length > 2).map(e => ({ nm: String(e.tags.name || e.tags.ref || ""), pts: e.geometry.map(g => P(g.lat, g.lon)) })) }; }
+// a label beyond the end of chain c, not beside it (KBIH G is printed on the stub past the end of B)
+const twqPast = (c, p) => { const q = twqProj(c, p), L = txCum(c).slice(-1)[0]; return !!q && (q.s < 1 || q.s > L - 1); };
+// The map's taxiway names checked against the names printed on the FAA diagram (daily review 2027-01-02). Only where the diagram is clear:
+//  1. the name printed on a map taxiway is another one, and its own name is printed elsewhere (KHOB: the map's D1 is D2 today): it takes the printed name
+//  2. two names are printed along one map taxiway and the map has no taxiway of the second name (KEKO: the map's B1 is B1, then B): split at the corner between them
+//  3. a name the map doesn't have is printed on the last leg of another taxiway (KCIU E2, the turn onto runway 10 at the end of E): that leg, up to the corner
+//  4. a numbered connector drawn around a corner and on along its parent taxiway, where the parent's own line carries straight on (KBIS C2, then C): the leg goes to the parent
+//  5. a piece of a numbered connector more than 1,500 ft from every place its name is printed, while another piece has the name on it (KDJT C6): loses the name
+function twqRename(CH0, gw, R) { if (!gw.length) return CH0; const CH = {}; Object.entries(CH0).forEach(([r, L]) => { CH[r] = L.slice(); }); const LB = {}; gw.forEach(([n, p]) => (LB[n] = LB[n] || []).push(p));
+  const dC = (p, c) => { let m = 1e9; for (let j = 1; j < c.length; j++) m = Math.min(m, txPtSeg(p, c[j - 1], c[j])); return m; }, len = c => txCum(c).slice(-1)[0], con = r => /^[A-Z]{1,2}\d+[A-Z]?$/.test(r), put = (r, c) => (CH[r] = CH[r] || []).push(c), drop = (r, c) => { CH[r] = CH[r].filter(x => x !== c); if (!CH[r].length) delete CH[r]; };
+  // sharp corners along c: [distance, degrees], the direction 100 ft before against 100 ft after (a wide turn is a corner too)
+  const corners = c => { const L = len(c), A = []; for (let t = 60; t <= L - 60; t += 15) { const a = twqPt(c, Math.max(0, t - 100)), b = twqPt(c, t), d = twqPt(c, Math.min(L, t + 100)), u = [b[0] - a[0], b[1] - a[1]], v = [d[0] - b[0], d[1] - b[1]], k = (u[0] * v[0] + u[1] * v[1]) / ((Math.hypot(...u) * Math.hypot(...v)) || 1); A.push([t, Math.acos(Math.max(-1, Math.min(1, k))) * 180 / Math.PI]); }
+    return A.filter(([t, g]) => g >= 45 && !A.some(([t2, g2]) => Math.abs(t2 - t) < 90 && (g2 > g || (g2 === g && t2 < t)))); };
+  const moves = [];
+  Object.entries(CH).forEach(([r, L]) => { if (!r || !LB[r]) return; L.forEach(c => { // 1, 2
+    const own = LB[r].filter(p => dC(p, c) < 60), oth = []; Object.entries(LB).forEach(([n, P]) => { if (n === r || (!con(n) && !con(r) && n.length < r.length)) return; /* KIAH: "B" along RA is Terminal B */ P.forEach(p => { if (dC(p, c) < 45 && !twqPast(c, p) && !(CH[n] || []).some(x => dC(p, x) < 200)) oth.push([n, p]); }); });
+    if (!oth.length) return; const n = oth[0][0]; if (oth.some(o => o[0] !== n)) return;
+    if (!own.length) { if (con(r) && len(c) < 1500 && Math.min(...LB[r].map(p => dC(p, c))) > 300) moves.push([r, c, [[n, c]]]); return; }
+    if (CH[n]) return; const a = own.map(p => twqProj(c, p).s), b = oth.map(o => twqProj(c, o[1]).s), up = Math.min(...b) > Math.max(...a), dn = Math.max(...b) < Math.min(...a); if (!up && !dn) return;
+    const lo = up ? Math.max(...a) : Math.max(...b), hi = up ? Math.min(...b) : Math.min(...a), X = (R || []).flatMap(q => txCross(c, [q.p], 0)).filter(x => x > lo && x < hi), K = corners(c).filter(k => k[0] > lo - 20 && k[0] < hi + 20).sort((p, q) => q[1] - p[1])[0], g = Math.min((hi - lo) / 2, 150), z = X.length ? X[0] : K ? K[0] : con(up ? r : n) === con(up ? n : r) ? (lo + hi) / 2 : con(up ? r : n) ? lo + g : hi - g, Lc = len(c); // no corner: a numbered connector is only the short bit by its name
+    if (z < (up ? 60 : 120) || Lc - z < (up ? 120 : 60)) return; const A = txSub(c, 0, z), B = txSub(c, z, Lc); moves.push([r, c, [[up ? r : n, A], [up ? n : r, B]]]); }); });
+  const full = new Set(moves.filter(m => m[2].length === 1).map(m => m[2][0][0])); // the printed name already goes to a whole map taxiway (KLAX C2): no split for it
+  moves.filter(m => m[2].length === 1 || !m[2].some(x => x[0] !== m[0] && full.has(x[0]))).forEach(([r, c, to]) => { drop(r, c); to.forEach(([n, x]) => put(n, x)); });
+  Object.entries(LB).forEach(([n, P]) => { if (CH[n] || P.length !== 1 || !con(n)) return; const p = P[0]; let o = null; Object.entries(CH).forEach(([r, L]) => L.forEach(c => { const d = dC(p, c); if (!o || d < o.d) o = { d, r, c }; })); // 3
+    if (!o || !o.r || con(o.r) || o.d > 80 || twqPast(o.c, p)) return; const s = twqProj(o.c, p).s, Lc = len(o.c), K = corners(o.c).map(k => k[0]), lo = s < 500, hi = Lc - s < 500; if (lo === hi) return; const z = lo ? K.filter(k => k > s - 40)[0] : K.filter(k => k < s + 40).slice(-1)[0];
+    if (z == null || Math.abs(z - s) > 500 || Math.min(z, Lc - z) < 60) return; const leg = lo ? txSub(o.c, 0, z) : txSub(o.c, z, Lc), rest = lo ? txSub(o.c, z, Lc) : txSub(o.c, 0, z); if ((LB[o.r] || []).some(q => dC(q, leg) < 60)) return; drop(o.r, o.c); put(o.r, rest); put(n, leg); });
+  Object.keys(CH).filter(con).forEach(r => { const par = r.replace(/\d.*$/, ""); if (!LB[r] || !CH[par]) return; CH[r].slice().forEach(c => { // 4
+    const K = corners(c).filter(k => k[1] >= 60), P = LB[r].filter(p => dC(p, c) < 60).map(p => twqProj(c, p).s), Lc = len(c); if (K.length !== 1 || !P.length) return; const z = K[0][0], A = txSub(c, 0, z), B = txSub(c, z, Lc), lab = P.every(s => s < z) ? 0 : P.every(s => s > z) ? 1 : -1; if (lab < 0) return;
+    const leg = lab ? A.slice().reverse() : B, e = leg[leg.length - 1], f = twqPt(leg, Math.max(0, len(leg) - 60)), u = [e[0] - f[0], e[1] - f[1]]; if (len(leg) < 200) return;
+    if (!CH[par].some(q => [q, q.slice().reverse()].some(q => { const w = twqPt(q, Math.min(60, len(q))), v = [w[0] - q[0][0], w[1] - q[0][1]]; return Math.hypot(q[0][0] - e[0], q[0][1] - e[1]) < 30 && (u[0] * v[0] + u[1] * v[1]) / ((Math.hypot(...u) * Math.hypot(...v)) || 1) > .9; }))) return;
+    drop(r, c); put(r, lab ? B : A); put(par, leg); }); });
+  Object.keys(CH).filter(con).forEach(r => { if (!LB[r] || CH[r].length < 2) return; const D = CH[r].map(c => Math.min(...LB[r].map(p => dC(p, c)))); if (Math.min(...D) < 150) CH[r].filter((c, i) => D[i] > 1500).forEach(c => { drop(r, c); put("", c); }); }); // 5
+  return CH; }
 // taxiways as the NOTAMs name them: OpenStreetMap often leaves a stretch unnamed (KCLT K between E and F, KDFW WQ's last 600 ft) or splits one taxiway
 // into pieces with a gap at a junction. Unnamed map taxiways under a name printed on the FAA diagram take that name (so do map taxiways whose
 // map name isn't on the FAA diagram at all: KCLT's old "V5" is Y today), and pieces of one taxiway
 // that line up across a gap of up to 450 ft are joined.
-function twqChains(CH, gw, wn, R) { const out = {}, U = CH[""] || [], dir = (c, atEnd) => { const n = c.length, a = atEnd ? c[n - 1] : c[0]; let k = atEnd ? n - 2 : 1; while (k > 0 && k < n - 1 && Math.hypot(c[k][0] - a[0], c[k][1] - a[1]) < 60) k += atEnd ? -1 : 1; const b = c[Math.max(0, Math.min(n - 1, k))], L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [(a[0] - b[0]) / L, (a[1] - b[1]) / L]; };
+function twqChains(CH0, gw, wn, R) { const CH = twqRename(CH0, gw, R), out = {}, U = CH[""] || [], dir = (c, atEnd) => { const n = c.length, a = atEnd ? c[n - 1] : c[0]; let k = atEnd ? n - 2 : 1; while (k > 0 && k < n - 1 && Math.hypot(c[k][0] - a[0], c[k][1] - a[1]) < 60) k += atEnd ? -1 : 1; const b = c[Math.max(0, Math.min(n - 1, k))], L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [(a[0] - b[0]) / L, (a[1] - b[1]) / L]; };
   const named = Object.keys(CH).filter(Boolean), owner = p => { let best = null; Object.entries(CH).forEach(([r, L]) => L.forEach(c => { for (let j = 1; j < c.length; j++) { const d = txPtSeg(p, c[j - 1], c[j]); if (!best || d < best.d) best = { d, r, c }; } })); return best; };
-  const add = {}, lab = new Map(); gw.forEach(([n, p]) => { const o = owner(p); if (o && o.r !== n && (o.r === "" || (wn && wn.size && !wn.has(o.r))) && o.d < 140) { (add[n] = add[n] || new Set()).add(o.c); lab.set(o.c, (lab.get(o.c) || []).concat([[n, twqProj(o.c, p).s]])); } });
+  const add = {}, lab = new Map(); gw.forEach(([n, p]) => { const o = owner(p); if (o && o.r !== n && (o.r === "" || (wn && wn.size && !wn.has(o.r))) && o.d < 140 && !(o.d > 60 && twqPast(o.c, p))) { (add[n] = add[n] || new Set()).add(o.c); lab.set(o.c, (lab.get(o.c) || []).concat([[n, twqProj(o.c, p).s]])); } });
   // one map taxiway under several FAA names (KRNO: B6 and, past runway 17L/35R, C3 are one way in OpenStreetMap): each name keeps the part up to the runway between the two names, or halfway to the next name
   Object.keys(add).forEach(n => { add[n] = new Set([...add[n]].map(c => { const P = lab.get(c), mine = P.filter(q => q[0] === n).map(q => q[1]), a = Math.min(...mine), b = Math.max(...mine), cs = txCum(c); let lo = 0, hi = cs[cs.length - 1];
     P.forEach(([m, s]) => { if (m === n || (s > a - 60 && s < b + 60)) return; const up = s > b, z = up ? b : a, X = []; (R || []).forEach(r => txCross(c, [r.p], 0).forEach(x => { if (up ? x > z && x < s : x < z && x > s) X.push([Math.abs(x - z), up ? x - (r.w || 150) / 2 : x + (r.w || 150) / 2]); }));
@@ -5452,7 +5493,8 @@ function twqSpot(txt, ctx) { const S = ctx && ctx.sp; if (!S || !S.length) retur
     let L = C.filter(c => (c.kd || c.sh) && !(c.cf && !c.sh)).map(c => ({ ...c, d: Math.min(...near.map(f => f(c.s.p))) })).filter(c => c.d < (c.s.ld ? 1200 : 1500));
     const top = Math.max(0, ...L.map(c => c.sh)); L = L.filter(c => c.sh === top).sort((a, b) => a.d - b.d);
     if (rm) { const rn = txRwN(rm[1]), byN = L.filter(c => c.s.T.some(w => txRwN(w) === rn)); if (byN.length) L = byN; } // DCA "HOLD BAY 4" for RWY 04, not HOLD BAY 1 next to it // "ECHO PAD" beats "HOTEL PAD" for a pad on E, then the nearest
-    if (L.length) { L.forEach(c => { c.k = Math.round(c.d / 250); }); return pick(L); } }
+    if (L.length) { L.forEach(c => { c.k = Math.round(c.d / 250); }); return pick(L); }
+    if (rm && C.filter(c => c.kd).length > 1) return null; } // "DEICE PAD FOR RWY 03L" (KDTW has several): none of them read near that runway end, so it isn't known which one
   const L = C.filter(c => !c.cf && (c.sh || (c.kd && !Wn.length))).map(c => ({ ...c, k: [-(c.kd + c.sh), c.rp, c.ms, c.ex].join() })).sort((a, b) => b.kd + b.sh - a.kd - a.sh || a.rp - b.rp || a.ms - b.ms || a.ex - b.ex);
   return pick(L); }
 // a place -> { L: polylines, pts: points (with how far from the taxiway they may sit), poly: ramp outlines, why }
@@ -5524,9 +5566,22 @@ function twqRampEdge(ch, s, sg, ctx) { if (!ctx.ap.length) return null; const cs
   return null; }
 // half the width of a runway named in a limit: a closure stops at the runway edge, not its centreline
 const twqHw = g => g.rw ? (g.rw.w || 150) / 2 : 0;
+// a short connector the map has no pavement for, drawn straight across between its two limits through its name on the FAA diagram; off = how far the name may sit from that line
+function twqThru(id, gx, gy, ctx, off) { if (!gx.L.length || !gy.L.length) return null; let bl = null; ctx.gw.forEach(([n, p]) => { if (n !== id) return; const px = twqNear(gx.L, p), py = twqNear(gy.L, p); if (!px || !py || px.d > 800 || py.d > 800) return; const L = Math.hypot(px.q[0] - py.q[0], px.q[1] - py.q[1]);
+    if (L > 30 && L < 1500 && !(off && txPtSeg(p, px.q, py.q) > off) && (!bl || px.d + py.d < bl.k)) bl = { k: px.d + py.d, seg: [px.q, py.q] }; });
+  return bl && { segs: [bl.seg], ends: bl.seg, exact: true, est: `drawn straight across from the name on the FAA diagram; the map has no ${id} pavement there` }; }
+// "TERMINAL APN BTN GATE A20 AND GATE A26" (KDAY): only the ramp in front of those gates, not all of it -> an outline 200 ft around the line between the two gates, or null when a gate isn't on the map
+function twqGates(txt, ctx) { const m = /\b(?:BTN|BETWEEN|FM|FROM)\s+GATES?\s+([A-Z]?\d{1,3}[A-Z]?)\s+(?:AND|TO|&)\s+(?:GATES?\s+)?([A-Z]?\d{1,3}[A-Z]?)\b/.exec(String(txt || "").toUpperCase()); if (!m) return null;
+  const [a, b] = [m[1], m[2]].map(id => twqGeo({ ty: "GATE", id }, ctx).pts.map(o => o.p)); let z = null; a.forEach(p => b.forEach(q => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d > 20 && d < 2000 && (!z || d < z.d)) z = { d, p, q }; })); if (!z) return null;
+  const t = Math.atan2(z.q[1] - z.p[1], z.q[0] - z.p[0]), arc = (c, t0) => Array.from({ length: 9 }, (_, i) => [c[0] + Math.cos(t0 + i * Math.PI / 8) * 200, c[1] + Math.sin(t0 + i * Math.PI / 8) * 200]);
+  return { ids: [m[1], m[2]], poly: arc(z.q, t - Math.PI / 2).concat(arc(z.p, t + Math.PI / 2)) }; }
 // one part on the map -> { segs, ends, exact, why, est }
 function twqPlace(pt, ctx) { const T = ctx.CH[pt.id], lim = pt.lim, len = c => txCum(c).slice(-1)[0];
-  if (!T || !T.length) return { segs: [], none: 1, why: `${pt.id} isn't on the map` };
+  if (!T || !T.length) { const lab = ctx.gw.filter(w => w[0] === pt.id).map(w => w[1]), no = { segs: [], none: 1, why: `${pt.id} isn't on the map` };
+    if (!lab.length || !ctx.osm.length) return no;
+    if (lim && lim.k === "btn") { const b = twqThru(pt.id, twqGeo(lim.x, ctx), twqGeo(lim.y, ctx), ctx, 150); if (b) return b; } // straight across between the two limits, through the name printed on the FAA diagram
+    // the map has no such taxiway, but the FAA diagram prints its name once (KDSM H, KTLH B10): a ring at the name
+    return (!lim || lim.k === "btn") && lab.length === 1 ? { segs: [twqRing(lab[0], 130)], exact: !lim, ends: null, pad: 1, why: lim ? `${pt.id} isn't on the map` : undefined, est: `${pt.id} isn't on the map: the ring is drawn where the FAA diagram prints ${pt.id}` } : no; }
   const whole = why => ({ segs: T, exact: false, why });
   if (!lim) return { segs: T, exact: true, ends: null, whole: 1 };
   if (lim.k === "part") { // "TWY F RUNUP PAD", "A7 HLDG PAD NUMBER 1": a pad named after the taxiway, at the spot the FAA diagram labels (not the whole taxiway)
@@ -5538,7 +5593,8 @@ function twqPlace(pt, ctx) { const T = ctx.CH[pt.id], lim = pt.lim, len = c => t
       geo = r => own(r) ? { L: [], pts: [], poly: [], area: 1 } : twqGeo(r, ctx), gx = geo(lim.x), gy = geo(lim.y); let best = null, half = null;
     const at1 = (ch, g, r) => r.ty === "OFF" ? twqOff(ch, r, ctx) : twqAt(ch, g, r.ty), at = ch => ({ ch, a: at1(ch, gx, lim.x), b: at1(ch, gy, lim.y) }), AT = T.map(at);
     // the shortest stretch between the two limits wins, but a limit the taxiway really meets beats one it only comes near (KLAS G2: a 40 ft stub that stops 360 ft short of Z)
-    const take = (o, miss) => { o.miss = miss; o.cost = o.d + 3 * miss + (o.tail ? 100 : 0); if (o.d > 30 && (!best || o.cost < best.cost)) best = o; };
+    const offFt = [[lim.x, lim.y], [lim.y, lim.x]].filter(([o, r]) => o.ty === "OFF" && o.ref.ty === r.ty && o.ref.id === r.id).map(([o]) => o.ft)[0]; // "BTN TWY A2 AND 750FT SOUTHEAST OF TWY A2" (KSUA): that many feet, from one and the same crossing
+    const take = (o, miss) => { if (offFt && Math.abs(o.d - offFt) > 30) return; o.miss = miss; o.cost = o.d + 3 * miss + (o.tail ? 100 : 0); if (o.d > 30 && (!best || o.cost < best.cost)) best = o; };
     // the two limits on two pieces of the taxiway that meet (a fork, or pieces OpenStreetMap didn't join): through the point where they meet
     AT.forEach(I => AT.forEach(J => { if (I === J || !I.a.length || !J.b.length) return; let jn = null; [0, 1].forEach(e => { const p = e ? I.ch[I.ch.length - 1] : I.ch[0], q = twqProj(J.ch, p); if (q && q.d < 150 && (!jn || q.d < jn.d)) jn = { d: q.d, si: e ? txCum(I.ch).slice(-1)[0] : 0, sj: q.s }; });
       if (!jn) [0, 1].forEach(e => { const p = e ? J.ch[J.ch.length - 1] : J.ch[0], q = twqProj(I.ch, p); if (q && q.d < 150 && (!jn || q.d < jn.d)) jn = { d: q.d, si: q.s, sj: e ? txCum(J.ch).slice(-1)[0] : 0 }; });
@@ -5604,9 +5660,11 @@ function twqPlace(pt, ctx) { const T = ctx.CH[pt.id], lim = pt.lim, len = c => t
         bx = { d, segs: [txSub(ch, Math.min(s, sN), Math.max(s, sN)), [[ft[0] + n[0] * hw, ft[1] + n[1] * hw], q]], ends: [twqPt(ch, s), q], rw }; }); }));
       if (bx) { return { segs: bx.segs, ends: bx.ends, exact: true, est: `the map has no ${pt.id} pavement across runway ${bx.rw.id || ""}; that part is drawn straight across to the other limit` }; } }
     // the map has no pavement of that name between the two (KCLT K between E and F): a short connector printed on the FAA diagram between them is drawn straight across, through its label
-    if (gx.L.length && gy.L.length) { let bl = null; ctx.gw.forEach(([n, p]) => { if (n !== pt.id) return; const px = twqNear(gx.L, p), py = twqNear(gy.L, p); if (!px || !py || px.d > 800 || py.d > 800) return; const L = Math.hypot(px.q[0] - py.q[0], px.q[1] - py.q[1]);
-      if (L > 30 && L < 1500 && (!bl || px.d + py.d < bl.k)) bl = { k: px.d + py.d, seg: [px.q, py.q] }; });
-      if (bl) return { segs: [bl.seg], ends: bl.seg, exact: true, est: `drawn straight across from the name on the FAA diagram; the map has no ${pt.id} pavement there` }; }
+    { const b = twqThru(pt.id, gx, gy, ctx); if (b) return b; }
+    // a runway end that is gone ("APCH END RWY 22L" at KBTR, the old runway is closed): the end of the taxiway on that side of the other limit
+    { let be = null; [[lim.x, "b"], [lim.y, "a"]].forEach(([r, k]) => { const m = r.ty === "END" && /^(\d{1,2})/.exec(r.id); if (!m || (r === lim.x ? gx : gy).rw) return; const h = +m[1] * Math.PI / 18, v = [-Math.sin(h), Math.cos(h)];
+        AT.forEach(z => z[k].miss > 60 || z[k].forEach(s => { const p = twqPt(z.ch, s); [0, len(z.ch)].forEach(e => { const q = twqPt(z.ch, e), D = Math.hypot(q[0] - p[0], q[1] - p[1]); if (D > 200 && (v[0] * (q[0] - p[0]) + v[1] * (q[1] - p[1])) / D > .85 && (!be || D > be.D)) be = { D, d: Math.abs(e - s), ch: z.ch, s1: s, s2: e, id: r.id }; }); })); });
+      if (be) return fin(be, `runway ${be.id} isn't on the map any more; drawn to the end of ${pt.id} on that side`); }
     const miss = [gx, gy].filter(g => g.why).map(g => g.why); return whole(miss.join(" and ")); }
   // "APRON TXL G1 SE OF TWY G1" (KRSW): the part of it on the ramp, from where it first reaches the ramp
   if (lim.k === "dir" && lim.ref.ty === "TWY" && lim.ref.id === pt.id) { const dv = TWQ_DV[lim.dir]; if (T.length !== 1 || !dv) return whole(""); const ch = T[0], Lc = len(ch), sc = q => dv[0] * q[0] + dv[1] * q[1], up = sc(ch[ch.length - 1]) > sc(ch[0]), e = twqRampEdge(ch, up ? 0 : Lc, up ? 1 : -1, ctx);
@@ -5734,7 +5792,7 @@ function twcParse(raw, info) {
 }
 const TWC_GATES = {}, twcGN = x => String(x || "").toUpperCase().replace(/[\s\-_.]/g, "").replace(/^GATE/, "").replace(/^0+(?=\d)/, "");
 // the OSM data for a close-up, plus the gate points when the NOTAM is given from a gate ("C9 north of gate 42A")
-async function twcData(n, A) { const lid = lidOfA(A), osm = await loadOSM(A, lid); try { const q = twcParse(n.raw, 1); if (q && q.gate && !TWC_GATES[lid]) TWC_GATES[lid] = await window.pbGatesOSM(A, lid); } catch (e) {} return osm; }
+async function twcData(n, A) { const lid = lidOfA(A), osm = await loadOSM(A, lid); try { const q = twcParse(n.raw, 1); if (q && (q.gate || /\bBTN GATES?\b/.test(q.name || "")) && !TWC_GATES[lid]) TWC_GATES[lid] = await window.pbGatesOSM(A, lid); } catch (e) {} return osm; }
 window.twcSlotAny = (n, A) => { TWC_N[n.key] = { n, A }; return `<div class="twc" data-noswipe data-twc="${esc(n.key)}"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="twcWatch(this.parentNode)"></div>`; };
 // the slot in an opened NOTAM: nothing is loaded or drawn until the row is actually on screen
 function twcSlot(n, A, info) { try { if (!n || !(n.c === "tw" || (info && n.c === "lt" && /\bTWY\b/.test(n.raw))) || !A || !txProj(A) || !twcParse(n.raw, info ? 1 : undefined)) return ""; } catch (e) { return ""; }
@@ -5790,7 +5848,8 @@ function twcBuild0(n, A, osm, sty, z) { const MP = sty === "map" || sty === "pla
     // map's apron outline the spot sits in; a pad (run-up, de-ice, hold) gets a ring there unless the map outlines that pad on its own (Steven 2026-12-31)
     let sp = null; spRing = null; if (!hit) { sp = twqSpot(q.name, X); if (sp) { const pad = SP_PAD.test(spTok(q.name).join(" ")), ap = (osm || []).filter(e => e.tags.aeroway === "apron" && e.geometry && e.geometry.length > 3).map(e => ({ e, pts: e.geometry.map(g => P(g.lat, g.lon)) })).find(a => twqIn(sp.p, a.pts));
       if (ap && (!pad || twqPolyA(ap.pts) < 2.5e5)) { hit = { e: ap.e }; estL.push(`the ${pad ? "pad" : "ramp"} is found from its label on the FAA diagram ("${sp.nm.toLowerCase()}")`); } else spRing = twqRing(sp.p, pad ? 130 : 220); } }
-    if (!hit && spRing) { ctx = poly = spRing; if (!SP_PAD.test(spTok(q.name).join(" ")) || sp.approx) exact = false; estL.push(`${sp.approx ? "approximate: " : ""}the ${SP_PAD.test(spTok(q.name).join(" ")) ? "pad" : "ramp"} isn't outlined in the map: the ring is drawn where the FAA diagram labels "${sp.nm.toLowerCase()}"`); }
+    const gz = twqGates(q.name, X); if (gz) { ctx = poly = gz.poly; estL.push(`drawn around the line between gates ${gz.ids[0]} and ${gz.ids[1]}`); }
+    else if (!hit && spRing) { ctx = poly = spRing; if (!SP_PAD.test(spTok(q.name).join(" ")) || sp.approx) exact = false; estL.push(`${sp.approx ? "approximate: " : ""}the ${SP_PAD.test(spTok(q.name).join(" ")) ? "pad" : "ramp"} isn't outlined in the map: the ring is drawn where the FAA diagram labels "${sp.nm.toLowerCase()}"`); }
     else if (!hit) { // a run-up / de-ice pad named after a taxiway ("APRON C5 RUNUP PAD", KAPA): not an apron in the map, but the FAA diagram prints the taxiway name beside it (Steven 2026-12-30)
       const pm = /^([A-Z]{1,2}\d{0,2})\s+(?:RUN-?UP|DE-?ICE|DEICING|HOLD(?:ING)?)\s+(?:PAD|AREA)\b/.exec(String(q.name).toUpperCase()), lab = pm && X.gw.filter(w => w[0] === pm[1]).map(w => w[1])[0], ch = pm && CH[pm[1]];
       if (!pm) return miss(`No picture: the ramp "${q.name.toLowerCase()}" isn't named in the map data, so the map can't tell where it is.`);
