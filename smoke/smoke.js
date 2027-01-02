@@ -151,18 +151,18 @@ async function startChecks() {
     const ran = async () => page.waitForFunction(() => window.__aeApp, null, { timeout: 20000 }).then(() => true, () => false);
     const bad = async (m, n) => { fails.push(`${tag}: ${m}${errs.length ? " (" + errs[0].slice(0, 160) + ")" : ""}`); try { const f = `start--${slug(tag)}--${n}.png`; await page.screenshot({ path: path.join(OUT, f) }); shots.push(f); } catch (e) {} };
     try {
-      await page.goto(BASE, { waitUntil: "load", timeout: 90000 });
+      await page.goto(BASE, { waitUntil: "domcontentloaded", timeout: 90000 });
       if (!(await ran())) { await bad("main script didn't run on first open (half-built page)", "first"); continue; }
       // wait for sw.js to save the page and its script (registers 3 s after load)
       let saved = null; for (let i = 0; i < 60 && !saved; i++) { await page.waitForTimeout(1000); saved = await page.evaluate(async () => { if (!window.caches) return null; const k = (await (await caches.open("ae-site-v1")).keys()).map(q => q.url); const pg = k.find(u => /\/airport-eval\/$|:\d+\/$/.test(u)); return pg && k.some(u => /app\.min\.js\?v=/.test(u)) ? k.length : null; }).catch(() => null); }
       if (!saved) { warns.push(`${tag}: the saved copy (sw.js) didn't save the page and its script within 60 s`); }
-      await page.reload({ waitUntil: "load", timeout: 90000 });
+      await page.reload({ waitUntil: "domcontentloaded", timeout: 90000 });
       if (!(await ran())) { await bad("main script didn't run when reopened from the saved copy", "reopen"); continue; }
-      if (saved && bn === "Chromium") { await ctx.setOffline(true); await page.reload({ waitUntil: "load", timeout: 60000 }).catch(() => {});
+      if (saved && bn === "Chromium") { await ctx.setOffline(true); await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
         const ok = await ran(); await ctx.setOffline(false); if (!ok) { await bad("main script didn't run when reopened with no connection", "offline"); continue; } passes.push(`${tag}: opens with no connection`); }
       // saved settings change the start path: Mach speed with no burn entered crashed the start (bpmAll, 2027-01-01)
       await page.evaluate(() => { const v = JSON.parse(localStorage.getItem("prefs") || "{}"); Object.assign(v, { spdM: "m", mach: 0.85, burn: "" }); localStorage.setItem("prefs", JSON.stringify(v)); });
-      await page.reload({ waitUntil: "load", timeout: 90000 });
+      await page.reload({ waitUntil: "domcontentloaded", timeout: 90000 });
       if (!(await ran())) { await bad("main script didn't run with Mach speed saved in settings", "mach"); continue; }
       passes.push(`${tag}: page finished starting (first open, reopen, Mach settings)`);
     } catch (e) { await bad(`start check stopped: ${e.message.split("\n")[0]}`, "stopped"); }
