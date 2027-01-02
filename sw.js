@@ -64,18 +64,18 @@ self.addEventListener("fetch", e => { const q = e.request; if (q.method !== "GET
 // ---- Saved for offline (Steven 2026-12-29: "fly oceanic with as much usability as possible") ----
 // Every reply from another site that the page asks for (helper, Open-Meteo, NWS, layers job, FAA plates via the helper; never map tiles: size and
 // the map services' terms) is kept in Cache Storage "ae-off-v1", stamped with the time it arrived, so whatever was looked at recently is there
-// with no internet. Kept 36 hours, unless the page's "Save for offline" pins it to a trip: pinned copies stay until the trip's clear time
+// with no internet. Kept 36 hours (METAR and D-ATIS only 12, Steven 2027-01-02), unless the page's "Save for offline" pins it to a trip: pinned copies stay until the trip's clear time, but never past 7 days from when they were saved (Steven 2027-01-02)
 // (a week after it lands, Steven 2026-12-29). When a request fails, takes over 12 s, or gets an airplane Wi-Fi sign-in page, the saved copy
 // answers and the page is told how old it is ({ offHit }). "Use saved data first" (meta.use) answers from the saved copy at once.
 // While a save runs (meta.rec), pictures from sites without CORS are kept too (at most 80: they take a lot of room).
-const OFF_C = "ae-off-v1", OFF_MK = "https://ae-off.invalid/meta", OFF_WAIT = 12000, OFF_OPQ = 80, OFF_RECENT = 36 * 36e5, OFF_MAXN = 4000, OFF_BIG = 8 * 1048576;
+const OFF_C = "ae-off-v1", OFF_MK = "https://ae-off.invalid/meta", OFF_WAIT = 12000, OFF_OPQ = 80, OFF_RECENT = 36 * 36e5, OFF_WX = 12 * 36e5, OFF_MAX = 7 * 864e5, OFF_MAXN = 4000, OFF_BIG = 8 * 1048576;
 let OFF_M = null, OFF_P = null, OFF_SV = 0, OFF_PR = 0;
 const offMeta = () => OFF_M ? Promise.resolve(OFF_M) : OFF_P || (OFF_P = caches.open(OFF_C).then(c => c.match(OFF_MK)).then(r => r ? r.json() : null).catch(() => null)
   .then(m => { OFF_M = m && m.at ? m : { at: {}, op: {}, pin: {}, rec: 0, use: false }; OFF_M.op = OFF_M.op || {}; OFF_M.pin = OFF_M.pin || {}; OFF_P = null; return OFF_M; }));
 async function offSave(now) { if (!now) { if (OFF_SV) return; OFF_SV = 1; await new Promise(r => setTimeout(r, 1500)); } OFF_SV = 0; try { await (await caches.open(OFF_C)).put(OFF_MK, new Response(JSON.stringify(OFF_M), { headers: { "content-type": "application/json" } })); } catch (x) {} }
-// drop what's past its time: unpinned after 36 h (oldest first past 1,500 items), pinned at the trip's clear time
+// drop what's past its time: unpinned after 36 h, METAR/D-ATIS 12 h, anything after 7 days (oldest first past 1,500 items), pinned at the trip's clear time
 async function offPrune(force) { if (!force && Date.now() - OFF_PR < 10 * 6e4) return; OFF_PR = Date.now(); const M = await offMeta(), now = Date.now(); if (M.rec > now) { OFF_PR = 0; return; } /* never mid-save: the new copies aren't pinned yet */
-  let dead = Object.keys(M.at).filter(k => M.pin[k] ? M.pin[k] < now && now - M.at[k] > OFF_RECENT : now - M.at[k] > OFF_RECENT);
+  let dead = Object.keys(M.at).filter(k => { const age = now - M.at[k]; return age > OFF_MAX || (M.pin[k] ? M.pin[k] < now && age > OFF_RECENT : age > (/\/(metars?|datis)(\?|$)|\/api\/data\/metar/i.test(k) ? OFF_WX : OFF_RECENT)); });
   const loose = Object.keys(M.at).filter(k => !M.pin[k] && !dead.includes(k)); if (loose.length > OFF_MAXN) dead = dead.concat(loose.sort((x, y) => M.at[x] - M.at[y]).slice(0, loose.length - OFF_MAXN));
   if (!dead.length) return; const c = await caches.open(OFF_C); for (const k of dead) { await c.delete(k); delete M.at[k]; delete M.op[k]; delete M.pin[k]; } await offSave(true); }
 offMeta().then(() => offPrune(true)).catch(() => {});
