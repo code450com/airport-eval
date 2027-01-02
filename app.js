@@ -3841,7 +3841,7 @@ function ntdgWhen(n) { try { const a = n.a instanceof Date && !isNaN(n.a) ? n.a 
     const st = b && now > +b ? ["ended", "Ended"] : a && now < +a ? ["soon", "Starts in " + dur(+a - now)] : ["on", "In force now" + (b ? " · ends in " + dur(+b - now) : n.perm ? " · permanent" : "")];
     const t = d => lcl ? tf(d) : z(d), same = a && b && ds(a) === ds(b), rng = a && b ? `${same ? "" : ds(a) + " "}${t(a)} – ${same ? "" : ds(b) + " "}${t(b)}${lcl ? " " + abbr : ""}` : a ? `From ${t(a)}${lcl ? " " + abbr : ""}` : b ? `Until ${t(b)}${lcl ? " " + abbr : ""}` : "";
     return `<span class="ntdgst ${st[0]}">${esc(st[1])}</span><span class="ntdgwn">${a || b ? esc(ds(a || b)) + " · " : ""}${esc(rng)}</span>${lcl && a && b ? `<span class="ntdgwz">${z(a)} – ${z(b)}</span>` : ""}`; } catch (e) { return ""; } }
-function ntdgCard(n) { const S = n.c !== "tw" && ntIapStruct(n); if (!S || S.kind !== "IAP") return `<b>${esc(n.head)}</b>${ntdgWhen(n)}<code>${esc(n.raw)}</code>`;
+function ntdgCard(n) { const S = n.c !== "tw" && ntIapStruct(n); if (!S || S.kind !== "IAP") return `<b>${esc(n.head)}</b>${ntdgWhen(n)}<code>${esc(n.raw)}</code>${wsBtn("", n.raw)}`;
   const cap = x => x.charAt(0).toUpperCase() + x.slice(1), id = (String(n.raw || "").match(/^!?\S+\s+(\d{1,2}\/\d{3,5})\b/) || [])[1], k = S.procs.length;
   const rk = r => parseInt(r, 10) * 4 + ("LCR".indexOf(r.slice(-1)) + 1), rows = S.procs.slice().sort((x, y) => rk(x[1]) - rk(y[1])).map(([ty, rw, am]) => `<tr><td>${esc(rw)}</td><td>${esc(cap(ntPl(ty)).replace(/\b([a-z])\b/g, c => c.toUpperCase()))}</td><td>${esc(am.replace(/^Amendment /, ""))}</td></tr>`).join("");
   return `<div class="ntdgia"><b>${k} approaches changed</b><div class="ntdgim">${esc(S.head.replace(/^IAP /, ""))}${id ? ` · <span style="white-space:nowrap">FDC ${esc(id)}</span>` : ""}</div>`
@@ -5825,7 +5825,7 @@ async function twcFill(el) { const z = TWC_N[el.dataset.twc]; if (!z) return; co
   const draw = () => { let g = null; try { g = twcBuild(z.n, z.A, osm, twcSty(), el._z); } catch (e) {} if (!g) return false;
     if (g.miss) { el.innerHTML = `<div class="twcf open"><div><div class="twcc twcmiss"><span>${esc(g.miss)}</span></div></div></div>`; return true; }
     const s = twcSty(), was = el.querySelector(".twcf"), zm = !!el._z;
-    el.innerHTML = `<div class="twcf${was ? " open" : ""}"><div><div class="twcp">${g.svg}<span class="twczb"><button type="button" data-twcz="in" aria-label="Zoom in">+</button><button type="button" data-twcz="out" aria-label="Zoom out">−</button>${zm ? `<button type="button" data-twcz="0" class="r">Reset</button>` : ""}</span></div><div class="twcc"><span>${esc(g.cap)} Pinch to zoom${zm ? ", drag to move" : ""}.</span>${satSw("data-twcsty", s)}</div></div></div>`;
+    el.innerHTML = `<div class="twcf${was ? " open" : ""}"><div><div class="twcp">${g.svg}<span class="twczb"><button type="button" data-twcz="in" aria-label="Zoom in">+</button><button type="button" data-twcz="out" aria-label="Zoom out">−</button>${zm ? `<button type="button" data-twcz="0" class="r">Reset</button>` : ""}</span></div><div class="twcc"><span>${esc(g.cap)} Pinch to zoom${zm ? ", drag to move" : ""}.</span>${wsBtn(lid, z.n.raw)}${satSw("data-twcsty", s)}</div></div></div>`;
     el._v = g.v; twcPan(el);
     if (!was) requestAnimationFrame(() => requestAnimationFrame(() => { const f = el.querySelector(".twcf"); if (f) f.classList.add("open"); })); return true; };
   el._draw = draw; draw(); }
@@ -7350,7 +7350,7 @@ function masterDraw() {
         + (rmo.length ? `<div class="sbl" style="margin-bottom:8px"><b style="color:var(--navy)">Published pattern remarks:</b><br>${rmo.map(esc).join("<br>")}</div>` : `<div class="sbl" style="margin-bottom:8px">No pattern altitude is published in the FAA remarks for this airport, so these are the AC 90-66C recommendations: 1,000 ft above the field, and 1,500 ft for turbine and large aircraft.</div>`)
         + `<div class="tw"><table><thead><tr><th>End</th><th>Traffic</th><th></th></tr></thead><tbody>${P.ends.map(e => `<tr><td><b>${esc(e.n)}</b></td><td style="font-weight:800;color:${e.rt ? "#7b4fc2" : "#245b9e"}">${e.rt ? "Right" : "Left"}</td><td class="meta">${why(e)}</td></tr>`).join("")}</tbody></table></div>`
         + `<div class="cap">With the tower open, ATC may assign otherwise. Entry (AC 90-66C): 45° to midfield downwind at pattern altitude. Side only, not to scale; check the Chart Supplement and ATIS.</div></div>`; })() : "")
-    + (txv && mState.txSel != null && txv.C[mState.txSel] ? (c => `<div class="rwn txnb"><button type="button" class="ntdgx xcl" data-txnx aria-label="Close">${XCL}</button><b>TWY ${esc(c.t)} · ${c.st === "r" ? "closed" : esc(txTag(c, true).toLowerCase())}</b> <span class="meta">${esc(c.src || "")}</span><div class="meta">${(cap => c.st === "r" || c.ex ? (c.why ? esc(cap(c.why)) + ". " : "") + (c.est ? esc(cap(c.est)) + "." : "") : c.why ? esc(cap(c.why)) + ", so the whole taxiway is marked." : `The app couldn't place where the ${txTag(c, true) === "RESTRICTED" ? "limit applies" : "closed part starts and ends"}, so the whole taxiway is marked.`)(x => x.charAt(0).toUpperCase() + x.slice(1))}</div><div class="ntraw" style="font:600 0.78rem/1.5 ui-monospace,Menlo,monospace;margin-top:6px;white-space:pre-wrap">${esc(c.raw || "")}</div>${c.fx ? `<div class="meta">${esc(c.fx)}</div>` : ""}</div>`)(txv.C[mState.txSel]) : "")
+    + (txv && mState.txSel != null && txv.C[mState.txSel] ? (c => `<div class="rwn txnb"><button type="button" class="ntdgx xcl" data-txnx aria-label="Close">${XCL}</button><b>TWY ${esc(c.t)} · ${c.st === "r" ? "closed" : esc(txTag(c, true).toLowerCase())}</b> <span class="meta">${esc(c.src || "")}</span><div class="meta">${(cap => c.st === "r" || c.ex ? (c.why ? esc(cap(c.why)) + ". " : "") + (c.est ? esc(cap(c.est)) + "." : "") : c.why ? esc(cap(c.why)) + ", so the whole taxiway is marked." : `The app couldn't place where the ${txTag(c, true) === "RESTRICTED" ? "limit applies" : "closed part starts and ends"}, so the whole taxiway is marked.`)(x => x.charAt(0).toUpperCase() + x.slice(1))}</div><div class="ntraw" style="font:600 0.78rem/1.5 ui-monospace,Menlo,monospace;margin-top:6px;white-space:pre-wrap">${esc(c.raw || "")}</div>${wsBtn(mState && mState.lid, c.raw)}${c.fx ? `<div class="meta">${esc(c.fx)}</div>` : ""}</div>`)(txv.C[mState.txSel]) : "")
     + rcBars(lid, rcT) + (mState.ntOnly ? (L => L ? `<details class="ntgx"><summary>Approach changes at each runway end</summary>${L}</details>` : "")(apNtmList(AN, lid)) : apNtmList(AN, lid)) + `</div>`; /* At a glance: folded, its own tables list these NOTAMs too; an end box tap opens it */
   circPlace(box);
   // Taxi setup (the old Taxi routes tile, Steven 2026-12-22): its card lives under the diagram; kept across redraws so typing and open pickers survive
@@ -18508,6 +18508,36 @@ async function shareApp() { const url = "https://code450com.github.io/airport-ev
 function tlBtn() { let b = document.getElementById("tlBtn"); if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "tlBtn"; b.className = "cfgbtn kpbtn tlbtn"; b.innerHTML = '<span class="hmt2">Tools<small>Emergency, weight bearing, calculators, holding</small></span>'; b.title = "Tools: Time, Calculator, Tankering, Flight Planner, Route NOTAMs, Print trip brief";
     b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); if (window.tlOpen) window.tlOpen(); }); }
   b.classList.toggle("on", !!(document.getElementById("tlp") && !document.getElementById("tlp").hidden)); return b; }
+// ---- "Wrong spot?" (Steven 2027-01-02): a small link on every NOTAM card that is drawn on a map. One tap opens a tiny form (airport and NOTAM text shown,
+// one optional note), Send posts it to the Worker (/r/notam), which keeps it for the daily NOTAM placement review and emails Steven. His address isn't in the page.
+const wsBtn = (lid, raw) => raw ? `<button type="button" class="nwsb" data-wsl="${esc(lid || "")}" data-wsr="${esc(String(raw).slice(0, 1500))}">Wrong spot?</button>` : "";
+function wsClose() { const P = document.getElementById("wsp"); if (!P) return; P.hidden = true; if (!document.querySelector(".dgp:not([hidden]), #fbp:not([hidden])")) document.body.style.overflow = ""; }
+function wsOpen(lid, raw) { let P = document.getElementById("wsp");
+  if (!P) { document.body.insertAdjacentHTML("beforeend", `<div id="wsp" class="dgp fbp wsp" role="dialog" aria-label="Report a NOTAM in the wrong spot" hidden><div class="dgpc"><div class="dgph"><b>Is this NOTAM in the wrong spot?</b><button type="button" class="dgpx xcl" data-wsx aria-label="Close">${XCL}</button></div>
+<div class="fbsub" data-wsa></div><div class="wsraw" data-wsw></div>
+<textarea rows="3" maxlength="400" placeholder="Optional: where should it be, or what looks wrong?"></textarea>
+<div class="wsrow"><button type="button" class="fbgo" data-wsg>Send to Steven</button><span class="wsmsg" data-wsm role="status"></span></div>
+<div class="fbnote">Sent to the app's owner, who checks placements every day. No name or email is sent.</div></div></div>`);
+    P = document.getElementById("wsp");
+    P.addEventListener("click", e => { if (e.target === P || e.target.closest("[data-wsx]")) { wsClose(); return; }
+      if (e.target.closest("[data-wsg]")) wsSend(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !P.hidden) wsClose(); }); }
+  P._l = lid; P._r = raw; P.querySelector("[data-wsa]").textContent = "Airport " + lid; P.querySelector("[data-wsw]").textContent = raw; P.querySelector("textarea").value = "";
+  const g = P.querySelector("[data-wsg]"); g.disabled = false; g.hidden = false; g.textContent = "Send to Steven"; P.querySelector("[data-wsm]").textContent = ""; P.querySelector("[data-wsm]").className = "wsmsg";
+  const fs = document.fullscreenElement; (fs || document.body).append(P); P.hidden = false; document.body.style.overflow = "hidden"; setTimeout(() => { try { P.querySelector("textarea").focus({ preventScroll: true }); } catch (e) {} }, 50); }
+async function wsSend() { const P = document.getElementById("wsp"); if (!P || P._busy) return; const g = P.querySelector("[data-wsg]"), m = P.querySelector("[data-wsm]");
+  const say = (t, bad) => { m.textContent = t; m.className = "wsmsg" + (bad ? " bad" : " ok"); };
+  if (typeof HELPER_URL !== "string" || !HELPER_URL) { say("Can't send from here.", 1); return; }
+  P._busy = true; g.disabled = true; g.textContent = "Sending…"; say("");
+  const ctx = fbCtx().split("\n").filter(x => /^(Page|Device):/.test(x)).join(" · ").slice(0, 200);
+  try { const r = await fetch(`${HELPER_URL}/r/notam`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apt: P._l, raw: P._r, note: P.querySelector("textarea").value, ctx }) }), j = await r.json().catch(() => null);
+    if (j && j.ok) { say("Thanks, sent. It goes into the next daily check."); g.hidden = true; setTimeout(() => { if (!P.hidden && g.hidden) wsClose(); }, 2200); }
+    else { say((j && j.err) || "Couldn't send. Try again in a minute.", 1); g.disabled = false; g.textContent = "Send to Steven"; } }
+  catch (e) { say("Couldn't send. Check your connection and try again.", 1); g.disabled = false; g.textContent = "Send to Steven"; }
+  P._busy = false; }
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".nwsb"); if (!b) return; e.preventDefault(); e.stopPropagation();
+  let lid = b.dataset.wsl; if (!lid) { try { lid = (dgMS() && dgMS().lid) || ""; } catch (x) {} } if (!lid) lid = ((document.getElementById("apt") || {}).value || "").trim().toUpperCase();
+  lid = String(lid).toUpperCase(); if (lid.length === 4 && lid[0] === "K" && D.apts[lid.slice(1)]) lid = lid.slice(1); wsOpen(lid || "?", b.dataset.wsr || ""); }, true);
 // ---- Feedback: "Let's improve this thing" (Steven picked F7 pill + M1 email pop-up, 2026-12-10)
 const FB_TO = "steven@code7700.com";
 function fbBtn() { let b = document.getElementById("fbBtn"); if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "fbBtn"; b.className = "cfgbtn kpbtn fbbtn"; b.title = "Feedback: let's improve this thing"; b.setAttribute("aria-label", "Feedback");

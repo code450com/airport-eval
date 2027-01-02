@@ -202,3 +202,8 @@ the existing `RESEND_KEY` secret and the existing every-3-minutes cron.
 - Kept: email addresses, whether each confirmed, a random stop token each, and per trip its airports, times, last summary. A trip and its
   list are deleted a day after landing. /e/stop and /e/yes are the only routes that answer without the site's origin (they're links in emails);
   both show a page with a button, because mail scanners open GET links.
+
+## "Wrong spot?" NOTAM reports (2027-01-02)
+The button on NOTAM cards posts to `/r/notam`. Reports are kept in D1 table `n_reports` (made automatically) and read by the daily NOTAM audit.
+They are also emailed when `RESEND_KEY` is set, to the Worker variable `REPORT_TO` (or, if that isn't set, `TIP_ADMIN`). Limits: 5 an hour and 20 a day
+per device address, 300 kept a day, 30 emailed a day.

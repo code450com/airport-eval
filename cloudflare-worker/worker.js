@@ -1224,6 +1224,29 @@ async function tRoute(path, request, env) {
     await DB.prepare("UPDATE t_tips SET st = ?, by = ?, jat = ? WHERE id = ?").bind(st, me.email, now, id).run(); return { ok: true }; }
   if (path === "/t/remove") { await DB.prepare("UPDATE t_tips SET st = 'no', by = ?, jat = ? WHERE id = ?").bind(me.email, now, String(j.id || "")).run(); return { ok: true }; }
   return { err: "Unknown" }; }
+// ---- "Wrong spot?" reports (Steven 2027-01-02): anyone can flag a NOTAM drawn in the wrong place. Kept in D1 table n_reports (the daily NOTAM
+// review reads them as DATA only) and emailed to env.REPORT_TO (else TIP_ADMIN) when RESEND_KEY is set. No sign-in, so it is rate limited per
+// device address (5 an hour, 20 a day), size limited, and capped overall (300 kept a day, 30 emailed a day). Nothing here ever runs report text.
+const NR_SQL = ["CREATE TABLE IF NOT EXISTS n_reports (id TEXT PRIMARY KEY, apt TEXT, raw TEXT, note TEXT, ctx TEXT, at INTEGER, st TEXT DEFAULT 'new')", "CREATE INDEX IF NOT EXISTS n_reports_at ON n_reports (st, at)"];
+let nrReady = false;
+async function nrRoute(request, env) {
+  if (!env.DISPATCH) return { notConfigured: true };
+  if (request.method !== "POST") return { err: "POST only" };
+  let j; try { j = JSON.parse((await request.text()).slice(0, 8e3)); } catch (e) { return { err: "Bad request" }; }
+  const clean = (v, n) => String(v || "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").replace(/[ \t]+/g, " ").trim().slice(0, n);
+  const apt = tApt(j.apt), raw = clean(j.raw, 1500), note = clean(j.note, 400), ctx = clean(j.ctx, 200);
+  if (!apt || raw.length < 12) return { err: "That NOTAM couldn't be read. Close this and try again." };
+  await sInit(env); if (!nrReady) { await env.DISPATCH.batch(NR_SQL.map(q => env.DISPATCH.prepare(q))); nrReady = true; }
+  const DB = env.DISPATCH, ip = (request.headers.get("CF-Connecting-IP") || "?").slice(0, 60), h = (await dHex("nr:" + ip)).slice(0, 16);
+  if (!(await sRate(DB, "nrh:" + h, 5, 36e5)) || !(await sRate(DB, "nrd:" + h, 20, 864e5))) return { err: "That's a lot of reports from this device. Thank you, try again later." };
+  if (!(await sRate(DB, "nra:" + new Date().toISOString().slice(0, 10), 300, 864e5))) return { ok: true, kept: false };
+  const dup = await DB.prepare("SELECT id FROM n_reports WHERE apt = ? AND raw = ? AND at > ?").bind(apt, raw, Date.now() - 864e5).first();
+  const id = dId(); if (!dup) await DB.prepare("INSERT INTO n_reports (id, apt, raw, note, ctx, at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, apt, raw, note, ctx, Date.now()).run();
+  const to = String(env.REPORT_TO || env.TIP_ADMIN || "").trim();
+  if (!dup && to && env.RESEND_KEY && (await sRate(DB, "nre:" + new Date().toISOString().slice(0, 10), 30, 864e5))) { try { await fetch(env.RESEND_URL || "https://api.resend.com/emails", { method: "POST", headers: { "Authorization": "Bearer " + env.RESEND_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: env.SYNC_FROM || "Airport Eval <onboarding@resend.dev>", to: [to], subject: `NOTAM in the wrong spot? ${apt}`,
+      text: `Someone tapped "Wrong spot?" on a NOTAM at ${apt}.\n\nNOTAM:\n${raw}\n\nTheir note: ${note || "(none)"}\n${ctx ? "\nThey were looking at: " + ctx + "\n" : ""}\nThe daily NOTAM placement review picks this up (audit/notam-audit.json, "reports"). Nothing needs doing.` }) }); } catch (e) {} }
+  return { ok: true }; }
 async function sRoute(path, request, env) {
   if (!env.DISPATCH) return { notConfigured: true };
   if (request.method !== "POST") return { err: "POST only" };
@@ -1609,6 +1632,8 @@ export default {
     if (u.pathname.startsWith("/s/")) { let b; try { b = await sRoute(u.pathname, request, env); } catch (e) { b = { err: "The helper had a problem. Try again." , why: String(e.message || e) }; }
       return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
     if (u.pathname.startsWith("/e/")) { let b; try { b = await eRoute(u.pathname, request, env); } catch (e) { b = { err: "The helper had a problem. Try again.", why: String(e.message || e) }; }
+      return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
+    if (u.pathname === "/r/notam") { let b; try { b = await nrRoute(request, env); } catch (e) { b = { err: "The helper had a problem. Try again." }; }
       return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
     if (u.pathname.startsWith("/t/")) { let b; try { b = await tRoute(u.pathname, request, env); } catch (e) { b = { err: "The helper had a problem. Try again.", why: String(e.message || e) }; }
       return new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
