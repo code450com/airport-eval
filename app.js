@@ -26703,7 +26703,8 @@ const offAgeCls = t => { const h = (Date.now() - t) / 36e5; return h < 2 ? "g" :
 // put "USING SAVED DATA 24 h ago" up on an iPad that was online). Counted: saved copies used in the last 3 min because there was no answer
 // ("net") from 3 or more addresses, or any while "Use saved data first" is on. Error answers ("err") mean the internet works: never counted.
 const offRecent = () => { const now = Date.now(), L = []; OFF.hits.forEach((h, k) => { if (now - h.t < 3 * 6e4 && h.r !== "err") L.push(h); }); return L; };
-const offShowing = () => navigator.onLine === false || OFF.use || (L => L.some(h => h.r === "use") || L.length >= 3)(offRecent()); window.offShowing = offShowing;
+// a real answer from the internet in the last 3 min means we are online: slow or failing addresses alone don't put the bar up (2027-01-02)
+const offShowing = () => navigator.onLine === false || OFF.use || (!(OFF.live && Date.now() - OFF.live < 3 * 6e4) && (L => L.some(h => h.r === "use") || L.length >= 3)(offRecent())); window.offShowing = offShowing;
 const offT = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(r, ms))]);
 const offSleep = ms => new Promise(r => setTimeout(r, ms));
 async function offPool(L, n, f) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, L.length) }, async () => { while (i < L.length) { const x = L[i++]; try { await f(x); } catch (e) {} } })); }
@@ -26718,7 +26719,7 @@ async function offSw() { if (!("serviceWorker" in navigator) || !window.caches) 
 let offId = 0;
 function offMsg(o) { return offSw().then(c => new Promise(ok => { const id = ++offId, f = e => { if (e.data && e.data.offOk && e.data.offOk.id === id) { navigator.serviceWorker.removeEventListener("message", f); ok(e.data.offOk); } };
   navigator.serviceWorker.addEventListener("message", f); c.postMessage({ off: { ...o, id } }); setTimeout(() => { navigator.serviceWorker.removeEventListener("message", f); ok(null); }, 5000); })); }
-if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { const h = e.data && e.data.offHit; if (!h) return; OFF.hit = Date.now(); OFF.hits.set(h.k, { at: h.at, t: Date.now(), r: h.r || "net" }); offBar(); offBtn(); });
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.offLive) { OFF.live = Date.now(); return; } const h = e.data && e.data.offHit; if (!h) return; OFF.hit = Date.now(); OFF.hits.set(h.k, { at: h.at, t: Date.now(), r: h.r || "net" }); offBar(); offBtn(); });
 // what each saved address is, in words
 function offLabel(k) { let u; try { u = new URL(k); } catch (e) { return ["Other", k]; } const q = n => u.searchParams.get(n) || "", h = u.host, p = u.pathname;
   if (hasHelper() && k.startsWith(HELPER_URL)) { const w = p.replace(/^\//, "").split("/")[0], ids = (q("ids") || q("id") || q("icao") || q("a") || q("dep") || "").split(",").filter(Boolean);

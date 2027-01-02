@@ -93,13 +93,15 @@ async function offPut(c, k, r, rec) { const M = await offMeta(); if (r.type === 
 // "err" (the site answered with an error, so the internet works). After an error the saved copy is only used while it is under 6 h old:
 // a day-old forecast shown as if live is worse than the tile's own "didn't load" note (2026-12-31: iPad showed 24 h old data while online).
 const OFF_ERRMAX = 6 * 36e5;
+// tell the page a real answer just came from the internet: the page then knows it is online (2027-01-02: bar said "saved data 19 h ago" with fresh tiles)
+function offLive(e) { e.waitUntil((async () => { try { const L = await self.clients.matchAll({ type: "window" }); L.forEach(c => c.postMessage({ offLive: Date.now() })); } catch (x) {} })()); }
 async function offFetch(e, q) { const M = await offMeta(), k = offKey(q.url), rec = M.rec > Date.now(), have = !!M.at[k];
   const c = await caches.open(OFF_C), saved = async r => { const h = have && await c.match(k); if (h) offTell(e, k, M.at[k], r); return h; };
   if (M.use && have && !rec) { const h = await saved("use"); if (h) { e.waitUntil(offNet(q, false).then(r => r && (r.ok || r.type === "opaque") ? offPut(c, k, r, false) : 0).catch(() => {})); return h; } }
   let net = null; const go = offNet(q, rec);
   try { net = have ? await Promise.race([go, new Promise(r => setTimeout(() => r(null), OFF_WAIT))]) : await go; } catch (x) { net = null; }
   const html = net && net.ok && /text\/html/i.test(net.headers.get("content-type") || "") && !/\.html?$/i.test(new URL(k).pathname); // airplane Wi-Fi sign-in page in place of the data
-  if (net && (net.ok || net.type === "opaque") && !(html && have)) { if (!html) e.waitUntil(offPut(c, k, net.clone(), rec)); return net; }
+  if (net && (net.ok || net.type === "opaque") && !(html && have)) { if (!html) e.waitUntil(offPut(c, k, net.clone(), rec)); if (net.ok && !html) offLive(e); return net; }
   if (!net && have) e.waitUntil(go.then(r => r && (r.ok || r.type === "opaque") ? offPut(c, k, r, rec) : 0).catch(() => {})); // came back late: keep it for next time
   if (net && !html && (!have || Date.now() - M.at[k] > OFF_ERRMAX)) return net; // online, the site said no, and the saved copy is old: let the page show it didn't load
   const h = await saved(net && !html ? "err" : "net"); if (h) return h; if (net) return net; return Response.error(); }
